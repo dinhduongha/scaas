@@ -7,7 +7,8 @@ What (spec CTR-PQZ-0046, 0050; plan 2026-12-13-fndsa-multi-l01 Task 4): the regi
   verifier form, the batched lanes, the scalar reference) the absorbed bytes are `salt || message`, as round-3 Falcon
   and FnDsa.sol frame them; the segments `hpk` and `0x00 0x00` are removed. Draw width, byte order, the 5q bound and
   the reduction are unchanged. `hpk` stays in the public-record digest (its layout and customization strings
-  unchanged), now only as the binding of the key.
+  unchanged), now only as the binding of the key; the doc of hashed_verifying_keys_batch says so (review D-C2, in
+  place: no line added or removed).
 - Identifiers: transcript root `aerie/falcon/r3` (upstream `aerie/falcon/v1`), per-record frame magic
   `aerie/falcon/r3p` (upstream `aerie/falcon/v1p`); the common-salt magic, the wire version and the degree byte stay.
 - The clock (CTR-PQZ-0050): the metrics' reads that prove and verify reach (the two entry points, `staged!`, the
@@ -15,9 +16,18 @@ What (spec CTR-PQZ-0046, 0050; plan 2026-12-13-fndsa-multi-l01 Task 4): the regi
   wasm32-unknown-unknown (no clock; a read panics) a zero clock. No proof byte or verdict reads it.
 
 diff --git a/crates/aerie-falcon-native/src/preprocess.rs b/crates/aerie-falcon-native/src/preprocess.rs
-index 3490c31..c121f0a 100644
+index 3490c31..9ce66a0 100644
 --- a/crates/aerie-falcon-native/src/preprocess.rs
 +++ b/crates/aerie-falcon-native/src/preprocess.rs
+@@ -62,7 +62,7 @@ pub fn hash_to_point_public_raw<P: FalconParams>(
+ /// Derive FN-DSA's fixed 64-byte hashes of independent canonical verifying keys.
+ ///
+ /// Full backend-width groups use the active data-parallel Keccak backend. The
+-/// returned values are exactly the `hpk` values consumed by `HashToPoint`.
++/// returned values are the `hpk` values of the record digest; round-3 `HashToPoint` reads none.
+ #[must_use]
+ #[inline]
+ pub fn hashed_verifying_keys_batch<P: FalconParams>(
 @@ -257,8 +257,6 @@ pub fn hash_to_point_prehashed_batch_visit_of<P: FalconParams, M: AsRef<[u8]>>(
      inputs: PrehashedHashToPointBatch<'_, M>,
      mut visit: impl FnMut(usize, &P::Array<i16>),

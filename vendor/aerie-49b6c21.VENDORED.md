@@ -43,8 +43,8 @@
     weakened or removed. The four ignored large-batch proof pins (N = 2048 / 4096) were run once by hand and repinned
     the same way.
 - **Installed tree** (the pins `install` and `check` require): commit as above; sha256
-  `60efb6722818ece35040f77ebadd7b08c05a36818903e97f41fec0f342764f89`; git tree id
-  `12b9ef5e42d48adf60fd373764df612531de68be`.
+  `df286bfe23fc9d612e7da04eda03ce4c1b5de03aee6f4c39d6083eaa782a94e8`; git tree id
+  `49afbe35eea8d077ef497fb9e9dea5160b2f6771`.
 - **Lock rule** (CTR-PQZ-0049; checked by `scripts/aerie_lock_check.py lock <Cargo.lock>`, which reads the two tables
   below). Every crates.io and git package that an `aerie-*` or `akita-*` package reaches, in this tree's lock and in any
   lock that builds the crate, is the one of Aerie's own `Cargo.lock` at the pin, version and source, except the rows of

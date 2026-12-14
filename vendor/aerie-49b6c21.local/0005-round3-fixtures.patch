@@ -13,7 +13,10 @@ tree (0004), three kinds of edit, tests only; no adversarial test weakened or re
   FN-DSA one. The fixture digests and the honest proofs' pins move with the fixtures.
 - Framing: the preprocess test that pinned SHAKE256(salt || hpk || 0x00 0x00 || message) pins SHAKE256(salt ||
   message) (renamed fixed_mode_framing_absorbs_salt_and_message_only); the batch-vs-scalar test's message lengths
-  sit at the SHAKE256 rate boundaries of the 40-byte round-3 frame (upstream: of the 106-byte FN-DSA frame).
+  sit at the SHAKE256 rate boundaries of the 40-byte round-3 frame (upstream: of the 106-byte FN-DSA frame). The
+  witness target's test, an equivalence with the public helper (whose own framing oracle is the preprocess test), is
+  renamed fixed_mode_framing_matches_the_public_helper (upstream: ..._absorbs_salt_hpk_and_two_zero_bytes), and the
+  comment beside its key check says the target reads no key (review D-C2).
 - Identifiers: the literals `aerie/falcon/v1` -> `aerie/falcon/r3` and `aerie/falcon/v1p` -> `aerie/falcon/r3p`; the
   first 16 bytes of the committed per-record fuzz seeds (falcon512-v1p, falcon1024-v1p) rewritten to the r3p magic;
   the golden PCS sessions, the wire golden vectors and the constructed proof pin repinned. Every pin old -> new:
@@ -77,7 +80,7 @@ index 25cea25..ca5eeec 100644
  keccak = { version = "0.2.0", features = ["parallel"] }
  libc = "0.2"
 diff --git a/crates/aerie-falcon-native/src/preprocess.rs b/crates/aerie-falcon-native/src/preprocess.rs
-index c121f0a..919c606 100644
+index 9ce66a0..ac61ca6 100644
 --- a/crates/aerie-falcon-native/src/preprocess.rs
 +++ b/crates/aerie-falcon-native/src/preprocess.rs
 @@ -552,18 +552,15 @@ mod tests {
@@ -370,6 +373,30 @@ index 838dc4a..708c0f7 100644
  
      fn honest_fixture_digest<P: HonestParams>(salt_mode: SaltMode) -> String {
          let (statement, witness) =
+diff --git a/crates/aerie-falcon-witness/src/native/target.rs b/crates/aerie-falcon-witness/src/native/target.rs
+index d038d43..dc9b73e 100644
+--- a/crates/aerie-falcon-witness/src/native/target.rs
++++ b/crates/aerie-falcon-witness/src/native/target.rs
+@@ -63,8 +63,8 @@ mod tests {
+         assert_ne!(first.t_centered, changed_message.t_centered);
+         let wide = HashToPointTarget::<Falcon1024>::derive(&zero_record(b"message"));
+         assert_eq!(wide.t_centered().as_ref().len(), 1024);
+-        // Same framing, longer squeeze: the first 512 coefficients agree
+-        // whenever the keys hash identically, which the zero keys do not.
++        // Round-3 framing reads no key into the target (CTR-PQZ-0046); the keys
++        // still hash apart, and `hpk` binds each one in the record digest.
+         assert_ne!(
+             HashedVerifyingKey::derive(zero_record::<Falcon512>(b"").public_key()),
+             HashedVerifyingKey::derive(zero_record::<Falcon1024>(b"").public_key())
+@@ -84,7 +84,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes() {
++    fn fixed_mode_framing_matches_the_public_helper() {
+         fixed_mode_framing_for::<Falcon512>();
+         fixed_mode_framing_for::<Falcon1024>();
+     }
 diff --git a/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs b/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs
 index cf89141..8b85b8c 100644
 --- a/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs
