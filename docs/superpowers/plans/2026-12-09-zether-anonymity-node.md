@@ -275,7 +275,8 @@ and sentences to the same places. Each line is one amendment with the Change it 
 |---|---|---|
 | `D/gateway.md` NODE-GW-0005 | `GET /v1/gateway` lists, per chain, `pool_tokens`: one object per pool token the gateway serves, with `token`, `design`, `fee_min`, `fee0_entries` and the design's own fields; the announce is what the intake applies when it answers; nothing authenticates it beyond the transport | PQP-0128, ZAP-0089 |
 | `D/job-api.md` NODE-JOB-0030 "Payment" | `GET /v1/info` answers the same values from the same source | PQP-0128, ZAP-0089 |
-| `D/gateway.md` NODE-GW-0003 | a door-A pool job's `intent_id` is computed by the node, by the design's own formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the origin key in `~gateway`; a post under a stored id answers `200` with the row's state; a `dead` row is followed by a first post at the next origin generation | PQP-0129, ZAP-0090 |
+| `D/gateway.md` NODE-GW-0003 | a door-A pool job's `intent_id` is computed by the node, by the design's own formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the origin key in `~gateway`; a post under a stored id answers `200` with the row's state; a `dead` row is followed by a first post at the next origin generation, by NODE-JOB-0022 as the next row amends it | PQP-0129, ZAP-0090 |
+| `D/job-api.md` NODE-JOB-0022, and each clause that names when `origin.generation` increments at door A | NODE-JOB-0022 is the one rule: for a row `dead`, its first post at the next origin generation holds for every door-A pool entry of both designs, signed or not, beside the proof-carrying PQZ entry, and its "Other kinds keep generation 0" excepts them. Each other clause then names no kind and points to NODE-JOB-0022: NODE-JOB-0004's sentence "`generation` increments on operator requeue, or on door A's re-post of a `dead` PQZ debit" (the idempotency key unchanged); the `origin.generation` row of the field table; `D/gateway.md`'s sentence "For a proof-carrying PQZ entry whose highest-generation row is `dead` …" at the durable EVM door (the family door's copy stands: no pool entry is posted there). An operator requeue's increment is unchanged | PQP-0129, PQP-0169, ZAP-0090 |
 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | a pool row adds `reason` | PQP-0131, ZAP-0091 |
 | `D/store.md` §4 and §6 | `pool_max_valid_for_secs` in the chain's row (default 2,592,000), `pool_work_per_minute` in the namespace's row, `~gateway`'s included (default 6) | PQP-0135, ZAP-0093 |
 | `D/job-api.md` NODE-JOB-0030 "Payment", NODE-JOB-0037's status line | the pool entries resolve as every function does, and that resolution is enforced for them with the pool round; a pool entry that resolves to a charge on a chain whose `fee_recipient` is unset announces no `fee_min` and is refused `POOL_FEE_BELOW_QUOTE` | PQP-0135, ZAP-0093 |
@@ -296,7 +297,8 @@ them. The EVM door becomes that, not a second mechanism.
 **Required properties** (the Transitional note; NODE-GW-0005's `/v1/ops` paragraph read for the EVM routes):
 - an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, committed before
   the `202`; its origin key is its typed digest, which is its `intent_id`;
-- a second post of the same item answers `200` with the stored state and inserts nothing;
+- a second post of the same item is answered by [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) (as SH-D amends
+  it; a live row: the existing job, nothing inserted; a `dead` row: that rule's generation decision, SH-8);
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
@@ -489,7 +491,7 @@ left `QUOTA` with nothing simulated; the simulation, a revert refused by name; t
 computed by the node from the pool's formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the
 origin key; a post under a stored id answers `200` with that row's state, is never compared with the stored body
 and never replaces it (the one exception is a pool's own rule, in its plan); a `dead` row is followed by a first
-post at the next origin generation. `GET /v1/intents/{intent_id}` adds `reason` for a pool row: the waiting reason
+post at the next origin generation (NODE-JOB-0022, as SH-D amends it), signed entry or not. `GET /v1/intents/{intent_id}` adds `reason` for a pool row: the waiting reason
 while `queued`, the error of a terminal row, absent otherwise. The answers follow the gateway's error contract
 ([NODE-GW-0006](../../node/gateway.md#NODE-GW-0006)). A pool job is never on the mesh. The node adds no check of what
 the token enforces.
@@ -597,7 +599,7 @@ an amendment replaces.
 | Rule of the spec | Amends | What is written |
 |---|---|---|
 | SH-D | as its table says | the text common to both pools, if the PQZ round has not written it |
-| ZAP-0089 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the Zether object of `pool_tokens`: `relayer` (the native id of the chain's `fee_recipient`, 32 zero bytes when it is unset), `fee_min` as `{withdraw, deposit_hidden}`, `fee0_entries`; a withdraw's `relayer` and a hidden deposit's `t.beneficiaryUA` are that id; `GET /v1/info` gains `relayer`, `withdraw` and `deposit_hidden`; the pins |
+| ZAP-0089 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the Zether object of `pool_tokens`: `relayer` (the native id of the chain's `fee_recipient`, 32 zero bytes when it is unset), `fee_min` as `{withdraw, withdraw_hidden, deposit_hidden}` (controller call 302), `fee0_entries`; a withdraw's `relayer` and a hidden deposit's `t.beneficiaryUA` are that id; `GET /v1/info` gains `relayer`, `withdraw`, `withdraw_hidden` and `deposit_hidden`; the pins |
 | ZAP-0090 | NODE-GW-0003; a note at [NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013) | the table of the six entries' digests; a withdraw's id does not cover its proof bytes; a second post never compared with the stored body; the pins |
 | ZAP-0091 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | `reason`: `POOL_ROOT_STALE`, `POOL_WORK_BUDGET`, and the terminal errors |
 | ZAP-0092 | `D/indexer-feeds.md`, its pool section | a Zether part: the route on a Zether pool token with ZAP-0066's ordered pages and root views; no mode check; the unkeyed scalars and the keyed views not served; the feed rows; the pins |
@@ -743,9 +745,15 @@ built once by whichever node round comes first.
 
 **Required properties:** the Zether object of `pool_tokens` carries `design` `"zether"`, `relayer` as a `bytes32`
 (the native id of the chain's `fee_recipient`; 32 zero bytes when it is unset), `fee_min` as
-`{withdraw, deposit_hidden}` in decimal strings, and `fee0_entries` (the public deposit, the ragequit, the ASP
-root, where this gateway takes them). **(job API)** `GET /v1/info` gains `relayer`, `withdraw` and
-`deposit_hidden`, from the same source.
+`{withdraw, withdraw_hidden, deposit_hidden}` in decimal strings (controller call 302, the note below), and
+`fee0_entries` (the public deposit, the ragequit, the ASP root, where this gateway takes them). **(job API)**
+`GET /v1/info` gains `relayer`, `withdraw`, `withdraw_hidden` and `deposit_hidden`, from the same source.
+
+**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** ZAP-0089: `fee_min` is `{withdraw, withdraw_hidden, deposit_hidden}`,
+one named minimum per priced entry, and `GET /v1/info` gains `withdraw_hidden` too. Test:
+`fee_min_names_each_withdraw_entry` (the two withdraws priced apart at 2 and 5: both announced; a hidden-amount
+withdraw at 2 refused `POOL_FEE_BELOW_QUOTE`, at 5 queued; a public-amount one at 2 queued). Mutant:
+`announce-one-withdraw-minimum`, killed by it.
 
 - [ ] **Step 1: Write the failing tests:** ZAP-0089's announce pin (a pool token listed with every field, `relayer`
   equal to the chain's `fee_recipient` left-zero-padded); `relayer_is_32_zero_bytes_when_fee_recipient_is_unset`;
@@ -801,11 +809,15 @@ gateway a wallet chose: the same signed bytes at two gateways end as one landing
   `wrong_auth_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
   `correct_auth_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent));
   `fee0_signed_entry_taken_on_private_refused_on_public`; `exclusion_not_taken_at_the_door`;
-  `same_public_deposit_at_two_nodes_one_lands_one_consumed`.
+  `same_public_deposit_at_two_nodes_one_lands_one_consumed`;
+  `signed_entry_reposted_after_dead_is_a_first_post` (a public deposit whose job ended `dead` before its block
+  bound, its UA nonce unused, posted again with the same fields: the same `intent_id`, inserted at the next origin
+  generation and sent; posted while its row is live, `200` and one job, the control; fix re-read 7, Z-R34).
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`ZPN_TASK=8`): `fee0-entry-on-public-taken-without-a-policy`;
   `exclusion-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `consumed-reported-dead`;
-  `signed-entry-simulated-before-its-auth` (ZAP-0120); `non-cheap-auth-check-takes-no-unit` (ZAP-0120).
+  `signed-entry-simulated-before-its-auth` (ZAP-0120); `non-cheap-auth-check-takes-no-unit` (ZAP-0120);
+  `dead-signed-row-answered-200` (ZAP-0090).
 - [ ] **Step 6: Commit** `zether-pool node T8: the Zether entries at door A (ZAP-0091, ZAP-0120)`.
 
 ## Part F — reads, the job API, operations
