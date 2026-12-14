@@ -12,6 +12,8 @@
 | `src/lib.rs` | `verify(input)`: the precompile input of CTR-PQZ-0052 to valid or one named `Refusal` (CTR-PQZ-0051); `lo`, `hi`, `MAX_BODY`, `MAX_INPUT` (Task 6) |
 | `tests/verify.rs`, `tests/sequence_*.rs` | each refusal with its control, the length bounds, the setup of `2^k` for every N, the verdict independent of earlier calls |
 | `tests/max_body.rs` | `MAX_BODY` derived from the wire grammar |
+| `src/prove.rs` | `prove` (feature `prove`, off in the node's build): each signature checked first as `FnDsa.sol`'s `Falcon.verify` does (`falcon-rs` round-3, padded format), the first bad one refused by index; the proof returned only if `verify` accepts it (Task 7) |
+| `tests/prove.rs` | feature `test-hooks`: valid records, the message length, counts and keys, a signature valid only under FN-DSA framing, the non-canonical bodies (−0, 2,048, a non-zero tail), the self-verify |
 | `tests/entropy_check.rs` | the integer min-entropy check of Akita patch `0001` against the float oracle |
 | `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`) |
 

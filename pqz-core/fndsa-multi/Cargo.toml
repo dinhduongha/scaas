@@ -15,6 +15,19 @@ aerie = { path = "../../vendor/aerie-49b6c21/crates/aerie", default-features = f
 # verify (Task 6): the per-record frame's magic, and the Akita setup of 2^k kept for every count of that k
 # (`FalconVerifierSetup::akita`); `internals` adds accessors only, no behaviour (vendor/aerie-49b6c21 lib.rs)
 aerie-falcon = { path = "../../vendor/aerie-49b6c21/crates/aerie-falcon", features = ["internals"] }
+# prove (Task 7, feature `prove`, off in the node's build): Aerie's prover, one thread (no `parallel`), and the
+# registry's round-3 Falcon for the pre-check of every signature as FnDsa.sol's Falcon.verify does
+aerie-prover = { path = "../../vendor/aerie-49b6c21/crates/aerie-prover", default-features = false, optional = true }
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3"], optional = true }
+
+[features]
+prove = ["dep:aerie-prover", "dep:falcon-rs"]
+# a fault injected into the proof before `prove`'s self-verify (its test and mutant only)
+test-hooks = ["prove"]
+
+[[test]]
+name = "prove"
+required-features = ["test-hooks"]
 
 # wasm32-unknown-unknown: getrandom 0.2's JS backend, which Akita's akita-algebra turns on (rand_core/getrandom); spec
 # CTR-PQZ-0050. The packages it adds are the "Only in our lock" list of vendor/aerie-49b6c21.VENDORED.md.

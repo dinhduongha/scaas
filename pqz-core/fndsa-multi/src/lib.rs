@@ -7,6 +7,13 @@
 
 use std::sync::OnceLock;
 
+#[cfg(feature = "prove")]
+mod prove;
+#[cfg(feature = "test-hooks")]
+pub use prove::prove_with_fault;
+#[cfg(feature = "prove")]
+pub use prove::{prove, ProveRefusal, SIGNATURE_BYTES};
+
 use aerie_falcon::protocol::wire::test_support::MAGIC_PCS;
 use aerie_falcon::{
     verify_aggregate, AggregationError, AggregationRecord, AggregationStatement,
