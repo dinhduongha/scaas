@@ -165,8 +165,15 @@ the wallet before it posts; a withdraw proved again against a newer root has ano
 NODE-JOB-0030 still lets only one withdraw of a nullifier be live. The id is the job's origin key in `~gateway`. A post
 whose id names a stored row answers `200` with that row's state; a row `dead` is followed by a first post at the next
 origin generation: [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s rule for a proof-carrying PQZ entry, which
-this rule extends to the pool entries. That rule's "Other kinds keep generation 0" and the `origin.generation` row of
-`docs/node/job-api.md` are amended with it (ZAP-0088; fix re-read 5, Z-R23). A withdraw's id
+this rule extends to the pool entries, signed or not. NODE-JOB-0022 stays the one rule of when a door-A post takes
+the next generation, and every clause of `docs/node/` that names that moment is amended with it (ZAP-0088; fix
+re-reads 5 and 6, Z-R23, Z-R28): NODE-JOB-0022's own "Other kinds keep generation 0";
+[NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004)'s sentence "`generation` increments on operator requeue, or on
+door A's re-post of a `dead` PQZ debit" (the idempotency key unchanged); the `origin.generation` row of
+`docs/node/job-api.md`'s field table; and `docs/node/gateway.md`'s sentence "For a proof-carrying PQZ entry whose
+highest-generation row is `dead` …" at the durable EVM door (the family door's copy stands: no pool entry is posted
+there). The last three then name no kind and point to NODE-JOB-0022; an operator requeue's increment is unchanged.
+A withdraw's id
 does not cover its proof bytes (a signed entry's does: its struct holds the proofs' hashes), and a second post under
 a stored id is never compared with the stored body and never replaces it.
 Pins: one withdraw posted twice, `202` then `200` with one job; a second proof of the same nullifier, another id,

@@ -1324,7 +1324,9 @@ repeating the first's delivery bytes). Mutant: `payout-proven-on-matched-deliver
 `two_calls_of_one_device_one_record_both_payout_unproven` (a plain withdraw whose job read `dead` while its attempt
 can still land, then a second call for the same note, amount and fee to another recipient; each landing order:
 both operations landed with `payout: unproven`, neither recipient reported as paid; a second call at another
-amount, the control: one landed, one consumed). (2) When several
+amount, the control: one landed, one consumed). Mutant (fix re-read 6, Z-R31):
+`payout-proven-on-matched-plain-record` (a plain withdraw whose landed record matches the local attempt reported
+`payout: proven` for the local recipient), killed by it. (2) When several
 attempts match the landed record (a plain public-amount withdraw built for two relayers at one fee), the operation is
 landed once, the result names every matching attempt and says the relayer paid is not known from state; no event read
 is made. Test: `two_relayers_one_fee_both_attempts_named` (each inclusion order, no logs; fees 2 and 5 naming one

@@ -201,10 +201,10 @@ B-2): an attempt already handed to a relayer can still land (an ASP may post its
 return an earlier association root, [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)), so it stays live until it
 lands, is consumed or expires (ZAP-0077), with the note's state (ZAP-0078) shown beside it. **Where another attempt
 goes** (Codex L3L4 E-9): it is another attempt of the same operation (ZAP-0059: all kept until one lands or each
-expires) with another `intent_id`, and a gateway that holds a live job of the operation refuses it
-(`POOL_NOT_ADMITTED: pending`, one live withdraw per nullifier, ZAP-0090). So the SDK builds an attempt only for a
-relayer of its list that holds no live job of this operation, the next such relayer of the list (ZAP-0059), bound to
-that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. With no such
+expires). The SDK builds an attempt only for a relayer of its list that holds no live job of this operation (what a
+gateway answers a post while it holds one is the node's rule,
+[ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090); fix re-read 6, Z-R29), the next such relayer of the list
+(ZAP-0059), bound to that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing. **No attempt is
 proved ahead and held unsent** (the part of controller call 306 that stands, replacing 305; fix re-read 2 of
 2026-12-14, Z-R11, Z-R12): a proved attempt is a Ready row, which `resume` sends
