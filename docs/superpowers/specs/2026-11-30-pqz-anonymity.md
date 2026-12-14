@@ -2011,7 +2011,8 @@ next audit round). The owner closed the L0 review loop after this round:
      the owner may override; SPECIFIED).
 295. PQZ only: a verifier signer is counted only when its `valid_max_secs` is at least the verdict margin plus
      120 s (was plus 60 s), so that a multiple of 60 at or above head time + margin + 60 s exists at every head
-     time (Codex re-read of 2026-12-14, B-6, C-5; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
+     time, and only when its `request_max_secs` is at least 120 s, by the same count for `expiresAt` (Codex re-read of
+     2026-12-14, B-6, C-5, and its fix re-read, P-3; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
 296. Zether only: call 294's twin. The Zether SDK's kept records that are no opening are sealed by `ua-rs` in a
      second form of the box (label `"SCAAS-ZAP-RECORD-V1"`; a record type and a scope, one pool or the UA with an
      all-zero chain word and token, in the associated data) and opened to the SDK; a kept entry stays opaque and

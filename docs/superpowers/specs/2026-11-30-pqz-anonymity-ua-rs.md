@@ -222,7 +222,13 @@ those of its version for a per-version key), so a view handle refuses a request 
 issues only for a pool that one of its carried entries dedicates to its version (the Change of 2026-12-14 below). A handle whose
 dedications are not confirmed exports no view key (`KemDedicationsUnconfirmed`, PQP-0116; Codex re-read of
 2026-12-14, B-1, C-2): its list, empty after a restore from the seed, would be read as complete, every version it
-does not name taken as shared. The carried list is
+does not name taken as shared. **The export reads first** (Codex fix re-read of 2026-12-14, P-1): before a shared or a
+full export the exporting handle makes the issuance's read of its UA's `paymentKemVersions` (below; one final block,
+the same read rule) and applies the issuance's rule to it: a listed version outside those its sealed store knows
+refuses the export (`KemDedicationsUnconfirmed`) until the user confirms it there, and a read that fails exports
+nothing. So a device that has not scanned since another device of the same seed published and dedicated a version
+exports no list that omits it; what remains is a version published after that read, R3-S-1's limit below. A
+per-version export carries its own version's entries only and makes no such read. The carried list is
 complete for the versions the registry listed at the export: a version the import lists that no entry names is taken
 as shared, and the import's display shows every listed version with its status (dedicated to a pool by a carried
 entry, or shared) before the handle issues; a version published and dedicated between the export and the import is
@@ -484,7 +490,7 @@ attestation and a `check` confirmation belong to no single pool. The type and sc
 record call returns the plaintext to the SDK, which a kept entry's never does, and the two forms never cross: each
 of these is one refusal (`Argument`), nothing returned: a kept entry handed to the record call, a record handed to
 a pool call as an entry, a record of another UA, handle tier, type or scope, and one changed in one byte. The SDK
-puts no `ρ`, `seedLeg`, seed or key in a record. A record is outside seed-only recovery, as PQP-0117 says. Tests: a
+puts no `ρ`, `seedLeg`, seed or secret key in a record (a paid request's public `kemPk` is kept, PQP-0117). A record is outside seed-only recovery, as PQP-0117 says. Tests: a
 cosigner's approved role-2 attestation sealed before any token is chosen, the process restarted over a plain
 `SecureStore`, opened and used for the role-3 check; that record opened under another UA, as another type and
 under a pool's scope, each refused; a kept entry given to the record call and a record given to a proving call,
