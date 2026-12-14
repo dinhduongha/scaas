@@ -441,6 +441,13 @@ incoming handle of the same UA and token, and the reverse (one tier, two scopes;
 restore from the seed; an entry whose
 index holds another leaf dropped, the entry of the canonical leaf kept.
 
+**Change (owner 2026-12-14): no count limit, no eviction.** [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s
+Change of this day is the rule: each kept entry is sealed on its own under the key and AAD above and rests in the
+caller's store; a call takes only the entries of the line or positions it works on; "the box" above reads as the set
+of a handle's sealed entries, and its length bound as an entry's length and the count of entries one command takes;
+no entry is removed, replaced or refused to make room; a line of unknown value is continued by a sealed entry that
+holds no value and is barred from proving.
+
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
 delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's
 record in nothing but whose key it is sealed to. The facade draws a scheme-1 key pair from the OS generator (ML-KEM-1024

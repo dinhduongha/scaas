@@ -478,3 +478,21 @@ names where the release's transcript file is; the SDK fetches it through `scaas-
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), then checks its sha256 against the release's row
 (`POOL_TRANSCRIPT_SHA256`) before it hands the bytes to the facade, which checks them again (ZAP-0074). A file whose
 hash differs is refused and never handed on.
+
+**Change (owner 2026-12-14): the kept entries have no count limit and none is evicted.** It restates (a) of the
+Change of 2026-12-09 above, and ZAP-0074's Change of that day, where they read as one sealed blob with a bound of
+its own. (1) **Where they rest.** The kept entries (a received note's `ρ`, a replacement opening, an outgoing
+deposit's opening, the live opening of a line) rest in the client's store, like the other sealed data: `ua-rs` seals
+each entry on its own, under ZAP-0074's box key and associated data, and the SDK stores it as an item of the
+`SecureStore` it was opened over. "The box" reads as the set of those items for one UA, pool and handle. (2) **What
+a call takes.** A call takes, as named inputs, only the entries of the line or the positions it works on, never the
+set, so a command's size is bounded by the command, whatever the store holds. ZAP-0074's length bound is an entry's
+length and the count of entries one command takes, both the plan's. (3) **No limit, no eviction.** The set has no
+count limit (the L3 plan's limit of 4,096 entries is withdrawn), and no entry is removed, replaced or refused to make
+room. ZAP-0074's canonical-leaf rule stands: an entry whose position holds another leaf is dropped. (4) **A line of
+unknown value.** A line whose value the handle does not know (a discrete log above the device's bound, ZAP-0053; an
+own hidden deposit on a full view handle, ZAP-0087) is followed across calls by an authenticated record: a sealed
+entry that holds no value and is bound to canonical chain data, checked against the pages of each call that uses it.
+Such a line is barred from proving: no proving call takes that entry. **Why:** three review rounds of the L3 plan's count limit and eviction rules each raised new P2 findings, and a
+mechanism whose review does not converge is removed (owner 2026-12-01). Tests: the L3 plan's (its
+controller call 12).

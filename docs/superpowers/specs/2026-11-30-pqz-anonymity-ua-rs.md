@@ -413,6 +413,24 @@ restores the opened deliveries' entries (`ρ`, `seedLeg`); the rest added since 
 seed: replacement openings, issued requests, dedication records and kept attestations (PQP-0117's sealed records);
 PQP-0117's issuance rule keeps an older box from issuing a paid `k` again (round-2 review P-11).
 
+**Change (owner 2026-12-14): the kept entries have no count limit and none is evicted.** It restates the Change of
+2026-12-09 above, and PQP-0117's of that day, where they read as one sealed blob with a bound of its own. (1)
+**Where they rest.** The kept entries (an opened delivery's `ρ` and `seedLeg`, a replacement opening, the live
+opening of a line) rest in the client's store, like the other sealed data: the facade seals each entry on its own,
+under the box key and associated data above, and the SDK stores it as an item of the `SecureStore` it was opened
+over. "The box" reads as the set of those items for one UA, pool and handle, and "an older box handed back" as an
+older entry handed back, or one left out. (2) **What a call takes.** A call takes, as named inputs, only the entries
+of the line or the delivery identities it works on, never the set, so a command's size is bounded by the command,
+whatever the store holds. The box's length bound above is an entry's length and the count of entries one command
+takes, both the plan's. (3) **No limit, no eviction.** The set has no count limit (the L3 plan's limit of 4,096
+entries is withdrawn), and no entry is removed, replaced or refused to make room. PQP-0092's recheck stands: an
+entry that no longer matches the canonical words is kept apart and never counted. (4) **A line of unknown value.** A
+line whose value the handle does not know (a full handle's own hidden deposit, above) is followed across calls by an
+authenticated record: a sealed entry that holds no value and is bound to canonical chain data, checked against the
+words of each call that uses it. Such a line is barred from proving: no proving call takes that entry. **Why:** three review rounds of the L3 plan's count limit and eviction rules each raised new P2 findings, and a
+mechanism whose review does not converge is removed (owner 2026-12-01).
+Tests: the L3 plan's (its controller call 11).
+
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
 `PURPOSE_PQZ_VERIFY_REQUEST` for the classes VS-0003 authenticates by `requestSig`, after PQP-0104's check before a
