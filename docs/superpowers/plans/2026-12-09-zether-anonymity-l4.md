@@ -1420,38 +1420,44 @@ request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_t
 proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
 `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
 
-**Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted until that job reads `dead` (the paragraph of calls 306 and 307 below).
+**Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
-**Added (spec fix of 2026-12-14; controller call 306, replacing 305, and call 307, replacing 306's reading of a
-`dead` job and the B-23 rule; fix re-reads Z-R11, Z-R12, Z-R16 to Z-R18).** ZAP-0060, two properties.
+**Added (spec fix of 2026-12-14; controller call 306, replacing 305, and call 308, replacing 307, 306's reading of a
+`dead` job and the B-23 rule; fix re-reads Z-R11, Z-R12, Z-R16 to Z-R18, Z-R20 to Z-R22).** ZAP-0060, two
+properties.
 (1) "Where another attempt goes": no attempt is proved ahead and held unsent; an attempt is built only for a relayer
 of the list that holds no live job of this operation and is sent when built, with nothing posted to a relayer that
-holds one; with no such relayer (one relayer; two or more, each holding a job) nothing is built until a job reads
-`dead`. (2) "After a job reads `dead`": no rule per error. A `dead` status, whatever its error and whether or not
-`queued` was read before, says only that its relayer holds no live job of the operation; it ends no row (a row ends
-by ZAP-0077's facts) and no operation. For an operation that has not ended the next build is a first build from
-state read again (the operation's record at a final block, both windows at the head): landed or consumed, nothing;
-else one attempt per `dead` job, under the kept request and confirmation, for the next relayer holding no live job
-(the dead job's own when no other is free), sent when built.
-Tests: `job_held_by_every_relayer_proves_nothing_until_dead` (one relayer, its admitted job read `queued` under
+holds one; with no such relayer (one relayer; two or more, each holding a job) nothing is built. This holds for an
+operation none of whose jobs has read `dead`.
+(2) "A job read `dead` ends the SDK's work on that attempt": whatever its error and whether or not `queued` was
+read before, nothing is proved or posted because of it, no cause is read from it, no relayer is taken as free by
+it, and no further attempt of that operation is built by the SDK. The status ends no row (a row ends by ZAP-0077's
+facts) and no operation; the result carries the operation's state and the job's status and error. A new attempt
+starts only with the caller's new withdraw call: a new operation and a first submission from state read then. Its
+`intent_id` is the digest of its own fields; under an id the gateway already holds, the SDK passes on the gateway's
+answer (ZAP-0090: a `dead` row, a first post; a live row, `200` with its state).
+Tests: `job_held_by_every_relayer_proves_nothing` (one relayer, its admitted job read `queued` under
 `POOL_ROOT_STALE`, the note root out of the ring: zero proofs and zero posts while queued, with and without a
-restart and a `resume` between two polls; two relayers each holding a job: the same; then one job `dead`: one
-proof, one post, to that relayer); `free_relayer_gets_the_next_attempt_at_once` (two relayers, one free: one proof
-bound to the free one and sent, zero posts to the other; the control; the refusal `POOL_NOT_ADMITTED: pending` is
-the node plan's test, ZAP-0090); `after_dead_the_next_build_is_a_first_build` (the build after `dead` compared with
-a first build from the same state: the same reads, the same roots, witness and kept terms at the proving call;
-parametrized over the error, `POOL_REPROVE` and "expired before submit", over the job read `queued` before or
-never, and over the state: the note root out of the ring, both roots held, the nullifier in the spend pages, where
-nothing is built); `dead_attempt_expires_its_own_row_only` (two attempts at two relayers, block bounds 100 and 110,
-the first job read `dead` at final block 101: that row expired, the second row and the operation live, one attempt
-built for the freed relayer; both bounds passed: the operation expired, nothing built, the control).
-Mutants: `reprove-while-a-relayer-holds-the-job`, killed by the first's proof counts before `dead` (its variant
-that reads the list's length alone, by the two-relayer case); `dead-read-by-its-error`, killed by the third's
-"expired before submit" cases; `dead-expiry-ends-the-operation`, killed by the fourth.
-Removed with the dispatch (call 307): the tests `dead_reprove_seen_first_reproves`,
+restart and a `resume` between two polls; two relayers each holding a job: the same);
+`free_relayer_gets_the_next_attempt_at_once` (two relayers, one free: one proof bound to the free one and sent,
+zero posts to the other; the control; the refusal `POOL_NOT_ADMITTED: pending` is the node plan's test, ZAP-0090);
+`dead_job_builds_nothing` (a job read `dead`: zero proofs and zero posts, the counts unchanged after the same
+terminal job is polled again and after a restart and a `resume`; parametrized over the error, `POOL_REPROVE` and
+"expired before submit", over the job read `queued` before or never, over the state, the note root out of the ring
+and both roots held, and over the list: one relayer, a second one free, a second one holding a live job that then
+lands, the operation landed; the result names the operation's state and the job's error, the dead attempt's row
+live until its block bound and expired after it; then the caller's second call: one proof, one post, a first
+submission, the control).
+Mutants: `reprove-while-a-relayer-holds-the-job`, killed by the first's proof counts (its variant that reads the
+list's length alone, by the two-relayer case); `build-after-dead`, killed by the third's zero counts.
+Removed with call 307's build after `dead` (call 308): the tests `job_held_by_every_relayer_proves_nothing_until_dead`
+(its cases before `dead` are the first test above), `after_dead_the_next_build_is_a_first_build` and
+`dead_attempt_expires_its_own_row_only`, and the mutants `dead-read-by-its-error` and
+`dead-expiry-ends-the-operation`.
+Removed earlier, with the dispatch (call 307): the tests `dead_reprove_seen_first_reproves`,
 `dead_reprove_past_the_bound_expires`, `dead_reprove_with_the_note_spent_proves_nothing`,
 `stale_job_at_the_only_relayer_proves_nothing_until_dead`, `stale_job_reproves_for_a_free_relayer_at_once` and
-`dead_reprove_expires_its_own_attempt_only` (their cases are the four tests above) and the mutants
+`dead_reprove_expires_its_own_attempt_only` and the mutants
 `reprove-only-after-queued-stale` and `reprove-ahead-of-the-dead-job`; with call 305's held attempt, earlier:
 `dead_reprove_sends_the_held_attempt`, `…_after_a_restart`, `dead_reprove_rebuilds_when_the_held_root_left`,
 `dead-reprove-builds-again`.

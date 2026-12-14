@@ -205,40 +205,44 @@ expires) with another `intent_id`, and a gateway that holds a live job of the op
 (`POOL_NOT_ADMITTED: pending`, one live withdraw per nullifier, ZAP-0090). So the SDK builds an attempt only for a
 relayer of its list that holds no live job of this operation, the next such relayer of the list (ZAP-0059), bound to
 that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. With no such
-relayer (one relayer; two or more, each holding a job) it builds nothing and waits for a job's end. **No attempt is
+relayer (one relayer; two or more, each holding a job) it builds nothing. **No attempt is
 proved ahead and held unsent** (the part of controller call 306 that stands, replacing 305; fix re-read 2 of
 2026-12-14, Z-R11, Z-R12): a proved attempt is a Ready row, which `resume` sends
 ([the lifecycle's §5](2026-12-08-confidential-op-lifecycle.md)), and the roots read now may be gone when the job
 ends. The wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and
 leaves no job ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so the next attempt goes to the same relayer at
 once (round-2 review Z-6).
-**After a job reads `dead`** (controller call 307, replacing call 306's reading of a `dead` job and, before it, the
-rule of the Codex full read's B-23; fix re-read 3 of 2026-12-14, Z-R16): the SDK keeps no rule per error. A status
-`dead` is a hint, never a fact ([ZAP-0091](2026-12-08-zether-anonymity-node.md#ZAP-0091)), whatever its error
+**A job read `dead` ends the SDK's work on that attempt** (controller call 308, replacing call 307's build after a
+`dead` job, call 306's reading of one and the rule of the Codex full read's B-23; fix re-read 4 of 2026-12-14, Z-R20
+to Z-R22; the mechanism's review did not converge in four rounds, so it is removed). Whatever the job's error
 (`POOL_REPROVE`, "expired before submit", a contract error by name;
-[NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)) and whether or not the wallet read the job `queued` before (a
-restart between two polls, a gateway polled late). It tells the SDK one thing: that relayer holds no live job of the
-operation now. It ends no row and no operation: the attempt's row ends by ZAP-0077's facts alone (landed, consumed,
-expired at its own block bound), and the operation expires when each of its attempts has. For an operation that has
-not ended, the SDK then builds as it builds the operation's first attempt, from state read again and from nothing
-the dead job said: the operation's record at a final block (ZAP-0077) and both windows at the head (above). Landed
-or consumed: nothing is built. Otherwise one attempt per job read `dead`: against the newest roots, the association
-witness rebuilt at the head (a label with no witness there: nothing more is proved, as above), under the kept
-request and confirmation (ZAP-0059), for the relayer the rule above names, which is the dead job's own when no other
-is free, and sent when it is built. What a first build refuses, this one refuses the same way.
+[NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)) and whether or not the wallet read the job `queued` before,
+the SDK proves nothing and posts nothing because of it, reads no cause from it and takes no relayer as free by it;
+and once a job of an operation has read `dead`, the SDK builds no further attempt of that operation by itself (the
+rule above and ZAP-0059's next relayer are for an operation none of whose jobs has read `dead`). The status stays a
+hint ([ZAP-0091](2026-12-08-zether-anonymity-node.md#ZAP-0091)): it ends no row and no operation. Each attempt's row
+ends by ZAP-0077's facts alone (landed, consumed, expired at its own block bound), an attempt held by another
+relayer can still land, and the operation expires when each of its attempts has. The SDK reports the operation's
+state (ZAP-0077, with the note's, ZAP-0078) and beside it the job's status and error as the gateway gave them.
+**A new attempt starts only when the caller calls the withdraw again.** That call is a new operation and a first
+submission: built from state read then, shown and confirmed as any first submission, refused as one (a spent note
+among them); the one nullifier lets at most one of all the attempts land. Its `intent_id` is the digest of its own
+fields (ZAP-0090), and the proof bytes are outside it, so a build whose roots, relayer, fee and bounds all equal the
+dead job's has the dead job's id. The gateway takes a post under an id whose row is `dead` as a first post at the
+next origin generation, and answers a post under an id whose row is live `200` with that row's state (ZAP-0090); the
+SDK passes on what the gateway answers and adds no rule of its own.
 Tests: one relayer whose admitted job reads `queued` under `POOL_ROOT_STALE`, the note root out of the ring: no
 proof and no post while that job is queued, with and without a restart and a `resume` between two polls; two
-relayers, each holding a job of the operation: the same; then one job `dead`: one proof, one post, to that relayer;
-two relayers, one free, the control: one proof, bound to the free one and sent at once, no post to the other; a
-mutant that proves while every relayer of the list holds a job killed by the proof counts before `dead` (one that
-reads the list's length alone, by the two-relayer case). After `dead`, the next build equals a first build from the
-same state (the same reads; the same roots, witness and kept terms handed to the proving call), over the error
-(`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never, and the state (the note root out
-of the ring; both roots still held; the nullifier in the spend pages: nothing built); a mutant that builds after
-`POOL_REPROVE` alone killed by the "expired before submit" cases; two attempts at two relayers with block bounds 100
-and 110, the first job read `dead` at final block 101: that row expired, the second row and the operation still
-live, one attempt built for the freed relayer; both bounds passed: the operation expired and nothing built, the
-control; a mutant that ends the operation at the dead attempt's expiry killed by the first of the two. A relayer orders
+relayers, each holding a job of the operation: the same; two relayers, one free, the control: one proof, bound to
+the free one and sent at once, no post to the other; a mutant that proves while every relayer of the list holds a
+job killed by the proof counts (one that reads the list's length alone, by the two-relayer case). A job read `dead`:
+zero proofs and zero posts, the counts unchanged after the same terminal job is polled again and after a restart
+and a `resume`, over the error (`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never,
+the state (the note root out of the ring; both roots still held) and the list (one relayer; a second one free; a
+second one holding a live job, which then lands: the operation landed); the result names the operation's state and
+the job's error, the dead attempt's row live until its block bound and expired after it; then the caller's second
+call, the control: one proof and one post, a first submission. A mutant that builds an attempt when a job reads
+`dead` killed by the zero counts. A relayer orders
 a queued withdraw before newer inserts of its own lane (ZAP-0057); nothing on chain is added.
 
 ## 22. The SDK's calls, records and quotes (SPECIFIED)
@@ -454,7 +458,7 @@ than 30 deposits between the final block and the head: proved from the head's pa
 the head ring only: proved from that list and landed, the note's state still the final scan's, Z-7; with a
 stale job held by the first gateway, the next attempt built for the second relayer and settled there, with no post
 to the first (the refusal `POOL_NOT_ADMITTED: pending` is ZAP-0090's node test; fix re-read 3, Z-R17), and with one
-relayer proved and sent only after the stale job reads `dead`, E-9; calls 306, 307). Round-2 controls (review Z-14): a received
+relayer nothing proved or posted while the stale job is held, nor after it reads `dead`, E-9; calls 306, 308). Round-2 controls (review Z-14): a received
 `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a
 full tree shown spendable as control; the auditor's scan of an unspent hidden deposit whose copy was omitted: `absent`,
 no amount, and one with the copy read.
