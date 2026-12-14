@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10, 11 and 12 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10, 11, 12 and 13 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -109,6 +109,21 @@ ROWS += [
         ("PqzPoolPublicDeposit calldata d", "IUARegistry.UASig calldata poolAuth"),
     ),
 ]
+# Task 13 (PQP-0026): the public withdraw, unsigned, and its statement view
+WD = f"(bytes32,address,{DIGEST},{DIGEST},{DIGEST},{DIGEST},{DIGEST},bytes16,bytes32,uint64,address,uint64,bytes32,{DELIVERY},{DIGEST},uint64,uint64)"
+W = "PqzPoolWithdraw calldata w"
+ROWS += [
+    row(
+        "d7c20a13",
+        f"mtxPoolWithdraw({WD},bytes,{VERDICT})",
+        "mtxPoolWithdraw",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (W, PROOF, V),
+    ),
+    row("2a7f1cfd", f"poolWithdrawStatement({WD})", "poolWithdrawStatement", "bytes memory _p0", "view", "", (W,)),
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
@@ -141,6 +156,14 @@ ERRORS = [
         "type": "error",
     },
     {"inputs": [], "name": "PoolFieldForMode", "type": "error"},
+    # Task 13 (PQP-0026, §6's fee rules)
+    {"inputs": [], "name": "NullifierSpent", "type": "error"},
+    {"inputs": [], "name": "PoolAmountRange", "type": "error"},
+    {"inputs": [], "name": "PoolFeeRecipient", "type": "error"},
+    {"inputs": [], "name": "PoolFeeTooHigh", "type": "error"},
+    {"inputs": [], "name": "PoolNotRelayer", "type": "error"},
+    {"inputs": [], "name": "UnknownAspRoot", "type": "error"},
+    {"inputs": [], "name": "UnknownRoot", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
@@ -184,6 +207,28 @@ EVENTS = [
         "name": "PoolDelivery",
         "type": "event",
     },
+    # Task 13 (PQP-0026)
+    {
+        "anonymous": False,
+        "inputs": [
+            {
+                "components": [
+                    {"internalType": "uint256", "name": "w0", "type": "uint256"},
+                    {"internalType": "uint256", "name": "w1", "type": "uint256"},
+                ],
+                "indexed": False,
+                "internalType": "struct PqzPoolDigest",
+                "name": "nf",
+                "type": "tuple",
+            },
+            {"indexed": False, "internalType": "uint32", "name": "changeIndex", "type": "uint32"},
+            B32("recipient", False),
+            {"indexed": False, "internalType": "uint64", "name": "amount", "type": "uint64"},
+            {"indexed": False, "internalType": "uint64", "name": "fee", "type": "uint64"},
+        ],
+        "name": "PoolWithdrawn",
+        "type": "event",
+    },
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -191,8 +236,8 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS if r["sig"] not in have)
-# Tasks 10-12: the rows name them
-for n in ("PqzPoolDelivery", "PqzPoolDigest", "PqzPoolNoteIn", "PqzPoolPublicDeposit"):
+# Tasks 10-13: the rows name them
+for n in ("PqzPoolDelivery", "PqzPoolDigest", "PqzPoolNoteIn", "PqzPoolPublicDeposit", "PqzPoolWithdraw"):
     E["imports"][n] = "src/pqz/pool/PqzPoolTypes.sol"
 E["imports"] = dict(sorted(E["imports"].items()))
 with open("script/modules/entries.json", "w") as f:

@@ -15,9 +15,17 @@ import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {PqzViewLib} from "../PqzViewLib.sol";
 import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
+import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit, PqzPoolTyped} from "./PqzPoolTypes.sol";
+import {
+    PqzPoolDigest,
+    PqzPoolDelivery,
+    PqzPoolNoteIn,
+    PqzPoolPublicDeposit,
+    PqzPoolTyped,
+    PqzPoolWithdraw
+} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
 ///        bodies the generated module `O` entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
@@ -195,6 +203,43 @@ abstract contract PqzPoolLayer is PqzLayer {
             d, s.pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
     }
+
+    // ------------------------------------------------------------------ public withdraw (PQP-0026)
+
+    /// @notice The public withdraw without the link, in PQP-0026's order: §6's common checks, `PAUSE` (kinds 12 / 13,
+    ///         `_poolPaused`), `PqzPoolWithdrawLib.check` (the digests canonical, the relayer, the fee rules, the range, the link
+    ///         and mode fields, the destination, a free slot, the root, `aspRoot`, the nullifier), the recipient's
+    ///         `_regReceiver` when `amount ≠ 0` and the fee recipient's `_regFeeTo` (kinds 12 / 13; Task 20 completes them),
+    ///         the delivery's lengths, then op 9's proof or verdict over the token's statement, `PqzPoolWithdrawLib.spend`'s
+    ///         effects, and `amount`, `fee` paid out of `SHIELD_POOL`. The link's effects are Task 16's.
+    function _mtxPoolWithdrawBody(
+        PqzPoolWithdraw calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        PqzPoolWithdrawLib.check(w);
+        if (w.amount != 0) _regReceiver(w.recipient);
+        _regFeeTo(w.feeRecipient, w.fee);
+        PqzPoolDepositLib.requireDelivery(w.delivery);
+        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spend(
+            w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
+        );
+        _fromPool(w.recipient, w.amount);
+        _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice PQP-0061: the public withdraw's statement (no state check: a view does not repeat the entry's).
+    function _poolWithdrawStatementBody(PqzPoolWithdraw calldata w) internal view returns (bytes memory) {
+        _poolOn();
+        return PqzPoolStmtLib.withdraw(w);
+    }
+
+    /// @notice §6's `PAUSE` of the withdraws (bit 7): a regulated kind (12 / 13) overrides it with its pause check; the
+    ///         other kinds have no `PAUSE`. (The deposits read it through `_regSender`.)
+    function _poolPaused() internal view virtual {}
 
     /// @notice §6: a pool signature (every one but step 1's): the signer a CTR-PQZ-0012 holder, read as a PQZ key of the
     ///         token's class (`PqzCore._keyOf`; the registry keeps one only for a holder), else `UAPqzHolder`; then

@@ -95,6 +95,7 @@ import {PqzViewLib} from "../src/pqz/PqzViewLib.sol";
 import {PqzPoolInitLib} from "../src/pqz/pool/PqzPoolInitLib.sol";
 import {PqzPoolDepositLib} from "../src/pqz/pool/PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "../src/pqz/pool/PqzPoolStmtLib.sol";
+import {PqzPoolWithdrawLib} from "../src/pqz/pool/PqzPoolWithdrawLib.sol";
 import {PqzPoolHashMds} from "../src/pqz/pool/PqzPoolHashMds.sol";
 import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../src/pqz/PqzWrappedLib.sol";
@@ -2103,9 +2104,10 @@ abstract contract DeployBase is DeployBook {
     /// @notice The link closure of a PQZ token (`test/helpers/Catalogue.sol` `closureLibs`, the order of e2e.py's link
     ///         references as a set): `WrappedLib` and `PqzWrappedLib` only in `WRAPPED_PQZ`; `PqzPoolInitLib` in every PQZ kind (pqz-pool L2 Task 6);
     ///         `PqzPoolDepositLib` in every PQZ kind (module O's link reference, Task 10); `PqzPoolStmtLib`, `PqzPoolHashMds`,
-    ///         `PqzPoolHashP2` in every PQZ kind (step 2's statement and module O's `_poolHash`, Task 11).
+    ///         `PqzPoolHashP2` in every PQZ kind (step 2's statement and module O's `_poolHash`, Task 11); `PqzPoolWithdrawLib`
+    ///         in every PQZ kind (module O's spends, Task 13).
     function _pqzLibs(bool underlying) internal pure returns (address[] memory l) {
-        l = new address[](underlying ? 14 : 12);
+        l = new address[](underlying ? 15 : 13);
         (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
         uint256 n = 3;
         if (underlying) l[n++] = address(WrappedLib);
@@ -2115,7 +2117,8 @@ abstract contract DeployBase is DeployBook {
         l[n + 5] = address(PqzPoolDepositLib); // module O's link reference (PQP-0020's step 1)
         l[n + 6] = address(PqzPoolStmtLib); // PqzPoolDepositLib's and module O's link reference (PQP-0021's statement)
         (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2)); // module O's `_poolHash` (T11-1)
-        if (underlying) l[n + 9] = address(PqzWrappedLib);
+        l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (PQP-0026's spends, Task 13)
+        if (underlying) l[n + 10] = address(PqzWrappedLib);
     }
 
     /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).

@@ -155,8 +155,8 @@ library PqzPoolDepositLib {
 
     /// @dev PQP-0009, PQP-0081: one record per non-empty delivery (`requireDelivery` passed, so `kemScheme` 0 is the empty
     ///      form, which writes nothing): the delivery's bytes as sent by SSTORE2, the record at `deliveryCount++`,
-    ///      `PoolDelivery`.
-    function _deliver(PqzPoolDelivery calldata d, uint32 leafIndex, uint64 depositNo) private {
+    ///      `PoolDelivery`. Internal: a withdraw's change record too (`PqzPoolWithdrawLib`, `depositNo = 2^64 − 1`).
+    function _deliver(PqzPoolDelivery calldata d, uint32 leafIndex, uint64 depositNo) internal {
         if (d.kemScheme == 0) return;
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         uint64 i = l.deliveryCount;

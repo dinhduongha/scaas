@@ -88,6 +88,7 @@ interface IWrappedPqzTokenAbi {
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );
@@ -265,6 +266,7 @@ interface IWrappedPqzTokenAbi {
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
     error NotRateAdmin();
+    error NullifierSpent();
     error OrderClosed(bytes32 orderHash);
     error OrderExpired(bytes32 orderHash);
     error Overfill(bytes32 orderHash);
@@ -275,6 +277,7 @@ interface IWrappedPqzTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
+    error PoolAmountRange();
     error PoolConfigInvalid(uint8 field);
     error PoolCreditConsumed(uint64 depositNo);
     error PoolCreditUnknown(uint64 depositNo);
@@ -282,9 +285,12 @@ interface IWrappedPqzTokenAbi {
     error PoolDepositsFull();
     error PoolDisabled();
     error PoolExpired();
+    error PoolFeeRecipient();
+    error PoolFeeTooHigh();
     error PoolFieldForMode();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
+    error PoolNotRelayer();
     error PoolSinkKeyMismatch();
     error PoolSinkRequired();
     error PoolSinkReserved();
@@ -347,7 +353,9 @@ interface IWrappedPqzTokenAbi {
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
     error UnitsInvariant();
+    error UnknownAspRoot();
     error UnknownEntry(bytes32 entryRef);
+    error UnknownRoot();
     error UnknownUnderlying(address u);
     error UnwrapBelowMin(uint256 out, uint256 minOut);
     error UnwrapRecipientInvalid(address recipient);
@@ -1471,5 +1479,13 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
 
     function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata, IUARegistry.UASig calldata) external {
         _forward(_MO);
+    }
+
+    function mtxPoolWithdraw(PqzPoolWithdraw calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
     }
 }

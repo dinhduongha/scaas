@@ -1111,4 +1111,16 @@ contract NormalPqzTokenO is NormalPqzTokenCore {
     {
         _mtxPoolDepositPublicBody(d, poolAuth);
     }
+
+    function mtxPoolWithdraw(
+        PqzPoolWithdraw calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawBody(w, proof, pqzVerdict);
+    }
+
+    function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolWithdrawStatementBody(w);
+    }
 }

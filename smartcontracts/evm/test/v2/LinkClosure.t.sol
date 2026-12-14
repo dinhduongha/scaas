@@ -26,6 +26,7 @@ import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
 import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
 import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolWithdrawLib} from "../../src/pqz/pool/PqzPoolWithdrawLib.sol";
 import {PqzPoolStmtLib} from "../../src/pqz/pool/PqzPoolStmtLib.sol";
 import {PqzPoolHashMds} from "../../src/pqz/pool/PqzPoolHashMds.sol";
 import {PqzPoolHashP2} from "../../src/pqz/pool/PqzPoolHashP2.sol";
@@ -67,6 +68,7 @@ contract LinkClosureTest is Test {
         "PqzWrappedLib",
         "PqzPoolInitLib",
         "PqzPoolDepositLib",
+        "PqzPoolWithdrawLib",
         "PqzPoolStmtLib",
         "PqzPoolHashMds",
         "PqzPoolHashP2",
@@ -100,6 +102,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzWrappedLib")) return address(PqzWrappedLib);
         if (h == keccak256("PqzPoolInitLib")) return address(PqzPoolInitLib);
         if (h == keccak256("PqzPoolDepositLib")) return address(PqzPoolDepositLib);
+        if (h == keccak256("PqzPoolWithdrawLib")) return address(PqzPoolWithdrawLib);
         if (h == keccak256("PqzPoolStmtLib")) return address(PqzPoolStmtLib);
         if (h == keccak256("PqzPoolHashMds")) return address(PqzPoolHashMds);
         if (h == keccak256("PqzPoolHashP2")) return address(PqzPoolHashP2);

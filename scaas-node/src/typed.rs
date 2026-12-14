@@ -138,6 +138,8 @@ const NESTED: &[(&str, &str)] = &[
     ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
     // PQP-0024: the public deposit's struct, signed by the depositor in the call's own arguments (`poolAuth`; pqz-pool L2 Task 12)
     ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    // PQP-0026: the public withdraw's struct, unsigned (`ctx` binds it; pqz-pool L2 Task 13)
+    ("PqzPoolWithdraw", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -455,6 +457,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // PQP-0024, PQP-0124 (pqz-pool L2 Task 12): the public deposit, SIGNED by `poolAuth` in its arguments (the struct carries
     // `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's round
     ("mtxPoolDepositPublic", P, "PqzPoolPublicDeposit d,UASig poolAuth"),
+    // PQP-0026, PQP-0124 (pqz-pool L2 Task 13): the public withdraw, unsigned and PERMISSIONLESS (the proof of the spend secret
+    // is the authority); anyone sends it unless `w.relayer` names its one sender; the job kind and the relayer's checks are the
+    // node's round
+    ("mtxPoolWithdraw", P, "PqzPoolWithdraw w,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3434,10 +3440,11 @@ mod tests {
         // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`; zether-pool T19 (ZAP-0084): 54 -> 55, the
         // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
         // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
-        // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments)
+        // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments); T13 (PQP-0026): 58 -> 59, the PQZ kinds'
+        // `mtxPoolWithdraw` (PERMISSIONLESS)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            58,
+            59,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

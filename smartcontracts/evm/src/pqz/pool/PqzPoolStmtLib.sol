@@ -12,8 +12,10 @@ import {
     PqzPoolDelivery,
     PqzPoolNoteIn,
     PqzPoolTyped,
+    PqzPoolWithdraw,
     IPqzPoolHash
 } from "./PqzPoolTypes.sol";
+import {PqzSet} from "../PqzSet.sol";
 
 /// @title The pool statements' common part (PQP-0040, PQP-0041): the 192-byte header and the `opTag` of each relation,
 ///        selected from the token's options. A linked external library (PQP-0004), reached by `DELEGATECALL`:
@@ -87,6 +89,7 @@ library PqzPoolStmtLib {
     /// PQP-0011's tag of the label `H_6(π; depositNo)`; op 8 (`R_NOTE_IN`, core §7.2)
     uint8 internal constant TAG_LABEL = 6;
     uint8 internal constant OP_NOTE_IN = 8;
+    uint8 internal constant OP_WITHDRAW = 9;
 
     /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
     ///         `π`, the label `H_6(π; depositNo)` (by the hash at `hash`), the record's commitment `c`, `cm = n.leaf` (the only
@@ -111,6 +114,32 @@ library PqzPoolStmtLib {
             _sinkKey(l.sinkPointer),
             ct
         );
+    }
+
+    /// @notice PQP-0026, core §7.3: the public withdraw's statement (`448 + 64a + 32c + 72l` bytes): the header (`ctx` the
+    ///         `hashStruct` of `w`), `π`, `root`, `aspRoot` (`A1`), `nf`, `changeLeaf`, `vMemo`'s lanes 0 and 1 and the salt's two
+    ///         words `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q` (`C1`, PQP-0008), `be8(amount)`, `be8(fee)`, `linkCommit`
+    ///         and `be8(feeL)` (`L1`). Every word from `w` but `π` (state). No state check: the entry's.
+    function withdraw(PqzPoolWithdraw calldata w) public view returns (bytes memory b) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        b = bytes.concat(header(opTag(WITHDRAW), PqzPoolTyped.ctxOfWithdraw(w)), _pi(l), abi.encode(w.root));
+        if (l.config.associationMode != 0) b = bytes.concat(b, abi.encode(w.aspRoot));
+        b = bytes.concat(b, abi.encode(w.nullifier, w.changeLeaf));
+        if (l.config.ragequitMode == 1) {
+            uint64 s0 = uint64(bytes8(w.salt));
+            uint64 s1 = uint64(bytes8(w.salt << 64));
+            b = bytes.concat(
+                b, bytes16(bytes32(w.vMemo.w0)), abi.encodePacked(s0 % uint64(PqzSet.Q), s1 % uint64(PqzSet.Q))
+            );
+        }
+        b = bytes.concat(b, abi.encodePacked(w.amount, w.fee));
+        if (l.config.auditorLink) b = bytes.concat(b, abi.encode(w.linkCommit), abi.encodePacked(w.feeL));
+    }
+
+    /// `π`'s six `be8` words (state, PQP-0006)
+    function _pi(PqzPoolStore.Layout storage l) private view returns (bytes memory) {
+        uint64[6] storage p = l.pi;
+        return abi.encodePacked(p[0], p[1], p[2], p[3], p[4], p[5]);
     }
 
     /// `pk_pool`: the sink key's `PK` bytes, the data of the SSTORE2 pointer past its leading byte

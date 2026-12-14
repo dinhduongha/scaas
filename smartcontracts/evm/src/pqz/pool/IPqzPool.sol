@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IPqzToken} from "../IPqzToken.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit} from "./PqzPoolTypes.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit, PqzPoolWithdraw} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
 interface IPqzPool {
@@ -63,6 +63,31 @@ interface IPqzPool {
     /// @notice PQP-0009, PQP-0081: delivery record `index` appended (`leafIndex` `2^32 − 1` for a hidden deposit's).
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
 
+    /// @notice PQP-0026: `relayer ≠ 0` and the sender is another address.
+    error PoolNotRelayer();
+
+    /// @notice §6's fee rules: a committed fee above `maxFee` (`maxFee ≠ 0`).
+    error PoolFeeTooHigh();
+
+    /// @notice §6's fee rules: a positive fee with fee recipient zero.
+    error PoolFeeRecipient();
+
+    /// @notice PQP-0026: `amount + fee + feeL ≥ 2^64`.
+    error PoolAmountRange();
+
+    /// @notice PQP-0026: `root` is none of the note tree's last 30 roots (PQP-0007).
+    error UnknownRoot();
+
+    /// @notice PQP-0026: `aspRoot` is not in the association window of the current epoch.
+    error UnknownAspRoot();
+
+    /// @notice PQP-0009: the nullifier has a record.
+    error NullifierSpent();
+
+    /// @notice PQP-0026: nullifier `nf` spent by a public withdraw; its change is leaf `changeIndex`; `amount` to `recipient`,
+    ///         `fee` to the fee recipient.
+    event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -102,6 +127,19 @@ interface IPqzPool {
     ///         leaf `H_1(d_lo, d_hi, passed, label, precommitment)` inserted, the record (`source = 2`, `status = 2`), the
     ///         delivery record if one is given.
     function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth) external;
+
+    /// @notice PQP-0026: the public withdraw, unsigned (`ctx` binds every field; `relayer ≠ 0` names its one sender): op 9
+    ///         (`WITHDRAW`) over the statement the token builds, the nullifier record, the change leaf inserted, `amount` to
+    ///         `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL`.
+    function mtxPoolWithdraw(
+        PqzPoolWithdraw calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: the public withdraw's statement (core §7.3; `ctx` the struct's `hashStruct`); a view does not repeat
+    ///         the entry's state checks.
+    function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view returns (bytes memory);
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);

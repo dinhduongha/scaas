@@ -74,6 +74,11 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         if (mode & MetaTxLib.MODE_FEE_MASK != MetaTxLib.MODE_FEE_NONE) RegulatedBase._regPre(from, sel, mode);
     }
 
+    /// @dev §6 (PQP-0026): `PAUSE` refuses the pool's withdraws (`TokenPaused`).
+    function _poolPaused() internal view override {
+        _notPaused();
+    }
+
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both
     // paths mention): the regulated layer's, then the base kind's
 
