@@ -348,3 +348,58 @@ fn two_builds_two_proofs_first_signed() {
     assert!(check(&f1).is_ok(), "the first build's fields");
     assert!(check(&f2).is_err(), "not the second's");
 }
+
+/// Plan review U-18 (ZAP-0079's ABI-calldata row): `ua/portable.json`'s `registrationCalldata` rows, each of the six
+/// registration entries with 0, 1 and 2 payment KEM entries, built from their named arguments byte for byte; the
+/// selector is the registry row's; `UARegistered`'s topic 0 is the keccak256 of its ABI signature, `UAAttrs` as the
+/// registry's tuple.
+#[test]
+fn registration_calldata_rows() {
+    use scaas_ua::wallet::entries::{registry_call, registry_rows};
+    let p = format!(
+        "{}/../../smartcontracts/vectors/ua/portable.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let rc = &v["registrationCalldata"];
+    let rows = rc["rows"].as_array().unwrap();
+    let hx = |s: &Value| hex::decode(s.as_str().unwrap().trim_start_matches("0x")).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for r in rows {
+        let entry = r["entry"].as_str().unwrap();
+        let n = r["paymentKemCount"].as_u64().unwrap() as usize;
+        assert_eq!(
+            r["args"]["attrs"]["paymentKems"].as_array().unwrap().len(),
+            n
+        );
+        let data = registry_call(entry, &r["args"]).unwrap();
+        assert_eq!(data, hx(&r["calldata"]), "{entry} with {n}");
+        let row = registry_rows()
+            .into_iter()
+            .find(|x| x.entry == entry)
+            .unwrap();
+        assert_eq!(
+            scaas_ua::keccak256(row.signature.as_bytes())[..4],
+            hx(&r["selector"])[..],
+            "{entry}"
+        );
+        seen.insert((entry.to_string(), n));
+    }
+    assert_eq!(seen.len(), 18, "six entries x 0, 1, 2");
+    let attrs = registry_rows()
+        .into_iter()
+        .find(|x| x.entry == "register")
+        .unwrap()
+        .signature;
+    let attrs = attrs
+        .strip_prefix("register(uint16,bytes,")
+        .and_then(|s| s.strip_suffix(",bytes,bytes)"))
+        .unwrap();
+    let event =
+        format!("UARegistered(bytes32,uint16,bytes,{attrs},bytes32,bytes,uint8,uint8,uint8)");
+    assert_eq!(rc["uaRegistered"]["signature"], event.as_str());
+    assert_eq!(
+        scaas_ua::keccak256(event.as_bytes()).to_vec(),
+        hx(&rc["uaRegistered"]["topic0"])
+    );
+}
