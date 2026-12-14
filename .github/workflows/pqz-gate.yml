@@ -120,6 +120,12 @@ jobs:
       - name: clientkeys dependencies
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
+      # gate.sh's step fndsa-multi (spec CTR-PQZ-0055): backends.sh's wasm32 run needs the CLI at the lock's wasm-bindgen
+      # (the glue of getrandom's `js` backend, which Aerie's prover reaches), on the wasm32 target and Node above; as
+      # scaas-ci's pqz job
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: wasm-bindgen@0.2.130
       # the step scripts build with cargo --offline: fetch every crate they build, at its committed lockfile (--locked: a
       # lockfile its manifest would move fails here, so the --offline builds below resolve exactly the committed graphs)
       - name: cargo fetch (locked)
