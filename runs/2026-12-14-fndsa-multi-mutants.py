@@ -757,6 +757,14 @@ TASKS = {
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
             "AssertionError: --fndsa-multi k 3.0",
         ),
+        # item 2 (E-1 / D-C4, CTR-PQZ-0051): every count builds its shapes; a zero body is never Fault
+        (
+            "setup_for: the wrapper built for count + 1 at count 300",
+            [(FLIB, "FalconVerifierSetup::from_derived_setup(count, base.akita().setup().clone())",
+              "FalconVerifierSetup::from_derived_setup(if count == 300 { 301 } else { count }, base.akita().setup().clone())")],
+            crate("--test shapes", "every_count_builds_its_shapes_and_a_zero_body_is_a_named_refusal"),
+            "count 300, a zero body of 1 B: Err(Fault)",
+        ),
     ],
 }
 
