@@ -1069,6 +1069,14 @@ as a hint that changes what is shown and never ends an operation (ZAP-0091).
 
 **Restated from the spec (round 2):** ZAP-0077 (ZAP-0089, ZAP-0120): a public deposit, a ragequit or an ASP root (fee 0) goes only to a gateway whose announce lists it in `fee0_entries`; with none of the wallet's gateways listing it, `SubmitPathNone`, zero sends (round-2 reread Z2-5); its signature is checked at door A before any proof work (ZAP-0120: the node's, no SDK check). Test: a ragequit with no listing gateway refused `SubmitPathNone` with zero sends, the same with one listing gateway sent there as control.
 
+**Added (spec fix of 2026-12-14, controller calls 302, 303; the Codex full read, B-21, B-22).** The announce's
+`fee_min` is read by entry: `withdraw` for the public-amount withdraw, `withdraw_hidden` for the hidden-amount one
+(ZAP-0089); a gateway without the entry's key is passed over. Test: `fee_minimum_selected_by_entry` (2 and 5, both
+orders). Mutant: `fee-min-withdraw-for-both`. The standalone registry writes (`setPaymentKemKey`,
+`setPaymentRequest`; Tasks 11, 14) go through `POST /v1/ua/write` (NODE-GW-0010); test:
+`standalone_registry_write_through_the_gateway` (a registered UA, no native payer; no route and no payer:
+`SubmitPathNone`, zero sends).
+
 - [ ] **Step 1: tests:** the announce parsed, a missing field and an oversized body refused; a withdraw posted to
   one gateway only while a public deposit fans out (the fake chain's per-gateway counters); the `intent_id` equal
   to the vectors' digest for the same fields; a `POOL_REPROVE` status with the nullifier unspent: the row is not

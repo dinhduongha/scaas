@@ -982,7 +982,7 @@ of the cited theorem's conditions (F14-2); 288 `ctx` as each entry's own digest,
 (F14-3); 289 call 267 notes call 275's scope (F14-4); 290 `retarget_refused`'s digest assertion on the two `"call"`
 withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
 
-Controller calls 292–301 (2026-12-14, the Codex re-reads of the L3 and L4 specs) are listed once in the PQZ anonymity
+Controller calls 292–303 (2026-12-14, the Codex re-reads of the L3 and L4 specs) are listed once in the PQZ anonymity
 spec's §17; this design's side: 296 the SDK's own records sealed by `ua-rs` in a second form (ZAP-0074, ZAP-0078);
 297 `knownVersions` in a shared or a full view-key export, the `check` domain `-V2` (ZAP-0087, ZAP-0077, ZAP-0078);
 298 role 1 of the custody attestation binds the payee: `recordDigest` the hash of `ZetherPoolCustodyDeposit`, the
@@ -991,6 +991,9 @@ cosigner's check rebuilding it with the payee it shows (ZAP-0053, ZAP-0074, ZAP-
 ZAP-0077; B-26); 300 every public-amount withdraw is landed with `payout: unproven`, an in-pool transfer reported
 apart as `change: proven`, the stated limit of 2026-12-13 read over both forms (ZAP-0077; C-2); 301 attempts the
 landed record cannot tell apart are all named, the relayer paid not stated, no event read required (ZAP-0077; B-24);
+302 the announce's `fee_min` names one minimum per priced entry, `withdraw_hidden` beside `withdraw` (the node spec's
+ZAP-0089, ZAP-0077; B-21); 303 one gateway route for a registered UA's standalone registry writes,
+`POST /v1/ua/write` (NODE-GW-0010, ZAP-0077; B-22);
 each owner: no, the owner may override, SPECIFIED. Calls 292 to 295 are PQZ's only.
 
 ## 17. Open questions for the owner
