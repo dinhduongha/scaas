@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nethermind.Pqz;
 
@@ -63,17 +64,21 @@ static class FnDsaMultiCal
         ["fndsaMultiSelftestGas"] = gas.Values.Min(),
     };
 
-    /// <summary>The timed pass; returns the schedule form.</summary>
-    internal static JsonObject Time(SortedDictionary<int, List<byte[]>> c, PqzSchedule s, string corpusDir, int n, int cold, double tEc, Action<string> w)
+    /// <summary>CTR-PQZ-0053's row limit (CTR-PQZ-0011), in ms.</summary>
+    internal const double RowLimitMs = 60;
+
+    /// <summary>The timed pass; returns each <c>t_k</c> and the schedule form.</summary>
+    internal static (SortedDictionary<int, double> Tk, JsonObject Sched) Time(SortedDictionary<int, List<byte[]>> c, PqzSchedule s, string corpusDir, int n, int cold, double tEc, Action<string> w)
     {
         w("| k | N | inputs | p50 ms | p95 ms | p99 ms (t_k) | gas | cold first call p99 ms | peak RSS MiB |");
         w("|---|---|---|---|---|---|---|---|---|");
         Dictionary<int, long> gas = [];
+        SortedDictionary<int, double> tk = [];
         foreach (var (k, x) in c)
         {
             List<double> t = [];
             double peak = Pool.PeakMiB(() => t = Cal.Time(x, n, i => Verifies(i, s)));
-            double p99 = Cal.Pct(t, 0.99);
+            double p99 = tk[k] = Cal.Pct(t, 0.99);
             gas[k] = Cal.GasOf(p99, tEc);
             List<double> coldMs = [];
             string self = Environment.ProcessPath!, dll = typeof(FnDsaMultiCal).Assembly.Location;
@@ -87,11 +92,28 @@ static class FnDsaMultiCal
                 coldMs.Add(double.Parse(o.Trim(), System.Globalization.CultureInfo.InvariantCulture));
             }
             w($"| {k} | {1 << k} | {x.Count} | {Cal.F(Cal.Pct(t, 0.5))} | {Cal.F(Cal.Pct(t, 0.95))} | {Cal.F(p99)} | {gas[k]:N0} | {(cold > 0 ? Cal.F(Cal.Pct(coldMs, 0.99)) : "-")} | {peak:F1} |");
-            if (p99 > 60) w($"NOTE k = {k}: t_k {Cal.F(p99)} ms > 60 ms (CTR-PQZ-0011): the build stops, the numbers go to the owner");
         }
         JsonObject sched = Schedule(gas);
         w($"fndsaMultiSelftestGas = the smallest row = {(long)sched["fndsaMultiSelftestGas"]!:N0}");
-        return sched;
+        return (tk, sched);
+    }
+
+    /// <summary>The end of a timed run (CTR-PQZ-0053, review B-2): a <c>t_k</c> above <see cref="RowLimitMs"/> stops the
+    /// build, return 3 and no schedule file (the table above stays in the text output, the numbers go to the owner);
+    /// else the schedule file <c>&lt;label&gt;-engine-pqz.json</c> and 0.</summary>
+    internal static int Write(IReadOnlyDictionary<int, double> tk, JsonObject sched, string outDir, string label, Action<string> w)
+    {
+        int[] over = [.. tk.Where(kv => kv.Value > RowLimitMs).Select(kv => kv.Key)];
+        foreach (int k in over)
+            w($"STOP k = {k}: t_k {Cal.F(tk[k])} ms > {RowLimitMs} ms (CTR-PQZ-0053): the build stops, the numbers go to the owner");
+        if (over.Length > 0)
+        {
+            w("FNDSA_MULTI: a t_k over the row limit; no schedule written");
+            return 3;
+        }
+        JsonObject engine = new() { ["schedules"] = new JsonArray(sched) };
+        File.WriteAllText(Path.Combine(outDir, $"{label}-engine-pqz.json"), engine.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        return 0;
     }
 
     /// <summary>Child: one first call in a fresh process (the verifier's cold setup), its milliseconds.</summary>

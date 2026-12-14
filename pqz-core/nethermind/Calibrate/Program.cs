@@ -414,16 +414,16 @@ static class Cal
             File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
             return 1;
         }
+        int rc = 0;
         if (!dry)
         {
             double tEc = EcMul().tEc;
             W($"t_ecMul median {F(tEc)} ms ({F(6000 / tEc / 1e6)} M gas per ms)");
-            JsonObject sched = FnDsaMultiCal.Time(c, s, dir, N, cold, tEc, W);
-            JsonObject engine = new() { ["schedules"] = new JsonArray(sched) };
-            File.WriteAllText(Path.Combine(outDir, $"{label}-engine-pqz.json"), engine.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            var (tk, sched) = FnDsaMultiCal.Time(c, s, dir, N, cold, tEc, W);
+            rc = FnDsaMultiCal.Write(tk, sched, outDir, label, W);
         }
         File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
-        return 0;
+        return rc;
     }
 
     /// <summary>--dry for ops 0 .. 7: every corpus input of the selected ops against its <c>expect</c> ("1", "0",

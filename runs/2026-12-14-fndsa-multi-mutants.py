@@ -742,6 +742,13 @@ TASKS = {
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
             "AssertionError: ('row 3 raised', None)",
         ),
+        # item 7 (B-2, CTR-PQZ-0053): a t_k over the row limit stops Calibrate --fndsa-multi
+        (
+            "the row limit comparison made unreachable (the stop skipped)",
+            [(CAL_MULTI, "kv.Value > RowLimitMs", "kv.Value > double.MaxValue")],
+            plugin_test("FnDsaMulti_t_k_over_the_row_limit_stops_the_run"),
+            "  Failed FnDsaMulti_t_k_over_the_row_limit_stops_the_run",
+        ),
     ],
 }
 

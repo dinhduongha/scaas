@@ -76,6 +76,35 @@ public class FnDsaMultiCalibrateTests
         }
     }
 
+    /// <summary>CTR-PQZ-0053 (review B-2): a <c>t_k</c> above the 60 ms row limit stops the run: a non-zero return, no
+    /// schedule file, the figure in the text output; at the limit and below, the file and 0. Injected durations: no
+    /// clock read.</summary>
+    [Test]
+    public void FnDsaMulti_t_k_over_the_row_limit_stops_the_run()
+    {
+        Dictionary<int, long> gas = Enumerable.Range(3, 7).ToDictionary(k => k, k => 1000L * k);
+        Func<long> clock = Cal.Clock;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read");
+        try
+        {
+            foreach (var (name, t6, written) in new (string, double, bool)[] { ("all below", 59.0, true), ("k 6 at the limit", 60.0, true), ("k 6 just above", 60.001, false) })
+            {
+                SortedDictionary<int, double> tk = new(Enumerable.Range(3, 7).ToDictionary(k => k, k => k == 6 ? t6 : 10.0));
+                string o = Path.Combine(Path.GetTempPath(), "fndsa-multi-cal-out-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(o);
+                List<string> lines = [];
+                try
+                {
+                    int rc = FnDsaMultiCal.Write(tk, FnDsaMultiCal.Schedule(gas), o, "t", lines.Add);
+                    Assert.That((rc == 0, File.Exists(Path.Combine(o, "t-engine-pqz.json"))), Is.EqualTo((written, written)), $"{name}: (rc 0, schedule file)");
+                    if (!written) Assert.That(lines, Has.Some.Contains("k = 6").And.Contains("60.001"), $"{name}: the figure in the text output");
+                }
+                finally { Directory.Delete(o, true); }
+            }
+        }
+        finally { Cal.Clock = clock; }
+    }
+
     /// <summary>The output: one schedule holding exactly the seven rows and the self-test price (the smallest row, as
     /// D6's <c>selftestGas</c>), which the plugin's strict parser takes.</summary>
     [Test]
