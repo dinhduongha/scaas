@@ -329,6 +329,7 @@ e1`, `v_t = pk_poolᵀ r + e2 + Δ·d`, `v = Σ d_i 16^i` in two 32-bit limbs, `
 count). Binding: the credit binds the digits (Module-SIS for `[Aᵀ | I]` at twice step 1's bounds and `Δ / 2 > ‖e2‖∞`;
 research note §9.1), the spec carrying each set's numbers (`n2048-kmax1024`: 29,802 / 86,016 bits, `Δ / 2` 33.6 M;
 `n2304-kmax4096`: 33,882 / 105,524 bits, `Δ / 2` 116.9 M; `n2560-kmax16384`: 38,020 / 128,000 bits, `Δ / 2` 536.9 M;
+`n2816-kmax65536`, SPECIFIED: `Δ / 2` 2,147.5 M, its two bit figures computed by the note's method in the L2 plan's Task 4c, not computed here;
 each against `‖e2‖∞ ≤ 64` [computed, research note §9.1]; review P-9). "Twice step 1's bounds" needs every op-1 class
 to prove the exact bounds `R_NOTE_IN` proves (`BETA_S`, `BETA_E`, `BETA_2`); the build checks it for `R_TX`, `R_TX0`,
 `R_TXS` and PQZH op 1 against `set.rs` (review U-1); `c` binds `(β, p)` by the tagged compression's collision resistance and hides them by its
@@ -518,8 +519,8 @@ this rule changes none of them and names their homes.
 Every statement a client proves over is built by `pqz-stmt` from named fields (a wallet never calls a statement view
 with its own values, PQP-0092); the views serve the verifier, the node and the tests, which compare them with the builder
 byte for byte. **Gate:** every change to `pqzh`, `stmt`, `ffi/src` or `ffi/offchain` for these ops runs the full gate (`pqz-gate.yml`,
-every step at the four sets, [ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)), the pool's rows at the three sets that
-have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside `kat … fuzz` of `gate.sh`: the hash
+every step at the four sets, [ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)), the pool's rows at every set that
+has a pool (three as built; four with `n2816-kmax65536`, the L2 plan's Task 4c), once, on the final core tree (AGENTS.md). The steps it adds beside `kat … fuzz` of `gate.sh`: the hash
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
 and of `pqz_kat.py --check`; one fuzz target per op 8–15 in `fuzz` (op 13's is `pool_merkle`, BUILT: in the target list,
 the build list and the gate's runner, its harness with room for the 2,048-byte result, checking status, length and

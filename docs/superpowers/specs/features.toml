@@ -417,7 +417,7 @@ plans = [
   "2026-12-09-pqz-anonymity-l7.md",
   "2026-12-09-pqz-anonymity-node.md",
 ]
-note = "L0/L1 merged (PR #87), UNAUDITED. C◐ on L1 to L4: Codex read only the earlier single-file spec; its review of the L3 and L4 specs runs (2026-12-12). L1's op 13 plan (pqz-merkle-hash): Codex, 8 rounds, clean 2026-12-08. L2 Task 25d on `request-kem-hash`. L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `fc3e8f6bb`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. Node spec: the owner cancelled its Codex review. S◐ on L0 to L3 since 2026-12-14: PQP-0126 counts four pool sets, the verify spec points to the change, and the core and contract specs carry the SPECIFIED fourth pool set (`n2816-kmax65536` at a new q, CTR-PQZ-0010), built by the L2 plan's Task 4c; that text and the task are not reviewed yet"
+note = "L0/L1 merged (PR #87), UNAUDITED. C◐ on L1 to L4: Codex read only the earlier single-file spec; its review of the L3 and L4 specs runs (2026-12-12). L1's op 13 plan (pqz-merkle-hash): Codex, 8 rounds, clean 2026-12-08. L2 Task 25d on `request-kem-hash`. L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `fc3e8f6bb`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. Node spec: the owner cancelled its Codex review. S◐ on L0 to L3 since 2026-12-14: PQP-0126 counts four pool sets, the verify spec points to the change, and the core and contract specs carry the SPECIFIED fourth pool set (`n2816-kmax65536` at a new q, CTR-PQZ-0010), built by the L2 plan's Task 4c. Codex reviewed that text and the task (round 1, 2026-12-14: 7 P2 and 5 P3, each P2 verified by a fresh agent and fixed, with two owner rulings of that day: the shapes over 2^24 refused at entry, the view-key export with eight rows); a re-review of the fixes is not recorded. S◐ on L4 since then: the SDK's refusal at a set with unfit depositor kinds"
 
 [[feature.part]]
 name = "L0 core"
@@ -449,7 +449,7 @@ a = "–"
 
 [[feature.part]]
 name = "L4 SDK"
-s = "F✓C◐"
+s = "F◐C◐"
 p = "F–C–"
 b = "–"
 a = "–"

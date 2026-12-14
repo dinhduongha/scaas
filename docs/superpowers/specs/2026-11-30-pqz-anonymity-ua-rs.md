@@ -176,7 +176,7 @@ view key carries one per instance with a pool, eight in PQP-0010's order (`n2304
 `n2048-kmax1024`, `n2816-kmax65536`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3;
 an address carries no pool). **Four pool sets** (was three sets, six instances): `n2816-kmax65536` is a pool set by
 the owner's ruling of 2026-12-14 ([SPECIFIED](../../contracts/pq-zero-knowledge.md#n2816-pool-set), built by the PQZ L2 plan's Task 4c before Task 4b); the
-size of the exported view key with eight rows is an open point of that Task 4c. **Every build computes all eight**
+exported view key has eight rows under the same framing (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); the wire form below). **Every build computes all eight**
 (owner 2026-12-13, question Q1 of the L3/L4 review: every instance with a pool): every `pqz` build of
 `ua-rs` carries the pool hash constants of all four pool sets, public constants only, so an export from any build is
 byte-identical; its prover and verifier stay the one set it links. The change is the PQZ L2 plan's Task 4b, a core
@@ -258,12 +258,15 @@ signing call; on an incoming handle `poolScan` returns no nullifier (in both mod
 would give it, PQP-0033) and `poolRecover` does not exist; this is handle hygiene, not hiding: the exported bytes hold the
 KEM seeds, so under `CREATOR` the key's holder computes them (ruling 17's stated limit). **Wire form:** `tier` (`u8`, 1 or 2), `scope` (`u8`, 0
 shared, 1 one version; 1 only with tier 1), `ua` (32 B), `seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `keys`
-(6 × 64 B, `o` or `ak`, each 8 `u64be` words), then for scope 0 `kemRoot` (32 B, ZAP-0054's root) and for scope 1
+(8 × 64 B, `o` or `ak`, one row per hash instance with a pool in PQP-0010's order, each 8 `u64be` words; owner 2026-12-14: eight rows, the six-row form of three pool sets superseded), then for scope 0 `kemRoot` (32 B, ZAP-0054's root) and for scope 1
 `version` (`u64be`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then `dedications`: a count (`u16be`; at
 most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument` above it, before any parse; the SDK's confirm
 call takes at most the same number; controller call 82, review R4-U-1) and per entry `chainUid` (32 B), `token` (20 B)
-and `version` (`u64be`), 60 B; last, `check` (32 B): `keccak256("SCAAS-PQZ-POOL-VIEWKEY-V1" ‖ every byte before it)`; its length is fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version
-is refused (`Argument`). **What `check` is for** (Codex A-1): without it an export whose `o` (or `ak`) was changed to
+and `version` (`u64be`), 60 B; last, `check` (32 B): `keccak256("SCAAS-PQZ-POOL-VIEWKEY-V1" ‖ every byte before it)`; its length is fixed by `scope` and the count, checked before any parse: **`644 + 60c` B at scope 0 and `716 + 60c` B at scope 1**, `c` the count
+(1 + 1 + 32 + 32 + 512, then 32 or 8 + 96, then 2 + 60c + 32); a scope-1 entry naming another version
+is refused (`Argument`). **A six-row export is refused** (`Argument`, by the length check, before any parse): its lengths `516 + 60c` and `588 + 60c` equal
+no eight-row length for any counts (the differences 128, 56 and 200 are no multiples of 60). Nothing is migrated: every chain is test-only, and a holder of a
+six-row export exports again. The label of `check` and every other field are unchanged. **What `check` is for** (Codex A-1): without it an export whose `o` (or `ak`) was changed to
 another canonical word, its KEM material intact, passes the length, the word range and the KEM check, and the handle
 then issues addresses the spend key cannot rebuild: a `LINEAGE` payment to one is lost, the cooperative exit included
 (PQP-0030 needs the owner's key chain to that leaf). `check` covers `seed`, 32 secret bytes, so nobody who cannot read the bytes
@@ -547,7 +550,8 @@ older genuine request verified (the residue), a version-0-tagged record of an `m
 refused without agreement, verified with it (review R5-F-1), a genuine version-0 record that landed before an
 `updateMsig`, read with agreement, verified (review R6-T-1), a MuSig2 payee verified from its full key data and
 refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
-(review R6-U-1); the dedication count
+(review R6-U-1); the view key's eight rows (owner 2026-12-14): export and import vectors of the three exportable forms at their pinned lengths, the same bytes from a build at each of the four pool sets, and a six-row form of
+each scope, its `check` recomputed over its own bytes, refused `Argument` beside its eight-row accept twin; the dedication count
 (review R4-U-1): 1,024 entries accepted and 1,025 refused, at export and at import; a list with two versions for one
 `(chainUid, token)` and one with one version for two tokens of one chain and one with one version for a pool on each of two chains refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a hidden payout from the pages alone (after an auditor replacement whose two auditors hold equal key versions, a node serving no logs: the payout of its own epoch read, the other epoch's skipped by the record's `auditorEpoch` with no secret used, S-5) and a link on a `PRECOMPILE` token from the pages alone, a node serving no logs, and a link on an `OFFCHAIN` token from the pages with the retained proof and `ctx` of PQP-0036 (round-2 review P-15: without them it stays unread); the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version; the displays and wire forms (Codex A-3, D-5, D-6): a withdraw whose change payee alone was replaced after the confirmation: no proof; a full export of a UA with no family-2 version: the limit shown, the import refused; after one publication, imported; a request, a published record and a delivery with `k = 0` each refused, `k = 2^32 − 1` taken; a derived member's custody attestation in the membership-style wrapper refused (Codex A-11). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,

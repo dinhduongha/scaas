@@ -105,8 +105,8 @@ their Changes of that day (branch `specs-l2-l7` at `11fbe1b27`).
 
 ## Global Constraints
 
-- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`;
-  `n2816-kmax65536` has no pool (`PqzSet.HAS_POOL` false; controller call 8). Hash instances in PQP-0010's order: each
+- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384` and
+  `n2816-kmax65536` (a pool set by the owner's ruling of 2026-12-14, CTR-PQZ-0010, built by the PQZ L2 plan's Task 4c; controller call 8 no longer names it). Hash instances in PQP-0010's order: each
   pool set, Cauchy then Poseidon2.
 - **`ua-rs` is the one signer** (CLI-UAL-0001). `clientkeys` writes vector rows and holds no production key path of
   the pool; a wrapper adds custody and the ABI, no cryptography (CLI-UAL-0006).
@@ -155,7 +155,7 @@ full matrix runs once at the round's end).
 - **G-ua** (every task of Parts B … E): from `clients/ua-rs`, `../../scripts/capped cargo test --locked --test
   <the task's test files>`, the same with `--features vectors`, then `../../scripts/capped cargo clippy --locked
   --all-targets -- -D warnings` and the same with `--features vectors`.
-- **G-sets** (Tasks 1, 2, 10, 12 … 19, whose bytes differ per set): G-ua's tests at the two other pool sets,
+- **G-sets** (Tasks 1, 2, 10, 12 … 19, whose bytes differ per set): G-ua's tests at the three other pool sets,
   `--no-default-features --features wallet,zether,pqz,pqz-set-<set>,mlock` with and without `vectors`.
 - **G-facade** (every task that edits `src/facade/pqz.rs`, `pqz_path.rs` or `wallet/{eip712,policy}.rs`): the
   existing suites those files hold, `--test facade_pqz --test facade_pqz_state --test facade_pqz_proof --test
@@ -242,9 +242,11 @@ full matrix runs once at the round's end).
    implementation. Which family-1 rows exist when this plan lands first is controller call 9.
 7. **The verdict assembly's home** is `F/verdict.rs` although PQP-0099 is not a pool rule: it is the first user
    in `ua-rs`. It takes the structure, its version and the parts as typed values and reads nothing.
-8. **A build at `n2816-kmax65536`** (no pool): every pool command answers `PqzSetMismatch`, the existing rule for a
+8. **A build at a set without a pool:** every pool command answers `PqzSetMismatch`, the existing rule for a
    `proofSystemId` the build does not have. The commands exist in the build; no variant by dropped code (Task 22)
-   (2026-12-09).
+   (2026-12-09). Retired for `n2816-kmax65536` (owner 2026-12-14, CTR-PQZ-0010: it is a pool set, and its build
+   derives, exports, signs and proves as the other three). No shipped set is without a pool then; the rule stays
+   and is tested on the PQZ L2 plan's test-only harness build (its Global Constraints), never on a shipped set.
 9. **"Both by default" holds from this plan on.** `registration_args` carries both KEM families (PQP-0115). If this
    plan lands before the Zether signer layer, Task 4 builds both families from ZAP-0054's one path and pins family
    1's root and version-1 seed in a row of `ua/payment_request.json`'s generator, the registry's file, which
@@ -278,7 +280,7 @@ full matrix runs once at the round's end).
 ### Task 1: The seed derivations and the key chain (PQP-0090)
 
 **Files:** Create `F/derive.rs`, `T/pqz_pool_seeds.rs`, `CK/test/pqz-pool-seeds.test.js`; Modify `CK/src/pqz-pool.js`,
-`CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the three pool sets.
+`CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the four pool sets.
 
 **Prerequisite:** PQZ L2 Task 4b, the pool hash of all four pool sets in every build (PQP-0126; four with L2 Task 4c), merged with L2.
 
@@ -360,7 +362,11 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   listed version, the others reported as outside the key); at most 1,024 entries, per chain at most one version
   per pool and one pool per version, a scope-1 entry naming another version refused; entries carried byte for
   byte. Rows: the three exportable forms with entries, and each malformed form with `error: "Argument"` and its
-  accept twin (an import naming another UA than the bytes' among them).
+  accept twin (an import naming another UA than the bytes' among them). **Eight key rows** (owner 2026-12-14,
+  PQP-0126): the lengths `644 + 60c` (scope 0) and `716 + 60c` (scope 1) pinned by a test over several counts; the
+  same export bytes from a build at each of the four pool sets; a six-row form of each scope, its `check`
+  recomputed over its own bytes, refused `Argument` beside its eight-row accept twin (`six_row_export_refused`);
+  mutant `viewkey-six-rows-accepted` (the length check taking either row count) killed by that test.
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 
@@ -945,9 +951,9 @@ Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per po
   `view_handle_commands_refused_at_the_door` (the tier table of Task 2 through the JSON door: `Argument`);
   `status_numbers_append_only` (the existing table's numbers against `ua-c`'s committed header);
   `release_build_has_no_vectors_commands`; `ua-c`'s smoke test over one derivation and one delivery row;
-  `pool_commands_at_set_without_pool_answer_pqz_set_mismatch` (the `n2816-kmax65536` cell: every pool command of
-  the list answers `PqzSetMismatch` and uses no key; the same commands at a pool set as control; controller call
-  8).
+  `pool_commands_at_set_without_pool_answer_pqz_set_mismatch` (the harness build's cell, the PQZ L2 plan's
+  test-only set without a pool: every pool command of the list answers `PqzSetMismatch` and uses no key; the same
+  commands at a pool set as control, `n2816-kmax65536` among the pool sets; controller call 8).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade, G-feat, `ua-c`'s commands of the CI header.
 - [ ] **Step 5: Mutants** (`POOL_TASK=22`): `door-allows-ask-field` killed by `secret_field_refused_at_any_depth`;
   `door-proves-on-full-handle` killed by `view_handle_commands_refused_at_the_door`; `door-extra-raw-command`
@@ -1107,8 +1113,9 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
 - **Ruling 4, `PqzVerifyRequest`'s pool rows (was open point 2).** Written at L3, its signed stage; Task 21 builds
   now; `requestId`'s first implementation is L3 (PQP-0119's Change). Applied: Task 21, § Prerequisites.
 
-Answered by controller calls (grounded in existing rules; the owner may override each): a build at
-`n2816-kmax65536` answers `PqzSetMismatch` (was open point 5; controller call 8); the registration carries both KEM
+Answered by controller calls (grounded in existing rules; the owner may override each): a build at a set without
+a pool answers `PqzSetMismatch` (was open point 5; controller call 8, which named `n2816-kmax65536` until the
+owner made it a pool set, 2026-12-14); the registration carries both KEM
 families (was open point 3; controller call 9).
 
 ## Open points for the owner
@@ -1119,7 +1126,11 @@ families (was open point 3; controller call 9).
    Reading (a): `ua-dart` proves in Dart too, a second prover held to `proofs/` and `entries.json`. Reading (b):
    `ua-dart` offers the named groups and the scan's open, and its line for the proof lists says "no entry point";
    an app that proves uses `ua-dart-frb`. Task 23b builds the named groups and waits for this on the rest.
-2. **Derivation and the view-key export at `n2816-kmax65536`** (round-2 reread P2-3). Q1 makes every `pqz` build
+2. **Settled by the owner, 2026-12-14** (CTR-PQZ-0010's Changes of that day): `n2816-kmax65536` is a pool set, so
+   its build derives and exports as every other build; the export has eight rows, `644 + 60c` B at scope 0 and
+   `716 + 60c` B at scope 1, and a six-row export is refused (PQP-0126; Task 3's vectors and tests carry the eight
+   rows, the pinned lengths and the six-row refusal with its accept twin). The question as it stood:
+   **Derivation and the view-key export at `n2816-kmax65536`** (round-2 reread P2-3). Q1 makes every `pqz` build
    carry all three pool sets' hash constants; controller call 8 makes every pool command of the
    `n2816-kmax65536` build answer `PqzSetMismatch`. Reading (a): call 8 stays whole, and that build carries the
    constants but exports nothing (Task 1's test as written). Reading (b): call 8 exempts derivation and the view-key

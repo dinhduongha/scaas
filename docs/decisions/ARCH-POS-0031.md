@@ -110,7 +110,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   tuned for; the other sets serve a customer that asks for them.
 - **Other sets** (customer chains only, owner 2026-11-14): at `n2560-kmax16384` the hidden withdraw is two transactions
   (the merged circuit is 18.03 M, over 2^24), and step B's 0.88 M headroom (15.89 M) is accepted; `n2816-kmax65536` has
-  no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property.
+  no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property
+  (superseded for `n2816-kmax65536` by [CTR-PQZ-0010](CTR-PQZ-0010.md)'s Change of 2026-12-14, SPECIFIED: the set takes
+  another q, PQZH and the pool; the sentence holds for the set as built until then).
 - **PQZ SIS hash:** it does not fit a 2^24 transaction at depth 32 (a path is ≈ 594 KB of Ligero proof [estimate],
   ≈ 38 M gas of calldata floor; about 8 levels fit), so the algebraic hash over `F_q` is the pool's hash wherever that cap
   applies (the SCaaS testnet included). The SIS hash stays a precompile op a chain switches on or off: on for a chain

@@ -30,6 +30,18 @@ if ! grep -q "$Q" "$T/$S/pqz_set.h" || grep -rq "$OLD" "$T/$S"; then
     echo "at_q.sh: q not replaced everywhere" >&2
     exit 1
 fi
+# each tool checkout at its pin and clean, as params/sets/make.sh's tools(): a record never names a commit its run did
+# not use (review of 2026-12-14, A-2)
+pinned() {
+    c=$(git -C "$1" rev-parse HEAD 2>/dev/null) && st=$(git -C "$1" status --porcelain 2>/dev/null) || c=
+    if [ "$c" != "$2" ] || [ -n "$st" ]; then
+        echo "at_q.sh: $1 is not at $2 and clean: refused" >&2
+        exit 1
+    fi
+}
+pinned "$REPO/vendor/leaky-LWE-Estimator-0a9caf8" 0a9caf8bf0f80097724e0c6147194c52c6b90f86
+pinned "$REPO/vendor/lattice-estimator-53da598" 53da5982597709ba0fdf94ea37a84d822310fd84
+pinned "$REPO/vendor/lazer-3330e48" 3330e487228f633eceb322807b13a596b516770f
 echo "[at_q] $S at q = $Q (was $OLD), Delta $NEWD, step $STEP" >&2
 case $STEP in
     hints)

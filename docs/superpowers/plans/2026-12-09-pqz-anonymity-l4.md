@@ -126,8 +126,9 @@ steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which an
 
 ## Global Constraints
 
-- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`;
-  `n2816-kmax65536` has no pool.
+- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384` and
+  `n2816-kmax65536` (a pool set by the owner's ruling of 2026-12-14, CTR-PQZ-0010, built by the PQZ L2 plan's Task
+  4c).
 - **`ua-rs` is the one signer and the one prover** (CLI-UAL-0001, CLI-SDK-0001). The SDK derives no key, opens no
   delivery, builds no leaf, computes no root (PQP-0092: "never by SDK code") and signs nothing itself. A task that
   finds it needs a call `ua-rs` does not offer stops and reports it: that call is L3's.
@@ -182,7 +183,7 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
   files>` and `--lib <the task's modules>`, then `../../scripts/capped cargo clippy --locked --all-targets
   --features <the same> -- -D warnings`.
 - **G-sets** (Tasks 10, 11, 19, 20, 27, 28, 30, 32, whose bytes or figures differ per set): the task's tests at the
-  two other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
+  three other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
 - **G-op** (every task that edits `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`): the suites
   those files hold, `--lib op::tests --test confidential --test confidential_pqz --test wallet_ops --test handoff`.
 - **G-rpc** (Tasks 1, 7, 21): from `clients/scaas-rpc`, `../../scripts/capped cargo test --locked --all-features`
@@ -958,6 +959,17 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   over the lists checked on its own; every fit read at one block under ARCH-POS-0015, a read that cannot be made
   refusing `AnonDepositUnavailable` with zero sends; the availability call answering available or not, the
   continuation that does not fit and the largest fitting quorum, equal to the decision the deposit call makes.
+- **At a set with unfit depositor kinds** (owner 2026-12-14; today `n2816-kmax65536`; the contract spec's
+  [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)), required: a hidden deposit by a depositor
+  whose key kind is on the set's list is refused `AnonDepositUnavailable` before step 1 with zero sends, the list
+  read from the set's release data and equal to the token's (a row added to the data moves the decision; none
+  kept by hand); a two-step withdraw whose step B would be over 2^24 with its verdict is refused
+  `AnonContinuationUnfit` before step A with zero sends, and the same withdraw with the empty verdict is admitted;
+  the public deposit and the public ragequit of the same depositor are not refused by this rule. Tests, each
+  beside its positive control and with zero sends asserted on the counting gateway and RPC list:
+  `n2816_listed_kind_hidden_deposit_refused_zero_sends`, `n2816_stepB_verdict_over_cap_refused_before_stepA`,
+  `n2816_listed_kind_public_paths_open`; mutants `unfit-list-ignored`, `unfit-list-by-set-name` and
+  `stepB-priced-with-empty-verdict` (step B always priced at the empty verdict), each killed by its test.
 
 - [ ] **Step 1: Write the failing tests** (§10's pins, each figure asserted): the floor table per set and its
   attainable quorum; `n2560_seven_mldsa65_admitted_eight_refused_even_if_the_measured_proof_fits`;

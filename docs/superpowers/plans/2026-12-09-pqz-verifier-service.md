@@ -133,8 +133,9 @@ plan wait for nothing here.
   stay.
 - **One clock.** Every comparison with "now" (VS-0004, VS-0023, the marks of VS-0036) reads one clock the tests set;
   no test sleeps. No timing run and no calibration (AGENTS.md): Task 9's timing argument is by construction.
-- Sets by name: `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`, `n2816-kmax65536`; the
-  pool sets are the first three. One set per build (controller call 4).
+- Sets by name: `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`, `n2816-kmax65536`; all
+  four are pool sets (`n2816-kmax65536` by the owner's ruling of 2026-12-14, CTR-PQZ-0010, built by the PQZ L2
+  plan's Task 4c; the first three until then). One set per build (controller call 4).
 - **Vectors.** `verdict_wire.json` and `verify_request.json` are written by the service's generator and read in
   place, never edited by hand; each carries its counts and a reader asserts them. No pool-class row is written here
   (L3's file holds them; controller call 3).
@@ -675,7 +676,8 @@ row is read from what those layers built; this part writes no relation, no state
   `l3_verify_request_rows` (`requestId`, `hashStruct`, digest, per pool class and subject; the count asserted);
   `l3_refusal_rows_refused`; `typehash_equals_l3s_row`; `pool_statement_of_another_ops_length_refused`;
   `pool_proof_one_byte_over_max_proof_len_refused`; `step_1_verdict_carries_the_value_id_op_8_the_pool_id`.
-- [ ] **Steps 2–4:** red; implement; G-svc, G-sets (the three pool sets).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-sets (the four pool sets, `n2816-kmax65536` once the PQZ L2 plan's
+  Task 4c has built its pool vectors).
 - [ ] **Step 5: Mutants** (`VS_TASK=13`): `pool-entry-uses-the-value-psid`, `step-1-uses-the-pool-psid`,
   `withdraw-op-byte-8`, `ragequit-field-is-request-sig` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T13: the pool entries of the map, L3's request rows (VS-0003, D-V1, D-V13)`.

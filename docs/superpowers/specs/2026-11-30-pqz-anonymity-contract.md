@@ -569,6 +569,15 @@ op 1's own checks:
    `leafIndex = 2^32 − 1`) if one is given; under `CHAIN_DERIVED` with `poolAssocStep() = 1` the association leaf
    `H_5(H_6(π; n))` inserted (its root pushed; §18 Q5). Event `PoolDepositPending(n, depositor, entryRef)`.
 
+**At a set with unfit depositor kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); SPECIFIED;
+today `n2816-kmax65536` only, [§10](#n2816-limit)): before item 1, and before the proof is verified, a depositor whose
+holder key kind (CTR-PQZ-0012: the kind of the key that signs `pqzAuth`, an `msig` being its own kind) is on the
+set's list is refused `PoolDepositorKindUnfit()`, on both forms of the entry, with no effect. The list is a generated
+constant of `PqzSet`, written by `gen_set.py` from the set's `set.toml` as `POOL_MERGED_WITHDRAW` is, naming each
+kind, empty at the other pool sets; the token reads the list, never the set's name. It holds the kinds whose
+hidden-payout ragequit (PQP-0030, payout 2) is over 2^24 at the set. No other entry reads it: the public deposit
+(PQP-0024), every withdraw and both ragequits are unchanged.
+
 Everything op 1 stores (the op blob, the memo, the auditor copy) is stored as for any transfer, so the depositor's seed
 recovers the credit's randomness (CTR-PQZ-0023) and the auditor on `FULL` reads the amount. **On an opening token**
 (Codex ALL-5, RR-2) the sink has no reader of its own, so no honest receiver checks `openingAuditor` for the auditor.
@@ -729,7 +738,7 @@ entry; only `fee` leaves
 
 **The output ciphertext's wire form** (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-07). `u`, `vRecipient` and `vAuditor` each travel in the
 token's **stored form** ([pq-zero-knowledge.md §4.4](../../contracts/pq-zero-knowledge.md#stored-form)): every
-coefficient in `PACK_BITS = LOG2Q` bits (42, 46 and 50 at the three sets with a pool), big-endian, coefficient 0
+coefficient in `PACK_BITS = LOG2Q` bits (42, 46 and 50 at the three pool sets built; 54 at `n2816-kmax65536`, SPECIFIED: a `u` of 19,008 B and a `v` of 108 B there), big-endian, coefficient 0
 first, each component packed apart in its own named `bytes` field. A `u` is `N·PACK_BITS/8` bytes and a `v`
 `2·PACK_BITS` bytes: 13,248 and 92 at the design set. This replaces the 64-bit-lane (`be8`) form on the wire for
 these fields, in every pool entry that takes an output ciphertext: this one, step B and the hidden ragequit (`out`,
@@ -1272,6 +1281,37 @@ and depositor authorization. A floor under 2^24 is not yet a fit: the standard s
 verdict's checks, and the depositor's authorization, PQP-0053) and the block (the payout blob, §10.1) are checked before
 the SDK admits that hidden payout (the SDK file's §10).
 
+<a id="n2816-limit"></a>**The 2^24 limit at `n2816-kmax65536`** (owner 2026-12-14,
+[CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); SPECIFIED) [model: the floors `15,000 + 64 B` at the Ligero model's
+proof bounds for the preset n 32,680, k 860, t 122, with the packed wire form (`u` 19,008 B, a `v` 128 B) and the
+counted ABI, Cauchy, `PRECOMPILE`, `U1`; the ragequit rows hold a single-key ML-DSA-65 depositor signature, 3,328 B.
+The crate's exact bounds replace the model's in the L2 plan's Task 4c and the measured gas in its Task 26; the
+rules below follow the measured figures]:
+
+| Shape | Model proof bound | Floor | Against 2^24 |
+|---|---|---|---|
+| Step B, the empty verdict | 239,404 B | 16,663,448 | 113,768 under |
+| Step B, one single-key `mldsa65` verdict | 239,404 B | 16,876,440 | **99,224 over** |
+| Hidden ragequit `C1` | 241,966 B | 17,062,808 | **285,592 over** |
+| Hidden ragequit `C0` | 244,528 B | 17,226,648 | **449,432 over** |
+
+- **The hidden deposit of an unfit depositor kind is refused at the entry** (PQP-0020, `PoolDepositorKindUnfit()`):
+  the kinds whose hidden-payout ragequit is over 2^24 at this set. [model] The floor is over 2^24 for every holder
+  kind: 16,849,816 for `C1` with no signature bytes, 16,892,824 with `fndsa512`'s 672 B. So by the model the list
+  holds every CTR-PQZ-0012 holder kind; the crate's figures decide it (the L2 plan's Task 4c, property 12).
+- **No value is stuck:** the public ragequit (PQP-0030, payout 1) is open to every depositor of every note, with
+  its own fit check, proof and depositor authorization; its fit per holder kind at this set is measured in the L2
+  plan's Task 26. The hidden-payout ragequit of any note at this set (a public deposit's too) is over 2^24 by the
+  model and is refused by the SDK as at every set (`AnonExitUnfit`, zero sends).
+- **Step B uses the empty-verdict path.** A two-step hidden withdraw whose step B would be over 2^24 with its
+  verdict (by the model, one single-key `mldsa65` verdict) is refused by the SDK before step A
+  (`AnonContinuationUnfit`, zero sends), so no step A lands whose step B cannot.
+- **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
+  before step 1 (`AnonDepositUnavailable`, zero sends); the list is read from the release data of the set, never
+  kept by hand.
+- **Every other pool path of this set stays on.** The merged hidden withdraw is off at this set by its own flag
+  (PQP-0003), not by this rule.
+
 - **The calibration** (PQP-0053) sets every precompile price, one per schedule key, and checks it against every eligible
   shape of that key under the shape's own kind, keeping every disposition. At the design set the merged withdraw's
   basic shapes are `7825-margin` and its `CREATOR` pass shapes `floor-bound`; PQP-0053 gives their figures and pins (the
@@ -1500,7 +1540,7 @@ packed widths where it carries an output ciphertext. State gas does not move wit
 2. **The calibration** (the owner's timing run, PQP-0053): the op's four prices beside the verify prices (`PATH`'s native time has no measurement yet); then
    `pool_ceilings` regenerated by PQP-0053's rule, per entry and shape, and the codec's bound it asks for before this
    layer exists.
-3. **This layer's build measures:** the `APPEND` insert's EVM side at the three sets in its own layout (PQP-0008's digests, the
+3. **This layer's build measures:** the `APPEND` insert's EVM side at the pool sets (four with `n2816-kmax65536`, the L2 plan's Task 4c) in its own layout (PQP-0008's digests, the
    leaf stored); the cold or warm call; the wire codec; ops 8, 11, 12 and 14 with all three changes; the pins that
    move, old → new.
 4. **The packed wire form lands in every other layer with the contract** (the rows the gate reads are item 1's): the

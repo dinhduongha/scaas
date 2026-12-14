@@ -13,12 +13,12 @@ LE_PIN=53da5982597709ba0fdf94ea37a84d822310fd84
 LK=$(cd "$1" && pwd)
 LE=$(cd "$2" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
-[ "$(git -C "$LK" rev-parse HEAD)" = $LK_PIN ] || {
-    echo "leaky-LWE-Estimator must be at $LK_PIN" >&2
+[ "$(git -C "$LK" rev-parse HEAD)" = $LK_PIN ] && [ -z "$(git -C "$LK" status --porcelain)" ] || {
+    echo "leaky-LWE-Estimator must be at $LK_PIN and clean" >&2
     exit 1
 }
-[ "$(git -C "$LE" rev-parse HEAD)" = $LE_PIN ] || {
-    echo "lattice-estimator must be at $LE_PIN" >&2
+[ "$(git -C "$LE" rev-parse HEAD)" = $LE_PIN ] && [ -z "$(git -C "$LE" status --porcelain)" ] || {
+    echo "lattice-estimator must be at $LE_PIN and clean" >&2
     exit 1
 }
 SETS=$(cd "${SETS_DIR:-$HERE/../../../params/sets}" && pwd)
