@@ -9,8 +9,20 @@ STMT = "smartcontracts/evm/src/pqz/pool/PqzPoolStmtLib.sol"
 T = "test/pqz/pool/PqzPoolVerify.t.sol"
 
 
+FIX = "pqz-core/pqzh/ligero/src/pool/fixture.rs"
+
+
 def m(name, old, new, test, path):
     return (name, [(path, old, new)], forge(T, test, "pqz/pool"), test)
+
+
+def r(name, old, new, test):
+    """A fixture.rs mutant: the one test of tests/pool_fixture.rs at the default set, through scripts/capped."""
+    cmd = (
+        'cd pqz-core/pqzh/ligero && "$CAPPED" cargo test --release --offline -j2 --features '
+        f"set-n2304-kmax4096,test-hooks --test pool_fixture -- {test} --exact"
+    )
+    return (name, [(FIX, old, new)], cmd, test)
 
 
 MUTANTS = [
@@ -78,5 +90,18 @@ MUTANTS = [
         "opTag, PqzPoolStore.layout().psid, block.chainid, address(0x1111111111111111111111111111111111111111), ChainEnvCode.chainUid(), ctx",
         "test_header_liveWords",
         STMT,
+    ),
+    # controller Q1 (2026-12-14): the honest builders take the token's values (pqzh-ligero, feature test-hooks)
+    r(
+        "fixture-header-token-l0",
+        "        token: at.token,\n",
+        "        token: [0x11; 20],\n",
+        "honest_at_takes_the_tokens_values",
+    ),
+    r(
+        "fixture-pi-l0",
+        "            pi: h::pool_dom(&chain_uid, &token),\n",
+        "            pi: pi(),\n",
+        "honest_at_takes_the_tokens_values",
     ),
 ]

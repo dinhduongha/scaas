@@ -145,3 +145,50 @@ fn amounts_not_below_q_prove() {
         );
     }
 }
+
+/// pqz-pool L2 Task 9 (controller Q1 of 2026-12-14): the honest builders take the token's values. `honest` is
+/// `honest_at(.., &At::l0())` byte for byte (L0's rows unchanged); for another token (chain id, address, `chainUid`)
+/// and another note position each relation's case proves and verifies, its header holds that token's words and its
+/// statement differs from L0's.
+#[test]
+fn honest_at_takes_the_tokens_values() {
+    use pqz_stmt::pool::Body;
+    use pqzh_ligero::pool::fixture::{honest_at, At};
+    let p = Params::proven();
+    let mut at = At::of([2; 32], [0x33; 20], [5; 32]);
+    (at.idx, at.n_dep, at.n_in) = (3, 3, 4);
+    at.asp.0 = 3;
+    for (n, f) in OP_TAGS {
+        let m = PoolMatrix::Mds;
+        let l0 = honest(n, f, m);
+        assert_eq!(
+            l0.bytes(),
+            honest_at(n, f, m, &At::l0()).bytes(),
+            "{n:?} {f:?}: L0"
+        );
+        let x = honest_at(n, f, m, &at);
+        let stmt = x.bytes();
+        assert_ne!(
+            stmt,
+            l0.bytes(),
+            "{n:?} {f:?}: another token, another statement"
+        );
+        let h = &x.stmt.header;
+        assert_eq!(
+            (h.chain_id, h.token, h.chain_uid),
+            ([2; 32], [0x33; 20], [5; 32])
+        );
+        let pi = match &x.stmt.body {
+            Body::NoteIn(b) => b.pi,
+            Body::Withdraw(b) => b.pi,
+            Body::WithdrawHidden(b) => b.pi,
+            Body::NoteOut(b) => b.pi,
+            Body::Ragequit(b) => b.pi,
+            Body::Link(b) => b.pi,
+        };
+        assert_eq!(pi, at.pi.map(|w| w.0), "{n:?} {f:?}: the token's π");
+        let pf = rel::prove(x.op, &stmt, &x.wit, [3; 32], &p)
+            .unwrap_or_else(|e| panic!("{n:?} {f:?}: {e}"));
+        assert!(rel::verify(x.op, &stmt, &pf, &p), "{n:?} {f:?}");
+    }
+}
