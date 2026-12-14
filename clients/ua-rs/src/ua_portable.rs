@@ -2297,6 +2297,62 @@ pub fn check_payment_kem_record(
     )
 }
 
+/// A stored payment KEM record as the registry's `setPaymentKemKey` checked it, on the target registry's state (ZAP-0054,
+/// ZAP-0076's published request): `sig` in `requirePortable`'s form over [`payment_kem_record_digest`] under
+/// `PURPOSE_PAYMENT_KEM`, by [`check_portable_current`] (an `msig` by the version its tag names; no `accepted`:
+/// `NotVerifiable`).
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record_current(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    check_portable_current(
+        kind,
+        key_data,
+        ua,
+        &purpose_payment_kem(),
+        &digest,
+        sig,
+        members,
+        at,
+        accepted,
+    )
+}
+
+/// A published payment request record `r` as `setPaymentRequest` checked its signature, on the target registry's state
+/// (ZAP-0054, ZAP-0076): `sig` over `r`'s digest (its `kemPkHash` as given, zero included) under `PURPOSE_PAYMENT_KEM`, by
+/// [`check_portable_current`]; the record's own refusals ([`PaymentRequestRecord::hash`]) first.
+pub fn check_payment_request_record(
+    kind: u16,
+    key_data: &[u8],
+    r: &PaymentRequestRecord,
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    check_portable_current(
+        kind,
+        key_data,
+        &r.ua,
+        &purpose_payment_kem(),
+        &r.digest()?,
+        sig,
+        members,
+        at,
+        accepted,
+    )
+}
+
 /// A registry record's stored signature `stored` of `(kind, key_data)` split for [`signature_ok`] (CTR-UA-0074): an `msig`'s
 /// `(structure, eligible, enabled)` at the version its trailing tag names and its `MemberSig[]`; a single key's bytes whole, its
 /// key data every slot.

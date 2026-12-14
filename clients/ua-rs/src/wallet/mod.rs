@@ -351,6 +351,10 @@ pub enum Error {
     /// A delivery whose opened note does not rebuild the leaf given (ZAP-0055, ZAP-0074): the note dropped, nothing
     /// returned.
     LeafMismatch,
+    /// A published payment request the check could not verify from the reads given (ZAP-0076, ZAP-0054's payer
+    /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
+    /// without agreed reads: nothing built.
+    AnonRequestUnverified,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -407,6 +411,7 @@ impl Error {
             Error::KemHashMismatch => "KemHashMismatch",
             Error::AnonRequestForeign => "AnonRequestForeign",
             Error::LeafMismatch => "LeafMismatch",
+            Error::AnonRequestUnverified => "AnonRequestUnverified",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
