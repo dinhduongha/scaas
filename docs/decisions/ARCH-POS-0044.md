@@ -71,8 +71,8 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
   [CTR-UA-0064](CTR-UA-0064.md) (the verify-only refusal) and the runbook of
   [networks/evm.md](../networks/evm.md#registry-line-deploy) (the sender, the deploy sets, the matrix). **SPECIFIED,
   not measured:** lower caps on the precompile path and the published gas rows. Run on a local copy of the chain only
-  (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`, with the standalone PQZ e2e's failure on the ML-DSA cache path recorded
-  for the owner); no chain profile lists a Falcon address, so both Falcon kinds are on the Solidity verifier on every
+  (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`; the standalone PQZ e2e's failure on the ML-DSA cache path is two known
+  limits, kept by the owner 2026-12-14, [CTR-UA-0023](CTR-UA-0023.md)'s Change of that day); no chain profile lists a Falcon address, so both Falcon kinds are on the Solidity verifier on every
   listed chain.
 
 **Why.** A Falcon verify in Solidity costs 2.27 to 2.35 M gas (`fndsa512`) and 4.73 to 4.93 M (`fndsa1024`); a

@@ -571,6 +571,12 @@ parts' block check pass (every 12 M budget; not Hedera) ([CTR-UA-0039](../contra
 pure Solidity, no precompile; [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040); BUILT on branch `mldsa87`; the cap is provisional until
 T-GAS). The other families refuse `0x0135` until their own round; Algorand's `falcon_verify` is deterministic Falcon-1024 (a fixed
 salt) and cannot verify this kind's randomized round-3 signatures.
+Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 1 and 7; BUILT on branch `pqz-pool-l2-u`,
+UNAUDITED): which of the five PQ verify kinds (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`) runs on a
+precompile is decided per kind by the deploy rule of
+[CTR-UA-0023](../contracts/accounts.md#fndsa-precompile-path)'s Change, from the chain profile and the two flags. The
+probe wording above (the Draft address `0x14` included) and "pure Solidity, no precompile" are the state before that Change;
+the caps, the 75 % rule and the cache's block check are unchanged.
 
 It writes
 `deployments/<key>.json` ([NET-EVM-0013](#NET-EVM-0013): its header first; `token_factory`, `implementation_normal`, `implementation_wrapped` (with `DEPLOY_WRAPPED`), `dex_implementation`, `ua_registry`, `governance_router`, `chain_uid`, `smart_key_account_factory`,
@@ -868,8 +874,8 @@ rule of [CTR-UA-0023](../contracts/accounts.md#fndsa-precompile-path)'s Change; 
 - **Real-node runs** (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`): on a local copy of the chain with a test
   chain profile (`pqz-core/nethermind/chain/copy.sh`, `chain/e2e.py pqkinds`) the five kinds register and authorize on
   their precompile, in the opposite mode and with the listing left out; the standalone PQZ e2e (`script/pqz/e2e.py`)
-  passes with the ML-DSA wrappers and **fails on the cache path**, on two hard limits recorded there for the owner
-  ([accounts.md](../contracts/accounts.md#fndsa-precompile-path)). No live chain has run this deploy.
+  passes with the ML-DSA wrappers and **fails on the cache path**, on two known limits the owner keeps (2026-12-14,
+  [accounts.md](../contracts/accounts.md#mldsa-cache-known-limits)). No live chain has run this deploy.
 
 ## 5. EIP-7702 accounts
 
