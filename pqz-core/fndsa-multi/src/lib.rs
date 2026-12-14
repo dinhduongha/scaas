@@ -14,10 +14,10 @@ pub use prove::prove_with_fault;
 #[cfg(feature = "prove")]
 pub use prove::{prove, ProveRefusal, SIGNATURE_BYTES};
 
-use aerie_falcon::protocol::wire::test_support::MAGIC_PCS;
+use aerie_falcon::protocol::wire::peek_pcs_proof_header;
 use aerie_falcon::{
-    verify_aggregate, AggregationError, AggregationRecord, AggregationStatement,
-    CanonicalPublicKeyBytes, Falcon512, FalconParams, FalconVerifierSetup,
+    verify_aggregate, AggregationError, AggregationParams, AggregationRecord, AggregationStatement,
+    CanonicalPublicKeyBytes, Falcon512, FalconParams, FalconVerifierSetup, SaltMode,
 };
 
 /// `op` of a Falcon-512 aggregate check.
@@ -92,7 +92,7 @@ pub fn verify(input: &[u8]) -> Result<(), Refusal> {
     let message = &input[3..PREFIX_BYTES];
     let (keys, proof) = input[PREFIX_BYTES..].split_at(KEY_BYTES * count);
     let keys = parse_keys::<Falcon512>(keys)?;
-    check_frame(proof)?;
+    check_frame(proof, count)?;
     let records = keys
         .into_iter()
         .map(|key| AggregationRecord::new(key, message.to_vec()))
@@ -120,23 +120,32 @@ fn parse_keys<P: FalconParams>(keys: &[u8]) -> Result<Vec<CanonicalPublicKeyByte
         .collect()
 }
 
-/// Only the round-3 per-record frame (CTR-PQZ-0047): Aerie also takes the common-salt frame, refused here by its
-/// magic. Aerie checks the rest of the header before decoding the body: version 1, degree byte 9 (both `BadFrame`),
-/// `count` records (`BadFrame`).
-fn check_frame(proof: &[u8]) -> Result<(), Refusal> {
-    if proof.starts_with(MAGIC_PCS) {
-        Ok(())
-    } else {
-        Err(Refusal::BadFrame)
+/// Only the round-3 per-record frame (CTR-PQZ-0047) for `count` records, checked before any verifier setup is built
+/// (CTR-PQZ-0052, review A-1) by Aerie's own header check, the one its verify entry runs first: the magic (Aerie also
+/// takes the common-salt frame, refused here), version 1, degree byte 9, record count `count`; else `BadFrame`.
+fn check_frame(proof: &[u8], count: usize) -> Result<(), Refusal> {
+    match peek_pcs_proof_header(Falcon512::DEGREE_ID, proof) {
+        Ok((SaltMode::PerRecord, records)) if records == count => Ok(()),
+        _ => Err(Refusal::BadFrame),
     }
+}
+
+/// The Akita setups of `2^k`, `k` = 3 to 9, each built at its first use.
+static SETUPS: [OnceLock<Option<FalconVerifierSetup<Falcon512>>>; 7] =
+    [const { OnceLock::new() }; 7];
+
+/// Whether this process has built the setup of `2^k` (the tests of the check order only).
+#[cfg(feature = "test-hooks")]
+#[doc(hidden)]
+#[must_use]
+pub fn setup_built(k: usize) -> bool {
+    SETUPS[k - 3].get().is_some()
 }
 
 /// The verifier setup for `count` records: the Akita setup of `2^k`, `k = max(3, ⌈log2 count⌉)`, built at its first
 /// use and kept; the wrapper that holds the live count built on every call, so no verdict depends on the calls before
 /// it (CTR-PQZ-0051).
 fn setup_for(count: usize) -> Result<FalconVerifierSetup<Falcon512>, Refusal> {
-    static SETUPS: [OnceLock<Option<FalconVerifierSetup<Falcon512>>>; 7] =
-        [const { OnceLock::new() }; 7];
     let k = (count.next_power_of_two().trailing_zeros() as usize).max(3);
     let base = SETUPS[k - 3]
         .get_or_init(|| FalconVerifierSetup::new(1 << k).ok())

@@ -765,6 +765,14 @@ TASKS = {
             crate("--test shapes", "every_count_builds_its_shapes_and_a_zero_body_is_a_named_refusal"),
             "count 300, a zero body of 1 B: Err(Fault)",
         ),
+        # item 3 (A-1, CTR-PQZ-0052): the frame header checked before the verifier setup
+        (
+            "the header check moved back after setup_for",
+            [(FLIB, "    check_frame(proof, count)?;\n", ""),
+             (FLIB, "    let setup = setup_for(count)?;\n", "    let setup = setup_for(count)?;\n    check_frame(proof, count)?;\n")],
+            crate("--features test-hooks --test frame_first", "a_bad_frame_header_is_refused_before_the_setup_is_built"),
+            "the setup of 2^3 built",
+        ),
     ],
 }
 

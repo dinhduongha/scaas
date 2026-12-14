@@ -11,6 +11,7 @@
 | `upstream-suite.sh` | Aerie's own suite on the vendored tree (Tasks 3 and 5), through `scripts/capped` |
 | `src/lib.rs` | `verify(input)`: the precompile input of CTR-PQZ-0052 to valid or one named `Refusal` (CTR-PQZ-0051); `lo`, `hi`, `MAX_BODY`, `MAX_INPUT` (Task 6) |
 | `tests/verify.rs`, `tests/sequence_*.rs` | each refusal with its control, the length bounds, the setup of `2^k` for 26 counts with proofs, the verdict independent of earlier calls |
+| `tests/frame_first.rs` | feature `test-hooks`, its own process: a frame with a wrong version, degree byte or record count is `BadFrame` before the setup of its `2^k` is built (review A-1) |
 | `tests/shapes.rs` | all 512 counts: the statement, the wrapper over the setup of `2^k`, Aerie's wire shape and commitment coefficient counts build, the group count is the manifest's; a zero body of each count a named refusal, never `Fault` (review E-1 / D-C4) |
 | `tests/max_body.rs` | `MAX_BODY` derived from the wire grammar |
 | `src/prove.rs` | `prove` (feature `prove`, off in the node's build): each signature checked first as `FnDsa.sol`'s `Falcon.verify` does (`falcon-rs` round-3, padded format), the first bad one refused by index; the proof returned only if `verify` accepts it (Task 7) |
@@ -35,11 +36,11 @@ real node fault must not become a verdict. Paths relative to `vendor/aerie-49b6c
 |---|---|---|
 | `protocol.rs:92-98`, `protocol/public_records_binding.rs:158` | `UnsupportedBatch::RecordCount` | `count` is 1 to 512 before Aerie is called; the header's record count is compared with the key count first (`protocol/transport.rs:155-161`, `StatementMismatch`) |
 | `protocol.rs:151,167` | `UnsupportedBatch::Degree`, `ParameterSet` | an unknown header byte becomes `MalformedProof` in `read_header` (`protocol/wire.rs`), the degree byte 10 `StatementMismatch` |
-| `protocol/transport.rs:163-167`, `protocol/pcs/verifier.rs:55-59` | `UnsupportedBatch::SetupSize` | the wrapper is built for the call's `count` on every call (`lib.rs:137-147`); a header that names another count is refused one check earlier |
+| `protocol/transport.rs:163-167`, `protocol/pcs/verifier.rs:55-59` | `UnsupportedBatch::SetupSize` | the wrapper is built for the call's `count` on every call (`lib.rs:148-156`); a header that names another count is refused one check earlier |
 | `protocol/wire.rs:85,385` | `UnsupportedBatch::SaltMode` | the common-salt frame only; refused by its magic before Aerie (`lib.rs` `check_frame`); the second site is the encoder |
 | `protocol/wire.rs:164-170`, `protocol/grinding.rs:42-64`, `protocol/projection/profile.rs:214-229`, `protocol/projection/mod.rs:71` | `UnsupportedBatch::Shape` | a function of the degree and the padded count `2^k`, `k` = 3 to 9 (`protocol.rs:251-264`: every cell count is of the padded count) |
 | `protocol/pcs/setup.rs:246,252,260,270,279` | `Shape`, `Backend` (internal) | the commitment profiles and the schedule row of the padded layout, from the compiled-in catalog |
-| `protocol/pcs/setup.rs:150-158`, `lib.rs:141-146` | `Backend` | the Akita setup and the catalog: compiled-in data and `k` |
+| `protocol/pcs/setup.rs:150-158`, `lib.rs:150-155` | `Backend` | the Akita setup and the catalog: compiled-in data and `k` |
 | `protocol/pcs.rs:55-66` | `Backend` | a commitment decoded with 16 fixed-width coefficients, serialized into a `Vec`; another coefficient count is `MalformedProof` first |
 | `protocol/pcs/verifier.rs:116-125` | `Backend` | the setup seed digest and the catalog digest: local data |
 | `protocol/stage2.rs:96`, `protocol/projection/reverse.rs:517` | `Backend` (internal) | lengths of verifier-derived vectors: the relation and gamma counts are constants of Falcon-512; the point lengths follow from the round count, which the decoder fixes from `2^k` (`protocol/wire/piop.rs` `read_piop_frames`) and each stage checks first (`MalformedProof::StageShape`) |

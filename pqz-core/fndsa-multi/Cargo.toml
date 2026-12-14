@@ -39,6 +39,11 @@ backend-override = [
 name = "prove"
 required-features = ["test-hooks"]
 
+# its own process: no setup built before it (review A-1)
+[[test]]
+name = "frame_first"
+required-features = ["test-hooks"]
+
 # the vectors and the calibration corpus (Task 8)
 [[bin]]
 name = "fndsa-multi-vectors"
