@@ -9,3 +9,8 @@ optag-constant-changed | killed | smartcontracts/evm/script/pqz/at-set.sh mutant
 op1-verdict-any-id | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolVerify.t.sol --match-test test_op1Verdict_withPoolId_reverts
 header-token-constant | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolVerify.t.sol --match-test test_header_liveWords
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 9 mutants at commit 87e116dec (name | outcome | test)
+fixture-header-token-l0 | killed | "$CAPPED" cargo test --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_fixture -- honest_at_takes_the_tokens_values --exact
+fixture-pi-l0 | killed | "$CAPPED" cargo test --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_fixture -- honest_at_takes_the_tokens_values --exact
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
