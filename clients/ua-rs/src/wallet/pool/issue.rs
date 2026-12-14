@@ -14,6 +14,42 @@ use crate::wallet::kem::payment_kem_key_of;
 use crate::wallet::{Error, Result, UaKey};
 use serde_json::{json, Value};
 
+/// What the signer of a published request was shown (ZAP-0075's published-request row, zether-pool L3 Task 19): the
+/// chain, the token, the version, `k` and `kemPkHash`; with `kemPkHash` zero, `zero_limit`: ZAP-0054's stated limit was
+/// shown (the request names no key: a payment made on it can be undeliverable). The other lines are the caller's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequestShown {
+    pub chain_uid: Word,
+    pub token: [u8; 20],
+    pub version: u64,
+    pub k: u32,
+    pub kem_pk_hash: Word,
+    pub zero_limit: bool,
+}
+
+/// The shown terms those of the record `r`, the stated limit shown when its `kemPkHash` is zero (`Argument`).
+pub(super) fn request_shown(s: &RequestShown, r: &PaymentRequestRecord) -> Result<()> {
+    if s.chain_uid != r.chain_uid {
+        return Err(Error::Argument);
+    }
+    if s.token != r.token {
+        return Err(Error::Argument);
+    }
+    if s.version != r.kem_version {
+        return Err(Error::Argument);
+    }
+    if s.k != r.k {
+        return Err(Error::Argument);
+    }
+    if s.kem_pk_hash != r.kem_pk_hash {
+        return Err(Error::Argument);
+    }
+    if r.kem_pk_hash == [0; 32] && !s.zero_limit {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
 /// What a handle that issues requests gives the check: its pool, its payment KEM key of a version, its `a_k`.
 pub(super) trait Issuer {
     fn pool(&self) -> (Word, Word, [u8; 20]);
@@ -49,8 +85,15 @@ pub(super) trait Issuer {
         }))
     }
 
-    /// `key`'s signature of the record `r` once it passed the check (the UA's own key, or an `msig` member's).
-    fn sign(&self, key: &UaKey, r: &PaymentRequestRecord, registered: &Word) -> Result<Vec<u8>> {
+    /// `key`'s signature of the record `r` once it passed the check and `shown` equals it (the UA's own key, or an
+    /// `msig` member's).
+    fn sign(
+        &self,
+        key: &UaKey,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+        shown: &RequestShown,
+    ) -> Result<Vec<u8>> {
         let (ua, chain_uid, token) = self.pool();
         if (r.ua, r.family, r.chain_uid, r.token) != (ua, 1, chain_uid, token) {
             return Err(Error::Argument);
@@ -62,6 +105,7 @@ pub(super) trait Issuer {
         if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
             return Err(Error::KemHashMismatch);
         }
+        request_shown(shown, r)?;
         signed(key, r)
     }
 }
@@ -97,29 +141,33 @@ impl ZetherPoolSpend {
 
     /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r` of this
     /// handle's UA, family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash
-    /// `registered` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`). The UA's own key signs under
-    /// `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    /// `registered` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075,
+    /// `Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
     pub fn sign_payment_request(
         &self,
         key: &UaKey,
         r: &PaymentRequestRecord,
         registered: &Word,
+        shown: &RequestShown,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered)
+        self.sign(key, r, registered, shown)
     }
 }
 
 impl UaKey {
     /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
-    /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`).
+    /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
+    /// `shown` equals it (ZAP-0075, `Argument`).
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
+        shown: &RequestShown,
     ) -> Result<Vec<u8>> {
         if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
             return Err(Error::KemHashMismatch);
         }
+        request_shown(shown, r)?;
         self.sign_member(&r.ua, &r.message(0x0120).map_err(|_| Error::Argument)?)
     }
 }

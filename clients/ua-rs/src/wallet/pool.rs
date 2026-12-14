@@ -49,7 +49,7 @@ mod view;
 mod withdraw;
 pub use custody::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyVerdict,
+    CustodyShown, CustodyVerdict,
 };
 #[cfg(feature = "vectors")]
 pub use delivery::{
@@ -64,6 +64,7 @@ pub use deposit::{
 #[cfg(feature = "vectors")]
 pub use hidden::vectors_deposit_hidden_row;
 pub use hidden::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
+pub use issue::RequestShown;
 #[cfg(feature = "vectors")]
 pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
 pub use kept::{
@@ -75,7 +76,8 @@ pub use kept::{
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 pub use signed::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, AspRootShown, ExcludeShown, RecordSigner,
+    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
+    ExcludeShown, RecordSigner,
 };
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};

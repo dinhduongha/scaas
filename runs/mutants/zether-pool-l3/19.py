@@ -140,3 +140,59 @@ TASKS["19"] += [
         "group kem: a kemPkHash not its key's, native true",
     ),
 ]
+
+# (3/3) the published request (the spend and view handles' call, a cosigner's, a group's), the custody attestation;
+# each killed by its row of tests/zether_pool_display.rs. The two records and ZetherPoolCustody on the generic route
+# have no line to mutate (no check of sign_scaas names a portable record: generic_route_refuses_the_records pins it).
+_I = f"{UA}/src/wallet/pool/issue.rs"
+_C = f"{UA}/src/wallet/pool/custody.rs"
+_PR = ua_test("--test zether_pool_display published_request_row")
+_GPR = ua_test("--test zether_pool_display group_published_request_row")
+_CU = ua_test("--test zether_pool_display custody_row")
+
+TASKS["19"] += [
+    ("disp-pubreq-chain-unchecked", [(_I, *_off("s.chain_uid != r.chain_uid"))], _PR, "pubreq: chain"),
+    ("disp-pubreq-token-unchecked", [(_I, *_off("s.token != r.token"))], _PR, "pubreq: token"),
+    ("disp-pubreq-version-unchecked", [(_I, *_off("s.version != r.kem_version"))], _PR, "pubreq: version"),
+    ("disp-pubreq-k-unchecked", [(_I, *_off("s.k != r.k"))], _PR, "pubreq: k"),
+    ("disp-pubreq-hash-unchecked", [(_I, *_off("s.kem_pk_hash != r.kem_pk_hash"))], _PR, "pubreq: kemPkHash"),
+    (
+        "disp-pubreq-zero-kemhash-limit-unrequired",
+        [(_I, *_off("r.kem_pk_hash == [0; 32] && !s.zero_limit"))],
+        _GPR,
+        "group pubreq: zero word without the limit, native true",
+    ),
+    (
+        "disp-pubreq-unchecked",
+        [(_I, "        request_shown(shown, r)?;\n        signed(key, r)", "        signed(key, r)")],
+        _PR,
+        "pubreq: chain",
+    ),
+    (
+        "disp-pubreq-cosign-unchecked",
+        [(_I, "        request_shown(shown, r)?;\n        self.sign_member", "        self.sign_member")],
+        _PR,
+        "pubreq cosign: chain",
+    ),
+    (
+        "disp-pubreq-group-unchecked",
+        [(_S, "    request_shown(shown, record)?;\n", "")],
+        _GPR,
+        "group pubreq: zero word without the limit, native true",
+    ),
+    (
+        "pubreq-group-ua-unbound",
+        [(_S, *_off("group_of(by) != Some(record.ua)"))],
+        _GPR,
+        "group pubreq: another UA's request, native true",
+    ),
+    (
+        "pubreq-group-word-unchecked",
+        [(_S, *_off("record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered"))],
+        _GPR,
+        "group pubreq: another word, native true",
+    ),
+    ("disp-custody-msig-unchecked", [(_C, *_off("terms.msig != self.ua"))], _CU, "custody: msig"),
+    ("disp-custody-member-unchecked", [(_C, *_off("terms.member != member"))], _CU, "custody: member"),
+    ("disp-custody-role-unchecked", [(_C, *_off("terms.role != role"))], _CU, "custody: role"),
+]

@@ -13,13 +13,16 @@
 //! [`sign_group_kem_record`]: a group UA's payment KEM version (an `msig` slot, a `bls12381-multi` participant; ZAP-0075's
 //! group row): ZAP-0053's custody terms shown before any participant signs, the family, version and `kemPkHash` shown,
 //! the record of the signer's group, signed under `PURPOSE_PAYMENT_KEM` past the record check every other `msig` route
-//! keeps (Task 16, R4-1). MuSig2 and FROST partials stay in their sessions over a finished message (controller call 13's
+//! keeps (Task 16, R4-1). [`sign_group_request`]: a group UA's published request by the same signers, its `kemPkHash`
+//! zero or the version's registered hash, the chain, token, version, `k` and `kemPkHash` shown, ZAP-0054's stated limit
+//! with a zero word. MuSig2 and FROST partials stay in their sessions over a finished message (controller call 13's
 //! class (c)). UNAUDITED.
 use super::custody::word_of;
 use super::deposit::{sign, DepositSignature, DepositSigner, BLS_MULTI};
+use super::issue::{request_shown, RequestShown};
 use super::Word;
 use crate::facade::zether_pool::typed::{self, PoolDomain};
-use crate::ua_portable::{purpose_payment_kem, Inner, MsigAt, UASig};
+use crate::ua_portable::{purpose_payment_kem, Inner, MsigAt, PaymentRequestRecord, UASig};
 use crate::wallet::eip712::{request, to_hex, TypedData};
 use crate::wallet::kem::{kem_shown, KemVersionShown};
 use crate::wallet::signer::SigRole;
@@ -217,6 +220,45 @@ pub fn sign_group_kem_record(
         ],
         json!({"ua": to_hex(&record.ua), "family": record.family, "version": record.version,
             "scheme": record.kem_pk.first().copied().unwrap_or(0), "kemPkHash": to_hex(&record.kem_pk_hash)}),
+        &digest,
+    )?;
+    sign_record(by, &td)
+}
+
+/// A group UA's published request `record` (`UAPaymentRequestRecord`) signed by `by` (its `msig` slot, or its
+/// `bls12381-multi` participant), once its UA is the signer's group, its `kemPkHash` zero or `registered`, the version's
+/// registered hash the caller read (`KemHashMismatch`), and `shown` equals it, ZAP-0054's stated limit shown with a zero
+/// word (`Argument`). Nothing signed on a refusal.
+pub fn sign_group_request(
+    record: &PaymentRequestRecord,
+    registered: &Word,
+    shown: &RequestShown,
+    by: &RecordSigner<'_>,
+) -> Result<DepositSignature> {
+    if group_of(by) != Some(record.ua) {
+        return Err(Error::Argument);
+    }
+    if record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered {
+        return Err(Error::KemHashMismatch);
+    }
+    request_shown(shown, record)?;
+    let digest = record.digest().map_err(|_| Error::Argument)?;
+    let td = portable(
+        "UAPaymentRequestRecord",
+        &[
+            ("ua", "bytes32"),
+            ("family", "uint8"),
+            ("chainUid", "bytes32"),
+            ("token", "address"),
+            ("seq", "uint32"),
+            ("kemVersion", "uint64"),
+            ("kemPkHash", "bytes32"),
+            ("k", "uint32"),
+            ("aK", "bytes"),
+        ],
+        json!({"ua": to_hex(&record.ua), "family": record.family, "chainUid": to_hex(&record.chain_uid),
+            "token": to_hex(&record.token), "seq": record.seq, "kemVersion": record.kem_version,
+            "kemPkHash": to_hex(&record.kem_pk_hash), "k": record.k, "aK": to_hex(&record.a_k)}),
         &digest,
     )?;
     sign_record(by, &td)

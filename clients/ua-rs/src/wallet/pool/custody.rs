@@ -47,6 +47,15 @@ pub struct CustodyAttestation {
     pub signature: Vec<u8>,
 }
 
+/// What the attesting member was shown besides the record's decoded fields (ZAP-0075's custody row, zether-pool L3
+/// Task 19): the `msig`, the member and the role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CustodyShown {
+    pub msig: Word,
+    pub member: Word,
+    pub role: u8,
+}
+
 /// What [`ZetherPoolSpend::custody_attest`] gives: the attestation and the record it covers, decoded for the display.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CustodyAttested {
@@ -257,6 +266,7 @@ impl ZetherPoolSpend {
         &self,
         key: &dyn Signer,
         record: CustodyRecord<'_>,
+        terms: &CustodyShown,
     ) -> Result<CustodyAttested> {
         let r = key.key_ref();
         let member = match &r {
@@ -316,6 +326,15 @@ impl ZetherPoolSpend {
                 (3, q.digest().map_err(|_| Error::Argument)?, shown)
             }
         };
+        if terms.msig != self.ua {
+            return Err(Error::Argument);
+        }
+        if terms.member != member {
+            return Err(Error::Argument);
+        }
+        if terms.role != role {
+            return Err(Error::Argument);
+        }
         let mut a = CustodyAttestation {
             msig: self.ua,
             member,

@@ -776,8 +776,9 @@ impl<T> ZetherPoolView<T> {
         key: &UaKey,
         r: &PaymentRequestRecord,
         registered: &Word,
+        shown: &super::issue::RequestShown,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered)
+        self.sign(key, r, registered, shown)
     }
 }
 

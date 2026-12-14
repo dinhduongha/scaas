@@ -173,11 +173,12 @@ pub use pool::{
 #[cfg(feature = "zether")]
 pub use pool::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyVerdict,
+    CustodyShown, CustodyVerdict, RequestShown,
 };
 #[cfg(feature = "zether")]
 pub use pool::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, AspRootShown, ExcludeShown, RecordSigner,
+    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
+    ExcludeShown, RecordSigner,
 };
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};

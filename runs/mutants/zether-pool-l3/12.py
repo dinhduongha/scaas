@@ -6,6 +6,14 @@ _P = f"{UA}/src/wallet/pool.rs"
 _T12 = ua_test("--test zether_pool_issue")
 _KEMHASH = "        if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {\n            return Err(Error::KemHashMismatch);\n        }\n"
 
+# Task 19 (ZAP-0075) added the shown terms: the signing head spans lines, and the shown check sits between the word
+# check and the signature; the mutations are unchanged.
+_SIGN_HEAD = (
+    "    fn sign(\n        &self,\n        key: &UaKey,\n        r: &PaymentRequestRecord,\n        registered: &Word,\n"
+    + "        shown: &RequestShown,\n    ) -> Result<Vec<u8>> {\n"
+)
+_SHOWN = "        request_shown(shown, r)?;\n"
+
 TASKS["12"] = [
     (
         "iss-kem-hash-unchecked",
@@ -36,9 +44,8 @@ TASKS["12"] = [
         [
             (
                 _I,
-                "    fn sign(&self, key: &UaKey, r: &PaymentRequestRecord, registered: &Word) -> Result<Vec<u8>> {\n",
-                "    fn sign(&self, key: &UaKey, r: &PaymentRequestRecord, registered: &Word) -> Result<Vec<u8>> {\n"
-                + "        return signed(key, r);\n",
+                _SIGN_HEAD,
+                _SIGN_HEAD + "        return signed(key, r);\n",
             )
         ],
         _T12,
@@ -52,13 +59,13 @@ TASKS["12"] = [
     ),
     (
         "pubreq-kemhash-any-value-signed",
-        [(_I, _KEMHASH + "        signed(key, r)\n", "        signed(key, r)\n")],
+        [(_I, _KEMHASH + _SHOWN + "        signed(key, r)\n", _SHOWN + "        signed(key, r)\n")],
         _T12,
         "published_record_kem_pk_hash_word",
     ),
     (
         "pubreq-cosigner-kemhash-unchecked",
-        [(_I, _KEMHASH + "        self.sign_member(", "        self.sign_member(")],
+        [(_I, _KEMHASH + _SHOWN + "        self.sign_member(", _SHOWN + "        self.sign_member(")],
         _T12,
         "cosigner_kem_pk_hash_word",
     ),

@@ -464,6 +464,11 @@ fn msig_slots_sign_over_the_attestation() {
                 payee: Some(&payee),
                 delivery: &built.fields["delivery"],
             },
+            &scaas_ua::wallet::CustodyShown {
+                msig: h.ua(),
+                member: derive_ua(a.kind(), &a.key_data(), false).unwrap(),
+                role: 1,
+            },
         )
         .unwrap()
         .attestation;

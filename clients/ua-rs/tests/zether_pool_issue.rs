@@ -13,6 +13,18 @@ use scaas_ua::wallet::{
 };
 use serde_json::Value;
 
+/// A record's own terms as shown (zether-pool L3 Task 19), the stated limit with a zero word.
+fn shown(r: &PaymentRequestRecord) -> scaas_ua::wallet::RequestShown {
+    scaas_ua::wallet::RequestShown {
+        chain_uid: r.chain_uid,
+        token: r.token,
+        version: r.kem_version,
+        k: r.k,
+        kem_pk_hash: r.kem_pk_hash,
+        zero_limit: r.kem_pk_hash == [0; 32],
+    }
+}
+
 type Word = [u8; 32];
 const NO_MEMBERS: &Members = &|_| None;
 const MSIG: Word = [0x4d; 32];
@@ -205,11 +217,13 @@ fn published_record_from_another_seed_refused() {
     let reg = registered(&w, ua, 1);
     let theirs = record(&h, 1, 2, other.address(1, 2).unwrap(), reg);
     assert_eq!(
-        code(h.sign_payment_request(&key, &theirs, &reg)),
+        code(h.sign_payment_request(&key, &theirs, &reg, &shown(&theirs))),
         "Argument"
     );
     let own = record(&h, 1, 2, h.address(1, 2).unwrap(), reg);
-    let sig = h.sign_payment_request(&key, &own, &reg).unwrap();
+    let sig = h
+        .sign_payment_request(&key, &own, &reg, &shown(&own))
+        .unwrap();
     assert!(verified(&key, &own, sig.clone()), "the own record verified");
     let mut moved = own.clone();
     moved.k = 3;
@@ -218,13 +232,13 @@ fn published_record_from_another_seed_refused() {
         "positive control of the check"
     );
     assert_eq!(
-        code(h.sign_payment_request(&key, &own, &registered(&w, ua, 2))),
+        code(h.sign_payment_request(&key, &own, &registered(&w, ua, 2), &shown(&own))),
         "KemHashMismatch"
     );
     let mut foreign = own.clone();
     foreign.token = [0x99; 20];
     assert_eq!(
-        code(h.sign_payment_request(&key, &foreign, &reg)),
+        code(h.sign_payment_request(&key, &foreign, &reg, &shown(&foreign))),
         "Argument"
     );
 }
@@ -241,12 +255,16 @@ fn published_record_kem_pk_hash_word() {
     let a_k = h.address(1, 2).unwrap();
     let full = record(&h, 1, 2, a_k, reg);
     let zero = record(&h, 1, 2, a_k, [0; 32]);
-    let sf = h.sign_payment_request(&key, &full, &reg).unwrap();
-    let sz = h.sign_payment_request(&key, &zero, &reg).unwrap();
+    let sf = h
+        .sign_payment_request(&key, &full, &reg, &shown(&full))
+        .unwrap();
+    let sz = h
+        .sign_payment_request(&key, &zero, &reg, &shown(&zero))
+        .unwrap();
     assert!(verified(&key, &full, sf) && verified(&key, &zero, sz));
     let off = record(&h, 1, 2, a_k, registered(&w, ua, 2));
     assert_eq!(
-        code(h.sign_payment_request(&key, &off, &reg)),
+        code(h.sign_payment_request(&key, &off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
 }
@@ -262,18 +280,27 @@ fn cosigner_kem_pk_hash_word() {
     let a_k = ha.address(1, 1).unwrap();
     for word in [reg, [0; 32]] {
         assert!(cosigner
-            .cosign_payment_request(&record(&ha, 1, 1, a_k, word), &reg)
+            .cosign_payment_request(
+                &record(&ha, 1, 1, a_k, word),
+                &reg,
+                &shown(&record(&ha, 1, 1, a_k, word))
+            )
             .is_ok());
     }
     let off = record(&ha, 1, 1, a_k, registered(&b, MSIG, 1));
     assert_eq!(
-        code(cosigner.cosign_payment_request(&off, &reg)),
+        code(cosigner.cosign_payment_request(&off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
     // the issuing member's own signature over the record (member form) as the control
     let member = a.ua_key(0x0108, 0, 0).unwrap();
     assert!(ha
-        .sign_payment_request(&member, &record(&ha, 1, 1, a_k, reg), &reg)
+        .sign_payment_request(
+            &member,
+            &record(&ha, 1, 1, a_k, reg),
+            &reg,
+            &shown(&record(&ha, 1, 1, a_k, reg))
+        )
         .is_ok());
 }
 
@@ -300,18 +327,20 @@ fn view_handle_same_checks() {
         "Argument"
     );
     let own = record(&h, 3, 5, h.address(3, 5).unwrap(), reg);
-    let sig = v.sign_payment_request(&key, &own, &reg).unwrap();
+    let sig = v
+        .sign_payment_request(&key, &own, &reg, &shown(&own))
+        .unwrap();
     assert!(verified(&key, &own, sig));
     let wb = wallet("bip39_test");
     let other = spend(&wb, ua);
     let theirs = record(&h, 3, 5, other.address(3, 5).unwrap(), reg);
     assert_eq!(
-        code(v.sign_payment_request(&key, &theirs, &reg)),
+        code(v.sign_payment_request(&key, &theirs, &reg, &shown(&theirs))),
         "Argument"
     );
     let off = record(&h, 3, 5, h.address(3, 5).unwrap(), registered(&w, ua, 4));
     assert_eq!(
-        code(v.sign_payment_request(&key, &off, &reg)),
+        code(v.sign_payment_request(&key, &off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
 }

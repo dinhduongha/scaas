@@ -18,6 +18,24 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Word = [u8; 32];
 
+/// What the attesting member is shown (zether-pool L3 Task 19): the handle's `msig`, `key`'s own member id, `role`.
+fn terms(h: &ZetherPoolSpend, key: &dyn Signer, role: u8) -> scaas_ua::wallet::CustodyShown {
+    let member = match key.key_ref() {
+        KeyRef::Ua { kind, key_data } => scaas_ua::derive_ua(kind, &key_data, false).unwrap(),
+        KeyRef::Native { address, .. } => {
+            let a = hex::decode(address.unwrap().trim_start_matches("0x")).unwrap();
+            let mut id = [0u8; 32];
+            id[12..].copy_from_slice(&a);
+            id
+        }
+    };
+    scaas_ua::wallet::CustodyShown {
+        msig: h.ua(),
+        member,
+        role,
+    }
+}
+
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
@@ -420,7 +438,8 @@ fn attesting_rows() {
                 registered: &reg,
             },
         };
-        let got = s.h.custody_attest(&key, rec);
+        let got =
+            s.h.custody_attest(&key, rec, &terms(&s.h, &key, num(&r["role"]) as u8));
         let n = key.1.load(Ordering::SeqCst);
         if r["outcome"] == "Argument" {
             assert_eq!((code(got), n), ("Argument".into(), 0), "{}", r["name"]);
@@ -459,6 +478,7 @@ fn ua_member_attests_by_ua_message() {
                 payee: None,
                 delivery: &r["delivery"],
             },
+            &terms(&s.h, &s.b, 1),
         )
         .unwrap();
     let row = check_row("role1/ua");
@@ -489,6 +509,7 @@ fn attesting_call_takes_no_digest() {
                 payee: None,
                 delivery: &r["delivery"],
             },
+            &terms(&s.h, &key, 1),
         ));
         (c, key.1.load(Ordering::SeqCst))
     };
@@ -524,6 +545,7 @@ fn role1_payee_deposit_attested_for_its_payee_only() {
                 payee: p,
                 delivery: &r["delivery"],
             },
+            &terms(&s.h, &s.a, 1),
         )
     };
     assert_eq!(code(call(&r["deposit"], Some(&x))), "Argument");
@@ -564,6 +586,7 @@ fn role3_foreign_seed_refused_whatever_its_word() {
                 record: q,
                 registered: reg,
             },
+            &terms(&s.h, &key, 3),
         ));
         (c, key.1.load(Ordering::SeqCst))
     };
