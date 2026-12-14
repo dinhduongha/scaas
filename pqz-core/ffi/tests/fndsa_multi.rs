@@ -141,6 +141,10 @@ fn header_matches() {
         def("PQZ_FNDSA_MULTI_OP_VERIFY_512"),
         i64::from(fndsa_multi::OP_VERIFY_512)
     );
+    assert_eq!(
+        def("PQZ_FNDSA_MULTI_OP_SELFTEST"),
+        i64::from(pqz_ffi::multi::OP_SELFTEST)
+    );
     // the limit is the library's, never a header literal
     assert!(!h.contains("#define PQZ_FNDSA_MULTI_MAX_INPUT"));
     assert!(h.contains(

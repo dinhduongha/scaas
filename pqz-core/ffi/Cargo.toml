@@ -184,6 +184,11 @@ required-features = ["test-hooks"]
 name = "fndsa_multi"
 required-features = ["fndsa-multi", "test-hooks"]
 
+# its OP_SELFTEST (Task 12): a process of its own, the self-test first
+[[test]]
+name = "fndsa_multi_selftest"
+required-features = ["fndsa-multi", "test-hooks"]
+
 [[test]]
 name = "ffi"
 required-features = ["prove", "test-hooks"]

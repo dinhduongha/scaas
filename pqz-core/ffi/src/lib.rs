@@ -325,7 +325,8 @@ pub unsafe extern "C" fn pqz_fndsa_verify(logn: u32, input: *const u8, len: usiz
 }
 
 /// C ABI for the node (spec CTR-PQZ-0051; plan 2026-12-13-fndsa-multi-l01 Task 11), feature `fndsa-multi`: the
-/// fndsa512-multi precompile's word into `out[0..32]`, with `pqz_precompile`'s statuses. Bad arguments (`input` null
+/// fndsa512-multi precompile's word (`OP_VERIFY_512`'s verdict, `OP_SELFTEST`'s digest) into `out[0..32]`, with
+/// `pqz_precompile`'s statuses. Bad arguments (`input` null
 /// with `len > 0`, `out` null, `out_len < 32`) are [`PQZ_FFI_BAD_ARGS`], checked first, nothing written; an input over
 /// [`pqz_fndsa_multi_max_input`] is [`PQZ_FFI_REVERT`] with the 32 bytes zeroed, before any byte is read; a caught panic
 /// is [`PQZ_FFI_INTERNAL`] with `…00`; a node fault [`PQZ_FFI_NODE_FAULT`], nothing written; otherwise
@@ -353,10 +354,9 @@ pub unsafe extern "C" fn pqz_fndsa_multi(
     } else {
         std::slice::from_raw_parts(input, len)
     };
-    let (w, rc) = match catch_unwind(AssertUnwindSafe(|| multi::verify(inp))) {
-        Ok(Ok(())) => (VALID, PQZ_FFI_OK),
-        Ok(Err(multi::Refusal::Fault)) => return PQZ_FFI_NODE_FAULT,
-        Ok(Err(_)) => (INVALID, PQZ_FFI_OK),
+    let (w, rc) = match catch_unwind(AssertUnwindSafe(|| multi::word(inp))) {
+        Ok(Ok(w)) => (w, PQZ_FFI_OK),
+        Ok(Err(_)) => return PQZ_FFI_NODE_FAULT,
         Err(_) => (INVALID, PQZ_FFI_INTERNAL),
     };
     std::slice::from_raw_parts_mut(out, 32).copy_from_slice(&w);

@@ -44,9 +44,10 @@
 #define PQZ_FNDSA_FAULT 2     /* never a word: an unknown degree, input NULL with len > 0, any other falcon-rs code
                                  (SIZE, BADARG, INTERNAL, RANDOM, unknown) or a caught panic; abort block processing */
 
-/* pqz_fndsa_multi's op of a Falcon-512 aggregate (spec CTR-PQZ-0052); the input limit is the library's,
+/* pqz_fndsa_multi's ops: a Falcon-512 aggregate, the self-test (spec CTR-PQZ-0052); the input limit is the library's,
    pqz_fndsa_multi_max_input () */
 #define PQZ_FNDSA_MULTI_OP_VERIFY_512 1
+#define PQZ_FNDSA_MULTI_OP_SELFTEST 2 /* the input is exactly this byte: the self-test digest (CTR-PQZ-0052) */
 
 #ifdef __cplusplus
 extern "C" {

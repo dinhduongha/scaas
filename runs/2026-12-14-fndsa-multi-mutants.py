@@ -129,14 +129,15 @@ FUZZ_RUN = "pqz-core/fuzz/run.sh"
 CI_CHANGES = ".github/ci_changes.py"
 FFI_LIB = "pqz-core/ffi/src/lib.rs"
 FFI_TOML = "pqz-core/ffi/Cargo.toml"
+FFI_MULTI = "pqz-core/ffi/src/multi.rs"
 LOCK_CHECK = "scripts/aerie_lock_check.py"
 
 
-def ffi_test(name):
-    """one test of pqz-ffi's tests/fndsa_multi.rs"""
+def ffi_test(name, test="fndsa_multi"):
+    """one test of pqz-ffi's tests/<test>.rs"""
     return (
         "scripts/capped bash -c 'cd pqz-core/ffi && CARGO_BUILD_JOBS=2 cargo test --locked --release --offline "
-        f"--features fndsa-multi,test-hooks --test fndsa_multi -- --exact {name}'"
+        f"--features fndsa-multi,test-hooks --test {test} -- --exact {name}'"
     )
 # the fuzz targets built apart (build/fuzz-mutant, git-ignored), then 10 s of fndsa_multi; its log there too
 FUZZ_MUTANT = (
@@ -581,6 +582,24 @@ TASKS = {
             [(LOCK_CHECK, ', "--all-features"],\n', "],\n")],
             "pqz-core/fndsa-multi/backends.sh locks",
             "FAIL: python3 -I ../../scripts/aerie_lock_check.py sources ../ffi",
+        ),
+    ],
+    # Task 12 (CTR-PQZ-0052): OP_SELFTEST runs both vectors; a forced failure is not kept
+    "t12": [
+        (
+            "the self-test's invalid vector not run (its verdict taken as false)",
+            [(FFI_MULTI, "        let invalid = verdict(&flipped)?;\n", "        let invalid = false;\n")],
+            ffi_test("selftest_digest_once_per_process_and_the_n8_answer_after_it", "fndsa_multi_selftest"),
+            "selftest_digest_once_per_process_and_the_n8_answer_after_it ... FAILED",
+        ),
+        (
+            "the self-test cache keeping a value after a forced failure",
+            [(FFI_MULTI, "    let w = std::panic::catch_unwind(run).unwrap_or(Err(Refusal::Fault))?;\n"
+              "    Ok(*CACHE.get_or_init(|| w))\n",
+              "    let w = std::panic::catch_unwind(run).unwrap_or(Err(Refusal::Fault));\n"
+              "    Ok(*CACHE.get_or_init(|| w.unwrap_or(INVALID)))\n")],
+            ffi_test("selftest_digest_once_per_process_and_the_n8_answer_after_it", "fndsa_multi_selftest"),
+            "selftest_digest_once_per_process_and_the_n8_answer_after_it ... FAILED",
         ),
     ],
 }
