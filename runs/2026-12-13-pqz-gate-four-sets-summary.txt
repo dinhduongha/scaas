@@ -1,0 +1,24 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-13)
+# workflow pqz-gate.yml (ARCH-POS-0026), run https://github.com/dinhduongha/scaas/actions/runs/49103395084
+# branch pqz-gate/anonymity-t30-raise on pqz-anonymity-build bfc74efae (Merge origin/dev 3c93a11d7), the final core
+# tree of PR #87 (merge 1eacb44f7 into dev); two parts per set (a, b), one runner each; 8 of 8 jobs and the summary
+# green, completed 2026-12-13T14:07:51Z. The post-check of the final core tree (AGENTS.md: nothing waits on it);
+# recorded by PQZ pool L2 Task 0. Per-step logs are in the run's artifacts; nothing local is committed.
+
+step | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+--- | --- | --- | --- | ---
+kat | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0
+tbox | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0
+sv | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0
+ct | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0
+cth | bfc74ef rc 0, 2 ok | bfc74ef rc 0, 2 ok | bfc74ef rc 0, 2 ok | skipped (no PQZH in the set)
+ub | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0 | bfc74ef rc 0
+diff | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok
+fnv | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 4 ok
+vectors | bfc74ef rc 0, 11 ok | bfc74ef rc 0, 11 ok | bfc74ef rc 0, 11 ok | bfc74ef rc 0, 8 ok
+ffi | bfc74ef rc 0, 5 ok | bfc74ef rc 0, 5 ok | bfc74ef rc 0, 5 ok | bfc74ef rc 0, 5 ok
+rust | bfc74ef rc 0, 25 ok | bfc74ef rc 0, 25 ok | bfc74ef rc 0, 25 ok | bfc74ef rc 0, 25 ok
+cargo | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 3 ok | bfc74ef rc 0, 1 ok
+xcheck | bfc74ef rc 0, 2 ok | bfc74ef rc 0, 1 ok | bfc74ef rc 0, 1 ok | skipped (no PQZH in the set)
+fuzz | bfc74ef rc 0, 13 ok | bfc74ef rc 0, 13 ok | bfc74ef rc 0, 13 ok | bfc74ef rc 0, 13 ok
+gate | PASS | PASS | PASS | PASS

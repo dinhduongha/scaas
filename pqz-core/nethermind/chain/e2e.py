@@ -21,6 +21,8 @@ corpus, default n2304-kmax4096), the SCaaS testnet's image 2.2.0-pqz5 since 2026
   e2e.py selftest                           no chain: codesize's wait condition (gas_fits)
   e2e.py codedump --record R                blocks 1..head as RLP to <R>.rlp
   e2e.py codeverify --record R              on a node that imported <R>.rlp: head hash, code sizes, the jump's call
+  e2e.py pqkinds --deploy J --key K         the five PQ verify kinds of a deploy: resolution by name, path, register and
+                                            requireAuthorized; verify.json's ua / typed rows on each Falcon wrapper
 
 Common: --rpc URL (default http://127.0.0.1:18545); --schedule N: the engine file's schedule in force (default the
 last; path A before T: 0). A row the schedule lacks (op 7 before its schedule) is expected as a miss: …00 at the
@@ -523,7 +525,12 @@ def cmd_e2e(a):
     if a.no_ua:
         log("MldsaVerifier skipped (--no-ua: on the SCaaS testnet it is deployed with the registry in P6g, plan R5)")
         return
-    # MldsaVerifier(kind, MLDSAxx, valid, flipped) on the copy (R5): the probe must pick the precompile
+    # MldsaVerifier(kind, MLDSAxx, valid, flipped, probe gas) on the copy (R5): the probe must pick the precompile; the
+    # probe gas is the one of DeployBase's precompile-path cap (200,000 for 44 and 65; fndsa-precompile FP-6, the cap in
+    # the address), from smartcontracts/evm/script/pq_probe_gas.py
+    sys.path.insert(0, os.path.join(ROOT, "smartcontracts/evm/script"))
+    from pq_probe_gas import probe_gas
+
     vcode, _ = artifact("MlDsa.sol", "MldsaVerifier")
     ua = ua_rows()
     d = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/pq_signatures.json")))
@@ -534,8 +541,9 @@ def cmd_e2e(a):
         args = (
             w(kind)
             + w(int(addr, 16))
-            + w(128)
-            + w(128 + 32 + len(valid) + (-len(valid) % 32))
+            + w(160)
+            + w(160 + 32 + len(valid) + (-len(valid) % 32))
+            + w(probe_gas(kind, 200_000))
             + abi_bytes(valid)
             + abi_bytes(bytes(bad))
         )
@@ -576,6 +584,102 @@ def cmd_e2e(a):
                     int(res, 16) == (0 if flip else 1),
                     f"MldsaVerifier mldsa{lvl}.verify({sg['purpose']}{', sig flipped' if flip else ''}) = {not flip} (estimateGas {gas:,})",
                 )
+
+
+PQ5 = (  # name, kind, pq_signatures.json row, ML-DSA cache parts (PqUA.mldsaParts; Falcon: none)
+    ("mldsa44", 0x0130, 0, 1),
+    ("mldsa65", 0x0131, 1, 2),
+    ("mldsa87", 0x0134, 4, 3),
+    ("fndsa512", 0x0132, 2, 0),
+    ("fndsa1024", 0x0135, 5, 0),
+)
+
+
+def cmd_pqkinds(a):
+    """Pool L2 plan U5 (fndsa-precompile FP-11): the five PQ verify kinds on a deploy (`--deploy`, its JSON): each by its
+    named field `<kind>_verifier`, `KIND()` and `PRECOMPILE()` against `<kind>_path`, the registry's `verifierOf`; then a
+    `register` (the ML-DSA cache path: every part by `cacheExpandedKey` first) and a `requireAuthorized` as real
+    transactions, with pq_signatures.json's keys (one fresh registry per deploy). On the precompile path every `ua` and
+    `typed` row of fndsa/verify.json by eth_call on each Falcon wrapper, the answer the row's word (their count logged)."""
+    global CHAIN_ID
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("evm_e2e", os.path.join(ROOT, "smartcontracts/evm/script/pqz/e2e.py"))
+    EV = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(EV)
+    CHAIN_ID = int(rpc("eth_chainId"), 16)
+    dep = json.load(open(a.deploy))
+    reg = dep["ua_registry"]
+    s = Sender(a.key)
+    pj = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/pq_signatures.json")))
+    vj = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/fndsa/verify.json")))
+    view = lambda to, data: rpc("eth_call", [{"to": to, "data": data, "gas": hex(CAP)}, "latest"])
+    word = lambda r: int(r, 16) if r not in ("0x", None) else None
+
+    def tx(data, what):
+        # Amsterdam (EIP-8037): the estimate is regular + state gas and may pass 2^24 (the chain caps the regular part);
+        # the limit is bounded by the block gas limit read here (as smartcontracts/evm/script/pqz/e2e.py's Sender)
+        est = int(rpc("eth_estimateGas", [{"from": s.addr, "to": reg, "data": data}, "latest"]), 16)
+        limit = int(rpc("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
+        rc = receipt(s.send(reg, data, min(limit, est * 3 // 2 + 300_000)))
+        return check(rc["status"] == "0x1", f"{what}: gasUsed {int(rc['gasUsed'], 16):,}")
+
+    rows = 0
+    for name, kind, row, parts in PQ5:
+        v = dep.get(f"{name}_verifier")
+        if not v:
+            check(False, f"{name}: the deploy JSON names no {name}_verifier")
+            continue
+        path = str(dep.get(f"{name}_path", ""))
+        want = int(path.split()[1], 16) if path.startswith("precompile ") else 0
+        pc = word(view(v, "0x" + selector("PRECOMPILE()")))
+        check(
+            word(view(v, "0x" + selector("KIND()"))) == kind and pc == want,
+            f"{name} {v}: KIND() {kind:#06x}, PRECOMPILE() {pc:#x} = the deploy's path ({path})",
+        )
+        got = word(view(reg, "0x" + selector("verifierOf(uint16)") + w(kind)))
+        check(got == int(v, 16), f"{name}: registry.verifierOf = {name}_verifier")
+        k = pj["kinds"][row]
+        pk = bytes.fromhex(k["keyData"][2:])
+        if path == "cache":
+            for part in range(parts):
+                tx(
+                    "0x" + EV.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, part).hex(),
+                    f"{name}: cacheExpandedKey part {part}",
+                )
+        ua = EV.words(view(reg, "0x" + EV.cd("uaOf(uint16,bytes)", ["w", "b"], kind, pk).hex()))[0]
+        none = [b"", bytes(32), [0, b"", bytes(32)], bytes(32), []]  # UAAttrs: no PQZ key, no KEM key
+        pop = bytes.fromhex(k["pop"]["sig"][2:])
+        tx("0x" + EV.cd(EV.REGISTER, EV.REGISTER_T, kind, pk, none, pop, b"").hex(), f"{name} on {path}: register")
+        sg = k["sigs"][0]
+        auth = [b"", bytes.fromhex(sg["sig"][2:]), []]
+        data = (
+            "0x"
+            + EV.cd(
+                EV.REQ_AUTH,
+                EV.REQ_AUTH_T,
+                ua,
+                bytes.fromhex(sg["purposeTag"][2:]),
+                bytes.fromhex(sg["digest"][2:]),
+                auth,
+            ).hex()
+        )
+        try:
+            view(reg, data)
+            ok = True
+        except RuntimeError:
+            ok = False
+        check(ok, f"{name} on {path}: requireAuthorized ({sg['purpose']})")
+        if name.startswith("fndsa") and want:
+            for r in [r for r in vj["ua"] + vj["typed"] if r["kind"] == name]:
+                kd, sig = bytes.fromhex(r["keyData"][2:]), bytes.fromhex(r["sig"][2:])
+                cd = EV.cd("verify(bytes,bytes32,bytes)", ["b", "w", "b"], kd, bytes.fromhex(r["msg"][2:]), sig)
+                rows += 1
+                check(
+                    word(view(v, "0x" + cd.hex())) == int(r["expect"]),
+                    f"{name} wrapper verify({r['id']}) = {r['expect']}",
+                )
+    log(f"pqkinds: verify.json ua/typed rows on the Falcon wrappers: {rows}")
 
 
 def cmd_burst(a):
@@ -796,6 +900,7 @@ def main():
     p.add_argument("--calls", type=int, default=50)
     p.add_argument("--n", type=int, default=8)
     p.add_argument("--no-ua", action="store_true")
+    p.add_argument("--deploy", help="pqkinds: the deploy JSON")
     p.add_argument("--sizes", default="65536:ok,65537:fail", help="codesize rows, n:kind,… (cmd_codesize)")
     p.add_argument("--gas", type=int, default=110_000_000, help="codesize: tx.gas of every row")
     p.add_argument("--record", help="codesize, codedump, codeverify: the rows file")
@@ -821,6 +926,7 @@ def main():
         "codesize": cmd_codesize,
         "codedump": cmd_codedump,
         "codeverify": cmd_codeverify,
+        "pqkinds": cmd_pqkinds,
     }[a.cmd](a)
     log(f"{a.cmd}: {'FAILED ' + str(len(FAILS)) if FAILS else 'all checks passed'}")
     sys.exit(1 if FAILS else 0)

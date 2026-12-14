@@ -1,14 +1,22 @@
 # Spec: Falcon (`fndsa512`, `fndsa1024`) on the EVM, precompile or Solidity
 
-2026-12-08, revision 10 of 2026-12-09. Status (2026-12-13): **BUILT in part**, on branch `pqz-anonymity-build`, with
-the code and tests [core-l1 §2.3](2026-12-05-core-l1.md#23-falcon-the-precompiles-plugin) names: FP-2, FP-3, FP-4,
+2026-12-08, revision 10 of 2026-12-09. Status (2026-12-14): **BUILT in part**. On `dev` (from branch
+`pqz-anonymity-build`, PR #87), with the code and tests [core-l1 §2.3](2026-12-05-core-l1.md#23-falcon-the-precompiles-plugin) names: FP-2, FP-3, FP-4,
 FP-5, FP-7, FP-8, FP-10's inputs and checker, FP-13 (e) and (h), FP-15 and FP-17, and the calibrated prices of the
 owner's run of 2026-12-13 (`fndsa512Gas` 18,000, `fndsa1024Gas` 21,904; ML-DSA 111,712 / 151,712 / 203,712 at
 genesis), installed in `pqz-core/nethermind/chain/engine-pqz.json`
-(`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). **SPECIFIED, not built:** the contract and deploy side
-(FP-6, FP-9, FP-11, FP-13's deploy fixes, FP-16; the Merkle hash plan's Part C, Tasks 9c to 9g, which left this round
-by the owner's ruling of 2026-12-09 and are the L2 plan's Part U since 2026-12-12), the caps on the precompile path (kept at the Solidity caps, FP-10) and the
-published gas rows (FP-11), neither measured. §0 items 1 to 7 are recorded in
+(`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). **SPECIFIED on `dev`, BUILT on branch `pqz-pool-l2-u`
+(not merged):** the contract and deploy side (FP-6, FP-9, FP-11's matrix and keyed gas-row writer, FP-13's standalone e2e,
+FP-16 and FP-18; the [L2 plan](../plans/2026-12-05-pqz-anonymity-l2.md)'s Part U, which took over the Merkle hash
+plan's Part C, Tasks 9c to 9g, by the owner's rulings of 2026-12-09 and 2026-12-12; commits `5126b3e4f`, `0a3491fc0`,
+`2f6699397`, `7c59037cc`, `e24dc2ba4`, `8d338a6ad`). Its rule texts, files and tests are in
+[accounts.md](../../contracts/accounts.md#fndsa-precompile-path) and the runbook of
+[networks/evm.md](../../networks/evm.md#registry-line-deploy). It has run on a local copy of the chain only
+(`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`); no chain profile lists a Falcon address. **SPECIFIED, not built:** lower
+caps on the precompile path (kept at the Solidity caps, FP-10) and the published gas rows (FP-11: no keyed row is
+published); neither is measured. **Known limits** (owner 2026-12-14): on the ML-DSA cache path two `mldsa65`
+combinations do not fit one transaction, and FP-13's standalone e2e does not complete there
+([accounts.md](../../contracts/accounts.md#mldsa-cache-known-limits)). §0 items 1 to 7 are recorded in
 [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md). Everything cryptographic is **UNAUDITED**. Revisions
 1 to 6 were written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
 revisions 7 to 10 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
@@ -492,7 +500,11 @@ them. Two built paths are ML-DSA's alone: the one below and FP-16's two refusals
   first), else refused by name (`PQ_WRAPPER_MISSING <kind>`); no candidate, a candidate before its activation or the
   flag `off` gives the production cache path and its caps (4,250,000 / 5,950,000, MD-11, not a fixed 200,000) with
   every key part cached. It passes only when registration and an authorization complete through the resulting registry
-  at both levels. Its profile is `chain-uids.json` alone; it takes a run-time test profile (FP-9) only when that
+  at both levels. **As built (branch `pqz-pool-l2-u`, 2026-12-14):** it passes with the ML-DSA wrappers and does not
+  complete on the cache path. Registration and `requireAuthorized` pass there at both levels; its 2-of-2 `mldsa65`
+  `msig` and its relayed transfer with an `mldsa65` fee UA meet the two
+  [known limits](../../contracts/accounts.md#mldsa-cache-known-limits) of that path, which the owner keeps
+  (2026-12-14: no cap changes, no kind is disabled). Its profile is `chain-uids.json` alone; it takes a run-time test profile (FP-9) only when that
   profile's key equals the chain id and block-zero hash read from the node. Tests: an unlisted SCaaS address is not
   used; the e2e without a listing on the cache path; the wrapper already present ⇒ the precompile path; the test
   profile supplied on a chain with another block-zero hash is not used.

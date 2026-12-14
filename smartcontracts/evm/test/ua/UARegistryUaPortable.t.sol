@@ -390,12 +390,18 @@ contract UARegistryUaPortableTest is UARegistryBase {
         vcfg.push(UARegistry.KindConfig(0x0108, address(new Secp256k1Verifier()), 50_000, false, 0));
         vcfg.push(UARegistry.KindConfig(0x0141, address(new ZetherSchnorrBls12381Verifier()), 70_000, false, 0));
         vcfg.push(
-            UARegistry.KindConfig(0x0130, address(new MldsaVerifier(0x0130, address(0), "", "")), CAP_MLDSA44, false, 0)
+            UARegistry.KindConfig(
+                0x0130, address(new MldsaVerifier(0x0130, address(0), "", "", 0)), CAP_MLDSA44, false, 0
+            )
         );
-        MldsaVerifier m65 = new MldsaVerifier(0x0131, ML65, valid, new bytes(ML65_LEN));
+        MldsaVerifier m65 = new MldsaVerifier(0x0131, ML65, valid, new bytes(ML65_LEN), PqUA.probeGas(0x0131, 200_000));
         assertEq(m65.PRECOMPILE(), ML65);
         vcfg.push(UARegistry.KindConfig(0x0131, address(m65), 200_000, false, 0));
-        vcfg.push(UARegistry.KindConfig(0x0132, address(new FndsaVerifier(0x0132)), CAP_FNDSA, false, 0));
+        vcfg.push(
+            UARegistry.KindConfig(
+                0x0132, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), CAP_FNDSA, false, 0
+            )
+        );
         vcfg.push(UARegistry.KindConfig(0x0133, address(new SlhdsaVerifier()), CAP_SLHDSA, false, 0));
         string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
         bytes memory probe = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_valid");
@@ -406,7 +412,11 @@ contract UARegistryUaPortableTest is UARegistryBase {
                 0x0134,
                 address(
                     new MldsaVerifier(
-                        0x0134, address(ml87), probe, vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid")
+                        0x0134,
+                        address(ml87),
+                        probe,
+                        vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid"),
+                        PqUA.probeGas(0x0134, CAP_MLDSA87)
                     )
                 ),
                 CAP_MLDSA87,
@@ -414,7 +424,11 @@ contract UARegistryUaPortableTest is UARegistryBase {
                 0
             )
         );
-        vcfg.push(UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), CAP_FNDSA1024, false, 0));
+        vcfg.push(
+            UARegistry.KindConfig(
+                0x0135, address(new FndsaVerifier(0x0135, address(0), "", "", 0)), CAP_FNDSA1024, false, 0
+            )
+        );
         rreg = makeAddr("rreg");
         vm.etch(rreg, hex"00"); // STOP: any input the test did not allow returns nothing (refused)
         _pqzIdOf(rreg);
@@ -2180,7 +2194,9 @@ contract UARegistryUaPortableTest is UARegistryBase {
         c1[0] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, rreg, 1_000_000, false, 0);
         UARegistry g1 = _deploy(address(0x5ceb8), chainUidA, address(0), false, BUDGET, address(0), true, c1);
         UARegistry.KindConfig[] memory c2 = new UARegistry.KindConfig[](1);
-        c2[0] = UARegistry.KindConfig(UAKinds.FNDSA512, address(new FndsaVerifier(0x0132)), CAP_FNDSA, false, 0);
+        c2[0] = UARegistry.KindConfig(
+            UAKinds.FNDSA512, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), CAP_FNDSA, false, 0
+        );
         UARegistry g2 = _deploy(address(0x5ceb9), chainUidA, address(g1), false, BUDGET, address(0), true, c2);
         _reg(g2, rows[FNDSA_ROW]);
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKindDisabled.selector, UAKinds.PQZ_MLWE));
@@ -3753,7 +3769,10 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register mldsa65#2")) return (392088, 9134100);
         if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3345304, 81415890);
         // pqz-three-keys step 3 (K3-0003, the scoped records; the registry and Aux dispatchers carry eleven more selectors): register fndsa512 2,746,835 -> 2,746,837; popOf 20,118 -> 20,229; register msig-classical: 166,225 -> 166,449; register msig-pq-native: 330,779 -> 331,080; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,661 -> 17,772; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,328 -> 17,439; popOf unregistered (view baseline): 10,784 -> 10,819; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,661 -> 17,772; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,661 -> 17,772; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,661 -> 17,772 (the rows of the other sets by the same delta, re-measured by at-set)
-        if (h == keccak256("register fndsa512")) return (2757883, 6384690);
+        // pool L2 Task U1 (fndsa-precompile FP-6: FndsaVerifier reads its PRECOMPILE immutable before the Solidity path,
+        // +72 a fndsa512 verify through the registry): register fndsa512 2,757,883 -> 2,757,955; setKemKey fndsa512/v2
+        // 2,524,938 -> 2,525,010 at each of the four sets (the other sets by the same delta, re-measured by at-set)
+        if (h == keccak256("register fndsa512")) return (2757955, 6384690);
         if (h == keccak256("register slhdsa128s")) return (1140038, 13246740);
         // CTR-UA-0074 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
         // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
@@ -3764,7 +3783,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq-native")) return (365586, 1360170);
         if (h == keccak256("setKemKey mldsa65/v2 n2048-kmax1024")) return (357272, 7991190);
         if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20249, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2524938, 3947400);
+        if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2525010, 3947400);
         if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024")) return (17792, 0);
         if (
             h
@@ -3786,7 +3805,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq/n2304-kmax4096")) return (3644312, 77197680);
         if (h == keccak256("setKemKey mldsa65/v2 n2304-kmax4096")) return (357272, 7991190);
         if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096")) return (20249, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2304-kmax4096")) return (2524938, 3947400);
+        if (h == keccak256("setKemKey fndsa512/v2 n2304-kmax4096")) return (2525010, 3947400);
         if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096")) return (17792, 0);
         if (h == keccak256("register mldsa65 with pqzPop n2304-kmax4096")) return (3617688, 87997950);
         if (h == keccak256("register mldsa65 without pqzPop n2304-kmax4096")) return (1672088, 40742370);
@@ -3801,7 +3820,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq/n2560-kmax16384")) return (3912600, 83632860);
         if (h == keccak256("setKemKey mldsa65/v2 n2560-kmax16384")) return (357272, 7991190);
         if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384")) return (20249, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2560-kmax16384")) return (2524938, 3947400);
+        if (h == keccak256("setKemKey fndsa512/v2 n2560-kmax16384")) return (2525010, 3947400);
         if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384")) return (17792, 0);
         if (h == keccak256("register mldsa65 with pqzPop n2560-kmax16384")) return (3885976, 94433130);
         if (h == keccak256("register mldsa65 without pqzPop n2560-kmax16384")) return (1803160, 43875810);
@@ -3816,7 +3835,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91547550);
         if (h == keccak256("setKemKey mldsa65/v2 n2816-kmax65536")) return (357272, 7991190);
         if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536")) return (20249, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2816-kmax65536")) return (2524938, 3947400);
+        if (h == keccak256("setKemKey fndsa512/v2 n2816-kmax65536")) return (2525010, 3947400);
         if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536")) return (17792, 0);
         if (h == keccak256("register mldsa65 with pqzPop n2816-kmax65536")) return (4205464, 102347820);
         if (h == keccak256("register mldsa65 without pqzPop n2816-kmax65536")) return (1934232, 47009250);
