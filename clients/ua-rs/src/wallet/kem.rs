@@ -326,6 +326,7 @@ impl PaymentKemKey {
     }
     /// The `UAPaymentKemRecord` digest under the portable domain (`ua_portable::payment_kem_record_digest`).
     /// `ss` of a delivery's `kemCt` halves: the wallet's own code only (the pool's open, which never returns it).
+    #[cfg(feature = "zether")]
     pub(super) fn decaps(
         &self,
         mlkem_ct: &[u8],
@@ -394,6 +395,7 @@ fn payment_kem_built(
 
 /// [`super::Wallet::payment_kem_key`] from the store of `h`, a pool handle's own (no other wallet can be named):
 /// `KeyRevoked` once that store's generation moved.
+#[cfg(feature = "zether")]
 pub(super) fn payment_kem_key_of(
     h: &Handle,
     ua: [u8; 32],
