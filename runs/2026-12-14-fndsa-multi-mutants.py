@@ -58,6 +58,18 @@ def crate(target, test):
 VERIFY = "--test verify"
 HEADER_DROPPED = [(SOURCE, "        if encoded.as_ref()[0] != P::PUBLIC_KEY_HEADER {", "        if false {")]
 
+PROVE = "pqz-core/fndsa-multi/src/prove.rs"
+PROVE_TEST = "--features test-hooks --test prove"
+FN_DSA_FRAMING = (
+    "{ let mut h = falcon::round3::shake::InnerShake256Context::new(); "
+    "let mut k = falcon::round3::shake::InnerShake256Context::new(); let mut hpk = [0_u8; 64]; "
+    "r3::shake256_init(&mut k); r3::shake256_inject(&mut k, key); r3::shake256_flip(&mut k); "
+    "r3::shake256_extract(&mut k, &mut hpk); "
+    "r3::falcon_verify_start(&mut h, signature) == 0 && { r3::shake256_inject(&mut h, &hpk); "
+    "r3::shake256_inject(&mut h, &[0, 0]); r3::shake256_inject(&mut h, message); "
+    "r3::falcon_verify_finish(signature, r3::FALCON_SIG_PADDED, key, &mut h, tmp) == 0 } }"
+)
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -331,6 +343,33 @@ TASKS = {
             HEADER_DROPPED,
             crate(VERIFY, "bad_keys_name_their_record"),
             "bad_keys_name_their_record ... FAILED",
+        ),
+    ],
+    # Task 7 (CTR-PQZ-0050): prove's pre-check as FnDsa.sol, its message length, its self-verify through verify
+    "t7": [
+        (
+            "the pre-check skipped",
+            [(PROVE, "        if !falcon_verify(key, message, signature, &mut tmp) {", "        if false {")],
+            crate(PROVE_TEST, "a_signature_valid_only_under_fn_dsa_framing_is_refused_by_index"),
+            "a_signature_valid_only_under_fn_dsa_framing_is_refused_by_index ... FAILED",
+        ),
+        (
+            "the pre-check on FN-DSA framing",
+            [(PROVE, "r3::falcon_verify(signature, r3::FALCON_SIG_PADDED, key, message, tmp) == 0", FN_DSA_FRAMING)],
+            crate(PROVE_TEST, "valid_signatures_are_proved_and_the_proof_verifies"),
+            "valid_signatures_are_proved_and_the_proof_verifies ... FAILED",
+        ),
+        (
+            "the self-verify skipped (a fault injected into the proof bytes by the test hook)",
+            [(PROVE, "    verify(&input).map_err(|_| ProveRefusal::Fault)?;", "    let _ = verify(&input);")],
+            crate(PROVE_TEST, "a_proof_that_does_not_verify_is_never_returned"),
+            "a_proof_that_does_not_verify_is_never_returned ... FAILED",
+        ),
+        (
+            "the message length check skipped",
+            [(PROVE, "    if message.len() != MESSAGE_BYTES {\n        return Err(ProveRefusal::MessageLength);\n    }\n", "")],
+            crate(PROVE_TEST, "the_message_is_32_bytes"),
+            "the_message_is_32_bytes ... FAILED",
         ),
     ],
 }
