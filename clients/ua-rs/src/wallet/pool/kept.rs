@@ -170,11 +170,11 @@ fn open_form(key: &[u8; 32], aad: &[u8], s: &str, max: usize) -> Result<Zeroizin
 }
 
 /// A kept entry as sealed.
-struct Entry {
-    mark: u8,
-    position: u64,
-    note: Note,
-    owner: Word,
+pub(super) struct Entry {
+    pub(super) mark: u8,
+    pub(super) position: u64,
+    pub(super) note: Note,
+    pub(super) owner: Word,
 }
 
 fn entry_plain(mark: u8, position: u64, note: &Note, owner: &Word) -> Zeroizing<Vec<u8>> {
@@ -448,11 +448,21 @@ impl ZetherPoolSpend {
     /// from its sealed opening, never a name the caller gives. `Argument` for an entry of another length or mark (an
     /// outgoing entry's position is [`POOL_POSITION_UNKNOWN`]), `Aead` for one not sealed by this handle or changed.
     pub fn outgoing_name(&self, entry: &str) -> Result<(Word, Word)> {
+        let e = self.open_entry(entry)?;
+        if e.mark != POOL_MARK_OUTGOING || e.position != POOL_POSITION_UNKNOWN {
+            return Err(Error::Argument);
+        }
+        Ok((e.note.label, e.note.leaf(&e.owner)?))
+    }
+
+    /// One kept entry this handle sealed, opened: `Argument` for another length or shape, `Aead` for one not sealed by
+    /// this handle or changed.
+    pub(super) fn open_entry(&self, entry: &str) -> Result<Entry> {
         if entry.len() != POOL_ENTRY_LEN {
             return Err(Error::Argument);
         }
         key_used();
-        let e = self.with_seed(|ps| {
+        self.with_seed(|ps| {
             PARSES.with(|n| n.set(n.get() + 1));
             entry_of(&open_form(
                 &*self.box_key(ps)?,
@@ -460,11 +470,7 @@ impl ZetherPoolSpend {
                 entry,
                 POOL_ENTRY_LEN,
             )?)
-        })?;
-        if e.mark != POOL_MARK_OUTGOING || e.position != POOL_POSITION_UNKNOWN {
-            return Err(Error::Argument);
-        }
-        Ok((e.note.label, e.note.leaf(&e.owner)?))
+        })
     }
 
     /// The record scope's `(chainUid, token)`: the pool's, or zero for the UA's.

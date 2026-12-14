@@ -189,7 +189,10 @@ pub use pool::{
     POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 #[cfg(feature = "zether")]
-pub use pool::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
+pub use pool::{
+    CreditBytes, LinkBytes, NoteOpening, TransferShown, WithdrawArgs, WithdrawAuditor,
+    WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
+};
 #[cfg(feature = "zether")]
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "key-handles")]

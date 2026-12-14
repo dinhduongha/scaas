@@ -4,15 +4,30 @@
 //! facade's one path (its statement, its raw witness at the generator's seed), each file's count asserted, a forged row
 //! refused by the reference verifier as the row records; a product proof per variant bit accepted; two hidden
 //! withdraws of one note at different amounts give different masks (R-1); two proofs of one statement share no nonce of
-//! the credit's or the auditor link's Σ in any coordinate (the pool crate's draw log). UNAUDITED.
+//! the credit's or the auditor link's Σ in any coordinate (the pool crate's draw log).
+//!
+//! Task 17 (2/2), the spend handle's own call `ZetherPoolSpend::withdraw`: an own deposit withdrawn with its change from
+//! the derived `ρ′`; a received note withdrawn from its delivery record and from its kept entry; a change note asked
+//! without its head entry refused; the auditor link exactly when the token has one; the hidden withdraw's copy following
+//! `auditorCopy` under `OPTIONAL`; ZAP-0075's in-pool payee (Z-1) for both withdraws: a replaced `kemPk`, a replaced `k`
+//! and another amount refused, the confirmed request proved again (the control). UNAUDITED.
 
 use scaas_ua::facade::zether_pool::keys::PoolKeys;
-use scaas_ua::wallet::{vectors_withdraw_row, RowProver, WithdrawBytes, WithdrawRow};
+use scaas_ua::facade::zether_pool::tree::TreeState;
+use scaas_ua::facade::zether_pool::typed::{PayeeTerms, PoolDomain};
+use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
+use scaas_ua::wallet::{
+    vectors_withdraw_row, DepositShown, Error, NoteOpening, PublicDepositArgs, RowProver,
+    TransferShown, Wallet, WithdrawArgs, WithdrawAuditor, WithdrawBytes, WithdrawPayout,
+    WithdrawRow, Withdrawal, ZetherPoolSpend,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use zether_pool::plonk::VerifyingKey;
+use zether_pool::poseidon::tag;
 use zether_pool::sigma::verify_withdraw_bytes;
+use zether_pool::tree::words::hash2_word;
 
 fn read(name: &str) -> Value {
     let p = format!(
@@ -232,5 +247,442 @@ fn sigma_nonces_fresh_per_proof() {
             nb.iter().all(|n| n.2 != *v),
             "{l} {c}: a nonce coordinate shared by two proofs"
         );
+    }
+}
+
+// ---- Task 17 (2/2): the spend handle's call ----
+
+type Word = [u8; 32];
+
+const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+const CHAIN_UID: Word = [0x22; 32];
+const TOKEN: [u8; 20] = [0x33; 20];
+const V: u64 = 1_000;
+const AMOUNT: u64 = 600;
+const FEE: u64 = 5;
+const CHANGE: u64 = V - AMOUNT - FEE;
+
+fn wallet() -> Wallet {
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    Wallet::from_mnemonic(WORDS, "").unwrap()
+}
+fn domain() -> PoolDomain {
+    PoolDomain {
+        contract: TOKEN,
+        chain_id: 22779,
+        chain_uid: CHAIN_UID,
+    }
+}
+fn ua(w: &Wallet, account: u32) -> Word {
+    let k = w.ua_key(0x0108, account, 0).unwrap();
+    scaas_ua::derive_ua(k.kind(), &k.key_data(), false).unwrap()
+}
+fn spend(w: &Wallet, account: u32) -> ZetherPoolSpend {
+    w.zether_pool_spend(ua(w, account), CHAIN_UID, TOKEN)
+        .unwrap()
+}
+fn word(v: &Value) -> Vec<u8> {
+    hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
+}
+fn small(x: u64) -> Word {
+    let mut w = [0u8; 32];
+    w[24..].copy_from_slice(&x.to_be_bytes());
+    w
+}
+fn h2(t: u64, x: &Word, y: &Word) -> Word {
+    hash2_word(t, x, y).unwrap()
+}
+
+/// The verifying key of `id` (built once per circuit).
+fn verified(x: &Withdrawal) {
+    static VK: OnceLock<Mutex<BTreeMap<u8, VerifyingKey>>> = OnceLock::new();
+    let mut m = VK.get_or_init(Default::default).lock().unwrap();
+    let vk = m.entry(x.circuit_id).or_insert_with(|| vk(x.circuit_id));
+    assert_eq!(
+        verify_withdraw_bytes(vk, x.circuit_id, &x.statement, &x.out),
+        Ok(()),
+        "circuit {}",
+        x.circuit_id
+    );
+}
+
+/// The payee (account 1)'s request of version 1 at `k`, as ZAP-0076's named fields.
+fn payee_json(w: &Wallet, k: u32) -> Value {
+    let registered = w.payment_kem_key(ua(w, 1), 1, 1).unwrap().kem_pk_hash();
+    spend(w, 1).issue_request(1, k, &registered).unwrap()
+}
+fn checked(f: &Value) -> PaymentRequest {
+    request_check(f, &CHAIN_UID, &TOKEN).unwrap()
+}
+fn terms(r: &PaymentRequest) -> PayeeTerms {
+    PayeeTerms {
+        recipient: r.recipient(),
+        kem_version: r.kem_version(),
+        kem_pk_hash: r.kem_pk_hash(),
+        k: r.k(),
+        a_k: r.a_k(),
+    }
+}
+
+/// A public deposit of `V` by `h` (unsigned: the withdraw needs only what lands), to `payee` or "self".
+struct Landed {
+    leaf: Word,
+    label: Word,
+    salt: [u8; 16],
+    nonce: u64,
+    fields: Value,
+}
+fn deposit(
+    h: &ZetherPoolSpend,
+    payee: Option<&PaymentRequest>,
+    nonce: u64,
+    creator: bool,
+) -> Landed {
+    let d = domain();
+    let shown = DepositShown {
+        amount: V,
+        fee: 0,
+        auditor: false,
+        payee: payee.map(terms),
+        group_terms: false,
+        attesting: None,
+    };
+    let p = h
+        .deposit_public(
+            &PublicDepositArgs {
+                domain: &d,
+                denomination: V,
+                payee,
+                nonce,
+                valid_until_block: 1,
+                creator,
+                dummy: false,
+            },
+            &shown,
+            None,
+        )
+        .unwrap();
+    Landed {
+        leaf: p.leaf,
+        label: p.label,
+        salt: word(&p.fields["salt"]).try_into().unwrap(),
+        nonce,
+        fields: p.fields,
+    }
+}
+fn own(l: &Landed) -> NoteOpening<'static> {
+    NoteOpening::Deposit {
+        v: V,
+        label: l.label,
+        source: 2,
+        nonce: l.nonce,
+        salt: l.salt,
+    }
+}
+
+/// A public withdraw of `AMOUNT` at fee `FEE` of the note at `index` of `pages`, no auditor, no association.
+fn args<'a>(
+    d: &'a PoolDomain,
+    from: &'a TreeState,
+    pages: &'a [&'a [u8]],
+    index: u32,
+    opening: NoteOpening<'a>,
+    creator: bool,
+) -> WithdrawArgs<'a> {
+    WithdrawArgs {
+        domain: d,
+        creator,
+        auditor_link: false,
+        auditor: None,
+        index,
+        from,
+        pages,
+        opening,
+        association: None,
+        payout: WithdrawPayout::Public { leg: 0 },
+        recipient: small(0x4e1b),
+        amount: AMOUNT,
+        relayer: small(0x4e1a),
+        fee: FEE,
+        valid_until_block: 1_000_000,
+        payee: None,
+    }
+}
+
+/// A hidden fixture row's recipient key `Y_rcpt`, its UA and the auditor key `Y_a`.
+fn hidden_keys() -> ([u8; 128], Word, [u8; 128]) {
+    let r = &read("hidden-fixture.json")["rows"][0];
+    (
+        word(&r["yRcpt"]).try_into().unwrap(),
+        word(&r["recipient"]).try_into().unwrap(),
+        word(&r["yA"]).try_into().unwrap(),
+    )
+}
+
+/// An own deposit withdrawn: proved and verified, its change leaf `leaf(change, label, hash2(PAIR, a_0, ρ′))` with `ρ′`
+/// the handle's change row of the nullifier (`LINEAGE`, never the note's `ρ`); the change note then asked with no head
+/// entry (its deposit's fields, the received note's entry): refused, no proof.
+#[test]
+fn own_deposit_withdrawn_change_from_the_derived_rho() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let x = h
+        .withdraw(keys(), &args(&d, &from, &pages, 0, own(&l), false), None)
+        .unwrap();
+    verified(&x);
+    assert_eq!(x.circuit_id, 0);
+    let rho2 = h.vectors_rho_change(&x.out.nf, None).unwrap();
+    let a0 = h.address(0, 0).unwrap();
+    let want = h2(
+        tag::LEAF,
+        &h2(tag::PAIR, &small(CHANGE), &l.label),
+        &h2(tag::PAIR, &a0, &rho2),
+    );
+    assert_eq!(
+        x.out.change_leaf, want,
+        "the change's ρ′ is the derived one"
+    );
+    let page2 = [l.leaf, x.out.change_leaf].concat();
+    let pages2 = [&page2[..]];
+    assert_eq!(
+        h.withdraw(keys(), &args(&d, &from, &pages2, 1, own(&l), false), None)
+            .err(),
+        Some(Error::Argument),
+        "a change note without its head entry"
+    );
+}
+
+/// A received note whose `ρ` is in no entry withdrawn from its delivery record; then from the kept entry its open gave;
+/// that entry named at another position refused.
+#[test]
+fn received_note_withdrawn_from_its_delivery_or_its_entry() {
+    let w = wallet();
+    let (payer, payee) = (spend(&w, 0), spend(&w, 1));
+    let req = checked(&payee_json(&w, 1));
+    let l = deposit(&payer, Some(&req), 8, false);
+    let dl = &l.fields["delivery"];
+    let (kem_ct, sealed) = (word(&dl["kemCt"]), word(&dl["sealedNote"]));
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let by_delivery = NoteOpening::Delivery {
+        version: 1,
+        kem_ct: &kem_ct,
+        sealed_note: &sealed,
+    };
+    verified(
+        &payee
+            .withdraw(
+                keys(),
+                &args(&d, &from, &pages, 0, by_delivery, false),
+                None,
+            )
+            .unwrap(),
+    );
+    let entry = payee
+        .open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)
+        .unwrap()
+        .entry;
+    let kept = NoteOpening::Kept {
+        version: 1,
+        entry: &entry,
+    };
+    verified(
+        &payee
+            .withdraw(keys(), &args(&d, &from, &pages, 0, kept, false), None)
+            .unwrap(),
+    );
+    let page2 = [l.leaf, l.leaf].concat();
+    let pages2 = [&page2[..]];
+    assert_eq!(
+        payee
+            .withdraw(keys(), &args(&d, &from, &pages2, 1, kept, false), None)
+            .err(),
+        Some(Error::Argument)
+    );
+}
+
+/// The auditor link is built exactly when the token has one (`auditorLink`), an audited token without it gives none,
+/// and a link without an auditor key is refused.
+#[test]
+fn auditor_link_exactly_when_the_token_has_one() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 9, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let (_, _, y_a) = hidden_keys();
+    let auditor = Some(WithdrawAuditor {
+        key: &y_a,
+        epoch: 0,
+        full: false,
+    });
+    for link in [true, false] {
+        let mut a = args(&d, &from, &pages, 0, own(&l), false);
+        a.auditor = auditor;
+        a.auditor_link = link;
+        let x = h.withdraw(keys(), &a, None).unwrap();
+        verified(&x);
+        assert_eq!(
+            (x.circuit_id & 1 == 1, x.out.link.is_some()),
+            (link, link),
+            "link {link}"
+        );
+    }
+    let mut a = args(&d, &from, &pages, 0, own(&l), false);
+    a.auditor_link = true;
+    assert_eq!(h.withdraw(keys(), &a, None).err(), Some(Error::Argument));
+}
+
+/// The hidden withdraw's auditor copy: always under `FULL`, under `OPTIONAL` as the caller's `auditorCopy` says.
+#[test]
+fn hidden_copy_follows_auditor_copy() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 10, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let (y_rcpt, recipient, y_a) = hidden_keys();
+    for (full, asked, copy) in [
+        (true, false, true),
+        (false, true, true),
+        (false, false, false),
+    ] {
+        let mut a = args(&d, &from, &pages, 0, own(&l), false);
+        a.payout = WithdrawPayout::Hidden {
+            y_rcpt: &y_rcpt,
+            auditor_copy: asked,
+        };
+        a.recipient = recipient;
+        a.auditor = Some(WithdrawAuditor {
+            key: &y_a,
+            epoch: 0,
+            full,
+        });
+        let x = h.withdraw(keys(), &a, None).unwrap();
+        verified(&x);
+        let c = x.out.credit.unwrap();
+        assert_eq!(c.c_wa != [0; 128], copy, "full {full}, auditorCopy {asked}");
+        assert_eq!(x.statement.credit_copy, copy);
+    }
+}
+
+/// Z-1's fixture: an own `CREATOR` deposit, the payee's request at `k` 1, the public or the hidden form; `f` takes the
+/// handle, the args and the request's named fields.
+fn creator_case(hidden: bool, f: impl FnOnce(&Wallet, &ZetherPoolSpend, WithdrawArgs<'_>, &Value)) {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, if hidden { 12 } else { 11 }, true);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let (y_rcpt, recipient, _) = hidden_keys();
+    let mut a = args(&d, &from, &pages, 0, own(&l), true);
+    if hidden {
+        a.payout = WithdrawPayout::Hidden {
+            y_rcpt: &y_rcpt,
+            auditor_copy: false,
+        };
+        a.recipient = recipient;
+    }
+    f(&w, &h, a, &payee_json(&w, 1));
+}
+
+fn refused_on(hidden: bool, change: impl Fn(&Wallet, &mut Value)) {
+    creator_case(hidden, |w, h, a, f| {
+        let given = TransferShown {
+            payee: terms(&checked(f)),
+            amount: CHANGE,
+        };
+        let mut g = f.clone();
+        change(w, &mut g);
+        let replaced = checked(&g);
+        let a = WithdrawArgs {
+            payee: Some(&replaced),
+            ..a
+        };
+        assert_eq!(
+            h.withdraw(keys(), &a, Some(&given)).err(),
+            Some(Error::Argument),
+            "hidden {hidden}"
+        );
+    });
+}
+
+/// ZAP-0075 (Z-1): the request's `kemPk` and matching `kemPkHash` replaced, the confirmed terms unchanged: no proof,
+/// nothing sealed; for both withdraws.
+#[test]
+fn withdraw_refused_on_replaced_kem_key() {
+    for hidden in [false, true] {
+        refused_on(hidden, |w, g| {
+            let v2 = w.payment_kem_key(ua(w, 1), 1, 2).unwrap();
+            g["kemPk"] = format!("0x{}", hex::encode(v2.kem_pk())).into();
+            g["kemPkHash"] = format!("0x{}", hex::encode(v2.kem_pk_hash())).into();
+        });
+    }
+}
+
+/// Z-1: the request's `k` alone replaced: no proof; for both withdraws.
+#[test]
+fn withdraw_refused_on_replaced_k() {
+    for hidden in [false, true] {
+        refused_on(hidden, |_, g| g["k"] = "0x00000002".into());
+    }
+}
+
+/// Z-1: a shown amount other than the change this build leaves: no proof; for both withdraws.
+#[test]
+fn withdraw_refused_on_another_payee_amount() {
+    for hidden in [false, true] {
+        creator_case(hidden, |_, h, a, f| {
+            let req = checked(f);
+            let a = WithdrawArgs {
+                payee: Some(&req),
+                ..a
+            };
+            let shown = TransferShown {
+                payee: terms(&req),
+                amount: CHANGE + 1,
+            };
+            assert_eq!(
+                h.withdraw(keys(), &a, Some(&shown)).err(),
+                Some(Error::Argument)
+            );
+        });
+    }
+}
+
+/// Z-1's control: the confirmed request proved, then proved again; each verifies, its change sealed to the payee, who
+/// opens it at the change's leaf with the change's value, passed on.
+#[test]
+fn withdraw_proved_again_with_the_confirmed_request() {
+    for hidden in [false, true] {
+        creator_case(hidden, |w, h, a, f| {
+            let req = checked(f);
+            let a = WithdrawArgs {
+                payee: Some(&req),
+                ..a
+            };
+            let shown = TransferShown {
+                payee: terms(&req),
+                amount: CHANGE,
+            };
+            for _ in 0..2 {
+                let x = h.withdraw(keys(), &a, Some(&shown)).unwrap();
+                verified(&x);
+                assert_eq!(x.circuit_id, 4 + 8 * u8::from(hidden));
+                let dl = x.delivery.unwrap();
+                let o = spend(w, 1)
+                    .open_delivery(1, 1, &x.out.change_leaf, &dl.kem_ct, &dl.sealed_note)
+                    .unwrap();
+                assert_eq!((o.v, o.passed, o.k), (CHANGE, true, 1));
+            }
+        });
     }
 }

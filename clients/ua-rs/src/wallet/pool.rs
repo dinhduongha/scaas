@@ -78,7 +78,10 @@ pub use view::{
 };
 #[cfg(feature = "vectors")]
 pub use withdraw::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
-pub use withdraw::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
+pub use withdraw::{
+    CreditBytes, LinkBytes, NoteOpening, TransferShown, WithdrawArgs, WithdrawAuditor,
+    WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
+};
 
 thread_local! {
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -329,7 +332,6 @@ impl ZetherPoolSpend {
     }
 
     /// `ρ′` under `LINEAGE` (`owner2` none), `ρ′_free` under `CREATOR` (`owner2` the change leaf's owner).
-    #[cfg_attr(not(feature = "vectors"), allow(dead_code))] // Tasks 17, 22
     fn rho_change(&self, ps: &[u8], nf: &Word, owner2: Option<&Word>) -> Result<Zeroizing<Word>> {
         canonical(nf)?;
         owner2.map_or(Ok(()), canonical)?;

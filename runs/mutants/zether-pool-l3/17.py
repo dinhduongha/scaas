@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Task 17 (1/2): the withdraws' proving path, each mutant killed by its test of tests/zether_pool_withdraw.rs (vectors).
+# Task 17: the withdraws' proving, each mutant killed by its test of tests/zether_pool_withdraw.rs (vectors); (1/2) the
+# proving path, (2/2) the spend handle's call.
 _PS = "clients/zether-prover/pool/src/sigma.rs"
 _PN = "clients/zether-prover/pool/src/note.rs"
 _PC = "clients/zether-prover/pool/src/circuit/withdraw.rs"
+_W = "clients/ua-rs/src/wallet/pool/withdraw.rs"
+_DP = "clients/ua-rs/src/wallet/pool/deposit.rs"
+_SHOWN = "        payee_shown(shown.map(|s| &s.payee), args.payee)?;\n"
 
 
 def _wd(name):
@@ -52,5 +56,72 @@ TASKS["17"] = [
         ],
         _wd("sigma_nonces_fresh_per_proof"),
         "a nonce coordinate shared by two proofs",
+    ),
+    # (2/2) the spend handle's call
+    (
+        "wd-change-rho-reused",
+        [
+            (
+                _W,
+                "                (false, _) => (self.rho_change(ps, &nf, None)?, Zeroizing::new([0; 32])),\n",
+                "                (false, _) => (Zeroizing::new(*note.rho), Zeroizing::new([0; 32])),\n",
+            )
+        ],
+        _wd("own_deposit_withdrawn_change_from_the_derived_rho"),
+        "the change's ρ′ is the derived one",
+    ),
+    (
+        "wd-opening-leaf-unchecked",
+        [(_W, "        if note.leaf(&owner)? != *leaf {\n", "        if false && note.leaf(&owner)? != *leaf {\n")],
+        _wd("own_deposit_withdrawn_change_from_the_derived_rho"),
+        "a change note without its head entry",
+    ),
+    (
+        "wd-copy-always",
+        [
+            (
+                _W,
+                "            (WithdrawPayout::Hidden { auditor_copy, .. }, Some(au)) => au.full || auditor_copy,\n",
+                "            (WithdrawPayout::Hidden { .. }, Some(_)) => true,\n",
+            )
+        ],
+        _wd("hidden_copy_follows_auditor_copy"),
+        "full false, auditorCopy false",
+    ),
+    (
+        "wd-payee-kemhash-unchecked",
+        [(_DP, "                && s.kem_pk_hash == r.kem_pk_hash\n", "")],
+        _wd("withdraw_refused_on_replaced_kem_key"),
+        "left: None",
+    ),
+    (
+        "wd-payee-k-unchecked",
+        [(_DP, "                && s.k == r.k\n", "")],
+        _wd("withdraw_refused_on_replaced_k"),
+        "left: None",
+    ),
+    (
+        "wd-hidden-payee-uncompared",
+        [
+            (
+                _W,
+                _SHOWN,
+                "        if !matches!(args.payout, WithdrawPayout::Hidden { .. }) {\n    " + _SHOWN + "        }\n",
+            )
+        ],
+        _wd("withdraw_refused_on_replaced_kem_key"),
+        "hidden true",
+    ),
+    (
+        "wd-payee-amount-unchecked",
+        [
+            (
+                _W,
+                "        if shown.is_some_and(|s| s.amount != change) {\n",
+                "        if false && shown.is_some_and(|s| s.amount != change) {\n",
+            )
+        ],
+        _wd("withdraw_refused_on_another_payee_amount"),
+        "left: None",
     ),
 ]
