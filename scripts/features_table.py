@@ -13,10 +13,10 @@ features.toml and the README are files of the specs directory themselves (no lin
 bounded, and the document to write is checked (size, marker pair) before the write (re-review, D-1, D-5).
 The specs and plans directories resolve inside the docs root, a file or decoding error is a named error, and a cell
 holds no line break (re-review 2, D-1, D-6). A refused directory is not read either, and a link loop is a named
-error (re-review 3, D-1).
+error (re-review 3, D-1), the same one on every Python: `real` below (re-review 4, D-8).
 """
 
-import re, sys, tomllib
+import errno, re, sys, tomllib
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
@@ -50,11 +50,13 @@ def load(sd):
         return [], ["features.toml is not a file of the specs directory (a link)"]
     if p.stat().st_size > MAX:
         return [], [f"features.toml is over {MAX} bytes"]
-    try:  # ValueError: a TOML or UTF-8 error, an integer past the digit limit; RecursionError: nested values
+    try:  # ValueError: a TOML or UTF-8 error, an integer past the digit limit
         doc = tomllib.loads(p.read_text(encoding="utf-8"))
-    except (ValueError, RecursionError) as e:
+    except ValueError as e:
         return [], [f"features.toml does not parse ({type(e).__name__})"]
-    if deep(doc):
+    except RecursionError:  # tables nested past the parser's stack (Python 3.13; 3.12 parses them): the same refusal
+        doc = None
+    if doc is None or deep(doc):
         return [], [f"features.toml is nested deeper than {DEPTH} levels"]
     feats = doc.get("feature")
     if not isinstance(feats, list) or not feats or not all(isinstance(f, dict) for f in feats):
@@ -81,13 +83,30 @@ def load(sd):
     return ([], errs) if errs else (feats, [])
 
 
+def real(p):
+    """p with its links followed; a link loop is an OSError on every Python.
+
+    Non-strict resolve() raises RuntimeError on a loop before Python 3.13 and returns the loop unresolved from 3.13
+    on; strict resolve() raises on both (RuntimeError, then OSError with ELOOP). Any other strict failure (a missing
+    path, an overlong name) is no error here: the caller's own file access names it.
+    """
+    try:
+        return p.resolve(strict=True)
+    except RuntimeError as x:
+        raise OSError(errno.ELOOP, "a link loop") from x
+    except OSError as x:
+        if x.errno == errno.ELOOP:
+            raise
+        return p.resolve()
+
+
 def inside(root, ref):
     """ref names a file inside root: relative, no '..', and its resolved path (links followed) under root."""
     try:
         if Path(ref).is_absolute() or ".." in Path(ref).parts:
             return False
-        return (root / ref).resolve().is_relative_to(root.resolve())
-    except (ValueError, OSError, RuntimeError):  # a NUL in the name; a link loop (RuntimeError before 3.13)
+        return real(root / ref).is_relative_to(real(root))
+    except (ValueError, OSError):  # a NUL in the name; a link loop
         return False
 
 
@@ -100,8 +119,8 @@ def roots(docs):
     """The error of a specs or plans directory that does not resolve inside the docs root, or None."""
     for name in ("specs", "plans"):  # a linked directory is not its own trusted root: inside() compares against it
         try:
-            ok = (docs / "superpowers" / name).resolve().is_relative_to(docs.resolve())
-        except (OSError, RuntimeError):  # a link loop: RuntimeError before Python 3.13, OSError from it on
+            ok = real(docs / "superpowers" / name).is_relative_to(real(docs))
+        except OSError:  # a link loop
             ok = False
         if not ok:
             return f"superpowers/{name} is not a directory of the docs root (a link out of it, or a link loop)"
@@ -182,7 +201,7 @@ def read(docs):
         want, errs = block(docs)
         s, at, e = readme(docs)
     # an overlong name, a missing or unreadable file, bytes that are not UTF-8, a link loop
-    except (OSError, ValueError, RuntimeError) as x:
+    except (OSError, ValueError) as x:
         return "", "", None, [f"the feature table's files cannot be read ({type(x).__name__})"]
     return want, s, at, errs + ([e] if e else [])
 
@@ -197,8 +216,8 @@ def check(docs):
 
 def main(argv):
     try:
-        docs = Path(argv[argv.index("--docs") + 1]).resolve() if "--docs" in argv else DOCS
-    except (OSError, RuntimeError) as x:  # --docs is a link loop
+        docs = real(Path(argv[argv.index("--docs") + 1])) if "--docs" in argv else DOCS
+    except OSError as x:  # --docs is a link loop
         print(f"  ERROR: the docs root cannot be read ({type(x).__name__})\nfeatures_table: 1 error(s)")
         return 1
     if "--check" in argv:

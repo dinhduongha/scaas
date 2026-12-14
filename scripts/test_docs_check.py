@@ -185,7 +185,8 @@ def main():
     (sd / "README.md").write_text(readme)
     # D-1: bounded parsing (size, nesting) and a schema; a refusal by name, never a traceback, and no write on an error
     for bad, msg in (
-        (data + "x = " + "[" * 5000 + "]" * 5000 + "\n", "features.toml does not parse"),
+        # the parser's own nesting refusal differs by Python (re-review 4, D-8): both names are permitted
+        (data + "x = " + "[" * 5000 + "]" * 5000 + "\n", ("features.toml does not parse", "features.toml is nested")),
         (data + "#" * (1 << 20) + "\n", "features.toml is over"),
         ('feature = "x"\n', "features.toml: feature is not a list of tables"),
         (data.replace('specs = ["2026-01-01-x.md"]', "specs = [[1]]"), "X: specs is not a list of strings"),
@@ -195,9 +196,12 @@ def main():
     ):
         (sd / "features.toml").write_text(bad)
         r = check(root)
-        assert r.returncode == 1 and "C13 " + msg in r.stdout and "Traceback" not in r.stderr, r.stdout + r.stderr
+        msgs = msg if isinstance(msg, tuple) else (msg,)
+        assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+        assert any("C13 " + m in r.stdout for m in msgs), r.stdout
         w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
-        assert w.returncode == 1 and msg in w.stdout and "Traceback" not in w.stderr, w.stdout + w.stderr
+        assert w.returncode == 1 and "Traceback" not in w.stderr, w.stdout + w.stderr
+        assert any(m in w.stdout for m in msgs), w.stdout
         assert (sd / "README.md").read_text() == readme  # an invalid manifest never reaches the README
     (sd / "features.toml").write_text(data)
     assert check(root).returncode == 0
@@ -309,7 +313,8 @@ def main():
     loop = root.parent / (root.name + "-loop")
     loop.symlink_to(loop)
     r = subprocess.run([sys.executable, str(ft), "--docs", str(loop), "--check"], **cap)
-    assert r.returncode == 1 and "Traceback" not in r.stderr and "cannot be read" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert "the docs root cannot be read (OSError)" in r.stdout, r.stdout  # one name on every Python (D-8)
     loop.unlink()
     (sd / "features.toml").write_text(data)
     assert gen().returncode == 0 and check(root).returncode == 0  # the control
