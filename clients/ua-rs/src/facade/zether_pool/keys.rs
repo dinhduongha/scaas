@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The proving keys (ZAP-0074 "Proving keys", ZAP-0009; plan review U-13): the PLONK keys come from the release's final
+//! transcript (`srs/eip4844-2p15.json`), a byte input the caller supplies apart from any command (it is 3,552,323 bytes,
+//! past the command reader's cap). Refused unless its length is exactly [`POOL_TRANSCRIPT_LEN`], before anything is read
+//! from it; then its sha256 against `POOL_TRANSCRIPT_SHA256` before any parse; each key built from it is checked against
+//! `POOL_KEY_DIGESTS[circuitId]`. A [`PoolKeys`] holds the string and the keys built from it (one per circuit, on first
+//! use); no command carries the transcript or a key. Circuit 19 (LegoGroth16, ZAP-0043) is PLANNED: refused. Public data
+//! only: no secret here. UNAUDITED.
+use crate::wallet::{Error, Result};
+use sha2::{Digest, Sha256};
+use std::sync::OnceLock;
+use zether_pool::keys::{preprocess_id, BUILT, POOL_KEY_DIGESTS};
+use zether_pool::plonk::{ProvingKey, Srs};
+use zether_pool::setup::{powers_from_json, Powers, POOL_TRANSCRIPT_SHA256};
+
+/// The release transcript's exact length in bytes (`srs/eip4844-2p15.json`, the file `POOL_TRANSCRIPT_SHA256` names).
+pub const POOL_TRANSCRIPT_LEN: usize = 3_552_323;
+/// LegoGroth16's `circuitId` (ZAP-0043): specified, not built.
+pub const CIRCUIT_LEGO: u8 = 19;
+
+/// The pool's PLONK keys of one string: the release's (from [`PoolKeys::from_transcript`]) or, under feature `vectors`
+/// only, the seeded test string's. Keys are built per circuit on first use and kept.
+#[cfg_attr(
+    not(feature = "vectors"),
+    doc = "A release build (no feature `vectors`) has no test string (CLI-UAL-0025):",
+    doc = "```compile_fail,E0599",
+    doc = "let _ = scaas_ua::facade::zether_pool::keys::PoolKeys::vectors_test_string();",
+    doc = "```"
+)]
+pub struct PoolKeys {
+    srs: Srs,
+    release: bool,
+    keys: [OnceLock<ProvingKey>; 19],
+}
+
+thread_local! {
+    static HASHES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many transcripts this thread hashed (a length refusal comes before any).
+#[cfg(feature = "vectors")]
+pub fn vectors_transcript_hashes() -> usize {
+    HASHES.with(|n| n.get())
+}
+
+impl PoolKeys {
+    fn of(p: Powers, release: bool) -> Result<PoolKeys> {
+        Ok(PoolKeys {
+            srs: p.srs().map_err(|_| Error::PoolTranscript)?,
+            release,
+            keys: Default::default(),
+        })
+    }
+
+    /// The release keys from the final transcript's bytes: `PoolTranscript` unless the length is
+    /// [`POOL_TRANSCRIPT_LEN`] (checked first, nothing hashed) and the sha256 is `POOL_TRANSCRIPT_SHA256`.
+    pub fn from_transcript(t: &[u8]) -> Result<PoolKeys> {
+        if t.len() != POOL_TRANSCRIPT_LEN {
+            return Err(Error::PoolTranscript);
+        }
+        HASHES.with(|n| n.set(n.get() + 1));
+        if <[u8; 32]>::from(Sha256::digest(t)) != POOL_TRANSCRIPT_SHA256 {
+            return Err(Error::PoolTranscript);
+        }
+        let (p, _) = powers_from_json(t, "release").map_err(|_| Error::PoolTranscript)?;
+        PoolKeys::of(p, true)
+    }
+
+    /// Test only (feature `vectors`, never in a release build): the INSECURE seeded test string of `keys.json` and the
+    /// entry rows (`zether-pool-vectors`: 16,387 G1 powers, `SRS_SEED`). Its keys are no release key.
+    #[cfg(feature = "vectors")]
+    pub fn vectors_test_string() -> PoolKeys {
+        let p = Powers::test_insecure(16_384 + 3, 2, zether_pool::kat::SRS_SEED);
+        PoolKeys::of(p, false).expect("the test string's shape")
+    }
+
+    /// The proving key of `circuitId` `id` (its verifying key inside): 0–18 built; 19 `PoolCircuit`; past it `Argument`.
+    pub(crate) fn key(&self, id: u8) -> Result<&ProvingKey> {
+        let slot = match id {
+            CIRCUIT_LEGO => return Err(Error::PoolCircuit),
+            i if BUILT.contains(&i) => &self.keys[i as usize],
+            _ => return Err(Error::Argument),
+        };
+        if let Some(k) = slot.get() {
+            return Ok(k);
+        }
+        let (pk, _, _) = preprocess_id(&self.srs, id).map_err(|_| Error::Argument)?;
+        if self.release && pk.vk().digest() != Some(POOL_KEY_DIGESTS[id as usize]) {
+            return Err(Error::PoolTranscript);
+        }
+        Ok(slot.get_or_init(|| pk))
+    }
+
+    /// ZAP-0009's digest of `circuitId` `id`'s key (the release's equal `POOL_KEY_DIGESTS[id]`).
+    pub fn key_digest(&self, id: u8) -> Result<[u8; 32]> {
+        self.key(id)?.vk().digest().ok_or(Error::Argument)
+    }
+}

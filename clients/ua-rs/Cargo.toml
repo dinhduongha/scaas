@@ -137,6 +137,8 @@ js-sys = { version = "0.3.107", optional = true }
 # `signers` as before). `zether` (T14: zether-prover) and `pqz` (T15: pqz-ffi) imply `wallet`; `pqz-set-*`: exactly one
 # with `pqz` (src/facade/pqz.rs refuses to compile otherwise). `vectors`: test-only entry points (secrets through hooks), never in a release build.
 # `vectors` also keeps the facades' raw decrypt commands and zether-prover's `hazmat` (ARCH-POS-0013, T15c: never in a release build).
+# `vectors` also turns on the pool crate's `test-hooks` (zether-pool L3 Task 15: the seeded test string's keys, the entry rows'
+# fixed seeds; never in a release build).
 # `mlock` on by default for native builds (owner 2026-11-06, superseding MD-5's list); off Unix it compiles out (no libc).
 default = [
   "wallet",
@@ -188,7 +190,7 @@ pqz-set-n2048-kmax1024 = ["pqz-ffi?/set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["pqz-ffi?/set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["pqz-ffi?/set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["pqz-ffi?/set-n2816-kmax65536"]
-vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat"]
+vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat", "zether-pool?/test-hooks"]
 # T10: the arena's chunks `mlock`ed and no-dump (Linux, Android), best effort, reported by `Wallet::memory_protection` and
 # `ProfileKeys::memory_protection`; a no-op off Unix (wasm32: compiled out). It locks the arena of `wallet` or `key-handles`,
 # whichever the build has (owner 2026-11-27, user-profiles O15: was `["wallet", "dep:libc"]`; every dependent that enables it
@@ -436,6 +438,10 @@ required-features = ["zether"]
 
 [[test]]
 name = "zether_pool_typed"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_keys"
 required-features = ["zether"]
 
 # ua-rs-sign T12 follow-ups (owner 2026-11-06): the link seal of the existing device, the members JSON cap

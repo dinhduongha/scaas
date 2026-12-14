@@ -4,6 +4,7 @@
 //! (arkworks 0.5) and in `zether-prover` (arkworks 0.6). The two exchange bytes only: no arkworks type reaches this
 //! module's surface (ZAP-0074). Zether ≠ PQZ. UNAUDITED.
 
+pub mod keys;
 pub mod tree;
 pub mod typed;
 

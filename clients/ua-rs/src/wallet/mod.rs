@@ -325,6 +325,11 @@ pub enum Error {
     ArweaveItem,
     /// Argon2id could not allocate its memory (argon2's `OutOfMemory`; user-profiles spec §7.5): never `Argument`.
     KdfOutOfMemory,
+    /// A Zether pool transcript that is not the release's (its length, then its sha256 against `POOL_TRANSCRIPT_SHA256`),
+    /// or a key built from it whose digest is not `POOL_KEY_DIGESTS[circuitId]` (ZAP-0074 "Proving keys"): no key.
+    PoolTranscript,
+    /// A Zether pool circuit specified and not built: 19, LegoGroth16 (ZAP-0043, PLANNED): no key, no proof.
+    PoolCircuit,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -374,6 +379,8 @@ impl Error {
             Error::FileHashMismatch => "FileHashMismatch",
             Error::ArweaveItem => "ArweaveItem",
             Error::KdfOutOfMemory => "KdfOutOfMemory",
+            Error::PoolTranscript => "PoolTranscript",
+            Error::PoolCircuit => "PoolCircuit",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
