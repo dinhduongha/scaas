@@ -1370,6 +1370,12 @@ a plan".
 
 ### Task 4: The hash libraries and the digest
 
+**Holds a core (L0) change carried by the L2 plan** (owner 2026-12-14): the generator's Solidity outputs of controller
+call 22 (`pqz-core/params/sets/gen_pool_hash.py`: the sponge's `IV`, the empty subtrees `Z`). By layer it is L0; it
+sits here only to schedule it: one branch, one pqz gate. At its build the core L0 index row (the row "PQZ pool: core"
+of the [layer table](../specs/README.md#the-layer-table)) records it as an L0 rule, BUILT, UNAUDITED. The hash
+libraries and the digest themselves are L2.
+
 **Files:** Create `P/PqzPoolHashMds.sol`, `P/PqzPoolHashP2.sol`; add `PqzPoolDigest` helpers to
 `P/PqzPoolTypes.sol`; Test `T/PqzPoolHashLib.t.sol`.
 
@@ -1399,6 +1405,44 @@ a plan".
 - [ ] **Step 6: Commit** `pqz-pool L2 T4: pool hash libraries per matrix, PqzPoolDigest packing`.
 
 Closes: PQP-0008 (the digest, its packing, the nullifier key); the Solidity side of PQP-0010 and PQP-0011.
+
+### Task 4b: The pool hash of all three sets in every build (PQP-0126)
+
+**A core (L0) change carried by the L2 plan** (owner 2026-12-14). By layer it is L0, the core math in `pqzh/ligero`;
+it sits here only to schedule it: one branch, one pqz gate. At its build the core L0 index row (the row "PQZ pool:
+core" of the [layer table](../specs/README.md#the-layer-table)) and PQP-0126's status record it as an L0 rule, BUILT,
+UNAUDITED. Moved here from the [L3 plan](2026-12-09-pqz-anonymity-l3.md)'s Task 1 that day: this plan already edits
+the core (Task 4's generator outputs, controller call 22) and owns the pqz gate after Task 9. The
+required properties, tests, mutant and commit are the ones that plan stated (owner 2026-12-13, Q1; PQP-0126 "Every
+build computes all six").
+
+**Files:** Modify `pqzh-ligero`'s pool hash (L0's module, under `pqz-core/pqzh/ligero/src`), with its tests.
+
+**Interfaces:**
+- Consumes: the generated pool hash constants per set and matrix (L0 / L1 Tasks 1, 2; `pool_hash_{mds,p2}.rs`).
+- Produces: in every `pqz` build of `ua-rs`, the pool hash constants (modulus and generated constants, both
+  matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only. Consumed by the L3
+  plan's Task 1; no task of this plan consumes it.
+
+**Required properties:** every `pqz` build of `ua-rs` carries those constants; the prover and verifier of a build stay
+the one set it links; the verify path of the Nethermind plugin is not touched (no file it compiles changes
+behaviour; its own tests and the plugin's KATs unchanged).
+
+- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the three pool-set builds, the
+  six instances' `o` and `ak` of one fixed seed equal across builds: an export byte-identical from every one; at
+  the `n2816-kmax65536` build, to which the L3 plan's controller call 8 gives no pool command, the carried constants
+  byte-identical to the other builds', read in the library; that build's pool commands answer `PqzSetMismatch` as
+  the L3 plan's Task 22 pins, and its open point 2 asks whether call 8 exempts derivation and the view-key export
+  there); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
+  before the change, the positive control that nothing of the linked set moved).
+- [ ] **Steps 2–4:** red (a build carries its own set's constants only); implement; the affected steps of the pqz
+  gate for `pqzh/ligero/src` at the four sets (AGENTS.md "Cryptography"), `pqz-pool-vectors --check` and
+  `pqz_kat.py --check` with every row byte-identical. No full gate here: it runs once, after Task 9 (Execution
+  notes).
+- [ ] **Step 5: Mutant:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
+
+Closes: PQP-0126's "Every build computes all six", the core side.
 
 ### Task 5: The namespace, the pool constant and the note tree
 
@@ -1677,7 +1721,7 @@ Closes: PQP-0109; §6's common checks and context word.
 controller call 5); Modify `smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for
 `../vectors/pqz-pool`, as the rows of `../vectors/pqz` and `../vectors/factory`); Modify
 `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
-the only file under `pqz-core/` this plan edits, beside Task 26's bounds file, which no gate step reads; **no file a gate step reads is edited**: not
+the only file under `pqz-core/` this task edits; the plan's other core edits are Task 4's generator outputs (controller call 22), Task 4b's pool hash and Task 26's bounds file, which no gate step reads; **no file a gate step reads is edited here**: not
 `smartcontracts/vectors/pqz/pqz_kat.py`, not a gate script, harness, `negative.json` or an L0 vector row; review
 R3-1); Modify `P/PqzPoolLayer.sol`,
 `src/pqz/PqzCore.sol` (the verdict
@@ -3051,8 +3095,12 @@ bound by its own measurement" for the depositor's authorization. No PQP row move
 ## Execution notes
 
 - Order: **Part S** first and apart (2 and 3 in either order, then 25, S-end; merged
-  into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, 10 → 22 in order (11 needs 10;
+  into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, with 4b after 4 and before the pqz gate that follows 9 (no task here needs 4b; the L3 plan's Task 1 does), 10 → 22 in order (11 needs 10;
   13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last; 29 after Task 28 Step 2, 30 after 29, both before Task 28 Step 3.
+- **One pqz gate** (owner 2026-12-14): the full gate runs once, after Task 9, on the final core tree, and covers
+  Task 4 (the generator's Solidity outputs, controller call 22), Task 4b (the pool hash of all three sets) and Task
+  9's stage. Before it each of those tasks runs its affected steps only; a later edit to a path the gate reads
+  restarts it (AGENTS.md "Gate once").
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open questions; it does not
   choose.
 - Hand-offs to the public-wraps branch (its branch strategy item 3): B2 takes Task 3's commit (in `dev` with Part
