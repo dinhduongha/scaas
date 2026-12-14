@@ -14,6 +14,8 @@ bounded, and the document to write is checked (size, marker pair) before the wri
 The specs and plans directories resolve inside the docs root, a file or decoding error is a named error, and a cell
 holds no line break (re-review 2, D-1, D-6). A refused directory is not read either, and a link loop is a named
 error (re-review 3, D-1), the same one on every Python: `real` below (re-review 4, D-8).
+The table follows the data's order; an optional top-level `groups` list splits it under headings, each group starting
+at the feature its `first` names. The stages render as words, not codes (owner 2026-12-14).
 """
 
 import errno, re, sys, tomllib
@@ -28,6 +30,21 @@ AUDIT = re.compile(r"–|e|\?|F[✓◐–]C[✓◐–]")
 STAGES = (("s", "S", REVIEW), ("p", "P", REVIEW), ("b", "B", BUILD), ("a", "A", AUDIT))
 MAX = 1 << 20  # bytes of features.toml and of the README: far above either, and a bound on what is parsed
 DEPTH = 6  # nesting of features.toml: feature > part > value is 4
+HEAD = ["| Feature | Documents | Status by part | Notes |", "|---|---|---|---|"]
+WORDS = {
+    "b": {"dev": "on `dev`", "dev◐": "partly on `dev`", "–": "not built", "?": "build not recorded"},
+    "a": {"–": "not audited", "e": "early audit runs only", "?": "audit not recorded"},
+}
+
+
+def words(k, v):
+    """A stage's code in words: "F✓C◐" -> "Fable ✓ Codex ◐"; v already matches its legend pattern."""
+    stage = {"s": "spec", "p": "plan", "a": "audit"}.get(k)
+    if k in "sp" and v == "–":
+        return f"no {stage}"
+    if k == "b" and v.startswith("branch "):
+        return "on branch " + ", ".join(f"`{b}`" for b in v[7:].split(", "))
+    return WORDS.get(k, {}).get(v) or f"{stage} Fable {v[1]} Codex {v[3]}"
 
 
 def deep(v, left=DEPTH):
@@ -42,30 +59,34 @@ def short(name):
 
 
 def load(sd):
-    """The features of features.toml, schema-checked, and the errors; ([], errors) when it cannot be used."""
+    """The features and groups of features.toml, schema-checked, and the errors; ([], [], errors) when unusable."""
     p = sd / "features.toml"
     if not p.is_file():
-        return [], ["no superpowers/specs/features.toml beside the specs README"]
+        return [], [], ["no superpowers/specs/features.toml beside the specs README"]
     if not own(sd, "features.toml"):
-        return [], ["features.toml is not a file of the specs directory (a link)"]
+        return [], [], ["features.toml is not a file of the specs directory (a link)"]
     if p.stat().st_size > MAX:
-        return [], [f"features.toml is over {MAX} bytes"]
+        return [], [], [f"features.toml is over {MAX} bytes"]
     try:  # ValueError: a TOML or UTF-8 error, an integer past the digit limit
         doc = tomllib.loads(p.read_text(encoding="utf-8"))
     except ValueError as e:
-        return [], [f"features.toml does not parse ({type(e).__name__})"]
+        return [], [], [f"features.toml does not parse ({type(e).__name__})"]
     except RecursionError:  # tables nested past the parser's stack (Python 3.13; 3.12 parses them): the same refusal
         doc = None
     if doc is None or deep(doc):
-        return [], [f"features.toml is nested deeper than {DEPTH} levels"]
+        return [], [], [f"features.toml is nested deeper than {DEPTH} levels"]
     feats = doc.get("feature")
     if not isinstance(feats, list) or not feats or not all(isinstance(f, dict) for f in feats):
-        return [], ["features.toml: feature is not a list of tables"]
+        return [], [], ["features.toml: feature is not a list of tables"]
+    groups = doc.get("groups", [])
+    ok = lambda g: isinstance(g, dict) and all(isinstance(g.get(k), str) and g[k] for k in ("name", "first"))
+    if not isinstance(groups, list) or not all(ok(g) for g in groups):
+        return [], [], ["features.toml: groups is not a list of tables with a name and a first feature"]
     errs = []
     for f in feats:
         n = f.get("name")
         if not isinstance(n, str) or not n:
-            return [], ["features.toml: a feature has no name"]
+            return [], [], ["features.toml: a feature has no name"]
         for k in ("specs", "plans", "rules"):
             if not isinstance(f.get(k, []), list) or not all(isinstance(x, str) for x in f.get(k, [])):
                 errs.append(f"{n}: {k} is not a list of strings")
@@ -80,7 +101,15 @@ def load(sd):
             if not isinstance(pn, str):
                 errs.append(f"{n}: a part's name is not a string")
             errs += [f"{n} / {pn}: {tag} is not a string" for k, tag, _ in STAGES if not isinstance(part.get(k), str)]
-    return ([], errs) if errs else (feats, [])
+    names = [f["name"] for f in feats]
+    at = [names.index(g["first"]) if g["first"] in names else -1 for g in groups]
+    errs += [f"group {g['name']}: {g['first']!r} is not a feature" for g, i in zip(groups, at) if i < 0]
+    if groups and min(at) >= 0 and (at[0] != 0 or at != sorted(set(at))):
+        errs.append("groups: the first starts at the first feature, each later one further down")
+    errs += [
+        f"group {g['name']}: the name holds a line break" for g in groups if "\r" in g["name"] or "\n" in g["name"]
+    ]
+    return ([], [], errs) if errs else (feats, dict(zip(at, (g["name"] for g in groups))), [])
 
 
 def real(p):
@@ -130,13 +159,15 @@ def roots(docs):
 def table(docs):
     """The table's lines and the data's errors."""
     sd, pd = docs / "superpowers" / "specs", docs / "superpowers" / "plans"
-    rows = ["| Feature | Specs | Plans | State per part: S P B A | Note |", "|---|---|---|---|---|"]
-    feats, errs = load(sd)
+    feats, heads, errs = load(sd)
+    rows = [] if heads else list(HEAD)
     if errs:
         return rows, errs
     listed = set()
-    for f in feats:
+    for i, f in enumerate(feats):
         n = f["name"]
+        if i in heads:
+            rows += ["", f"### {heads[i]}", "", *HEAD]
         listed.update(f.get("specs", []))
         refs = [(sd, x) for x in f.get("specs", [])] + [(pd, x) for x in f.get("plans", [])]
         refs += [(docs, x) for x in f.get("rules", [])]
@@ -145,21 +176,30 @@ def table(docs):
                 errs.append(f"{n}: {x} is outside its directory")
             elif not (root / x).is_file():
                 errs.append(f"{n}: {x} does not exist")
-        specs = [f"[{short(x)}]({x})" for x in f.get("specs", [])]
-        specs += [f"rules: [{Path(x).stem}](../../{x})" for x in f.get("rules", [])]
-        plans = [f"[{short(x)}](../plans/{x})" for x in f.get("plans", [])]
+        docs_ = [
+            (label, ", ".join(links))
+            for label, links in (
+                ("Specs", [f"[{short(x)}]({x})" for x in f.get("specs", [])]),
+                ("Plans", [f"[{short(x)}](../plans/{x})" for x in f.get("plans", [])]),
+                ("Rules", [f"[{Path(x).stem}](../../{x})" for x in f.get("rules", [])]),
+            )
+            if links
+        ]
         state = []
         for part in f["part"]:
-            codes = []
+            said = []
             for k, tag, rx in STAGES:
                 v = part[k]
                 if not rx.fullmatch(v):
                     errs.append(f"{n} / {part.get('name', '')}: {tag} {v!r} is not a code of the legend")
-                if k == "b" and v.startswith("branch "):
-                    v = "branch " + ", ".join(f"`{b}`" for b in v[7:].split(", "))
-                codes.append(f"{tag}:{v}")
-            state.append((f"**{part['name']}** " if part.get("name") else "") + " ".join(codes))
-        cells = [f"**{n}**", ", ".join(specs) or "—", ", ".join(plans) or "—", "<br>".join(state), f.get("note", "")]
+                said.append(words(k, v) if rx.fullmatch(v) else v)
+            state.append((f"**{part['name']}**: " if part.get("name") else "") + " · ".join(said))
+        cells = [
+            f"**{n}**",
+            "<br>".join(f"{label}: {links}" for label, links in docs_) or "—",
+            "<br>".join(state),
+            f.get("note", ""),
+        ]
         errs += [f"{n}: a cell holds '|'" for c in cells if "|" in c]
         # a written "\r" reads back as "\n" (universal newlines), so the check would differ for ever
         errs += [f"{n}: a cell holds a line break" for c in cells if "\r" in c or "\n" in c]
@@ -242,7 +282,7 @@ def main(argv):
     except OSError as x:
         print(f"  ERROR: the README cannot be written ({type(x).__name__})\nfeatures_table: 1 error(s)")
         return 1
-    print(f"features_table: {len(want.splitlines()) - 4} feature(s) written")
+    print(f"features_table: {want.count(chr(10) + '| **')} feature(s) written")
     return 0
 
 
