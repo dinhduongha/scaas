@@ -1289,6 +1289,22 @@ pub struct SetKemKeyArgs {
     pub kem: KemKey,
     pub sig: UASig,
 }
+/// `setPaymentKemKey(ua, family, version, kem, sig)` (ZAP-0054): a registration entry's split form, the entry's own
+/// record and signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetPaymentKemKeyArgs {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
+}
+impl SetPaymentKemKeyArgs {
+    /// The ABI calldata length, selector included.
+    pub fn calldata_len(&self) -> usize {
+        4 + 160 + kem_key_len(&self.kem) + uasig_len(&self.sig)
+    }
+}
 /// The largest calldata whose EIP-7976 floor (15,000 + 64 per byte) fits the EIP-7825 cap 2^24: 261,909 B.
 pub const REGISTER_CALLDATA_LIMIT: usize = ((1 << 24) - 15_000) / 64;
 
@@ -1473,12 +1489,16 @@ pub struct RegistrationInput {
     pub members: Vec<MemberSig>,
     pub kem_commit: Option<bool>,
     pub inners: Vec<([u8; 32], Vec<u8>)>,
+    /// ZAP-0054: the payment KEM entries, each signed on its own (the PoP does not cover them; zether-pool L3 Task 9).
+    pub payment_kems: Vec<UAPaymentKemAttr>,
 }
 /// The typed registration and, for a hash-committed KEM key, the second call that stores it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
     pub args: RegisterArgs,
     pub kem_fill: Option<SetKemKeyArgs>,
+    /// The split's `setPaymentKemKey` arguments, one per entry, from the same entry (one signature for both forms).
+    pub payment_kem_keys: Vec<SetPaymentKemKeyArgs>,
 }
 
 /// The registry's explicit arguments (typed-signing R1 / R1b; clientkeys `registrationArgs`): `register` / `registerMsig` /
@@ -1501,8 +1521,20 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         pqz_pop_hash,
         kem: kem.clone(),
         kem_pk_hash: [0; 32],
-        payment_kems: vec![],
+        payment_kems: i.payment_kems.clone(),
     };
+    let ua = ua_of(i.kind, &i.key_data)?;
+    let payment_kem_keys: Vec<SetPaymentKemKeyArgs> = i
+        .payment_kems
+        .iter()
+        .map(|e| SetPaymentKemKeyArgs {
+            ua,
+            family: e.family,
+            version: e.version,
+            kem: e.kem.clone(),
+            sig: e.sig.clone(),
+        })
+        .collect();
     // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
     let inner = |id: [u8; 32]| {
         i.inners
@@ -1568,6 +1600,7 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         return Ok(Registration {
             args: full,
             kem_fill: None,
+            payment_kem_keys,
         });
     }
     let hashed = UAAttrs {
@@ -1581,11 +1614,12 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
     Ok(Registration {
         args: build(hashed)?,
         kem_fill: Some(SetKemKeyArgs {
-            ua: ua_of(i.kind, &i.key_data)?,
+            ua,
             version: 0,
             kem,
             sig: UASig::default(),
         }),
+        payment_kem_keys,
     })
 }
 fn zero32(b: &[u8; 32]) -> bool {

@@ -217,6 +217,8 @@ impl UaKey {
     /// and scaas Schnorr `aux`, the PQ kinds' `rnd` / `opt_rand` / Falcon's 88 bytes), else from the OS RNG. The BLS kinds
     /// sign under the domain of the request's role.
     fn sign_ua_msg(&self, req: &SignRequest, fixed: Option<&[u8]>) -> Result<Vec<u8>> {
+        #[cfg(feature = "vectors")]
+        vectors::UA_SIGNS.with(|n| n.set(n.get() + 1));
         let SignRequest::UaMsg { kind, ua_msg, role } = req else {
             return Err(Error::Argument);
         };
@@ -562,6 +564,16 @@ fn taproot_sign(
 mod vectors {
     use super::*;
 
+    thread_local! {
+        /// The `uaMessage` signatures UA key handles made on this thread (zether-pool L3 Task 9's counts).
+        pub(super) static UA_SIGNS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    }
+
+    /// The `uaMessage` signatures UA key handles made on this thread so far.
+    pub fn vectors_ua_signatures() -> u64 {
+        UA_SIGNS.with(std::cell::Cell::get)
+    }
+
     impl NativeKey {
         /// [`NativeKey::sign_digest`] with fixed randomness: the Taproot `aux` (the release path draws it from the OS RNG).
         pub fn vectors_sign_digest_fixed(
@@ -677,6 +689,7 @@ mod vectors {
 #[cfg(feature = "vectors")]
 pub use vectors::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
+    vectors_ua_signatures,
 };
 
 /// The scheme primitive of `kind` over `msg` with a raw `secret` (feature `vectors`: the external answers): `0x0101` signs

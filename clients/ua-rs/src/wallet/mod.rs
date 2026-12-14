@@ -135,7 +135,10 @@ pub(crate) use eip712::{pool_custody, pool_statement_typed_data, pool_type_strin
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
-pub use kem::{is_kem_holder, kem_encaps, KemKeyPair, PaymentKemKey};
+pub use kem::{
+    is_kem_holder, kem_encaps, KemKeyPair, PaymentKemKey, PaymentKemRecord, RegistrationFields,
+    RegistrationOptions, RegistrationSignatures,
+};
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
@@ -178,6 +181,7 @@ pub use sign::{sign_digest_by, sign_key_proof_by, sign_message_by, MAX_RAW_MESSA
 #[cfg(feature = "vectors")]
 pub use sign::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
+    vectors_ua_signatures,
 };
 #[cfg(feature = "vectors")]
 pub use signer::TestExternalKey;

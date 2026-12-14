@@ -423,6 +423,10 @@ name = "zether_pool_payment_kem"
 required-features = ["zether"]
 
 [[test]]
+name = "registration_entries"
+required-features = ["wallet"]
+
+[[test]]
 name = "zether_pool_link"
 required-features = ["zether"]
 

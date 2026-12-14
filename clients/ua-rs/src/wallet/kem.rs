@@ -380,6 +380,254 @@ impl UaKey {
     }
 }
 
+/// What [`UaKey::registration_build`] puts into a registration (ZAP-0076's registration paragraph).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RegistrationOptions {
+    /// The chat KEM key, version 0 (a KEM holder only, CTR-UA-0032).
+    pub kem: bool,
+    /// The PQZ key of this key's account and index with its hedged `R_REG` proof (a PQZ holder only; feature `pqz`).
+    pub pqz: bool,
+    /// The payment KEM families on, each entry version 1 (ZAP-0054); `None`: both for a single key, none for an `msig` or a
+    /// group-key kind (`0x0110`–`0x0113`, `0x0121`; controller call 87), whose entries are the group's explicit choice.
+    pub families: Option<Vec<u8>>,
+    /// The chat KEM key's form, as `ua_portable::RegistrationInput::kem_commit`.
+    pub kem_commit: Option<bool>,
+}
+
+/// A payment KEM record built and not signed (ZAP-0076): `UAPaymentKemRecord{ua, family, version, scheme 1, kemPkHash}` and
+/// its key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaymentKemRecord {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub version: u64,
+    pub kem_pk: Vec<u8>,
+    pub kem_pk_hash: [u8; 32],
+}
+
+/// [`UaKey::registration_build`]'s fields, no signature made: the key data, the PQZ key and its proof, the chat KEM key
+/// (version 0) and each family's payment KEM record unsigned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegistrationFields {
+    pub kind: u16,
+    pub key_data: Vec<u8>,
+    pub pqz_key: Vec<u8>,
+    pub pqz_pop: Vec<u8>,
+    pub kem_pk: Vec<u8>,
+    pub kem_commit: Option<bool>,
+    pub payment_kems: Vec<PaymentKemRecord>,
+}
+
+/// [`UaKey::registration_sign`]'s signatures: the PoP over the fields' `registrationDigest`, and one per listed record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegistrationSignatures {
+    pub pop: Vec<u8>,
+    pub payment_kems: Vec<crate::ua_portable::UAPaymentKemAttr>,
+}
+
+impl UaKey {
+    /// This UA's payment KEM key from this handle's own store (`KeyRevoked` once the wallet was locked).
+    fn own_payment_kem(&self, family: u8, version: u64) -> Result<PaymentKemKey> {
+        family_ok(family)?;
+        let ua = self.ua.ok_or(Error::Argument)?;
+        let id = KeyId::PaymentKem(ua, family, version);
+        let (secret, kem_pk) = self.secret.derive(id, |seed| {
+            let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
+            let kem_pk = kem_pk_of(&s)?;
+            Ok((s, kem_pk))
+        })?;
+        secret.self_test(id, self_test)?;
+        let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
+        Ok(PaymentKemKey {
+            ua,
+            family,
+            version,
+            kem: KemKeyPair {
+                kem_pk,
+                recipient,
+                secret,
+            },
+        })
+    }
+
+    /// The PQZ key of this handle's account and index and its hedged `R_REG` proof over `kem_pk`'s registration.
+    #[cfg(feature = "pqz")]
+    fn pqz_registration(&self, ua: &[u8; 32], kem_pk: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+        use super::{from_hex, to_hex};
+        let pk = crate::facade::pqz::derive_of(&self.secret, self.account, self.index)?;
+        let mut req = serde_json::Map::new();
+        req.insert(
+            "proofSystemId".into(),
+            to_hex(&crate::facade::pqz::pqz_set().pqzl_id).into(),
+        );
+        req.insert("kind".into(), self.kind.into());
+        req.insert("ua".into(), to_hex(ua).into());
+        if !kem_pk.is_empty() {
+            req.insert("kemPk".into(), to_hex(kem_pk).into());
+        }
+        let req = serde_json::Value::Object(req).to_string();
+        let out: serde_json::Value =
+            serde_json::from_str(&pk.call("proveRegister", req.as_bytes())?)
+                .map_err(|_| Error::Argument)?;
+        let proof = out
+            .get("proof")
+            .and_then(serde_json::Value::as_str)
+            .and_then(from_hex)
+            .ok_or(Error::Argument)?;
+        Ok((pk.pk(), proof))
+    }
+    #[cfg(not(feature = "pqz"))]
+    fn pqz_registration(&self, _: &[u8; 32], _: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+        Err(Error::FeatureMissing)
+    }
+
+    /// This handle's PQZ key (no proof): what `registration_sign` compares the fields' key with.
+    #[cfg(feature = "pqz")]
+    fn pqz_pk(&self) -> Result<Vec<u8>> {
+        Ok(crate::facade::pqz::derive_of(&self.secret, self.account, self.index)?.pk())
+    }
+    #[cfg(not(feature = "pqz"))]
+    fn pqz_pk(&self) -> Result<Vec<u8>> {
+        Err(Error::FeatureMissing)
+    }
+
+    /// The registration's named fields with no signature made (ZAP-0076, owner 2026-12-13): the key data, the PQZ key with
+    /// its hedged proof (made here: two builds give two proofs), the chat KEM key (version 0) and, for each family on, its
+    /// payment KEM record version 1 unsigned. `Argument`: a family other than 1 or 2 or named twice, an attribute this
+    /// kind does not hold, a UA needed and missing (a MuSig2 participant).
+    pub fn registration_build(&self, o: &RegistrationOptions) -> Result<RegistrationFields> {
+        let group = matches!(self.kind, 0x0110..=0x0113 | 0x0121);
+        let families = match &o.families {
+            None if group => vec![],
+            None => vec![1, 2],
+            Some(f) => f.clone(),
+        };
+        if families.iter().any(|f| family_ok(*f).is_err())
+            || families
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != families.len()
+        {
+            return Err(Error::Argument);
+        }
+        let kem_pk = if o.kem {
+            self.kem_key(0)?.kem_pk()
+        } else {
+            vec![]
+        };
+        let (pqz_key, pqz_pop) = if o.pqz {
+            if !crate::is_pqz_holder(self.kind) {
+                return Err(Error::Argument);
+            }
+            self.pqz_registration(&self.ua.ok_or(Error::Argument)?, &kem_pk)?
+        } else {
+            (vec![], vec![])
+        };
+        let payment_kems = families
+            .iter()
+            .map(|f| {
+                let k = self.own_payment_kem(*f, 1)?;
+                Ok(PaymentKemRecord {
+                    ua: k.ua,
+                    family: k.family,
+                    version: k.version,
+                    kem_pk: k.kem_pk(),
+                    kem_pk_hash: k.kem_pk_hash(),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(RegistrationFields {
+            kind: self.kind,
+            key_data: self.key_data.clone(),
+            pqz_key,
+            pqz_pop,
+            kem_pk,
+            kem_commit: o.kem_commit,
+            payment_kems,
+        })
+    }
+
+    /// The PoP over `f`'s `registrationDigest` and the signature of each record in `records` (the records still to sign;
+    /// one held signed is not passed) under `PURPOSE_PAYMENT_KEM` (ZAP-0076). Input checks before any signature: the key
+    /// data, the chat KEM key, the PQZ key and each record are this handle's (`Argument` otherwise, nothing signed). Changes
+    /// no field, makes no proof; not a binding to one build (ZAP-0077's opaque value is the SDK's).
+    pub fn registration_sign(
+        &self,
+        f: &RegistrationFields,
+        records: &[PaymentKemRecord],
+    ) -> Result<RegistrationSignatures> {
+        use crate::ua_portable::{KemKey, UAPaymentKemAttr, UASig};
+        let ua = self.ua.ok_or(Error::Argument)?;
+        if f.kind != self.kind
+            || f.key_data != self.key_data
+            || (!f.kem_pk.is_empty() && f.kem_pk != self.kem_key(0)?.kem_pk())
+            || (!f.pqz_key.is_empty() && f.pqz_key != self.pqz_pk()?)
+        {
+            return Err(Error::Argument);
+        }
+        let keys = records
+            .iter()
+            .map(|r| {
+                let k = self.own_payment_kem(r.family, r.version)?;
+                if r.ua != ua || r.kem_pk != k.kem_pk() || r.kem_pk_hash != k.kem_pk_hash() {
+                    return Err(Error::Argument);
+                }
+                Ok(k)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let hp = crate::ua_portable::holder_pop_message(
+            self.kind,
+            &ua,
+            &self.key_data,
+            Some(&f.pqz_key),
+            Some(&f.pqz_pop),
+            None,
+            Some(&f.kem_pk),
+        )
+        .map_err(|_| Error::Argument)?;
+        let pop = self.sign_ua(&crate::ua_portable::pop_v2_tag(), &hp.registration_digest)?;
+        let payment_kems = keys
+            .iter()
+            .map(|k| {
+                Ok(UAPaymentKemAttr {
+                    family: k.family,
+                    version: k.version,
+                    kem: KemKey::from_kem_pk(&k.kem_pk()).map_err(|_| Error::Argument)?,
+                    sig: UASig {
+                        signature: self.sign_payment_kem_record(k)?,
+                        ..Default::default()
+                    },
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(RegistrationSignatures { pop, payment_kems })
+    }
+
+    /// [`UaKey::registration_build`] and [`UaKey::registration_sign`] of every record in one call, assembled by
+    /// `ua_portable::registration_args`: the registration with its payment KEM entries and the split's `setPaymentKemKey`
+    /// arguments from the same entries.
+    pub fn registration_args(
+        &self,
+        o: &RegistrationOptions,
+    ) -> Result<crate::ua_portable::Registration> {
+        let f = self.registration_build(o)?;
+        let s = self.registration_sign(&f, &f.payment_kems)?;
+        crate::ua_portable::registration_args(&crate::ua_portable::RegistrationInput {
+            kind: f.kind,
+            key_data: f.key_data,
+            pqz_key: f.pqz_key,
+            pqz_pop: f.pqz_pop,
+            kem_pk: f.kem_pk,
+            pop: s.pop,
+            kem_commit: f.kem_commit,
+            payment_kems: s.payment_kems,
+            ..Default::default()
+        })
+        .map_err(Error::Ua)
+    }
+}
+
 /// Test-only entry points (feature `vectors`, never in a release build).
 #[cfg(feature = "vectors")]
 mod vectors {

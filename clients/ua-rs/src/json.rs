@@ -12,7 +12,7 @@
 //! [`SERVICE_PULL_MAX`] / [`SERVICE_PULL_DEPTH`]; past a cap `Argument` before any parse.
 use crate::ua_portable::{
     registration_args, replayed_member_sig, InnerSig, KemKey, MemberSig, RegisterArgs,
-    RegistrationInput, SetKemKeyArgs, UAAttrs, UASig,
+    RegistrationInput, SetKemKeyArgs, UAAttrs, UAPaymentKemAttr, UASig,
 };
 use crate::UAError;
 use serde_json::{json, Value};
@@ -252,7 +252,35 @@ fn input(t: &str) -> JsonResult<RegistrationInput> {
             _ => return Err(Argument),
         },
         inners: inners_in(&v["inner"])?,
+        payment_kems: payment_kems_in(&v["paymentKems"])?,
     })
+}
+/// ZAP-0054: `paymentKems` absent or `[{family, version, kemPk, sig}]`, `version` decimal digits (the node's form) or a number.
+fn payment_kems_in(v: &Value) -> JsonResult<Vec<UAPaymentKemAttr>> {
+    let Some(list) = v.as_array() else {
+        return if v.is_null() {
+            Ok(vec![])
+        } else {
+            Err(Argument)
+        };
+    };
+    list.iter()
+        .map(|e| {
+            let version = match &e["version"] {
+                Value::String(d) if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) => {
+                    d.parse().map_err(|_| Argument)?
+                }
+                x => x.as_u64().ok_or(Argument)?,
+            };
+            Ok(UAPaymentKemAttr {
+                family: u8::try_from(e["family"].as_u64().ok_or(Argument)?)
+                    .map_err(|_| Argument)?,
+                version,
+                kem: KemKey::from_kem_pk(&unhex(&e["kemPk"])?)?,
+                sig: sig_in(&e["sig"])?,
+            })
+        })
+        .collect()
 }
 
 fn hx(b: &[u8]) -> String {
@@ -399,8 +427,14 @@ fn fill_json(f: &SetKemKeyArgs) -> Value {
 pub fn registration_args_json(t: &str) -> JsonResult<String> {
     let r = registration_args(&input(t)?)?;
     let fill = r.kem_fill.as_ref();
+    let split: Vec<Value> = r
+        .payment_kem_keys
+        .iter()
+        .map(|a| json!({ "ua": hx(&a.ua), "family": a.family, "version": a.version.to_string(), "kem": kem_json(&a.kem),
+            "sig": sig_json(&a.sig), "calldataLength": a.calldata_len() }))
+        .collect();
     let out = json!({ "args": args_json(&r.args), "kemFill": fill.map(fill_json), "calldataLength": r.args.calldata_len(),
-        "kemFillCalldataLength": fill.map(SetKemKeyArgs::calldata_len) });
+        "kemFillCalldataLength": fill.map(SetKemKeyArgs::calldata_len), "paymentKemKeys": split });
     Ok(out.to_string())
 }
 
@@ -661,7 +695,6 @@ pub fn service_pull_json(t: &str) -> JsonResult<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ua_portable::UAPaymentKemAttr;
 
     /// Review C-3: payment_request.json's `mldsaRegistration` row: its entry written by `attrs_json` equals the row's JSON
     /// (`version` "0", a decimal string, the form the node parses), and ua-rs's `registry_call` reads the row back.
