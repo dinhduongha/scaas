@@ -456,6 +456,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 **Restated from the spec (round 2):** PQP-0117: an imported view handle's `check` confirmation (PQP-0126, verdict P-1) is kept with the handle, absent until `pqz_anon_view_key_check_confirm`.
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0117 (A-4): every kept item that is no opening takes L3's record form (L3 Task 16), which `ua-rs` opens to the SDK; a record of the UA as a whole (the dedication list, a role-2 attestation, the `check` confirmation) is sealed under the UA's scope. Test: `role2_attestation_read_back_after_restart_over_a_plain_store`.
+
 - [ ] **Step 1: Write the failing tests:** `each_kind_round_trips_sealed`, `nothing_in_clear_in_the_profile_directory`
   (a byte scan for a known deposit number and salt), `two_handles_of_one_profile_see_one_record_set`,
   `seed_only_restore_has_no_vault_only_items`, `a_closed_profile_refuses_every_record_call`,
@@ -485,6 +487,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   proof rebuilt against the newest root; a pointer's bytes read within the length its record type fixes, refused
   above it before any parse, the read failed over; the bytes of every pointer of every page fetched in position
   order, matched or not.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (B-3; the overview's controller call 293): a proof's association path is built at the same head as its note path (`CHAIN_DERIVED`: the pages and the completion log up to the head against the newest of `poolAssocRoots()`; `NAMED_ASP`: the head's newest root whose verified list includes the label); what is read at the head serves the proof alone; a head with another `assocEpoch` builds no proof; `UnknownAspRoot` rebuilds both paths. Tests: `assoc_root_at_the_head_after_30_inserts` (red on the final block's root), `asp_root_at_the_head_after_30_posts`, `head_with_another_assoc_epoch_builds_no_proof`.
 
 - [ ] **Step 1: Write the failing tests:** `requests_are_whole_pages_in_order` (the recorded request list against
   the expected one), `no_read_keyed_by_an_own_note` (the method allow-list over a full scan of a wallet with
@@ -560,9 +564,12 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   note is shown, its deposit record checked in the held pages (not `excluded`; under `CHAIN_DERIVED` its label in
   the current association root; under `NAMED_ASP` PQP-0038's spendability), a note failing only that kept apart
   with its exit, never shown as money and never dropped; a `NAMED_ASP` list taken from the caller as bytes with
-  the caller's size limit, read within it before parsing, its root rebuilt by the tree call and used only when it
-  is one of `poolAspRoots()` at the scan's final block, else `AspListRefused` (local, nothing sent); the states of
+  the caller's size limit, read within it before parsing, its root rebuilt by the tree call and used for a note's
+  state only when it is one of `poolAspRoots()` at the scan's final block, kept for a proof alone when it is one of
+  the head's ring only (fix re-read P-4), and in neither ring `AspListRefused` (local, nothing sent); the states of
   PQP-0117 answered by `pqz_anon_notes`.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-2): a first-scanned `CREATOR` pass on an opening token takes `poolScan`'s two calls; the second is fed from the held pages and pointer bytes, with no read the returned number chooses (test: the counting RPC list unchanged between the calls). PQP-0092, PQP-0117 (B-4): a note's `NAMED_ASP` state is PQP-0038's over every verified list of the window, a dropped list counting as unavailable; "spendable using an older root" is a shown state with its warning. Test: `rejected_newer_list_beside_usable_older_one_is_spendable_by_older_root`. PQP-0092 (fix re-read P-4): the scan reads the head's ring (roots only) and keeps a verified list whose root is the head's alone, for the proof and nothing else, at most the ring's 30, dropped once its root has left both rings; `pqz_anon_withdraw` takes no list and proves from the kept ones. Tests: `head_only_list_kept_for_the_proof_alone` (Task 7's `asp_root_at_the_head_after_30_posts` run through `pqz_anon_scan` and `pqz_anon_withdraw`; the note's shown state unchanged), `list_in_neither_ring_refused`, `head_only_list_dropped_after_its_root_left_the_ring`; mutant `scan-drops-head-only-lists`.
 
 - [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
@@ -619,6 +626,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 **Restated from the spec (round 2):** PQP-0092 (round-2 review P-10): the `k` and KEM version `poolImport` returns (PQP-0112) classify the imported note against the requests this handle issued (PQP-0117) as a scanned note's do, also when the original delivery is unreadable; a sealed `k = 0` is refused. Test: an unreadable original delivery and a replacement opening for an issued `k`: the request marked paid by the returned `k` and version; the same opening sealed with `k = 0`: refused, nothing kept.
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-3): the deposit number, `β` and, on a handle that returns it, the nullifier come back from `poolImport`, so an imported note, a pass among them, gets the label checks, the depositor's name, the unpassed mark and the spend status of a scanned one. Test: `imported_pass_names_its_depositor_and_checks_exclusion`.
+
 - [ ] **Step 1: Write the failing tests:** `creator_note_shown_revocable_with_its_depositor`,
   `unrequested_note_never_selected_with_others`, `duplicate_nullifier_note_kept_apart`,
   `import_<wrong_leaf|wrong_commitment|failed_sink_check>_refused_locally` beside `matching_opening_merged`,
@@ -641,7 +650,7 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   `poolConfig()`, and the payout-key bundle when offered, the current version only, matched to the UA's own
   record; the refusals `KemKeyNotOwn`, `PayoutBundleNotCurrent`, `KemVersionDedicated` (both directions),
   `KemDedicationsUnconfirmed` (a wallet restored from the seed, and any handle under a version first seen outside
-  its sealed store's versions); the confirm call showing the entries, adding them for versions not yet confirmed,
+  its sealed store's versions; on a shared or a full view handle the chain-wide refusal restated below); the confirm call showing the entries, adding them on the spend handle for versions not yet confirmed and keeping nothing on a view handle (PQP-0126's definition; fix re-read 4, P-10; its view-handle test is Task 16's),
   an empty list valid, its `Argument` cases as PQP-0116 lists them (at most 1,024 entries). The dedication point
   after a restore (ruling 16; PQP-0092's Change of 2026-12-09): the wallet reads its own UA's `UAPaymentKemSet`
   log, filtered by that UA, through `scaas-rpc`'s existing log read; display data only, absent when the logs are
@@ -649,14 +658,24 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 
 **Restated from the spec (round 2):** PQP-0117 (round-2 review P-11): the next unused `k` of a version is the one above the highest `k` of it kept, or seen in an accepted delivery (a scanned or imported note) or in a published request, on every handle; test: an older box handed back after a request was issued and paid: the next request takes a `k` above the paid one. PQP-0116's request row takes `ViewKeyCheckUnconfirmed` (an imported handle whose `check` is not confirmed) and `KemVersionDedicated` (round-2 review P-9). A shared view handle whose export names no dedication issues with no dedication confirm once its `check` is confirmed. The request record's `kemPkHash` (ZAP-0054, owner 2026-12-13) is L2 Task 25d's prerequisite, restated before Task 14 starts.
 
+**Restated from the spec (owner 2026-12-14, C-1):** PQP-0116's request row, PQP-0126's Change of 2026-12-14: on a
+per-version view handle `pqz_anon_request` issues only for a pool that one of the handle's carried entries dedicates
+to its version; any other pool is `KemVersionDedicated`, decided from the carried entries before any read, with no
+request and no `k` taken. The shared incoming, the full and the spend handle are unchanged. Tests:
+`per_version_handle_issues_for_its_carried_pool` (the positive control),
+`per_version_handle_refuses_a_pool_it_does_not_carry` (zero requests, the `k` history and the recorded reads
+unchanged), `per_version_handle_of_a_shared_version_watches_and_issues_none` (its scan still returns version 1's
+deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the control); mutant
+`request-skips-the-carried-entry-check`, killed by the second and third.
+
 - [ ] **Step 1: Write the failing tests:** `dedication_point_read_from_own_ua_log_after_restore`,
   `dedication_point_absent_when_logs_not_served` (no refusal), `dedication_log_query_names_only_the_own_ua` (the
   request trace); one negative beside its control per refusal, as PQP-0118's Tests name
   them (`KemKeyNotOwn`: a `kemPkHash` of another seed; `PayoutBundleNotCurrent`: a superseded version;
   `KemVersionDedicated`: another pool under a dedicated version, the dedicated pool under another version;
   `KemDedicationsUnconfirmed`: zero requests before the confirm, one after, an empty list accepted; a shared view
-  handle whose export names no dedication issues at once; a version published after the import refused until
-  confirmed, the same on the original spend handle); the confirm's four `Argument` cases beside an accepted list;
+  handle whose export names no dedication issues at once; a version published after the import stops that handle's
+  issuing on the chain until a new export, and on the original spend handle is refused until confirmed); the confirm's four `Argument` cases beside an accepted list;
   `request_a_k_differs_per_hash_matrix`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=13`): one per refusal's guard removed, each killed by that refusal's
@@ -708,7 +727,7 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   `RegistryReleaseUnsupported` with zero sends; a `PaymentKemFamily` simulation refusal registered without the
   entries; a registration blob `v: 1` carrying none; a family left on whose pool signer the build lacks refused
   `FeatureMissing`, zero sends, never left out silently (ruling 8; the row built once, by whichever L4 round comes
-  first, controller calls 2 and 13). First receive: on a UA with `paymentKemCount(ua, 2) == 0`,
+  first, controller calls 2 and 13). First receive: on a UA whose family-2 version 1 is absent from `paymentKemAt` (never by `paymentKemCount(ua, 2) == 0`: a dedicated version published first does not count; `pqz_anon_publish_kem` takes this row too; Codex re-read of 2026-12-14, B-5, C-3),
   version 1's `setPaymentKemKey` first, the request prepared and signed only after the record has landed (final;
   ruling 6: nothing signed waits, the second step is a row of its own in the same group, and with the key locked
   it stays pending until the next unlock); for an `msig` or a
@@ -857,6 +876,8 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 (the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
 `review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
+
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each
   (`default_registration_carries_both_families`, `split_and_single_leave_the_same_state`,
   `restart_between_split_steps_resumes`, `cached_mldsa65_splits_on_a_200m_block`, `registry_without_the_view_refused`,
@@ -879,16 +900,39 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 **Interfaces:**
 - Produces: the export after PQP-0114's row is confirmed, with the dedication entries of its scope; the import
   checked against the named chain's registry, under the watched UA the caller names (every read of it
-  keyed by that UA; bytes of another UA `Argument` from `ua-rs`, nothing kept; round-3 reread P3-2), its display listing every registered version with its status;
+  keyed by that UA; bytes of another UA `Argument` from `ua-rs`, nothing kept; round-3 reread P3-2), its display by scope as PQP-0116's view-key row states (the three-status list for a shared or a full key, a per-version key's own display; below);
   `AnonTierRefused` with zero sends for every call of PQP-0116's last row on a view handle of either tier, and for
   an export above the handle's tier or scope. The gate is one check at each call's entry, before any read.
 
 **Restated from the spec (round 2):** PQP-0116 (verdict P-1): `pqz_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's PQP-0114 row shows the export's `check`; `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: PQP-0116's `ViewKeyCheckUnconfirmed` row (an export with `o` replaced, the KEM material genuine and `check` recomputed: its display's `check` differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`).
 
+**Restated from the spec (owner 2026-12-14, C-1):** `pqz_anon_view_key_import`'s display names, for a per-version handle, the pools it issues for (its carried entries), or says that it watches only (PQP-0126's Change of 2026-12-14); test: `per_version_import_display_names_its_pools_or_watch_only`. The three-status list and its notice are a shared or a full import's alone (fix re-read 4, P-11); test: `per_version_import_display_shows_no_unconfirmed_version_and_no_notice` (a second version registered that the bytes do not name: no version shown as unconfirmed, no notice, and the handle issues for its pool).
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116 (B-1, C-2): `pqz_anon_view_key_export` is refused `KemDedicationsUnconfirmed` while the exporting handle's dedications are not confirmed (the request's gate, read included: a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions`, so a version another device published since the last scan refuses it until confirmed on the spend handle (on a view handle until a new import, below), and a failed read exports nothing; a per-version export makes no such read; fix re-read P-1). Tests: `stale_store_shared_and_full_export_refused_until_the_new_version_is_confirmed` (device B published version 2 dedicated to T, device A did not scan; after the confirm the export carries T → 2 and its import refuses U under version 2; red on a store-only gate), `per_version_export_makes_no_version_read` (the control), `export_with_a_failed_version_read_exports_nothing`; `restored_wallet_exports_nothing_before_the_dedications_confirm` (every tier), `export_after_an_empty_confirm_carries_no_entry`, `export_after_confirming_a_dedication_carries_it`; mutants `export-skips-the-dedications-gate`, `export-skips-the-version-read`.
+
+**Restated from the spec (owner 2026-12-14; controller call 297; fix re-read 3, P-7):** PQP-0126's second Change of
+2026-12-14, PQP-0116's request and view-key rows, PQP-0117. Required properties: a shared or a full export hands
+`ua-rs` the versions the store knows as `knownVersions`; a shared or a full import keeps the list with the handle's entries, both changed only by a new import; its display gives every listed version one of three statuses (dedicated, shared, unconfirmed)
+and, with an unconfirmed one, says that the handle issues nothing on this chain until a new export; a request on a
+shared or a full view handle is refused `KemDedicationsUnconfirmed`, for every pool of the chain, when the
+issuance's own read of that chain's `paymentKemVersions` lists a version that neither `knownVersions` nor a carried
+entry names, nothing issued and no `k` taken (the refusal is raised in Task 13's call; its tests are here, where the
+handles exist); the confirm call keeps nothing on a view handle (PQP-0126's definition; Task 13's call) and so does not lift it; the handle's own export (a full handle's, of the shared incoming key) is refused the same way when its read lists such a version, before and after a confirm call, and otherwise carries the `knownVersions` its import carried, byte for byte (fix re-read 4, P-10, P-14); the scan still takes such a version when the root rebuilds its
+`kemPkHash`; a per-version handle is unchanged and makes no version read. Tests, each for a shared and for a full
+key: `default_wallet_view_handle_issues_on_every_chain` (version 1 shared, zero entries, `knownVersions` = {1}; the
+positive control), `version_on_another_chain_alone_refuses_that_chains_pools` (device B publishes version 2 for T
+on chain B alone before A's export, read on chain A: issued on A; on B refused for T and U under either version;
+red under "taken as shared"), `unconfirmed_version_shown_and_still_watched` (the import display and the scan; a
+delivery under version 2 found), `dedications_confirm_does_not_lift_a_view_handles_refusal`, `dedications_confirm_on_a_view_handle_keeps_nothing` (T → 2 and an empty list, on a shared and a full handle that show version 2 unconfirmed, and T → 2 on a per-version handle of version 2 imported with no entry: entries, `knownVersions` and each version's status as before, the per-version handle still watch-only and its request for T `KemVersionDedicated`; the same list on the spend handle added, the control; fix re-read 5, P-18), `stale_full_handle_export_refused_before_and_after_the_confirm` (a full handle alone; the shared incoming key, the read on B: `KemDedicationsUnconfirmed`, no bytes), `full_handle_shared_export_carries_its_imported_known_versions` (a full handle alone, its import carrying `knownVersions` = {1, 3}, version 3 on another chain alone; the read on A, which lists version 1 alone: the export carries {1, 3} byte for byte, red when the list is rebuilt from the read; also the control of the refusal; fix re-read 5, P-19), `re_export_lifts_the_refusal` (A confirms T → 2, exports, the new bytes imported and their `check` confirmed: T
+under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_from_the_issuance_read`,
+`per_version_handle_issues_with_no_version_read` (C-1 (b), the control), `malformed_known_versions_refused_at_import`
+(out of order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
+`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by the first; `view-handle-confirm-keeps-entries`, killed by `dedications_confirm_on_a_view_handle_keeps_nothing`; `view-handle-exports-past-an-unknown-version`, killed by `stale_full_handle_export_refused_before_and_after_the_confirm`.
+
 - [ ] **Step 1: Write the failing tests:** `view_handle_<call>_refused_zero_sends` for each call of the last row,
   on an incoming and on a full handle, with the same call on the spend handle as its control;
   `full_export_from_incoming_refused`, `shared_or_other_version_export_from_per_version_refused`,
-  `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names);
+  `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
   `view_handle_keeps_exactly_the_listed_calls` (the list in the test against the module's, both ways);
   `import_naming_another_ua_refused` (every recorded read keyed by the named UA; the bytes' own UA named as the
   control).
@@ -932,6 +976,8 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   read without a read keyed by the destination takes the dearest row of the entry over that column; with no
   measured row, CLI-SDK-0009's estimate rule, the quote naming its source; a key outside the format
   `GasFieldUnknown`; no gas figure in SDK code.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0118, PQP-0120 (B-8): `hashMatrix` and, on a withdraw and a step A, the change's delivery (kept or passed) are columns of the row's key. Test: `withdraw_and_step_a_rows_by_delivery_and_matrix` (four keys each; a pass never quoted from the kept change's row).
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_row_picked_by_variant` (`A=1,C=0,L=1`),
   `unreadable_column_takes_the_dearest_row`, `no_row_uses_the_estimate_rule_and_names_it`,
@@ -989,6 +1035,8 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   SDK-local, zero requests.
 
 **Restated from the spec (round 2):** PQP-0098 (round-2 review P-5): a signer that fails (a), (b), (c) or (d), and a variable-length member §10 leaves out, are outside every list, never asked, and their parts never assembled (Task 22's search runs over the rest).
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0098 (d) (B-6, C-5; the overview's controller call 295): a signer is counted only when its `valid_max_secs` is at least the verdict margin plus 120 s. Tests: `signer_capped_at_240_not_counted`, `signer_capped_at_300_asked_at_a_head_off_the_minute` (head 12:00:01, `verdictValidUntil` 12:05:00). The same count for the request cap (fix re-read P-3): `request_max_secs` at least 120 s. Tests: `signer_with_request_cap_30_or_60_not_counted`, `signer_with_request_cap_120_asked_at_a_head_off_the_minute` (head 12:00:01, `expiresAt` 12:02:00); mutant `admission-ignores-the-request-cap`.
 
 - [ ] **Step 1: Write the failing tests:** the size table's boundary rows (a member part at 32,416 B counted in
   JSON and at 32,448 B only in ABI; a single-key verdict at 32,320 B in JSON and at 32,352 B only in ABI; 64,416 B
@@ -1079,6 +1127,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 **Restated from the spec (round 2):** PQP-0105 (round-2 review P-6): every `verdictValidUntil` candidate, drawn or the fallback, is also at least the head time plus the verdict margin (OPL-0003) plus 60 s, at every request, retry and renewal; a signer whose caps leave no such candidate is not asked for that request. Pin: a signer whose `valid_max_secs` is 300 s with an `expiresAt` 60 s ahead: every drawn `verdictValidUntil` at least head time + 240 s, never 120 s; a cap that leaves no such candidate: that signer not asked.
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0105 (B-7): the store's 60 s step is taken only while the request is unexpired; where `expiresAt` comes first, nothing is dispatched and the replacement follows the expiry rule. Test: `store_row_put_45s_before_expiry_no_dispatch_then_replacement` (with and without an endpoint; the old digest's late part used). PQP-0105's pin (B-10): a verdict with `validUntil` 12:10 is kept until 12:10 and used only while the head time is at most 12:07:00; test at 12:07:00 and 12:07:01.
+
 - [ ] **Step 1: Write the failing tests:** one `answer_<code>_action` per row of PQP-0100's table; PQP-0105's
   pins by name (`no_dispatch_after_12_02_replacement_at_12_03`, `verdict_of_12_01_used_until_12_10`,
   `second_part_fetched_at_12_03_no_new_signature`, `the_same_through_a_store_across_a_restart`,
@@ -1108,6 +1158,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 **Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): an attempt re-proved for the same relayer is refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds it for another relayer, or waits for the bound.
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0104 (B-2, C-4): a handed proof is bounded by its own relation's `max_proof_len` at its flags, set and matrix; `R_NOTE_IN`'s bound is a step 2's only. Tests: `handed_step_a_and_merged_proofs_within_their_own_bounds` (the committed `WITHDRAW-COMMIT-A1C1L1U0-p2` and `WITHDRAW-HIDDEN-A0C0L0U0-mds` at `n2304-kmax4096`, within their bounds and verified; red under `R_NOTE_IN`'s bound; their contexts bind a relayer no test holds a key of, so the signing is tested on a step A bound to the test's relayer, fix re-read P-6), `own_bound_plus_one_refused_before_verification`.
+
 - [ ] **Step 1: Write the failing tests:** `handoff_naming_another_<deposit|leaf|statement>_refused` beside the
   matching handoff; `proof_one_byte_over_max_proof_len_refused_before_verification`,
   `proof_changed_in_one_place_refused`, `same_junk_proof_handed_twice_verified_once`; §20's R7-1 pin (only `[1]`
@@ -1134,6 +1186,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   `prepare` from the configuration alone; an `at-request` row written at step 7 already Committed
   (`VerdictCommitted`, controller call 9), before the authenticated request leaves; every cell of Committed is
   Pending's except `drop_unsent`: `Argument`.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0096 (C-6): the carrier's job is built under the node's field names: for `mtxPoolDepositHidden` the request's `op.args.t` is the job's `args.args`. Test: `step1_request_in_json_and_abi_carried_as_the_named_job`.
 
 - [ ] **Step 1: Write the failing tests:** `at_request_row_written_committed_before_the_request_leaves`,
   `drop_unsent_refuses_a_committed_row` (stopped after the write ahead, whether or not the request had left),
@@ -1318,6 +1372,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   the gateway's status as a hint, never as an end.
 
 **Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt goes to another relayer, or waits for that bound when there is none. Test: one relayer holding such a job: the next attempt held until the bound; two relayers: sent to the second.
+
+**Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;

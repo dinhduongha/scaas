@@ -487,7 +487,7 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-0005 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-0126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount shown `unknown`, as every value of its line that depends on it, a step A's `w` on that line shown `unverified`, and beside it a public withdraw on that line shown with its record's amount, the spend trace showing all as recovered and checked; PQP-0117; review X-4, Codex T-5, U-12), and refuses a withdraw, a step B and a link (Q4); one spent received note through the scan and a replacement import on an incoming handle: receipt-only both ways, merged to one note, no nullifier and no traversal, the spend handle following it to its change as the control (PQP-0092; Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); PQP-0090's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-0126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount shown `unknown`, as every value of its line that depends on it, a step A's `w` on that line shown `unverified`, and beside it a public withdraw on that line shown with its record's amount, the spend trace showing all as recovered and checked; PQP-0117; review X-4, Codex T-5, U-12), and refuses a withdraw, a step B and a link (Q4); one spent received note through the scan and a replacement import on an incoming handle: receipt-only both ways, merged to one note, no nullifier and no traversal, the spend handle following it to its change as the control (PQP-0092; Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there (a shared or a full view handle: until a new export), the versions listed at import that `knownVersions` alone names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81, 297; the current rule is PQP-0126's); PQP-0090's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
 (PQP-0030, controller call 127): a note deposited for another owner under `LINEAGE`, its `C0` ragequit proved by the
 owner's `pqz_anon_ragequit_prove`, which refuses (`Argument`, no proof) a shown depositor or value other than the
 record's, and the token refusing the proof without the depositor's `poolAuth` (`AuthRejected()`) and accepting it with
@@ -687,6 +687,11 @@ them, by `clientkeys` under `pqz-pool/`; they do not wait for the verifier-servi
 (VS-0002, VS-0007) has its first implementation there, in `clientkeys` and `ua-rs`. VS-0080's file stays the
 verifier-service round's. (b) Every signer wrapper reads every row above, `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
 `ua-dart` included ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)'s Change of the same day).
+
+**Change (owner 2026-12-14).** For `ua-dart` alone, (b) and the sentence before this Change read with PQP-0115's
+Change of 2026-12-14 (no secret in Dart): `ua-dart` reads the typed rows through its own builders, digests and
+display check; for a derivation, a delivery or a signing row it answers "no entry point" and names `ua-dart-frb`'s
+reader, which reads that row through `ua-rs` (Codex re-read of 2026-12-14, A-5).
 
 **The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
 statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
@@ -1027,6 +1032,23 @@ the user's explicit choice after the display shows that the sender account is ti
 remains the default path (PQP-0093, the Zether design's ZAP-0059; replaces review Z-4's `AnonSelfRelayRefused`).
 Owner ruling (2026-12-02; owner: yes): the late dedication of a payment KEM version, in both designs, as ruling 17
 states it (PQP-0126, PQP-0114, PQP-0117; the Zether design's ZAP-0087, ZAP-0075, ZAP-0078).
+Owner ruling (2026-12-14; owner: yes): a per-version view handle issues a payment request only for a pool that one
+of its carried entries dedicates to its own version, and refuses any other (`KemVersionDedicated`); a per-version key
+of a shared version watches and issues none; no byte format changes. No funds are at risk (the spend key and the root
+view keys see every version): the effect is privacy and bookkeeping separation only. Rejected: a per-version export
+carrying every entry, which would give a third-party holder the private pool → version map (Codex re-read of
+2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117; both designs: the Zether design's
+ZAP-0087 with its Change of that day, ZAP-0075, ZAP-0077, ZAP-0078, a token in place of a pool).
+Owner ruling (2026-12-14; owner: yes): a shared or a full view handle fails closed at the handle. When it issues a
+payment request for a pool of chain X, the read of X's `paymentKemVersions` that the issuance already makes decides:
+a listed version its bytes do not know refuses the request (`KemDedicationsUnconfirmed`) for that chain's pools
+until a new export; for watching the version is shown as unconfirmed. This replaces, for issuing, "a listed version
+that no entry names is taken as shared" and R3-S-1's stated limit (calls 76 and 81). Cost: after a new version is
+published on a chain, shared and full keys stop issuing for that chain's pools until the user exports again. No funds
+are at risk: privacy and bookkeeping only. Rejected: watch-only shared and full keys (delegated issuing lost); a
+stated limit only. A per-version handle is unchanged. How the bytes know a version is controller call 297 (Codex fix
+re-read 3 of 2026-12-14, P-7; PQP-0126's second Change of that day, PQP-0116, PQP-0117; both designs: ZAP-0087's
+second Change of that day, ZAP-0077, ZAP-0078).
 
 Added by the O4 review's second-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/`; each a
 controller call the owner may override; each for both designs, the Zether side in its own files):
@@ -1068,8 +1090,7 @@ needed, remove a mechanism rather than grow it; each for both designs, the Zethe
 76. One confirm call per design, `pqz_anon_dedications_confirm` / `zether_anon_dedications_confirm` (the entries as
     named input, an empty list valid, shown and kept in the sealed store); a carried list is complete for the
     versions the registry lists at import, so such a version no entry names is shared and needs no confirmation; only
-    a version first seen by a later re-read waits for confirmation; a dedication made after an export reaches a
-    handle only by a new export (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-S-1).
+    a version first seen by a later re-read waits for confirmation; a dedication made after an export reaches a handle only by a new export (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-S-1). Amended by call 297 (a version is shared when `knownVersions` alone names it) and by PQP-0126's and ZAP-0087's definition of the confirm call (kept on the spend handle, nothing kept on a view handle).
 77. A late dedication of a token with a published request republishes the token's request under the dedicated
     version (one `setPaymentRequest`, a transaction the user confirms), and the display says that payers by UA pay
     under the earlier version until it lands (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-X-3).
@@ -1115,7 +1136,7 @@ Zether side in its own files):
     export, a version published and dedicated between export and import being taken as shared (the stated limit of
     R3-S-1, a new export), and the import's display shows every listed version with its status; any handle, the spend
     handle included, refuses a request under a version outside those its sealed store knows until it is confirmed
-    there (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R4-S-1).
+    there (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R4-S-1). Amended as call 76 is: by call 297 (no version is shared for being unnamed; a shared or a full view handle waits for a new export) and by the confirm call's definition in PQP-0126 and ZAP-0087 (it adds entries on the spend handle alone).
 82. The 1,024-entry cap is enforced by `ua-rs` at export and import (`Argument`, before any parse), the confirm call
     takes at most as many, both SDK view-key rows name it, and both `ua-rs` test lists carry 1,024 accepted and 1,025
     refused (PQP-0126, PQP-0115, PQP-0116; ZAP-0087, ZAP-0076, ZAP-0077; review R4-U-1).
@@ -1986,6 +2007,36 @@ next audit round). The owner closed the L0 review loop after this round:
      cost every reader a page at every incremental read, for good, since a credit never expires. An excluded pending
      deposit is shown up to a day late; ALL-12's vector follows (Codex L3L4 round 2, P-12; PQP-0092; owner: no;
      SPECIFIED).
+293. PQZ only: call 66 holds for both roots a proof names. The association path of a proof is built at the same
+     head as its note path (`CHAIN_DERIVED`: the pages and the completion log up to the head against the newest of
+     `poolAssocRoots()`; `NAMED_ASP`: the head's newest root whose verified list includes the label), since 30
+     inserts or posts inside the finality lag put the final block's association root outside the window. What is
+     read at the head serves the proof alone; a note's shown state stays the final block's (Codex re-read of 2026-12-14, B-3;
+     SDK PQP-0092; owner: no; SPECIFIED).
+294. PQZ only: the SDK's kept records that are no opening are sealed by `ua-rs` in a second form of the box (the
+     same key and outer form; a record type and a scope, one pool or the UA, in the associated data) and opened to
+     the SDK, which holds no sealing key; a kept entry stays opaque and the two forms never cross. SDK PQP-0117's
+     Change of 2026-12-09 already had `ua-rs` seal them; `ua-rs` PQP-0112 lacked the call (Codex re-read of 2026-12-14, A-4; owner: no,
+     the owner may override; SPECIFIED).
+295. PQZ only: a verifier signer is counted only when its `valid_max_secs` is at least the verdict margin plus
+     120 s (was plus 60 s), so that a multiple of 60 at or above head time + margin + 60 s exists at every head
+     time, and only when its `request_max_secs` is at least 120 s, by the same count for `expiresAt` (Codex re-read of
+     2026-12-14, B-6, C-5, and its fix re-read, P-3; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
+296. Zether only: call 294's twin. The Zether SDK's kept records that are no opening are sealed by `ua-rs` in a
+     second form of the box (label `"SCAAS-ZAP-RECORD-V1"`; a record type and a scope, one pool or the UA with an
+     all-zero chain word and token, in the associated data) and opened to the SDK; a kept entry stays opaque and
+     the two forms never cross (the same class as A-4 of the Codex re-read of 2026-12-14; Zether `ua-rs` ZAP-0074,
+     SDK ZAP-0078; owner: no, the owner may override; SPECIFIED).
+297. Both designs: the reading of the owner's ruling of 2026-12-14 (a shared or a full view handle fails closed on a
+     version its bytes do not know; the owner-ruling line before call 70). Dedication entries name dedicated versions only, so the ruling read
+     over the entries alone would refuse every wallet with a shared version. A shared or a full view-key export
+     carries, after `dedications`, `knownVersions`: a `u16be` count, at most 2,048, then each version the exporting
+     store knows as a `u64be`, strictly ascending; a list over the cap, out of order or with a duplicate is
+     `Argument` at export and at import; a per-version export carries none. A listed version is known when
+     `knownVersions` or a carried entry names it. The `check` domains become `"SCAAS-PQZ-POOL-VIEWKEY-V2"` and
+     `"SCAAS-ZAP-VIEWKEY-V2"`; nothing was built on `-V1`, so nothing migrates. Amends calls 76 and 81 (no listed
+     version is taken as shared for being unnamed) and call 75 (the wire form) (Codex fix re-read 3 of 2026-12-14,
+     P-7; PQP-0126, PQP-0116, PQP-0117; ZAP-0087, ZAP-0077, ZAP-0078; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2501,12 +2552,17 @@ Codex review unless marked) it came from.
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
   | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the slots it may create wherever it lands (the contract layer's §10, fresh slots), verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
-  | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
-  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
-  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, verification path and verifier shape; the opening-payout rows on step B |
-  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, the opening-payout rows on the hidden payout, depositor key class |
+  | `mtxPoolWithdraw` | flags `A`, `C`, `L`, `hashMatrix`, the delivery empty (a kept change) or populated (a `CREATOR` pass) |
+  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, `hashMatrix`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
+  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, `hashMatrix`, verification path and verifier shape; on step A the delivery empty or populated (a `CREATOR` pass); the opening-payout rows on step B |
+  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, `hashMatrix`, the opening-payout rows on the hidden payout, depositor key class |
   | `poolExclude` (direct, and by the router's `mtxPqzPoolExclude`), `mtxPoolPostAspRoot` | `poolAssocStep()`, signer key class |
   | the token's creation with the property; the family-2 payment KEM record | per set |
+
+  `hashMatrix` on every entry that carries a pool proof, and a pass's delivery on the public withdraw and step A
+  (Codex re-read of 2026-12-14, B-8): the contract layer's §10 gives other figures for each (step A `A1C1L1U0` at the floor: 13,505,432
+  kept and 13,624,216 passed under Cauchy, 14,334,872 under Poseidon2, and a populated delivery's state gas beside
+  them), so each has a row and a key of its own (PQP-0118).
 
   Until a row is measured the SDK quotes by its estimate rule (PQP-0118); a pin moves only with old → new figures in the
   commit.
