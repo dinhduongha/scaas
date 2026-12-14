@@ -130,6 +130,15 @@ CI_CHANGES = ".github/ci_changes.py"
 FFI_LIB = "pqz-core/ffi/src/lib.rs"
 FFI_TOML = "pqz-core/ffi/Cargo.toml"
 FFI_MULTI = "pqz-core/ffi/src/multi.rs"
+NETH = "pqz-core/nethermind/Nethermind.Pqz/"
+MULTI_CS = NETH + "FnDsaMultiPrecompile.cs"
+SCHED_CS = NETH + "PqzChainSpecEngineParameters.cs"
+PLUGIN_CS = NETH + "PqzPlugin.cs"
+
+
+def plugin_test(name):
+    """one test of the plugin's suite (run-tests.sh, the pinned SDK image; its filtered log under pqz-core/nethermind/runs/ is not committed)"""
+    return f"PQZ_TEST_FILTER=Name={name} scripts/capped pqz-core/nethermind/run-tests.sh"
 LOCK_CHECK = "scripts/aerie_lock_check.py"
 
 
@@ -600,6 +609,60 @@ TASKS = {
               "    Ok(*CACHE.get_or_init(|| w.unwrap_or(INVALID)))\n")],
             ffi_test("selftest_digest_once_per_process_and_the_n8_answer_after_it", "fndsa_multi_selftest"),
             "selftest_digest_once_per_process_and_the_n8_answer_after_it ... FAILED",
+        ),
+    ],
+    # Task 13 (CTR-PQZ-0052, 0053): the plugin precompile's price, misses, limit, strict keys and start-up compare
+    "t13": [
+        (
+            "the miss reaching the library",
+            [(MULTI_CS, "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n", "")],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+        (
+            "k computed from the proof instead of count",
+            [(MULTI_CS, "        return s.FnDsaMultiGas(K(count));\n",
+              "        return s.FnDsaMultiGas(K((int)Math.Clamp((input.Length - Prefix - 897L * count - FrameMin) / 40, 1, MaxCount)));\n")],
+            plugin_test("FnDsaMulti_gas_reads_op_count_and_length_only"),
+            "  Failed FnDsaMulti_gas_reads_op_count_and_length_only",
+        ),
+        (
+            "a missing row accepted",
+            [(SCHED_CS, '            if (FnDsaMulti.Count != n) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: '
+              'fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 9");\n', "")],
+            plugin_test("FnDsaMulti_schedule_parsed_strictly"),
+            "  Failed FnDsaMulti_schedule_parsed_strictly",
+        ),
+        (
+            "the start-up compare skipped",
+            [(PLUGIN_CS, "        string multiSt = FnDsaMultiPrecompile.CheckSelftest(multi ?? PqzNative.FnDsaMultiCall);\n",
+              "        string multiSt = FnDsaMultiPrecompile.SelftestDigest;\n")],
+            plugin_test("FnDsaMulti_startup_refuses_a_wrong_selftest_word"),
+            "  Failed FnDsaMulti_startup_refuses_a_wrong_selftest_word",
+        ),
+        (
+            "a bad key priced as a miss (the plugin reads each key's header)",
+            [(MULTI_CS, "        return s.FnDsaMultiGas(K(count));\n",
+              "        for (int i = 0; i < count; i++) if (input[Prefix + 897 * i] != 0x09) return null;\n"
+              "        return s.FnDsaMultiGas(K(count));\n")],
+            plugin_test("FnDsaMulti_vectors_and_negatives_through_plugin"),
+            "  Failed FnDsaMulti_vectors_and_negatives_through_plugin",
+        ),
+        (
+            "the upper length bound without the keys",
+            [(MULTI_CS, "    public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - (long)PerRecord * (MaxCount - count);\n",
+              "    public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - 40L * (MaxCount - count);\n")],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+        (
+            "the miss rule applied before the limit",
+            [(MULTI_CS, '        if (input.Length > PqzNative.FnDsaMultiMaxInput) return Result<byte[]>.Fail("FNDSA_MULTI: input over FNDSA_MULTI_MAX_INPUT");\n'
+              "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n",
+              "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n"
+              '        if (input.Length > PqzNative.FnDsaMultiMaxInput) return Result<byte[]>.Fail("FNDSA_MULTI: input over FNDSA_MULTI_MAX_INPUT");\n')],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
         ),
     ],
 }
