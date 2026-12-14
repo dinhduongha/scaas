@@ -1397,6 +1397,11 @@ new proof (a root gone), or the next relayer (both roots held). Tests: `dead_rep
 `dead_reprove_past_the_bound_expires`; `dead_reprove_with_the_note_spent_proves_nothing`. Mutant:
 `reprove-only-after-queued-stale`, killed by the first.
 
+**Added (spec fix of 2026-12-14, controller calls 302, 303).** The announce's `fee_min` is read by entry (`fee`,
+`feeHidden`, `feeA`, `feeB`, `feeL`; PQP-0128); test: `fee_minimum_selected_by_entry`; mutant:
+`fee-min-fee-for-every-entry`. The standalone registry writes go through `POST /v1/ua/write` (NODE-GW-0010); test:
+`standalone_registry_write_through_the_gateway` (no route and no payer: `SubmitPathNone`, zero sends).
+
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;
   `first_relayer_refuses_second_build_bound_to_the_second_both_live`; `relayer_bound_bytes_never_sent_to_another_gateway`;

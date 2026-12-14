@@ -2063,6 +2063,18 @@ next audit round). The owner closed the L0 review loop after this round:
      names every matching attempt and says that state does not tell which relayer was paid; where logs are served
      the event decides, and no event read is required (the same read, B-24; ZAP-0077; owner: no, the owner may
      override; SPECIFIED).
+302. Both designs: a gateway's announce names one fee minimum per priced pool entry. The Zether object's `fee_min`
+     gains `withdraw_hidden` beside `withdraw` and `deposit_hidden`; the PQZ object's gains `feeHidden`
+     (`mtxPoolWithdrawHidden`) and `feeA` (`mtxPoolWithdrawStepA`) beside `fee`, `feeB`, `feeL`: entries that
+     resolve through their own `functions` entries could not share one announced minimum. The SDK picks the
+     minimum by entry before the confirmation and the proof (the same read, B-21; the node specs' ZAP-0089 and
+     PQP-0128, NODE-JOB-0030; ZAP-0077, PQP-0117; owner: no, the owner may override; SPECIFIED).
+303. Both designs: one gateway route takes a registered UA's standalone registry writes,
+     `POST /v1/ua/write {chain, entry, args}`, for the seven writes of NODE-GW-0003 that are no registration; the
+     node builds the calldata from named fields, the registry checks the signature, the allow-list equals the
+     registry's both ways. Rejected: widening `/v1/ua/register` (its checks are a registration's); no route (a
+     wallet without a native payer could not publish a payment KEM version or request) (the same read, B-22;
+     NODE-GW-0010; ZAP-0077, PQP-0116; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
