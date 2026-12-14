@@ -160,6 +160,8 @@ pub use policy::{
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_deposit_hidden_row;
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::vectors_ragequit_row;
 #[cfg(feature = "zether")]
 pub use pool::{
     cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
@@ -173,6 +175,8 @@ pub use pool::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
     CustodyVerdict,
 };
+#[cfg(feature = "zether")]
+pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::{
     vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,

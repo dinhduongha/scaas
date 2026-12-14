@@ -151,7 +151,7 @@ pub struct Withdrawal {
 }
 
 /// `index + 2^32·poolId` as a word (`poolId` has 222 bits, ZAP-0006).
-fn position(pool_id: &Word, index: u32) -> Result<Word> {
+pub(super) fn position(pool_id: &Word, index: u32) -> Result<Word> {
     if pool_id[..4] != [0; 4] {
         return Err(Error::Argument);
     }
@@ -161,10 +161,32 @@ fn position(pool_id: &Word, index: u32) -> Result<Word> {
     Ok(w)
 }
 
+/// The leaf at `index` of the `poolLeaves` pages read from the tree state `from`, and its path; `Argument` when the pages
+/// do not hold it.
+pub(super) fn page_leaf(
+    from: &TreeState,
+    pages: &[&[u8]],
+    index: u32,
+) -> Result<([Word; 32], Word)> {
+    let run = note_tree(from, pages, Some(&PathFollow::new(index)))?;
+    let path = run.path().ok_or(Error::Argument)?;
+    let at = u64::from(index)
+        .checked_sub(from.next)
+        .and_then(|i| usize::try_from(i).ok())
+        .ok_or(Error::Argument)?;
+    let words: Vec<&[u8; 32]> = pages.iter().flat_map(|p| p.as_chunks::<32>().0).collect();
+    Ok((path, **words.get(at).ok_or(Error::Argument)?))
+}
+
 impl ZetherPoolSpend {
     /// The note at `index`, its owner and diversifier, rebuilt against the pages' `leaf`; `Argument` when it is not that
     /// leaf, for an entry of another position, an outgoing entry or a head of unknown value.
-    fn opening(&self, o: &NoteOpening<'_>, index: u32, leaf: &Word) -> Result<(Note, Word, Word)> {
+    pub(super) fn opening(
+        &self,
+        o: &NoteOpening<'_>,
+        index: u32,
+        leaf: &Word,
+    ) -> Result<(Note, Word, Word)> {
         let (note, owner, version) = match *o {
             NoteOpening::Deposit {
                 v,
@@ -266,18 +288,7 @@ impl ZetherPoolSpend {
             }
             self.paid_by(req)?;
         }
-        let run = note_tree(args.from, args.pages, Some(&PathFollow::new(args.index)))?;
-        let path = run.path().ok_or(Error::Argument)?;
-        let at = u64::from(args.index)
-            .checked_sub(args.from.next)
-            .and_then(|i| usize::try_from(i).ok())
-            .ok_or(Error::Argument)?;
-        let words: Vec<&[u8; 32]> = args
-            .pages
-            .iter()
-            .flat_map(|p| p.as_chunks::<32>().0)
-            .collect();
-        let leaf = **words.get(at).ok_or(Error::Argument)?;
+        let (path, leaf) = page_leaf(args.from, args.pages, args.index)?;
         let (note, a, d) = self.opening(&args.opening, args.index, &leaf)?;
         if note.passed && (!args.creator || args.payee.is_some()) {
             return Err(Error::Argument);

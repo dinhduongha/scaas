@@ -1,0 +1,606 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether pool L3 Task 18: the ragequit and the cooperative exit's owner proof (ZAP-0022, ZAP-0074's ragequit row,
+//! ZAP-0075's ragequit row and cooperative paragraph; plan review U-6, U-9). Under `vectors`: each row of
+//! `ragequit-entries.json` (6) and `exclude-ragequit-entries.json` (1) reproduced byte for byte from its fixture through
+//! the facade's one statement and proving path, the counts asserted; a native id's ragequit of its own public deposit
+//! proved, signed under the registry domain and accepted, the same signature under another registry's domain not, a
+//! registry domain of another chain word refused (nothing signed); the owner proof of the cooperative exit refused for
+//! a shown depositor and for a shown value other than the record's, made for the equal terms, and signed by the
+//! depositor, never by the owner; a `CREATOR` ragequit proof from an opening an incoming key recovered computed by the
+//! pool crate's prover (the authorization is the contract's, ZAP-0028's G6); a change note's ragequit from the live
+//! note's index. The generic route's negative for `ZetherPoolRagequit` is `zether_pool_routes`'s (Task 16). UNAUDITED.
+
+use scaas_ua::facade::zether_pool::keys::PoolKeys;
+use scaas_ua::facade::zether_pool::ragequit::pool_verify_ragequit;
+use scaas_ua::facade::zether_pool::tree::TreeState;
+use scaas_ua::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
+use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
+use scaas_ua::wallet::{
+    sign_ragequit, vectors_ragequit_row, zether_pool_view_import, DepositShown, DepositSignature,
+    DepositSigner, Error, KemRecordPair, KeyRef, LabelRecord, NativeKey, Network, NoteOpening,
+    PublicDepositArgs, Ragequit, RagequitArgs, RagequitShown, SignRequest, Signer, ViewKeyNamed,
+    Wallet, WithdrawArgs, WithdrawPayout, ZetherPoolSpend, ZetherPoolViewHandle, POOL_MARK_HEAD,
+};
+use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::OnceLock;
+use zether_pool::poseidon::tag;
+use zether_pool::tree::words::hash2_word;
+
+type Word = [u8; 32];
+
+const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+const CHAIN_UID: Word = [0x22; 32];
+const TOKEN: [u8; 20] = [0x33; 20];
+const V: u64 = 1_000;
+
+fn read(name: &str) -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/zether-pool/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{p}"))).unwrap()
+}
+fn hw(b: &[u8]) -> String {
+    format!("0x{}", hex::encode(b))
+}
+fn bytes(v: &Value) -> Vec<u8> {
+    hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
+}
+fn keys() -> &'static PoolKeys {
+    static K: OnceLock<PoolKeys> = OnceLock::new();
+    K.get_or_init(PoolKeys::vectors_test_string)
+}
+fn wallet() -> Wallet {
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    Wallet::from_mnemonic(WORDS, "").unwrap()
+}
+fn domain() -> PoolDomain {
+    PoolDomain {
+        contract: TOKEN,
+        chain_id: 22779,
+        chain_uid: CHAIN_UID,
+    }
+}
+fn registry(chain_uid: Word, registry: [u8; 20]) -> Domain {
+    Domain {
+        generation: 1,
+        chain_id: 22779,
+        registry,
+        chain_uid,
+    }
+}
+fn ua(w: &Wallet, account: u32) -> Word {
+    let k = w.ua_key(0x0108, account, 0).unwrap();
+    derive_ua(k.kind(), &k.key_data(), false).unwrap()
+}
+fn native_id(n: &NativeKey) -> Word {
+    let a = hex::decode(n.address().unwrap().trim_start_matches("0x")).unwrap();
+    let mut id = [0u8; 32];
+    id[12..].copy_from_slice(&a);
+    id
+}
+fn spend(w: &Wallet, ua: Word) -> ZetherPoolSpend {
+    w.zether_pool_spend(ua, CHAIN_UID, TOKEN).unwrap()
+}
+fn h2(t: u64, x: &Word, y: &Word) -> Word {
+    hash2_word(t, x, y).unwrap()
+}
+fn small(x: u64) -> Word {
+    let mut w = [0u8; 32];
+    w[24..].copy_from_slice(&x.to_be_bytes());
+    w
+}
+fn proof(r: &Ragequit) -> Vec<u8> {
+    bytes(&r.fields["proof"])
+}
+fn accepted(r: &Ragequit) {
+    assert_eq!(
+        pool_verify_ragequit(keys(), r.circuit_id, &r.public, &proof(r)),
+        Ok(())
+    );
+}
+
+/// A key whose signatures are counted: "nothing signed" is a count of zero.
+struct Counted<'a> {
+    key: &'a dyn Signer,
+    n: AtomicU32,
+}
+impl<'a> Counted<'a> {
+    fn new(key: &'a dyn Signer) -> Self {
+        Counted {
+            key,
+            n: AtomicU32::new(0),
+        }
+    }
+    fn count(&self) -> u32 {
+        self.n.load(Ordering::SeqCst)
+    }
+}
+impl Signer for Counted<'_> {
+    fn key_ref(&self) -> KeyRef {
+        self.key.key_ref()
+    }
+    fn sign_request(&self, req: &SignRequest) -> scaas_ua::wallet::Result<Vec<u8>> {
+        self.n.fetch_add(1, Ordering::SeqCst);
+        self.key.sign_request(req)
+    }
+}
+
+/// The payee (account 1)'s checked request of version 1 at `k = 1`.
+fn request(w: &Wallet) -> PaymentRequest {
+    let registered = w.payment_kem_key(ua(w, 1), 1, 1).unwrap().kem_pk_hash();
+    let f = spend(w, ua(w, 1)).issue_request(1, 1, &registered).unwrap();
+    request_check(&f, &CHAIN_UID, &TOKEN).unwrap()
+}
+fn terms(r: &PaymentRequest) -> PayeeTerms {
+    PayeeTerms {
+        recipient: r.recipient(),
+        kem_version: r.kem_version(),
+        kem_pk_hash: r.kem_pk_hash(),
+        k: r.k(),
+        a_k: r.a_k(),
+    }
+}
+
+/// A public deposit of `V` by `h` (unsigned: the ragequit needs only what lands), to `payee` or "self".
+struct Landed {
+    leaf: Word,
+    label: Word,
+    salt: [u8; 16],
+    nonce: u64,
+    fields: Value,
+}
+fn deposit(
+    h: &ZetherPoolSpend,
+    payee: Option<&PaymentRequest>,
+    nonce: u64,
+    creator: bool,
+) -> Landed {
+    let d = domain();
+    let shown = DepositShown {
+        amount: V,
+        fee: 0,
+        auditor: false,
+        payee: payee.map(terms),
+        group_terms: false,
+        attesting: None,
+    };
+    let args = PublicDepositArgs {
+        domain: &d,
+        denomination: V,
+        payee,
+        nonce,
+        valid_until_block: 1,
+        creator,
+        dummy: false,
+    };
+    let p = h.deposit_public(&args, &shown, None).unwrap();
+    Landed {
+        leaf: p.leaf,
+        label: p.label,
+        salt: bytes(&p.fields["salt"]).try_into().unwrap(),
+        nonce,
+        fields: p.fields,
+    }
+}
+fn own(l: &Landed) -> NoteOpening<'static> {
+    NoteOpening::Deposit {
+        v: V,
+        label: l.label,
+        source: 2,
+        nonce: l.nonce,
+        salt: l.salt,
+    }
+}
+fn record(depositor: Word, l: &Landed) -> LabelRecord {
+    LabelRecord {
+        depositor,
+        source: 2,
+        nonce: l.nonce,
+    }
+}
+fn args<'a>(
+    d: &'a PoolDomain,
+    from: &'a TreeState,
+    pages: &'a [&'a [u8]],
+    index: u32,
+    opening: NoteOpening<'a>,
+    record: LabelRecord,
+    creator: bool,
+) -> RagequitArgs<'a> {
+    RagequitArgs {
+        domain: d,
+        creator,
+        index,
+        from,
+        pages,
+        opening,
+        record,
+        valid_until_block: 1_000_000,
+    }
+}
+
+/// Each row of the two ragequit files reproduced byte for byte (its statement digest, `ctx`, leaf, nullifier and
+/// proof) through the facade's one path at the generator's seed, and accepted by `poolVerifyRagequit`; each file's count
+/// the one on `dev` (a loop over an empty list is a failure).
+#[test]
+fn rows_reproduced() {
+    for (fixture, out, n) in [
+        ("ragequit-fixture.json", "ragequit-entries.json", 6),
+        (
+            "exclude-ragequit-fixture.json",
+            "exclude-ragequit-entries.json",
+            1,
+        ),
+    ] {
+        let (f, e) = (read(fixture), read(out));
+        let (fr, er) = (f["rows"].as_array().unwrap(), e["rows"].as_array().unwrap());
+        assert_eq!((fr.len(), er.len()), (n, n), "{out}: the count on dev");
+        for (r, want) in fr.iter().zip(er) {
+            let name = r["name"].as_str().unwrap();
+            assert_eq!(want["name"], r["name"]);
+            let x = vectors_ragequit_row(keys(), r).unwrap();
+            let d = PoolDomain {
+                contract: bytes(&r["token"]).try_into().unwrap(),
+                chain_id: r["chainId"].as_u64().unwrap(),
+                chain_uid: bytes(&r["chainUid"]).try_into().unwrap(),
+            };
+            let word = |i: usize| hw(&x.public[i * 32..(i + 1) * 32]);
+            assert_eq!(u64::from(x.circuit_id), want["circuitId"].as_u64().unwrap());
+            assert_eq!(word(0), want["leaf"].as_str().unwrap(), "{name}: leaf");
+            assert_eq!(word(4), want["nullifier"].as_str().unwrap(), "{name}: nf");
+            assert_eq!(x.fields["nullifier"], want["nullifier"], "{name}");
+            assert_eq!(word(6), want["ctx"].as_str().unwrap(), "{name}: ctx");
+            let st = typed::ragequit(&d, &x.fields).unwrap().statement.unwrap();
+            assert_eq!(
+                hw(&st.digest().unwrap()),
+                want["digest"].as_str().unwrap(),
+                "{name}: digest"
+            );
+            assert_eq!(x.fields["proof"], want["proof"], "{name}: proof");
+            accepted(&x);
+        }
+    }
+}
+
+/// U-9 (Codex L3L4 A-1): a native id's ragequit of its own public deposit, proved on its handle and signed by `UAAuth`
+/// under the registry domain, accepted by that domain's check and by `poolVerifyRagequit`; the same signature under
+/// another registry's domain does not verify; a registry domain of another chain word is refused, nothing signed.
+#[test]
+fn native_id_ragequit_under_the_registry_domain() {
+    let w = wallet();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let id = native_id(&nat);
+    let h = spend(&w, id);
+    let (d, from) = (domain(), TreeState::empty());
+    let l = deposit(&h, None, 3, false);
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let shown = RagequitShown {
+        depositor: id,
+        value: V,
+    };
+    let rec = record(id, &l);
+    let rq = h
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, own(&l), rec, false),
+            &shown,
+        )
+        .unwrap();
+    assert_eq!(rq.circuit_id, 16);
+    accepted(&rq);
+    let reg = registry(CHAIN_UID, [0x11; 20]);
+    let c = Counted::new(&nat);
+    let by = DepositSigner::Native {
+        key: &c,
+        registry: &reg,
+    };
+    let Ok(DepositSignature::Ua(s)) = sign_ragequit(&d, &rq.fields, &rec, &shown, &by) else {
+        panic!("not signed");
+    };
+    let digest = typed::ragequit(&d, &rq.fields)
+        .unwrap()
+        .signed
+        .unwrap()
+        .digest()
+        .unwrap();
+    let pool = purpose_tag("zether-pool").unwrap();
+    let addr: [u8; 20] = id[12..].try_into().unwrap();
+    let under = |r: &Domain| scaas_ua::ua_auth_digest(r, &id, &pool, &digest);
+    assert!(scaas_ua::verify::native_ecdsa(
+        &addr,
+        &under(&reg),
+        &s.signature
+    ));
+    let elsewhere = registry(CHAIN_UID, [0x12; 20]);
+    assert!(!scaas_ua::verify::native_ecdsa(
+        &addr,
+        &under(&elsewhere),
+        &s.signature
+    ));
+    assert_eq!(c.count(), 1);
+    let foreign = registry([0x23; 32], [0x11; 20]);
+    let by = DepositSigner::Native {
+        key: &c,
+        registry: &foreign,
+    };
+    let r = sign_ragequit(&d, &rq.fields, &rec, &shown, &by);
+    assert_eq!((r.err(), c.count()), (Some(Error::Argument), 1));
+}
+
+/// ZAP-0022, ZAP-0075's cooperative paragraph (U-6): under `LINEAGE` a deposit for another owner; the owner's proof takes
+/// the two shown terms and is refused (`Argument`, no proof) for another depositor shown and for another value shown, and
+/// for a label's record that does not rebuild the note's label; made for the equal terms. The struct is then signed by
+/// the label's depositor (its signature verifies), the owner's own key refused (nothing signed), and refused for a
+/// shown value other than the struct's amount, a shown depositor other than the record's, a record of another label.
+#[test]
+fn cooperative_owner_proof_takes_the_shown_terms() {
+    let w = wallet();
+    let (dep, own_ua) = (ua(&w, 0), ua(&w, 1));
+    let (payer, payee) = (spend(&w, dep), spend(&w, own_ua));
+    let req = request(&w);
+    let l = deposit(&payer, Some(&req), 8, false);
+    let dl = &l.fields["delivery"];
+    let (kem_ct, sealed) = (bytes(&dl["kemCt"]), bytes(&dl["sealedNote"]));
+    let opening = NoteOpening::Delivery {
+        version: 1,
+        kem_ct: &kem_ct,
+        sealed_note: &sealed,
+    };
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let rec = record(dep, &l);
+    let prove = |rec: LabelRecord, depositor: Word, value: u64| {
+        payee.ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, opening, rec, false),
+            &RagequitShown { depositor, value },
+        )
+    };
+    assert_eq!(
+        prove(rec, own_ua, V).err(),
+        Some(Error::Argument),
+        "depositor"
+    );
+    assert_eq!(prove(rec, dep, V - 1).err(), Some(Error::Argument), "value");
+    let other = LabelRecord { nonce: 9, ..rec };
+    assert_eq!(prove(other, dep, V).err(), Some(Error::Argument), "label");
+    let rq = prove(rec, dep, V).unwrap();
+    accepted(&rq);
+    let shown = RagequitShown {
+        depositor: dep,
+        value: V,
+    };
+    let owner_key = w.ua_key(0x0108, 1, 0).unwrap();
+    let c = Counted::new(&owner_key);
+    let r = sign_ragequit(&d, &rq.fields, &rec, &shown, &DepositSigner::Ua(&c));
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "the owner"
+    );
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let c = Counted::new(&key);
+    let low = RagequitShown {
+        value: V - 1,
+        ..shown
+    };
+    let r = sign_ragequit(&d, &rq.fields, &rec, &low, &DepositSigner::Ua(&c));
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "sign: value"
+    );
+    let them = RagequitShown {
+        depositor: own_ua,
+        ..shown
+    };
+    let r = sign_ragequit(&d, &rq.fields, &rec, &them, &DepositSigner::Ua(&c));
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "sign: depositor"
+    );
+    let r = sign_ragequit(&d, &rq.fields, &other, &shown, &DepositSigner::Ua(&c));
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "sign: label"
+    );
+    let Ok(DepositSignature::Ua(s)) =
+        sign_ragequit(&d, &rq.fields, &rec, &shown, &DepositSigner::Ua(&c))
+    else {
+        panic!("not signed");
+    };
+    let digest = typed::ragequit(&d, &rq.fields)
+        .unwrap()
+        .signed
+        .unwrap()
+        .digest()
+        .unwrap();
+    let msg = ua_message(0x0108, &purpose_tag("zether-pool").unwrap(), &digest).unwrap();
+    assert!(scaas_ua::verify::verify(
+        0x0108,
+        &key.key_data(),
+        &msg,
+        &s.signature,
+        false,
+        true
+    ));
+}
+
+/// ZAP-0028's G6: under `CREATOR` the ragequit's witness holds no key (`a`, `ρ`, `passed`), so the holder of an incoming
+/// key who recovered the opening computes the proof with the pool crate's prover, and `poolVerifyRagequit` accepts it;
+/// the authorization is the contract's (the depositor's signature); the spend handle's own `CREATOR` ragequit proves
+/// over the same public words. The view handle itself has no ragequit call (its compile_fail doc tests).
+#[test]
+fn creator_proof_from_an_incoming_key_opening() {
+    use zether_pool::sigma::{prove_ragequit_bytes, RagequitWitBytes};
+    let w = wallet();
+    let (dep, own_ua) = (ua(&w, 0), ua(&w, 1));
+    let (payer, payee) = (spend(&w, dep), spend(&w, own_ua));
+    let req = request(&w);
+    let l = deposit(&payer, Some(&req), 11, true);
+    let dl = &l.fields["delivery"];
+    let (kem_ct, sealed) = (bytes(&dl["kemCt"]), bytes(&dl["sealedNote"]));
+    // the incoming key of version 1, exported and imported
+    let shown = payee.view_key_export(1, Some(1), &[], None, None).unwrap();
+    let b = payee
+        .view_key_export(1, Some(1), &[], None, Some(&shown.terms.check))
+        .unwrap()
+        .bytes
+        .unwrap();
+    let named = ViewKeyNamed {
+        ua: own_ua,
+        chain_uid: CHAIN_UID,
+        token: TOKEN,
+        tier: 1,
+        scope: 1,
+        version: Some(1),
+    };
+    let rec = KemRecordPair {
+        version: 1,
+        kem_pk_hash: w.payment_kem_key(own_ua, 1, 1).unwrap().kem_pk_hash(),
+    };
+    let ZetherPoolViewHandle::Incoming(view) =
+        zether_pool_view_import(&b, &named, &[rec]).unwrap().handle
+    else {
+        panic!("not an incoming handle");
+    };
+    let opened = view.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed).unwrap();
+    assert_eq!((opened.v, opened.label, opened.passed), (V, l.label, false));
+    // the opening's `ρ` as the key's holder recovers it (the payer's draw: the same value the delivery carries)
+    let a = req.a_k();
+    let rho = payer.vectors_rho(2, l.nonce, &l.salt, &a).unwrap();
+    let pool_id = zether_prover::pool::pool_id(&CHAIN_UID, &TOKEN);
+    let mut pos = [0u8; 32];
+    pos[..28].copy_from_slice(&pool_id[4..]);
+    let nf = h2(tag::NF, &rho, &pos);
+    let d = domain();
+    let fields = json!({"label": hw(&l.label), "leafIndex": 0, "amount": V, "nullifier": hw(&nf),
+        "validUntilBlock": 1_000_000, "proof": "0x"});
+    let ctx = typed::ragequit(&d, &fields).unwrap().ctx.unwrap();
+    let public = [l.leaf, small(0), l.label, small(V), nf, pool_id, ctx].concat();
+    let srs = zether_pool::setup::Powers::test_insecure(16_384 + 3, 2, zether_pool::kat::SRS_SEED)
+        .srs()
+        .unwrap();
+    let (pk, _, _) = zether_pool::keys::preprocess_id(&srs, 17).unwrap();
+    let wit = RagequitWitBytes {
+        a,
+        rho,
+        passed: false,
+        ..Default::default()
+    };
+    let p = prove_ragequit_bytes(&pk, 17, &public, &wit).unwrap();
+    assert_eq!(pool_verify_ragequit(keys(), 17, &public, &p), Ok(()));
+    // the spend handle's own CREATOR ragequit of the same note: the same public words
+    let (from, page) = (TreeState::empty(), l.leaf.to_vec());
+    let pages = [&page[..]];
+    let opening = NoteOpening::Delivery {
+        version: 1,
+        kem_ct: &kem_ct,
+        sealed_note: &sealed,
+    };
+    let rq = payee
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, opening, record(dep, &l), true),
+            &RagequitShown {
+                depositor: dep,
+                value: V,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        (rq.circuit_id, &rq.public),
+        (17, &public),
+        "the spend handle's CREATOR ragequit"
+    );
+    accepted(&rq);
+}
+
+/// A change note's ragequit from the live note's index: an own deposit withdrawn (its change at index 1, `ρ′` the
+/// handle's change row), the change's head entry kept; the ragequit at index 1 proves the change's value with the
+/// nullifier of index 1 (not the spent note's); the same entry named at index 0 refused.
+#[test]
+fn change_note_ragequit_from_the_live_index() {
+    let w = wallet();
+    let u = ua(&w, 0);
+    let h = spend(&w, u);
+    let l = deposit(&h, None, 12, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let (amount, fee) = (600, 5);
+    let x = h
+        .withdraw(
+            keys(),
+            &WithdrawArgs {
+                domain: &d,
+                creator: false,
+                auditor_link: false,
+                auditor: None,
+                index: 0,
+                from: &from,
+                pages: &pages,
+                opening: own(&l),
+                association: None,
+                payout: WithdrawPayout::Public { leg: 0 },
+                recipient: small(0x4e1b),
+                amount,
+                relayer: small(0x4e1a),
+                fee,
+                valid_until_block: 1_000_000,
+                payee: None,
+            },
+            None,
+        )
+        .unwrap();
+    let change = V - amount - fee;
+    let rho2 = h.vectors_rho_change(&x.out.nf, None).unwrap();
+    let a0 = h.address(0, 0).unwrap();
+    let (entry, leaf) = h
+        .vectors_keep(POOL_MARK_HEAD, 1, change, &l.label, &rho2, false, 0, &a0)
+        .unwrap();
+    assert_eq!(leaf, x.out.change_leaf);
+    let page2 = [l.leaf, leaf].concat();
+    let pages2 = [&page2[..]];
+    let kept = NoteOpening::Kept {
+        version: 0,
+        entry: &entry,
+    };
+    let shown = RagequitShown {
+        depositor: u,
+        value: change,
+    };
+    let rec = record(u, &l);
+    let rq = h
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages2, 1, kept, rec, false),
+            &shown,
+        )
+        .unwrap();
+    accepted(&rq);
+    assert_eq!(&rq.public[..32], &leaf[..]);
+    assert_eq!(rq.fields["leafIndex"], 1);
+    assert_eq!(rq.fields["amount"], change);
+    assert_ne!(
+        &rq.public[4 * 32..5 * 32],
+        &x.out.nf[..],
+        "the live note's nullifier"
+    );
+    assert_eq!(
+        h.ragequit(
+            keys(),
+            &args(&d, &from, &pages2, 0, kept, rec, false),
+            &shown
+        )
+        .err(),
+        Some(Error::Argument)
+    );
+}

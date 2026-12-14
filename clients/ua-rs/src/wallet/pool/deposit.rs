@@ -36,7 +36,7 @@ use zeroize::Zeroizing;
 use zether_prover::pool::{label, DepositSource};
 
 const MSIG: u16 = 0x0120;
-const BLS_MULTI: u16 = 0x0121;
+pub(super) const BLS_MULTI: u16 = 0x0121;
 
 /// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +55,7 @@ pub struct DepositShown {
     pub attesting: Option<Word>,
 }
 
-/// Who signs a public deposit (ZAP-0074's row).
+/// Who signs a public deposit or a ragequit (ZAP-0074's rows).
 pub enum DepositSigner<'a> {
     /// A UA key of the depositor itself.
     Ua(&'a dyn Signer),
@@ -209,7 +209,7 @@ fn group_shown(shown: &DepositShown, key_data: &[u8], depositor: &Word) -> Resul
 }
 
 /// A registry domain under which a native id signs: the pool's chain word (controller call 16g).
-fn registry_of(registry: &Domain, chain_uid: &Word) -> Result<()> {
+pub(super) fn registry_of(registry: &Domain, chain_uid: &Word) -> Result<()> {
     if registry.chain_uid != *chain_uid {
         return Err(Error::Argument);
     }
@@ -217,7 +217,7 @@ fn registry_of(registry: &Domain, chain_uid: &Word) -> Result<()> {
 }
 
 /// The signature of `digest` by `by`, its terms checked before.
-fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSignature> {
+pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSignature> {
     Ok(match by {
         DepositSigner::Ua(key) => DepositSignature::Ua(ua_sig_pool(*key, None, digest)?),
         DepositSigner::Native { key, registry } => {

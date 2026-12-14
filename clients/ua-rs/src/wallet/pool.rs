@@ -43,6 +43,7 @@ mod deposit;
 mod hidden;
 mod issue;
 mod kept;
+mod ragequit;
 mod view;
 mod withdraw;
 pub use custody::{
@@ -69,6 +70,9 @@ pub use kept::{
     POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
     POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
+#[cfg(feature = "vectors")]
+pub use ragequit::vectors_ragequit_row;
+pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{
