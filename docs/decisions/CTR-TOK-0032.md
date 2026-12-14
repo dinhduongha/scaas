@@ -68,6 +68,10 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool. Nor
   on a PQZ wrap nobody can key: a public PQZ creation whose env registry has no home for the PQZ key kind `0x0142`,
   or whose `0x0142` verifier is not of the release's set, reverts `PublicWrapNeedsKeyKind` (spec review 2026-12-04).
+  Nor on a Zether wrap nobody can shield into: a public Zether creation whose env registry has no home for the Zether
+  account kind `0x0141` reverts `PublicWrapNeedsKeyKind(0x0141)` (Codex spec review 2026-12-07, a controller ruling;
+  owner: no). The approval of a kind 5 pool release whose env names a `PqzKeyVerifier` is created only after one PQZ
+  key has been registered and proven on the env's registry line (the same review; PWR-0016).
 - **Size.** The entry does not fit `OpenFactory`'s size line (measured: 36,799 B against 35,286 B). The lever is two
   moves of factory code into its linked library `OpenFactoryLib`, both taken: (a) the creation engine (`_instance`,
   `_index`, the rest of `_create`), working on the factory's index through a struct storage pointer, never a
@@ -86,7 +90,10 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
 [the public-wraps spec](../superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-0001 … PWR-0019).
-**Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02). The spec review of 2026-12-04 (four Fable
+**Status.** Factory half SPECIFIED, built on branch `public-wraps-build`, not merged (public wraps plan Task A3, commit 899cef518: `createPublicWraps`,
+`publicWraps`, the public notice; UNAUDITED): until the pool release of kinds 3 and 5 carries the hook every call reverts
+`PublicWrapUnsupported`. Token half (the hook, the public default config, PWR-0008 … PWR-0012) SPECIFIED: it waits for
+the pool releases (owner 2026-12-02). The spec review of 2026-12-04 (four Fable
 agents) is applied; UNAUDITED.
 **Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
 users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The

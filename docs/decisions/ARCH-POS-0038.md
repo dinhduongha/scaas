@@ -60,3 +60,13 @@ auditor stays as specified, the pool on and the auditor link off; the blind spot
 by a wallet that creates such a token. 2026-12-04, on the probe-floor row of the third spec review: the chain's
 precompiles are assumed to answer correctly, a faulty precompile is outside the threat model, and no per-call floor
 is added to the Zether probe.
+
+Change (controller, 2026-12-07, the Codex review of the public-wraps spec, rows K-4 = X-21 = A-3, verified wording;
+the owner may override; owner: no; status: SPECIFIED in
+[PWR-0016](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0016)): **the scope of "The silent case"**. Its publish
+order (approved and published only after the pool schedule is active at the head block) binds a pool release of
+kinds 4 / 5 whose env names a `PqzKeyVerifier`. A release with an env that names no `PqzKeyVerifier`
+(`deps[ENV_PQZ_VERIFIER]` zero; a chain without the precompile) has no silent case: a `PRECOMPILE` creation reverts
+there and an `OFFCHAIN` token is never `DEFAULT`-eligible, so it is approved on the sink pointer check alone. Old:
+the sentence named every pool release, which would forbid the release on a chain without the precompile. The
+rule's reason is unchanged.
