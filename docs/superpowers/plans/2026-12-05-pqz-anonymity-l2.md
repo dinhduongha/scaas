@@ -1414,17 +1414,34 @@ core" of the [layer table](../specs/README.md#the-layer-table)) and PQP-0126's s
 UNAUDITED. Moved here from the [L3 plan](2026-12-09-pqz-anonymity-l3.md)'s Task 1 that day: this plan already edits
 the core (Task 4's generator outputs, controller call 22) and owns the pqz gate after Task 9. The
 required properties, tests, mutant and commit are the ones that plan stated (owner 2026-12-13, Q1; PQP-0126 "Every
-build computes all six").
+build computes all six"), with the two facts below and their properties, tests and mutants added (the PQZ L3 plan's
+review, P-16).
 
-**Files:** Modify `pqzh-ligero`'s pool hash (L0's module, under `pqz-core/pqzh/ligero/src`), with its tests.
+**Files:** Modify `pqzh-ligero`'s pool hash (L0's module, under `pqz-core/pqzh/ligero/src`), with its tests; the
+crate that holds the pool hash and its constants for a build without Ligero (the builder's choice among the crates
+every `pqz-ffi` build compiles; fact 1 below); `pqz-core/ffi/src/pool.rs` (the export; fact 2 below), with its tests.
+
+**Two facts of the tree this task starts from** (the PQZ L3 plan's review, P-16, verified at `dev`):
+1. **The `n2816-kmax65536` build has no Ligero.** That build of `pqz-ffi` compiles no `pqzh-ligero`: its feature line
+   in `pqz-core/ffi/Cargo.toml` names `pqz-stmt` and `pqzl` only, and the feature `pqzh` (`dep:pqzh-ligero`) is off.
+   So "every build" below needs the constants and the hash on a path outside the `pqzh` feature; code that stays
+   inside `pqzh-ligero` alone does not reach that build.
+2. **No general pool hash is exported.** `pqz-ffi`'s pool module re-exports only the relations' witness type (`Wit`),
+   and that under `pqzh`. Nothing a caller above `pqz-ffi` can reach computes the pool hash of a named set; the L3
+   plan's Task 1 calls such an export, and this task adds it.
 
 **Interfaces:**
 - Consumes: the generated pool hash constants per set and matrix (L0 / L1 Tasks 1, 2; `pool_hash_{mds,p2}.rs`).
 - Produces: in every `pqz` build of `ua-rs`, the pool hash constants (modulus and generated constants, both
-  matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only. Consumed by the L3
-  plan's Task 1; no task of this plan consumes it.
+  matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only; and from `pqz-ffi`,
+  in every build, an export of the pool hash that takes the set as an input. Consumed by the L3 plan's Task 1; no
+  task of this plan consumes it.
 
-**Required properties:** every `pqz` build of `ua-rs` carries those constants; the prover and verifier of a build stay
+**Required properties:** every `pqz` build of `ua-rs` carries those constants; **the `n2816-kmax65536` build
+included**, so the constants and the hash compile with the `pqzh` feature off, and no build gains `pqzh-ligero` or
+a prover to get them (fact 1); **`pqz-ffi` exports the pool hash of each of the three pool sets in every build**,
+the set named by the caller, both matrices, public inputs and constants only, and through that export each set's
+hash is the hash its generated constants define (fact 2); the prover and verifier of a build stay
 the one set it links; the verify path of the Nethermind plugin is not touched (no file it compiles changes
 behaviour; its own tests and the plugin's KATs unchanged).
 
@@ -1434,12 +1451,23 @@ behaviour; its own tests and the plugin's KATs unchanged).
   byte-identical to the other builds', read in the library; that build's pool commands answer `PqzSetMismatch` as
   the L3 plan's Task 22 pins, and its open point 2 asks whether call 8 exempts derivation and the view-key export
   there); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
-  before the change, the positive control that nothing of the linked set moved).
-- [ ] **Steps 2–4:** red (a build carries its own set's constants only); implement; the affected steps of the pqz
-  gate for `pqzh/ligero/src` at the four sets (AGENTS.md "Cryptography"), `pqz-pool-vectors --check` and
+  before the change, the positive control that nothing of the linked set moved);
+  `no_ligero_build_carries_pool_hash` (fact 1: the `n2816-kmax65536` build, built with the `pqzh` feature off and
+  no `pqzh-ligero` in its dependency tree, the test asserting both, carries the constants of the three pool sets
+  and computes their hash; the control: the same assertions at a pool-set build);
+  `export_hash_equals_set_constants` (fact 2: through `pqz-ffi`'s export, for each of the three sets and both
+  matrices, the hash of the fixed inputs equals that set's known answer, the word the set's own one-set build
+  gave for the same inputs before the change; a set's inputs hashed under another set's name give another word, so a row cannot pass by
+  one set answering for all; run at every build, the `n2816-kmax65536` build too).
+- [ ] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
+  export exists); implement; the affected steps of the pqz
+  gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography"), `pqz-pool-vectors --check` and
   `pqz_kat.py --check` with every row byte-identical. No full gate here: it runs once, after Task 9 (Execution
   notes).
-- [ ] **Step 5: Mutant:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`.
+- [ ] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
+  `hash-behind-pqzh` (the constants or the hash compiled only under the `pqzh` feature) killed by
+  `no_ligero_build_carries_pool_hash`; `export-ignores-set` (the export answers with the build's own set whatever
+  set is named) killed by `export_hash_equals_set_constants`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
 
 Closes: PQP-0126's "Every build computes all six", the core side.
