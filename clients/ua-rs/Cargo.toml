@@ -101,6 +101,11 @@ pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"], op
 # ua-rs-sign T14: feature `zether` (spec §10.1): the Zether prover (BLS12-381 only; its legacy `bn254` feature stays off). Every
 # proof, transcript and encryption stays there; ua-rs adds key custody (the conf key `x` in the wallet's arena) and the ABI.
 zether-prover = { path = "../zether-prover", default-features = false, optional = true }
+# zether-pool L3 Task 1 (ZAP-0074 "Arkworks majors"): the Zether pool prover (clients/zether-prover/pool/, Jellyfish PLONK on
+# arkworks 0.5) beside zether-prover (arkworks 0.6); the two exchange bytes only, no arkworks type of either reaches the pool
+# facade's surface (src/facade/zether_pool/). Default features off; its `test-hooks` (the seeded SRS, the fixed seeds, the
+# forged fixtures) never in a product build (scripts/check_test_features.py). Its git sources are its deny.toml's.
+zether-pool = { path = "../zether-prover/pool", default-features = false, optional = true }
 
 # ua-rs-sign T15: feature `pqz` (spec §10.2): the PQZ prover side of pqz-core (`pqz-ffi` feature `prove`, the Rust PQZL backend
 # `pqzl-rust`, no C core; PQZH (Ligero) at every set that has it). Every proof, statement, transcript and encryption stays there;
@@ -177,7 +182,7 @@ wallet = [
   "ml-dsa/zeroize",
   "slh-dsa/zeroize",
 ]
-zether = ["wallet", "dep:zether-prover"]
+zether = ["wallet", "dep:zether-prover", "dep:zether-pool"]
 pqz = ["wallet", "dep:pqz-ffi", "dep:subtle"]
 pqz-set-n2048-kmax1024 = ["pqz-ffi?/set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["pqz-ffi?/set-n2304-kmax4096"]
@@ -408,6 +413,11 @@ required-features = ["zether"]
 name = "facade_zether_state"
 required-features = ["zether"]
 
+# zether-pool L3 (plan 2026-12-09-zether-anonymity-l3): the pool facade (src/facade/zether_pool/)
+[[test]]
+name = "zether_pool_link"
+required-features = ["zether"]
+
 # ua-rs-sign T12 follow-ups (owner 2026-11-06): the link seal of the existing device, the members JSON cap
 [[test]]
 name = "wallet_link"
@@ -472,6 +482,11 @@ required-features = ["vectors", "pqz", "zether"]
 [[example]]
 name = "fam_size"
 required-features = ["wallet"]
+
+# zether-pool L3 Task 1: the pool's size probe (runs/2026-12-09-zether-pool-l3-baseline.txt), release build, no test feature
+[[example]]
+name = "zether_pool_size"
+required-features = ["zether"]
 
 [[example]]
 name = "ua_bench"

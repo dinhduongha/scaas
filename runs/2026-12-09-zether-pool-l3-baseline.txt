@@ -1,0 +1,54 @@
+# Zether pool L3 (plan docs/superpowers/plans/2026-12-09-zether-anonymity-l3.md), Task 1: the pool crate under feature
+# `zether`, baseline. Branch zether-pool-l3-build from dev 2691f7eed. UNAUDITED.
+
+## Entry (Task 1 Step 1; ruling 1)
+L2 merged into dev: PR #91, merge commit cff94f389 (an ancestor of the branch base). Its review clean: the review round of
+2026-12-13 (Codex areas A-F), fix round 1 (S-1, S-4, S-6, S-7, S-8, E-2) and the Codex re-read rows R1-1 .. R1-5 closed,
+before the merge.
+PQZ L2 Task 25d merged into dev: PR #100, merge commit 6612652bf (an ancestor of the branch base): Tasks 7, 11b, 12, 13, 19
+record it in their first step.
+
+## Arkworks majors (`cargo tree --locked -e normal`)
+cell (exact features)                                    | before        | after
+zether-only (--no-default-features --features wallet,zether,mlock) | ark-* 0.6 only | ark-* 0.5 (zether-pool's: jf-plonk 0.8.0) and 0.6; no third
+default (the release cell)                               | ark-* 0.6 only | ark-* 0.5 and 0.6; no third
+wallet,mlock (no `zether`)                               | -             | neither zether-pool nor zether-prover in the graph
+
+## Sizes (feature set named per figure)
+figure                                                                                  | before     | after
+release probe `examples/zether_pool_size.rs`, --no-default-features --features wallet,zether,mlock, bytes | 2,173,168 | 2,262,360
+wasm32-unknown-unknown `cargo build --lib` (dev profile), same features: libscaas_ua.rlib bytes | 78,145,224 | 78,163,218
+the same build's rlib closure (cargo --message-format=json, compiler artifacts): rlibs, bytes | 136, 277,840,192 | 184, 385,261,456
+The "after" probe calls the pool crate's version only (a compile-time constant: it keeps little of the crate linked), so
+its figure is a lower bound. Task 2 builds the probes again with a tree call in them; that figure is ZAP-0077's stated
+cost (fix round 2, R2-10).
+
+## Locks moved (minimal: no existing package's version changed; every added package at zether-pool's own lock version)
+clients/ua-rs, ua-rs/fuzz, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, scaas-sdk, scaas-sdk/ffi, scaas-sdk/bindings/js,
+scaas-cli, smartcontracts/evm/script/pqz/wallet. Unmoved (their graphs do not enable `zether`): pqchat-core (and ffi),
+pqvault-core, scaas-rpc, scaas-profile, scaas-node, scaas-ct, zether-prover, pqz-core/ffi (and wasm), scaas-matrix,
+pqchat-transport, ua-rs/tests/fndsa/wasm. Not resolvable offline before this change either, untouched: the T0 spike
+(clients/ua-rs/runs/2026-11-05-ua-rs-sign-t0/spike), pqz-core/pqzh/stark-backup/runs/wr-probe and two pqz-core research
+crates.
+
+## deny (cargo-deny, --locked --all-features)
+ua-rs/deny.toml and scaas-sdk/deny.toml: `allow-git` gains exactly zether-pool/deny.toml's three git sources; the
+advisories ignore its rows (RUSTSEC-2024-0436 paste, RUSTSEC-2024-0388 derivative, RUSTSEC-2025-0055 tracing-subscriber;
+scaas-sdk held paste already), same reasons; scaas-sdk/.cargo/audit.toml the two it lacked.
+step | rc | counts
+cargo deny ua-rs | 0 | advisories ok, bans ok, licenses ok, sources ok
+cargo deny scaas-sdk | 0 | advisories ok, bans ok, licenses ok, sources ok
+cargo deny --config ua-rs/deny.toml in ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, zether-prover | 0 | each: all four ok
+cargo audit --no-fetch scaas-sdk | 0 | 0 vulnerabilities, 3 allowed warnings
+
+## Gates (Task 1 Steps 3-4)
+step | rc | counts
+red: cargo test --test zether_pool_link (zether-only) | 101 | error[E0432]: unresolved import `scaas_ua::facade::zether_pool`
+red: check_test_features.py | 1 | the package 'scaas-ua' does not contain this feature: zether-pool/test-hooks
+G-ua zether-only: clippy --lib -D warnings; test --lib --test zether_pool_link | 0 | 19 + 1 passed
+G-ua default: clippy --lib -D warnings; test --lib --test zether_pool_link | 0 | 30 + 1 passed
+G-ua --features vectors: clippy --lib -D warnings; test --lib --test zether_pool_link | 0 | 30 + 1 passed
+G-wasm: cargo build --lib --target wasm32-unknown-unknown, zether-only and default; ua-c's | 0 | built
+check_test_features.py | 0 | ok; positive control (zether-pool): test-hooks in [dependencies] found, forced in ua-rs found
+deps_current.py | 1 | 8 FAIL, none of this change (falcon-rs vendor pin, soroban research count crate, ua-py pycryptodome, Node 26.14 in three workflows); no `ark-*` row under clients/ua-rs/ (no direct dependency), so no exceptions row
+Not run here: the ua-rs-targets cells aarch64-linux-android and aarch64-apple-ios (no NDK target / macOS on this machine; CI, Task 28).
