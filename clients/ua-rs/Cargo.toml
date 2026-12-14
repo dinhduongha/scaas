@@ -452,6 +452,10 @@ required-features = ["zether"]
 name = "zether_pool_wire"
 required-features = ["zether"]
 
+[[test]]
+name = "zether_pool_delivery"
+required-features = ["zether"]
+
 # ua-rs-sign T12 follow-ups (owner 2026-11-06): the link seal of the existing device, the members JSON cap
 [[test]]
 name = "wallet_link"

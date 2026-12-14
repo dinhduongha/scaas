@@ -3,7 +3,8 @@
 // (zether-pool L3 Task 5; anonymity ua-rs spec ZAP-0053, ZAP-0087, ZAP-0074's box; contract spec ZAP-0054's seed path
 // and delivery KDF; ZAP-0079): Poseidon `hash2` (ZAP-0027, the constants regenerated from the Grain LFSR and held to
 // poseidon.json's digest), `F_s`, the seed branches, the key chain, `ρ`, `ρ′`, the creator memo key, the payment KEM
-// root and per-version seed, `deliveryKey`, the view-key wire form (export and import) and the pool box's key and AAD.
+// root and per-version seed, `deliveryKey`, the view-key wire form (export and import), the pool box's key and AAD and
+// the SDK records' key and AAD (Task 10).
 // Not a wallet: no handle, no store.
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
@@ -351,6 +352,37 @@ export const boxKey = (branchSeed, { tier, scope, chainUid, token, version }) =>
 /** The pool box's AAD. */
 export const boxAad = ({ ua, chainUid, token, tier, scope, version }) =>
   concatBytes(u("SCAAS-ZAP-BOX-V1"), ua, chainUid, token, u8(tier), u8(scope), u64be(version));
+
+// ------------------------------------------------------------------ ZAP-0074's SDK records
+
+/** The SDK's record types (zether-pool L3 Task 10's encoding, one byte in the record's AAD). */
+export const RECORD_TYPE = Object.freeze({
+  deposit: 1,
+  paidRequest: 2,
+  issuedRequest: 3,
+  dedications: 4,
+  pendingSetPaymentRequest: 5,
+  role2Attestation: 6,
+  checkConfirmation: 7,
+});
+/** A record's scope byte: 0 one pool, 1 the UA as a whole (`chainUid` and `token` all zero in the key and the AAD). */
+export const RECORD_SCOPE = Object.freeze({ pool: 0, ua: 1 });
+/** The record form's key: the box's with the label `"SCAAS-ZAP-RECORD-V1"`. */
+export const recordKey = (branchSeed, { tier, scope, chainUid, token, version }) =>
+  H(branchSeed, EMPTY, concatBytes(u("SCAAS-ZAP-RECORD-V1"), u8(tier), u8(scope), chainUid, token, u64be(version)), 32);
+/** The record form's AAD: the box's with the label `"SCAAS-ZAP-RECORD-V1"`, then `u8(type) ‖ u8(recordScope)`. */
+export const recordAad = ({ ua, chainUid, token, tier, scope, version, type, recordScope }) =>
+  concatBytes(
+    u("SCAAS-ZAP-RECORD-V1"),
+    ua,
+    chainUid,
+    token,
+    u8(tier),
+    u8(scope),
+    u64be(version),
+    u8(type),
+    u8(recordScope),
+  );
 
 // ------------------------------------------------------------------ ZAP-0087's wire form
 

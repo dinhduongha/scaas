@@ -936,3 +936,76 @@ fn three_key_handle_refuses_the_crafted_query() {
         assert_eq!(h.secret_loads(), 1);
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// zether-pool L3 Task 10 (ZAP-0074; RFP-0009): the pool handle's decrypting calls. A KEM decapsulation is outside
+// ARCH-POS-0013 (its Change of 2026-11-13), and what it opens is never returned beyond the public outputs; still, every
+// input the caller shapes is refused with one code (`Argument`) before the handle's secret is used, and a sealed entry is
+// opened only under the handle's own key.
+
+fn pool_key_uses() -> usize {
+    #[cfg(feature = "vectors")]
+    return scaas_ua::wallet::vectors_pool_key_uses();
+    #[cfg(not(feature = "vectors"))]
+    0
+}
+
+#[test]
+fn zether_pool_refuses_shaped_inputs_before_the_key() {
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w
+        .zether_pool_spend([0xA1; 32], [0x24; 32], [0x5f; 20])
+        .unwrap();
+    let leaf = [0x22; 32];
+    let (mut ct, sn) = (vec![0u8; 1600], vec![0u8; 93]);
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let before = pool_key_uses();
+    for (name, ct, sn, leaf) in [
+        ("kemCt short", &ct[..1599], &sn[..], leaf),
+        (
+            "kemCt long",
+            &[ct.clone(), vec![0]].concat()[..],
+            &sn[..],
+            leaf,
+        ),
+        ("sealedNote short", &ct[..], &sn[..92], leaf),
+        (
+            "sealedNote long",
+            &ct[..],
+            &[sn.clone(), vec![0]].concat()[..],
+            leaf,
+        ),
+        ("leaf >= r", &ct[..], &sn[..], [0xff; 32]),
+    ] {
+        assert_eq!(
+            h.open_delivery(1, 0, &leaf, ct, sn).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
+    }
+    let entry = "x".repeat(scaas_ua::wallet::POOL_ENTRY_LEN);
+    for (name, entries, next) in [
+        ("entry long", vec![format!("{entry} ")], Some(1)),
+        ("entries without a leaf count", vec![entry.clone()], None),
+        (
+            "one entry more",
+            vec![entry; scaas_ua::wallet::POOL_KEPT_MAX + 1],
+            Some(1),
+        ),
+    ] {
+        assert_eq!(
+            h.kept_read(&[0], &entries, 0, &[], next).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
+    }
+    assert_eq!(pool_key_uses(), before, "the key unused");
+    // control: a well-shaped delivery that does not open uses the key once and is one refusal
+    assert_eq!(
+        h.open_delivery(1, 0, &leaf, &ct, &sn).unwrap_err(),
+        Error::Aead
+    );
+    #[cfg(feature = "vectors")]
+    assert_eq!(pool_key_uses(), before + 1, "the control used the key");
+}

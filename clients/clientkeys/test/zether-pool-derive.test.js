@@ -216,6 +216,51 @@ test("the box's key and AAD per handle and per field (ZAP-0074, R3-5)", () => {
   }
 });
 
+test("the SDK records' key and AAD per scope and per field (ZAP-0074 \"The SDK's own records\", Task 10)", () => {
+  const rows = [...file.record.handles, ...file.record.changed.rows];
+  assert.deepEqual(
+    file.record.handles.map((h) => [h.name, h.type, h.recordScope]),
+    [
+      ["spend/pool", 2, 0],
+      ["spend/ua", 4, 1],
+    ],
+  );
+  const ua = file.record.handles[1];
+  assert.equal(ua.chainUid, `0x${"00".repeat(32)}`, "the UA's scope: chainUid zero");
+  assert.equal(ua.token, `0x${"00".repeat(20)}`, "the UA's scope: token zero");
+  for (const r of rows) {
+    assert.equal(r.branchSeed, file.seeds[0].poolSeed, "the spend handle's poolSeed");
+    const tail = [be(r.tier, 1), be(r.scope, 1)];
+    const key = hk(
+      B(r.branchSeed),
+      E,
+      Buffer.concat([s(r.label), ...tail, B(r.chainUid), B(r.token), be(r.version, 8)]),
+      32,
+    );
+    assert.equal(`0x${key.toString("hex")}`, r.key);
+    const aad = Buffer.concat([
+      s(r.label),
+      B(r.ua),
+      B(r.chainUid),
+      B(r.token),
+      ...tail,
+      be(r.version, 8),
+      be(r.type, 1),
+      be(r.recordScope, 1),
+    ]);
+    assert.equal(`0x${aad.toString("hex")}`, r.aad);
+  }
+  const base = file.record.handles[0];
+  assert.equal(base.label, "SCAAS-ZAP-RECORD-V1");
+  const box = file.box.handles[0];
+  assert.notEqual(base.key, box.key, "the record key is not the box key");
+  for (const r of file.record.changed.rows) {
+    assert.notEqual(r.aad, base.aad, r.field);
+    if (r.field === "label") assert.equal(r.key, box.key, "the label row's key is the box key");
+    else assert.equal(r.key, base.key, `${r.field} is in the AAD only`);
+  }
+});
+
 test("the view-key wire form: fields, check, big-endian integers (ZAP-0087)", () => {
   for (const r of file.viewKeys) {
     const b = B(r.bytes);

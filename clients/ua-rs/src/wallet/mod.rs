@@ -156,10 +156,18 @@ pub use policy::{
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
     Invalidate, SubjectKey,
 };
-#[cfg(feature = "zether")]
-pub use pool::ZetherPoolSpend;
 #[cfg(all(feature = "zether", feature = "vectors"))]
-pub use pool::{vectors_pool_fs, PoolChain};
+pub use pool::{
+    vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,
+    vectors_delivery_aad, vectors_delivery_key, vectors_open_with, vectors_pool_entry_parses,
+    vectors_pool_fs, vectors_pool_key_uses, vectors_record_key_aad, vectors_seal_to, PoolChain,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
+    Delivery, KeptNote, KeptRead, Opened, SealedDelivery, ZetherPoolSpend, POOL_DUMMY_DRAWS,
+    POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+    POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE, POOL_RECORD_TYPES,
+};
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
 #[cfg(feature = "pqz")]
@@ -340,6 +348,9 @@ pub enum Error {
     KemHashMismatch,
     /// A payment request of another chain word or token than the pool paid (ZAP-0055's payer refusal): nothing built.
     AnonRequestForeign,
+    /// A delivery whose opened note does not rebuild the leaf given (ZAP-0055, ZAP-0074): the note dropped, nothing
+    /// returned.
+    LeafMismatch,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -395,6 +406,7 @@ impl Error {
             Error::PoolProof => "PoolProof",
             Error::KemHashMismatch => "KemHashMismatch",
             Error::AnonRequestForeign => "AnonRequestForeign",
+            Error::LeafMismatch => "LeafMismatch",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),

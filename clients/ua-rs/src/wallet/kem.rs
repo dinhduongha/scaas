@@ -69,7 +69,7 @@ fn sk_x(s: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
 }
 
 /// `kemPk = 0x01 ‖ ek ‖ pk_X` of a 96-byte KEM seed.
-fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
+pub(super) fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
     if s.len() != SEED {
         return Err(Error::Argument);
     }
@@ -325,6 +325,14 @@ impl PaymentKemKey {
         crate::keccak256(&self.kem.kem_pk)
     }
     /// The `UAPaymentKemRecord` digest under the portable domain (`ua_portable::payment_kem_record_digest`).
+    /// `ss` of a delivery's `kemCt` halves: the wallet's own code only (the pool's open, which never returns it).
+    pub(super) fn decaps(
+        &self,
+        mlkem_ct: &[u8],
+        x25519_eph: &[u8; 32],
+    ) -> Result<Zeroizing<[u8; 32]>> {
+        self.kem.decaps(mlkem_ct, x25519_eph)
+    }
     pub fn record_digest(&self) -> Result<[u8; 32]> {
         crate::ua_portable::payment_kem_record_digest(
             &self.ua,
@@ -345,24 +353,57 @@ impl super::Wallet {
     pub fn payment_kem_key(&self, ua: [u8; 32], family: u8, version: u64) -> Result<PaymentKemKey> {
         family_ok(family)?;
         let id = KeyId::PaymentKem(ua, family, version);
-        let (secret, kem_pk) = self.store.key(id, |seed| {
-            let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
-            let kem_pk = kem_pk_of(&s)?;
-            Ok((s, kem_pk))
-        })?;
-        secret.self_test(id, self_test)?;
-        let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
-        Ok(PaymentKemKey {
-            ua,
-            family,
-            version,
-            kem: KemKeyPair {
-                kem_pk,
-                recipient,
-                secret,
-            },
-        })
+        let (secret, kem_pk) = self
+            .store
+            .key(id, payment_kem_derive(ua, family, version))?;
+        payment_kem_built(ua, family, version, secret, kem_pk)
     }
+}
+
+/// A derivation's secret and public key data.
+type Derived = Result<(Zeroizing<Vec<u8>>, Vec<u8>)>;
+
+fn payment_kem_derive(ua: [u8; 32], family: u8, version: u64) -> impl FnOnce(&[u8; 64]) -> Derived {
+    move |seed| {
+        let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
+        let kem_pk = kem_pk_of(&s)?;
+        Ok((s, kem_pk))
+    }
+}
+
+fn payment_kem_built(
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+    secret: Handle,
+    kem_pk: Vec<u8>,
+) -> Result<PaymentKemKey> {
+    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;
+    let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
+    Ok(PaymentKemKey {
+        ua,
+        family,
+        version,
+        kem: KemKeyPair {
+            kem_pk,
+            recipient,
+            secret,
+        },
+    })
+}
+
+/// [`super::Wallet::payment_kem_key`] from the store of `h`, a pool handle's own (no other wallet can be named):
+/// `KeyRevoked` once that store's generation moved.
+pub(super) fn payment_kem_key_of(
+    h: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+) -> Result<PaymentKemKey> {
+    family_ok(family)?;
+    let id = KeyId::PaymentKem(ua, family, version);
+    let (secret, kem_pk) = h.derive(id, payment_kem_derive(ua, family, version))?;
+    payment_kem_built(ua, family, version, secret, kem_pk)
 }
 
 impl UaKey {

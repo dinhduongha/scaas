@@ -15,6 +15,9 @@
 //! creator memo key = HKDF(fvkSeed, ∅, "SCAAS-ZAP-CREATOR-MEMO-V1" ‖ chainUid ‖ token ‖ Fr32be(leaf), 32)
 //! ```
 //!
+//! The delivery's seal and open, the creator memo and the dummy are [`delivery`]'s (Task 10); the kept entries and the
+//! SDK's records, each sealed on its own under a key of the handle, [`kept`]'s.
+//!
 //! The spend handle ([`ZetherPoolSpend`], [`super::Wallet::zether_pool_spend`]) is keyed by `(ua, chainUid, token)`: its slot
 //! in this wallet's arena holds `poolSeed`, every other value is derived from it per call under the store's guard, and no
 //! call takes another wallet's seed. `poolSeed`'s branch has its own salt: never derived from or into a signing, Zether,
@@ -32,6 +35,38 @@ use zeroize::Zeroizing;
 
 /// A 32-byte big-endian field word.
 pub type Word = [u8; 32];
+
+mod delivery;
+mod kept;
+#[cfg(feature = "vectors")]
+pub use delivery::{
+    vectors_creator_memo_open, vectors_creator_memo_seal, vectors_delivery_aad,
+    vectors_delivery_key, vectors_open_with, vectors_seal_to,
+};
+pub use delivery::{Delivery, Opened, SealedDelivery, POOL_DUMMY_DRAWS};
+#[cfg(feature = "vectors")]
+pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
+pub use kept::{
+    KeptNote, KeptRead, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD,
+    POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
+    POOL_RECORD_TYPES,
+};
+
+thread_local! {
+    static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// One use of a pool handle's secret by a call that decrypts or unseals (a refusal of its inputs comes before any).
+fn key_used() {
+    KEY_USES.with(|n| n.set(n.get() + 1));
+}
+
+/// Test-only (feature `vectors`): how many times a pool handle on this thread used its secret to open a delivery or an
+/// entry (spec no-decryption-oracle §5: "key unused" on a refusal of the inputs).
+#[cfg(feature = "vectors")]
+pub fn vectors_pool_key_uses() -> usize {
+    KEY_USES.with(|n| n.get())
+}
 
 const POOL_SALT: &[u8] = b"scaas.zether-pool.v1";
 const POOL_INFO: &[u8] = b"scaas.zether-pool.1";
@@ -236,7 +271,6 @@ impl ZetherPoolSpend {
     }
 
     /// A build's `ρ` and its salt: 16 fresh bytes of the OS generator, never reused by a rebuild (ZAP-0053).
-    #[cfg_attr(not(feature = "vectors"), allow(dead_code))] // Task 16's deposit builders
     pub(crate) fn fresh_rho(
         &self,
         source: u8,
@@ -262,20 +296,24 @@ impl ZetherPoolSpend {
     }
 
     /// The creator memo key of `leaf` (ZAP-0055).
-    #[cfg_attr(not(feature = "vectors"), allow(dead_code))] // Task 10
     fn creator_memo_key(&self, ps: &[u8], leaf: &Word) -> Result<Zeroizing<Vec<u8>>> {
-        canonical(leaf)?;
-        hkdf32(
-            &self.fvk(ps)?,
-            &[],
-            &[
-                b"SCAAS-ZAP-CREATOR-MEMO-V1",
-                &self.chain_uid,
-                &self.token,
-                leaf,
-            ],
-        )
+        memo_key(&self.fvk(ps)?, &self.chain_uid, &self.token, leaf)
     }
+}
+
+/// `HKDF(fvkSeed, ∅, "SCAAS-ZAP-CREATOR-MEMO-V1" ‖ chainUid ‖ token ‖ Fr32be(leaf), 32)`.
+fn memo_key(
+    fvk: &[u8],
+    chain_uid: &Word,
+    token: &[u8; 20],
+    leaf: &Word,
+) -> Result<Zeroizing<Vec<u8>>> {
+    canonical(leaf)?;
+    hkdf32(
+        fvk,
+        &[],
+        &[b"SCAAS-ZAP-CREATOR-MEMO-V1", chain_uid, token, leaf],
+    )
 }
 
 /// Test-only entry points (feature `vectors`, never in a release build): they hand out secrets.

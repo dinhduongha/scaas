@@ -77,7 +77,14 @@ fn arr<const N: usize>(b: &[u8]) -> [u8; N] {
     b.try_into().expect("its fixed length")
 }
 
-/// A payment request that passed the payer's checks for the pool it pays (only [`request_check`] makes one).
+/// A payment request that passed the payer's checks for the pool it pays (only [`request_check`] makes one: a seal
+/// takes no request built otherwise, Task 10):
+/// ```compile_fail,E0451
+/// let _ = scaas_ua::facade::zether_pool::wire::PaymentRequest {
+///     chain_uid: [0; 32], token: [0; 20], recipient: [0; 32], kem_version: 1, kem_pk_hash: [0; 32],
+///     kem_pk: vec![], k: 1, a_k: [0; 32],
+/// };
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaymentRequest {
     pub(crate) chain_uid: Word,
