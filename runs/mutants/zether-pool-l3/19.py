@@ -115,7 +115,7 @@ TASKS["19"] += [
     ),
     (
         "disp-kemgroup-terms-unrequired",
-        [(_S, *_off("!shown.custody_terms"))],
+        [(_S, "    if !shown.custody_terms || group_of(by) != Some(record.ua) {", "    if group_of(by) != Some(record.ua) {")],
         _GK,
         "group kem: custody terms, native true",
     ),
@@ -127,13 +127,15 @@ TASKS["19"] += [
     ),
     (
         "kemgroup-ua-unbound",
-        [(_S, "|| group_of(by) != Some(record.ua)", "")],
+        [(_S, " || group_of(by) != Some(record.ua)", "")],
         _GK,
         "group kem: another UA's record, native true",
     ),
+    # the record's kemPkHash bound to its key by the typed record's digest (the registry's form, rebuilt from the key);
+    # an explicit hash check beside it was equivalent (survived at 6095293ca) and is gone
     (
         "kemgroup-hash-unbound",
-        [(_S, "crate::keccak256(&record.kem_pk) != record.kem_pk_hash ||", "false ||")],
+        [(_S, *_off("td.digest()? != *digest"))],
         _GK,
         "group kem: a kemPkHash not its key's, native true",
     ),

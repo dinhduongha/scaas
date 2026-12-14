@@ -188,16 +188,14 @@ fn portable(
 
 /// A group UA's payment KEM `record` signed by `by` (its `msig` slot, or its `bls12381-multi` participant), once `shown`
 /// carries ZAP-0053's custody terms and equals the record's family, version and `kemPkHash`, the record's `kemPkHash`
-/// is its key's and its UA the signer's group. `Argument`, nothing signed, otherwise.
+/// is its key's (the typed record's digest is the registry's, rebuilt from the key) and its UA the signer's group.
+/// `Argument`, nothing signed, otherwise.
 pub fn sign_group_kem_record(
     record: &PaymentKemRecord,
     shown: &KemVersionShown,
     by: &RecordSigner<'_>,
 ) -> Result<DepositSignature> {
-    if !shown.custody_terms {
-        return Err(Error::Argument);
-    }
-    if crate::keccak256(&record.kem_pk) != record.kem_pk_hash || group_of(by) != Some(record.ua) {
+    if !shown.custody_terms || group_of(by) != Some(record.ua) {
         return Err(Error::Argument);
     }
     kem_shown(shown, record.family, record.version, &record.kem_pk_hash)?;
