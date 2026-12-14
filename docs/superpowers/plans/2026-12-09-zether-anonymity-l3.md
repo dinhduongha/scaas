@@ -975,6 +975,21 @@ comparison and replaces none of the five. A view handle has, by type, no proving
 scan returns no nullifier. `ua-rs` carries the dedication entries byte for byte and decides only their count (1,024)
 and the list's form; every dedication refusal is the SDK's.
 
+**Restated from the spec (owner 2026-12-14; controller call 297; the PQZ fix re-read 3's P-7):** ZAP-0087's second
+Change of 2026-12-14. Required properties: a scope-0 export (shared and full) carries `knownVersions` after
+`dedications`, the versions the caller hands it, and a scope-1 export carries none; the list holds at most 2,048
+versions, strictly ascending, and one over the cap, out of order or with a duplicate is `Argument` at export and at
+import, before anything else is read from it, nothing kept; the length check counts both lists; the import returns
+the list beside the entries, byte for byte; `check` is taken under `"SCAAS-ZAP-VIEWKEY-V2"` over every byte before
+it, the list included. This layer decides the count and the form only: the refusal (`KemDedicationsUnconfirmed`) is
+the SDK's (L4 Tasks 13, 16). Vector rows, with this task's wire rows: the shared and the full form each with
+`knownVersions` = {1} and no entry (the default wallet), and with more than 255 versions, one above 2^32, beside
+entries; the malformed rows (out of order, a duplicate, 2,049 versions, a scope-1 form with the field, a `check`
+taken under `-V1`), each refused `Argument` beside its accept twin (2,048 ascending among them). Tests:
+`known_versions_rows`, `known_versions_refusals`, `import_returns_the_known_versions`,
+`scope_1_export_carries_no_known_versions`; mutants `known-versions-order-unchecked`, `known-versions-outside-check`
+(the list left out of `check`'s input), each killed by its row.
+
 **Restated from the spec (round 2):** ZAP-0087 (verdict Z-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; ZAP-0075's row); a handle's own export does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (ZAP-0077; L4 Task 16), not this layer's. Tests: an export with `seed` and `key` replaced, and one made from the same UA's shared key for another token with this token named, each with a genuine KEM branch and `check` recomputed over the changed bytes, import, and the returned `check` differs from the genuine export's, the genuine bytes returning the shown value as control. ZAP-0074 (round-2 review Z-14): a box of a shared incoming handle refused by a per-version incoming handle of the same UA and token, and the reverse.
 
 **Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** ZAP-0087's Change of 2026-12-14: a per-version view handle issues only when a carried entry dedicates its token to

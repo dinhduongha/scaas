@@ -806,7 +806,9 @@ those for versions not yet confirmed, the listed versions no entry names being s
 ZAP-0077's (an unlisted version; on a per-version handle another version; a contradiction with a held entry; two
 versions for one `(chainUid, token)`; one version for two tokens of one chain; 1,025 entries);
 `KemDedicationsUnconfirmed` holds for a wallet restored from the seed before the confirmation and for any handle
-under a version first seen outside the versions its store knows; `KemVersionDedicated` holds in both directions.
+under a version first seen outside the versions its store knows (on a shared or a full view handle the refusal
+covers every request and stands until a new export, the confirm call not lifting it: Task 16's restatement of
+ZAP-0087's second Change of 2026-12-14); `KemVersionDedicated` holds in both directions.
 The late dedication: when a token with a published or a pending request moves to a version, its republication
 (one `setPaymentRequest`, confirmed by the user) is signed and sent only once the version's record has landed
 (ruling 6, as Task 11: no signed republication is held) and shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version. The
@@ -816,8 +818,8 @@ dedication point is re-read from `UAPaymentKemSet` as display data and is absent
 
 - [ ] **Step 1: tests** (ZAP-0077's): a restored wallet with two versions issuing zero requests before the
   confirm and one after, an empty list accepted; a shared view handle whose export names no dedication issuing at
-  once; a version published after an import refused on that handle until confirmed there, and the same on the
-  original spend handle for a version another device published; each `Argument` case beside an accepted list;
+  once; a version published after an import stops that handle's issuing until a new export (Task 16's tests), and on the
+  original spend handle a version another device published refused until confirmed there; each `Argument` case beside an accepted list;
   `KemVersionDedicated` both ways for a request and for a publication, the dedicated pair as control; the late
   dedication (version 1 → 2: the republication signed and sent only after version 2's record landed, no signature
   for it in the store before; a payer by UA paying
@@ -958,6 +960,27 @@ and with none (fix re-read Z-4): `per_version_export_display_says_issues_or_watc
 read. Tests: `stale_store_shared_and_full_export_refused_until_the_new_version_is_confirmed` (red on a store-only
 gate), `per_version_export_makes_no_version_read` (the control), `export_with_a_failed_version_read_exports_nothing`;
 mutant `export-skips-the-version-read`.
+
+**Restated from the spec (owner 2026-12-14; controller call 297; the PQZ fix re-read 3's P-7):** ZAP-0087's second
+Change of 2026-12-14, ZAP-0077's request and view-key rows, ZAP-0078. Required properties: a shared or a full
+export hands `ua-rs` the versions the store knows as `knownVersions`; the import keeps the list with the handle's
+entries, changed only by a new import; its display gives every listed version one of three statuses (dedicated,
+shared, unconfirmed) and, with an unconfirmed one, says that the handle issues nothing until a new export; a request
+on a shared or a full view handle is refused `KemDedicationsUnconfirmed` when the issuance's own read of
+`paymentKemVersions` lists a version that neither `knownVersions` nor a carried entry names, nothing issued and no
+`k` taken (the refusal is raised in Task 13's call; its tests are here, where the handles exist); the confirm call
+does not lift it; the scan still takes such a version when the root rebuilds its `kemPkHash`; a per-version handle
+is unchanged and makes no version read. Tests, each for a shared and for a full key:
+`default_wallet_view_handle_issues` (version 1 shared, zero entries, `knownVersions` = {1}; the positive control),
+`version_published_before_the_import_refuses_every_request` (device B publishes version 2 for another token after
+A's export; red under "taken as shared"), `unconfirmed_version_shown_and_still_watched`,
+`dedications_confirm_does_not_lift_a_view_handles_refusal`, `re_export_lifts_the_refusal`,
+`version_published_after_the_import_refuses_from_the_issuance_read`, `import_naming_another_chain_refused` (the
+control for the PQZ design's cross-chain case, which the named chain excludes here),
+`per_version_handle_issues_with_no_version_read` (the control), `malformed_known_versions_refused_at_import` (out of
+order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
+`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by
+the first.
 
 - [ ] **Step 1: tests:** a full export from an incoming handle and a shared or another version's export from a
   per-version handle refused; a per-version export from a shared handle and the spend handle's exports as controls;
