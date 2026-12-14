@@ -20,6 +20,7 @@ import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {IPqzToken} from "./IPqzToken.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
 
 /// @title Kind `NORMAL_PQZ` (CTR-TOK-0021, CTR-PQZ-0022): the standalone token with the PQZ layer (P6g plan D1).
 /// @notice **UNAUDITED.** Any chain whose `PQZ` precompile passes the self-test (`PqzSafety`); never on Hedera.
@@ -106,9 +107,9 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer 
         override(MetaTxBaseCore, NormalTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        s = new bytes4[](11);
-        c = new uint8[](11);
-        a = new uint8[](11);
+        s = new bytes4[](12);
+        c = new uint8[](12);
+        a = new uint8[](12);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, FEE_CLASS_ABSOLUTE);
         (s[1], c[1]) = (BURN_SELECTOR, FEE_CLASS_AMOUNT);
         (s[2], c[2]) = (IConfidentialToken.mtxShield.selector, FEE_CLASS_ABSOLUTE);
@@ -120,6 +121,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer 
         (s[8], c[8]) = (IPqzToken.mtxRollOver.selector, FEE_CLASS_ABSOLUTE);
         (s[9], c[9]) = (IPqzToken.mtxPrepareAcc.selector, FEE_CLASS_ABSOLUTE);
         (s[10], c[10]) = (IPqzToken.mtxRollOverSigned.selector, FEE_CLASS_ABSOLUTE); // CTR-PQZ-0041
+        (s[11], c[11]) = (IPqzPool.mtxPoolDepositHidden.selector, FEE_CLASS_ABSOLUTE); // PQP-0020
     }
 
     function _mtxRule(bytes4 sel)

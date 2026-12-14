@@ -902,6 +902,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
     // CTR-GOV-0034: the members of the router's `UAPqzPoolExclude.path`
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden`
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
     // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-0030, -0031; [`liquidity_order_typed_data`])
@@ -992,6 +994,8 @@ const OPS: &[Op] = &[
     op("Execute", "address target,uint256 value,bytes data", &[ACCOUNT], None),
     op("UAPqzTransferSingle", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
+    // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1 (op 1 to `POOL_SINK`), the envelope twin
+    op("UAPqzPoolDepositHidden", "PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint", &[P], None),
     op("UAPqzTransfer", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzTransferCompact", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshield", "PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", &[P], None),

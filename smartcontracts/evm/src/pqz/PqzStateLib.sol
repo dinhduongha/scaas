@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 
 import {IFactoryToken, ENV_PQZ_VERIFIER, zetherPoolFirstSet} from "../factory/IFactoryToken.sol";
 import {PqzPoolInitLib} from "./pool/PqzPoolInitLib.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
+import {POOL_SINK} from "./pool/PqzPoolTypes.sol";
 import {TokenStore} from "../metatx/TokenStore.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
@@ -436,6 +438,7 @@ library PqzStateLib {
     ///         any PQZ holder, free (owner 2026-10-20). The token moves the public units of `from` (`mtxShield`) or mints
     ///         a leg's underlying (`mtxWrapShield`) into `SHIELD_POOL` (D19).
     function shield(bytes32 ua, uint256 amount, address from, address registry) public {
+        if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
         PqzCore.PqzStorage storage s = PqzCore.$();
         // C2-4: the key is checked as every debit does; C0-2: a PQZH holder's kind; KV-7: its current version, one read
         (, uint64 v) = PqzCore._creditKey(registry, ua);

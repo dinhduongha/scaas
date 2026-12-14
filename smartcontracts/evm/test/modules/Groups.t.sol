@@ -259,9 +259,20 @@ contract GroupsTest is Test {
 
     /// pqz-pool L2 Task 6 (controller call 9, property 1): the pool's rows of each PQZ kind (4, 5, 12, 13) are exactly its
     /// `<Kind>O` module's entries, O is the kind's last module, and no other module of the kind holds one (the face only
-    /// forwards: `test_g_everyStubForwardsToItsModule`). Each entry task extends `pqzONames` with its rows.
-    string[7] internal pqzONames =
-        ["poolOn", "poolConfig", "poolConstant", "poolSink", "poolPsid", "poolWithdrawForm", "poolAssocStep"];
+    /// forwards: `test_g_everyStubForwardsToItsModule`). Each entry task extends `pqzONames` with its rows. Task 10: the
+    /// hidden deposit's two overloads (direct and `UAEnvelope` twin, one name each) and its statement view; 7 -> 10.
+    string[10] internal pqzONames = [
+        "poolOn",
+        "poolConfig",
+        "poolConstant",
+        "poolSink",
+        "poolPsid",
+        "poolWithdrawForm",
+        "poolAssocStep",
+        "mtxPoolDepositHidden",
+        "mtxPoolDepositHidden",
+        "poolDepositHiddenStatement"
+    ];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
     /// holds one; no other kind has O.

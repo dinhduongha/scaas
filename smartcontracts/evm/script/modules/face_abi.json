@@ -323,6 +323,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -1280,7 +1285,43 @@
     },
     {
      "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
      "type": "error"
     },
     {
@@ -1758,6 +1799,11 @@
       }
      ],
      "name": "TransferEntryDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "TreeFull",
      "type": "error"
     },
     {
@@ -2809,6 +2855,31 @@
      "inputs": [
       {
        "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
        "internalType": "address",
        "name": "blob",
        "type": "address"
@@ -3817,6 +3888,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -4626,7 +4702,43 @@
     },
     {
      "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
      "type": "error"
     },
     {
@@ -5007,6 +5119,11 @@
       }
      ],
      "name": "TransferEntryDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "TreeFull",
      "type": "error"
     },
     {
@@ -5803,6 +5920,31 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
      "type": "event"
     },
     {
@@ -17439,6 +17581,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -18522,7 +18669,43 @@
     },
     {
      "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
      "type": "error"
     },
     {
@@ -19111,6 +19294,11 @@
       }
      ],
      "name": "TransferEntryDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "TreeFull",
      "type": "error"
     },
     {
@@ -20289,6 +20477,31 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
      "type": "event"
     },
     {
@@ -21605,6 +21818,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -22540,7 +22758,43 @@
     },
     {
      "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
      "type": "error"
     },
     {
@@ -23032,6 +23286,11 @@
       }
      ],
      "name": "TransferEntryDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "TreeFull",
      "type": "error"
     },
     {
@@ -23962,6 +24221,31 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
      "type": "event"
     },
     {

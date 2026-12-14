@@ -87,6 +87,8 @@ const PLAN = {
   AuditorConsent: "0x74198684…7494ca32",
   // ZAP-0017 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
   ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
+  // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, PqzPoolTyped.DEPOSIT_HIDDEN_TYPEHASH (pqz-pool/typed.json)
+  UAPqzPoolDepositHidden: "0x57ea1d5a…2849742a",
   // ZAP-0015 (zether-pool L2 Task 18): the hidden deposit, ZetherPoolLib.TH_DEPOSIT_HIDDEN (zether-pool/typed.json's typehash)
   ZetherPoolDepositHidden: "0x7839cdf2…8b100fabb0",
   // ZAP-0022 (zether-pool L2 Task 20): the ragequit, ZetherPoolLib.TH_RAGEQUIT (zether-pool/typed.json's typehash)
@@ -308,8 +310,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 18 (ZAP-0084): + the raw `ZetherPoolDepositHidden` (its own `UASig`, no envelope): 119, 105
   // zether-pool L2 Task 20 (ZAP-0084): + the raw `ZetherPoolRagequit` (its own `UASig`, no envelope): 120, 105
   // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
-  assert.equal(Object.keys(TYPED_OPS).length, 121);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 105);
+  // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
+  assert.equal(Object.keys(TYPED_OPS).length, 122);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 106);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -392,8 +395,8 @@ test("a merged entry's calldata carries UASig{signature} for an EOA: empty keyDa
     for (const [kind, d] of domains(r)) {
       const got = decodeList(paramTypes(d.abi), fromHex(d.calldata).subarray(4));
       // pay-meta-tax T41: the mandate pay takes its `PayMeta` after the signature; T46 (group 3f): the six PQZ entries their
-      // `PqzSignedVerdict`
-      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield)/.test(name);
+      // `PqzSignedVerdict`, and the pool's hidden deposit (PQP-0020) its own
+      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield|PoolDepositHidden)/.test(name);
       assert.deepEqual(norm(got.at(after ? -2 : -1)), norm(["0x", d.signature, []]), `${name} ${kind}`);
       assert.equal(got[0][0], V.key.ua, `${name} ${kind}: the EOA's id, its address zero-padded`);
       n++;
@@ -1112,11 +1115,13 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   // round 3zc: `UASetMaxSupply`, `UASetMaxWrapSupply` too (mode 0); CTR-GOV-0034: the two pool exclusions too (mode 0)
   assert.deepEqual([V.ops.UASetMaxSupply.message.mode, V.ops.UASetMaxWrapSupply.message.mode], [0, 0]);
   assert.deepEqual([V.ops.UAPqzPoolExclude.message.mode, V.ops.UAZetherPoolExclude.message.mode], [0, 0]);
+  // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's twin too (mode 0, as op 1's rows)
+  assert.equal(V.ops.UAPqzPoolDepositHidden.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 7,
+    open3h + 8,
     "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc) and the two pool exclusions (CTR-GOV-34) leave the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34) and UAPqzPoolDepositHidden leave the relayer open",
   );
 });
 

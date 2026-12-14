@@ -23,6 +23,7 @@ import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
 import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -121,7 +122,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 5 : 0) + (pwr ? 1 : 0));
+    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 6 : 0) + (pwr ? 1 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     uint256 n = 3;
     if (und) l[n++] = address(WrappedLib);
@@ -134,7 +135,8 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =
         (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
         l[n + 4] = address(PqzPoolInitLib); // PqzStateLib's link reference (the pool's resolution, PQP-0002)
-        n += 5;
+        l[n + 5] = address(PqzPoolDepositLib); // module O's link reference (step 1, PQP-0020; Task 10)
+        n += 6;
     }
     if (pwr) l[n] = address(PqzWrappedLib);
 }

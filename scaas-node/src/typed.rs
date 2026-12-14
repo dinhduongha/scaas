@@ -132,6 +132,8 @@ const NESTED: &[(&str, &str)] = &[
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
     // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden` (pqz-pool L2 Task 10)
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -251,6 +253,8 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("Execute", "mtxExecute", A, "address from,address target,uint256 value,bytes data,E", ""),
     ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
+    // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` with the commitment and the delivery
+    ("UAPqzPoolDepositHidden", "mtxPoolDepositHidden", P, "bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,E", "E args commitment delivery proof pqzAuth:UASig accHint @ verdict"),
     ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzUnshield", "mtxUnshield", P, "bytes32 from,PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint,E", PQZ_BURN_PLAN),
@@ -3384,9 +3388,10 @@ mod tests {
         // zether-pool T17 (ZAP-0084): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
         // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`; T20: -> (114, 149, 146), `ZetherPoolRagequit`
         // zether-pool T23 (ZAP-0084): -> (115, 150, 147), `ZetherPoolAspRoot`
+        // pqz-pool L2 T10 (PQP-0020): -> (116, 151, 148), `UAPqzPoolDepositHidden`
         assert_eq!(
             (structs, domains, calldata),
-            (115, 150, 147),
+            (116, 151, 148),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3402,11 +3407,11 @@ mod tests {
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
         // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
         // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`; T20: -> 119,
-        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`
+        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): -> 121, `UAPqzPoolDepositHidden`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            120,
-            "115 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            121,
+            "116 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)

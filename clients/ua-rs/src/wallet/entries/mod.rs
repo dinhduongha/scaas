@@ -91,6 +91,7 @@ const NESTED: &[(&str, &str)] = &[
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),

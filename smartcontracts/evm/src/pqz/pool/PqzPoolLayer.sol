@@ -10,6 +10,11 @@ import {IAdmin} from "../../governance/IAdmin.sol";
 import {PqzLayer} from "../PqzLayer.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {IPqzToken} from "../IPqzToken.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
+import {MetaTxLib} from "../../common/MetaTxLib.sol";
+import {PqzViewLib} from "../PqzViewLib.sol";
+import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolTyped} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
 ///        bodies the generated module `O` entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
@@ -45,11 +50,107 @@ abstract contract PqzPoolLayer is PqzLayer {
         return PqzPoolStore.layout().assocStep;
     }
 
+    // ------------------------------------------------------------------ hidden deposit, step 1 (PQP-0020)
+
+    /// @notice Step 1: `PoolDisabled` first, then op 1's own path as `_single` runs it (the sender's regulated rows, the
+    ///         payer of `shieldIn`, the beneficiary and the verifier payee, the top-up), `PqzPoolDepositLib.depositHidden`,
+    ///         and op 1's fees. The depositor's admission on kinds 12 / 13 (PQP-0070) is Task 20's.
+    function _mtxPoolDepositHiddenBody(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal returns (bytes32 r) {
+        _poolOn();
+        _regSender(t.fromUA);
+        if (t.shieldIn != 0) _regPayer();
+        _regName(t.beneficiaryUA);
+        _regName(PqzCore.verifierPayee());
+        _pullShieldIn(t.shieldIn);
+        PqzCore.Paid memory f;
+        (r, f) = PqzPoolDepositLib.depositHidden(
+            _envTransfer(_defaultMode()), t, commitment, delivery, accHint, proof, pqzAuth, pqzVerdict
+        );
+        _payFees(f, f.fee - f.verifierFee);
+    }
+
+    /// @notice Step 1's signed twin (controller call 60): `auth` over `UAPqzPoolDepositHidden`, op 1's `UAPqzTransferSingle`
+    ///         with the commitment and the delivery by their `hashStruct`; the call runs through the ticket self-call.
+    function _mtxPoolDepositHiddenBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal returns (bytes32) {
+        return _signed(e, auth, _depositHiddenCall(t, commitment, delivery, proof, pqzAuth, accHint, pqzVerdict));
+    }
+
+    /// @dev A pool twin's signed words and its direct call, one stack slot (nine arguments leave no room for two).
+    struct NamedCall {
+        bytes words;
+        bytes data;
+    }
+
+    function _signed(MetaTxLib.UAEnvelope calldata e, IUARegistry.UASig calldata auth, NamedCall memory c)
+        private
+        returns (bytes32)
+    {
+        return _ref(_namedCallUA(PqzPoolTyped.DEPOSIT_HIDDEN_TYPEHASH, e, c.words, c.data, auth));
+    }
+
+    /// @dev What the twin's `auth` hashes (the args', the commitment's and the delivery's `hashStruct`, the proof's and
+    ///      the hint's hashes) and the direct call it makes.
+    function _depositHiddenCall(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) private pure returns (NamedCall memory c) {
+        c.words = abi.encode(
+            PqzViewLib.hashTransfer(t),
+            PqzPoolTyped.hashDigest(commitment),
+            PqzPoolTyped.hashDelivery(delivery),
+            keccak256(proof),
+            keccak256(accHint)
+        );
+        c.data = abi.encodeCall(
+            IPqzPool.mtxPoolDepositHidden, (t, commitment, delivery, proof, pqzAuth, accHint, pqzVerdict)
+        );
+    }
+
+    /// @notice PQP-0061: step 1's statement (`binding` as `transferSingleStatement`'s).
+    function _poolDepositHiddenStatementBody(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) internal view returns (bytes memory) {
+        _poolOn();
+        PqzCore.Env memory e = _envOf(binding);
+        e.mode = _defaultMode();
+        return PqzPoolDepositLib.statement(e, t, commitment, delivery);
+    }
+
+    function _poolOn() internal view {
+        if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();
+    }
+
     /// @notice §6's common checks of every pool entry, in order: `PoolDisabled`, `PoolTokenMismatch`,
     ///         `ChainUidMismatch(expected, got)`, `PoolExpired`; the fifth, every digest field canonical
     ///         (`PoolNotCanonical`), runs as the entry's `ctx` is built (`PqzPoolTyped`).
     function _poolCommon(bytes32 chainUid, address token, uint64 validUntilBlock) internal view {
-        if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();
+        _poolOn();
         if (token != address(this)) revert IPqzPool.PoolTokenMismatch();
         bytes32 u = ChainEnvCode.chainUid();
         if (chainUid != u) revert IAdmin.ChainUidMismatch(u, chainUid);

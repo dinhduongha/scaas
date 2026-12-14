@@ -5,11 +5,25 @@ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
+import {PqzPoolDigest, PqzPoolDelivery} from "./PqzPoolTypes.sol";
 
 /// @title The pool statements' common part (PQP-0040, PQP-0041): the 192-byte header and the `opTag` of each relation,
 ///        selected from the token's options. A linked external library (PQP-0004), reached by `DELEGATECALL`:
 ///        `address(this)` is the token. The statement builders and views of Tasks 10 … 17 join it. **UNAUDITED.**
 library PqzPoolStmtLib {
+    /// PQP-0020: the tag of step 1's folded `memoHash` word
+    bytes32 internal constant POOL_DEPOSIT_TAG = keccak256("SCAAS-PQZ-POOL-DEPOSIT-V1");
+
+    /// @notice PQP-0020: step 1's header word 19, `keccak256(abi.encode(m₁, POOL_DEPOSIT_TAG, commitment,
+    ///         keccak256(abi.encode(delivery))))`, `m₁` the word op 1 would carry.
+    function foldMemoHash(bytes32 m1, PqzPoolDigest memory commitment, PqzPoolDelivery memory delivery)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))));
+    }
+
     // the relations of PQP-0041, in its table's order (`<NAME>`; ops 8, 9, 9, 10, 11, 12, 12, 14)
     uint8 internal constant NOTE_IN = 0;
     uint8 internal constant WITHDRAW = 1;

@@ -345,6 +345,8 @@ const STRUCTS = Object.fromEntries(
       "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong",
     // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
     PqzPoolDigest: "uint256 w0,uint256 w1",
+    // PQP-0081: a PQZ pool entry's delivery, unsigned in the call and signed as a member of `UAPqzPoolDepositHidden`
+    PqzPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
     // round 3r (spec 2026-11-10-admin-not-owner.md §5.4): a release env, nested in the router's three publishes (EIP-712: each
     // array the keccak256 of its 32-byte words); `ReleaseApproval` the class approval entry's one static struct (calldata only:
     // the struct `UAApproveRelease` signs its words flat)
@@ -549,6 +551,22 @@ const OPS = {
     on: PQZ,
     entry: "ConfidentialTransferSingleCompact",
     args: pqzOp("PqzTransferArgs"),
+    tail: pqzVerdictTail,
+  },
+  // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1: op 1 to `POOL_SINK` with the note's commitment and its
+  // delivery, the verdict last as op 1's
+  UAPqzPoolDepositHidden: {
+    fields: `PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,${PQZ_TAIL}`,
+    on: PQZ,
+    entry: "PoolDepositHidden",
+    args: (m, x) => [
+      ["PqzTransferArgs", m.args],
+      ["PqzPoolDigest", m.commitment],
+      ["PqzPoolDelivery", m.delivery],
+      ["bytes", m.proof],
+      pqzAuthOf(x),
+      ["bytes", m.accHint],
+    ],
     tail: pqzVerdictTail,
   },
   UAPqzTransfer: {
@@ -1134,6 +1152,7 @@ function defineOp(name, def) {
 const PQZ_DEBITS = Object.freeze({
   UAPqzTransferSingle: "single",
   UAPqzTransferSingleCompact: "single",
+  UAPqzPoolDepositHidden: "single", // PQP-0020: op 1 to `POOL_SINK`
   UAPqzTransfer: "multi",
   UAPqzTransferCompact: "multi",
   UAPqzUnshield: "burn",

@@ -15,6 +15,8 @@ import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 import {PqzCt} from "./PqzCt.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
+import {POOL_SINK} from "./pool/PqzPoolTypes.sol";
 
 /// @title The PQZ layer of the `*_PQZ` kinds (CTR-PQZ-0015, CTR-PQZ-0022; P6g plan D1), in the ERC-7201 namespace
 ///        `scaas.pqz`: statements, the precompile call, account updates, rollover, shield / burn, entries, disclosure.
@@ -333,6 +335,7 @@ library PqzCore {
     ///      then neither party is the auditor (F-4). The receiver's key and current version read once (KV-7). No credit cap:
     ///      credits are never refused (plan 5h D7).
     function _receiver(Op memory o, Env memory e) internal view {
+        if (o.to == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005: only step 1 pays the sink
         if (o.from == o.to) {
             if (o.kv == o.cur) revert IPqzToken.SelfTransfer();
         } else if (o.kv != o.cur) {
@@ -463,9 +466,22 @@ library PqzCore {
     ///      check an opening, a wrong one is the sender's loss.
     function _openings(IPqzToken.PqzTransferArgs calldata t, bool open, bool aud) internal pure returns (bytes32) {
         if (t.uFrom.length != (open ? PqzCt.PK : 0)) revert IPqzToken.BadPayload(t.uFrom.length);
-        bytes memory ot = _opening(t.openingTo, open);
+        bytes memory ot = _toSink(t) ? _sinkOpening(t.openingTo, open) : _opening(t.openingTo, open);
         bytes memory oa = _opening(t.openingAuditor, open && aud);
         return open ? keccak256(bytes.concat(ot, oa)) : bytes32(0);
+    }
+
+    /// @dev PQP-0020 (controller call 36): the leg of a hidden deposit's step 1, the one op 1 whose receiver is `POOL_SINK`
+    ///      (every other path refuses it, `PoolSinkReserved`). The sink reads no opening: `openingTo` is empty and its place
+    ///      in the blob and in the openings' hash is `OPEN` zero bytes, so op-1 readers' offsets stay.
+    function _toSink(IPqzToken.PqzTransferArgs calldata t) internal pure returns (bool) {
+        return t.toUA == POOL_SINK;
+    }
+
+    /// @dev The sink's opening: `x` empty (`BadPayload`), `OPEN` zero bytes on an opening token, else none.
+    function _sinkOpening(IPqzToken.PqzOpening calldata x, bool open) internal pure returns (bytes memory) {
+        _opening(x, false);
+        return new bytes(open ? OPEN : 0);
     }
 
     /// @dev One opening, present (`mlkemCt ‖ x25519Eph ‖ sealedSeed`, the stored form) or empty.
@@ -542,7 +558,7 @@ library PqzCore {
         PqzCt.packCd(blob, vf, t.vFrom);
         uint256 at = vf + PqzCt.VP;
         if (open) {
-            _put(blob, at, _opening(t.openingTo, true));
+            if (!_toSink(t)) _put(blob, at, _opening(t.openingTo, true)); // the sink's: `OPEN` zero bytes (blob zeroed)
             at += OPEN;
             if (o.auditorOn == 1) {
                 _put(blob, at, _opening(t.openingAuditor, true));
@@ -698,6 +714,7 @@ library PqzCore {
         _noAuditorParty(o, o.from);
         for (uint256 j; j < m; ++j) {
             bytes32 ua = o.rec[j];
+            if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
             if (ua == o.from) revert IPqzToken.SelfTransfer();
             _noAuditorParty(o, ua);
             for (uint256 k; k < j; ++k) {
@@ -1075,6 +1092,7 @@ library PqzCore {
         o.domainSeparator = e.domainSeparator;
         o.keyF = _debitKey(o, e.registry);
         if (o.ben != 0) {
+            if (o.ben == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005: no fee to the sink
             // C0-7 (owner option (1)): any registered UA-ledger receiver; the fee is a public credit, no PQZ key needed
             if (IUARegistry(e.registry).kindOf(o.ben) == 0) revert IPqzToken.AccountNotRegistered(o.ben);
             o.fee = s.confidentialFee;

@@ -13,6 +13,7 @@ import "../metatx/ITokenModule.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzSet.sol";
+import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/IZetherToken.sol";
@@ -82,6 +83,7 @@ interface INormalPqzTokenAbi {
         address feeRecipient,
         bytes32 indexed entryRef
     );
+    event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );
@@ -155,6 +157,7 @@ interface INormalPqzTokenAbi {
     error DebitRecordUnknown(bytes32 ua, uint64 counter);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryMalformed();
     error DexNotContract(address dex);
     error DuplicateRecipient(bytes32 ua);
     error EnvMissing();
@@ -224,7 +227,13 @@ interface INormalPqzTokenAbi {
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
     error PoolConfigInvalid(uint8 field);
+    error PoolDepositsFull();
+    error PoolDisabled();
+    error PoolNotAdmitted(bytes32 ua);
+    error PoolNotCanonical();
     error PoolSinkKeyMismatch();
+    error PoolSinkRequired();
+    error PoolSinkReserved();
     error PoolUnsupportedOnThisChain();
     error PoolUnsupportedSet();
     error PqzVerdictMismatch(uint8 field);
@@ -264,6 +273,7 @@ interface INormalPqzTokenAbi {
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
     error StaleKeyVersion(bytes32 ua, uint64 keyVersion, uint64 current);
     error TransferEntryDisabled(uint8 disclosureMode);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
@@ -1057,6 +1067,41 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     }
 
     function poolAssocStep() external view returns (uint8 _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
         _forwardView(_MO);
     }
 }

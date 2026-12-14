@@ -33,6 +33,7 @@ import { ecdsa, nativeSk, nativeAddr, nativeUa, be, secretOf, SECP_N, SCHEMES } 
 import * as ua from "../src/ua.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
 import { sigmaHash } from "./zether-pool-typed-vectors.mjs";
+import { POOL_SINK } from "../src/pqz-pool.js";
 
 const VECTORS = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VECTORS, "typed");
@@ -251,6 +252,19 @@ const RELEASE_3H = new Set([
   "UAPqzUnshieldUnwrap",
 ]);
 for (const n of RELEASE_3H) ROW[n] = { ...ROW[n], mode: 0, fee: 0 };
+// PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` (BUNDLE: no memo) with a well-formed ML-KEM
+// delivery (PQP-0081: 1600, 133, 81 bytes); the relayer and the fee recipient unbound at fee 0 (mode 0), as op 1's rows
+ROW.UAPqzPoolDepositHidden = {
+  args: { ...COMMIT_REVEAL, toUA: POOL_SINK },
+  delivery: {
+    kemScheme: 1,
+    kemCt: filler("UAPqzPoolDepositHidden.delivery.kemCt", 1600),
+    sealedNote: filler("UAPqzPoolDepositHidden.delivery.sealedNote", 133),
+    creatorMemo: filler("UAPqzPoolDepositHidden.delivery.creatorMemo", 81),
+  },
+  mode: 0,
+  fee: 0,
+};
 // The three-key model (CTR-PQZ-0038, -0040, -0041): `PqzTransferArgs` gains `uFrom` and the two openings (the two single-transfer rows
 // move), and the holder's `PqzRollOver` is new; those rows are tagged `"release": "three-keys"`.
 const RELEASE_3K = new Set(["UAPqzTransferSingle", "UAPqzTransferSingleCompact", "PqzRollOver"]);
@@ -554,7 +568,8 @@ function extraOf(name, td, at) {
   // group 3g: a per-kind row (`UAPqzRollOver`) by its struct (`UARollOver`): the rollover takes no `pqzAuth`. Group 3f (T46):
   // the six PQZ entries take the verdict last, the empty one here (a PRECOMPILE token); the router's `UAPqz*Verifier` neither.
   const base = (TYPED_OPS[name]?.primary ?? name).replace(/^UA/, "");
-  if (/^Pqz(Transfer|Unshield)/.test(base)) return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
+  if (/^Pqz(Transfer|Unshield|PoolDepositHidden)/.test(base))
+    return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
   if (base === "RollOverSigned" || base === "SetRollOverMode") return { ownerSig: OWNER_SIG };
   if (base === "PayeeFee") {
     return {

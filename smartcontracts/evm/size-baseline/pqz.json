@@ -12,15 +12,15 @@
     "WrappedPqzTokenQ": "module",
     "WrappedPqzTokenW": "module"
   },
-  "NormalPqzToken": 21076,
-  "NormalPqzTokenA": 29109,
-  "NormalPqzTokenP": 25653,
-  "NormalPqzTokenQ": 34895,
-  "PqzBurnLib": 16156,
-  "PqzTransferLib": 26382,
-  "PqzViewLib": 25960,
-  "WrappedPqzToken": 18501,
-  "WrappedPqzTokenP": 26244,
-  "WrappedPqzTokenQ": 29931,
-  "WrappedPqzTokenW": 27728
+  "NormalPqzToken": 22008,
+  "NormalPqzTokenA": 29234,
+  "NormalPqzTokenP": 25680,
+  "NormalPqzTokenQ": 34922,
+  "PqzBurnLib": 16224,
+  "PqzTransferLib": 26755,
+  "PqzViewLib": 26308,
+  "WrappedPqzToken": 19244,
+  "WrappedPqzTokenP": 26271,
+  "WrappedPqzTokenQ": 29958,
+  "WrappedPqzTokenW": 27755
 }

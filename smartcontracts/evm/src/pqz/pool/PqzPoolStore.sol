@@ -64,6 +64,14 @@ library PqzPoolStore {
         bool consumed;
     }
 
+    /// PQP-0005's sink record of a hidden deposit (one slot): where step 1's `u`, `v_t` sit in its op blob, as a pending slot
+    struct SinkCredit {
+        address blob;
+        uint16 uOff;
+        uint16 vOff;
+        bool consumed; // set by step 2, once
+    }
+
     /// PQP-0009's delivery record (one slot)
     struct Delivery {
         uint32 leafIndex; // 2^32 - 1 while a hidden deposit is in the sink
@@ -114,6 +122,8 @@ library PqzPoolStore {
         uint8 withdrawForm; // 1 merged, 2 two-step
         uint8 assocStep; // `CHAIN_DERIVED`: 1 or 2; else 0
         bytes32 psid; // the set's pool id of `hashMatrix`
+        // PQP-0005: the sink records, keyed by `depositNo` (Task 10)
+        mapping(uint256 => SinkCredit) sinkCredit;
     }
 
     /// PQP-0006's pool constant `π`: six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`,

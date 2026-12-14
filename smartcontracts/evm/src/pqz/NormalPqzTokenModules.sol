@@ -14,6 +14,7 @@ import "../metatx/MtxPipelineLib.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzSet.sol";
+import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/IZetherToken.sol";
@@ -1048,5 +1049,40 @@ contract NormalPqzTokenO is NormalPqzTokenCore {
 
     function poolAssocStep() external view onlyDelegated returns (uint8 _p0) {
         return _poolAssocStepBody();
+    }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(e, t, commitment, delivery, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(t, commitment, delivery, proof, pqzAuth, accHint, pqzVerdict);
+    }
+
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolDepositHiddenStatementBody(t, commitment, delivery, binding);
     }
 }

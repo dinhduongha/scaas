@@ -25,6 +25,7 @@ import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
 import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -62,6 +63,7 @@ contract LinkClosureTest is Test {
         "PqzViewLib",
         "PqzWrappedLib",
         "PqzPoolInitLib",
+        "PqzPoolDepositLib",
         "UARegistryCoreLib",
         "UARegistryAuxLib",
         "UARegistryRegLib",
@@ -91,6 +93,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzViewLib")) return address(PqzViewLib);
         if (h == keccak256("PqzWrappedLib")) return address(PqzWrappedLib);
         if (h == keccak256("PqzPoolInitLib")) return address(PqzPoolInitLib);
+        if (h == keccak256("PqzPoolDepositLib")) return address(PqzPoolDepositLib);
         if (h == keccak256("UARegistryCoreLib")) return address(UARegistryCoreLib);
         if (h == keccak256("UARegistryAuxLib")) return address(UARegistryAuxLib);
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);

@@ -16487,6 +16487,100 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzToken": [
@@ -21051,6 +21145,100 @@
     "params": [],
     "names": [],
     "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
@@ -40471,6 +40659,100 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -45606,6 +45888,100 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },
@@ -45809,6 +46185,8 @@
   "IZetherToken": "src/zether/IZetherToken.sol",
   "IZetherVerifier": "src/zether/IZetherVerifier.sol",
   "MetaTxLib": "src/common/MetaTxLib.sol",
+  "PqzPoolDelivery": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolDigest": "src/pqz/pool/PqzPoolTypes.sol",
   "RollOverMode": "src/zether/ZetherTypes.sol",
   "UA": "src/zether/ZetherTypes.sol",
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol"

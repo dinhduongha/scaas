@@ -5824,8 +5824,9 @@ pub(crate) mod tests {
         // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 140, the router's two pool exclusions
         // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
         // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`; T23: -> 144, `ZetherPoolAspRoot`
+        // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
         assert_eq!(
-            n, 144,
+            n, 145,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

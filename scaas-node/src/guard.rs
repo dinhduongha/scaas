@@ -3080,9 +3080,10 @@ pub(crate) mod tests {
         // pool exclusions; zether-pool T17 (ZAP-0084): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
         // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`); T20: -> (143, 3, 143),
         // `ZetherPoolRagequit` (`mtxPoolRagequit`); T23: -> (144, 3, 144), `ZetherPoolAspRoot` (`mtxPoolSetAspRoot`)
+        // pqz-pool L2 T10 (PQP-0020): -> (145, 3, 145), `UAPqzPoolDepositHidden` (`mtxPoolDepositHidden`'s twin)
         assert_eq!(
             (sent, relayed, refused),
-            (144, 3, 144),
+            (145, 3, 145),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3104,11 +3105,12 @@ pub(crate) mod tests {
         // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
         // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
         // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`; zether-pool T22 (ZAP-0084): 172 -> 173, the plain `mtxPoolWithdrawHidden`;
-        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`
+        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): 174 -> 175,
+        // `UAPqzPoolDepositHidden`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            174,
-            "table rows: 118 typed with an entry, 56 plain"
+            175,
+            "table rows: 119 typed with an entry, 56 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4520,17 +4522,18 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// Group 3f (spec §5.3): the `PqzSignedVerdict` ABI, last on every proof-carrying PQZ entry.
     const VERDICT_ABI: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     const UASIG_ABI: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-    const PQZ_PROOF_OPS: [&str; 6] = [
+    const PQZ_PROOF_OPS: [&str; 7] = [
         "mtxConfidentialTransfer",
         "mtxConfidentialTransferCompact",
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
         "mtxUnshield",
         "mtxUnshieldUnwrap",
+        "mtxPoolDepositHidden", // pqz-pool L2 Task 10 (PQP-0020): the hidden deposit's step 1, op 1's verdict last
     ];
 
     /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
-    /// are the `SIGNED` ones that end with the verdict (`n`: ten on 4 and 12, twelve on 5 and 13), half the signed `UAEnvelope`
+    /// are the `SIGNED` ones that end with the verdict (`n`: twelve on 4 and 12, fourteen on 5 and 13; pqz-pool L2 Task 10: + the hidden deposit's two forms), half the signed `UAEnvelope`
     /// forms and half the direct forms they self-call, and no entry of a proof op is left without it (the pre-3f selectors gone);
     /// the node's PQZ rows of those ops are exactly the signed forms (each taking the node-built verdict last, the guard allowing
     /// it on a registered PQZ token), every direct form is the inner op of a row of its name and no row of any kind; the three
@@ -4644,19 +4647,19 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
 
     #[test]
     fn pqz_verdict_rows_equal_contract_4() {
-        pqz_verdict_rows_equal_contract("NormalPqzToken", 10);
+        pqz_verdict_rows_equal_contract("NormalPqzToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_5() {
-        pqz_verdict_rows_equal_contract("WrappedPqzToken", 12);
+        pqz_verdict_rows_equal_contract("WrappedPqzToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_12() {
-        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 10);
+        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_13() {
-        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 12);
+        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
     }
 
     /// CTR-GOV-0028: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
@@ -5110,10 +5113,12 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // on the four Zether kinds (SIGNED); zether-pool T22 (ZAP-0084): 331 -> 335, `mtxPoolWithdrawHidden` on the four Zether kinds
     // (PERMISSIONLESS, rowed); zether-pool T23 (ZAP-0084): 335 -> 339, `mtxPoolSetAspRoot` on the four Zether kinds (SIGNED);
     // zether-pool T24 (ZAP-0025, ZAP-0084): GOVERNED 317 -> 319, `poolExclude` BIT(5) on the Zether kinds 10, 11 (no node row:
-    // the router's `mtxZetherPoolExclude` relays it)
-    const ROWED: usize = 339;
+    // the router's `mtxZetherPoolExclude` relays it); pqz-pool L2 T10 (PQP-0020): 339 -> 343, the `UAEnvelope` twin of
+    // `mtxPoolDepositHidden` on the four PQZ kinds (SIGNED, rowed), EXEMPT 206 -> 210, its direct form on the four (SIGNED, the
+    // twin's inner self-call, no row: as op 1's)
+    const ROWED: usize = 343;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
-    const EXEMPT: usize = 206;
+    const EXEMPT: usize = 210;
     const GOVERNED: usize = 319;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).

@@ -2,6 +2,9 @@
 pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
+import {IPqzToken} from "../IPqzToken.sol";
+import {PqzPoolDigest, PqzPoolDelivery} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
 interface IPqzPool {
@@ -20,6 +23,49 @@ interface IPqzPool {
 
     /// @notice §6's fourth common check: `block.number > validUntilBlock`. (The third is `IAdmin.ChainUidMismatch`.)
     error PoolExpired();
+
+    /// @notice PQP-0020: step 1's `t.toUA` is not `POOL_SINK`.
+    error PoolSinkRequired();
+
+    /// @notice PQP-0005: an entry other than step 1 names `POOL_SINK` as a receiver or a fee recipient.
+    error PoolSinkReserved();
+
+    /// @notice PQP-0007: no free leaf slot, `nextIndex + reservedLeaves = 2^32` (the selector of `PqzPoolTree.TreeFull`).
+    error TreeFull();
+
+    /// @notice PQP-0009: `depositCount` is `2^32`.
+    error PoolDepositsFull();
+
+    /// @notice PQP-0081: a delivery neither all empty nor `kemScheme` 1 with the three lengths.
+    error DeliveryMalformed();
+
+    /// @notice PQP-0070: a depositor of kinds 12 / 13 the token's rules refuse.
+    error PoolNotAdmitted(bytes32 ua);
+
+    /// @notice PQP-0020: step 1 landed; deposit `n` waits in the sink for its step 2.
+    event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
+
+    /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
+    ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
+    ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external returns (bytes32);
+
+    /// @notice PQP-0061: step 1's statement (op 1's, to the sink, the folded word) after every cheap check; `binding` as
+    ///         `transferSingleStatement`'s (0 a direct call, else the relayed call's envelope binding).
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) external view returns (bytes memory);
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);

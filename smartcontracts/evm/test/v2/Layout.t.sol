@@ -291,6 +291,8 @@ contract PqzPoolProbe {
         l.withdrawForm = 2;
         l.assocStep = 1;
         l.psid = bytes32(uint256(0xe2));
+        PqzPoolStore.SinkCredit storage sc = l.sinkCredit[7];
+        (sc.blob, sc.uOff, sc.vOff, sc.consumed) = (address(0xe3), 0xe4, 0xe5, true);
     }
 }
 
@@ -786,7 +788,7 @@ contract LayoutTest is V2Fixture {
         PqzPoolProbe p = new PqzPoolProbe();
         p.poke();
         uint256 u = uint256(NamespaceProbeIds.U);
-        F[] memory f = new F[](76);
+        F[] memory f = new F[](80);
         f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
         f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
         f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
@@ -865,6 +867,11 @@ contract LayoutTest is V2Fixture {
         f[73] = F("withdrawForm", 0, 0, 0x2, 1);
         f[74] = F("assocStep", 0, 0, 0x1, 1);
         f[75] = F("psid", 0, 0, 0xe2, 32);
+        // pqz-pool L2 Task 10 (PQP-0005): the sink records, appended
+        f[76] = F("sinkCredit[7].blob", 7, 0, 0xe3, 20);
+        f[77] = F("sinkCredit[7].uOff", 7, 0, 0xe4, 2);
+        f[78] = F("sinkCredit[7].vOff", 7, 0, 0xe5, 2);
+        f[79] = F("sinkCredit[7].consumed", 7, 0, 0x1, 1);
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

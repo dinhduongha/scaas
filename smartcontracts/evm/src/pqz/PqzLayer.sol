@@ -23,6 +23,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {AuditorRules} from "../confidential/AuditorRules.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
 
 /// @dev The token's `disclosureStatement` entry, for the self-call of `PqzLayer` (T66b: the entry is the face's).
 interface IPqzDisclosureStatement {
@@ -637,7 +638,7 @@ abstract contract PqzLayer is MetaTokenBase {
     }
 
     /// @dev The entry reference the self-call returned.
-    function _ref(bytes memory ret) private pure returns (bytes32) {
+    function _ref(bytes memory ret) internal pure returns (bytes32) {
         return abi.decode(ret, (bytes32));
     }
 
@@ -711,7 +712,7 @@ abstract contract PqzLayer is MetaTokenBase {
 
     /// @dev `txFee` (`units` of the word) to the beneficiary, then the verifier fee to the verifier (round 3t, spec §6.1
     ///      steps 4, 5); a zero leg moves nothing.
-    function _payFees(PqzCore.Paid memory f, uint256 units) private {
+    function _payFees(PqzCore.Paid memory f, uint256 units) internal {
         _fromPool(f.ben, units);
         _fromPool(f.verifier, f.verifierFee);
     }
@@ -882,7 +883,7 @@ abstract contract PqzLayer is MetaTokenBase {
             || sel == IPqzToken.mtxConfidentialTransferSingle.selector
             || sel == IPqzToken.mtxConfidentialTransferSingleCompact.selector || sel == IPqzToken.mtxUnshield.selector
             || sel == IPqzToken.mtxRollOver.selector || sel == IPqzToken.mtxPrepareAcc.selector
-            || sel == IPqzToken.mtxRollOverSigned.selector;
+            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector;
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
