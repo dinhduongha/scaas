@@ -12,13 +12,16 @@ import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 ///         and it answers with a poison result of the call position's own length (every byte `0xff`, never a field
 ///         word), so the token cannot read it as its refusal (`PoolMerkleHashFailed()`) and a test expecting that revert
 ///         is not met even where the flag is rolled back with a reverted frame. The chain's price is Task 26's; op 15 answers
-///         `setPoolSelftest`'s word after burning its price (Task 6); Task 9 adds the proof ops. UNAUDITED.
+///         `setPoolSelftest`'s word after burning its price (Task 6). The proof ops 8–12 and 14 (Task 9) answer `…01` only
+///         for an input whose `keccak256` is in the accept set (`accept`; the fixture fills it from `entries.json`) and
+///         `…00` for any other, a configured negative first (as op 13's, and 4: the word `negLen`). UNAUDITED.
 contract PqzPoolPrecompile {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     /// keccak256(input) => 1 ‖ the answer's bytes (the leading byte tells a loaded row from none)
     mapping(bytes32 => bytes) internal rows;
-    /// keccak256(input) => the configured negative: 1 a failed call, 2 the zero word, 3 `negLen` bytes of zeros
+    /// keccak256(input) => the configured negative: 1 a failed call, 2 the zero word, 3 `negLen` bytes of zeros, 4 (a
+    /// proof op) the word `negLen`
     mapping(bytes32 => uint256) internal negKind;
     mapping(bytes32 => uint256) internal negLen;
 
@@ -28,6 +31,13 @@ contract PqzPoolPrecompile {
 
     function unloadRow(bytes calldata input) external {
         delete rows[keccak256(input)];
+    }
+
+    /// the proof ops' accept set (ops 8–12, 14), keyed by the whole input's keccak256
+    mapping(bytes32 => bool) internal accepted;
+
+    function accept(bytes calldata input) external {
+        accepted[keccak256(input)] = true;
     }
 
     function setNegative(bytes calldata input, uint256 kind, uint256 len) external {
@@ -46,6 +56,7 @@ contract PqzPoolPrecompile {
 
     fallback(bytes calldata input) external returns (bytes memory) {
         if (input.length > 0 && uint8(input[0]) == 15) return _op15(input);
+        if (input.length > 0 && _proofOp(uint8(input[0]))) return _proof(input);
         require(input.length > 0 && uint8(input[0]) == 13, "PqzPoolPrecompile: no such op here");
         return _op13(input);
     }
@@ -58,6 +69,20 @@ contract PqzPoolPrecompile {
         uint256 g = gasleft();
         while (g - gasleft() < poolPrice) {}
         return abi.encode(poolWord);
+    }
+
+    function _proofOp(uint8 op) internal pure returns (bool) {
+        return (op >= 8 && op <= 12) || op == 14;
+    }
+
+    function _proof(bytes calldata input) internal view returns (bytes memory) {
+        bytes32 k = keccak256(input);
+        uint256 neg = negKind[k];
+        if (neg == 1) revert("PqzPoolPrecompile: the configured failed call");
+        if (neg == 2) return new bytes(32);
+        if (neg == 3) return new bytes(negLen[k]);
+        if (neg == 4) return abi.encode(negLen[k]);
+        return abi.encode(accepted[k] ? uint256(1) : 0);
     }
 
     function _op13(bytes calldata input) internal returns (bytes memory) {

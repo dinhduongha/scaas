@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {ZetherTypes} from "../../zether/ZetherTypes.sol";
+import {PqzCore} from "../PqzCore.sol";
+import {PqzPoolStore} from "./PqzPoolStore.sol";
+
+/// @title The pool statements' common part (PQP-0040, PQP-0041): the 192-byte header and the `opTag` of each relation,
+///        selected from the token's options. A linked external library (PQP-0004), reached by `DELEGATECALL`:
+///        `address(this)` is the token. The statement builders and views of Tasks 10 … 17 join it. **UNAUDITED.**
+library PqzPoolStmtLib {
+    // the relations of PQP-0041, in its table's order (`<NAME>`; ops 8, 9, 9, 10, 11, 12, 12, 14)
+    uint8 internal constant NOTE_IN = 0;
+    uint8 internal constant WITHDRAW = 1;
+    uint8 internal constant WITHDRAW_COMMIT = 2;
+    uint8 internal constant WITHDRAW_HIDDEN = 3;
+    uint8 internal constant NOTE_OUT = 4;
+    uint8 internal constant RAGEQUIT_PUB = 5;
+    uint8 internal constant RAGEQUIT_HID = 6;
+    uint8 internal constant LINK = 7;
+
+    // PQP-0041's 31 tags, `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-A<a>C<c>L<l>U<u>-V1")`, a letter the relation does not vary
+    // on written 0; the suffix names the letters that vary. `test_opTags_rows` recomputes each from its preimage.
+    bytes32 internal constant NOTE_IN_C0 = 0x7768c2a0073e1d7fac29a96b6e7aaf0efcb7354b39e9fad66f6a7d1928fa6bbc;
+    bytes32 internal constant NOTE_IN_C1 = 0xbe148c8c0182e5ba65803f6a869a1e5127f538459e8c973174af9fe0849f78ae;
+    bytes32 internal constant WITHDRAW_A0C0L0 = 0x9f8613ee79ab5e1de17576030bf878ca538a9140aa1ecec195088c1d94d7a193;
+    bytes32 internal constant WITHDRAW_A0C0L1 = 0xff21ec242062854cfa556696d6a2a64ff87b7e2baf2be9f8d8e20759af96cca5;
+    bytes32 internal constant WITHDRAW_A0C1L0 = 0xbb42233c45fe003438f2ec0945bc1c69a7f11cce6ead89ef88d55497a3278de0;
+    bytes32 internal constant WITHDRAW_A0C1L1 = 0x422aaba1936c9d584c688c51259ee0b5ed86a93146907e9a1552b37af52b45cd;
+    bytes32 internal constant WITHDRAW_A1C0L0 = 0x67634ebb87269bc5affa2773575d2294ccc6cfde27978b971f8543bb73242c35;
+    bytes32 internal constant WITHDRAW_A1C0L1 = 0x95f67bec71d7b14e22460dee3704b6f6460ff7f8d092d6e035f479dc03e62d05;
+    bytes32 internal constant WITHDRAW_A1C1L0 = 0x22f685daa387618941d6ee378dacc06d63ca7bc7dc9da98c91e2b56767df5da7;
+    bytes32 internal constant WITHDRAW_A1C1L1 = 0x76e0f24f8b2182195a16ef655a878f1d2a9fe7702a3c67c777b8151a32d8654d;
+    bytes32 internal constant WITHDRAW_COMMIT_A0C0L0 =
+        0xe4f0dd78f3bf86302946e3e5ac6eebffcf828ad5182017ae4e8d3d9ffd363b18;
+    bytes32 internal constant WITHDRAW_COMMIT_A0C0L1 =
+        0xd6febec6525d57f21657bb81fa868c669c4452668dab4a8ac8e967624a8a06fd;
+    bytes32 internal constant WITHDRAW_COMMIT_A0C1L0 =
+        0xb7a0cc9a32853c62395aa847dff732145a57addd8aac77eeaaecab026300875f;
+    bytes32 internal constant WITHDRAW_COMMIT_A0C1L1 =
+        0xa347842725b9d33fd8e985a51a65b44f0d67af5b594618aa4e5d3a921d0aea79;
+    bytes32 internal constant WITHDRAW_COMMIT_A1C0L0 =
+        0x073cc2dc8b43d2dfa22b28f3359fc0acc350764993eec0a01ea0466afcda58c9;
+    bytes32 internal constant WITHDRAW_COMMIT_A1C0L1 =
+        0x0149d0d60fb7a103039a0a5314639eebe44381243795487d208a36d3e4db92e9;
+    bytes32 internal constant WITHDRAW_COMMIT_A1C1L0 =
+        0x0ae5adaedb7ae451204818fe877a8e0cc8a78e9f2785b274574e867be24f6566;
+    bytes32 internal constant WITHDRAW_COMMIT_A1C1L1 =
+        0x28ce9b47311a544ec2b7faaa72ce7ebcd0e2f3c7655eb9e3c46d58a0f8413f4e;
+    bytes32 internal constant WITHDRAW_HIDDEN_C0U0 = 0x830ecdcd103b9da5a0e16a6a14fad44b15f594c3fe8c891db84f55830e510d5e;
+    bytes32 internal constant WITHDRAW_HIDDEN_C0U1 = 0x87a99d3e5d89cecc667f932c4334d1de715d22cbaea5f15db5f299f4fdac72ed;
+    bytes32 internal constant WITHDRAW_HIDDEN_C1U0 = 0x8e69b58a21b3902b8f57c7eb930b8a65f290a2c350e5b84a6c32d01ef74ab573;
+    bytes32 internal constant WITHDRAW_HIDDEN_C1U1 = 0xf1952805af59f3852965d3728a4a1d2b35942272a74ecbc576ed75b25c09305b;
+    bytes32 internal constant NOTE_OUT_U0 = 0xd5b4500e88c916bb557b812282c51937e073d1fa715f719005dfa9c1190be24b;
+    bytes32 internal constant NOTE_OUT_U1 = 0xb336cb67beafe20ec1d590a77462de1bfdf5f64f3cfc23b94e8f913ca81ab0d4;
+    bytes32 internal constant RAGEQUIT_PUB_C0 = 0x4b7e567e432670118d69c633280c2e892191393a5e318df1eb97d2f5ae77ffe1;
+    bytes32 internal constant RAGEQUIT_PUB_C1 = 0x70e7324b80f1305df117870d16ef688c22c6c8eaa7dbd1b54d0015da184a116c;
+    bytes32 internal constant RAGEQUIT_HID_C0U0 = 0xdf42b3d274f099f3227c3d68abb56146138c483d36cc0cad2c2882feb9806c67;
+    bytes32 internal constant RAGEQUIT_HID_C0U1 = 0x72be378240b53e46732985c4c521a0b0395f7b9e9c2b7ee92ccf80326d1d8b0b;
+    bytes32 internal constant RAGEQUIT_HID_C1U0 = 0x7beeeb82f6fafd37459c3d06c34996e22842a14fdda0483c048a9b61b9db904e;
+    bytes32 internal constant RAGEQUIT_HID_C1U1 = 0x6af5a6fe04942ef43f8f1b143cccde886f845dce42e035d717599a21fbc39588;
+    bytes32 internal constant LINK_TAG = 0x58e929597118500e0d3f9610733443b180dadf0f7cd28d3847698543438945a9;
+
+    /// @notice PQP-0040's header: `opTag`, `poolPsid`, `chainId`, `token` (12 zero bytes ‖ address), `chainUid`, `ctx`.
+    function header(bytes32 opTag, bytes32 ctx) public view returns (bytes memory) {
+        return abi.encode(opTag, PqzPoolStore.layout().psid, block.chainid, address(this), ChainEnvCode.chainUid(), ctx);
+    }
+
+    /// @notice The `opTag` of relation `rel` on this token: its letters from the options fixed at creation (`A` an
+    ///         association mode other than `ALL`, `C` `CREATOR`, `L` the auditor link, `U` `auditorMode ≠ NONE`).
+    function opTag(uint8 rel) public view returns (bytes32) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        return tagOf(
+            rel,
+            l.config.associationMode != 0,
+            l.config.ragequitMode == 1,
+            l.config.auditorLink,
+            PqzCore.$().auditorMode != ZetherTypes.AuditorMode.NONE
+        );
+    }
+
+    /// @notice PQP-0041's table: the tag of `rel` under the letters `a`, `c`, `l`, `u`, those it does not vary on ignored.
+    function tagOf(uint8 rel, bool a, bool c, bool l, bool u) internal pure returns (bytes32) {
+        if (rel == NOTE_IN) return c ? NOTE_IN_C1 : NOTE_IN_C0;
+        if (rel == WITHDRAW) {
+            return _acl(
+                a,
+                c,
+                l,
+                [
+                    WITHDRAW_A0C0L0,
+                    WITHDRAW_A0C0L1,
+                    WITHDRAW_A0C1L0,
+                    WITHDRAW_A0C1L1,
+                    WITHDRAW_A1C0L0,
+                    WITHDRAW_A1C0L1,
+                    WITHDRAW_A1C1L0,
+                    WITHDRAW_A1C1L1
+                ]
+            );
+        }
+        if (rel == WITHDRAW_COMMIT) {
+            return _acl(
+                a,
+                c,
+                l,
+                [
+                    WITHDRAW_COMMIT_A0C0L0,
+                    WITHDRAW_COMMIT_A0C0L1,
+                    WITHDRAW_COMMIT_A0C1L0,
+                    WITHDRAW_COMMIT_A0C1L1,
+                    WITHDRAW_COMMIT_A1C0L0,
+                    WITHDRAW_COMMIT_A1C0L1,
+                    WITHDRAW_COMMIT_A1C1L0,
+                    WITHDRAW_COMMIT_A1C1L1
+                ]
+            );
+        }
+        if (rel == WITHDRAW_HIDDEN) {
+            return
+                c
+                    ? (u ? WITHDRAW_HIDDEN_C1U1 : WITHDRAW_HIDDEN_C1U0)
+                    : (u ? WITHDRAW_HIDDEN_C0U1 : WITHDRAW_HIDDEN_C0U0);
+        }
+        if (rel == NOTE_OUT) return u ? NOTE_OUT_U1 : NOTE_OUT_U0;
+        if (rel == RAGEQUIT_PUB) return c ? RAGEQUIT_PUB_C1 : RAGEQUIT_PUB_C0;
+        if (rel == RAGEQUIT_HID) {
+            return c ? (u ? RAGEQUIT_HID_C1U1 : RAGEQUIT_HID_C1U0) : (u ? RAGEQUIT_HID_C0U1 : RAGEQUIT_HID_C0U0);
+        }
+        if (rel == LINK) return LINK_TAG;
+        revert UnknownRelation(rel);
+    }
+
+    error UnknownRelation(uint8 rel);
+
+    function _acl(bool a, bool c, bool l, bytes32[8] memory t) private pure returns (bytes32) {
+        return t[(a ? 4 : 0) | (c ? 2 : 0) | (l ? 1 : 0)];
+    }
+}

@@ -1225,20 +1225,22 @@ library PqzCore {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        requireVerdict(sh, ph, pqzVerdict, o.registry, o.domainSeparator);
+        requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)
 
     /// @notice The `OFFCHAIN` acceptance of a proof (spec §5.3): `verdictStatus` 0, else its named refusal; `PqzVerified`.
+    ///         `psid` is the id field 2 must carry: op 1 its own (`s.psid`), a pool proof `poolPsid` (PQP-0061).
     function requireVerdict(
         bytes32 sh,
         bytes32 ph,
         IPqzToken.PqzSignedVerdict calldata v,
+        bytes32 psid,
         address registry,
         bytes32 domainSeparator
     ) internal {
-        uint256 r = verdictStatus(sh, ph, v, registry, domainSeparator);
+        uint256 r = verdictStatus(sh, ph, v, psid, registry, domainSeparator);
         if (r == 1) revert IPqzToken.PqzVerifierRevoked();
         if (r == 2) revert IPqzToken.PqzVerifierChanged();
         if (r == 3) revert IPqzToken.PqzVerdictRejected();
@@ -1250,11 +1252,13 @@ library PqzCore {
     /// @notice Spec §5.3 in order, against storage and what the token rebuilt (`sh` the statement's keccak, `ph` the
     ///         proof's): 0 accepted; 1 revoked (verifier 0); 2 the shape changed; 16 + the first mismatching `PqzVerdict`
     ///         field (`validUntil` below now); 3 the signature refused. A starved signature check reverts `UAVerifyGas`
-    ///         (its own, or its frame out of gas: no data, at most the 1/64 kept here), never a refusal.
+    ///         (its own, or its frame out of gas: no data, at most the 1/64 kept here), never a refusal. Field 2 is compared
+    ///         with `psid`, the caller's: op 1 passes the token's own id, the pool `poolPsid` (PQP-0061).
     function verdictStatus(
         bytes32 sh,
         bytes32 ph,
         IPqzToken.PqzSignedVerdict calldata sv,
+        bytes32 psid,
         address registry,
         bytes32 domainSeparator
     ) internal view returns (uint256) {
@@ -1265,7 +1269,7 @@ library PqzCore {
         IPqzToken.PqzVerdict calldata pv = sv.pqzVerdict;
         if (pv.token != address(this)) return 16;
         if (pv.chainId != block.chainid) return 17;
-        if (pv.proofSystemId != s.psid) return 18;
+        if (pv.proofSystemId != psid) return 18;
         if (pv.statementHash != sh) return 19;
         if (pv.proofHash != ph) return 20;
         if (pv.pqzVerifierEpoch != s.pqzVerifierEpoch) return 21;

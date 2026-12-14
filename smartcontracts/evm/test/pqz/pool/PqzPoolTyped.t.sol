@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
-import {PqzPoolLayer} from "../../../src/pqz/pool/PqzPoolLayer.sol";
+import {PqzPoolLayerHarness} from "./PqzPoolLayerHarness.sol";
 import {PqzPoolStore} from "../../../src/pqz/pool/PqzPoolStore.sol";
 import {
     PqzPoolDigest,
@@ -26,7 +26,7 @@ import {
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
 /// @dev The pool layer's typed parts behind a clone with a chain env (so `ChainEnvCode.chainUid()` is a real word).
-contract PqzPoolTypedHarness is PqzPoolLayer {
+contract PqzPoolTypedHarness is PqzPoolLayerHarness {
     function setOn(bool on) external {
         PqzPoolStore.layout().on = on;
     }
