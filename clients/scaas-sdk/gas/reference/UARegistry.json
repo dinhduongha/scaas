@@ -177,11 +177,11 @@
       "kind": "ua-0x0132",
       "fresh": true,
       "gas": 6186000,
-      "measured": 6185610,
+      "measured": 6185682,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0132_register_fresh_vector",
       "regular": {
         "gas": 2632000,
-        "measured": 2631420,
+        "measured": 2631492,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0132_register_fresh_vector_regular"
       }
     },
@@ -217,11 +217,11 @@
       "kind": "ua-0x0135",
       "fresh": true,
       "gas": 11304000,
-      "measured": 11303149,
+      "measured": 11303221,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0135_register_fresh_vector",
       "regular": {
         "gas": 5448000,
-        "measured": 5447839,
+        "measured": 5447911,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0135_register_fresh_vector_regular"
       }
     },
@@ -628,7 +628,7 @@
     {
       "signer": 306,
       "gas": 2355000,
-      "measured": 2354892,
+      "measured": 2354938,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta",
       "sig_bytes": 672,
       "margin": 1000
@@ -651,7 +651,7 @@
     {
       "signer": 309,
       "gas": 4824000,
-      "measured": 4823734,
+      "measured": 4823780,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0135_delta",
       "sig_bytes": 1280,
       "margin": 1000
@@ -759,7 +759,7 @@
     {
       "signer": 306,
       "gas": 2390000,
-      "measured": 2389160,
+      "measured": 2389206,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -770,7 +770,7 @@
     {
       "signer": 306,
       "gas": 2402000,
-      "measured": 2401570,
+      "measured": 2401616,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -780,8 +780,8 @@
     },
     {
       "signer": 306,
-      "gas": 2414000,
-      "measured": 2413980,
+      "gas": 2415000,
+      "measured": 2414026,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -792,7 +792,7 @@
     {
       "signer": 306,
       "gas": 2427000,
-      "measured": 2426390,
+      "measured": 2426436,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -803,7 +803,7 @@
     {
       "signer": 306,
       "gas": 2408000,
-      "measured": 2407485,
+      "measured": 2407531,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -814,7 +814,7 @@
     {
       "signer": 306,
       "gas": 2420000,
-      "measured": 2419895,
+      "measured": 2419941,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -825,7 +825,7 @@
     {
       "signer": 306,
       "gas": 2433000,
-      "measured": 2432305,
+      "measured": 2432351,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -836,7 +836,7 @@
     {
       "signer": 306,
       "gas": 2445000,
-      "measured": 2444715,
+      "measured": 2444761,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
