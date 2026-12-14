@@ -198,11 +198,24 @@ pub struct PaymentRequestRecord {
 }
 impl PaymentRequestRecord {
     /// `hashStruct(UAPaymentRequestRecord)` (`UAKinds.paymentRequestHash`: `aK` hashed, `kemPkHash` signed as given, zero
-    /// included; the registry's checks are its own).
-    pub fn hash(&self) -> [u8; 32] {
+    /// included). Refused first, as clientkeys' `paymentRequestHash` and the registry do: a family not listed
+    /// (`PaymentKemFamily`), the zero token (`PaymentRequestToken`), `aK` not of the family's length
+    /// (`PaymentRequestLength`); the registry's other checks (chain, version, key, seq) read chain state.
+    pub fn hash(&self) -> Result<[u8; 32]> {
+        let len = match self.family {
+            1 => 32,
+            2 => 64,
+            f => return Err(UAError::PaymentKemFamily(f)),
+        };
+        if self.token == [0u8; 20] {
+            return Err(UAError::PaymentRequestToken);
+        }
+        if self.a_k.len() != len {
+            return Err(UAError::PaymentRequestLength(self.a_k.len()));
+        }
         let mut token = [0u8; 32];
         token[12..].copy_from_slice(&self.token);
-        keccak(&[
+        Ok(keccak(&[
             &keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes()),
             &self.ua,
             &word(self.family as u64),
@@ -213,15 +226,15 @@ impl PaymentRequestRecord {
             &self.kem_pk_hash,
             &word(self.k as u64),
             &keccak256(&self.a_k),
-        ])
+        ]))
     }
     /// The record's digest under the portable domain.
-    pub fn digest(&self) -> [u8; 32] {
-        typed(&self.hash())
+    pub fn digest(&self) -> Result<[u8; 32]> {
+        Ok(typed(&self.hash()?))
     }
     /// What a UA of `kind` signs: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
     pub fn message(&self, kind: u16) -> Result<[u8; 32]> {
-        ua_message(kind, &purpose_payment_kem(), &self.digest())
+        ua_message(kind, &purpose_payment_kem(), &self.digest()?)
     }
 }
 

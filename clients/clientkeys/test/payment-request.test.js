@@ -99,7 +99,7 @@ test("every field is bound; the family's aK length and a non-zero token are requ
   // Task 25d: kemPkHash is required, 32 bytes (zero written out when the request names no key)
   const { kemPkHash, ...absent } = r;
   assert.ok(kemPkHash);
-  assert.throws(() => paymentRequestHash(absent));
+  assert.throws(() => paymentRequestHash(absent), /kemPkHash must be 32 bytes/); // the named error, not a hex one (review B-2)
   assert.throws(() => paymentRequestHash({ ...r, kemPkHash: "0x" + "55".repeat(31) }), /kemPkHash must be 32 bytes/);
   const one = fromHex(r.kemPkHash);
   one[31] ^= 1;

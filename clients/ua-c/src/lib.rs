@@ -193,6 +193,10 @@ impl From<ua::UAError> for Fail {
             Pop => SCAAS_UA_ERR_POP,
             Unauthorized => SCAAS_UA_ERR_UNAUTHORIZED,
             NotVerifiable => SCAAS_UA_ERR_INTERNAL, // ua_portable::check_* only, not exported here
+            // ua_portable::PaymentRequestRecord only, not exported here
+            PaymentKemFamily(_) | PaymentRequestToken | PaymentRequestLength(_) => {
+                SCAAS_UA_ERR_INTERNAL
+            }
         };
         Fail(status, e.to_string())
     }

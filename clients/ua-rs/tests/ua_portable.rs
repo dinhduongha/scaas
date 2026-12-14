@@ -3422,12 +3422,89 @@ fn payment_request_record_rows() {
             );
             assert_eq!(q.kem_version, num(&kr["version"]));
         }
-        assert_eq!(q.hash(), b32(&r["hashStruct"]), "row {i}");
-        assert_eq!(q.digest(), b32(&r["digest"]), "row {i}");
+        assert_eq!(q.hash().unwrap(), b32(&r["hashStruct"]), "row {i}");
+        assert_eq!(q.digest().unwrap(), b32(&r["digest"]), "row {i}");
         assert_eq!(q.message(kind).unwrap(), b32(&r["message"]), "row {i}");
         let mut x = q.clone();
         x.kem_pk_hash[31] ^= 1;
-        assert_ne!(x.hash(), q.hash(), "row {i}: one bit of kemPkHash");
+        assert_ne!(
+            x.hash().unwrap(),
+            q.hash().unwrap(),
+            "row {i}: one bit of kemPkHash"
+        );
+    }
+}
+
+/// Review B-1 (Task 25d): `PaymentRequestRecord` refuses what clientkeys' `paymentRequestHash` refuses, by the registry's
+/// error names: a family not listed (`PaymentKemFamily`), a zero `token` (`UAPaymentRequestToken`), an `aK` not of the
+/// family's length (`UAPaymentRequestLength`: 32 B family 1, 64 B family 2); `digest` and `message` refuse alike; each
+/// family's row is the control.
+#[test]
+fn payment_request_record_refusals() {
+    let v = load("payment_request.json");
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    for (i, r) in v["rows"].as_array().unwrap().iter().enumerate() {
+        let c = &r["record"];
+        let q = PaymentRequestRecord {
+            ua: b32(&c["ua"]),
+            family: num(&c["family"]) as u8,
+            chain_uid: b32(&c["chainUid"]),
+            token: bytes(&c["token"]).try_into().unwrap(),
+            seq: num(&c["seq"]) as u32,
+            kem_version: num(&c["kemVersion"]),
+            kem_pk_hash: b32(&c["kemPkHash"]),
+            k: num(&c["k"]) as u32,
+            a_k: bytes(&c["aK"]),
+        };
+        assert!(q.hash().is_ok(), "row {i}: the control");
+        for f in [0u8, 3, 255] {
+            let x = PaymentRequestRecord {
+                family: f,
+                ..q.clone()
+            };
+            assert_eq!(
+                x.hash(),
+                Err(UAError::PaymentKemFamily(f)),
+                "row {i}: family {f}"
+            );
+        }
+        let x = PaymentRequestRecord {
+            token: [0u8; 20],
+            ..q.clone()
+        };
+        assert_eq!(
+            x.hash(),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: token zero"
+        );
+        assert_eq!(
+            x.digest(),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: digest"
+        );
+        assert_eq!(
+            x.message(kind),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: message"
+        );
+        let other = if q.family == 1 { 64 } else { 32 };
+        for n in [0usize, 31, other, 65] {
+            let x = PaymentRequestRecord {
+                a_k: vec![7u8; n],
+                ..q.clone()
+            };
+            assert_eq!(
+                x.hash(),
+                Err(UAError::PaymentRequestLength(n)),
+                "row {i}: aK {n} B"
+            );
+        }
+        assert_eq!(
+            UAError::PaymentRequestLength(31).code(),
+            "UAPaymentRequestLength"
+        );
+        assert_eq!(UAError::PaymentRequestToken.code(), "UAPaymentRequestToken");
+        assert_eq!(UAError::PaymentKemFamily(3).code(), "PaymentKemFamily");
     }
 }
 

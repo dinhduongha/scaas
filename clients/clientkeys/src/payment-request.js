@@ -43,6 +43,7 @@ export const PAYMENT_REQUEST_TYPEHASH = keccak_256(utf8ToBytes(PAYMENT_REQUEST_T
 export const AK_LENGTH = Object.freeze({ 1: 32, 2: 64 });
 
 const b32 = (v, what) => {
+  if (typeof v !== "string") throw new Error(`${what} must be 32 bytes`); // absent or not hex text: the named error
   const b = fromHex(v);
   if (b.length !== 32) throw new Error(`${what} must be 32 bytes`);
   return b;

@@ -42,4 +42,24 @@ MUTANTS = [
         forge(PR, "test_views_returnKemPkHash", "ua"),
         "test_views_returnKemPkHash",
     ),
+    # review B-1: ua-rs refuses an `aK` not of the family's length, as clientkeys and the registry do
+    (
+        "uars-request-length-unchecked",
+        [
+            (
+                "clients/ua-rs/src/ua_portable.rs",
+                "        if self.a_k.len() != len {\n            return Err(UAError::PaymentRequestLength(self.a_k.len()));\n        }\n",
+                "",
+            )
+        ],
+        'cd clients/ua-rs && "$CAPPED" cargo test -j 2 --test ua_portable -- payment_request_record_refusals --exact',
+        "payment_request_record_refusals",
+    ),
+    # review B-2: clientkeys names an absent `kemPkHash` (not fromHex's hex error)
+    (
+        "ck-kempkhash-absent-unnamed",
+        [("clients/clientkeys/src/payment-request.js", '  if (typeof v !== "string") throw new Error(`${what} must be 32 bytes`);', "")],
+        "cd clients/clientkeys && node --test test/payment-request.test.js",
+        "/kemPkHash must be 32 bytes/",
+    ),
 ]
