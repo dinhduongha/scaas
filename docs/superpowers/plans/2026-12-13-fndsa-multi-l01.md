@@ -382,7 +382,7 @@ refuses a corpus that lacks a `k` or holds fewer than 33 inputs for one (control
 
 ### Task 16: Docs when built
 
-- [ ] Move CTR-PQZ-0045 to CTR-PQZ-0055 into `docs/contracts/pq-zero-knowledge.md` §9 with status **BUILT**, add the
+- [x] Move CTR-PQZ-0045 to CTR-PQZ-0055 into `docs/contracts/pq-zero-knowledge.md` §9 with status **BUILT**, add the
   rows to the core L0 and L1 indexes, the `NOTICE` files, and the measured figures (old → new against the spec's
   estimates). `python3 scripts/docs_check.py check` and `paths`.
 

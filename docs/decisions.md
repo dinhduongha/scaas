@@ -916,6 +916,17 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0044](decisions/CTR-PQZ-0044.md) | PQZH (Ligero): the proven soundness regime, what its 128 bits count, and zero knowledge | current | yes |
 | [CTR-PQZ-0080](decisions/CTR-PQZ-0080.md) | PqzMetaTx: own mixin with op arguments sliced from calldata | superseded | yes |
 | [CTR-PQZ-0081](decisions/CTR-PQZ-0081.md) | The PQZ verifier runs as a service with two transports: direct, and an external store as a mailbox | current | yes |
+| [CTR-PQZ-0045](decisions/CTR-PQZ-0045.md) | `fndsa512-multi`: the statement of the aggregate proof | current | no |
+| [CTR-PQZ-0046](decisions/CTR-PQZ-0046.md) | `fndsa512-multi`: the round-3 adaptation of Aerie and the security statement | current | no |
+| [CTR-PQZ-0047](decisions/CTR-PQZ-0047.md) | `fndsa512-multi`: the proof format and its size bound | current | no |
+| [CTR-PQZ-0048](decisions/CTR-PQZ-0048.md) | `fndsa512-multi`: the parameters are Aerie's, and what the source says is missing | current | no |
+| [CTR-PQZ-0049](decisions/CTR-PQZ-0049.md) | `fndsa512-multi`: Aerie and Akita are vendored at a pin, changed only by patch files, and their lock is held | current | no |
+| [CTR-PQZ-0050](decisions/CTR-PQZ-0050.md) | `fndsa512-multi`: one crate, `verify` always and `prove` behind a feature, native and wasm32 | current | no |
+| [CTR-PQZ-0051](decisions/CTR-PQZ-0051.md) | `fndsa512-multi`: the `pqz-ffi` export is deterministic, bounded and set-independent | current | no |
+| [CTR-PQZ-0052](decisions/CTR-PQZ-0052.md) | The precompile `FNDSA_MULTI` at `0x…5caa0f02`: input layout, the one failed call, `OP_SELFTEST`, and it stays once active | current | no |
+| [CTR-PQZ-0053](decisions/CTR-PQZ-0053.md) | `FNDSA_MULTI` gas: a row per padded size plus a charge per input word, from `op`, `count` and the length only; keep and no rise | current | no |
+| [CTR-PQZ-0054](decisions/CTR-PQZ-0054.md) | `fndsa512-multi`: one vector file from one generator; negatives name their refusal; the calibration corpus is generated and valid only | current | no |
+| [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
 
 ## 26. Networks — common model
 

@@ -1,0 +1,8 @@
+### CTR-PQZ-0053 — `FNDSA_MULTI` gas: a row per padded size plus a charge per input word, from `op`, `count` and the length only; keep and no rise
+- old: — · status: current · owner: no · date: 2026-12-13 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0053 · superseded-by: —
+
+**Rule.** (Summary; normative [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md#CTR-PQZ-0053).) `gas(op 1) = row[k] + 3·⌈len/32⌉`, `k = max(3, ⌈log2 count⌉)`; a miss pays the smallest row plus the length term; the self-test has its own price. The price never depends on validity. The schedule holds all seven rows and the self-test price, or none. Later schedules keep the key and never raise a row or the self-test price (`PQ_KEY_DROPPED`, `PQ_PRICE_RAISED`), at start-up and in the schedule tool with the same verdict. The rows are calibrated on valid inputs only; the calibration is L1's exit gate and the owner's run.
+**Status.** BUILT on branch `fndsa-multi-build`: the formula, the schedule keys, keep and no rise, the calibration tool. SPECIFIED: the prices; the calibration is not run and no schedule carries the key. UNAUDITED.
+**Why.** A caller must not make a node scan 512 keys before paying; an immutable contract may hold a gas cap, so an active price never rises.
+**Cost if wrong.** An under-priced row is a denial-of-service lever; a raised row breaks contracts that hold a cap.
+**Source.** [ARCH-POS-0044](ARCH-POS-0044.md) item 5, applied as written (owner 2026-12-14: no narrowing for `fndsaMulti`); [spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §9 items 7, 9, 12 and 13, §10 items 4 and 12. The rule is the spec's (Fable); the owner's rulings it follows are named here and carry `owner: yes` in their own entries.

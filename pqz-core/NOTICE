@@ -2,7 +2,8 @@ pqz-core — third-party notices
 
 pqz-core is part of SCaaS. Its own code is under the repository licence (../LICENSE, Vegan Community License 1.0).
 It retains the third-party code listed below. A source or binary distribution of pqz-core (libpqz.a, libpqz.so,
-a pqz wasm module, or an app that bundles one of them) must carry this file and lazer/LICENSE.
+a pqz wasm module, or an app that bundles one of them) must carry this file and lazer/LICENSE; one built with
+pqz-ffi's feature fndsa-multi (the node library) must also carry the four licence files of items 5 and 6.
 Inventory and evidence: docs/research/pqz-licence-inventory.md (G-LIC step 1).
 
 -------------------------------------------------------------------------------------------------------------------

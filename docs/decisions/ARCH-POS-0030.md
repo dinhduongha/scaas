@@ -365,3 +365,35 @@ end and review date as the fuzz lock's. Every lock that takes `pqz-ffi` without 
 direct dependencies of `pqz-ffi`: `cc` (feature `pqzl-c`, a minor behind: row `cc` 1.4 of `scripts/deps_exceptions.toml`,
 path `pqz-core/ffi/`) and `sha2` (feature `prove`, a patch behind: a warning only); the note beside each pin names
 this Change.
+
+Change (owner: yes, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; review row B-5 of the `fndsa512-multi` L0
+and L1 review): **`pqz-ffi`'s lock at Aerie's lower versions is confirmed for the test chains.** The Change above
+(`pqz-ffi`'s lock follows the pinned Aerie lock) stands with the owner's confirmation, under three conditions:
+
+1. `cargo audit` on `pqz-core/ffi/Cargo.lock` reports no vulnerability in a package that the Aerie downgrade or the
+   Aerie and Akita dependencies brought into that lock.
+2. It ends at the next Aerie pin. A new pin re-decides every version in the lock.
+3. `sha2`, `zeroize` and `cc`, the three lowered packages that are relevant to cryptography (a hash, the wiping of
+   secrets, the compiler driver of the C core), are named in the mainnet bar of `fndsa512-multi`
+   ([CTR-UA-0076](CTR-UA-0076.md)).
+
+The confirmation covers the test chains only; it says nothing for a chain with value. Not taken: a second library
+for `FNDSA_MULTI` with a lock of its own (a second reviewed hash per set and a second load path). Record of condition
+1: `runs/2026-12-14-fndsa-multi-t15-audit-summary.txt` (the four locks that build `pqz-core/fndsa-multi`; advisory
+database of 2026-12-14): no vulnerability in such a package; two warnings on packages that came with Aerie, `paste`
+1.0.15 (unmaintained, RUSTSEC-2024-0436) and `pin-project-lite` 0.2.17 (yanked), which are not vulnerabilities. The
+run was made once by hand: no scheduled `cargo audit` reads `pqz-core/ffi/Cargo.lock` yet, so a later advisory on a
+lowered package is seen only when the run is repeated. Row `cc` 1.4 of `scripts/deps_exceptions.toml` carries the
+ruling.
+
+Change (controller, owner: no, owner may override, 2026-12-14; call 15-A of the same review): **the scope of
+condition 1 above is the packages Aerie and Akita brought.** The same run reports one vulnerability on
+`pqz-core/ffi/Cargo.lock`: RUSTSEC-2026-0620 on `curve25519-dalek` 4.1.3. It is outside the condition, for two reasons.
+It predates the branch: 4.1.3 is a direct dependency of `pqz-ffi` (the X25519 of the sealed opening) and was in that
+lock at the merge base, so neither the Aerie downgrade nor an Aerie or Akita dependency brought it; it has its own
+row in `scripts/deps_exceptions.toml`, which ends at a `schnorrkel` release on `curve25519-dalek` 5. And it is not
+reachable: the advisory is in the AVX-512 IFMA backend, which 4.1.3 compiles only under `cfg(nightly)`, and its build
+script sets that only when the compiler is a nightly `rustc`; the builds of this repository run on the stable
+toolchain that `rust-toolchain.toml` pins (the Change of 2026-11-30 above). `RUSTC_BOOTSTRAP`, which one sanitizer
+script sets, does not change the channel the build script reads. A build on a nightly toolchain is outside this
+call and must re-check it.
