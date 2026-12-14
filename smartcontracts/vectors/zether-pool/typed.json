@@ -153,5 +153,41 @@
    "signArgs": "0x",
    "signedDigest": "0xe340f7adcf08cc1b9425f3d9872dfca07a0d707b3dd1405b166f01a7db3e728b"
   }
- ]
+ ],
+ "custody": {
+  "note": "ZAP-53 custody attestation (zether-pool L3 Task 4): ZetherPoolCustody under the portable domain; role 1's recordDigest is rows' depositPublic signedDigest. memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7 appends roles 2, 3.",
+  "domain": {
+   "name": "SCaaS UA Portable",
+   "version": "1"
+  },
+  "typeString": "ZetherPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)",
+  "typehash": "0x970f69d67fd3e01c3467b574498b59e498124e8efbfcc913dd46eb6ae1f57748",
+  "rows": [
+   {
+    "name": "role1/native",
+    "memberKind": 1,
+    "message": {
+     "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
+     "member": "0xf1bd6890304e38b7deb7239b761ac68b6207d6d6ea4f099edf63f0e0eb275de8",
+     "role": 1,
+     "recordDigest": "0xca71b7833bb3127a00d37069b2facdd1430ab73dfc321340c6b4d2e53afc46f1"
+    },
+    "structHash": "0xc544d888d0dffd3906ada855ccb92b7796665df6aec5796250afa54a84006bc8",
+    "typedDigest": "0xa68291a0a29c128962431a36c16123bb8bc758ef5ee9240f6f26b56f2e9d5817"
+   },
+   {
+    "name": "role1/ua",
+    "memberKind": 264,
+    "message": {
+     "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
+     "member": "0x3d32c25190022bbd3e450034f2edc760374f37211fa3c2eff521c1752b2d8f03",
+     "role": 1,
+     "recordDigest": "0xca71b7833bb3127a00d37069b2facdd1430ab73dfc321340c6b4d2e53afc46f1"
+    },
+    "structHash": "0xfeafbdac0346090c76708cf5fcd4bb1153526da2a47267497a5e098a461d2780",
+    "typedDigest": "0xf2287440fcf4536e2eead7cd37d1ae22e2c7a04df4cc4777a079e676c65d7bbd",
+    "uaMessage": "0x0891bf922b767028ddc827472b8fa74270b5b54f9f7aa97856e3b3562eacbdaf"
+   }
+  ]
+ }
 }

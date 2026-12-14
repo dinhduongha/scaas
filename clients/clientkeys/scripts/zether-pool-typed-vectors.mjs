@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { abiEncode, concatBytes, fromHex, hex, keccak_256, utf8ToBytes } from "../src/bytes.js";
 import { TYPED_OPS, encodeType, hashStruct } from "../src/evm.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
+import { PORTABLE_DOMAIN, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
 
 const OUT = process.argv[2] ?? fileURLToPath(new URL("../../../smartcontracts/vectors/zether-pool/", import.meta.url));
 /** The BLS12-381 group order (`ZetherPoolTypes.R`). */
@@ -394,6 +395,42 @@ export function typedRows() {
   ];
 }
 
+// ZAP-0053 "Custody attestation" (zether-pool L3 Task 4, plan review U-14; controller call 2: a new list): the building
+// member's `ZetherPoolCustody` under the registry's portable domain, here role 1 (a deposit, `recordDigest` its signed
+// digest of §5, the public deposit row's). A native member signs the typed digest, a UA member
+// `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`. Task 7 appends roles 2 and 3 and the negatives.
+export const CUSTODY_TYPES = {
+  EIP712Domain: [
+    { name: "name", type: "string" },
+    { name: "version", type: "string" },
+  ],
+  ZetherPoolCustody: fields("bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest"),
+};
+const custodyRow = (name, memberKind, recordDigest) => {
+  const m = { msig: w("custody.msig"), member: w(`custody.member.${name}`), role: 1, recordDigest };
+  const structHash = hex(hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m));
+  const typedDigest = hex(
+    keccak_256(concatBytes(new Uint8Array([0x19, 0x01]), portableDomainSeparator(), fromHex(structHash))),
+  );
+  const row = { name: `role1/${name}`, memberKind, message: m, structHash, typedDigest };
+  if (name === "ua") row.uaMessage = hex(uaMessage(memberKind, purposeTag("zether-pool"), fromHex(typedDigest)));
+  return row;
+};
+export function custodyVectors(rows) {
+  const deposit = rows.find((r) => r.name === "depositPublic").signedDigest;
+  const typeString = encodeType(CUSTODY_TYPES, "ZetherPoolCustody");
+  return {
+    note:
+      "ZAP-53 custody attestation (zether-pool L3 Task 4): ZetherPoolCustody under the portable domain; role 1's " +
+      "recordDigest is rows' depositPublic signedDigest. memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
+      "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7 appends roles 2, 3.",
+    domain: PORTABLE_DOMAIN,
+    typeString,
+    typehash: hex(keccak_256(utf8ToBytes(typeString))),
+    rows: [custodyRow("native", 0x0001, deposit), custodyRow("ua", 0x0108, deposit)],
+  };
+}
+
 export function typedVectors() {
   return {
     note:
@@ -405,6 +442,7 @@ export function typedVectors() {
     domain: DOMAIN,
     structs: STRUCT_NAMES.map((t) => ({ name: t, typeString: typeString(t), typehash: typehash(t) })),
     rows: typedRows(),
+    custody: custodyVectors(typedRows()),
   };
 }
 

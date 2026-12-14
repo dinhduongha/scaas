@@ -5,6 +5,7 @@
 //! module's surface (ZAP-0074). Zether ≠ PQZ. UNAUDITED.
 
 pub mod tree;
+pub mod typed;
 
 /// The pool crate's version, as linked (Task 1: the link under feature `zether`).
 pub fn pool_crate_version() -> &'static str {
