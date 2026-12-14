@@ -1220,7 +1220,7 @@ withdraw is approved, not signed: the confirmation is CLI-SDK-0009's; by default
 a self-relay only on the user's explicit choice after the display names the link, without it zero sends. A view
 handle is refused.
 
-**Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another device of the same seed spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
+**Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another withdraw of the same seed (another device's, or this device's own second call, fix re-read 5, Z-R25) spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
 
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
@@ -1320,7 +1320,11 @@ event and nonce). A gateway's status never ends a row (Task 18).
 withdraw is landed with `payout: unproven`; with an in-pool transfer the result adds `change: proven` (the matched
 delivery proves the transfer, not the public payout); only a hidden-amount withdraw is `payout: proven`. Test:
 `in_pool_withdraw_with_a_repeated_delivery_is_payout_unproven` (two devices of one seed, two recipients, the second
-repeating the first's delivery bytes). Mutant: `payout-proven-on-matched-delivery`, killed by it. (2) When several
+repeating the first's delivery bytes). Mutant: `payout-proven-on-matched-delivery`, killed by it. Test (fix re-read 5, Z-R25; controller call 309):
+`two_calls_of_one_device_one_record_both_payout_unproven` (a plain withdraw whose job read `dead` while its attempt
+can still land, then a second call for the same note, amount and fee to another recipient; each landing order:
+both operations landed with `payout: unproven`, neither recipient reported as paid; a second call at another
+amount, the control: one landed, one consumed). (2) When several
 attempts match the landed record (a plain public-amount withdraw built for two relayers at one fee), the operation is
 landed once, the result names every matching attempt and says the relayer paid is not known from state; no event read
 is made. Test: `two_relayers_one_fee_both_attempts_named` (each inclusion order, no logs; fees 2 and 5 naming one
@@ -1433,9 +1437,8 @@ operation none of whose jobs has read `dead`.
 read before, nothing is proved or posted because of it, no cause is read from it, no relayer is taken as free by
 it, and no further attempt of that operation is built by the SDK. The status ends no row (a row ends by ZAP-0077's
 facts) and no operation; the result carries the operation's state and the job's status and error. A new attempt
-starts only with the caller's new withdraw call: a new operation and a first submission from state read then. Its
-`intent_id` is the digest of its own fields; under an id the gateway already holds, the SDK passes on the gateway's
-answer (ZAP-0090: a `dead` row, a first post; a live row, `200` with its state).
+starts only with the caller's new withdraw call: a new operation and a first submission from state read then. The
+SDK posts it and passes on the gateway's answer, which is the node's rule alone (ZAP-0090; controller call 309).
 Tests: `job_held_by_every_relayer_proves_nothing` (one relayer, its admitted job read `queued` under
 `POOL_ROOT_STALE`, the note root out of the ring: zero proofs and zero posts while queued, with and without a
 restart and a `resume` between two polls; two relayers each holding a job: the same);
@@ -1444,10 +1447,10 @@ zero posts to the other; the control; the refusal `POOL_NOT_ADMITTED: pending` i
 `dead_job_builds_nothing` (a job read `dead`: zero proofs and zero posts, the counts unchanged after the same
 terminal job is polled again and after a restart and a `resume`; parametrized over the error, `POOL_REPROVE` and
 "expired before submit", over the job read `queued` before or never, over the state, the note root out of the ring
-and both roots held, and over the list: one relayer, a second one free, a second one holding a live job that then
-lands, the operation landed; the result names the operation's state and the job's error, the dead attempt's row
-live until its block bound and expired after it; then the caller's second call: one proof, one post, a first
-submission, the control).
+and both roots held, and over the list: one relayer, a second one free, a second one holding a live job; the result names the operation's state and the job's error; with no attempt
+landed, the dead attempt's row live until its block bound and expired after it, then the caller's second call: one
+proof, one post, a first submission, the control; with the second relayer's job landed, the operation landed and
+the caller's second call refused for the spent note, zero proofs and zero posts, fix re-read 5, Z-R27).
 Mutants: `reprove-while-a-relayer-holds-the-job`, killed by the first's proof counts (its variant that reads the
 list's length alone, by the two-relayer case); `build-after-dead`, killed by the third's zero counts.
 Removed with call 307's build after `dead` (call 308): the tests `job_held_by_every_relayer_proves_nothing_until_dead`

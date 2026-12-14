@@ -164,7 +164,9 @@ The node computes it from the named fields; a client value that differs is `400 
 the wallet before it posts; a withdraw proved again against a newer root has another id, and the claim of
 NODE-JOB-0030 still lets only one withdraw of a nullifier be live. The id is the job's origin key in `~gateway`. A post
 whose id names a stored row answers `200` with that row's state; a row `dead` is followed by a first post at the next
-origin generation, as [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) states for the signed entries. A withdraw's id
+origin generation: [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s rule for a proof-carrying PQZ entry, which
+this rule extends to the pool entries. That rule's "Other kinds keep generation 0" and the `origin.generation` row of
+`docs/node/job-api.md` are amended with it (ZAP-0088; fix re-read 5, Z-R23). A withdraw's id
 does not cover its proof bytes (a signed entry's does: its struct holds the proofs' hashes), and a second post under
 a stored id is never compared with the stored body and never replaces it.
 Pins: one withdraw posted twice, `202` then `200` with one job; a second proof of the same nullifier, another id,

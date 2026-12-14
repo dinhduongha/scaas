@@ -226,11 +226,10 @@ relayer can still land, and the operation expires when each of its attempts has.
 state (ZAP-0077, with the note's, ZAP-0078) and beside it the job's status and error as the gateway gave them.
 **A new attempt starts only when the caller calls the withdraw again.** That call is a new operation and a first
 submission: built from state read then, shown and confirmed as any first submission, refused as one (a spent note
-among them); the one nullifier lets at most one of all the attempts land. Its `intent_id` is the digest of its own
-fields (ZAP-0090), and the proof bytes are outside it, so a build whose roots, relayer, fee and bounds all equal the
-dead job's has the dead job's id. The gateway takes a post under an id whose row is `dead` as a first post at the
-next origin generation, and answers a post under an id whose row is live `200` with that row's state (ZAP-0090); the
-SDK passes on what the gateway answers and adds no rule of its own.
+among them); the one nullifier lets at most one of all the attempts land. The SDK posts it and passes on the gateway's
+answer. What its `intent_id` is, and what a post under an id the gateway already holds is answered, are the node's
+rules alone ([ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090)) and are restated nowhere here (controller
+call 309; fix re-read 5, Z-R23, Z-R24, Z-R26).
 Tests: one relayer whose admitted job reads `queued` under `POOL_ROOT_STALE`, the note root out of the ring: no
 proof and no post while that job is queued, with and without a restart and a `resume` between two polls; two
 relayers, each holding a job of the operation: the same; two relayers, one free, the control: one proof, bound to
@@ -239,9 +238,11 @@ job killed by the proof counts (one that reads the list's length alone, by the t
 zero proofs and zero posts, the counts unchanged after the same terminal job is polled again and after a restart
 and a `resume`, over the error (`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never,
 the state (the note root out of the ring; both roots still held) and the list (one relayer; a second one free; a
-second one holding a live job, which then lands: the operation landed); the result names the operation's state and
-the job's error, the dead attempt's row live until its block bound and expired after it; then the caller's second
-call, the control: one proof and one post, a first submission. A mutant that builds an attempt when a job reads
+second one holding a live job); the result names the operation's state and the job's error. With no attempt
+landed, the dead attempt's row is live until its block bound and expired after it, and the caller's second call is
+the control: one proof and one post, a first submission. With the second relayer's job landed, the operation is
+landed and the caller's second call is refused for the spent note: zero proofs and zero posts (fix re-read 5,
+Z-R27). A mutant that builds an attempt when a job reads
 `dead` killed by the zero counts. A relayer orders
 a queued withdraw before newer inserts of its own lane (ZAP-0057); nothing on chain is added.
 
@@ -313,9 +314,11 @@ whatever the slot holds; round-2 review Z-8); a payment KEM version, CLI-SDK-001
 prove** (Codex L3L4 B-1): a kind-1 record holds neither the recipient nor the leg, and without an in-pool transfer the
 change leaf follows from the note, the amount and the fee alone (ZAP-0053's `ρ′`), so two withdraws of one note with
 one amount and fee to two recipients leave the same record. Only the note's seed proves either (the proof takes
-`ask`), so the other can only come from another device of that seed, or a restore of it. The SDK therefore reports a
+`ask`), so the other can only come from that seed: another device of it, a restore of it, or another withdraw call on
+this device while an attempt of an earlier one can still land (ZAP-0060; fix re-read 5, Z-R25; controller call 309). The SDK therefore reports a
 kind-1 withdraw as landed with `payout: unproven`: the note was spent by a withdraw of
-this amount and fee, and the recipient and leg are this operation's unless another device of the seed spent the note;
+this amount and fee, and the recipient and leg are this operation's unless another withdraw of the seed's spent the note (two
+operations of this device whose records coincide are each shown so, neither recipient stated as paid);
 it never states more. That holds with an in-pool transfer too (Codex full read of 2026-12-14, C-2; controller call
 300, which replaces "a withdraw with an in-pool transfer is landed with `payout: proven`"): its delivery record
 matches one build's bytes, but those bytes are public once the attempt is sent and `ρ′_free` is fixed by the nullifier
@@ -324,7 +327,7 @@ delivery. The matched delivery proves the in-pool transfer and nothing about the
 `change: proven` beside `payout: unproven`. A hidden-amount withdraw (its record names `Y_rcpt`) is landed with
 `payout: proven`. **A stated limit** (owner 2026-12-13, review
 B-1): a public-amount withdraw (plain, or with an in-pool transfer whose delivery the other device repeats: the same
-limit read over that form, controller call 300) whose note another device of the same seed spends with the same amount and fee
+limit read over that form, controller call 300) whose note another withdraw of the same seed (another device's, or this device's own second call) spends with the same amount and fee
 leaves no record of who was paid; no value is lost (the note pays one of the seed's own withdraws), and no event read
 or record field is added to decide it. **Attempts the record cannot tell apart** (Codex full read of 2026-12-14, B-24;
 controller call 301): a kind-1 record holds no relayer either, so a plain public-amount withdraw built again for
@@ -435,7 +438,9 @@ received only once its block is final (controller call 66); the terminal facts a
 the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired, never cancelled;
 two devices of one seed withdrawing one note with one amount and fee to two recipients, one landing: neither reports
 the other's recipient as paid, both `payout: unproven`, and the same pair as hidden-amount withdraws to two `Y_rcpt`:
-one landed and proven, the other consumed (Codex L3L4 B-1); the same pair as public-amount withdraws with one in-pool
+one landed and proven, the other consumed (Codex L3L4 B-1); one device, a plain withdraw whose job read `dead`
+while its attempt can still land, then a second call for the same note, amount and fee to another recipient:
+whichever lands, both operations `payout: unproven`, neither recipient reported as paid (Z-R25); the same pair as public-amount withdraws with one in-pool
 transfer, the second device repeating the first's delivery bytes for another recipient: whichever lands, both report
 `change: proven` and `payout: unproven`, neither the other's recipient as paid (C-2; a mutant that reports `payout:
 proven` on a matched delivery killed by it); one plain public-amount withdraw built for relayers A and B at one fee,
