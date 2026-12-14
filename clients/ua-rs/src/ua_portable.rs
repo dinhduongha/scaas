@@ -180,6 +180,64 @@ pub fn payment_kem_record_message(
     )
 }
 
+/// ZAP-0054: a published payment request (`setPaymentRequest`); `kemPkHash` (Task 25d) zero when the request names no key.
+pub const PAYMENT_REQUEST_RECORD_TYPE: &str = "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)";
+/// A published payment request's named fields (`UAPaymentRequestRecord`); `a_k` 32 B for family 1, 64 B for family 2.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentRequestRecord {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub seq: u32,
+    pub kem_version: u64,
+    /// zero: the request names no key; otherwise `keccak256(kemPk)` of the version's key
+    pub kem_pk_hash: [u8; 32],
+    pub k: u32,
+    pub a_k: Vec<u8>,
+}
+impl PaymentRequestRecord {
+    /// `hashStruct(UAPaymentRequestRecord)` (`UAKinds.paymentRequestHash`: `aK` hashed, `kemPkHash` signed as given, zero
+    /// included). Refused first, as clientkeys' `paymentRequestHash` and the registry do: a family not listed
+    /// (`PaymentKemFamily`), the zero token (`PaymentRequestToken`), `aK` not of the family's length
+    /// (`PaymentRequestLength`); the registry's other checks (chain, version, key, seq) read chain state.
+    pub fn hash(&self) -> Result<[u8; 32]> {
+        let len = match self.family {
+            1 => 32,
+            2 => 64,
+            f => return Err(UAError::PaymentKemFamily(f)),
+        };
+        if self.token == [0u8; 20] {
+            return Err(UAError::PaymentRequestToken);
+        }
+        if self.a_k.len() != len {
+            return Err(UAError::PaymentRequestLength(self.a_k.len()));
+        }
+        let mut token = [0u8; 32];
+        token[12..].copy_from_slice(&self.token);
+        Ok(keccak(&[
+            &keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes()),
+            &self.ua,
+            &word(self.family as u64),
+            &self.chain_uid,
+            &token,
+            &word(self.seq as u64),
+            &word(self.kem_version),
+            &self.kem_pk_hash,
+            &word(self.k as u64),
+            &keccak256(&self.a_k),
+        ]))
+    }
+    /// The record's digest under the portable domain.
+    pub fn digest(&self) -> Result<[u8; 32]> {
+        Ok(typed(&self.hash()?))
+    }
+    /// What a UA of `kind` signs: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+    pub fn message(&self, kind: u16) -> Result<[u8; 32]> {
+        ua_message(kind, &purpose_payment_kem(), &self.digest()?)
+    }
+}
+
 /// `hashStruct(UAPortableRecord{ua, kind, pqzKeyHash, kem})`, `kem_record_hash` = [`kem_record_hash`] (the zero record's
 /// hash when there is none).
 pub fn portable_record_hash(

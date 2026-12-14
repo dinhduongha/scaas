@@ -1740,7 +1740,7 @@ mod tests {
     }
 
     /// ZAP-0054 (Task 25b): the published payment request's rows, by name, both families, both lanes (the first request of a
-    /// `(ua, family, token)` and the next).
+    /// `(ua, family, token)` and the next); Task 25d: each the worst of `kemPkHash` zero and set, both measured (`-kemhash`).
     #[test]
     fn reference_has_the_payment_request_rows() {
         let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
@@ -1757,6 +1757,10 @@ mod tests {
                     .filter(|r| {
                         r["gas"].as_u64().is_some_and(|g| g > 0)
                             && r["regular"]["gas"].as_u64().is_some()
+                            && r["source"].as_str().is_some_and(|s| {
+                                s.contains("zether-bls12381-kemhash")
+                                    && s.contains("mldsa87-kemhash")
+                            })
                     })
                     .count();
                 assert_eq!(n, 1, "setPaymentRequest/{kind} fresh={fresh}");

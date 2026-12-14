@@ -3778,9 +3778,11 @@ contract UARegistryUaPortableTest is UARegistryBase {
         // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
         // tag(), +29 a tag; each later native kind adds 29 again): register msig-classical 202,778 -> 202,807; register
         // msig-pq-native 363,185 -> 363,272; setKemKey fndsa512/v2 2,524,889 -> 2,524,918 at each of the four sets
-        if (h == keccak256("register msig-classical")) return (205202, 1115370);
+        // PQZ L2 Task 25d (the payment request's `kemPkHash`: the registry face's dispatch moves): register msig-classical
+        // 205,202 -> 205,245; register msig-pq-native 365,586 -> 365,607
+        if (h == keccak256("register msig-classical")) return (205245, 1115370);
         if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3371928, 70713540);
-        if (h == keccak256("register msig-pq-native")) return (365586, 1360170);
+        if (h == keccak256("register msig-pq-native")) return (365607, 1360170);
         if (h == keccak256("setKemKey mldsa65/v2 n2048-kmax1024")) return (357272, 7991190);
         if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20249, 0);
         if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2525010, 3947400);

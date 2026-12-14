@@ -951,9 +951,10 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
 
   <a id="request-kem-hash"></a>**`kemPkHash` names the request's key, and is optional** (owner 2026-12-13, owner: yes; Codex L3L4 review, row D-2
   of this design and row D-1 of the PQZ design; this paragraph and the rules below that name the field are its one
-  definition, every other layer links here). Status: **SPECIFIED, not built**: the built registry
-  ([CTR-UA-0075](../../contracts/accounts.md#CTR-UA-0075)) holds the record without the field until Task 25d of the
-  [plan that holds the pieces both pools share](../plans/2026-12-05-pqz-anonymity-l2.md) (its Part S). **Non-zero**, it is `keccak256(kemPk)` of the payment KEM
+  definition, every other layer links here). Status: **BUILT on EVM at the contract, the node and
+  the vectors** ([CTR-UA-0075](../../contracts/accounts.md#CTR-UA-0075), Task 25d of the
+  [plan that holds the pieces both pools share](../plans/2026-12-05-pqz-anonymity-l2.md), its Part S; UNAUDITED); the
+  payer's check and the wallet's default SPECIFIED (L3, L4). **Non-zero**, it is `keccak256(kemPk)` of the payment KEM
   key the request was issued for: a payer by UA accepts only the payment KEM record of `(ua, family, kemVersion)`
   whose key hashes to it (the payer rule below), so no node can pair this request with another key published under
   the same version. **Zero** is absent: the request binds `kemVersion` alone, the behaviour before this field, with
