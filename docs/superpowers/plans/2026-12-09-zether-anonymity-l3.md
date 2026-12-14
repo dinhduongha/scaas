@@ -763,6 +763,17 @@ word; `poolNextIndex`), and without it is `Argument`. An entry whose position is
 exactly as one whose position holds another leaf, whatever its mark; an entry whose position is below the count
 and whose leaf word the call was not given is not used and is returned as it was.
 
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-4; controller call 296 of the PQZ anonymity spec's §17):** ZAP-0074 "The SDK's own records": beside the kept entries the facade seals and opens the SDK's records in a second
+form (the box's outer form; the label `"SCAAS-ZAP-RECORD-V1"` in the key's `info` and the associated data; a
+record type and a scope in the associated data, one pool or the UA with `chainUid` and `token` all zero, the UA's
+scope on the spend handle only). Required properties: the record call returns the plaintext to its caller and a
+kept entry's call never does; the two forms never cross; a record of another UA, tier, type or scope, or one
+changed in one byte, is refused with nothing returned. The type encoding is this task's, stated in its commit.
+Tests: `record_sealed_and_opened_under_ua_scope`, `record_refused_under_other_ua_type_scope` (three cases, the
+matching open as control), `kept_entry_refused_by_record_call`, `record_refused_as_entry_by_a_pool_call`,
+`record_one_byte_changed_refused`. Mutants: `record-aad-without-type`, `record-aad-without-scope`,
+`record-key-is-the-box-key` (a kept entry opens as a record), each killed by its case.
+
 - [ ] **Step 1: tests:** every seal and open row of `delivery.json`; `open_returns_no_rho`; a note for `a_k`
   delivered under another version dropped (R-6); under `CREATOR` a `passed = 0` delivery reported unpassed
   (controller call 110); `seal_refuses_unchecked_request`; the refusal rows through the reader of RFP-0004; the
@@ -961,6 +972,13 @@ and the list's form; every dedication refusal is the SDK's.
 
 **Restated from the spec (round 2):** ZAP-0087 (verdict Z-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; ZAP-0075's row); a handle's own export does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (ZAP-0077; L4 Task 16), not this layer's. Tests: an export with `seed` and `key` replaced, and one made from the same UA's shared key for another token with this token named, each with a genuine KEM branch and `check` recomputed over the changed bytes, import, and the returned `check` differs from the genuine export's, the genuine bytes returning the shown value as control. ZAP-0074 (round-2 review Z-14): a box of a shared incoming handle refused by a per-version incoming handle of the same UA and token, and the reverse.
 
+**Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** ZAP-0087's Change of 2026-12-14: a per-version view handle issues only when a carried entry dedicates its token to
+its version. The refusal (`KemVersionDedicated`) is the SDK's (L4 Task 13); this layer adds no check and no byte.
+Required of this task, already among its properties: the import returns the handle's scope and version and the
+carried entries byte for byte, so the SDK can decide; the export's shown terms for a per-version key (ZAP-0075's
+row, Task 19) say that the importing device issues only when the bytes dedicate the token to it. Test:
+`per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry).
+
 - [ ] **Step 1: tests** (ZAP-0076's list): an export refused unconfirmed; `view_key_fields_by_tier` (the three
   exportable forms' exact fields against `derivations.json`, the spend handle as issuer and control; no field of a
   higher tier or scope, no signing key); a per-version import whose KEM seed is off the registered record refused; a
@@ -1098,6 +1116,13 @@ an `msig` member, or by a native id. Each signature is refused when a shown term
 two deposit rows, the hidden deposit's resolved `auditor` choice, the mode lines, the `msig` custody line and the
 group-key terms included). The transfer's fee beneficiary is built and shown as given: a
 native id and a SIGNING UA of another kind pass (CTR-ZTH-0005's Change of 2026-12-08).
+
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** ZAP-0075 "The shown payee names the request's key and index": the payee terms of the hidden and the public deposit
+are the request's recipient UA, KEM version, `kemPkHash`, `k` and `a_k`, and the checked call compares all five
+with the checked request its seal takes (Task 10, Task 11); one that differs is `Argument`, nothing signed, nothing
+sealed. Tests: `deposit_refused_on_replaced_kem_key` (the request's `kemPk` and matching `kemPkHash` replaced after
+the terms were given; hidden and public), `deposit_refused_on_replaced_k`, the unchanged request signed as the
+control. Mutants: `disp-payee-kemhash-unchecked`, `disp-payee-k-unchecked`, each killed by its case.
 
 - [ ] **Step 1: tests:** under `vectors`, each of the 7 rows of `entries.json` reproduced byte for byte and its
   statement digest equal, the count asserted (row 6, the re-laid delivery of L2's E-2, among them: it changes no
@@ -1384,6 +1409,12 @@ seed and the creator memo. It returns ZAP-0076's resend form and no secret. No r
 rebuild (a stale entry, a request whose `a_k` is not the opening's owner, another value, a hidden value the
 handle does not have): `Argument`, nothing sealed. The payee's repair is `poolImport` above; a resend made from
 the rebuild and one made from the entry carry the same opening.
+
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-3):** ZAP-0074: `poolImport` returns what `poolScan` returns for an accepted note, its position, `v`, `label`, `passed`,
+`k` and, on a handle that returns it, its nullifier (none on an incoming handle), in place of "its position and
+`v`" above. Tests: `import_returns_label_passed_k` (the spend, the full and an incoming handle),
+`import_returns_nullifier_on_spend_and_full_only`, `import_returns_no_rho`. Mutants: `imp-returns-position-and-v-only`
+killed by the first; `imp-nullifier-on-incoming` killed by the second.
 
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;
   an incoming handle's scan with no nullifier; a valid, a wrong (amount; position), a spent and a duplicate

@@ -435,6 +435,12 @@ never confirmed.
 
 **Restated from the spec (round 2):** ZAP-0078 keeps an imported view handle's `check` confirmation with the handle in the sealed store, absent until `zether_anon_view_key_check_confirm` (verdict Z-1); test: the confirmation still there after the profile is closed and reopened, dropped at lock in a hidden set.
 
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-4):** the records of this task are sealed and opened through `ua-rs`'s record form (ZAP-0074 "The SDK's own records"; L3
+Task 10), under a pool's scope or, for the dedication list and a cosigner's role-2 attestations, the UA's; the
+openings stay kept entries the SDK never opens. Tests: `ua_scope_records_survive_reopen_without_a_token` (a role-2
+attestation and a two-chain dedication list, over a plain `SecureStore`); mutant `store-ua-record-under-a-pool-scope`
+killed by it.
+
 - [ ] **Step 1: tests:** each record kind written, the SDK reopened over the same store, read back equal; the raw
   stored bytes hold no label, value, UA of a payee or `kemPk` in clear (a byte search, with a clear-store positive
   control); two tokens of one chain and two chains of one chain id kept apart; a conflicting write refused and
@@ -546,6 +552,12 @@ opening is returned or stored; an accepted opening is merged with the scan's not
 resend is built for a deposit this wallet made for another owner, sealed under the payee's `kemPk` taken from the
 paid request kept with the deposit's record, never read again (controller call 64 of the spec); its output is bytes
 for any channel, and the SDK sends them nowhere. A view handle keeps the import and is refused the resend.
+
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-3):** the import takes the label, `passed`, `k` and, on a handle that returns it, the nullifier from `poolImport` (L3 Task
+21), and treats the merged note as a scanned one: the label checked before it is shown, an unpassed delivery
+marked, a spent one followed (ZAP-0056). Tests: `imported_note_with_excluded_label_shown_excluded`,
+`imported_unpassed_delivery_shown_unpassed`, `imported_spent_note_followed_on_the_spend_handle`; mutant
+`imp-skips-the-label-check` killed by the first.
 
 - [ ] **Step 1: tests:** ZAP-0054's import tests (a valid, a wrong-amount, a wrong-position, a spent and a
   duplicate opening); the request trace of a refused import equal to that of an accepted one; a resend made with
@@ -828,6 +840,15 @@ gap limit binding issuance only; the chain word is the registry's and the token 
 
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-3): the default `k` is one above every `k` of that version issued and every `k` of that version a scanned note used, so a restore never issues a paid `k` again; an explicit `k` is the caller's, used as given. Tests: a restore after a paid request: the default `k` above the paid one; after an unpaid request only: that `k` may be issued again (the stated limit). A request on a UA without version 1 takes version 1 first (Task 11). The request record's `kemPkHash` (ZAP-0054, owner 2026-12-13) is L2 Task 25d's prerequisite, restated before this task starts.
 
+**Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** ZAP-0077's request row, ZAP-0087's Change of 2026-12-14: on a per-version view handle `zether_anon_request` issues
+only when one of the handle's carried entries dedicates its token to its version; otherwise `KemVersionDedicated`,
+decided from the carried entries before any read, with no request and no `k` taken. The shared incoming, the full
+and the spend handle are unchanged. Tests: `per_version_handle_issues_for_its_carried_token` (the positive
+control), `per_version_handle_refuses_a_token_it_does_not_carry` (zero requests, the `k` history and the recorded
+reads unchanged), `per_version_handle_of_a_shared_version_watches_and_issues_none` (its scan still returns the
+version's deliveries), `shared_and_full_handles_issue_for_a_shared_version_token` (the control); mutant
+`request-skips-the-carried-entry-check`, killed by the second and third.
+
 - [ ] **Step 1: tests:** a `kemPkHash` of another seed refused, the own one issued; two requests with two `k`;
   the gap limit reached refused as `ua-rs` names it and a `k` freed by a received note issued; a request on each
   view handle issued (the positive control of Task 16's refusals).
@@ -918,6 +939,11 @@ refused, with zero sends, every call that proves, signs or seals for another par
 handle's type: the SDK holds no flag that grants a right.
 
 **Restated from the spec (round 2):** ZAP-0077 and ZAP-0087 (verdict Z-1): `zether_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's ZAP-0075 row shows the export's `check`; `zether_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value refused `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: ZAP-0077's `ViewKeyCheckUnconfirmed` row (the substituted `seed`/`key` export and the other-token branch, each with `check` recomputed: the display's value differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`); the tier refusals' positive control "a request on each view handle" runs with its `check` confirmed; a mutant that drops the gate killed by the zero-requests case.
+
+**Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** `zether_anon_view_key_import`'s display says, for a per-version handle, that it issues for its token (a carried
+entry dedicates it) or that it watches only (ZAP-0087's Change of 2026-12-14); where this task's tests issue a
+request on a per-version view handle, its bytes carry the token's entry. Test:
+`per_version_import_display_says_issues_or_watch_only`.
 
 - [ ] **Step 1: tests:** a full export from an incoming handle and a shared or another version's export from a
   per-version handle refused; a per-version export from a shared handle and the spend handle's exports as controls;
@@ -1042,6 +1068,10 @@ unless set; set on a self-deposit, the SDK has `ua-rs` build a dummy record of a
 deposit carries it, so its delivery slot is written as a payment's is; the quote prices it (its state gas is in
 the gas row's variant) and the review names it; set with a payee, `Argument`, zero sends (controller call 11).
 
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
+recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
+L3 Task 16's refusal).
+
 - [ ] **Step 1: tests:** a self-deposit, a deposit on a request and one by UA alone, each landed on the fake chain
   and found by the payee's scan; each refusal with zero sends beside its control (another token, another
   `chainUid`; a `kemPk` one byte off; none published; an unverified record); the trace rule on an off-chain
@@ -1073,6 +1103,10 @@ operation: every request before the facade's prove call, none after, on success 
 no request; `submit` checks freshness, the gateways and the payer after the confirmation. The entry is
 relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sendCounter` with a fresh `t.salt`
 (ZAP-0053's `ρ` rule: the two builds share no `ρ`), Task 28's.
+
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
+recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
+L3 Task 16's refusal).
 
 - [ ] **Step 1: tests:** the three payee forms landed and scanned; the refusals with zero sends; a beneficiary of
   each UA kind the fake gateway can announce built and sent unchanged; the paired request traces at `prepare`
@@ -1111,6 +1145,9 @@ a self-relay only on the user's explicit choice after the display names the link
 handle is refused.
 
 **Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another device of the same seed spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
+
+**Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
+recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer).
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's

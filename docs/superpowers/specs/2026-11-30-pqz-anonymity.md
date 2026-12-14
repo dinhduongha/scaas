@@ -1037,7 +1037,8 @@ of its carried entries dedicates to its own version, and refuses any other (`Kem
 of a shared version watches and issues none; no byte format changes. No funds are at risk (the spend key and the root
 view keys see every version): the effect is privacy and bookkeeping separation only. Rejected: a per-version export
 carrying every entry, which would give a third-party holder the private pool → version map (Codex re-read of
-2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117).
+2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117; both designs: the Zether design's
+ZAP-0087 with its Change of that day, ZAP-0075, ZAP-0077, ZAP-0078, a token in place of a pool).
 
 Added by the O4 review's second-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/`; each a
 controller call the owner may override; each for both designs, the Zether side in its own files):
@@ -2011,6 +2012,11 @@ next audit round). The owner closed the L0 review loop after this round:
 295. PQZ only: a verifier signer is counted only when its `valid_max_secs` is at least the verdict margin plus
      120 s (was plus 60 s), so that a multiple of 60 at or above head time + margin + 60 s exists at every head
      time (Codex re-read of 2026-12-14, B-6, C-5; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
+296. Zether only: call 294's twin. The Zether SDK's kept records that are no opening are sealed by `ua-rs` in a
+     second form of the box (label `"SCAAS-ZAP-RECORD-V1"`; a record type and a scope, one pool or the UA with an
+     all-zero chain word and token, in the associated data) and opened to the SDK; a kept entry stays opaque and
+     the two forms never cross (the same class as A-4 of the Codex re-read of 2026-12-14; Zether `ua-rs` ZAP-0074,
+     SDK ZAP-0078; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
