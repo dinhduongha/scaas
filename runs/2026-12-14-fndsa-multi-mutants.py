@@ -42,6 +42,22 @@ def upstream(pkg, target, test):
 ROOT_V1 = [(LIB, 'pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/r3";', 'pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/v1";')]
 MAGIC_V1P = [(WIRE, 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";', 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";')]
 
+FLIB = "pqz-core/fndsa-multi/src/lib.rs"
+SOURCE = "vendor/aerie-49b6c21/crates/aerie-falcon-native/src/source.rs"
+TRANSPORT = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/transport.rs"
+
+
+def crate(target, test):
+    """one test of pqz-core/fndsa-multi, exact name"""
+    return (
+        "scripts/capped bash -c 'cd pqz-core/fndsa-multi && CARGO_BUILD_JOBS=2 "
+        f"cargo test --locked --release {target} -- --exact {test}'"
+    )
+
+
+VERIFY = "--test verify"
+HEADER_DROPPED = [(SOURCE, "        if encoded.as_ref()[0] != P::PUBLIC_KEY_HEADER {", "        if false {")]
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -238,6 +254,83 @@ TASKS = {
               "    hasher.update(message);")],
             upstream("aerie-falcon-native", "--lib", "preprocess::tests::fixed_mode_framing_absorbs_salt_and_message_only"),
             "fixed_mode_framing_absorbs_salt_and_message_only ... FAILED",
+        ),
+    ],
+    # Task 6 (CTR-PQZ-0047, 0051, 0052): verify, the length bounds, the named refusals; the controller call 2026-12-14:
+    # the key header's degree byte against the expected parameter set
+    "t6": [
+        (
+            "the count comparison skipped (Aerie RecordCount)",
+            [(TRANSPORT, "    if public_keys.len() != records {", "    if false {")],
+            crate(VERIFY, "frames_other_than_the_round3_per_record_frame_are_bad_frame"),
+            "frames_other_than_the_round3_per_record_frame_are_bad_frame ... FAILED",
+        ),
+        (
+            "the common-salt frame accepted",
+            [(FLIB, "    if proof.starts_with(MAGIC_PCS) {", "    if proof.starts_with(MAGIC_PCS) || true {")],
+            crate(VERIFY, "the_common_salt_frame_is_bad_frame"),
+            "the_common_salt_frame_is_bad_frame ... FAILED",
+        ),
+        (
+            "a key coefficient bound <= q",
+            [(SOURCE, "        if residue >= FALCON_Q as u16 {", "        if residue > FALCON_Q as u16 {")],
+            crate(VERIFY, "bad_keys_name_their_record"),
+            "bad_keys_name_their_record ... FAILED",
+        ),
+        (
+            "the message applied to all records but the last",
+            [(FLIB, "        .map(|key| AggregationRecord::new(key, message.to_vec()))",
+              "        .enumerate()\n        .map(|(i, key)| AggregationRecord::new(key, if i + 1 == count { vec![0; 32] } "
+              "else { message.to_vec() }))")],
+            crate(VERIFY, "control_verifies"),
+            "control_verifies ... FAILED",
+        ),
+        (
+            "the keys sliced one byte off",
+            [(FLIB, "split_at(KEY_BYTES * count);", "split_at(KEY_BYTES * count - 1);")],
+            crate(VERIFY, "control_verifies"),
+            "control_verifies ... FAILED",
+        ),
+        (
+            "a refusal turned into valid",
+            [(FLIB, "    verify_aggregate(&setup, &statement, proof).map_err(|e| match e {",
+              "    verify_aggregate(&setup, &statement, proof).or(Ok::<(), AggregationError>(())).map_err(|e| match e {")],
+            crate(VERIFY, "a_changed_statement_or_salt_is_rejected"),
+            "a_changed_statement_or_salt_is_rejected ... FAILED",
+        ),
+        (
+            "the trailing-byte check skipped (Aerie read_pcs_section)",
+            [(WIRE, "        core::cmp::Ordering::Greater => {\n            return Err(AggregationError::MalformedProof(\n"
+                    "                MalformedProof::TrailingBytes,\n            ))\n        }",
+              "        core::cmp::Ordering::Greater => {}")],
+            crate(VERIFY, "frames_other_than_the_round3_per_record_frame_are_bad_frame"),
+            "frames_other_than_the_round3_per_record_frame_are_bad_frame ... FAILED",
+        ),
+        (
+            "the wrapper kept per k",
+            [(FLIB, "FalconVerifierSetup::from_derived_setup(count, base.akita().setup().clone())",
+              "FalconVerifierSetup::from_derived_setup(base.records(), base.akita().setup().clone())")],
+            crate("--test sequence_1_8_1", "verdicts_do_not_depend_on_earlier_calls"),
+            "verdicts_do_not_depend_on_earlier_calls ... FAILED",
+        ),
+        (
+            "the upper length bound taken as the proof's bound without the keys",
+            [(FLIB, "    if !(lo(count)..=hi(count)).contains(&input.len()) {",
+              "    if !(lo(count)..=hi(count) + KEY_BYTES * count).contains(&input.len()) {")],
+            crate(VERIFY, "length_bounds_are_the_specs"),
+            "length_bounds_are_the_specs ... FAILED",
+        ),
+        (
+            "the key header's degree check dropped: the other parameter set's key",
+            HEADER_DROPPED,
+            crate("--lib", "tests::a_key_of_the_other_parameter_set_is_refused"),
+            "tests::a_key_of_the_other_parameter_set_is_refused ... FAILED",
+        ),
+        (
+            "the key header's degree check dropped: a 0x0a header in the input",
+            HEADER_DROPPED,
+            crate(VERIFY, "bad_keys_name_their_record"),
+            "bad_keys_name_their_record ... FAILED",
         ),
     ],
 }
