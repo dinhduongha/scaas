@@ -5,6 +5,7 @@ import {PqVectors} from "./PqVectors.sol";
 import {PqUA} from "../../src/ua/PqUA.sol";
 import {Shake} from "../../src/ua/Shake.sol";
 import {MlDsa, MldsaVerifier} from "../../src/ua/MlDsa.sol";
+import {PqCapProperty} from "../helpers/FndsaTestPrecompile.sol";
 
 /// FIPS 204 Table 1, ML-DSA-87, written out here (the test's own copy of `MlDsa.params87()`).
 function p87() pure returns (MlDsa.Params memory) {
@@ -125,17 +126,35 @@ contract AlwaysOne {
 
 /// `mldsa44` / `mldsa65` (CTR-UA-0023): ACVP ML-DSA sigVer (pure and internal), the EIP-8051 NIST KATs, the EIP-8355
 /// cases, the EIP-8051 expanded key, the precompile probe, the SCaaS UA vectors, malformed encodings.
-contract MlDsaTest is PqVectors {
+contract MlDsaTest is PqVectors, PqCapProperty {
+    /// The probe gas of the tests whose stand-in is a Solidity emulator (its cost is a Solidity verify's): the cap property
+    /// is `test_cap_property`'s.
+    uint256 internal constant EMU_PROBE_GAS = 30_000_000;
+
+    function deployM(uint16 kind, address cand, bytes memory valid, bytes memory invalid, uint256 probeGas)
+        external
+        returns (address)
+    {
+        return address(new MldsaVerifier(kind, cand, valid, invalid, probeGas));
+    }
+
+    function deployM2(bytes32 salt, uint16 kind, address cand, bytes memory valid, bytes memory invalid, uint256 g)
+        external
+        returns (address)
+    {
+        return address(new MldsaVerifier{salt: salt}(kind, cand, valid, invalid, g));
+    }
+
     function test_zetaTable_mldsa() public pure {
         _zetas(MlDsa.ZETAS, 4, 256, 8380417, 1753);
     }
 
     function test_kat_mldsa44() public {
-        _uaVector("mldsa44", address(new MldsaVerifier(PqUA.MLDSA44, address(0), "", "")), PqUA.MLDSA44);
+        _uaVector("mldsa44", address(new MldsaVerifier(PqUA.MLDSA44, address(0), "", "", 0)), PqUA.MLDSA44);
     }
 
     function test_kat_mldsa65() public {
-        _uaVector("mldsa65", address(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "")), PqUA.MLDSA65);
+        _uaVector("mldsa65", address(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0)), PqUA.MLDSA65);
     }
 
     /// The EIP-8051 expanded key: Solidity and clientkeys produce the same bytes, and it verifies the same signature.
@@ -146,7 +165,7 @@ contract MlDsaTest is PqVectors {
         uint16[2] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65];
         for (uint256 i; i < 2; ++i) {
             uint256 level = i == 0 ? 44 : 65;
-            bytes memory ek = new MldsaVerifier(kinds[i], address(0), "", "").expandedKey(_k(kat, names[i], "pk"));
+            bytes memory ek = new MldsaVerifier(kinds[i], address(0), "", "", 0).expandedKey(_k(kat, names[i], "pk"));
             assertEq(ek, _k(kat, names[i], "expanded_key"), names[i]);
             bytes memory mprime = abi.encodePacked(bytes2(0), _k(kat, names[i], "signed_message"));
             bytes memory sig = _k(kat, names[i], "sig");
@@ -168,7 +187,7 @@ contract MlDsaTest is PqVectors {
         string[2] memory names = ["mldsa44", "mldsa65"];
         uint16[2] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65];
         for (uint256 i; i < 2; ++i) {
-            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "");
+            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "", 0);
             bytes memory pk = _k(kat, names[i], "pk");
             uint256 parts = v.expandedKeyParts();
             assertEq(parts, i + 1, "parts");
@@ -267,7 +286,8 @@ contract MlDsaTest is PqVectors {
         }
     }
 
-    /// The precompile is used only on an exact EIP-8355 answer (valid ⇒ word 1, flipped ⇒ word 0), for both levels.
+    /// The precompile is used only on an exact EIP-8355 answer (valid ⇒ word 1, flipped ⇒ word 0), for both levels; any
+    /// other answer reverts the creation (FP-6: never a fall back to Solidity).
     function test_probe_usesOnlyAnExactEip8355Answer() public {
         vm.pauseGasMetering();
         string memory kat = _kat();
@@ -277,12 +297,14 @@ contract MlDsaTest is PqVectors {
         for (uint256 i; i < 2; ++i) {
             bytes memory valid = _k(kat, names[i], "eip8355_probe_valid");
             bytes memory invalid = _k(kat, names[i], "eip8355_probe_invalid");
-            vm.etch(pc, ""); // no code: probe fails, pure Solidity
-            assertEq(new MldsaVerifier(kinds[i], pc, valid, invalid).PRECOMPILE(), address(0));
+            vm.etch(pc, ""); // no code: the probe fails, the creation reverts
+            vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc));
+            this.deployM(kinds[i], pc, valid, invalid, EMU_PROBE_GAS);
             vm.etch(pc, address(new AlwaysOne()).code); // answers 1 to everything: refused
-            assertEq(new MldsaVerifier(kinds[i], pc, valid, invalid).PRECOMPILE(), address(0));
+            vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc));
+            this.deployM(kinds[i], pc, valid, invalid, EMU_PROBE_GAS);
             vm.etch(pc, address(new Eip8355Emulator()).code);
-            MldsaVerifier v = new MldsaVerifier(kinds[i], pc, valid, invalid);
+            MldsaVerifier v = MldsaVerifier(this.deployM(kinds[i], pc, valid, invalid, EMU_PROBE_GAS));
             assertEq(v.PRECOMPILE(), pc);
             bytes32 uaMsg = bytes32(_k(kat, names[i], "ua_msg"));
             assertTrue(v.verify(_k(kat, names[i], "pk"), uaMsg, _k(kat, names[i], "sig")));
@@ -295,17 +317,17 @@ contract MlDsaTest is PqVectors {
 
     function test_refusesOtherKinds() public {
         vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaKind.selector, PqUA.FNDSA512));
-        new MldsaVerifier(PqUA.FNDSA512, address(0), "", "");
+        new MldsaVerifier(PqUA.FNDSA512, address(0), "", "", 0);
     }
 
     function test_malformed_mldsa() public {
         string memory kat = _kat();
-        MldsaVerifier v = new MldsaVerifier(PqUA.MLDSA44, address(0), "", "");
+        MldsaVerifier v = new MldsaVerifier(PqUA.MLDSA44, address(0), "", "", 0);
         bytes memory pk = _k(kat, "mldsa44", "pk");
         bytes memory sig = _k(kat, "mldsa44", "sig");
         bytes32 m = bytes32(_k(kat, "mldsa44", "ua_msg"));
         assertFalse(v.verify(_k(kat, "mldsa65", "pk"), m, sig)); // a 65 key on the 44 verifier
-        assertFalse(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "").verify(pk, m, sig)); // 44 on the 65 verifier
+        assertFalse(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0).verify(pk, m, sig)); // 44 on the 65 verifier
         assertFalse(v.verify(pk, m, bytes.concat(sig, hex"00")));
         sig[2420 - 4] = 0x51; // hint count of row 0 above ω = 80
         assertFalse(v.verify(pk, m, sig));
@@ -383,43 +405,46 @@ contract MlDsaTest is PqVectors {
         address pc = 0x000000000000000000000000000000005caA0014; // the SCaaS testnet's MLDSA87
         vm.etch(pc, address(new Eip8355Emulator87()).code);
         MldsaVerifier v = new MldsaVerifier(
-            PqUA.MLDSA87, pc, _k(kat, "mldsa87", "eip8355_probe_valid"), _k(kat, "mldsa87", "eip8355_probe_invalid")
+            PqUA.MLDSA87,
+            pc,
+            _k(kat, "mldsa87", "eip8355_probe_valid"),
+            _k(kat, "mldsa87", "eip8355_probe_invalid"),
+            EMU_PROBE_GAS
         );
         assertEq(v.PRECOMPILE(), pc);
         _uaVector("mldsa87", address(v), PqUA.MLDSA87);
         assertEq(abi.encode(MlDsa.params87()), abi.encode(p87()));
     }
 
-    /// CTR-UA-0039 Q1 as rewritten by the owner 2026-11-15: `mldsa87` has a verifier without a precompile too (none, an empty
-    /// account, one that says 1 to everything, a probe of another level: pure Solidity, `PRECOMPILE` 0) and the two-part cache;
-    /// with an answering precompile it uses it. The UA row and its mutations through `verifyCached` on the parts.
+    /// CTR-UA-0039 Q1 as rewritten by the owner 2026-11-15: `mldsa87` has a verifier without a precompile too (no candidate:
+    /// pure Solidity, `PRECOMPILE` 0) and the two-part cache; a candidate that is an empty account, one that says 1 to
+    /// everything, or a probe of another level reverts the creation (FP-6); with an answering precompile it uses it. The UA
+    /// row and its mutations through `verifyCached` on the parts.
     function test_mldsa87_withoutPrecompile() public {
         vm.pauseGasMetering();
         string memory kat = _kat();
         bytes memory valid = _k(kat, "mldsa87", "eip8355_probe_valid");
         bytes memory invalid = _k(kat, "mldsa87", "eip8355_probe_invalid");
         address pc = address(0x14);
-        assertEq(new MldsaVerifier(PqUA.MLDSA87, address(0), "", "").PRECOMPILE(), address(0), "none");
-        assertEq(new MldsaVerifier(PqUA.MLDSA87, pc, valid, invalid).PRECOMPILE(), address(0), "empty account");
+        assertEq(new MldsaVerifier(PqUA.MLDSA87, address(0), "", "", 0).PRECOMPILE(), address(0), "none");
+        vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc)); // an empty account
+        this.deployM(PqUA.MLDSA87, pc, valid, invalid, EMU_PROBE_GAS);
         vm.etch(pc, address(new AlwaysOne()).code);
-        assertEq(
-            new MldsaVerifier(PqUA.MLDSA87, pc, valid, invalid).PRECOMPILE(), address(0), "answers 1 to everything"
-        );
+        vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc)); // 1 to everything
+        this.deployM(PqUA.MLDSA87, pc, valid, invalid, EMU_PROBE_GAS);
         vm.etch(pc, address(new Eip8355Emulator()).code); // 44 / 65 only
-        assertEq(
-            new MldsaVerifier(
-                    PqUA.MLDSA87,
-                    pc,
-                    _k(kat, "mldsa65", "eip8355_probe_valid"),
-                    _k(kat, "mldsa65", "eip8355_probe_invalid")
-                )
-                .PRECOMPILE(),
-            address(0),
-            "a probe of another level"
-        );
+        bytes memory v65 = _k(kat, "mldsa65", "eip8355_probe_valid");
+        vm.expectRevert(
+            abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeLength.selector, v65.length, v65.length, valid.length)
+        ); // a probe of another level
+        this.deployM(PqUA.MLDSA87, pc, v65, _k(kat, "mldsa65", "eip8355_probe_invalid"), EMU_PROBE_GAS);
         vm.etch(pc, address(new Eip8355Emulator87()).code);
-        assertEq(new MldsaVerifier(PqUA.MLDSA87, pc, valid, invalid).PRECOMPILE(), pc, "the precompile when it answers");
-        MldsaVerifier v = new MldsaVerifier(PqUA.MLDSA87, address(0), "", "");
+        assertEq(
+            MldsaVerifier(this.deployM(PqUA.MLDSA87, pc, valid, invalid, EMU_PROBE_GAS)).PRECOMPILE(),
+            pc,
+            "the precompile when it answers"
+        );
+        MldsaVerifier v = new MldsaVerifier(PqUA.MLDSA87, address(0), "", "", 0);
         _uaVector("mldsa87", address(v), PqUA.MLDSA87); // pure Solidity on the FIPS 204 key
         (bytes memory chunks, bytes memory all) = _parts(v, _k(kat, "mldsa87", "pk"), 0xc0de87);
         assertEq(all, v.expandedKey(_k(kat, "mldsa87", "pk")), "parts concatenate to expandedKey(pk)");
@@ -487,7 +512,7 @@ contract MlDsaTest is PqVectors {
         uint256[3][3] memory len =
             [[uint256(20_544), 0, 0], [uint256(15_360), 21_568, 0], [uint256(21_504), 21_504, 22_592]];
         for (uint256 i; i < 3; ++i) {
-            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "");
+            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "", 0);
             bytes memory pk = _k(kat, names[i], "pk");
             uint256 parts = v.expandedKeyParts();
             assertEq(parts, i + 1, "parts");
@@ -518,7 +543,7 @@ contract MlDsaTest is PqVectors {
         uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
         uint256 n;
         for (uint256 i; i < 3; ++i) {
-            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "");
+            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "", 0);
             for (
                 uint256 r;
                 vm.keyExistsJson(j, string.concat(".levels.", names[i], ".keys[", vm.toString(r), "]"));
@@ -551,9 +576,9 @@ contract MlDsaTest is PqVectors {
         MlHarness h = new MlHarness();
         CachedM c = new CachedM();
         MldsaVerifier[3] memory v = [
-            new MldsaVerifier(PqUA.MLDSA44, address(0), "", ""),
-            new MldsaVerifier(PqUA.MLDSA65, address(0), "", ""),
-            new MldsaVerifier(PqUA.MLDSA87, address(0), "", "")
+            new MldsaVerifier(PqUA.MLDSA44, address(0), "", "", 0),
+            new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0),
+            new MldsaVerifier(PqUA.MLDSA87, address(0), "", "", 0)
         ];
         uint256[3] memory per;
         for (uint256 i; i < _cases(ext, "acvp_mldsa"); ++i) {
@@ -591,7 +616,7 @@ contract MlDsaTest is PqVectors {
         uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
         uint256 n;
         for (uint256 i; i < 3; ++i) {
-            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "");
+            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "", 0);
             for (
                 uint256 m;
                 vm.keyExistsJson(kat, string.concat(".kinds.", names[i], ".mutations[", vm.toString(m), "]"));
@@ -630,19 +655,13 @@ contract MlDsaTest is PqVectors {
         bytes memory valid44 = _k(kat, "mldsa44", "eip8355_probe_valid");
         bytes memory invalid44 = _k(kat, "mldsa44", "eip8355_probe_invalid");
         vm.etch(pc, address(new Eip8355Emulator()).code); // answers both levels
-        MldsaVerifier v = new MldsaVerifier(PqUA.MLDSA44, pc, valid44, invalid44);
+        MldsaVerifier v = MldsaVerifier(this.deployM(PqUA.MLDSA44, pc, valid44, invalid44, EMU_PROBE_GAS));
         assertEq(v.PRECOMPILE(), pc);
-        assertEq(
-            new MldsaVerifier(
-                    PqUA.MLDSA44,
-                    pc,
-                    _k(kat, "mldsa65", "eip8355_probe_valid"),
-                    _k(kat, "mldsa65", "eip8355_probe_invalid")
-                )
-                .PRECOMPILE(),
-            address(0),
-            "65 probe on the 44 verifier"
-        );
+        bytes memory v65 = _k(kat, "mldsa65", "eip8355_probe_valid");
+        vm.expectRevert(
+            abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeLength.selector, v65.length, v65.length, valid44.length)
+        ); // a 65 probe on the 44 verifier
+        this.deployM(PqUA.MLDSA44, pc, v65, _k(kat, "mldsa65", "eip8355_probe_invalid"), EMU_PROBE_GAS);
         vm.etch(pc, address(new AlwaysOne()).code); // now any call would answer 1
         bytes memory pk = _k(kat, "mldsa44", "pk");
         bytes memory sig = _k(kat, "mldsa44", "sig");
@@ -650,7 +669,112 @@ contract MlDsaTest is PqVectors {
         assertFalse(v.verify(bytes.concat(pk, hex"00"), m, sig), "pk length");
         assertFalse(v.verify(pk, m, bytes.concat(sig, hex"00")), "sig length");
         vm.etch(pc, address(new RevertsOnInvalid()).code);
-        assertEq(new MldsaVerifier(PqUA.MLDSA44, pc, valid44, invalid44).PRECOMPILE(), address(0), "reverts on invalid");
+        vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc)); // reverts on invalid
+        this.deployM(PqUA.MLDSA44, pc, valid44, invalid44, EMU_PROBE_GAS);
+    }
+
+    // ------------------------------------------------- the constructor and its cap (fndsa-precompile FP-6, §0 item 10)
+
+    function _probe(string memory kat, uint256 i) internal pure returns (bytes memory valid, bytes memory invalid) {
+        string memory name = ["mldsa44", "mldsa65", "mldsa87"][i];
+        valid = _k(kat, name, "eip8355_probe_valid");
+        invalid = _k(kat, name, "eip8355_probe_invalid");
+    }
+
+    /// A probe row one byte short or long, each probe in turn, at each level: the creation reverts `UAMldsaProbeLength`, by
+    /// name, never a turn to Solidity (revision 3 of the Merkle plan).
+    function test_wrong_probe_length_reverts() public {
+        vm.pauseGasMetering();
+        string memory kat = _kat();
+        uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
+        for (uint256 i; i < 3; ++i) {
+            address pc = address(uint160(0x5caa0012 + i));
+            vm.etch(pc, address(new AlwaysOne()).code);
+            (bytes memory valid, bytes memory invalid) = _probe(kat, i);
+            uint256 want = valid.length;
+            bytes[2] memory odd = [_slice(valid, 0, want - 1), bytes.concat(valid, hex"00")];
+            bytes[2] memory oddI = [_slice(invalid, 0, want - 1), bytes.concat(invalid, hex"00")];
+            for (uint256 k; k < 2; ++k) {
+                vm.expectRevert(
+                    abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeLength.selector, odd[k].length, want, want)
+                );
+                this.deployM(kinds[i], pc, odd[k], invalid, EMU_PROBE_GAS);
+                vm.expectRevert(
+                    abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeLength.selector, want, oddI[k].length, want)
+                );
+                this.deployM(kinds[i], pc, valid, oddI[k], EMU_PROBE_GAS);
+            }
+            vm.etch(pc, "");
+        }
+    }
+
+    /// A creation at a CREATE2 address reverts while no backend answers (before the precompile's activation), the address
+    /// stays free, and the same address deploys once a stand-in answers the probe (mocked: forge has no ML-DSA precompile).
+    function test_failed_probe_reverts_then_deploys_after_activation() public {
+        vm.pauseGasMetering();
+        string memory kat = _kat();
+        bytes32 salt = keccak256("mldsa activation");
+        uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
+        for (uint256 i; i < 3; ++i) {
+            address pc = address(uint160(0x5caa0012 + i));
+            (bytes memory valid, bytes memory invalid) = _probe(kat, i);
+            bytes memory init = abi.encodePacked(
+                type(MldsaVerifier).creationCode, abi.encode(kinds[i], pc, valid, invalid, EMU_PROBE_GAS)
+            );
+            address addr = vm.computeCreate2Address(salt, keccak256(init), address(this));
+            vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeFailed.selector, pc));
+            this.deployM2(salt, kinds[i], pc, valid, invalid, EMU_PROBE_GAS);
+            assertEq(addr.code.length, 0, "the address stays free");
+            vm.etch(pc, hex"00"); // code there (a call to an account with code is what a mock answers)
+            vm.mockCall(pc, valid, abi.encode(uint256(1)));
+            vm.mockCall(pc, invalid, abi.encode(uint256(0)));
+            assertEq(this.deployM2(salt, kinds[i], pc, valid, invalid, EMU_PROBE_GAS), addr, "the same address");
+            assertEq(MldsaVerifier(addr).PRECOMPILE(), pc);
+            vm.clearMockedCalls();
+        }
+    }
+
+    /// A zero candidate builds the Solidity verifier only with empty probes and a zero probe gas.
+    function test_zero_candidate_needs_empty_probes_and_zero_gas() public {
+        vm.pauseGasMetering();
+        string memory kat = _kat();
+        uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
+        for (uint256 i; i < 3; ++i) {
+            (bytes memory valid, bytes memory invalid) = _probe(kat, i);
+            assertEq(MldsaVerifier(this.deployM(kinds[i], address(0), "", "", 0)).PRECOMPILE(), address(0), "control");
+            vm.expectRevert(MldsaVerifier.UAMldsaProbeArgs.selector);
+            this.deployM(kinds[i], address(0), valid, "", 0);
+            vm.expectRevert(MldsaVerifier.UAMldsaProbeArgs.selector);
+            this.deployM(kinds[i], address(0), "", invalid, 0);
+            vm.expectRevert(MldsaVerifier.UAMldsaProbeArgs.selector);
+            this.deployM(kinds[i], address(0), "", "", 1);
+        }
+    }
+
+    /// FP-6's cap property at the precompile-path cap `DeployBase` installs per level (`CAP_MLDSA44_PRECOMPILE` 200,000,
+    /// `CAP_MLDSA65_PRECOMPILE` 200,000, `CAP_MLDSA87_PRECOMPILE` 250,000), the metered backend at the boundary.
+    function test_cap_property() public {
+        // metered: the backend reads gasleft() (no pauseGasMetering)
+        string memory kat = _kat();
+        string[3] memory names = ["mldsa44", "mldsa65", "mldsa87"];
+        uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
+        uint256[3] memory caps = [uint256(200_000), 200_000, 250_000];
+        for (uint256 i; i < 3; ++i) {
+            bytes32 m = bytes32(_k(kat, names[i], "ua_msg"));
+            _capProperty(
+                CapCase(
+                    kinds[i],
+                    caps[i],
+                    address(uint160(0x5caa0012 + i)),
+                    type(MldsaVerifier).creationCode,
+                    MldsaVerifier.UAMldsaProbeFailed.selector,
+                    _k(kat, names[i], "pk"),
+                    _k(kat, names[i], "sig"),
+                    m,
+                    PqUA.pqMessage(PqUA.tag(kinds[i]), m)
+                )
+            );
+        }
     }
 
     /// The degenerate expanded key `Â = 0`, `t̂1 = 0` with the vector's `tr` (level 44 for i = 0, else 65): it accepts

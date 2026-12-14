@@ -278,21 +278,11 @@ full matrix runs once at the round's end).
 ### Task 1: The seed derivations and the key chain (PQP-0090)
 
 **Files:** Create `F/derive.rs`, `T/pqz_pool_seeds.rs`, `CK/test/pqz-pool-seeds.test.js`; Modify `CK/src/pqz-pool.js`,
-`CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the three pool sets; Modify
-`pqzh-ligero`'s pool hash (L0's module) for the all-sets constants below.
+`CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the three pool sets.
 
-**First, the pool hash of all three sets in every build** (owner 2026-12-13, Q1; PQP-0126 "Every build computes all
-six"). Required properties: every `pqz` build of `ua-rs` carries the pool hash constants (modulus and generated
-constants, both matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only; the
-prover and verifier of a build stay the one set it links; the verify path of the Nethermind plugin is not touched (no
-file it compiles changes behaviour; its own tests and the plugin's KATs unchanged). Tests: `all_sets_hash_in_every_build`
-(at each of the three pool-set builds, the six instances' `o` and `ak` of one fixed seed equal across builds: an export
-byte-identical from every one; at the `n2816-kmax65536` build, which controller call 8 gives no pool command, the
-carried constants byte-identical to the other builds', read in the library, while its pool commands answer
-`PqzSetMismatch` as Task 22 pins; open point 2 asks whether call 8 exempts derivation and the view-key export there); `active_set_constants_identical` (the build's own set's constants byte-identical to
-the one-set constants before the change, the positive control that nothing of the linked set moved). The edit is in
-`pqzh/ligero/src`, so AGENTS.md's gate rule for that path applies (affected steps now; the full gate once, on the
-round's final core tree).
+**Prerequisite:** PQZ L2 Task 4b, the pool hash of all three sets in every build (PQP-0126), merged with L2.
+
+**The pool hash of all three sets in every build:** Consumed from PQZ L2 Task 4b (moved there 2026-12-14).
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `notes.json`, `step1.json`; `wallet::hkdf_sha256`; the pool hash through `pqz-ffi`;
@@ -319,9 +309,7 @@ round's final core tree).
   `branch_of_every_row`; `w-keeps-q` killed by `w_rejects_words_at_q`; `poolseed-omits-ua` killed by
   `two_uas_share_nothing`; `dk-from-ivkseed-root` (`d_k`, `k ≥ 1`, taken from `ivkSeed`) killed by
   `one_k_two_versions_two_addresses`; `chain-args-swapped` (`C_14(nk, ak)`) killed by `chain_matches_notes`.
-- [ ] **Step 6: Commit** `pqz-pool L3 T1: pool seed derivations and key chain, stage seeds (PQP-0090)`; the all-sets
-  pool hash is its own earlier commit, `pqz-pool L3 T1: the pool hash of all three sets in every build (PQP-0126, Q1)`,
-  with its mutant `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`.
+- [ ] **Step 6: Commit** `pqz-pool L3 T1: pool seed derivations and key chain, stage seeds (PQP-0090)`.
 
 Closes: PQP-0090's table, field elements and widths.
 

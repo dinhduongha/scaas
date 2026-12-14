@@ -92,7 +92,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         valid[0] = 0x01;
         vm.mockCall(ML87, bytes(""), abi.encode(uint256(1)));
         vm.mockCall(ML87, invalid, abi.encode(uint256(0)));
-        return new MldsaVerifier(UAKinds.MLDSA87, ML87, valid, invalid);
+        return new MldsaVerifier(UAKinds.MLDSA87, ML87, valid, invalid, PqUA.probeGas(UAKinds.MLDSA87, 250_000));
     }
 
     /// The PQZ key verifier on the set's self-test `R_REG` vector, the precompile mocked for its probe (as

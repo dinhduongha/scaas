@@ -1,0 +1,64 @@
+# PQZ pool L2, Task 0: the entry gate (plan docs/superpowers/plans/2026-12-05-pqz-anonymity-l2.md, Part A)
+# branch pqz-pool-l2 from origin/dev 1eacb44f7 (untouched; no code). Default set n2304-kmax4096. UNAUDITED.
+# Full output in git-ignored logs; this file holds the summary only.
+
+## Step 1: what is merged into dev, and the review ledgers
+
+step | commit | rc | counts
+core-l0-spec | d5499f2a5 | 0 | git merge-base --is-ancestor core-l0-spec dev (local and origin): yes
+part-s | 12c1797a8 | 0 | PR #74 (pool-shared, Tasks 2, 3, 25, S-end) merged into dev, ancestor of HEAD
+l0-l1 | 1eacb44f7 | 0 | PR #87 (pqz-anonymity-build: PQZ pool L0 and L1, op 13, merkle-op.json, the bounds harness, the calibrated pool schedule) merged into dev, ancestor of HEAD
+merkle-plan | 1eacb44f7 | 0 | the Merkle hash plan's Tasks 1-12 are in PR #87 (op 13, merkle-op.json, pool-evm-bounds/)
+ledgers | - | 0 | scratchpad/pqz-l1-final-review-20261212-2042/STATUS.md: P2 rows F-1, B-1, C-1, C-2, C-3 fixed (commits there), P3 fixed or ruled; scratchpad/pqz-l1-fix-rereview-20261213-0051/STATUS.md: X-1..X-6, Y-1..Y-5 done, mutants 8/8 killed; the cited L0+L1 combined review (pqz-l0l1-review-20261206-2325/RULINGS.md: no P0 or P1 stands, its P2 rows fixed before the final review); scratchpad/pqz-l0-review-20261206-1446/STATUS.md: no row open but two P3 wording / tag rows. No P0-P2 open.
+banner | - | 0 | the plan carries no "Superseded in part" banner (the phrase appears only in the revision note saying it is gone, and in this task's text)
+open-questions | - | 0 | fix round Q1 closed (owner 2026-12-13, option a); Q2 stops Task 26 Step 4b only; Q3 (ARCH-POS-0038's sentence) stops no task
+
+Correction of a fact in the brief and the plan's Prerequisites 2: PRs #71 and #72 are not the PQZ L0. #71 is
+`capped-ci-fixes` (455534437) and #72 the Zether pool L0 (`zether-anonymity-build`, e2dc20b9f). The PQZ L0 and L1
+are both in PR #87 (1eacb44f7). The condition (L0 and L1 merged into dev) holds.
+
+## Step 2: the generators and the pool constants
+
+step | commit | rc | counts
+gen_pool_hash --check | 1eacb44f7 | 0 | 4 sets, every output byte-identical, every hash row recomputed
+gen_set --all --check | 1eacb44f7 | 0 | 4 sets, 94 files
+
+set | HAS_POOL | POOL_SELFTEST | POOL_MERGED_WITHDRAW
+n2048-kmax1024 | true | 0x30d5bbd4…f2944a26 (non-zero) | true
+n2304-kmax4096 | true | 0x8e3a5f4c…3331e01b3 (non-zero) | true
+n2560-kmax16384 | true | 0xf89ec1ab…1989051c (non-zero) | false
+n2816-kmax65536 | false | zero | false
+
+POOL_MERGED_WITHDRAW is contract-only: present in each set's PqzSet.sol and set.toml, absent from
+pqz-core/params/sets/id-digests.json and from every Rust and C# output under pqz-core/params/sets/.
+
+## Step 3: the calibration's record and the ceilings
+
+step | commit | rc | counts
+calibration record | 1eacb44f7 | 0 | pqz-core/nethermind/runs/2026-12-13-t30-calib.md and 2026-12-13-t13-pool-schedule.md (Task 30 Step 2)
+op 13 prices | 1eacb44f7 | 0 | chain/engine-pqz.json schedule 1: poolAppendMdsGas 78,000, poolAppendP2Gas 90,000, poolPathMdsGas 71,000, poolPathP2Gas 87,000; poolSelftestGas 2,439,000
+pool_ceilings --check | 1eacb44f7 | 0 | pool-ceilings.json up to date; no shape `unresolved` at any set (the word appears in the rule text only)
+ragequit | - | 0 | per depositor kind by the owner's ruling of 2026-12-13 (2026-12-13-t13-pool-schedule.md §3): public ragequit fits every single-key kind; an msig band at n2304 accepted (MSIG_PUB_BAND); hidden rows unfit for a kind (mldsa87 / mldsa65 on the cache, fndsa1024 in some shapes, large msig) are the recorded disposition (SDK fit check AnonExitUnfit, exit by the public ragequit), not unresolved
+
+set | POOL_MERGED_WITHDRAW | the price that decided it
+n2304-kmax4096 | true | no price above a floor-bound figure (2026-12-13-t13-pool-schedule.md §3); smallest op 10 headroom under 2^24 332,904 (0217a990 56,024 A0C1L0U1 p2 pass, 9,932,000)
+n2048-kmax1024 | true | every shape 7825-margin; op 10 headroom 1,207,400 to 1,889,384 (not installed)
+n2560-kmax16384 | false | two-step (over-cap, PQP-0003; the merged circuit 18.03 M)
+n2816-kmax65536 | false | no pool
+
+## Step 4: vendor and G-default on the untouched tree
+
+step | commit | rc | counts
+vendor.sh check | 1eacb44f7 | 0 | falcon-rs-0.4.0, openzeppelin-contracts-5.7.0, forge-std-1.17.0 and both lib links OK
+G-default local | 1eacb44f7 | 143 | at-set.sh n2304-kmax4096 test (one solc run over src, test and script) killed by the OOM killer inside the 3 GB capped scope while compiling 768 files; lanes.sh's header states that one solc run over all three exceeds a 4 GB cap. Not a test result.
+G-default on CI | 4c036bb86 | pending | PR #87's CI run https://github.com/dinhduongha/scaas/actions/runs/49119411246 on its head 4c036bb86, whose tree differs from 1eacb44f7 in 6 docs files only: contract-evm n2048-kmax1024 success, n2816-kmax65536 success; n2304-kmax4096 and n2560-kmax16384 in progress at this commit (their result is appended here when complete)
+
+## The final core-tree pqz-gate (post-check)
+
+Run 49103395084 on bfc74efae: PASS at the four sets, 8 of 8 jobs green; table in
+runs/2026-12-13-pqz-gate-four-sets-summary.txt.
+
+## Step 5
+
+No red line among the checks with a result. Part U is moved to a second work tree by the controller (2026-12-13); this
+lane goes on with Task 1.

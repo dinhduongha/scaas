@@ -2395,10 +2395,12 @@ illegal status or an exception in the shell is `PQZ-NODE-FAULT`, never a word ([
 through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_kat` in `PQZ-START`. The rows are
 `smartcontracts/vectors/fndsa/verify.json`. Tests: `pqz-core/ffi/tests/fndsa.rs`, `fndsa_vectors.rs`;
 `Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
-**SPECIFIED, not built:** the contract and deploy side (FP-6, FP-9, FP-11, FP-16; `FndsaVerifier` on a precompile,
-`DeployBase`'s one decider, the flag `FNDSA_PRECOMPILE`), so no deployed verifier calls these addresses yet and both
-Falcon kinds stay on the Solidity path ([CTR-UA-0023](accounts.md#CTR-UA-0023)); the caps on the precompile path (kept
-at the Solidity caps until measured) and the published gas rows.
+**The contract and deploy side** (FP-6, FP-9, FP-11, FP-16: `FndsaVerifier` on a precompile, `DeployBase`'s one
+decider, the flag `FNDSA_PRECOMPILE`) is BUILT on branch `pqz-pool-l2-u`, UNAUDITED; its rule, files and tests are in
+[accounts.md](accounts.md#fndsa-precompile-path). No chain profile lists a Falcon address, so no verifier deployed on a
+listed chain calls these addresses and both Falcon kinds stay on the Solidity path there; the path has run on a local
+copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
+the published gas rows.
 
 ### 9.3 Gas model
 
