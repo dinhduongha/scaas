@@ -39,4 +39,10 @@ TASKS["8"] = [
         _T,
         "handle_revoked_on_lock",
     ),
+    (
+        "pool-spend-skips-unlock",
+        [(_DRV, "    crate::facade::release_or_unlocked()?;\n", "")],
+        _T,
+        "spend_refused_before_unlock",
+    ),
 ]

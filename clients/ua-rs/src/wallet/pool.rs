@@ -85,6 +85,7 @@ pub(crate) fn derive(
     chain_uid: Word,
     token: [u8; 20],
 ) -> Result<ZetherPoolSpend> {
+    crate::facade::release_or_unlocked()?;
     let (secret, _) = store.key(KeyId::ZetherPool(ua, chain_uid, token), |seed| {
         Ok((pool_seed(seed, &ua)?, Vec::new()))
     })?;

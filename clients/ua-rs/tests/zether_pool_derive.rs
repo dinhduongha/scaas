@@ -31,6 +31,8 @@ fn num(v: &Value) -> u64 {
     }
 }
 fn wallet(id: &str) -> Wallet {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let k = load("ua/keys.json");
     let m = k["mnemonics"]
         .as_array()
@@ -254,4 +256,37 @@ fn handle_keyed_by_ua_chain_token() {
             a0
         );
     }
+}
+
+/// A `vectors` build makes no spend handle before `vectors_unlock` (`Argument`), as `zether_key`: the handle's
+/// constructors are a release build's or an unlocked test's only. Its own process: the unlock is process-wide.
+#[cfg(feature = "vectors")]
+#[test]
+fn spend_refused_before_unlock() {
+    if std::env::var("ZPL3_LOCKED_CHILD").is_err() {
+        let me = std::env::current_exe().unwrap();
+        let st = std::process::Command::new(me)
+            .args(["--exact", "spend_refused_before_unlock", "--test-threads=1"])
+            .env("ZPL3_LOCKED_CHILD", "1")
+            .status()
+            .unwrap();
+        assert!(st.success());
+        return;
+    }
+    let k = load("ua/keys.json");
+    let m = &k["mnemonics"][0];
+    let w = Wallet::from_mnemonic(
+        m["words"].as_str().unwrap(),
+        m["passphrase"].as_str().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        w.zether_pool_spend([1; 32], [2; 32], [3; 20]).err(),
+        Some(scaas_ua::wallet::Error::Argument)
+    );
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    assert!(
+        w.zether_pool_spend([1; 32], [2; 32], [3; 20]).is_ok(),
+        "control"
+    );
 }
