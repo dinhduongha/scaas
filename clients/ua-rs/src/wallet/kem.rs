@@ -271,6 +271,115 @@ impl UaKey {
     }
 }
 
+const PAY_SALT: &[u8] = b"scaas.ua.payment-kem.v1";
+const PAY_LABEL: &[u8] = b"scaas.payment-kem.1";
+const PAY_VERSION: &[u8] = b"SCAAS-PAYMENT-KEM-VER-V1";
+
+/// ZAP-0054's families: 1 `zether-pool`, 2 `pqz-pool`; any other is `Argument` (which ones a registry lists is its own).
+fn family_ok(family: u8) -> Result<()> {
+    matches!(family, 1 | 2).then_some(()).ok_or(Error::Argument)
+}
+
+/// `paymentKemRoot = HKDF-SHA256(BIP-39 seed, "scaas.ua.payment-kem.v1", "scaas.payment-kem.1" ‖ u8(family) ‖ ua, 32)`.
+fn payment_kem_root(seed: &[u8; 64], family: u8, ua: &[u8; 32]) -> Result<Zeroizing<Vec<u8>>> {
+    family_ok(family)?;
+    super::aead::hkdf_sha256(seed, PAY_SALT, &[PAY_LABEL, &[family], ua].concat(), 32)
+}
+
+/// `paymentKemSeed = HKDF-SHA256(root, ∅, "SCAAS-PAYMENT-KEM-VER-V1" ‖ u64be(version), 96)`.
+fn payment_kem_seed(root: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
+    super::aead::hkdf_sha256(
+        root,
+        &[],
+        &[PAY_VERSION, &version.to_be_bytes()].concat(),
+        SEED,
+    )
+}
+
+/// A payment KEM key of one `(ua, family, version)` (ZAP-0054; zether-pool L3 Task 9): its `kemPk` and the handle of its
+/// 96-byte seed in this wallet's store, laid out and checked as a UA KEM key (scheme 1). Unlike [`KemKeyPair`] it has no
+/// decapsulation of its own: the key opens a delivery only inside the pool facade, which never returns the secret.
+pub struct PaymentKemKey {
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+    kem: KemKeyPair,
+}
+
+impl PaymentKemKey {
+    pub fn ua(&self) -> [u8; 32] {
+        self.ua
+    }
+    pub fn family(&self) -> u8 {
+        self.family
+    }
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+    /// `0x01 ‖ ek ‖ pk_X`, 1,601 bytes.
+    pub fn kem_pk(&self) -> Vec<u8> {
+        self.kem.kem_pk()
+    }
+    /// `keccak256(kemPk)`.
+    pub fn kem_pk_hash(&self) -> [u8; 32] {
+        crate::keccak256(&self.kem.kem_pk)
+    }
+    /// The `UAPaymentKemRecord` digest under the portable domain (`ua_portable::payment_kem_record_digest`).
+    pub fn record_digest(&self) -> Result<[u8; 32]> {
+        crate::ua_portable::payment_kem_record_digest(
+            &self.ua,
+            self.family,
+            self.version,
+            &self.kem.kem_pk,
+        )
+        .map_err(|_| Error::Argument)
+    }
+}
+
+impl super::Wallet {
+    /// The payment KEM key of `ua`, `family` (1 or 2, else `Argument`) and `version` (ZAP-0054's seed path, from this wallet's
+    /// own seed; zether-pool L3 Task 9). Any kind that signs `uaMessage` holds one, a Zether UA included: the `KemHolder`
+    /// rule is the chat KEM key's ([`UaKey::kem_key`]) and is lifted for this key only. `ua` is the UA the key is published
+    /// for: this wallet's own, or the `msig` or group-key UA whose version this wallet's member builds (ZAP-0053). The
+    /// FIPS 203 §7.3 check runs once per store per key; `lock()` revokes the handle; `WalletLocked` while locked.
+    pub fn payment_kem_key(&self, ua: [u8; 32], family: u8, version: u64) -> Result<PaymentKemKey> {
+        family_ok(family)?;
+        let id = KeyId::PaymentKem(ua, family, version);
+        let (secret, kem_pk) = self.store.key(id, |seed| {
+            let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
+            let kem_pk = kem_pk_of(&s)?;
+            Ok((s, kem_pk))
+        })?;
+        secret.self_test(id, self_test)?;
+        let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
+        Ok(PaymentKemKey {
+            ua,
+            family,
+            version,
+            kem: KemKeyPair {
+                kem_pk,
+                recipient,
+                secret,
+            },
+        })
+    }
+}
+
+impl UaKey {
+    /// The signature of this UA's payment KEM record `key` under `PURPOSE_PAYMENT_KEM` (ZAP-0054; the record's own
+    /// signature, also a registration entry's): `Argument` for a key of another UA, or for a key handle with no UA (a
+    /// MuSig2 participant, a `bls12381-multi` member: their group signs).
+    pub fn sign_payment_kem_record(&self, key: &PaymentKemKey) -> Result<Vec<u8>> {
+        if self.ua != Some(key.ua) {
+            return Err(Error::Argument);
+        }
+        self.sign_ua(
+            &crate::ua_portable::purpose_payment_kem(),
+            &key.record_digest()?,
+        )
+    }
+}
+
 /// Test-only entry points (feature `vectors`, never in a release build).
 #[cfg(feature = "vectors")]
 mod vectors {
@@ -309,6 +418,25 @@ mod vectors {
         let dk = Dk::from_expanded_bytes(&dk).map_err(|_| Error::KemCheck)?;
         let c = ml_kem::Ciphertext::<MlKem1024>::try_from(c).map_err(|_| Error::KemCheck)?;
         Ok(Zeroizing::new(dk.decapsulate(&c).into()))
+    }
+
+    impl super::super::Wallet {
+        /// `paymentKemRoot` of `(ua, family)` (ZAP-0054).
+        pub fn vectors_payment_kem_root(&self, ua: [u8; 32], family: u8) -> Result<[u8; 32]> {
+            self.store.with_seed(|seed| {
+                payment_kem_root(seed, family, &ua)?
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| Error::Argument)
+            })
+        }
+    }
+
+    impl PaymentKemKey {
+        /// The version's 96-byte seed, read from the store.
+        pub fn vectors_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
+            self.kem.secret.with(|s| Zeroizing::new(s.to_vec()))
+        }
     }
 
     impl KemKeyPair {

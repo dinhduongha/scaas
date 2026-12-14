@@ -419,6 +419,10 @@ name = "zether_pool_derive"
 required-features = ["zether"]
 
 [[test]]
+name = "zether_pool_payment_kem"
+required-features = ["zether"]
+
+[[test]]
 name = "zether_pool_link"
 required-features = ["zether"]
 

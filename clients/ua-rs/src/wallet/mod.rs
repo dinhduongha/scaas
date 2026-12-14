@@ -135,7 +135,7 @@ pub(crate) use eip712::{pool_custody, pool_statement_typed_data, pool_type_strin
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
-pub use kem::{is_kem_holder, kem_encaps, KemKeyPair};
+pub use kem::{is_kem_holder, kem_encaps, KemKeyPair, PaymentKemKey};
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
@@ -601,6 +601,8 @@ pub(crate) enum KeyId {
     Polkadot([u8; 32]),
     /// A UA's KEM key: its UA and the KEM record's version (spec §6.1).
     Kem([u8; 32], u64),
+    /// A payment KEM key: its UA, family and version (ZAP-0054).
+    PaymentKem([u8; 32], u8, u64),
     /// Imported key `n` (`native-import:<network>:<n>`, spec §8.3).
     Import(u32),
     /// The Zether key `m/12381/<coin>/<account>/<use>` (spec §10.1, feature `zether`).
