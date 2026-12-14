@@ -201,6 +201,47 @@ def main():
         assert (sd / "README.md").read_text() == readme  # an invalid manifest never reaches the README
     (sd / "features.toml").write_text(data)
     assert check(root).returncode == 0
+    # C13, re-review of 2026-12-14 (D-1): nesting bounded, a malformed value or reference refused by name
+    gen = lambda: subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+    for bad, msg in (
+        (data + "[" + ".".join(["a"] * 1202) + "]\n", "features.toml is nested deeper than"),
+        (data + "x = 1" + "0" * 5000 + "\n", "features.toml does not parse"),
+        (data + '[[feature]]\nname = "Y"\nrules = ["a\\u0000b.md"]\n' + PART, "is outside its directory"),
+    ):
+        (sd / "features.toml").write_text(bad)
+        for r in (check(root), gen()):
+            assert r.returncode == 1 and msg in r.stdout and "Traceback" not in r.stderr, r.stdout + r.stderr
+        assert (sd / "README.md").read_text() == readme
+    # D-1: the manifest and the README are files of the specs directory themselves, never a link out of it
+    out = root.parent / (root.name + "-out.md")
+    (sd / "features.toml").unlink()
+    out.write_text(data)
+    (sd / "features.toml").symlink_to(out)
+    for r in (check(root), gen()):
+        assert r.returncode == 1 and "features.toml is not a file of the specs directory" in r.stdout, r.stdout
+    (sd / "features.toml").unlink()
+    (sd / "features.toml").write_text(data.replace("F✓C◐", "F✓C✓"))  # the table would change
+    (sd / "README.md").unlink()
+    out.write_text(readme)
+    (sd / "README.md").symlink_to(out)
+    for r in (check(root), gen()):
+        assert r.returncode == 1 and "README.md is not a file of the specs directory" in r.stdout, r.stdout
+    assert out.read_text() == readme  # nothing written through the link
+    (sd / "README.md").unlink()
+    (sd / "README.md").write_text(readme)
+    # D-5: the document the generator would write is checked before the write (marker pair, size)
+    end = "<!-- END feature-table -->"
+    many = ", ".join(['"2026-01-01-x.md"'] * 52_000)  # the manifest under the bound, its table over it
+    for bad, msg in (
+        (data + '[[feature]]\nname = "Y"\nnote = "' + end + '"\n' + PART, "exactly one feature-table marker pair"),
+        (data.replace('["2026-01-01-x.md"]', "[" + many + "]"), "the README would be over"),
+    ):
+        (sd / "features.toml").write_text(bad)
+        w = gen()
+        assert w.returncode == 1 and msg in w.stdout and "Traceback" not in w.stderr, w.stdout + w.stderr
+        assert (sd / "README.md").read_text() == readme  # the refusal leaves the README as it was
+    (sd / "features.toml").write_text(data)
+    assert gen().returncode == 0 and check(root).returncode == 0  # the control
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt
     repo = Path(tempfile.mkdtemp())
     (repo / "x" / "legacy").mkdir(parents=True)

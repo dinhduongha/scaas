@@ -9,6 +9,8 @@
 docs_check.py check runs the same check (C13). Every spec of the directory belongs to at least one feature. The data
 is read under a size bound and a schema, a file it names stays inside its own directory (links resolved), the README
 holds exactly one marker pair, and nothing is written while an error stands (review of 2026-12-14, D-1, D-2).
+features.toml and the README are files of the specs directory themselves (no link out of it), the data's nesting is
+bounded, and the document to write is checked (size, marker pair) before the write (re-review, D-1, D-5).
 """
 
 import re, sys, tomllib
@@ -22,6 +24,14 @@ BUILD = re.compile(r"dev◐?|branch [\w.-]+(, [\w.-]+)*|–|\?")
 AUDIT = re.compile(r"–|e|\?|F[✓◐–]C[✓◐–]")
 STAGES = (("s", "S", REVIEW), ("p", "P", REVIEW), ("b", "B", BUILD), ("a", "A", AUDIT))
 MAX = 1 << 20  # bytes of features.toml and of the README: far above either, and a bound on what is parsed
+DEPTH = 6  # nesting of features.toml: feature > part > value is 4
+
+
+def deep(v, left=DEPTH):
+    """v nests deeper than `left` levels; the walk stops there, so its own depth is bounded."""
+    if not isinstance(v, (dict, list)):
+        return False
+    return left == 0 or any(deep(x, left - 1) for x in (v.values() if isinstance(v, dict) else v))
 
 
 def short(name):
@@ -33,12 +43,17 @@ def load(sd):
     p = sd / "features.toml"
     if not p.is_file():
         return [], ["no superpowers/specs/features.toml beside the specs README"]
+    if not own(sd, "features.toml"):
+        return [], ["features.toml is not a file of the specs directory (a link)"]
     if p.stat().st_size > MAX:
         return [], [f"features.toml is over {MAX} bytes"]
-    try:
-        feats = tomllib.loads(p.read_text(encoding="utf-8")).get("feature")
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError, RecursionError) as e:  # RecursionError: nesting too deep
+    try:  # ValueError: a TOML or UTF-8 error, an integer past the digit limit; RecursionError: nested values
+        doc = tomllib.loads(p.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError) as e:
         return [], [f"features.toml does not parse ({type(e).__name__})"]
+    if deep(doc):
+        return [], [f"features.toml is nested deeper than {DEPTH} levels"]
+    feats = doc.get("feature")
     if not isinstance(feats, list) or not feats or not all(isinstance(f, dict) for f in feats):
         return [], ["features.toml: feature is not a list of tables"]
     errs = []
@@ -65,9 +80,17 @@ def load(sd):
 
 def inside(root, ref):
     """ref names a file inside root: relative, no '..', and its resolved path (links followed) under root."""
-    if Path(ref).is_absolute() or ".." in Path(ref).parts:
+    try:
+        if Path(ref).is_absolute() or ".." in Path(ref).parts:
+            return False
+        return (root / ref).resolve().is_relative_to(root.resolve())
+    except (ValueError, OSError):  # a NUL in the name, a link loop
         return False
-    return (root / ref).resolve().is_relative_to(root.resolve())
+
+
+def own(sd, name):
+    """sd/name is a file of sd itself: not a link, and sd/name resolves inside sd."""
+    return not (sd / name).is_symlink() and inside(sd, name)
 
 
 def table(docs):
@@ -115,24 +138,31 @@ def block(docs):
     return BEGIN + "\n" + "\n".join(rows) + "\n" + END, errs
 
 
+def span(s):
+    """The one table span (start, end) of a README's text, or the error."""
+    if s.count(BEGIN) != 1 or s.count(END) != 1 or s.index(BEGIN) > s.index(END):
+        return None, "the README needs exactly one feature-table marker pair, BEGIN before END"
+    return (s.index(BEGIN), s.index(END) + len(END)), None
+
+
 def readme(docs):
     """The README's text and its one table span (start, end), or the error."""
-    p = docs / "superpowers" / "specs" / "README.md"
-    if p.stat().st_size > MAX:
+    sd = docs / "superpowers" / "specs"
+    if not own(sd, "README.md"):
+        return "", None, "README.md is not a file of the specs directory (a link)"
+    if (sd / "README.md").stat().st_size > MAX:
         return "", None, f"the README is over {MAX} bytes"
-    s = p.read_text(encoding="utf-8")
-    if s.count(BEGIN) != 1 or s.count(END) != 1 or s.index(BEGIN) > s.index(END):
-        return s, None, "the README needs exactly one feature-table marker pair, BEGIN before END"
-    return s, (s.index(BEGIN), s.index(END) + len(END)), None
+    s = (sd / "README.md").read_text(encoding="utf-8")
+    return s, *span(s)
 
 
 def check(docs):
     """Errors: the data's, and a README table that differs from the generator's output."""
     want, errs = block(docs)
-    s, span, e = readme(docs)
+    s, at, e = readme(docs)
     if e:
         errs.append(e)
-    elif not errs and s[span[0] : span[1]] != want:
+    elif not errs and s[at[0] : at[1]] != want:
         errs.append("the README's feature table differs from features.toml: run scripts/features_table.py")
     return errs
 
@@ -146,14 +176,19 @@ def main(argv):
         print(f"features_table: {len(errs)} error(s)")
         return 1 if errs else 0
     want, errs = block(docs)
-    s, span, e = readme(docs)
+    s, at, e = readme(docs)
     errs += [e] if e else []
     for e in errs:
         print("  ERROR:", e)
     if errs:  # nothing is written while an error stands
         print(f"features_table: {len(errs)} error(s), the README not written")
         return 1
-    (docs / "superpowers" / "specs" / "README.md").write_text(s[: span[0]] + want + s[span[1] :], encoding="utf-8")
+    new = s[: at[0]] + want + s[at[1] :]  # checked as written: a later --check must pass on it
+    e = f"the README would be over {MAX} bytes" if len(new.encode()) > MAX else span(new)[1]
+    if e:
+        print(f"  ERROR: {e}\nfeatures_table: 1 error(s), the README not written")
+        return 1
+    (docs / "superpowers" / "specs" / "README.md").write_text(new, encoding="utf-8")
     print(f"features_table: {len(want.splitlines()) - 4} feature(s) written")
     return 0
 
