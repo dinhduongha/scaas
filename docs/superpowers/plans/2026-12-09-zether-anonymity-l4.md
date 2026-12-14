@@ -772,8 +772,9 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 
 **Waits for:** Task 10; L3 Tasks 9, 19.
 
-**Required properties:** a KEM version is published as the registry's `setPaymentKemKey`, relayed by the gateway's
-registry writes, fee 0 allowed, its ZAP-0075 row confirmed; on the user's choice it is dedicated to a token
+**Required properties:** a KEM version is published as the registry's `setPaymentKemKey`, a standalone registry write
+sent by Task 18's rule (a native payer's self-relay, no gateway route: NODE-GW-0003 "A registered UA's standalone
+write", controller call 304; fix re-read 2, Z-R10), fee 0 allowed, its ZAP-0075 row confirmed; on the user's choice it is dedicated to a token
 (Task 12). A request, publish-request or publish-KEM call on a UA whose family-1 version 1 is not registered (absent from
 `paymentKemAt` for `(ua, 1, 1)`, a dedicated version published first not counting; ZAP-0077's first-receive row,
 restated after round-2 review Z-4) first publishes version 1, then, for a call that names or publishes a dedicated
@@ -1419,7 +1420,7 @@ request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_t
 proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
 `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
 
-**Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
+**Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted until that job reads `dead` (the paragraph of call 306 below).
 
 **Added (spec fix of 2026-12-14, the Codex full read, B-23).** ZAP-0060 "A `dead` job seen first": a status `dead` with `POOL_REPROVE` is handled as a
 stale-root answer whether or not `queued` / `POOL_ROOT_STALE` was read before: the consumption read at a final block,
@@ -1427,12 +1428,20 @@ the attempt's bound, both windows at the head; then landed or consumed, expired,
 next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves` (the `queued` status never read, the note
 root out of the ring, the bound live: one re-prove sent); `dead_reprove_past_the_bound_expires`;
 `dead_reprove_with_the_note_spent_proves_nothing`. Mutant: `reprove-only-after-queued-stale`, killed by the first.
-**Added (fix re-read of 2026-12-14, Z-R6; controller call 305).** A held attempt is sent, never built twice: after
-a `queued` `POOL_ROOT_STALE` the re-proved attempt is held; on `dead / POOL_REPROVE` it is the next attempt when its
-bound is live and its roots stand, and a build happens only with none held or its root gone. Tests:
-`dead_reprove_sends_the_held_attempt` (one relayer: one proof in all, one send),
-`dead_reprove_sends_the_held_attempt_after_a_restart`, `dead_reprove_rebuilds_when_the_held_root_left` (a second
-proof, the control). Mutant: `dead-reprove-builds-again`, killed by the first's proof count.
+**Added (fix re-read 2 of 2026-12-14, Z-R11, Z-R12; controller call 306, replacing 305).** No attempt is proved
+ahead and held unsent: a re-prove is built only for a relayer of the list that holds no job of this operation and is
+sent when built; with no such relayer nothing is built until a job reads `dead`. A `dead / POOL_REPROVE` job is read
+by its own attempt's facts: that attempt's bound passed, its row alone is expired, and the operation expires when
+each attempt has. The held-attempt rule of call 305 is removed with its tests
+(`dead_reprove_sends_the_held_attempt`, `…_after_a_restart`, `dead_reprove_rebuilds_when_the_held_root_left`) and
+its mutant (`dead-reprove-builds-again`). Tests: `stale_job_at_the_only_relayer_proves_nothing_until_dead` (one
+relayer, its admitted job read `queued` under `POOL_ROOT_STALE`, the note root out of the ring: zero proofs and zero
+posts while queued, with and without a restart and a `resume` between two polls; then `dead / POOL_REPROVE`: one
+proof, one post), `stale_job_reproves_for_a_free_relayer_at_once` (two relayers: built for the second and sent, the
+control), `dead_reprove_expires_its_own_attempt_only` (two attempts at two relayers, block bounds 100 and 110, the
+first read `dead / POOL_REPROVE` at final block 101: that row expired, no proof, the second row and the operation
+live; both bounds passed: the operation expired, the control). Mutants: `reprove-ahead-of-the-dead-job`, killed by
+the first's proof count before `dead`; `dead-expiry-ends-the-operation`, killed by the third.
 
 - [ ] **Step 1: tests:** the first relayer refusing, a second build bound to the second relayer, both attempts
   shown live until one lands, the other then `consumed`; `attempts_are_rows_of_one_group` (two rows, one group id,

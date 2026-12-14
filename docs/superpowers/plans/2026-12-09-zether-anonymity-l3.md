@@ -667,7 +667,8 @@ else moves: `git diff` over `typed.json` shows those two rows and the new record
 
 - [ ] **Steps 1–4:** the generators' tests, red, implement, generate, green; G-ck; the existing rows of both files
   byte-identical (the follow-up above: the two role-1 custody rows excepted).
-- [ ] **Step 5: Mutants** (`ZPL3_TASK=7`): none of its own: the rows' guards are killed in Tasks 11, 12 and 13
+- [ ] **Step 5: Mutants** (`ZPL3_TASK=7`): `cus-role1-digest-left-as-the-deposit-digest` (the follow-up above),
+  killed by `custody_role1_rows_carry_the_deposit_record`; no other of its own: the rows' guards are killed in Tasks 11, 12 and 13
   (the A/B row by `pub-request-kemhash-unchecked`, the landing-order rows by `cus-kept-digest-not-landed`, the
   foreign-seed rows by the two `cus-role<n>-foreign-seed-signed`). The record says so.
 - [ ] **Step 6: Commit** `zether-pool L3 T7: custody and payer's-check rows (clientkeys)`.
