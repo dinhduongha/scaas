@@ -1173,7 +1173,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   remembered per `(deposit, proofHash)`; `pqz_anon_request_auth` returning the five fields to attach, or
   `HandoffMismatch` / `ProofNotValid`; a carrier sending a request unchanged.
 
-**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit, where the node's answer to another attempt there is stated; round-2 reread P2-2; fix re-read 6, P-R38), so the SDK builds the next attempt for another relayer, or builds nothing (nothing proved ahead and held, nothing built because a job read `dead`; fix re-read 3, P-R21; controller call 308).
+**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). While such a job waits at its relayer, the SDK builds the next attempt for another relayer (the node's admission rule is PQP-0170's and NODE-JOB-0030's, restated nowhere here; round-2 reread P2-2; fix re-reads 6 and 7, P-R38, P-R41), or builds nothing (nothing proved ahead and held, nothing built because a job read `dead`; fix re-read 3, P-R21; controller call 308).
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0104 (B-2, C-4): a handed proof is bounded by its own relation's `max_proof_len` at its flags, set and matrix; `R_NOTE_IN`'s bound is a step 2's only. Tests: `handed_step_a_and_merged_proofs_within_their_own_bounds` (the committed `WITHDRAW-COMMIT-A1C1L1U0-p2` and `WITHDRAW-HIDDEN-A0C0L0U0-mds` at `n2304-kmax4096`, within their bounds and verified; red under `R_NOTE_IN`'s bound; their contexts bind a relayer no test holds a key of, so the signing is tested on a step A bound to the test's relayer, fix re-read P-6), `own_bound_plus_one_refused_before_verification`.
 
@@ -1391,8 +1391,8 @@ path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an associ
   the facade is called. A withdraw sent through a relayer by default; a self-relay (a withdraw, a merged hidden withdraw, a
   step A, the generic `resend` included) only on the user's explicit choice after the display names what it
   links, its `relayer` the user's own address, fee 0; a relayer-bound entry sent to its relayer only, never the
-  same bytes to another gateway; on a refusal or a timeout a new build for the next relayer of the list (a fresh
-  salt, `ctx` bound to it, a new proof), each new fee shown and confirmed again unless the first confirmation
+  same bytes to another gateway; on a refusal or a timeout a new build for the next relayer of the list (a first
+  spend: a fresh salt; a step B or a link: its record's salt, PQP-0064; `ctx` bound to it, a new proof), each new fee shown and confirmed again unless the first confirmation
   covered the whole list at one fee, each attempt a row of its own in the operation's group (Task 26) until one
   lands or each expires, the earlier shown still live; the state "committed fee below every quote" shown by name with the exits PQP-0093
   lists (`relayer = 0` and a send from the recipient's own account or an account the user names, after the

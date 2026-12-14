@@ -874,10 +874,10 @@ below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B 
 verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
 verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
-wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). On an `OFFCHAIN` token such a
-job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit, where the node's answer to another
-attempt there is stated; fix re-read 6, P-R38), so the SDK builds the next attempt for another
-relayer, or builds nothing when the list has no other (PQP-0092: nothing is proved ahead and held, and nothing is
+wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). While such a job waits at its relayer, the SDK builds the next attempt for another
+relayer ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170)'s stated limit and
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) hold the node's admission rule, restated nowhere here; fix re-reads 6
+and 7, P-R38, P-R41), or builds nothing when the list has no other (PQP-0092: nothing is proved ahead and held, and nothing is
 built because a job read `dead`; fix re-read 3, P-R21; controller call 308). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at

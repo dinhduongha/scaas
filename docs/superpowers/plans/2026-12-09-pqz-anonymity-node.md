@@ -307,7 +307,8 @@ them. The EVM door becomes that, not a second mechanism.
 **Required properties** (the Transitional note; NODE-GW-0005's `/v1/ops` paragraph read for the EVM routes):
 - an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, committed before
   the `202`; its origin key is its typed digest, which is its `intent_id`;
-- a second post of the same item answers `200` with the stored state and inserts nothing;
+- a second post of the same item is answered by [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) (as SH-D amends
+  it; a live row: the existing job, nothing inserted; a `dead` row: that rule's generation decision, SH-8);
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
@@ -878,13 +879,14 @@ failure `BAD_SIGNATURE`, zero sends, no intake simulation; each under
 the fee-0 rule; only when `fee0_entries` lists it for the token; its `intent_id` the signed typed digest (a client
 value that differs `400 BAD_PAYLOAD`). `GET /v1/intents/{intent_id}` answers `reason` with NODE-JOB-0031's names and the terminal errors
 `POOL_REPROVE`, `POOL_PARENT_FAILED` and a contract error by name. S3's send step posts one body to the gateways a
-wallet chose and may post it again: a repeated body never makes a second job (Task 10's pin). A `poolNoteOut`
+wallet chose and may post it again: a repeated body is answered by NODE-JOB-0022 as SH-D amends it (SH-8; Task 10's
+pin is the live row's). A `poolNoteOut`
 entry (a withdraw, a hidden withdraw, a step A, a step B, a link) on an `OFFCHAIN` token without a `pqz_verdict`
 takes [PQP-0170](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0170)'s order (controller call 2026-12-13, round 2
 P-3): NODE-GW-0003's order up to the work unit, then on that unit the node's own `pqz-offchain` check of the proof
 over the statement the token's view returns (`422 POOL_NOT_ADMITTED: proof`, zero queued, no request signed; a pass
-`202`), the simulation moved to the first lease after the verdict; the entry holds its `first_spend` claim from
-intake, so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
+`202`), the simulation moved to the first lease after the verdict; a first spend holds its `first_spend` claim from
+intake (a step B and a link claim nothing there, Task 5), so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
 stated limit). An entry carrying a verdict, and every entry on a `PRECOMPILE` token, keeps NODE-GW-0003's order. The
 first lease's verdict request is Part F's (Tasks 13, 15): this task builds the intake half; every pin of Step 1
 whose path reaches the first lease's verdict request or carries a verdict is written here and marked ignored, its

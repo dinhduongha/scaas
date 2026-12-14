@@ -238,9 +238,8 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
 - **The identity.** The job's `intent_id` is the typed digest its signature signs, computed by the node from the named
   fields (a client value that differs is `400 BAD_PAYLOAD`), as for the Zether design's signed entries
   ([ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090)); PQP-0129's formula stays for the entries that carry no
-  signer. A post whose id names a stored row is answered as PQP-0129 states for every pool entry (`200` with that
-  row's state; after a row `dead`, a first post at the next origin generation) and never replaces a stored body (fix
-  re-read 6, P-R35).
+  signer. A post whose id names a stored row is answered as PQP-0129 states for every pool entry and never
+  replaces a stored body (fix re-reads 6 and 7, P-R35, P-R42).
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
 one without a sponsor policy; a public deposit of an `mldsa65` UA whose job ended `dead` before its block bound, its UA nonce unused,
@@ -302,7 +301,7 @@ token nothing simulates before one exists. For such an entry on an `OFFCHAIN` to
   NODE-JOB-0032's "state at release no longer matches the child's proof". A fee-deferred parent's link keeps
   NODE-JOB-0032's op-14 check before the parent's broadcast, against the statement the parent would create; at the
   link's release that check stands for (1)'s when the view's statement equals the one it checked.
-- **The claim a queued entry holds (a stated limit).** An entry queued here holds its `first_spend` claim
+- **The claim a queued first spend holds (a stated limit).** A first spend queued here holds its `first_spend` claim
   ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)) from intake. A withdraw whose association root left the window
   is answered `202` and then waits under `POOL_ROOT_STALE`, which [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)
   ends only at either bound, since an association root may return; until then a re-proved attempt of the same note at
