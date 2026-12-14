@@ -110,6 +110,251 @@ impl Tree {
     }
 }
 
+/// Byte-level tree entries for a caller without arkworks 0.5 (the `ua-rs` pool facade's public tree calls, ZAP-0076; the
+/// L3 plan's controller call 5: an API only, no circuit, transcript or relation moves). Every word is 32 bytes
+/// big-endian and refused unless `< r`. A run of leaves is resumable: it starts from a frontier and a leaf count (the
+/// contract's `frontier[32]` and `nextIndex`; an empty tree is count 0) and returns them, so successive runs over the
+/// pages give the one run's root. A path is followed from a count at or below its index: the left siblings are the
+/// frontier's when the leaf is inserted, the right ones the nodes built after it (an empty subtree's where none).
+pub mod words {
+    use super::{zeros, DEPTH};
+    use crate::note::assoc_leaf;
+    use crate::poseidon::{fr_from_be32, hash2, tag};
+    use ark_bls12_381::Fr;
+    use ark_ff::{BigInteger, PrimeField, Zero};
+
+    pub type Word = [u8; 32];
+    /// A leaf's index and its siblings from the leaf up.
+    pub type Path = (u32, [Word; DEPTH]);
+
+    /// Why a word-level call refused its input.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Refused {
+        /// A word `>= r`.
+        NotAField,
+        /// A leaf past `2^32 - 1`, or a run resumed at a full tree.
+        TreeFull,
+        /// A path followed from a run past a sibling subtree it was not given.
+        Index,
+        /// An ASP list naming one position twice.
+        DuplicatePosition,
+    }
+
+    fn word(f: &Fr) -> Word {
+        let mut w = [0u8; 32];
+        w.copy_from_slice(&f.into_bigint().to_bytes_be());
+        w
+    }
+
+    fn field(w: &Word) -> Result<Fr, Refused> {
+        fr_from_be32(w).ok_or(Refused::NotAField)
+    }
+
+    /// A run of appended leaves over a resumed frontier, and optionally the path of one index.
+    pub struct Run {
+        next: u64,
+        frontier: [Fr; DEPTH],
+        zeros: [Fr; DEPTH + 1],
+        root: Fr,
+        follow: Option<(u32, [Option<Fr>; DEPTH])>,
+    }
+
+    impl Run {
+        /// A run from `next` leaves and the contract's frontier (its words at levels the count does not use are read
+        /// and checked, not used).
+        pub fn resume(next: u64, frontier: &[Word; DEPTH]) -> Result<Run, Refused> {
+            if next >> DEPTH != 0 {
+                return Err(Refused::TreeFull);
+            }
+            let mut f = [Fr::zero(); DEPTH];
+            for (d, w) in f.iter_mut().zip(frontier) {
+                *d = field(w)?;
+            }
+            let z = zeros();
+            // the root over `next` leaves: the empty leaf climbed from the next index over the frontier
+            let mut root = Fr::zero();
+            for i in 0..DEPTH {
+                root = if (next >> i) & 1 == 0 {
+                    hash2(tag::NODE, root, z[i])
+                } else {
+                    hash2(tag::NODE, f[i], root)
+                };
+            }
+            Ok(Run {
+                next,
+                frontier: f,
+                zeros: z,
+                root,
+                follow: None,
+            })
+        }
+
+        /// Follow `index`'s path through the leaves this run appends, from the siblings an earlier run found (`None`
+        /// where it found none; all `None` for a first run). An index the run starts at or below needs none: its left
+        /// siblings are the frontier's when it is inserted. For an index below the run's count, every sibling subtree
+        /// that holds a leaf below that count is behind the run: its node must be among `found`, else `Index`.
+        pub fn follow(&mut self, index: u32, found: &[Option<Word>; DEPTH]) -> Result<(), Refused> {
+            let mut sib = [None; DEPTH];
+            for (h, (d, w)) in sib.iter_mut().zip(found).enumerate() {
+                if let Some(w) = w {
+                    *d = Some(field(w)?);
+                } else if u64::from(index) < self.next
+                    && ((u64::from(index) >> h) ^ 1) << h < self.next
+                {
+                    return Err(Refused::Index);
+                }
+            }
+            self.follow = Some((index, sib));
+            Ok(())
+        }
+
+        /// The followed index and the siblings found so far, for the next run.
+        pub fn followed(&self) -> Option<(u32, [Option<Word>; DEPTH])> {
+            self.follow
+                .as_ref()
+                .map(|(t, sib)| (*t, sib.map(|f| f.map(|f| word(&f)))))
+        }
+
+        /// Append one leaf word.
+        pub fn push(&mut self, leaf: &Word) -> Result<(), Refused> {
+            self.insert(field(leaf)?)
+        }
+
+        /// Append one association leaf from a `poolDeposits` position: `hash2(ASSOC, label, 0)`, or 0 where the record
+        /// says `excluded` (ZAP-0012). The label is checked `< r` either way.
+        pub fn push_label(&mut self, label: &Word, excluded: bool) -> Result<(), Refused> {
+            let l = field(label)?;
+            self.insert(if excluded { Fr::zero() } else { assoc_leaf(l) })
+        }
+
+        fn insert(&mut self, leaf: Fr) -> Result<(), Refused> {
+            let j = self.next;
+            if j >> DEPTH != 0 {
+                return Err(Refused::TreeFull);
+            }
+            let mut cur = leaf;
+            for i in 0..DEPTH {
+                if let Some((t, sib)) = &mut self.follow {
+                    let t = u64::from(*t);
+                    if j >> i == (t >> i) ^ 1 {
+                        sib[i] = Some(cur);
+                    } else if j == t && (t >> i) & 1 == 1 {
+                        sib[i] = Some(self.frontier[i]);
+                    }
+                }
+                cur = if (j >> i) & 1 == 0 {
+                    self.frontier[i] = cur;
+                    hash2(tag::NODE, cur, self.zeros[i])
+                } else {
+                    hash2(tag::NODE, self.frontier[i], cur)
+                };
+            }
+            self.next = j + 1;
+            self.root = cur;
+            Ok(())
+        }
+
+        /// The leaf count and the frontier, for the next run.
+        pub fn state(&self) -> (u64, [Word; DEPTH]) {
+            (self.next, self.frontier.map(|f| word(&f)))
+        }
+
+        /// The root over the leaves so far.
+        pub fn root(&self) -> Word {
+            word(&self.root)
+        }
+
+        /// The followed index's siblings from the leaf up, once the run holds it (`None` before).
+        pub fn path(&self) -> Option<Path> {
+            let (t, sib) = self.follow.as_ref()?;
+            if u64::from(*t) >= self.next {
+                return None;
+            }
+            let mut out = [[0u8; 32]; DEPTH];
+            for i in 0..DEPTH {
+                out[i] = word(&sib[i].unwrap_or(self.zeros[i]));
+            }
+            Some((*t, out))
+        }
+    }
+
+    /// A label's association leaf `hash2(ASSOC, label, 0)` (ZAP-0012).
+    pub fn association_leaf(label: &Word) -> Result<Word, Refused> {
+        Ok(word(&assoc_leaf(field(label)?)))
+    }
+
+    /// `empty_nodes()[h]`: the root of an empty subtree of height `h` (`zeros()`, as words).
+    pub fn empty_nodes() -> [Word; DEPTH] {
+        let z = zeros();
+        core::array::from_fn(|h| word(&z[h]))
+    }
+
+    /// The root a path folds to: `leaf` at `index` with its siblings from the leaf up.
+    pub fn path_root(leaf: &Word, index: u32, siblings: &[Word; DEPTH]) -> Result<Word, Refused> {
+        let mut cur = field(leaf)?;
+        for (i, s) in siblings.iter().enumerate() {
+            let s = field(s)?;
+            cur = if (index >> i) & 1 == 1 {
+                hash2(tag::NODE, s, cur)
+            } else {
+                hash2(tag::NODE, cur, s)
+            };
+        }
+        Ok(word(&cur))
+    }
+
+    /// An ASP list's tree (ZAP-0026): each entry `(position, label)` puts `hash2(ASSOC, label, 0)` at the position the
+    /// ASP chose, every other position empty. Its root, and for the first entry (in list order) naming `label` its
+    /// position and 32 siblings. A position named twice refuses the list.
+    pub fn asp_tree(
+        entries: &[(u32, Word)],
+        label: Option<&Word>,
+    ) -> Result<(Word, Option<Path>), Refused> {
+        let mut level: Vec<(u64, Fr)> = Vec::with_capacity(entries.len());
+        let mut target = None;
+        for (pos, l) in entries {
+            let f = field(l)?;
+            if target.is_none() && label == Some(l) {
+                target = Some(*pos);
+            }
+            level.push((u64::from(*pos), assoc_leaf(f)));
+        }
+        level.sort_unstable_by_key(|e| e.0);
+        if level.windows(2).any(|w| w[0].0 == w[1].0) {
+            return Err(Refused::DuplicatePosition);
+        }
+        let z = zeros();
+        let mut sib = [[0u8; 32]; DEPTH];
+        for (h, s) in sib.iter_mut().enumerate() {
+            if let Some(t) = target {
+                let want = (u64::from(t) >> h) ^ 1;
+                let node = level
+                    .binary_search_by_key(&want, |e| e.0)
+                    .map_or(z[h], |k| level[k].1);
+                *s = word(&node);
+            }
+            let mut up: Vec<(u64, Fr)> = Vec::with_capacity(level.len().div_ceil(2));
+            let mut k = 0;
+            while k < level.len() {
+                let (idx, v) = level[k];
+                let (l, r, step) = if idx & 1 == 0 {
+                    match level.get(k + 1) {
+                        Some(&(i2, v2)) if i2 == idx + 1 => (v, v2, 2),
+                        _ => (v, z[h], 1),
+                    }
+                } else {
+                    (z[h], v, 1)
+                };
+                up.push((idx >> 1, hash2(tag::NODE, l, r)));
+                k += step;
+            }
+            level = up;
+        }
+        let root = level.first().map_or(z[DEPTH], |e| e.1);
+        Ok((word(&root), target.map(|t| (t, sib))))
+    }
+}
+
 /// Review Z-31 (Fable A-10 (b)): the full-tree refusal in the default-feature run too.
 #[cfg(test)]
 mod full {

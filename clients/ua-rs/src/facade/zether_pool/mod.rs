@@ -4,6 +4,8 @@
 //! (arkworks 0.5) and in `zether-prover` (arkworks 0.6). The two exchange bytes only: no arkworks type reaches this
 //! module's surface (ZAP-0074). Zether ≠ PQZ. UNAUDITED.
 
+pub mod tree;
+
 /// The pool crate's version, as linked (Task 1: the link under feature `zether`).
 pub fn pool_crate_version() -> &'static str {
     zether_pool::version()

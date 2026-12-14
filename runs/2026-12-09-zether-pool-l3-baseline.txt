@@ -52,3 +52,26 @@ G-wasm: cargo build --lib --target wasm32-unknown-unknown, zether-only and defau
 check_test_features.py | 0 | ok; positive control (zether-pool): test-hooks in [dependencies] found, forced in ua-rs found
 deps_current.py | 1 | 8 FAIL, none of this change (falcon-rs vendor pin, soroban research count crate, ua-py pycryptodome, Node 26.14 in three workflows); no `ark-*` row under clients/ua-rs/ (no direct dependency), so no exceptions row
 Not run here: the ua-rs-targets cells aarch64-linux-android and aarch64-apple-ios (no NDK target / macOS on this machine; CI, Task 28).
+
+## Task 2: the probes with a tree call (ZAP-0077's stated cost; fix round 2, R2-10)
+Same feature set (--no-default-features --features wallet,zether,mlock). The probe now calls `note_tree` over one leaf
+the input picks. The wasm32 figures are measured anew before and after with CARGO_INCREMENTAL=0 (Task 1's were taken
+with incremental builds, so they are not compared with these): `before` is Task 1's tree (HEAD's pool src/tree.rs
+and facade mod.rs), `after` this task's.
+figure                                                                                  | before     | after
+release probe `examples/zether_pool_size.rs`, bytes (before: Task 1's probe, version call only) | 2,262,360 | 2,330,832
+wasm32-unknown-unknown `cargo build --lib` (dev profile): libscaas_ua.rlib bytes        | 73,969,966 | 74,383,540
+the same build: libzether_pool.rlib bytes                                               | 49,522,970 | 49,775,504
+the same build's wasm32 rlib closure: rlibs, bytes                                       | 184, 380,593,252 | 184, 381,259,360
+
+## Task 2 gates
+step | rc | counts
+red: cargo test --test zether_pool_tree (zether-only) | 101 | error[E0432]: unresolved import `scaas_ua::facade::zether_pool::tree`
+zether-pool-vectors write | 0 | trees.json gains `asp` and `olderRoot`; its other lists and the other eleven files byte-identical
+R-pool: cargo test --release --features test-hooks (zether-pool) | 0 | 23 suites, 216 passed, 0 failed
+R-pool-lint: clippy --release --all-targets -D warnings, default and test-hooks | 0 | clean
+zether-pool-vectors --check | 0 | 12 files current
+gen_poseidon_sol.py --check (reads trees.json's empty root) | 0 | ok
+forge test test/zether/pool/{ZetherPoolTree,PoseidonBls}.t.sol (the file's forge readers) | 0 | 2 suites, 17 passed
+G-ua clippy --all-targets -D warnings: zether-only, default, vectors | 0 | clean
+G-ua test --lib --test zether_pool_link --test zether_pool_tree: zether-only, default, vectors | 0 | 29, 40, 40 passed

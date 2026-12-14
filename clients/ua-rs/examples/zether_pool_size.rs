@@ -18,4 +18,10 @@ fn main() {
         "pool crate: {}",
         scaas_ua::facade::zether_pool::pool_crate_version()
     );
+    // Task 2: a tree call over a leaf the input picks, so its code stays linked
+    use scaas_ua::facade::zether_pool::tree::{note_tree, TreeState};
+    let mut leaf = [0u8; 32];
+    leaf[31] = words.len() as u8;
+    let run = note_tree(&TreeState::empty(), &[&leaf[..]], None).unwrap();
+    println!("tree root: {:02x?}", run.root);
 }

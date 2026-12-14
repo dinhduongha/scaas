@@ -197,7 +197,72 @@ fn trees_body() -> Value {
     }
     let (sib, bits) = t.path(2).unwrap();
     json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits},
-        "association": association_body()})
+        "association": association_body(), "asp": asp_body(), "olderRoot": older_root_body()})
+}
+
+/// Zether pool L3 Task 2 (ZAP-0026, ZAP-0079; Codex L3L4 A-5): an ASP list in non-deposit order at sparse positions,
+/// its root rebuilt densely (an empty leaf at every position the list leaves out), a member's position and siblings,
+/// the path the same labels in deposit order would give (which does not verify against the ASP's root), and a list
+/// naming one position twice (refused) beside the same list without it (accepted, its root).
+fn asp_body() -> Value {
+    let labels = [0x1abe1u64, 0x1abe2, 0x1abe3, 0x1abe4, 0x1abe5].map(f);
+    let list = [
+        (9u32, labels[3]),
+        (2, labels[0]),
+        (12, labels[4]),
+        (5, labels[1]),
+    ];
+    let dense = |list: &[(u32, Fr)]| {
+        let top = list.iter().map(|e| e.0).max().unwrap();
+        let mut t = Tree::new();
+        for p in 0..=top {
+            let leaf = list
+                .iter()
+                .find(|e| e.0 == p)
+                .map_or(Fr::zero(), |e| note::assoc_leaf(e.1));
+            t.insert(leaf).unwrap();
+        }
+        t
+    };
+    let entries = |list: &[(u32, Fr)]| {
+        list.iter()
+            .map(|(p, l)| json!({"position": p, "label": fr(l)}))
+            .collect::<Vec<_>>()
+    };
+    let t = dense(&list);
+    let member = list[3];
+    let (sib, bits) = t.path(member.0).unwrap();
+    let mut by_deposit = Tree::new();
+    for l in &labels[..2] {
+        by_deposit.insert(note::assoc_leaf(*l)).unwrap();
+    }
+    let (dsib, _) = by_deposit.path(1).unwrap();
+    let dup = [(9u32, labels[3]), (2, labels[0]), (9, labels[2])];
+    json!({
+        "list": entries(&list),
+        "root": fr(&t.root()),
+        "member": {"label": fr(&member.1), "position": member.0, "siblings": sib.iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
+        "depositOrder": {"label": fr(&labels[1]), "position": 1, "siblings": dsib.iter().map(fr).collect::<Vec<_>>(),
+            "note": "the deposit-order path of the member's label: it does not verify against the ASP's root"},
+        "duplicate": {"list": entries(&dup), "error": "Argument"},
+        "duplicateTwin": {"list": entries(&dup[..2]), "root": fr(&dense(&dup[..2]).root())},
+    })
+}
+
+/// Zether pool L3 Task 2 (ZAP-0007, ZAP-0076; Codex L3L4 A-5): a path under an older root of the ring, from the pages as
+/// they stood at that root: the five inserts of `inserts`, index 2's path at 4 leaves against the root at 4 leaves,
+/// beside the root at 5 leaves, which it does not reach.
+fn older_root_body() -> Value {
+    let mut t = Tree::new();
+    for i in 0..4u64 {
+        t.insert(f(100 + i)).unwrap();
+    }
+    let (sib, bits) = t.path(2).unwrap();
+    let older = t.root();
+    t.insert(f(104)).unwrap();
+    json!({"leaves": 4, "index": 2, "leaf": fr(&f(102)), "root": fr(&older),
+        "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits, "currentLeaves": 5, "currentRoot": fr(&t.root())})
 }
 
 /// The association tree (review Z-23, Codex X-10): three labels' `hash2(ASSOC, label, 0)` leaves, the exclusion of
@@ -517,7 +582,7 @@ impl Gen {
         );
         self.put(
             "trees.json",
-            "ZAP-7: the empty root, inserts with their roots and frontier, a path.",
+            "ZAP-7: the empty root, inserts with their roots and frontier, a path; ZAP-26: an ASP list's root, a member's path, the duplicate-position refusal (L3 Task 2); a path under an older ring root.",
             &["poseidon.json"],
             trees_body(),
             dir,

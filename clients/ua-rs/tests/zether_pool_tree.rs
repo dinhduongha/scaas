@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether pool L3 Task 2 (ZAP-0076 "The public tree calls"; ZAP-0007, ZAP-0012, ZAP-0025, ZAP-0026): the tree calls
+//! from public bytes against `smartcontracts/vectors/zether-pool/trees.json` (zether-pool-vectors). UNAUDITED.
+use scaas_ua::facade::zether_pool::tree::{
+    asp_tree, association_leaf, association_tree, note_tree, path_root, AspEntry, AspPath,
+    DepositPosition, PathFollow, TreeRun, TreeState, Word, DEPTH, PAGE_MAX, RUN_MAX_PAGES,
+};
+use scaas_ua::wallet::Error;
+use serde_json::Value;
+
+fn rows() -> Value {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool/trees.json"
+    );
+    serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
+}
+
+fn w(v: &Value) -> Word {
+    let s = v.as_str().unwrap().trim_start_matches("0x");
+    hex::decode(format!("{s:0>64}"))
+        .unwrap()
+        .try_into()
+        .unwrap()
+}
+
+fn words(v: &Value) -> Vec<Word> {
+    v.as_array().unwrap().iter().map(w).collect()
+}
+
+fn sibs(v: &Value) -> [Word; DEPTH] {
+    words(v).try_into().unwrap()
+}
+
+fn page(leaves: &[Word]) -> Vec<u8> {
+    leaves.concat()
+}
+
+/// The field's modulus `r` and `r − 1`, big-endian.
+const R: &str = "73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001";
+fn r_minus(k: u8) -> Word {
+    let mut x: Word = hex::decode(R).unwrap().try_into().unwrap();
+    x[31] -= k;
+    x
+}
+
+fn inserted_leaves(t: &Value) -> Vec<Word> {
+    t["inserts"].as_array().unwrap()[1..]
+        .iter()
+        .map(|r| w(&r["leaf"]))
+        .collect()
+}
+
+/// The empty root and every insert row, in one run and in runs of one leaf each (each run resumed from the frontier the
+/// one before returned): root and frontier as the row's.
+#[test]
+fn note_tree_inserts_and_frontier_crossings() {
+    let t = rows();
+    let ins = t["inserts"].as_array().unwrap();
+    assert_eq!(ins.len(), 6);
+    let empty = note_tree(&TreeState::empty(), &[], None).unwrap();
+    assert_eq!(empty.root, w(&ins[0]["root"]));
+    let leaves = inserted_leaves(&t);
+    let mut state = TreeState::empty();
+    for (k, row) in ins[1..].iter().enumerate() {
+        let one = note_tree(&state, &[&page(&leaves[k..k + 1])], None).unwrap();
+        let whole = note_tree(&TreeState::empty(), &[&page(&leaves[..=k])], None).unwrap();
+        assert_eq!(one, whole, "run {k}: resumed equals whole");
+        assert_eq!(one.root, w(&row["root"]), "insert {k}: root");
+        assert_eq!(
+            one.state.frontier[..3].to_vec(),
+            words(&row["frontier"]),
+            "insert {k}: frontier"
+        );
+        assert_eq!(one.state.next, row["leaves"].as_u64().unwrap());
+        state = one.state;
+    }
+}
+
+/// The path row: index 2's siblings in the five-leaf tree, followed in one run and across runs of one page of one leaf.
+#[test]
+fn note_tree_path_row() {
+    let t = rows();
+    let leaves = inserted_leaves(&t);
+    let want = sibs(&t["path"]["siblings"]);
+    let whole = note_tree(
+        &TreeState::empty(),
+        &[&page(&leaves)],
+        Some(&PathFollow::new(2)),
+    )
+    .unwrap();
+    assert_eq!(whole.path().unwrap(), want);
+    assert_eq!(path_root(&leaves[2], 2, &want).unwrap(), whole.root);
+    let (mut state, mut follow) = (TreeState::empty(), PathFollow::new(2));
+    for l in &leaves {
+        let r = note_tree(&state, &[&page(&[*l])], Some(&follow)).unwrap();
+        state = r.state.clone();
+        follow = r.follow.clone().unwrap();
+        if state.next == 2 {
+            assert!(r.path().is_none(), "no path before the leaf is in the tree");
+        }
+    }
+    let end = note_tree(&state, &[], Some(&follow)).unwrap();
+    assert_eq!(end.path().unwrap(), want, "the path followed across runs");
+    // a run started past a sibling subtree it was not given cannot follow the path
+    let past = note_tree(&TreeState::empty(), &[&page(&leaves[..3])], None).unwrap();
+    assert_eq!(
+        note_tree(
+            &past.state,
+            &[&page(&leaves[3..])],
+            Some(&PathFollow::new(2))
+        ),
+        Err(Error::Argument)
+    );
+    assert!(
+        note_tree(
+            &past.state,
+            &[&page(&leaves[3..])],
+            Some(&PathFollow::new(3))
+        )
+        .is_ok(),
+        "the control"
+    );
+}
+
+/// The association rows: three labels, the exclusion of index 1 (its `siblings` are the label's path), two inserts
+/// after it, the path of index 0; the excluded tree equals the tree rebuilt from scratch with the leaf at 0.
+#[test]
+fn association_rows() {
+    let t = rows();
+    let a = &t["association"];
+    let leaves = a["leaves"].as_array().unwrap();
+    let pos: Vec<DepositPosition> = leaves
+        .iter()
+        .map(|l| DepositPosition {
+            label: w(&l["label"]),
+            excluded: false,
+        })
+        .collect();
+    for (l, p) in leaves.iter().zip(&pos) {
+        assert_eq!(association_leaf(&p.label).unwrap(), w(&l["leaf"]));
+    }
+    let x = a["exclusion"]["index"].as_u64().unwrap() as u32;
+    let before = association_tree(&TreeState::empty(), &[&pos], Some(&PathFollow::new(x))).unwrap();
+    assert_eq!(before.root, w(&a["root"]));
+    assert_eq!(
+        before.path().unwrap(),
+        sibs(&a["exclusion"]["siblings"]),
+        "the exclusion's siblings: the label's path"
+    );
+    let mut after = pos.clone();
+    after[x as usize].excluded = true;
+    let ex = association_tree(&TreeState::empty(), &[&after], None).unwrap();
+    assert_eq!(ex.root, w(&a["exclusion"]["rootAfter"]));
+    let mut rebuilt: Vec<Word> = pos
+        .iter()
+        .map(|p| association_leaf(&p.label).unwrap())
+        .collect();
+    rebuilt[x as usize] = [0; 32];
+    assert_eq!(
+        note_tree(&TreeState::empty(), &[&page(&rebuilt)], None)
+            .unwrap()
+            .root,
+        ex.root,
+        "from scratch, 0 at x"
+    );
+    let mut state = ex.state;
+    for r in a["insertsAfter"].as_array().unwrap() {
+        let d = DepositPosition {
+            label: w(&r["label"]),
+            excluded: false,
+        };
+        assert_eq!(association_leaf(&d.label).unwrap(), w(&r["leaf"]));
+        let run = association_tree(&state, &[&[d]], None).unwrap();
+        assert_eq!(run.root, w(&r["root"]));
+        after.push(d);
+        state = run.state;
+    }
+    let last = association_tree(&TreeState::empty(), &[&after], Some(&PathFollow::new(0))).unwrap();
+    assert_eq!(last.root, w(&a["path"]["root"]));
+    assert_eq!(last.path().unwrap(), sibs(&a["path"]["siblings"]));
+}
+
+fn asp_list(v: &Value) -> Vec<AspEntry> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|e| AspEntry {
+            position: e["position"].as_u64().unwrap() as u32,
+            label: w(&e["label"]),
+        })
+        .collect()
+}
+
+/// An ASP list's root, and from that verified list a label's position and siblings: a sparse list in non-deposit
+/// order, whose member verifies at the ASP's position while the path deposit order gives does not.
+#[test]
+fn asp_rows() {
+    let t = rows();
+    let a = &t["asp"];
+    let list = asp_list(&a["list"]);
+    let m = &a["member"];
+    let label = w(&m["label"]);
+    let (root, at) = asp_tree(&list, Some(&label)).unwrap();
+    assert_eq!(root, w(&a["root"]));
+    let AspPath { position, siblings } = at.unwrap();
+    assert_eq!(position, m["position"].as_u64().unwrap() as u32);
+    assert_eq!(siblings, sibs(&m["siblings"]));
+    let leaf = association_leaf(&label).unwrap();
+    assert_eq!(
+        path_root(&leaf, position, &siblings).unwrap(),
+        root,
+        "the member verifies"
+    );
+    let d = &a["depositOrder"];
+    assert_eq!(w(&d["label"]), label);
+    let by_deposit = path_root(
+        &leaf,
+        d["position"].as_u64().unwrap() as u32,
+        &sibs(&d["siblings"]),
+    )
+    .unwrap();
+    assert_ne!(
+        by_deposit, root,
+        "deposit order gives no path in the ASP's tree"
+    );
+    assert_eq!(
+        asp_tree(&list, Some(&[7; 32])).unwrap().1,
+        None,
+        "a label the list does not name"
+    );
+}
+
+/// A list naming one position twice is refused (`error` of the row), the same list without it accepted (the twin).
+#[test]
+fn asp_duplicate_position_refused() {
+    let t = rows();
+    let a = &t["asp"];
+    assert_eq!(a["duplicate"]["error"], "Argument");
+    assert_eq!(
+        asp_tree(&asp_list(&a["duplicate"]["list"]), None),
+        Err(Error::Argument)
+    );
+    let (root, _) = asp_tree(&asp_list(&a["duplicateTwin"]["list"]), None).unwrap();
+    assert_eq!(root, w(&a["duplicateTwin"]["root"]));
+}
+
+/// A path under an older root of the ring, from the pages as they stood at that root: it verifies against that root,
+/// not against the current one.
+#[test]
+fn path_under_an_older_ring_root() {
+    let t = rows();
+    let o = &t["olderRoot"];
+    let leaves = inserted_leaves(&t);
+    let n = o["leaves"].as_u64().unwrap() as usize;
+    let i = o["index"].as_u64().unwrap() as u32;
+    let older = note_tree(
+        &TreeState::empty(),
+        &[&page(&leaves[..n])],
+        Some(&PathFollow::new(i)),
+    )
+    .unwrap();
+    assert_eq!(older.root, w(&o["root"]));
+    let p = older.path().unwrap();
+    assert_eq!(p, sibs(&o["siblings"]));
+    assert_eq!(path_root(&w(&o["leaf"]), i, &p).unwrap(), w(&o["root"]));
+    let current = note_tree(&older.state, &[&page(&leaves[n..])], None).unwrap();
+    assert_eq!(current.root, w(&o["currentRoot"]));
+    assert_ne!(
+        path_root(&w(&o["leaf"]), i, &p).unwrap(),
+        current.root,
+        "not the current root"
+    );
+}
+
+/// The calls' output field set is closed and holds no `ref` (an exclusion's `ref` is the issuer's input): each output
+/// is destructured whole, so a field added to any of them fails to compile.
+#[test]
+fn tree_call_has_no_ref_output() {
+    let run = note_tree(&TreeState::empty(), &[], Some(&PathFollow::new(0))).unwrap();
+    let TreeRun {
+        state,
+        root: _,
+        follow,
+    } = run;
+    let TreeState {
+        next: _,
+        frontier: _,
+    } = state;
+    let PathFollow {
+        index: _,
+        siblings: _,
+    } = follow.unwrap();
+    let t = rows();
+    let (_root, at) = asp_tree(
+        &asp_list(&t["asp"]["list"]),
+        Some(&w(&t["asp"]["member"]["label"])),
+    )
+    .unwrap();
+    let AspPath {
+        position: _,
+        siblings: _,
+    } = at.unwrap();
+}
+
+/// A word equal to `r` is refused, `r − 1` accepted (RFP-0006's twin): a leaf, a label of either tree, an ASP label, a
+/// frontier word, a path's leaf and sibling.
+#[test]
+fn tree_call_refuses_noncanonical() {
+    let (bad, good) = (r_minus(0), r_minus(1));
+    let e = TreeState::empty();
+    assert_eq!(note_tree(&e, &[&bad], None), Err(Error::Argument));
+    assert!(note_tree(&e, &[&good], None).is_ok());
+    let dp = |label| DepositPosition {
+        label,
+        excluded: false,
+    };
+    assert_eq!(
+        association_tree(&e, &[&[dp(bad)]], None),
+        Err(Error::Argument)
+    );
+    assert!(association_tree(&e, &[&[dp(good)]], None).is_ok());
+    let excl = |label| DepositPosition {
+        label,
+        excluded: true,
+    };
+    assert_eq!(
+        association_tree(&e, &[&[excl(bad)]], None),
+        Err(Error::Argument),
+        "an excluded label is checked too"
+    );
+    assert!(association_tree(&e, &[&[excl(good)]], None).is_ok());
+    let ae = |label| AspEntry { position: 3, label };
+    assert_eq!(asp_tree(&[ae(bad)], None), Err(Error::Argument));
+    assert!(asp_tree(&[ae(good)], None).is_ok());
+    let mut f = TreeState::empty();
+    f.frontier[31] = bad;
+    assert_eq!(note_tree(&f, &[], None), Err(Error::Argument));
+    f.frontier[31] = good;
+    assert!(note_tree(&f, &[], None).is_ok());
+    let z = [[0u8; 32]; DEPTH];
+    assert_eq!(path_root(&bad, 0, &z), Err(Error::Argument));
+    assert!(path_root(&good, 0, &z).is_ok());
+    let mut s = z;
+    s[5] = bad;
+    assert_eq!(path_root(&good, 0, &s), Err(Error::Argument));
+    assert_eq!(association_leaf(&bad), Err(Error::Argument));
+    assert!(association_leaf(&good).is_ok());
+}
+
+/// The bounded list (the overview's RR-7): a page of `PAGE_MAX` words and a run of `RUN_MAX_PAGES` pages accepted, one
+/// word or one page more refused; a page that is not a whole number of words refused; an ASP list at its bound accepted,
+/// one entry more refused.
+#[test]
+fn tree_lists_are_bounded() {
+    let e = TreeState::empty();
+    let full = vec![0u8; 32 * PAGE_MAX];
+    assert!(note_tree(&e, &[&full], None).is_ok());
+    let over = vec![0u8; 32 * (PAGE_MAX + 1)];
+    assert_eq!(note_tree(&e, &[&over], None), Err(Error::Argument));
+    assert_eq!(note_tree(&e, &[&[0u8; 33][..]], None), Err(Error::Argument));
+    assert_eq!(note_tree(&e, &[&[0u8; 31][..]], None), Err(Error::Argument));
+    let run: Vec<&[u8]> = vec![&full[..]; RUN_MAX_PAGES];
+    let whole = note_tree(&e, &run, None).unwrap();
+    assert_eq!(whole.state.next, (RUN_MAX_PAGES * PAGE_MAX) as u64);
+    let run_over: Vec<&[u8]> = vec![&full[..]; RUN_MAX_PAGES + 1];
+    assert_eq!(note_tree(&e, &run_over, None), Err(Error::Argument));
+    let d = [DepositPosition {
+        label: [0; 32],
+        excluded: false,
+    }; PAGE_MAX + 1];
+    assert!(association_tree(&e, &[&d[..PAGE_MAX]], None).is_ok());
+    assert_eq!(association_tree(&e, &[&d[..]], None), Err(Error::Argument));
+    let list: Vec<AspEntry> = (0..(RUN_MAX_PAGES * PAGE_MAX) as u32)
+        .map(|p| AspEntry {
+            position: p,
+            label: [0; 32],
+        })
+        .collect();
+    assert!(asp_tree(&list, None).is_ok());
+    let mut more = list.clone();
+    more.push(AspEntry {
+        position: u32::MAX,
+        label: [0; 32],
+    });
+    assert_eq!(asp_tree(&more, None), Err(Error::Argument));
+}
