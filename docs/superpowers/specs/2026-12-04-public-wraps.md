@@ -1285,60 +1285,77 @@ node).
   deploy script's self-check may call `publicWraps` and expect six zeros. Kinds 3 and 5 start disabled on a fresh
   factory (`_enabled` holds kinds 0 and 1): the deploy enables them (`setTokenKindEnabled`), else the entry reverts
   `KindDisabled`. **Publish order for the pool release of kinds 4 / 5** (the one statement of it: PWR-0002, PQP-0002,
-  PQP-0120 and the plans refer here). It has two inputs, the release's env and the chain's answer to op 6; the two
-  fix rounds that each wrote one of them (Codex review of 2026-12-07, K-4; pool review of 2026-12-13, S-7) are joined
-  here on 2026-12-14, and the joined text has had no review yet.
+  PQP-0120 and the plans refer here). Owner rulings of 2026-12-14; they replace the text of two fix rounds (Codex
+  review of 2026-12-07, K-4; pool review of 2026-12-13, S-7), and the text as rewritten has had no review yet. The
+  order has two inputs, the release's env and the PQZ precompile of the chain the release is published on:
 
-  **A release whose env names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero)** (PWR-0019's first release, the
-  `OFFCHAIN` pool of PQP-0060) has no silent case (PWR-0002): a `PRECOMPILE` creation reverts
-  `SelfTestFailed(address(0))` there and an `OFFCHAIN` token is never `DEFAULT`-eligible. It is approved with the sink
-  pointer check alone, and no op is asked of the chain.
+  | The release's env | The PQZ precompile on the chain | Publish |
+  |---|---|---|
+  | names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero) | not asked | after the sink pointer check |
+  | names a `PqzKeyVerifier` | this set's | after the pool schedule is in force at the head block and the sink pointer check; kind 5 also after one proven PQZ key |
+  | names a `PqzKeyVerifier` | none, or another set's | refused by name, `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`: the env is wrong for this chain |
+  | names a `PqzKeyVerifier` | could not be read | refused by name, `PUBLISH_PRECOMPILE_UNREAD` |
 
-  **A release whose env names a `PqzKeyVerifier`** follows the chain's answer to op 6, the call `06 00000000` to the
-  precompile's address at the head block, which has three cases:
-  1. **The precompile answers:** the call succeeds and returns the one word `PqzSet.SELFTEST`. The release is
-     published only after that chain's pool schedule is in force, meaning active at the head block and not merely
-     present in the chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored
-     (PQP-0005); before that every `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002).
-  2. **No precompile of this set:** the call succeeds and returns anything else (no data, as an address without code
-     gives; another set's word). The release is published after the sink pointer alone: no `DEFAULT` token is
-     eligible there and a `PRECOMPILE` creation reverts `SelfTestFailed`, so nothing is silent, and `CUSTOM` on an
-     `OFFCHAIN` token needs the release (ARCH-POS-0018: a missing precompile disables nothing; pool review of
-     2026-12-13, S-7). The residue, an operating rule: a chain that later gains the precompile activates it with the
-     pool rows in the same schedule, else case 1's silent case returns.
-  3. **No answer:** the call fails, or the read does not complete (ARCH-POS-0015). That is not an absence: nothing is
-     approved or published, and the script refuses by name (`PUBLISH_OP6_UNREAD`). A probe's answer is the chain's,
-     never the caller's gas (ARCH-POS-0038, PWR-0002): our precompile fails on this input only when out of gas, so a
-     starved read on a chain of case 1 whose schedule has no pool rows yet, taken for case 2, would publish after
-     the pointer alone and bring the silent case back (pool re-review of 2026-12-13, R-2). `PqzSafety.selfTest`'s
-     one boolean folds cases 2 and 3 together; the check reads the call's success and its return data apart.
+  **How the chain's precompile is read:** by one call at the head block, `06 00000000` to the precompile's address
+  (op 6, the set's self-test). *This set's precompile:* the call succeeds and returns the one word `PqzSet.SELFTEST`.
+  *None, or another set's:* the call succeeds and returns anything else (no data, as an address without code gives;
+  another set's word). *Could not be read:* the call fails, or the read does not complete (ARCH-POS-0015).
+  `PqzSafety.selfTest`'s one boolean folds the last two together; the check reads the call's success and its return
+  data apart.
 
-  **A kind 5 pool release whose env names a `PqzKeyVerifier` also waits for one proven PQZ key** (Codex review
-  2026-12-07): its approval is created only after one holder's PQZ key has been registered and proven on the env's
-  registry line (at least one UA in that registry's `0x0142` list,
+  **An env that names no `PqzKeyVerifier`** (the zero-dependency env of a chain without the precompile, PWR-0011;
+  PWR-0019's first release; the `OFFCHAIN` pool of PQP-0060) has no silent case (PWR-0002): a `PRECOMPILE` creation
+  reverts `SelfTestFailed(address(0))` there and an `OFFCHAIN` token is never `DEFAULT`-eligible. The release is
+  approved with the sink pointer check alone, and nothing is asked of the chain's precompile.
+
+  **An env that names a `PqzKeyVerifier`, on a chain with this set's precompile:** the release is published only
+  after that chain's pool schedule is in force, meaning active at the head block and not merely present in the
+  chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that
+  every `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002). **A kind 5 release also
+  waits for one proven PQZ key** (Codex review 2026-12-07): its approval is created only after one holder's PQZ key
+  has been registered and proven on the env's registry line (at least one UA in that registry's `0x0142` list,
   [CTR-UA-0029](../../contracts/accounts.md#CTR-UA-0029)). That shows what PWR-0011's two reads cannot: that a
-  registration passes there. The rule was written before case 2 existed; whether it holds on a chain of case 2 as
-  written is open with the joined text.
+  registration passes there. The key rule binds this row only: no other row with a verifier publishes.
+
+  **An env that names a `PqzKeyVerifier`, on a chain with no precompile or another set's:** nothing is approved or
+  published, and the script refuses by name (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`). `PqzKeyVerifier` is a contract on
+  the chain that wraps the precompile (op 3), and its constructor runs `PqzSafety.requirePqz` and a probe, so it
+  cannot be deployed on a chain without this set's precompile. The state therefore has two origins only: a
+  misconfigured env (the named address has no code, or is another set's verifier), or a chain that removed or
+  switched its precompile after the verifier was deployed. In both the env is wrong for the chain, and the release
+  is published there under the zero-dependency env, the first row. That is how a chain without the precompile gets
+  its pool, `CUSTOM` on an `OFFCHAIN` token (PQP-0060), so no kind is disabled
+  ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). A chain that gains the precompile later publishes a new
+  release version under an env that names the verifier (PWR-0019), which is the second row and waits for the pool
+  schedule. Old (pool review of 2026-12-13, S-7): published after the sink pointer alone, with an operating rule for
+  the chain that gains the precompile later and an open point on the kind 5 key; both are gone with it.
+
+  **An env that names a `PqzKeyVerifier`, on a chain whose precompile could not be read:** nothing is approved or
+  published, and the script refuses by name (`PUBLISH_PRECOMPILE_UNREAD`). A failed read is not an absence. A
+  probe's answer is the chain's, never the caller's gas (ARCH-POS-0038, PWR-0002): our precompile fails on this
+  input only when out of gas, so a starved read on a chain with this set's precompile, taken for "none", would send
+  the operator to the zero-dependency env on a chain that has the precompile (pool re-review of 2026-12-13, R-2).
+  The two refusals keep their own names because their remedies differ: read again with the call's whole price, or
+  change the env.
 
   **The order is bound to the approval, not to a script:** anyone with a live approval publishes (PWR-0017), so the
-  approval of a kind 4 / 5 pool release whose env names a `PqzKeyVerifier` is created only after op 6 was read as
-  case 1 or case 2 at a mined block; in case 1 only after op 15 has answered `POOL_SELFTEST` there in a mined block;
+  approval of a kind 4 / 5 pool release whose env names a `PqzKeyVerifier` is created only after the chain's
+  precompile was read as this set's at a mined block and op 15 has answered `POOL_SELFTEST` there in a mined block;
   for kind 5 only after the `0x0142` list holds one UA; and for every pool release only after the sink pointer's data
-  equals PQP-0005's expansion. The deploy script makes the same checks (the env's verifier; then op 6's case, op 15's
-  answer in case 1 and the `0x0142` list for kind 5; the sink pointer always) as the second guard, and refuses to
-  publish otherwise. Tests (the pool L2 plan's
-  Task 27): case 1 refused before the schedule and published after it; case 2 published after the pointer and refused
-  without it; case 3 on the stand-in with the pre-pool schedule, op 6 starved below its price: refused
-  `PUBLISH_OP6_UNREAD`, never case 2, the same stand-in read at its whole price being case 1 (the control); mutant: a
-  failed op 6 call read as case 2. The env without a verifier and the `0x0142` list are the build plan's Task B6
-  rows, a request to that Task 27. What a chain of case 2 does once the precompile is active is the creation's own
-  rule, tested there (PQP-0002's rows: op 15 answering `…00` gives `poolOn() = false` with no error, `POOL_SELFTEST`
-  gives the pool). **[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)'s sentence on the silent case** states the order
-  without case 2 ("approved and published on a chain only after its pool schedule is active at the head block"), and
-  its change of 2026-12-07 scopes that sentence by the release's env only; read alone it leaves a release whose env
-  names a verifier unpublishable on a chain
-  without the precompile, against ARCH-POS-0018 and PQP-0060. This rule follows ARCH-POS-0018; the
-  entry's text is the owner's to change, an open item (the pool L2 plan's open question 3 of 2026-12-13).
+  equals PQP-0005's expansion. No approval is created in the two refused rows. The deploy script makes the same
+  checks (the env's verifier; then the precompile's row, op 15's answer and, for kind 5, the `0x0142` list; the sink
+  pointer always) as the second guard, and refuses to publish otherwise. Tests (the pool L2 plan's Task 27): this
+  set's precompile, refused before the schedule and published after it; no precompile (no data) and another set's
+  word, the sink pointer stored: refused `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, nothing approved or published, the
+  same chain answering `PqzSet.SELFTEST` with the pool rows being published (the control); the unread case on the
+  stand-in with the pre-pool schedule, the read starved below its price: refused `PUBLISH_PRECOMPILE_UNREAD`, never
+  `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, the same stand-in read at its whole price being the row of this set's
+  precompile (the control). Mutants: a release published after the sink pointer alone where the precompile is
+  absent or another set's; a failed read taken for "none". The env without a verifier and the `0x0142` list are the
+  build plan's Task B6 rows, a request to that Task 27. What a creation does where op 15 answers `…00` is the
+  creation's own rule, tested there (PQP-0002's rows: `poolOn() = false` with no error; `POOL_SELFTEST` gives the
+  pool). **[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)'s sentence on the silent case** is aligned with these
+  rows by the entry's Change of 2026-12-14 (owner), which supersedes its Change of 2026-12-07 where the two differ.
 - **Catalogue:** nothing new is published. Which release makes the next public wrap is the catalogue's own state
   (`latestVersion` of kinds 3 and 5); a release's hook and reserve are its code, pinned by the release's approval hash
   like the rest of it. Deprecating the latest release of a kind stops new public wraps of the kind until a newer one is
@@ -1730,6 +1747,14 @@ the owner.
     wrap and, as built, the creation (PWR-0015); **widened on the review:** with the record set every deposit
     entry of the SDK is refused into any wrap, public or not, with no read of the chain, which is CTR-TOK-0011's
     "the UI refuses them" made the SDK's rule and goes beyond the public wrap this spec is about.
+23. **The publish order by the env and the chain's precompile** (owner rulings 2026-12-14; PWR-0016). A release
+    whose env names a `PqzKeyVerifier` is published only on a chain with this set's precompile, after the pool
+    schedule; on a chain with no precompile or another set's it is refused by name
+    (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`), since the env is wrong for the chain, and the release is published there
+    under the zero-dependency env; an unread precompile is refused as `PUBLISH_PRECOMPILE_UNREAD` (old name
+    `PUBLISH_OP6_UNREAD`). Old: published after the sink pointer alone where the precompile is absent (pool review
+    of 2026-12-13, S-7). The rule is stated by the chain's precompile; op 6 is named once, as how the check is made.
+    Not reviewed yet.
 
 
 

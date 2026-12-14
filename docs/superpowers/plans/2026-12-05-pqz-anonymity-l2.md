@@ -2739,18 +2739,22 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
   the six pool libraries and both hash libraries, each with its code hash, the hash libraries one deployment per set
   shared by the four kinds; the per-task `closureLibs` rows are already there, this is the release pin);
   `test_deployBook_holdsSinkPointer_perChainAndSet`; `test_deployHelper_refusesWrongPointer` (a pointer whose data's
-  hash differs from the expansion is not written); the publish order, PWR-0016's three cases of op 6's answer (the one guard, controller call 15):
-  `test_publishOrder_refusedBeforeSchedule` (case 1, the call succeeds with `PqzSet.SELFTEST`: the script checks
-  that op 15 answers `POOL_SELFTEST` at the head block and that the pointer is stored, before the approval; the
-  control, the same chain with the pool rows and the pointer, passes);
-  `test_publishOrder_noPrecompile_pointerOnly` (case 2, the call succeeds with no data, and a second row with
-  another set's word: the publish after the pointer alone, no op 15 read; the same chain without the pointer
-  refused, the control; review of 2026-12-13, S-7); `test_publishOrder_op6Unread_refused` (case 3, re-review R-2:
-  the priced stand-in with the pre-pool schedule, op 15 answering `…00`, the pointer stored, and the check's op 6
-  call given less than its price so that it fails: refused `PUBLISH_OP6_UNREAD`, nothing approved or published,
-  never the pointer-only path; the control: the same stand-in read at its whole price is case 1 and is refused for
-  the schedule, and with the pool rows passes). The check reads the call's success and its return data apart:
-  `PqzSafety.selfTest`'s boolean alone folds cases 2 and 3. **The release these scripts make of kind 5 is a local test release**
+  hash differs from the expansion is not written); the publish order, PWR-0016's rows for an env that names a `PqzKeyVerifier`, by the chain's precompile (owner
+  rulings 2026-12-14; the one guard, controller call 15; the precompile is read by the call `06 00000000`):
+  `test_publishOrder_refusedBeforeSchedule` (this set's precompile, the call succeeds with `PqzSet.SELFTEST`: the
+  script checks that op 15 answers `POOL_SELFTEST` at the head block and that the pointer is stored, before the
+  approval; the control, the same chain with the pool rows and the pointer, passes);
+  `test_publishOrder_envVerifierNoPrecompile_refused` (no precompile, the call succeeds with no data, and a second
+  row with another set's word, the pointer stored in both: refused `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, nothing
+  approved or published, no op 15 read; the control: the same chain answering `PqzSet.SELFTEST` with the pool rows
+  passes; old, review of 2026-12-13, S-7: published after the pointer alone);
+  `test_publishOrder_precompileUnread_refused` (the precompile could not be read, re-review R-2: the priced
+  stand-in with the pre-pool schedule, op 15 answering `…00`, the pointer stored, and the check's call given less
+  than its price so that it fails: refused `PUBLISH_PRECOMPILE_UNREAD`, nothing approved or published, never
+  `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`; the control: the same stand-in read at its whole price is this set's
+  precompile and is refused for the schedule, and with the pool rows passes). The check reads the call's success
+  and its return data apart: `PqzSafety.selfTest`'s boolean alone folds "none, or another set's" and "could not be
+  read". **The release these scripts make of kind 5 is a local test release**
   (anvil, the local Nethermind copy): the public-wraps spec puts the hook in the first pool release of kinds 3 and
   5, so its publication on a shared chain waits for the public-wraps plan's B4 (the spec's "Build when"); no step
   of this plan publishes a pool release of kind 5 to a shared chain.
@@ -2772,10 +2776,11 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
   ARCH-POS-0038 and CTR-GOV-0034, then `scripts/decisions_split.py`; G-docs.
 - [ ] **Step 6: Mutants** (`POOL_TASK=27`): `deploy-sink-unchecked` killed by
   `test_deployHelper_refusesWrongPointer`; `deploy-publish-before-schedule` killed by
-  `test_publishOrder_refusedBeforeSchedule`; `deploy-publish-needs-op15-everywhere` (op 15 required on a chain
-  without the precompile) killed by `test_publishOrder_noPrecompile_pointerOnly`; `deploy-op6-failure-read-as-absent`
-  (a failed op 6 call taken for case 2, e.g. the check made through `PqzSafety.selfTest`) killed by
-  `test_publishOrder_op6Unread_refused`; `closure-omits-hash-lib` killed by
+  `test_publishOrder_refusedBeforeSchedule`; `deploy-publish-no-precompile-pointer-only` (a release whose env
+  names a verifier published after the pointer alone where the precompile is absent or another set's, the rule
+  before 2026-12-14) killed by `test_publishOrder_envVerifierNoPrecompile_refused`;
+  `deploy-precompile-unread-read-as-absent` (a failed read taken for "none", e.g. the check made through
+  `PqzSafety.selfTest`) killed by `test_publishOrder_precompileUnread_refused`, which asserts the refusal's name; `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.
 
@@ -3308,19 +3313,16 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    derived from the transaction pins by subtracting the intrinsic gas, the calldata and the prices. Under (a) and
    (c) Task 26 edits a second file under `pqz-core/`, which Task 9's "the only file under `pqz-core/` this plan
    edits" then names; no gate step reads either. Stops: Task 26's Step 4b only; its pins do not wait.
-3. **ARCH-POS-0038's sentence on the publish order** (re-review of 2026-12-13, R-1; open, the owner's). The entry
-   (`owner: yes`) says, under "Cost if wrong", that "the pool release is approved and published on a chain only
-   after its pool schedule is active at the head block". Read without the clause before it (a chain whose
-   precompile passes op 6), a chain without the precompile never gets a pool release, so `CUSTOM` on an `OFFCHAIN`
-   token (PQP-0060) has none there: against [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) (owner: a missing
-   precompile disables nothing). The entry's Source line carries no publish order: the sentence came with the spec
-   review of 2026-12-04, before PQP-0060's case was weighed against it. The specs and this plan follow
-   ARCH-POS-0018 through the one rule, [PWR-0016](../specs/2026-12-04-public-wraps.md#PWR-0016) (op 6's three
-   answers; Task 27's tests). Proposed Change to the entry, for the owner: the sentence reads "the pool release is
-   approved and published on a chain whose precompile answers op 6 only after its pool schedule is active at the
-   head block, on a chain without the precompile after the sink pointer alone (ARCH-POS-0018), and never on a
-   failed read of op 6 (PWR-0016)". Stops no task: Task 27 builds PWR-0016 as written; a ruling the other way
-   removes `test_publishOrder_noPrecompile_pointerOnly`'s case 2 and PQP-0060's offer on such a chain.
+3. **Closed (owner rulings 2026-12-14): ARCH-POS-0038's sentence on the publish order.** The entry's Change of
+   2026-12-14 and [PWR-0016](../specs/2026-12-04-public-wraps.md#PWR-0016) state the order by the release's env and
+   the chain's precompile: an env that names no verifier, after the sink pointer check (a chain without the
+   precompile publishes under the zero-dependency env, which keeps PQP-0060's offer and
+   [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); an env that names a verifier on a chain with this set's
+   precompile, after the pool schedule; the same env on a chain with no precompile or another set's, refused
+   `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`; a precompile that could not be read, refused `PUBLISH_PRECOMPILE_UNREAD`.
+   Task 27's `test_publishOrder_noPrecompile_pointerOnly` became `test_publishOrder_envVerifierNoPrecompile_refused`.
+   Asked by the re-review of 2026-12-13 (R-1), whose proposed Change (published after the sink pointer alone on a
+   chain without the precompile) was not taken.
 4. **Closed (controller call 22, 2026-12-14, under the owner's auto-run grant; owner: no): option (a).**
    `gen_pool_hash.py` writes `IV0` … `IV5` into both Solidity outputs at every set (zeros in the stub), a
    contract-only output; the Rust outputs, the pool ids and every vector stay byte-identical (`gen_set.py --all

@@ -854,7 +854,8 @@ with PQZ L2 Task 27's commit and a local Nethermind copy whose schedule prices e
 
 **Required properties:** **no second publish-order guard:** PWR-0016's deploy-script check for kinds 4 / 5 is PQZ L2
 Task 27's, and B6 shows a kind 5 release with the hook passing through it **in both environment cases of PWR-0016**:
-- **an env that names a `PqzKeyVerifier`:** refused without the schedule (op 15 not answering `POOL_SELFTEST` in a
+- **an env that names a `PqzKeyVerifier`** (on a chain with this set's precompile; the two refusals by name on any
+  other chain are Task 27's own tests, owner rulings 2026-12-14)**:** refused without the schedule (op 15 not answering `POOL_SELFTEST` in a
   mined block), refused on a wrong sink pointer, refused while the env registry's `0x0142` list is empty, accepted
   once one PQZ key has been registered and proven on that registry line; the registration is shown before the
   approval is created;

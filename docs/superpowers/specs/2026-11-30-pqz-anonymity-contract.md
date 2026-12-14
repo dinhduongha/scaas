@@ -90,8 +90,9 @@ rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among t
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 15 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
 activation has no pool for ever, with no error. The publish order of the pool release keeps that case out; it is
-stated once, by op 6's answers, in [PWR-0016](2026-12-04-public-wraps.md#PWR-0016) of the public-wraps spec (review
-of 2026-12-13, S-7; re-reviews R-2 and R2-4). Its tests are the plan's Task 27.
+stated once, by the release's env and the chain's precompile, in
+[PWR-0016](2026-12-04-public-wraps.md#PWR-0016) of the public-wraps spec (owner rulings 2026-12-14; before them the
+review of 2026-12-13, S-7, and its re-reviews R-2 and R2-4). Its tests are the plan's Task 27.
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-0002](2026-12-04-public-wraps.md#PWR-0002)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
