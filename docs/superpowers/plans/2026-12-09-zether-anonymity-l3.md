@@ -993,7 +993,7 @@ it, the list included. This layer decides the count and the form only: the refus
 the SDK's (L4 Tasks 13, 16). Vector rows: Task 5's `knownVersions` rows of `derivations.json` (generated there, read here; fix re-read 4, Z-12), each malformed row refused `Argument` beside its accept twin. Tests:
 `known_versions_rows`, `known_versions_refusals`, `import_returns_the_known_versions`,
 `scope_1_export_carries_no_known_versions`; mutants `known-versions-order-unchecked`, `known-versions-outside-check`
-(the list left out of `check`'s input), each killed by its row (the second by the changed-version row).
+(the list left out of `check`'s input), each killed by its row: the second by the genuine rows of `known_versions_rows`, which must import and whose export must equal the row's bytes; the changed-version row is a refusal test and does not kill it (fix re-read 5, Z-16).
 
 **Restated from the spec (round 2):** ZAP-0087 (verdict Z-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; ZAP-0075's row); a handle's own export does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (ZAP-0077; L4 Task 16), not this layer's. Tests: an export with `seed` and `key` replaced, and one made from the same UA's shared key for another token with this token named, each with a genuine KEM branch and `check` recomputed over the changed bytes, import, and the returned `check` differs from the genuine export's, the genuine bytes returning the shown value as control. ZAP-0074 (round-2 review Z-14): a box of a shared incoming handle refused by a per-version incoming handle of the same UA and token, and the reverse.
 

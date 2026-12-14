@@ -782,7 +782,7 @@ only on the group's explicit choice, ZAP-0053's custody terms shown before any p
   first); a dedicated version already registered is not sent again (the class of the PQZ fix re-read's P-2):
   `sparse_registry_with_a_dedicated_version_sends_version_1_only`, one case per call, the fixture holding no
   published or pending request (re-read 3, Z-8): version 1 the only `setPaymentKemKey` in all three; the two request
-  calls then issue under the held record; `zether_anon_publish_kem` issues no request and republishes none, a request under the version after it as the control (red on a second write, `UAKemVersion`); `publish_kem_of_a_registered_version_republishes_once` (fix re-read 4, Z-11), on a fixture of its own, since a request is published only under a registered version: versions 1 and 7 registered, the token's request published under 1 before the dedication; the dedication to 7 sends no `setPaymentKemKey` and one republication under 7.
+  calls then issue under the held record; `zether_anon_publish_kem` issues no request and republishes none, a request under the version after it as the control (red on a second write, `UAKemVersion`); `publish_kem_of_a_registered_version_republishes_once` (fix re-read 4, Z-11), on a fixture of its own, since a request under 1 is published only once version 1 is registered (fix re-read 5, Z-17): versions 1 and 7 registered, the token's request published under 1 before the dedication; the dedication to 7 sends no `setPaymentKemKey` and one republication under 7.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=11`): `first-receive-request-before-final`; `first-receive-signs-at-confirm`
   (the second step signed and written with the first); `first-receive-on-view-handle`;
@@ -938,7 +938,7 @@ call lands.
 **Required properties:** `zether_anon_view_key_export` (the spend handle; a full handle for either incoming key; a
 shared incoming handle for a per-version one) returns the bytes only after ZAP-0075's row is confirmed, with the
 dedication entries of the export's scope from the sealed store; `zether_anon_view_key_import` gives a view handle of
-that tier, its display listing every registered version with its status; `AnonTierRefused` for a tier or scope
+that tier, its display by scope as ZAP-0077's view-key row states (the three-status list for a shared or a full key, a per-version key's own display; below; fix re-read 5, Z-14); `AnonTierRefused` for a tier or scope
 above the handle's; `Argument` from `ua-rs` keeps its name. A view handle keeps the calls ZAP-0077 lists and is
 refused, with zero sends, every call that proves, signs or seals for another party. The refusal follows from the
 handle's type: the SDK holds no flag that grants a right.
@@ -952,8 +952,7 @@ request on a per-version view handle, its bytes carry the token's entry. Test:
 and with none (fix re-read Z-4): `per_version_export_display_says_issues_or_watch_only`.
 
 **Restated from the spec (2026-12-14; the class of the PQZ fix re-read's P-1):** ZAP-0077's view-key row, ZAP-0087: a shared or a full export first makes the issuance's read of the UA's
-`paymentKemVersions`; a version another device published since the last scan refuses it
-(`KemDedicationsUnconfirmed`) until confirmed, a failed read exports nothing, a per-version export makes no such
+`paymentKemVersions`; a version another device published since the last scan refuses it (`KemDedicationsUnconfirmed`) until confirmed on the spend handle (on a view handle until a new import, below; fix re-read 5, Z-15), a failed read exports nothing, a per-version export makes no such
 read. Tests: `stale_store_shared_and_full_export_refused_until_the_new_version_is_confirmed` (red on a store-only
 gate), `per_version_export_makes_no_version_read` (the control), `export_with_a_failed_version_read_exports_nothing`;
 mutant `export-skips-the-version-read`.
@@ -969,7 +968,7 @@ is unchanged and makes no version read. Tests, each for a shared and for a full 
 `default_wallet_view_handle_issues` (version 1 shared, zero entries, `knownVersions` = {1}; the positive control),
 `version_published_before_the_import_refuses_every_request` (device B publishes version 2 for another token after
 A's export; red under "taken as shared"), `unconfirmed_version_shown_and_still_watched`,
-`dedications_confirm_does_not_lift_a_view_handles_refusal`, `dedications_confirm_on_a_view_handle_keeps_nothing` (U → 2 and an empty list, on a shared, a full and a per-version handle: entries, `knownVersions` and each version's status as before; the same list on the spend handle added, the control), `stale_full_handle_export_refused_before_and_after_the_confirm` (the shared incoming key: `KemDedicationsUnconfirmed`, no bytes), `full_handle_shared_export_carries_its_imported_known_versions` (bytes that know every listed version; also the control of the refusal), `re_export_lifts_the_refusal`,
+`dedications_confirm_does_not_lift_a_view_handles_refusal`, `dedications_confirm_on_a_view_handle_keeps_nothing` (U → 2 and an empty list, on a shared and a full handle that show version 2 unconfirmed, and T → 2 on a per-version handle of version 2 for T imported with no entry: entries, `knownVersions` and each version's status as before, the per-version handle still watch-only and its request `KemVersionDedicated`; the same list on the spend handle added, the control), `stale_full_handle_export_refused_before_and_after_the_confirm` (a full handle alone; the shared incoming key: `KemDedicationsUnconfirmed`, no bytes), `full_handle_shared_export_carries_its_imported_known_versions` (a full handle alone, its import carrying `knownVersions` = {1, 3}, the registry listing version 1 alone: the export carries {1, 3} byte for byte, red when the list is rebuilt from the read; also the control of the refusal), `re_export_lifts_the_refusal`,
 `version_published_after_the_import_refuses_from_the_issuance_read`, `import_naming_another_chain_refused` (the
 control for the PQZ design's cross-chain case, which the named chain excludes here),
 `per_version_handle_issues_with_no_version_read` (the control), `malformed_known_versions_refused_at_import` (out of
