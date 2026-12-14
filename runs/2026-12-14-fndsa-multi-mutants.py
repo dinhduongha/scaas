@@ -119,6 +119,11 @@ def prove_removed(id_, old, new):
         "prover_side_rows_give_proves_verdict ... FAILED",
     )
 
+FMANIFEST = "pqz-core/fndsa-multi/Cargo.toml"
+WASM_LIB = "pqz-core/fndsa-multi/wasm32/src/lib.rs"
+WASM_JS = "pqz-core/fndsa-multi/wasm32/vectors.mjs"
+BACKENDS_WASM32 = "scripts/capped pqz-core/fndsa-multi/backends.sh wasm32"
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -473,6 +478,32 @@ TASKS = {
             "FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact "
             "the_corpus_holds_valid_independent_inputs_and_a_long_one'",
             "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
+        ),
+    ],
+    # Task 9 (CTR-PQZ-0050, 0051): the back-end override reaches Aerie; the wasm32 report compares with the row; the
+    # kat-8 input the wasm32 prover made is what the native side verifies
+    "t9": [
+        (
+            "backend-override not forwarded to aerie-simd (the request ignored)",
+            [(FMANIFEST, '  "aerie-simd/backend-override",\n', "")],
+            "scripts/capped bash -c 'cd pqz-core/fndsa-multi && CARGO_BUILD_JOBS=2 AERIE_SIMD_BACKEND=scalar "
+            "cargo test --locked --release --features test-hooks,backend-override --test vectors -- --exact "
+            "the_requested_back_end_runs'",
+            "the_requested_back_end_runs ... FAILED",
+        ),
+        (
+            "the wasm32 report's comparison with the row inverted",
+            [(WASM_LIB, "        s += &format!(\"{} {have:?} {}\\n\", id(row), verdict(have == want));\n",
+              "        s += &format!(\"{} {have:?} {}\\n\", id(row), verdict(have != want));\n")],
+            BACKENDS_WASM32,
+            "native report: ",
+        ),
+        (
+            "the kat-8 input written with its proof's last byte flipped",
+            [(WASM_JS, "Buffer.concat([prefix, Buffer.from(m.kat8_proof())])",
+              "Buffer.concat([prefix, Buffer.from(m.kat8_proof()).map((b, i, a) => (i === a.length - 1 ? b ^ 1 : b))])")],
+            BACKENDS_WASM32,
+            "does not verify natively",
         ),
     ],
 }
