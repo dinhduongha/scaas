@@ -2,7 +2,7 @@
 """SCaaS docs checker (stdlib only). Plan: docs/history/plans/2026-10-07-docs-reorg.md §3.4, §6.3.
 
   docs_check.py inventory                 freeze old ruling ids -> docs/history/ruling-ids.txt
-  docs_check.py check [--area A]          checks C1-C11 (+ budgets); exit 1 on error
+  docs_check.py check [--area A]          checks C1-C13 (+ budgets); exit 1 on error
   docs_check.py --write                   regenerate the alias index in docs/decisions.md
   docs_check.py resolve ID                old id -> new id(s) / new id -> old ids
   docs_check.py facts extract [--reset]   (keeps existing dispositions unless --reset)
@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_pad  # the four-digit id rule (owner 2026-12-06): FAM-N -> FAM-000N
+import features_table  # the specs README's feature table (owner 2026-12-12)
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 OLD = r"CR-[A-Z0-9]+-\d+[a-z]?|RS-NV64-\d+|RS\d+-\d+[a-z]?|R\d+-\d+[a-z]?|R\d+[a-z]?"
@@ -596,6 +597,12 @@ def run_checks(area=None):
             errs.append("C5 alias index stale or missing: run docs_check.py --write")
     else:
         notes.append("C5 pending: no docs/decisions.md")
+
+    # C13 the feature table of the specs README: generated from features.toml, every spec in a feature
+    if d("superpowers", "specs", "features.toml").exists() and not area:
+        errs += ["C13 " + e for e in features_table.check(DOCS)]
+    else:
+        notes.append("C13 pending: no superpowers/specs/features.toml (full check only)")
 
     # C7 artifacts
     c7 = c7_misses(docs) if docs and not area else None
