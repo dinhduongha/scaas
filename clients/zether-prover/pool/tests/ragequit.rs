@@ -286,7 +286,8 @@ fn gate_counts_ragequit() {
 /// zether-pool L3 Task 18: the ragequits' byte entry (ZAP-0074: `ua-rs` and this crate exchange bytes only). At a seed it
 /// gives the circuit's own seeded proof byte for byte (circuits 16 and 17, both values of `passed`); the product entry's
 /// proof passes the strict entry (ZAP-0073). Refused, each beside that control: a `circuitId` that is no ragequit (a
-/// withdraw's, under its own key), the key of the other ragequit, the public words one short, a word `≥ r`, a witness the relation refuses.
+/// withdraw's, under its own key), the key of the other ragequit, a key of this circuit pinned to no `circuitId`, the
+/// public words one short, a word `≥ r`, a witness the relation refuses.
 #[test]
 fn byte_entry() {
     use zether_pool::plonk::{fr_bytes, prove_seeded};
@@ -329,6 +330,12 @@ fn byte_entry() {
             prove_ragequit_bytes(&other, id, &public, &wb).is_err(),
             "the key of circuit {}",
             33 - id
+        );
+        let c0 = ragequit::build(creator, &p, None).unwrap();
+        let (unpinned, _) = preprocess(&srs, &c0, &[]).unwrap();
+        assert!(
+            prove_ragequit_bytes(&unpinned, id, &public, &wb).is_err(),
+            "a key of this circuit pinned to no circuitId"
         );
         assert!(
             prove_ragequit_bytes(&pk, id, &public[..6 * 32], &wb).is_err(),

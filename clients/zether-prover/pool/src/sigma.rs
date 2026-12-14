@@ -2087,7 +2087,8 @@ impl core::fmt::Debug for RagequitWitBytes {
 }
 
 /// The ragequit circuit of `circuitId` `id` (16 or 17) under `pk` over `public` (ZAP-0031's seven words, 32 bytes each,
-/// in circuit order: `leaf, index, label, v, nf, poolId, ctx`), its witness satisfying the relation; `Input` otherwise.
+/// in circuit order: `leaf, index, label, v, nf, poolId, ctx`); `Input` for another `circuitId`, a key not pinned to
+/// it, public words not seven or a word `≥ r`.
 fn ragequit_circuit(
     pk: &ProvingKey,
     id: u8,
@@ -2095,12 +2096,10 @@ fn ragequit_circuit(
     wit: &RagequitWitBytes,
 ) -> Result<jf_relation::PlonkCircuit<Fr>, SigmaError> {
     use crate::circuit::ragequit::{self, RagequitPublic, RagequitWit};
-    use jf_relation::Circuit;
-    if !matches!(id, 16 | 17) {
-        return Err(SigmaError::Input("circuitId: not a ragequit"));
-    }
-    if pk.vk().circuit_id() != Some(id) {
-        return Err(SigmaError::Input("the key of another circuitId"));
+    if !matches!(id, 16 | 17) || pk.vk().circuit_id() != Some(id) {
+        return Err(SigmaError::Input(
+            "circuitId: not a ragequit, or a key not pinned to it",
+        ));
     }
     let (words, rest) = public.as_chunks::<32>();
     if words.len() != 7 || !rest.is_empty() {
@@ -2124,19 +2123,12 @@ fn ragequit_circuit(
         a: fr_in(&wit.a, "a")?,
         passed: wit.passed,
     };
-    let c = ragequit::build(id == 17, &p, Some(wit))
-        .map_err(|_| SigmaError::Input("the ragequit circuit"))?;
-    if c.check_circuit_satisfiability(&p.inputs()).is_err() {
-        return Err(SigmaError::Input(
-            "the witness does not open the public words",
-        ));
-    }
-    Ok(c)
+    ragequit::build(id == 17, &p, Some(wit)).map_err(|_| SigmaError::Input("the ragequit circuit"))
 }
 
 /// A ragequit's proof (circuits 16, 17) in bytes by P4's plain prover, its blinding from the operating system (ZAP-0068);
-/// the circuit's assignment wiped after. `Input`: another `circuitId`, the key of another, public words not seven or
-/// a word `≥ r`, a witness the relation refuses (checked before proving).
+/// the circuit's assignment wiped after. `Input`: another `circuitId`, a key not pinned to it, public words not seven or
+/// a word `≥ r`, a witness the relation refuses (the prover's own quotient check: no proof leaves).
 pub fn prove_ragequit_bytes(
     pk: &ProvingKey,
     id: u8,

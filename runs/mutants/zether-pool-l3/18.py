@@ -9,25 +9,25 @@ _RQB = (
 )
 
 TASKS["18"] = [
-    # (1/2) the byte entry: a witness that does not open the public words proved anyway
-    (
-        "rqb-witness-unchecked",
-        [(_RS, "    if c.check_circuit_satisfiability(&p.inputs()).is_err() {", "    if false {")],
-        _RQB,
-        "a value the witness does not open",
-    ),
-    # the key not bound to the circuitId asked
+    # (1/2) the byte entry: a key not pinned to the circuitId asked, or another circuitId, let through (a witness the
+    # relation refuses is the prover's own quotient check, no gate of the entry: controller call 18a)
     (
         "rqb-key-unbound",
-        [(_RS, "    if pk.vk().circuit_id() != Some(id) {", "    if false {")],
+        [(_RS, "    if !matches!(id, 16 | 17) || pk.vk().circuit_id() != Some(id) {", "    if false {")],
         _RQB,
-        "the key of circuit",
+        "a key of this circuit pinned to no circuitId",
     ),
-    # circuits other than 16 and 17 let through
+    # the product entry on a fixed seed (ZAP-0068: its blinding drawn inside, from the operating system)
     (
-        "rqb-any-circuit",
-        [(_RS, '    if !matches!(id, 16 | 17) {\n        return Err(SigmaError::Input("circuitId: not a ragequit"));', '    if false {\n        return Err(SigmaError::Input("circuitId: not a ragequit"));')],
+        "rqb-product-seeded",
+        [
+            (
+                _RS,
+                '    let proof = plonk::prove(pk, &c).map_err(|_| SigmaError::Input("the ragequit proof"));',
+                '    let proof = plonk::prove_seeded(pk, &c, &[], [7; 32])\n        .map(|p| p.0)\n        .map_err(|_| SigmaError::Input("the ragequit proof"));',
+            )
+        ],
         _RQB,
-        "circuit 0 under its own key",
+        "the product proof draws its own seed",
     ),
 ]
