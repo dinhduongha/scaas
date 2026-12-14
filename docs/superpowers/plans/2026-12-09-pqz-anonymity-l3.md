@@ -891,7 +891,9 @@ alone), killed by the swap.
 the empty-subtree hashes for every absent node, in work and memory bounded by the record count times the depth,
 never by the highest position. Row: a one-record list at position `2^32 − 1`. Test: `asp_root_at_the_last_position`
 (the root equal to the row, a wrong root refused, under a fixed memory bound). Mutant: `tree-asp-dense`, killed by
-the bound.
+the bound. The path call the same (fix re-read P-R11): `asp_path_at_the_last_position` (the membership path of that
+record asked and verified against the row's root under the same bound); mutant `tree-asp-path-dense` (the root
+sparse, the path builder dense), killed by it.
 
 - [ ] **Step 1: Write the failing tests:** `roots_after_0_to_5_inserts` and `empty_root` (the hash rows);
   `index_bounds` (the last valid and the first invalid index); `membership_path_verifies_against_root`;
@@ -1691,7 +1693,9 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
   (Part S); CTR-GOV-0034's vectors with a non-zero unbound `relayer` and `feeRecipient`; Tasks 9 and 13; the
   request record's digest with its `kemPkHash` word (L2 Task 25d, merged; P-1).
 - Produces: the envelope `auth` under `PURPOSE_METATX`, signed only when its fields rebuild the step-1 `PqzAuth`
-  digest shown (on a group UA, the digest the custody attestation carries); the exclusion's relayed signature with
+  digest shown (on a group UA, the `depositDigest` of the record the verified custody attestation binds, PQP-0112,
+  never its `recordDigest`: fix re-read of 2026-12-14, P-R1; tests `group_envelope_signed_on_the_attested_deposit_digest`,
+  `group_envelope_refused_on_another_pqzauth`; mutant `env-compares-the-record-digest`, killed by the first); the exclusion's relayed signature with
   PQP-0114's terms (the deposit number, `ref`, the chain word); the `Expect` rows of the payment KEM version, the
   group UA's version (PQP-0090's custody terms before any participant signs) and the published request.
 

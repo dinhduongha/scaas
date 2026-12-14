@@ -573,7 +573,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 **Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 10). Test: `asp_list_at_the_last_position`
 (a one-record list at position `2^32 − 1`: used when its root is in the ring, refused when it is not, within the
-memory bound of L3's row).
+memory bound of L3's row; the withdraw's membership path taken from L3's sparse path call under the same bound, fix
+re-read P-R11).
 
 - [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
@@ -1395,12 +1396,20 @@ stale-root refusal whether or not `queued` / `POOL_ROOT_STALE` was read before: 
 final block, the attempt's bounds, both root windows at the head; then nothing proved (landed, consumed, expired), a
 new proof (a root gone), or the next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves`;
 `dead_reprove_past_the_bound_expires`; `dead_reprove_with_the_note_spent_proves_nothing`. Mutant:
-`reprove-only-after-queued-stale`, killed by the first.
+`reprove-only-after-queued-stale`, killed by the first. **Added (fix re-read of 2026-12-14, P-R8; controller call
+305).** `POOL_REPROVE` names no cause: the reads are the terminal facts, the bounds and each input the entry's proof
+binds (the root windows where it binds any, the key version its statement reads), and a changed input is rebuilt by
+its own rule (a rotated recipient key: PQP-0028's step B at the current version). Test:
+`dead_reprove_after_a_final_recipient_rotation_reproves_step_b` (the first poll `dead`, the first relayer still
+listed: one new step B at the current version, the stale proof sent to no relayer). Mutant:
+`dead-reprove-reads-roots-alone`, killed by it.
 
-**Added (spec fix of 2026-12-14, controller calls 302, 303).** The announce's `fee_min` is read by entry (`fee`,
+**Added (spec fix of 2026-12-14, controller calls 302, 304, the second replacing 303).** The announce's `fee_min` is read by entry (`fee`,
 `feeHidden`, `feeA`, `feeB`, `feeL`; PQP-0128); test: `fee_minimum_selected_by_entry`; mutant:
-`fee-min-fee-for-every-entry`. The standalone registry writes go through `POST /v1/ua/write` (NODE-GW-0010); test:
-`standalone_registry_write_through_the_gateway` (no route and no payer: `SubmitPathNone`, zero sends).
+`fee-min-fee-for-every-entry`. The standalone registry writes take no gateway route: a native payer self-relays them to `holderOf(ua)` (NODE-GW-0003
+"A registered UA's standalone write"); test: `standalone_registry_write_has_no_gateway_route` (no native payer beside a
+gateway announcing every route: `SubmitPathNone`, zero sends, zero posts; with a payer, self-relayed, the control).
+Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;

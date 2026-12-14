@@ -2068,13 +2068,25 @@ next audit round). The owner closed the L0 review loop after this round:
      (`mtxPoolWithdrawHidden`) and `feeA` (`mtxPoolWithdrawStepA`) beside `fee`, `feeB`, `feeL`: entries that
      resolve through their own `functions` entries could not share one announced minimum. The SDK picks the
      minimum by entry before the confirmation and the proof (the same read, B-21; the node specs' ZAP-0089 and
-     PQP-0128, NODE-JOB-0030; ZAP-0077, PQP-0117; owner: no, the owner may override; SPECIFIED).
-303. Both designs: one gateway route takes a registered UA's standalone registry writes,
-     `POST /v1/ua/write {chain, entry, args}`, for the seven writes of NODE-GW-0003 that are no registration; the
-     node builds the calldata from named fields, the registry checks the signature, the allow-list equals the
-     registry's both ways. Rejected: widening `/v1/ua/register` (its checks are a registration's); no route (a
-     wallet without a native payer could not publish a payment KEM version or request) (the same read, B-22;
-     NODE-GW-0010; ZAP-0077, PQP-0116; owner: no, the owner may override; SPECIFIED).
+     PQP-0128, NODE-JOB-0030; ZAP-0077, PQP-0116; owner: no, the owner may override; SPECIFIED).
+303. Withdrawn by call 304. It said: both designs, one gateway route (`POST /v1/ua/write {chain, entry, args}`) takes
+     a registered UA's standalone registry writes (the same read, B-22).
+304. Both designs, replacing call 303: no gateway route for a registered UA's standalone registry writes. The job
+     API's plain `registry` row, BUILT, already carries them (`setPaymentKemKey` and `setPaymentRequest` among them)
+     with named `args`, the job's deadline `op.validUntil`, the target generation by CTR-UA-0065 (`holderOf(ua)` for
+     a key write, `pqzHomeOf(ua)` for a PQZ write, `UA_WRONG_GENERATION` otherwise), `job_live_call` for a retry and
+     the call table's allow-list; the route's review did not converge, each open row (the fix re-read's Z-R1 to Z-R5,
+     P-R2 to P-R6) being a rule that row already has, so the mechanism is removed. The SDK self-relays such a write
+     from a native payer to `holderOf(ua)`; with no payer it sends nothing (`SubmitPathNone`), and a record signed
+     with `ua-rs` is anyone's to land, a server-side client through that row. Stated limit: an end-user wallet with
+     no native payer publishes no payment KEM version or request by itself (the node's rule: NODE-GW-0003 "A
+     registered UA's standalone write"; ZAP-0077, PQP-0116; owner: no, the owner may override).
+305. Both designs, amending the `dead`-job reading of the same day (B-23): Zether, on `dead` with `POOL_REPROVE` the
+     attempt already re-proved and held for that job's end is the one sent, a build only with none held or its root
+     gone (ZAP-0060; fix re-read Z-R6); this design, `POOL_REPROVE` names no cause, so the SDK reads each input the
+     entry's proof binds (the root windows where it binds any, the key version its statement reads) and rebuilds by
+     that input's own rule, a rotated recipient key by PQP-0028's step B (PQP-0092; fix re-read P-R8; owner: no, the
+     owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
