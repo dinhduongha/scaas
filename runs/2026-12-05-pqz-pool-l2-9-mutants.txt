@@ -14,3 +14,13 @@ header-token-constant | killed | smartcontracts/evm/script/pqz/at-set.sh mutants
 fixture-header-token-l0 | killed | "$CAPPED" cargo test --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_fixture -- honest_at_takes_the_tokens_values --exact
 fixture-pi-l0 | killed | "$CAPPED" cargo test --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_fixture -- honest_at_takes_the_tokens_values --exact
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## Steps 3b-3c, the stage entries and its op 13 calls (one row per entry kind per token)
+# 9 mutants at commit 4951f36df (name | outcome | test)
+entries-ignores-fixture-token | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_two_tokens_two_statements --exact
+entries-schema-unchecked | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_refuses_schema_violation --exact
+entries-merkle-call-dropped | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_records_merkle_calls --exact
+entries-merkle-root-not-chained | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_merkle_calls_chain --exact
+entries-assoc-leaf-constant-pi | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_assoc_leaf_takes_token_pi --exact
+entries-step2-assoc-path-dropped | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_records_merkle_calls --exact
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
