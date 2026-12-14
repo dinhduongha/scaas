@@ -74,7 +74,9 @@ pub use kept::{
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
-pub use signed::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+pub use signed::{
+    sign_asp_root, sign_exclude, sign_group_kem_record, AspRootShown, ExcludeShown, RecordSigner,
+};
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{

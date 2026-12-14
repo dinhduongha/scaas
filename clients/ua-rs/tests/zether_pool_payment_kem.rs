@@ -5,8 +5,18 @@
 //! `PURPOSE_PAYMENT_KEM`. The root and the per-version seed only through feature `vectors`. UNAUDITED.
 use scaas_ua::keccak256;
 use scaas_ua::ua_portable::{check_payment_kem_record, payment_kem_record_digest};
-use scaas_ua::wallet::{Error, Wallet};
+use scaas_ua::wallet::{Error, KemVersionShown, PaymentKemKey, Wallet};
 use serde_json::Value;
+
+/// The key's own record terms as shown (zether-pool L3 Task 19).
+fn shown(k: &PaymentKemKey) -> KemVersionShown {
+    KemVersionShown {
+        family: k.family(),
+        version: k.version(),
+        kem_pk_hash: k.kem_pk_hash(),
+        custody_terms: false,
+    }
+}
 
 fn load(f: &str) -> Value {
     let p = format!(
@@ -156,7 +166,7 @@ fn payment_kem_record_signed() {
         pk.record_digest().unwrap(),
         payment_kem_record_digest(&ua, 1, 1, &pk.kem_pk()).unwrap()
     );
-    let sig = k.sign_payment_kem_record(&pk).unwrap();
+    let sig = k.sign_payment_kem_record(&pk, &shown(&pk)).unwrap();
     let check = |family: u8, version: u64| {
         check_payment_kem_record(
             0x0108,
@@ -182,7 +192,7 @@ fn payment_kem_record_signed() {
     );
     let other = w.payment_kem_key([7; 32], 1, 1).unwrap();
     assert_eq!(
-        k.sign_payment_kem_record(&other).err(),
+        k.sign_payment_kem_record(&other, &shown(&other)).err(),
         Some(Error::Argument)
     );
 }

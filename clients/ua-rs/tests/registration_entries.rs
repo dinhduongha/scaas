@@ -7,8 +7,23 @@ use scaas_ua::ua_portable::{
     check_payment_kem_record, check_registration, registration_args, Members, RegistrationInput,
     UAPaymentKemAttr,
 };
-use scaas_ua::wallet::{Error, RegistrationOptions, UaKey, Wallet};
+use scaas_ua::wallet::{
+    Error, KemVersionShown, PaymentKemRecord, RegistrationOptions, UaKey, Wallet,
+};
 use serde_json::Value;
+
+/// The records' own terms as shown (ZAP-0075's registration row, zether-pool L3 Task 19).
+#[allow(dead_code)]
+fn terms(r: &[PaymentKemRecord]) -> Vec<KemVersionShown> {
+    r.iter()
+        .map(|r| KemVersionShown {
+            family: r.family,
+            version: r.version,
+            kem_pk_hash: r.kem_pk_hash,
+            custody_terms: false,
+        })
+        .collect()
+}
 
 const NO_MEMBERS: &Members = &|_| None;
 
@@ -194,16 +209,22 @@ fn build_signs_nothing_and_sign_signs_the_list() {
         .unwrap();
     assert_eq!(signs(), n0, "the build signs nothing");
     assert_eq!(f.payment_kems.len(), 2);
-    let both = k.registration_sign(&f, &f.payment_kems).unwrap();
+    let both = k
+        .registration_sign(&f, &f.payment_kems, &terms(&f.payment_kems))
+        .unwrap();
     assert_eq!(signs(), n0 + 3, "the PoP and two records");
     assert_eq!(both.payment_kems.len(), 2);
-    let one = k.registration_sign(&f, &f.payment_kems[..1]).unwrap();
+    let one = k
+        .registration_sign(&f, &f.payment_kems[..1], &terms(&f.payment_kems[..1]))
+        .unwrap();
     assert_eq!(signs(), n0 + 5, "the PoP and one record");
     assert_eq!(one.payment_kems.len(), 1);
     assert_eq!(one.pop, both.pop, "the PoP does not depend on the list");
     assert_eq!(one.payment_kems[0], both.payment_kems[0]);
     let pk = w.payment_kem_key(k.ua().unwrap(), 1, 1).unwrap();
-    let alone = k.sign_payment_kem_record(&pk).unwrap();
+    let alone = k
+        .sign_payment_kem_record(&pk, &terms(&f.payment_kems[..1])[0])
+        .unwrap();
     assert_eq!(signs(), n0 + 6, "one signature, no PoP");
     assert_eq!(alone, both.payment_kems[0].sig.signature);
 }
@@ -241,7 +262,12 @@ fn sign_refuses_altered_fields() {
     cases.push(("another UA", r));
     for (what, rec) in cases {
         assert_eq!(
-            k.registration_sign(&f, &[rec]).err(),
+            k.registration_sign(
+                &f,
+                std::slice::from_ref(&rec),
+                &terms(std::slice::from_ref(&rec))
+            )
+            .err(),
             Some(Error::Argument),
             "{what}"
         );
@@ -249,12 +275,17 @@ fn sign_refuses_altered_fields() {
     let mut g = f.clone();
     g.key_data[1] ^= 1;
     assert_eq!(
-        k.registration_sign(&g, &f.payment_kems).err(),
+        k.registration_sign(&g, &f.payment_kems, &terms(&f.payment_kems))
+            .err(),
         Some(Error::Argument),
         "another key data"
     );
     assert_eq!(signs(), n0, "nothing signed");
-    assert!(k.registration_sign(&f, &f.payment_kems).is_ok(), "control");
+    assert!(
+        k.registration_sign(&f, &f.payment_kems, &terms(&f.payment_kems))
+            .is_ok(),
+        "control"
+    );
 }
 
 /// The split carries the entry's own signature, not a second one: with a hedged kind (ML-DSA-65) a second signature would
@@ -319,7 +350,9 @@ fn two_builds_two_proofs_first_signed() {
     let f2 = k.registration_build(&o).unwrap();
     assert!(!f1.pqz_key.is_empty() && f1.pqz_key == f2.pqz_key);
     assert_ne!(f1.pqz_pop, f2.pqz_pop, "a hedged proof per build");
-    let s = k.registration_sign(&f1, &f1.payment_kems).unwrap();
+    let s = k
+        .registration_sign(&f1, &f1.payment_kems, &terms(&f1.payment_kems))
+        .unwrap();
     let assemble = |f: &scaas_ua::wallet::RegistrationFields| {
         registration_args(&RegistrationInput {
             kind: f.kind,

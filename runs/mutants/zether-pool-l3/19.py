@@ -83,3 +83,58 @@ TASKS["19"] = [
         "UAZetherPoolExclude: sign_scaas, UA key",
     ),
 ]
+
+# (2/3) the payment KEM version rows: the UA's own version, the registration's entries, a group UA's version (each
+# killed by its row of tests/zether_pool_display.rs)
+_K = f"{UA}/src/wallet/kem.rs"
+_KV = ua_test("--test zether_pool_display kem_version_row")
+_REG = ua_test("--test zether_pool_display registration_row")
+_GK = ua_test("--test zether_pool_display group_kem_version_row")
+
+TASKS["19"] += [
+    ("disp-kem-family-unchecked", [(_K, *_off("shown.family != family"))], _KV, "kem version: family"),
+    ("disp-kem-version-unchecked", [(_K, *_off("shown.version != version"))], _KV, "kem version: version"),
+    ("disp-kem-hash-unchecked", [(_K, *_off("shown.kem_pk_hash != *kem_pk_hash"))], _KV, "kem version: kemPkHash"),
+    (
+        "disp-kemversion-unchecked",
+        [(_K, "        kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n", "")],
+        _KV,
+        "kem version: family",
+    ),
+    (
+        "disp-registration-unchecked",
+        [(_K, "                kem_shown(s, r.family, r.version, &r.kem_pk_hash)?;\n", "")],
+        _REG,
+        "registration: family",
+    ),
+    (
+        "disp-registration-count-unchecked",
+        [(_K, "        if shown.len() != records.len() {", "        if false {")],
+        _REG,
+        "registration: one entry shown for two",
+    ),
+    (
+        "disp-kemgroup-terms-unrequired",
+        [(_S, *_off("!shown.custody_terms"))],
+        _GK,
+        "group kem: custody terms, native true",
+    ),
+    (
+        "disp-kemgroup-unchecked",
+        [(_S, "    kem_shown(shown, record.family, record.version, &record.kem_pk_hash)?;\n", "")],
+        _GK,
+        "group kem: family, native true",
+    ),
+    (
+        "kemgroup-ua-unbound",
+        [(_S, "|| group_of(by) != Some(record.ua)", "")],
+        _GK,
+        "group kem: another UA's record, native true",
+    ),
+    (
+        "kemgroup-hash-unbound",
+        [(_S, "crate::keccak256(&record.kem_pk) != record.kem_pk_hash ||", "false ||")],
+        _GK,
+        "group kem: a kemPkHash not its key's, native true",
+    ),
+]

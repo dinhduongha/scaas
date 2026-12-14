@@ -8,16 +8,26 @@
 //! [`sign_exclude`]: the router's `UAZetherPoolExclude` (ZAP-0025, CTR-GOV-0034), shown the label, `ref` and the chain
 //! word, `ref` non-zero, fee mode `NONE` (no fee), signed under the router's domain and `PURPOSE_METATX` by a UA key or a
 //! native id (its own key over the digest, as the router checks it). The generic route refuses both structs
-//! (`policy.rs`). UNAUDITED.
+//! (`policy.rs`).
+//!
+//! [`sign_group_kem_record`]: a group UA's payment KEM version (an `msig` slot, a `bls12381-multi` participant; ZAP-0075's
+//! group row): ZAP-0053's custody terms shown before any participant signs, the family, version and `kemPkHash` shown,
+//! the record of the signer's group, signed under `PURPOSE_PAYMENT_KEM` past the record check every other `msig` route
+//! keeps (Task 16, R4-1). MuSig2 and FROST partials stay in their sessions over a finished message (controller call 13's
+//! class (c)). UNAUDITED.
 use super::custody::word_of;
-use super::deposit::{sign, DepositSignature, DepositSigner};
+use super::deposit::{sign, DepositSignature, DepositSigner, BLS_MULTI};
 use super::Word;
 use crate::facade::zether_pool::typed::{self, PoolDomain};
-use crate::ua_portable::UASig;
-use crate::wallet::eip712::request;
-use crate::wallet::uasig::ua_sig;
-use crate::wallet::{Error, KeyRef, Result, Signer};
-use serde_json::Value;
+use crate::ua_portable::{purpose_payment_kem, Inner, MsigAt, UASig};
+use crate::wallet::eip712::{request, to_hex, TypedData};
+use crate::wallet::kem::{kem_shown, KemVersionShown};
+use crate::wallet::signer::SigRole;
+use crate::wallet::uasig::{msig_slot_sig_record, ua_sig, Slot};
+use crate::wallet::{Error, KeyRef, PaymentKemRecord, Result, SignRequest, Signer};
+use serde_json::{json, Value};
+
+const MSIG: u16 = 0x0120;
 
 /// What the signer of an ASP root was shown (ZAP-0075's ASP root row).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,4 +117,109 @@ pub fn sign_exclude(
         }),
         KeyRef::Ua { .. } => ua_sig(key, None, &crate::purpose_tag("metatx")?, &digest),
     }
+}
+
+/// Who signs a group UA's payment record: a member slot of the `msig` whose first structure is `first`, or a participant
+/// of the `bls12381-multi` group `key_data`.
+pub enum RecordSigner<'a> {
+    Msig {
+        first: &'a [u8],
+        current: &'a MsigAt<'a>,
+        inner: &'a Inner<'a>,
+        slot: &'a Slot<'a>,
+    },
+    Group {
+        key: &'a dyn Signer,
+        key_data: &'a [u8],
+    },
+}
+
+/// The group UA `by` signs for.
+fn group_of(by: &RecordSigner<'_>) -> Option<Word> {
+    match by {
+        RecordSigner::Msig { first, .. } => crate::derive_ua(MSIG, first, false).ok(),
+        RecordSigner::Group { key_data, .. } => crate::derive_ua(BLS_MULTI, key_data, false).ok(),
+    }
+}
+
+/// The signature of the portable record `td` by `by` under `PURPOSE_PAYMENT_KEM`.
+fn sign_record(by: &RecordSigner<'_>, td: &TypedData) -> Result<DepositSignature> {
+    Ok(match by {
+        RecordSigner::Msig {
+            first,
+            current,
+            inner,
+            slot,
+        } => DepositSignature::Member(msig_slot_sig_record(first, current, inner, td, slot)?),
+        RecordSigner::Group { key, key_data } => {
+            let message = crate::ua_message(BLS_MULTI, &purpose_payment_kem(), &td.digest()?)
+                .map_err(|_| Error::Argument)?;
+            DepositSignature::Partial(key.sign_request(&SignRequest::BlsMultiMember {
+                key_data: key_data.to_vec(),
+                message,
+                role: SigRole::Authorization,
+            })?)
+        }
+    })
+}
+
+/// A portable record's typed data, its digest checked against `digest` (the registry's form).
+fn portable(
+    primary: &str,
+    fields: &[(&str, &str)],
+    message: Value,
+    digest: &Word,
+) -> Result<TypedData> {
+    let f: Vec<Value> = fields
+        .iter()
+        .map(|(n, t)| json!({"name": n, "type": t}))
+        .collect();
+    let td = TypedData::from_value(json!({
+        "types": {primary: f},
+        "primaryType": primary,
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": message,
+    }))?;
+    if td.digest()? != *digest {
+        return Err(Error::Argument);
+    }
+    Ok(td)
+}
+
+/// A group UA's payment KEM `record` signed by `by` (its `msig` slot, or its `bls12381-multi` participant), once `shown`
+/// carries ZAP-0053's custody terms and equals the record's family, version and `kemPkHash`, the record's `kemPkHash`
+/// is its key's and its UA the signer's group. `Argument`, nothing signed, otherwise.
+pub fn sign_group_kem_record(
+    record: &PaymentKemRecord,
+    shown: &KemVersionShown,
+    by: &RecordSigner<'_>,
+) -> Result<DepositSignature> {
+    if !shown.custody_terms {
+        return Err(Error::Argument);
+    }
+    if crate::keccak256(&record.kem_pk) != record.kem_pk_hash || group_of(by) != Some(record.ua) {
+        return Err(Error::Argument);
+    }
+    kem_shown(shown, record.family, record.version, &record.kem_pk_hash)?;
+    let digest = crate::ua_portable::payment_kem_record_digest(
+        &record.ua,
+        record.family,
+        record.version,
+        &record.kem_pk,
+    )
+    .map_err(|_| Error::Argument)?;
+    let td = portable(
+        "UAPaymentKemRecord",
+        &[
+            ("ua", "bytes32"),
+            ("family", "uint8"),
+            ("version", "uint64"),
+            ("scheme", "uint8"),
+            ("kemPkHash", "bytes32"),
+        ],
+        json!({"ua": to_hex(&record.ua), "family": record.family, "version": record.version,
+            "scheme": record.kem_pk.first().copied().unwrap_or(0), "kemPkHash": to_hex(&record.kem_pk_hash)}),
+        &digest,
+    )?;
+    sign_record(by, &td)
 }

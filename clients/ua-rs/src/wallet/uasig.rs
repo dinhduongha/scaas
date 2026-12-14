@@ -471,6 +471,33 @@ pub(crate) fn msig_slot_sig_pool(
     )
 }
 
+/// The pool's checked calls only (zether-pool L3 Task 19): one slot's `MemberSig` of the `msig` whose first structure is
+/// `first` over a payment record `record` (`UAPaymentKemRecord`, `UAPaymentRequestRecord`) under `PURPOSE_PAYMENT_KEM`,
+/// as [`msig_slot_sig_current`] signs a portable record (a native member signs `record` itself), past the record check
+/// every other route keeps.
+#[cfg(feature = "zether")]
+pub(crate) fn msig_slot_sig_record(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    record: &TypedData,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = crate::ua_portable::purpose_payment_kem();
+    slot_sig(
+        ua,
+        first,
+        current,
+        inner,
+        &purpose,
+        &record.digest()?,
+        None,
+        Some(record),
+        slot,
+    )
+}
+
 /// [`msig_slot_sig_current`] after its purpose and record checks.
 #[allow(clippy::too_many_arguments)]
 fn slot_sig(

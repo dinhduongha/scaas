@@ -419,14 +419,55 @@ pub(super) fn payment_kem_root_of(
     h.with_store_seed(|seed| payment_kem_root(seed, family, ua))
 }
 
+/// What the signer of a payment KEM version was shown (ZAP-0075's payment KEM version row and, per family on, the
+/// registration's; zether-pool L3 Task 19): the family, the version and `kemPkHash`. `custody_terms`: on a group UA (an
+/// `msig`, `0x0110`-`0x0113`, `0x0121`), ZAP-0053's custody terms were shown before any participant signs (a single
+/// UA's own record does not read it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KemVersionShown {
+    pub family: u8,
+    pub version: u64,
+    pub kem_pk_hash: [u8; 32],
+    pub custody_terms: bool,
+}
+
+/// The shown family, version and `kemPkHash` those of the record (`Argument` otherwise).
+pub(crate) fn kem_shown(
+    shown: &KemVersionShown,
+    family: u8,
+    version: u64,
+    kem_pk_hash: &[u8; 32],
+) -> Result<()> {
+    if shown.family != family {
+        return Err(Error::Argument);
+    }
+    if shown.version != version {
+        return Err(Error::Argument);
+    }
+    if shown.kem_pk_hash != *kem_pk_hash {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
 impl UaKey {
     /// The signature of this UA's payment KEM record `key` under `PURPOSE_PAYMENT_KEM` (ZAP-0054; the record's own
-    /// signature, also a registration entry's): `Argument` for a key of another UA, or for a key handle with no UA (a
-    /// MuSig2 participant, a `bls12381-multi` member: their group signs).
-    pub fn sign_payment_kem_record(&self, key: &PaymentKemKey) -> Result<Vec<u8>> {
+    /// signature, also a registration entry's), once `shown` equals the record (ZAP-0075): `Argument`, nothing signed,
+    /// for a shown term that differs, a key of another UA, or a key handle with no UA (a MuSig2 participant, a
+    /// `bls12381-multi` member: their group signs, `sign_group_kem_record` under feature `zether`).
+    pub fn sign_payment_kem_record(
+        &self,
+        key: &PaymentKemKey,
+        shown: &KemVersionShown,
+    ) -> Result<Vec<u8>> {
         if self.ua != Some(key.ua) {
             return Err(Error::Argument);
         }
+        kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;
+        self.kem_record_sig(key)
+    }
+
+    fn kem_record_sig(&self, key: &PaymentKemKey) -> Result<Vec<u8>> {
         self.sign_ua(
             &crate::ua_portable::purpose_payment_kem(),
             &key.record_digest()?,
@@ -604,12 +645,14 @@ impl UaKey {
 
     /// The PoP over `f`'s `registrationDigest` and the signature of each record in `records` (the records still to sign;
     /// one held signed is not passed) under `PURPOSE_PAYMENT_KEM` (ZAP-0076). Input checks before any signature: the key
-    /// data, the chat KEM key, the PQZ key and each record are this handle's (`Argument` otherwise, nothing signed). Changes
-    /// no field, makes no proof; not a binding to one build (ZAP-0077's opaque value is the SDK's).
+    /// data, the chat KEM key, the PQZ key and each record are this handle's, and `shown` holds, entry for entry, each
+    /// record's shown terms (ZAP-0075's registration row; `Argument` otherwise, nothing signed). Changes no field, makes
+    /// no proof; not a binding to one build (ZAP-0077's opaque value is the SDK's).
     pub fn registration_sign(
         &self,
         f: &RegistrationFields,
         records: &[PaymentKemRecord],
+        shown: &[KemVersionShown],
     ) -> Result<RegistrationSignatures> {
         use crate::ua_portable::{KemKey, UAPaymentKemAttr, UASig};
         let ua = self.ua.ok_or(Error::Argument)?;
@@ -620,13 +663,18 @@ impl UaKey {
         {
             return Err(Error::Argument);
         }
+        if shown.len() != records.len() {
+            return Err(Error::Argument);
+        }
         let keys = records
             .iter()
-            .map(|r| {
+            .zip(shown)
+            .map(|(r, s)| {
                 let k = self.own_payment_kem(r.family, r.version)?;
                 if r.ua != ua || r.kem_pk != k.kem_pk() || r.kem_pk_hash != k.kem_pk_hash() {
                     return Err(Error::Argument);
                 }
+                kem_shown(s, r.family, r.version, &r.kem_pk_hash)?;
                 Ok(k)
             })
             .collect::<Result<Vec<_>>>()?;
@@ -649,7 +697,7 @@ impl UaKey {
                     version: k.version,
                     kem: KemKey::from_kem_pk(&k.kem_pk()).map_err(|_| Error::Argument)?,
                     sig: UASig {
-                        signature: self.sign_payment_kem_record(k)?,
+                        signature: self.kem_record_sig(k)?,
                         ..Default::default()
                     },
                 })
@@ -660,13 +708,24 @@ impl UaKey {
 
     /// [`UaKey::registration_build`] and [`UaKey::registration_sign`] of every record in one call, assembled by
     /// `ua_portable::registration_args`: the registration with its payment KEM entries and the split's `setPaymentKemKey`
-    /// arguments from the same entries.
+    /// arguments from the same entries. It takes no record from its caller (each is this handle's version 1 of a family
+    /// asked), so the shown terms are the records it built; a caller that shows them first builds and signs apart.
     pub fn registration_args(
         &self,
         o: &RegistrationOptions,
     ) -> Result<crate::ua_portable::Registration> {
         let f = self.registration_build(o)?;
-        let s = self.registration_sign(&f, &f.payment_kems)?;
+        let shown: Vec<_> = f
+            .payment_kems
+            .iter()
+            .map(|r| KemVersionShown {
+                family: r.family,
+                version: r.version,
+                kem_pk_hash: r.kem_pk_hash,
+                custody_terms: false,
+            })
+            .collect();
+        let s = self.registration_sign(&f, &f.payment_kems, &shown)?;
         crate::ua_portable::registration_args(&crate::ua_portable::RegistrationInput {
             kind: f.kind,
             key_data: f.key_data,

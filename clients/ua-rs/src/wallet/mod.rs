@@ -138,8 +138,8 @@ pub(crate) use eip712::{
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
 pub use kem::{
-    is_kem_holder, kem_encaps, KemKeyPair, PaymentKemKey, PaymentKemRecord, RegistrationFields,
-    RegistrationOptions, RegistrationSignatures,
+    is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
+    RegistrationFields, RegistrationOptions, RegistrationSignatures,
 };
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
@@ -176,7 +176,9 @@ pub use pool::{
     CustodyVerdict,
 };
 #[cfg(feature = "zether")]
-pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+pub use pool::{
+    sign_asp_root, sign_exclude, sign_group_kem_record, AspRootShown, ExcludeShown, RecordSigner,
+};
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
