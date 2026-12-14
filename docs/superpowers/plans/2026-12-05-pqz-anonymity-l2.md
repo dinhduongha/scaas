@@ -3269,10 +3269,15 @@ figures enter it is fix-round question 2) and
   row does. The public ragequit of every holder kind at this set is measured here too: one that does not fit
   stops the task with its numbers. **The link** (op 14, round 2, B-7) is measured per verdict as step B is, on a
   token with the auditor link on, beside its model and crate floor (model: 16,624,536 with the empty verdict,
-  16,837,528 with one single-key ML-DSA-65 verdict). No owner ruling names a link row: one over 2^24 stops the
-  task and goes to the owner with its numbers and with the exits such a token keeps, measured (by the model an
-  `OFFCHAIN` token with the link on and one ML-DSA-65 verifier key has no withdraw that fits, only the
-  ragequit).
+  16,837,528 with one single-key ML-DSA-65 verdict). A link row over 2^24 passes as step B's does (controller
+  call of 2026-12-14, CTR-PQZ-0010; the SDK refuses before the first transaction): it is recorded and does not
+  stop the task. **The one stop** is `test_n2816_noWithdrawConfig_publicRagequitFits`: for every token
+  configuration whose measured rows leave no fitting withdraw (by the model an `OFFCHAIN` token with the link
+  on and one ML-DSA-65 verifier key), the public-payout ragequit of every holder kind, measured on that
+  configuration with its own verdict, fits 2^24 with regular + state within the block; a row that does not fit
+  stops the task with its numbers, since value could be stuck there. The test asserts the set of such
+  configurations is derived from the measured link and step B rows and that each measured ragequit carries its
+  configuration's verdict.
 - [ ] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
 - [ ] **Step 4b:** L2's measured EVM side of each tree write and of the codec replaces the bounds of
@@ -3295,7 +3300,9 @@ figures enter it is fix-round question 2) and
   by `test_gas_mtxPqzPoolExclude_realToken`'s compare with the table; `standin-op13-length-term` (the stand-in
   charging an op 13 call `3 · ⌈len / 32⌉` more) killed by `test_standIn_op13_fixedPrice`;
   `step2-assoc-path-called-when-excluded` (step 2 of an excluded record still making its `PATH` call) killed by
-  `test_treeWrites_callsPerEntry`.
+  `test_treeWrites_callsPerEntry`; `no-withdraw-ragequit-priced-with-empty-verdict` (`set=n2816-kmax65536`: the
+  ragequit of a configuration without a fitting withdraw measured with the empty verdict) killed by
+  `test_n2816_noWithdrawConfig_publicRagequitFits`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T26: pool gas pins and rows`, every pin new or old → new in the body.
 
 Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measured.

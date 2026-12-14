@@ -1319,8 +1319,10 @@ rules below follow the measured figures]:
   with one ML-DSA-65 key the SDK refuses a linked withdraw, public or hidden, before its first transaction
   (`AnonContinuationUnfit`, zero sends), so no withdraw lands whose link cannot. By the model such a token has no
   withdraw that fits at this set; a note leaves it by the ragequit (PQP-0030, which takes no link), whose fit is
-  measured in the L2 plan's Task 26. The link's bound is reported by that plan's Task 4c and measured in its
-  Task 26, where a link row over 2^24 goes to the owner with its numbers.
+  measured in the L2 plan's Task 26. The link's bound is reported by that plan's Task 4c and measured and
+  recorded in its Task 26, which does not stop for a link row over 2^24 (controller call of 2026-12-14,
+  CTR-PQZ-0010: as step B). It stops in one case: the measured public ragequit does not fit for a token
+  configuration that has no fitting withdraw, where value could be stuck.
 - **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
   before step 1 (`AnonDepositUnavailable`, zero sends). The list is never kept by hand: the SDK reads it from the
   set's generated data (`gen_set.py`'s outputs, written in the same run and from the same `set.toml` field as
