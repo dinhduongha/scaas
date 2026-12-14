@@ -69,15 +69,24 @@ function zetherEnv(
     (e.deps[0], e.deps[1], e.deps[2], e.deps[3]) = (transfer, burn, innerProduct, disclosure);
 }
 
-/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`; the libraries are the kind's link closure
-///         (`Catalogue.env` pins them, task 6).
+/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`, the pool's sink key pointer (`ENV_PQZ_POOL_SINK`,
+///         PQP-0005; 0 here: pool-off tokens read nothing, a pool token reverts `PoolSinkKeyMismatch`); the libraries are
+///         the kind's link closure (`Catalogue.env` pins them, task 6).
 function pqzEnv(address factory, bytes32 uid, address registry, address verifier)
     pure
     returns (IFactoryToken.Env memory e)
 {
+    return pqzEnv(factory, uid, registry, verifier, address(0));
+}
+
+/// @notice The same with the sink key pointer `sink` (pqz-pool L2 Task 7).
+function pqzEnv(address factory, bytes32 uid, address registry, address verifier, address sink)
+    pure
+    returns (IFactoryToken.Env memory e)
+{
     e = plainEnv(factory, address(0), uid, registry, false);
-    e.deps = new address[](1);
-    e.deps[0] = verifier;
+    e.deps = new address[](2);
+    (e.deps[0], e.deps[1]) = (verifier, sink);
 }
 
 /// @notice The instance env a factory on chain `uid` with router `govRouter` composes from `e` (chain-neutral spec §3.2).
@@ -145,6 +154,13 @@ function pinned(IFactoryToken.Env memory e, IOpenFactory.TokenKind kind) view re
     return e;
 }
 
+/// @notice A copy of `e`'s head and arrays' references (the release helpers then replace `libs` / `libCodeHashes` on the copy,
+///         never on the caller's struct: pqz-pool L2 Task 7 found a setUp reusing one env for four kinds whose fourth release
+///         carried the three before's modules, 35 libraries > `MAX_LIBS`).
+function envCopy(IFactoryToken.Env memory e) pure returns (IFactoryToken.Env memory) {
+    return IFactoryToken.Env(e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes);
+}
+
 /// @notice `e` with the release's body modules pinned too (T66b §4.5: `OpenFactory` refuses a module outside the env).
 function withModules(IFactoryToken.Env memory e, address[] memory ms) view returns (IFactoryToken.Env memory) {
     address[] memory l = new address[](e.libs.length + ms.length);
@@ -197,6 +213,7 @@ library Catalogue {
         bytes memory coreArgs
     ) internal returns (address) {
         (address[] memory ms, bytes memory implArgs) = deployKindModules(uint8(kind), address(f), coreArgs);
+        e = envCopy(e); // `pinned` and `withModules` write their argument: a caller's env reused for another kind stays its own
         uint16 v = env(f, kind, withModules(e.libs.length == 0 ? pinned(e, kind) : e, ms));
         return _deployRelease(f, kind, version, v, code, implArgs);
     }

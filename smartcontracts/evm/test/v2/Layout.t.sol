@@ -257,6 +257,10 @@ contract PqzPoolProbe {
         l.config.denominations.push(0xd2);
         l.config.maxFee = 0xd3;
         l.on = true;
+        l.sinkPointer = address(0xe1);
+        l.withdrawForm = 2;
+        l.assocStep = 1;
+        l.psid = bytes32(uint256(0xe2));
     }
 }
 
@@ -704,7 +708,7 @@ contract LayoutTest is V2Fixture {
         PqzPoolProbe p = new PqzPoolProbe();
         p.poke();
         uint256 u = uint256(NamespaceProbeIds.U);
-        F[] memory f = new F[](72);
+        F[] memory f = new F[](76);
         f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
         f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
         f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
@@ -778,6 +782,11 @@ contract LayoutTest is V2Fixture {
         f[69] = F("config.denominations.length", 0, 0, 0x2, 32);
         f[70] = F("config.maxFee", 0, 0, 0xd3, 8);
         f[71] = F("on", 0, 0, 0x1, 1);
+        // pqz-pool L2 Task 7 (PQP-0003, PQP-0005): what `initialize` fixes on a pool token, appended
+        f[72] = F("sinkPointer", 0, 0, 0xe1, 20);
+        f[73] = F("withdrawForm", 0, 0, 0x2, 1);
+        f[74] = F("assocStep", 0, 0, 0x1, 1);
+        f[75] = F("psid", 0, 0, 0xe2, 32);
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

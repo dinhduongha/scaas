@@ -5,8 +5,6 @@ import {PqzSet} from "../PqzSet.sol";
 import {PqzSafety} from "../PqzSafety.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {PqzPoolDigest, PqzPoolDigestLib, PoolUnsupportedSet} from "./PqzPoolTypes.sol";
-import {PqzPoolPermMds} from "./PqzPoolPermMds.sol";
-import {PqzPoolPermP2} from "./PqzPoolPermP2.sol";
 import {PqzPoolHashMds} from "./PqzPoolHashMds.sol";
 import {PqzPoolHashP2} from "./PqzPoolHashP2.sol";
 
@@ -85,15 +83,9 @@ library PqzPoolTree {
         return t.roots[(t.rootCount - 1) % RING];
     }
 
-    /// the empty subtree `z_h` of `matrix` (0 Cauchy MDS, 1 Poseidon2)
-    function zero(uint8 matrix, uint256 h) internal pure returns (PqzPoolDigest memory d) {
-        bytes memory z = matrix == 0 ? PqzPoolPermMds.Z : PqzPoolPermP2.Z;
-        require(h <= DEPTH && z.length == (DEPTH + 1) * 64);
-        assembly ("memory-safe") {
-            let p := add(add(z, 32), mul(h, 64))
-            mstore(d, mload(p))
-            mstore(add(d, 32), mload(add(p, 32)))
-        }
+    /// the empty subtree `z_h` of `matrix` (0 Cauchy MDS, 1 Poseidon2): `PqzPoolStore.zero`
+    function zero(uint8 matrix, uint256 h) internal pure returns (PqzPoolDigest memory) {
+        return PqzPoolStore.zero(matrix, h);
     }
 
     /// the lowest zero bit of `n < 2^32 − 1`

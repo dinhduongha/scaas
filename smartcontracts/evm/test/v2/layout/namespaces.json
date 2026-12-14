@@ -1395,7 +1395,11 @@
       "config.auditorLink",
       "config.denominations.length",
       "config.maxFee",
-      "on"
+      "on",
+      "sinkPointer",
+      "withdrawForm",
+      "assocStep",
+      "psid"
     ],
     "slots": [
       0,
@@ -1469,7 +1473,11 @@
       327,
       328,
       329,
-      330
+      330,
+      330,
+      330,
+      330,
+      331
     ],
     "inner": [
       0,
@@ -1533,6 +1541,10 @@
       0,
       0,
       1,
+      0,
+      0,
+      0,
+      0,
       0,
       0,
       0,
@@ -1617,6 +1629,10 @@
       0,
       0,
       0,
+      0,
+      1,
+      21,
+      22,
       0
     ],
     "widths": [
@@ -1691,9 +1707,17 @@
       1,
       32,
       8,
-      1
+      1,
+      20,
+      1,
+      1,
+      32
     ],
     "encodings": [
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
       "inplace",
       "inplace",
       "inplace",

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {PqzPoolPermMds} from "../../src/pqz/pool/PqzPoolPermMds.sol";
+import {PqzPoolPermP2} from "../../src/pqz/pool/PqzPoolPermP2.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
@@ -446,6 +448,20 @@ contract LinkClosureTest is Test {
         c = _addr(name).code;
     }
 
+    /// the offset of the first exact copy of `d` in `c[0:end]`, else `end`
+    function _cutAt(bytes memory c, uint256 end, bytes memory d) internal pure returns (uint256) {
+        bytes32 h = keccak256(d);
+        for (uint256 i; i + d.length <= end; ++i) {
+            bool hit;
+            assembly ("memory-safe") {
+                let p := add(add(c, 32), i)
+                hit := and(eq(mload(p), mload(add(d, 32))), eq(keccak256(p, mload(d)), h))
+            }
+            if (hit) return i;
+        }
+        return end;
+    }
+
     function _walk(bytes memory c) internal pure returns (uint256 delegates, bool destruct, bool callcode) {
         uint256 end = c.length;
         // cut the CBOR metadata first (its length is the last two bytes): its hash bytes can hold 0xfe / 0xff (T8: the
@@ -456,6 +472,10 @@ contract LinkClosureTest is Test {
             "no CBOR metadata trailer"
         );
         end -= 2 + mlen;
+        // pqz-pool L2 Task 7: the pool's empty-subtree tables (`PqzPoolPerm*.Z`, 2,112 B each) are data after the code
+        // (`PqzPoolInitLib` pushes `z_32`), and their bytes hold 0xfe / 0xff: cut at the first exact copy of either
+        end = _cutAt(c, end, PqzPoolPermMds.Z);
+        end = _cutAt(c, end, PqzPoolPermP2.Z);
         // cut at the last 0xfe: assumes solc ends the runtime code with INVALID, then its data and the CBOR metadata
         while (end > 0 && c[end - 1] != 0xfe) --end;
         for (uint256 i; i < end; ++i) {

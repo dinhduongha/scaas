@@ -2076,13 +2076,15 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: deps `[PQZ_KEY_VERIFIER]`, its closure (`_pqzLibs`; `RegulatedLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: deps `[PQZ_KEY_VERIFIER, 0]` (the pool's sink key pointer `ENV_PQZ_POOL_SINK` 0: this
+    ///         deploy stores no key, so its pool tokens revert `PoolSinkKeyMismatch` and the rest stay pool off; the key's
+    ///         store and the publish order are pqz-pool L2 Task 27's), its closure (`_pqzLibs`; `RegulatedLib` on 12, 13).
     function _pqzEnv(OpenFactory f, address reg, address ska, bool isHedera, IOpenFactory.TokenKind kind)
         internal
         view
         returns (IFactoryToken.Env memory)
     {
-        address[] memory deps = new address[](1);
+        address[] memory deps = new address[](2);
         deps[0] = pqzKeyVerifier;
         bool underlying =
             kind == IOpenFactory.TokenKind.WRAPPED_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;

@@ -7,7 +7,7 @@ import {kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
-import {Catalogue, pinned, withModules} from "./Catalogue.sol";
+import {Catalogue, pinned, withModules, envCopy} from "./Catalogue.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
 
 /// @notice T66b (spec 2026-11-09-t66b-library-organisation.md §4.4): a test's subclass `probe` of a token face whose internal
@@ -46,6 +46,7 @@ function probeRelease(
     bytes memory coreArgs
 ) returns (address) {
     (address[] memory ms, bytes memory implArgs) = probeModules(probe, uint8(kind), address(f), coreArgs);
+    e = envCopy(e); // as `Catalogue.release`: the caller's env is not written
     return _probeRelease(f, kind, version, withModules(e.libs.length == 0 ? pinned(e, kind) : e, ms), code, implArgs);
 }
 

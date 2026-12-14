@@ -16,6 +16,9 @@ error PoolNotCanonical();
 /// a set without the pool hash (`PqzSet.HAS_POOL` false; review X-9)
 error PoolUnsupportedSet();
 
+// PQP-0005: the sink, a reserved id no UA equals (no known preimage), the `toUA` of a step-1 transfer
+bytes32 constant POOL_SINK = keccak256("scaas.pqz.pool.sink.v1");
+
 /// @notice PQP-0008's packing of a digest's 8 field words: `w0 = e0 << 192 | e1 << 128 | e2 << 64 | e3`, `w1` the same
 ///         for `e4 … e7`; every lane `< PqzSet.Q`, else `PoolNotCanonical()`. **UNAUDITED.**
 library PqzPoolDigestLib {

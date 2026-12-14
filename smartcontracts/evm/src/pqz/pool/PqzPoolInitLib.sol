@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IFactoryToken, pqzPoolFirstSet} from "../../factory/IFactoryToken.sol";
+import {IFactoryToken, pqzPoolFirstSet, ENV_PQZ_POOL_SINK} from "../../factory/IFactoryToken.sol";
+import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
+import {UAKinds} from "../../ua/UAKinds.sol";
 import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
@@ -12,7 +15,7 @@ import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {PoolUnsupportedSet} from "./PqzPoolTypes.sol";
 
-/// @title The PQZ pool's resolution at `initialize` (PQP-0001, PQP-0002): one of the PQZ release's `DELEGATECALL`
+/// @title The PQZ pool's resolution at `initialize` (PQP-0001, PQP-0002) and what it fixes (PQP-0003, PQP-0005): one of the PQZ release's `DELEGATECALL`
 ///        libraries, in the token's namespace `scaas.pqz.pool`. **UNAUDITED.** `address(this)` is the token.
 library PqzPoolInitLib {
     uint8 internal constant DEFAULT = 0;
@@ -27,7 +30,9 @@ library PqzPoolInitLib {
     ///         `OFF`: every other field zero, off. `CUSTOM`: the creator's fields, then the set, then the chain
     ///         (`PRECOMPILE` only). Op 15 decides by a 32-byte answer only: any other outcome is `ProbeGasLow`, in both
     ///         modes, so a sender's gas never chooses "off" or "unsupported". Called after the token's own self-test
-    ///         (`PqzStateLib.init`), with the token's stored kind; `registry` reads `NAMED_ASP`'s holder.
+    ///         (`PqzStateLib.init`), with the token's stored kind; `registry` reads `NAMED_ASP`'s holder and, under
+    ///         `CHAIN_DERIVED`, `poolAssocStep()`'s verifier; a `CHAIN_DERIVED` Cauchy token where that step is 2 is
+    ///         `PoolConfigInvalid(2)`. A pool token then gets `_build`; a token without one reads and writes nothing more.
     function resolve(
         IFactoryToken.PqzPoolConfig memory p,
         uint8 kind,
@@ -50,6 +55,57 @@ library PqzPoolInitLib {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         l.config = p;
         l.on = on;
+        if (p.associationMode == CHAIN_DERIVED) {
+            uint8 step = _assocStep(registry);
+            if (step == 2 && p.hashMatrix == 0) revert IFactoryToken.PoolConfigInvalid(2);
+            l.assocStep = step;
+        }
+        if (on) _build(l, p, offchain);
+    }
+
+    /// @dev PQP-0003, PQP-0005: the sink key's pointer checked against the expansion (`PoolSinkKeyMismatch()`: no code,
+    ///      other bytes, or an env of one dependency), `π`, `poolPsid`, the empty roots (the association ring under
+    ///      `CHAIN_DERIVED`) and the withdraw form: merged only for `ALL`, no link, Cauchy, `PRECOMPILE` and the set's
+    ///      `POOL_MERGED_WITHDRAW` (the flag, never the set's name).
+    function _build(PqzPoolStore.Layout storage l, IFactoryToken.PqzPoolConfig memory p, bool offchain) private {
+        bytes32 uid = ChainEnvCode.chainUid();
+        address ptr = ChainEnvCode.dep(ENV_PQZ_POOL_SINK);
+        if (!PqzPoolStore.sinkMatches(uid, ptr)) revert IPqzPool.PoolSinkKeyMismatch();
+        l.sinkPointer = ptr;
+        uint256[6] memory pi = PqzPoolStore.poolDom(uid, address(this));
+        for (uint256 i; i < 6; ++i) {
+            l.pi[i] = uint64(pi[i]);
+        }
+        l.psid = p.hashMatrix == 0 ? PqzSet.PQZH_POOL_ID_MDS : PqzSet.PQZH_POOL_ID_P2;
+        _pushEmpty(l.notes, p.hashMatrix);
+        if (p.associationMode == CHAIN_DERIVED) _pushEmpty(l.assoc, p.hashMatrix);
+        bool merged =
+            p.associationMode == 0 && !p.auditorLink && p.hashMatrix == 0 && !offchain && PqzSet.POOL_MERGED_WITHDRAW;
+        l.withdrawForm = merged ? 1 : 2;
+    }
+
+    /// @dev `PqzPoolTree.init` on a new tree (`z_32` the first root of the ring), without importing `PqzPoolTree`: its hash
+    ///      libraries would join the release build's via-IR unit of the faces (`PqzPoolStore.zero`)
+    function _pushEmpty(PqzPoolStore.Tree storage t, uint8 matrix) private {
+        t.roots[0] = PqzPoolStore.zero(matrix, 32);
+        t.rootCount = 1;
+    }
+
+    /// @dev Controller call 12: 1 iff the registry's `verifierOf(mldsa65)` is non-zero and its `PRECOMPILE()` call succeeds
+    ///      with exactly one non-zero word; every other outcome 2 (`UAStore.noPrecompile` is not this read).
+    function _assocStep(address registry) private view returns (uint8) {
+        address v = IUARegistry(registry).verifierOf(UAKinds.MLDSA65);
+        if (v == address(0)) return 2;
+        bool ok;
+        uint256 n;
+        uint256 w;
+        assembly ("memory-safe") {
+            mstore(0, shl(224, 0x0709d0b1)) // PRECOMPILE()
+            ok := staticcall(gas(), v, 0, 4, 0, 0x20)
+            n := returndatasize()
+            w := mload(0)
+        }
+        return ok && n == 32 && w != 0 ? 1 : 2;
     }
 
     /// @dev `CUSTOM`'s field checks, each `PoolConfigInvalid(<field>)` (PQP-0002's numbers and order).

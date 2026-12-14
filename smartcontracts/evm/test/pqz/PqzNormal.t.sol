@@ -556,8 +556,8 @@ contract PqzNormalTest is PqzFixture {
         bad[4].deps[0] = dVer; // a designator verifier
         bad[5].registry = dReg; // a designator registry
         bad[0].deps = new address[](0); // no verifier
-        bad[1].deps = new address[](2); // two
-        (bad[1].deps[0], bad[1].deps[1]) = (address(pqv), address(pqv));
+        bad[1].deps = new address[](3); // three (two are the verifier and the pool's sink pointer, PQP-0005; pqz-pool L2 Task 7)
+        (bad[1].deps[0], bad[1].deps[1], bad[1].deps[2]) = (address(pqv), address(pqv), address(pqv));
         bad[2].hedera = true; // never on Hedera
         bad[3].deps[0] = address(0x1234); // a verifier without code
         // T66b: release 1's body modules, named in implArgs and pinned in each env (the release constructs; its env is refused)

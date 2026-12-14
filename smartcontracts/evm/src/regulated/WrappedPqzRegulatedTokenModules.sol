@@ -1479,4 +1479,24 @@ contract WrappedPqzRegulatedTokenO is WrappedPqzRegulatedTokenCore {
     function poolConfig() external view onlyDelegated returns (IFactoryToken.PqzPoolConfig memory _p0) {
         return _poolConfigBody();
     }
+
+    function poolConstant() external view onlyDelegated returns (uint256[6] memory _p0) {
+        return _poolConstantBody();
+    }
+
+    function poolSink() external view onlyDelegated returns (bytes32 _p0, address _p1, bytes32 _p2) {
+        return _poolSinkBody();
+    }
+
+    function poolPsid() external view onlyDelegated returns (bytes32 _p0) {
+        return _poolPsidBody();
+    }
+
+    function poolWithdrawForm() external view onlyDelegated returns (uint8 _p0) {
+        return _poolWithdrawFormBody();
+    }
+
+    function poolAssocStep() external view onlyDelegated returns (uint8 _p0) {
+        return _poolAssocStepBody();
+    }
 }

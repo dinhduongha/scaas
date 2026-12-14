@@ -10,12 +10,20 @@ import {PqzFixture} from "../helpers/PqzFixture.sol";
 import {MockERC20} from "../../helpers/Mocks.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
+import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
+import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 
 /// @notice The pool's creation stack (pqz-pool L2 Task 6): `PqzFixture`'s PQZ stack (the precompile mocked, op 15 the zero
 ///         word unless `noOp15Mock`), the creation configs of kinds 4 / 5 with a pool field, and the stand-in kit (op 15
 ///         that burns its price). UNAUDITED.
 abstract contract PqzPoolFixture is PqzFixture, PqzPoolPrecompileKit {
     uint256 internal poolSalt;
+
+    /// The stack's releases name the sink key of `PQZ_UID` (PQP-0005; Task 7), stored before them.
+    function _stack() internal virtual override {
+        poolSink = PoolSinkKey.write(PQZ_UID);
+        super._stack();
+    }
 
     /// The pool field of `mode`, every other field zero.
     function _poolCfg(uint8 mode) internal pure returns (IFactoryToken.PqzPoolConfig memory p) {

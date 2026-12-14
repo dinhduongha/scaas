@@ -4,6 +4,8 @@ pragma solidity ^0.8.24;
 import {PqzSet} from "../PqzSet.sol";
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {PqzPoolDigest} from "./PqzPoolTypes.sol";
+import {PqzPoolPermMds} from "./PqzPoolPermMds.sol";
+import {PqzPoolPermP2} from "./PqzPoolPermP2.sol";
 
 /// @notice The PQZ pool's state (PQP-0004, PQP-0009): one ERC-7201 namespace `scaas.pqz.pool` in the token, its layout
 ///         pinned (`test/v2/layout/namespaces.json`, key `pqzPool`). Appended only: a field is never moved or removed.
@@ -107,6 +109,11 @@ library PqzPoolStore {
         // PQP-0001, PQP-0002: the pool field as created and the resolved answer, fixed at `initialize` (Task 6)
         IFactoryToken.PqzPoolConfig config;
         bool on;
+        // PQP-0003, PQP-0005: fixed at `initialize` on a pool token (Task 7); all zero on a token without a pool
+        address sinkPointer; // the env's `deps[ENV_PQZ_POOL_SINK]`, checked against the expansion
+        uint8 withdrawForm; // 1 merged, 2 two-step
+        uint8 assocStep; // `CHAIN_DERIVED`: 1 or 2; else 0
+        bytes32 psid; // the set's pool id of `hashMatrix`
     }
 
     /// PQP-0006's pool constant `π`: six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`,
@@ -124,6 +131,68 @@ library PqzPoolStore {
             for (uint256 i; i < 4 && n < 6; ++i) {
                 uint256 v = (h >> (192 - 64 * i)) & mask;
                 if (v < q) d[n++] = v;
+            }
+        }
+    }
+
+    /// the empty subtree `z_h`, `h ≤ 32`, of `matrix` (0 Cauchy MDS, 1 Poseidon2): the generated tables of
+    /// `PqzPoolPerm*` (here, not in `PqzPoolTree`, so the creation path imports no hash library: `PqzPoolTree` imports
+    /// `PqzPoolHash*`, whose via-IR compile does not fit the release build's memory cap when it joins the faces' unit)
+    function zero(uint8 matrix, uint256 h) internal pure returns (PqzPoolDigest memory d) {
+        bytes memory z = matrix == 0 ? PqzPoolPermMds.Z : PqzPoolPermP2.Z;
+        require(h <= 32 && z.length == 33 * 64);
+        assembly ("memory-safe") {
+            let p := add(add(z, 32), mul(h, 64))
+            mstore(d, mload(p))
+            mstore(add(d, 32), mload(add(p, 32)))
+        }
+    }
+
+    /// PQP-0005's public seed of the sink key: `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid,
+    /// keccak256(bytes(PqzSet.NAME))))`, the set's own name (never `SET_DIGEST`)
+    function sinkSeed(bytes32 chainUid) internal pure returns (bytes32) {
+        return keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(bytes(PqzSet.NAME))));
+    }
+
+    /// `pk_pool`'s `PqzCt.PK` bytes: `PqzSet.N` coefficients, each 8 bytes big-endian, the 8-byte big-endian words of
+    /// `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, masked to the bit length of `q − 1` and accepted below `q` (`poolDom`'s
+    /// method)
+    function sinkKey(bytes32 seed) internal pure returns (bytes memory k) {
+        uint256 q = PqzSet.Q;
+        uint256 bits;
+        for (uint256 x = q - 1; x != 0; x >>= 1) {
+            ++bits;
+        }
+        uint256 mask = (uint256(1) << bits) - 1;
+        k = new bytes(8 * PqzSet.N);
+        assembly ("memory-safe") {
+            let p := add(k, 32)
+            let end := add(p, mload(k))
+            mstore(0, seed)
+            for { let ctr := 0 } lt(p, end) { ctr := add(ctr, 1) } {
+                mstore(32, shl(192, ctr))
+                let h := keccak256(0, 40)
+                for { let s := 192 } and(lt(p, end), lt(s, 256)) { s := sub(s, 64) } {
+                    let v := and(shr(s, h), mask)
+                    if lt(v, q) {
+                        mstore(p, shl(192, v)) // its 24 zero bytes are the next words' or past the end
+                        p := add(p, 8)
+                    }
+                }
+            }
+        }
+    }
+
+    /// PQP-0005's check: `ptr` has code and its data past the leading byte (SSTORE2's) is the sink key of `chainUid`
+    function sinkMatches(bytes32 chainUid, address ptr) internal view returns (bool ok) {
+        bytes32 want = keccak256(sinkKey(sinkSeed(chainUid)));
+        assembly ("memory-safe") {
+            let n := extcodesize(ptr)
+            if n {
+                n := sub(n, 1)
+                let m := mload(0x40)
+                extcodecopy(ptr, m, 1, n)
+                ok := eq(keccak256(m, n), want)
             }
         }
     }

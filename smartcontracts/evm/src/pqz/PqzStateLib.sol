@@ -29,13 +29,16 @@ import {AuditorRules} from "../confidential/AuditorRules.sol";
 /// @notice **UNAUDITED.** `address(this)` is the token.
 library PqzStateLib {
     /// @notice The PQZ kinds' checks of an instance env (CTR-ZTH-0020 / CTR-PQZ-0010; the constructors' before chain-neutral
-    ///         releases, now `validateEnv`, which the factory calls once per release and chain): exactly one dep, the
+    ///         releases, now `validateEnv`, which the factory calls once per release and chain): one dep or two, the
     ///         release's `PqzKeyVerifier` (`ENV_PQZ_VERIFIER`) with code or 0 (group 3f, spec §3, C6: the zero-dep release of
-    ///         a chain where it cannot be deployed; only an `OFFCHAIN` token initialises on it), never Hedera, a registry
-    ///         with code. The mode is never inferred from a missing dependency.
+    ///         a chain where it cannot be deployed; only an `OFFCHAIN` token initialises on it), then the pool's sink key
+    ///         pointer (`ENV_PQZ_POOL_SINK`, PQP-0005: not read here; a pool token's `initialize` checks it, so a missing or
+    ///         wrong one refuses only pool tokens), never Hedera, a registry with code. The mode is never inferred from a
+    ///         missing dependency.
     function validateEnv(address[] calldata d, bool hedera, address registry) public view {
         if (
-            d.length != 1 || hedera || (d[ENV_PQZ_VERIFIER] != address(0) && !SigCheck.isContract(d[ENV_PQZ_VERIFIER]))
+            d.length == 0 || d.length > 2 || hedera
+                || (d[ENV_PQZ_VERIFIER] != address(0) && !SigCheck.isContract(d[ENV_PQZ_VERIFIER]))
                 || !SigCheck.isContract(registry)
         ) {
             revert IPqzToken.BadInit();

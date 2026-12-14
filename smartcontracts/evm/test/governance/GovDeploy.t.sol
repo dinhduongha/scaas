@@ -389,8 +389,9 @@ contract GovDeployTest is Test {
             IOpenFactory.TokenKind kk = IOpenFactory.TokenKind(k);
             address w = f.implementationOf(kk, 1);
             IFactoryToken.Env memory env = envClosure(f.tokenEnvOf(kk, 1), w);
-            assertEq(env.deps.length, 1, "one dependency");
+            assertEq(env.deps.length, 2, "two dependencies (pqz-pool L2 Task 7: the pool's sink pointer, PQP-0005)");
             assertEq(env.deps[0], pqv, "the PqzKeyVerifier");
+            assertEq(env.deps[1], address(0), "no sink key stored by this deploy (Task 27's)");
             address[] memory want = closureLibs(kk);
             assertEq(env.libs.length, want.length, "link closure");
             for (uint256 j; j < env.libs.length; ++j) {

@@ -79,9 +79,13 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     /// gas harness (`test/gas/SdkGasDeploy.sol`, G4) names the one a real deploy names.
     function _fixtureSka() internal view virtual returns (address) {}
 
-    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`).
+    /// The pool's sink key pointer the stack's PQZ releases name (`deps[ENV_PQZ_POOL_SINK]`; 0 unless a pool fixture
+    /// stores the key before `_stack()`: such an env's pool tokens revert `PoolSinkKeyMismatch`, pool-off ones read nothing).
+    address internal poolSink;
+
+    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`, the pool's sink key pointer).
     function _penv() internal view returns (IFactoryToken.Env memory e) {
-        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv));
+        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv), poolSink);
         e.smartKeyAccountImpl = _fixtureSka();
     }
 

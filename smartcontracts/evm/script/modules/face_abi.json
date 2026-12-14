@@ -1280,6 +1280,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolUnsupportedOnThisChain",
      "type": "error"
     },
@@ -4617,6 +4622,11 @@
       }
      ],
      "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
      "type": "error"
     },
     {
@@ -17752,6 +17762,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolUnsupportedOnThisChain",
      "type": "error"
     },
@@ -21761,6 +21776,11 @@
       }
      ],
      "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
      "type": "error"
     },
     {

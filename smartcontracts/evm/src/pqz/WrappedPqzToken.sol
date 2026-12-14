@@ -274,6 +274,7 @@ interface IWrappedPqzTokenAbi {
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
     error PoolConfigInvalid(uint8 field);
+    error PoolSinkKeyMismatch();
     error PoolUnsupportedOnThisChain();
     error PoolUnsupportedSet();
     error PqzVerdictMismatch(uint8 field);
@@ -1385,6 +1386,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function poolConfig() external view returns (IFactoryToken.PqzPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolConstant() external view returns (uint256[6] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolSink() external view returns (bytes32 _p0, address _p1, bytes32 _p2) {
+        _forwardView(_MO);
+    }
+
+    function poolPsid() external view returns (bytes32 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolWithdrawForm() external view returns (uint8 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolAssocStep() external view returns (uint8 _p0) {
         _forwardView(_MO);
     }
 }

@@ -19,6 +19,7 @@ import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
+import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
 
 /// PQP-0001, PQP-0002 on kinds 4 and 5 (pqz-pool L2 Task 6): the creation vectors, one test each, both kinds in each. The
 /// precompile is mocked (`PqzMock`): op 6 its frozen hash, op 15 the zero word unless a test answers `POOL_SELFTEST`. A
@@ -331,6 +332,12 @@ abstract contract PqzPoolCreateRegCases is PqzRegFixture {
     bytes internal constant OP15 = hex"0f00000000";
     uint256 internal regSalt;
 
+    /// the releases name the sink key of `PQZ_UID` (Task 7), stored before them
+    function setUp() public virtual override {
+        poolSink = PoolSinkKey.write(PQZ_UID);
+        super.setUp();
+    }
+
     function _new(IFactoryToken.PqzPoolConfig memory p) internal returns (IPqzPool) {
         IFactoryToken.TokenConfig memory c = _regCfg();
         c.conf.pqzPool = p;
@@ -419,7 +426,7 @@ contract PqzPoolProbeSweepTest is PqzPoolFixture {
             rf,
             IOpenFactory.TokenKind.NORMAL_PQZ,
             1,
-            pqzEnv(address(rf), PQZ_UID, address(reg), address(pqv)),
+            pqzEnv(address(rf), PQZ_UID, address(reg), address(pqv), poolSink),
             type(NormalPqzToken).creationCode
         );
         vm.prank(registrar);

@@ -1884,8 +1884,9 @@ def run(kd, kr, ke):
         libs += ms
         hashes = [keccak256(bytes.fromhex(rpc("eth_getCode", [a, "latest"])[2:])) for a in libs]
         # group 3f (spec §3 C6): --zero-dep publishes the PQZ kinds on deps = [0x0], where only an OFFCHAIN token can be
-        # created (a PRECOMPILE one reverts SelfTestFailed(address(0)))
-        env = [reg, 0, 0, ([0] if ZERO_DEP else [pqv]) if kind else [], [], libs, hashes]
+        # created (a PRECOMPILE one reverts SelfTestFailed(address(0))); deps[1] the pool's sink key pointer (PQP-0005), 0:
+        # this deploy stores no key, so its tokens stay pool off (the key's store is pqz-pool L2 Task 27's)
+        env = [reg, 0, 0, ([0] if ZERO_DEP else [pqv, 0]) if kind else [], [], libs, hashes]
         sd.send(
             fac,
             cd(f"publishTokenEnv(uint8,uint16,bytes32,{ENV_S})", ["w", "w", "w", ENV], kind, 1, uid, env),

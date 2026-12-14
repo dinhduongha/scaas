@@ -12,14 +12,14 @@
     "WrappedPqzTokenQ": "module",
     "WrappedPqzTokenW": "module"
   },
-  "NormalPqzToken": 20806,
+  "NormalPqzToken": 21076,
   "NormalPqzTokenA": 29109,
   "NormalPqzTokenP": 25653,
   "NormalPqzTokenQ": 34895,
   "PqzBurnLib": 16141,
   "PqzTransferLib": 26373,
   "PqzViewLib": 25942,
-  "WrappedPqzToken": 18369,
+  "WrappedPqzToken": 18501,
   "WrappedPqzTokenP": 26244,
   "WrappedPqzTokenQ": 29931,
   "WrappedPqzTokenW": 27728

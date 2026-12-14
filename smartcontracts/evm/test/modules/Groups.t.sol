@@ -226,7 +226,8 @@ contract GroupsTest is Test {
     /// `<Kind>O` module's entries, O is the kind's last module, and no other module of the kind holds one (the face only
     /// forwards: `test_g_everyStubForwardsToItsModule`); the other kinds have no O.
     /// Each entry task extends `oNames` with its rows (`oExclude` on 12, 13 drops the rows those kinds do not take).
-    string[2] internal oNames = ["poolOn", "poolConfig"];
+    string[7] internal oNames =
+        ["poolOn", "poolConfig", "poolConstant", "poolSink", "poolPsid", "poolWithdrawForm", "poolAssocStep"];
 
     function _oExclude(uint8, string memory) internal pure returns (bool) {
         return false;
@@ -234,28 +235,33 @@ contract GroupsTest is Test {
 
     function test_g_poolEntriesRunInO() public view {
         for (uint256 x; x < kinds.length; ++x) {
-            uint8 k = kinds[x];
-            uint256 o = _find(k, "O");
-            bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
-            if (!pqz) {
-                assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
-                continue;
-            }
-            assertTrue(o != type(uint256).max, string.concat(faces[k], ": O"));
-            string[] memory names = kindModuleNames(k);
-            assertEq(o, names.length - 1, string.concat(faces[k], ": O is the last module"));
-            string[] memory os = _entries(names[o]);
-            uint256 want;
+            this.poolEntriesRunInO(kinds[x]); // one frame per kind: its parsed artifacts are freed after it
+        }
+    }
+
+    function poolEntriesRunInO(uint8 k) external view {
+        uint256 o = _find(k, "O");
+        bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
+        if (!pqz) {
+            assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
+            return;
+        }
+        assertTrue(o != type(uint256).max, string.concat(faces[k], ": O"));
+        string[] memory names = kindModuleNames(k);
+        assertEq(o, names.length - 1, string.concat(faces[k], ": O is the last module"));
+        string[] memory os = _entries(names[o]);
+        uint256 want;
+        for (uint256 i; i < oNames.length; ++i) {
+            if (_oExclude(k, oNames[i])) continue;
+            ++want;
+            assertTrue(_has(os, oNames[i]), string.concat(faces[k], "O: ", oNames[i]));
+        }
+        assertEq(os.length, want, string.concat(faces[k], "O: the pool rows and no other"));
+        for (uint256 m; m < o; ++m) {
+            string[] memory es = _entries(names[m]);
             for (uint256 i; i < oNames.length; ++i) {
-                if (_oExclude(k, oNames[i])) continue;
-                ++want;
-                assertTrue(_has(os, oNames[i]), string.concat(faces[k], "O: ", oNames[i]));
-                for (uint256 m; m < names.length; ++m) {
-                    if (m == o) continue;
-                    assertFalse(_has(_entries(names[m]), oNames[i]), string.concat(names[m], ": ", oNames[i]));
-                }
+                assertFalse(_has(es, oNames[i]), string.concat(names[m], ": ", oNames[i]));
             }
-            assertEq(os.length, want, string.concat(faces[k], "O: the pool rows and no other"));
         }
     }
 
