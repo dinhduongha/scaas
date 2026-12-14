@@ -1,0 +1,5 @@
+# 17 mutants at commit 386120412 (name | outcome | test)
+wd-wmemo-mask-constant | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw hidden_masks_differ_by_amount
+wd-credit-nonce-coordinate-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw sigma_nonces_fresh_per_proof
+wd-link-nonce-coordinate-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw sigma_nonces_fresh_per_proof
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
