@@ -4,7 +4,7 @@ Copyright (c) 2025 a16z (upstream; LICENSE-APACHE, LICENSE-MIT of the package). 
 terms. Applied by scripts/vendor.sh install (vendor/akita-e023b6a.VENDORED.md), in file order.
 What (owner ruling 2026-12-14, the floating-point stop of the fndsa-multi plan's Task 2): the min-entropy check of a
 fold-challenge family, `log2_support_bits::<D>() < required_bits` in f64 with libm log2, is replaced by exact integer
-arithmetic with the same accept / refuse result: the support C(D, w) * C(w, count_pm1) * 2^w is below 2^required_bits
+arithmetic with the same accept / refuse result on the dispatched dimensions (64 .. 2048): the support C(D, w) * C(w, count_pm1) * 2^w is below 2^required_bits
 exactly when its bit length is at most required_bits (`support_bit_length`, u64 limbs). Every verifier and prover
 setup reaches this check when it validates Aerie's compiled-in catalog (families off the production ladder take the
 generic path); no floating point is left on that path. `log2_support_bits` stays for upstream's tests.

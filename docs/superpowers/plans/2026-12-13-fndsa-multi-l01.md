@@ -92,15 +92,34 @@ path" (and why), or "on the verdict path".
 - [ ] **Step 2:** write the inventory. Floating point: build with `clippy::float_arithmetic` denied on the verifier
   crates and list what it reports.
 - [ ] **Step 3: Decide.** Floating point or the clock on the verdict path: **stop**, report. Otherwise continue.
+  As run: it stopped. Akita's min-entropy check ran in `f64` on the path of every verifier setup; the owner ruled
+  exact integers (spec §10 item 6, CTR-PQZ-0051). The Akita patch `0001-integer-min-entropy` carries it, with tests
+  that compare it with the float check on the nine catalog families and on a grid of the dispatched dimensions,
+  natively and in wasm32, and its mutants.
 - [ ] **Step 4: Commit** the README section.
 
 ## Part A — L0, the core
 
-### Task 3: The control: upstream's suite on the pristine pin
+### Task 3: The control: upstream's suite on the control tree
 
-- [ ] **Step 1:** run Aerie's own `cargo test --workspace --locked --profile ci` on the vendored tree as Task 1
-  leaves it (the join to the vendored Akita is its only patch; no round-3 change) through `scripts/capped`.
-  Expected: pass. Record the test count per crate in `runs/` (summary only).
+The control tree is the pin with no round-3 change: Aerie with the join, the lock moves and the audit's pin check
+(patches `0001-join-akita`, `0002-lock-arch-pos-0030`, `0003-audit-vendored-akita`), joined to Akita with its integer
+patch of Task 2 (`0001-integer-min-entropy`). It is not the pristine pin: the join alone fails upstream's catalog
+audit, and the owner ruled the pin check (spec §10 item 7).
+
+- [ ] **Step 1: Red.** Run Aerie's own `cargo test --workspace --locked --profile ci` through `scripts/capped` on
+  the tree as Task 1 leaves it (the join and the lock moves). Expected: the two tests of the catalog audit fail,
+  because they refuse a path source for Akita (as run: 457 passed, 2 failed, 9 ignored). Stop and report.
+- [ ] **Step 2: Implement** the audit patch after the owner's ruling: the vendored Akita is accepted only at its
+  pin (`scripts/vendor.sh pin`), any other tree fails by name; its test holds the joined tree and an untouched copy
+  (controls), a git source, another path, a copy with one byte changed, a missing copy, and a pin row naming
+  another commit.
+- [ ] **Step 3: Run** the suite on the control tree. Expected: pass (as run: 34 binaries, 460 passed, 0 failed,
+  9 ignored, upstream's own `#[ignore]`). Record the count per binary in `runs/` (summary only).
+- [ ] **Step 4: Mutants:** the pin check dropped; the commit comparison dropped; a git source taken as the vendored
+  path; the workspace path not checked; the pin command reading another directory; the pin command passing on a
+  mismatch.
+- [ ] **Step 5: Commit.**
 
 ### Task 4: The round-3 patch
 
@@ -108,9 +127,9 @@ path" (and why), or "on the verdict path".
 - At each of the three framing sites the absorbed bytes are exactly `salt ‖ message`.
 - The public-record digest is byte-identical to upstream's for the same keys, salts and messages.
 - The transcript root and the per-record magic are the spec's; the degree byte and wire version are unchanged.
-- The Akita patch changes one constant's type and no value, and, with the Aerie patch, the clock reads that `prove`
-  or `verify` reaches (Task 2's inventory): none is reached on wasm32, and the proof bytes and verdicts of every
-  other target are unchanged (Task 5's suite and Task 8's `--check` are the control).
+- The Akita patch `0002-wasm32` changes one constant's type and no value, and, with the Aerie patch, the clock
+  reads that `prove` or `verify` reaches (Task 2's inventory): none is reached on wasm32, and the proof bytes and
+  verdicts of every other target are unchanged (Task 5's suite and Task 8's `--check` are the control).
 
 - [ ] **Step 1: Write the failing tests** in `pqz-core/fndsa-multi`: the target of each site equals the target
   `falcon-rs` round-3 computes for the same salt and message, on random rows and on the existing `fndsa512` vector
@@ -126,14 +145,21 @@ path" (and why), or "on the verdict path".
 
 ### Task 5: Fixtures from the round-3 signer; upstream's suite on the patched tree
 
-**Required properties.** Upstream's tests pass on the patched tree with only two kinds of edit, both in patch files:
-the honest fixtures come from `falcon-rs` round-3, and the tests that assert the FN-DSA framing itself assert the
-round-3 one. The count of edited tests is recorded. No adversarial test is weakened or removed.
+**Required properties.** Upstream's tests pass on the patched tree with only three kinds of edit, all in one patch
+file and all in tests (spec CTR-PQZ-0046 item 4, §10 item 8):
+- **fixtures:** the honest fixtures come from `falcon-rs` round-3;
+- **framing assertions:** the tests that assert the FN-DSA framing itself assert the round-3 one;
+- **identifiers:** the root and magic literals, the magic of the two committed per-record fuzz seeds, and the golden
+  and proof digests those move. Every repinned digest is listed old → new in `runs/`, the four ignored large-batch
+  pins included: each of those is run once by hand, alone, and repinned the same way.
 
-- [ ] **Step 1: Red.** Upstream's suite on the Task 4 tree: the fixture-based tests fail. Record which.
+The count of edited tests is recorded. No adversarial test is weakened or removed.
+
+- [ ] **Step 1: Red.** Upstream's suite on the Task 4 tree. Record which tests fail and of which kind (as run:
+  427 passed, 33 failed, 9 ignored; 24 fixture, 1 framing assertion, 8 identifier).
 - [ ] **Step 2: Implement** the fixture patch.
-- [ ] **Step 3: Run** the suite. Expected: the Task 3 count, pass. A test that cannot be kept goes to the report with
-  its reason; it is not deleted silently.
+- [ ] **Step 3: Run** the suite. Expected: the Task 3 count per binary, pass (as run: 460 / 0 / 9). A test that
+  cannot be kept goes to the report with its reason; it is not deleted silently.
 - [ ] **Step 4: Commit.**
 
 ### Task 6: `verify`, the bounds and the named refusals
@@ -206,9 +232,17 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 ### Task 9: One verdict on every back-end and target
 
 **Required properties** (CTR-PQZ-0051, 0050). Every vector row gives the same word and the same refusal with the
-scalar, AVX2 and (under qemu-user) NEON back-ends, and in `wasm32-unknown-unknown` with `simd128` under Node; the
-wasm32 prover's proof of the N = 8 row verifies natively. Peak memory of verify and prove at N = 1, 64 and 512 is
-recorded (not a timing).
+scalar and AVX2 back-ends on x86-64, with the scalar and NEON back-ends on AArch64, and in `wasm32-unknown-unknown`
+with and without `simd128` under Node; the wasm32 prover's proof of the N = 8 row verifies natively. Peak memory of
+verify and prove at N = 1, 64 and 512 is recorded (not a timing).
+- **NEON runs on CI** (spec §10 item 9): the job `fndsa-multi-arm64` on an arm64 runner runs the commands of the
+  x86-64 run; nothing runs under qemu-user. Locally the crate is only build-checked for AArch64. The summary's NEON
+  row says "on CI" and holds no result until that job has run green on the branch.
+- **AVX-512 is not tested** (spec §10 item 10, CTR-PQZ-0051): upstream's selection is kept, no patch, no test, no
+  mutant. The summary says so in one line.
+- **What the override covers.** The back-end override picks Aerie's kernels only. Akita's own run-time selection
+  follows the CPU, so the x86-64 "scalar" row still runs Akita's AVX2 code; Akita's scalar path is the wasm32 run
+  without `simd128`. The summary's rows say this.
 
 - [ ] **Step 1: Red:** before the clock patch of Task 4, `verify` and then `prove` panic on wasm32 at the first
   clock read reached (record each); with it, both entry points complete. A read the inventory missed shows here as
@@ -272,6 +306,12 @@ other than the single byte gives `…00`; flipping either compiled-in verdict ch
   `lo(count)` and `hi(count)` themselves are not misses (the controls).
 - The schedule keys are parsed strictly: seven rows and the self-test price, or none; an unknown key, a missing row,
   a duplicate `k` refuse the start.
+- **Later schedules: keep and no rise** (spec CTR-PQZ-0052, CTR-PQZ-0053;
+  [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5). A schedule without `fndsaMulti` after one that carries
+  it refuses the start by name (`PQ_KEY_DROPPED`); a row or the self-test price above the schedule before refuses it
+  by name (`PQ_PRICE_RAISED`); a lower figure and an unchanged one start (the controls). `chain/add-schedule.py`
+  gives the same verdict on the same list. Built as the fix of review row B-1 (Task 15), red first, with the mutants
+  "the keep check skipped" and "the no-rise check skipped", each in the plugin and in the tool.
 - At start-up the plugin compares the self-test word with its constant: `PQZ-REFUSE` on a mismatch.
 - The status mapping, the fault boundary and the exit watchdog are `PqzPrecompile`'s own code path, not a copy.
 

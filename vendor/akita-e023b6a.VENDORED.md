@@ -21,7 +21,10 @@
   - `0001-integer-min-entropy.patch`: `SparseChallengeConfig::validate_min_entropy` (`akita-challenges/src/config.rs`)
     decides `support < 2^required_bits` in exact integers (`support_bit_length`, the bit length of
     `C(D, w) * C(w, count_pm1) * 2^w` in u64 limbs) instead of `log2_support_bits() < required_bits` in f64 with libm
-    `log2`; the accept / refuse result is the same. Reason: owner ruling 2026-12-14 (option (b)) on the floating-point
+    `log2`. The accept / refuse result is the same on the nine families of Aerie's catalog and on the tested grid of
+    the dimensions the run-time dispatch covers (64 to 2,048); it is not the same for every generic dimension (at
+    `D = 2^60 - 1`, counts (1, 0), 61 required bits, the float accepts and the exact test refuses: the float
+    rounds `D` up), and there the integer result is the correct one. Reason: owner ruling 2026-12-14 (option (b)) on the floating-point
     stop of the fndsa-multi plan's Task 2: every verifier setup reaches this check through Aerie's catalog validation.
     Tests: `pqz-core/fndsa-multi/tests/entropy_check.rs`, `pqz-core/fndsa-multi/wasm32/run.sh`.
   - `0002-wasm32.patch` (CTR-PQZ-0049, 0050): `akita-params/src/sis/honest_fold_policy.rs`'s `MAX_EXACT_F64_INTEGER`
