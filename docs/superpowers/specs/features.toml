@@ -326,7 +326,7 @@ a = "–"
 name = "UA kinds: Falcon precompile"
 specs = ["2026-12-08-fndsa-precompile.md"]
 plans = ["2026-12-08-pqz-merkle-hash.md", "2026-12-05-pqz-anonymity-l2.md"]
-note = "Spec: Codex rounds 1 to 7 and Fable rounds on revisions 3 and 5, revision 10 one Codex round, clean not recorded. L1: the plugin side (Tasks 7a to 7d, 9a, 9b, 11a) and the prices merged with PR #87. L2: Part U of the PQZ pool's L2 plan, not built"
+note = "Spec: Codex rounds 1 to 7 and Fable rounds on revisions 3 and 5, revision 10 one Codex round, clean not recorded. L1: the plugin side (Tasks 7a to 7d, 9a, 9b, 11a) and the prices merged with PR #87. L2: Part U of the PQZ pool's L2 plan, built on branch `pqz-pool-l2-u`, not merged"
 
 [[feature.part]]
 name = "L1 plugin"
@@ -339,7 +339,7 @@ a = "–"
 name = "L2 contract and deploy (Part U)"
 s = "F◐C◐"
 p = "F◐C◐"
-b = "–"
+b = "branch pqz-pool-l2-u"
 a = "–"
 
 [[feature]]
