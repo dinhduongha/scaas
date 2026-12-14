@@ -280,9 +280,9 @@ full matrix runs once at the round's end).
 **Files:** Create `F/derive.rs`, `T/pqz_pool_seeds.rs`, `CK/test/pqz-pool-seeds.test.js`; Modify `CK/src/pqz-pool.js`,
 `CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the three pool sets.
 
-**Prerequisite:** PQZ L2 Task 4b, the pool hash of all three sets in every build (PQP-0126), merged with L2.
+**Prerequisite:** PQZ L2 Task 4b, the pool hash of all four pool sets in every build (PQP-0126; four with L2 Task 4c), merged with L2.
 
-**The pool hash of all three sets in every build:** Consumed from PQZ L2 Task 4b (moved there 2026-12-14).
+**The pool hash of all four pool sets in every build:** Consumed from PQZ L2 Task 4b (moved there 2026-12-14).
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `notes.json`, `step1.json`; `wallet::hkdf_sha256`; the pool hash through `pqz-ffi`;

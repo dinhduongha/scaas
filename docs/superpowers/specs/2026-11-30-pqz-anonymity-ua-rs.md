@@ -172,13 +172,18 @@ exported bytes:
 | spend | the BIP-39 seed and the UA: `poolSeed` and, beside it, the payment KEM root (a sibling derivation from the BIP-39 seed, ZAP-0054's path; Codex S-5) | every value of PQP-0090 | — |
 
 **Per hash instance:** `ak` and `o` depend on the set (PQP-0090's `W` keeps words `< q`) and on `hashMatrix`, so a
-view key carries one per instance with a pool, six in PQP-0010's order (`n2304-kmax4096`, `n2560-kmax16384`,
-`n2048-kmax1024`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3; an address carries
-no pool). **Every build computes all six** (owner 2026-12-13, question Q1 of the L3/L4 review): every `pqz` build of
-`ua-rs` carries the pool hash constants of all three pool sets, public constants only, so an export from any build is
+view key carries one per instance with a pool, eight in PQP-0010's order (`n2304-kmax4096`, `n2560-kmax16384`,
+`n2048-kmax1024`, `n2816-kmax65536`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3;
+an address carries no pool). **Four pool sets** (was three sets, six instances): `n2816-kmax65536` is a pool set by
+the owner's ruling of 2026-12-14 ([SPECIFIED](../../contracts/pq-zero-knowledge.md#n2816-pool-set), built by the PQZ L2 plan's Task 4c before Task 4b); the
+size of the exported view key with eight rows is an open point of that Task 4c. **Every build computes all eight**
+(owner 2026-12-13, question Q1 of the L3/L4 review: every instance with a pool): every `pqz` build of
+`ua-rs` carries the pool hash constants of all four pool sets, public constants only, so an export from any build is
 byte-identical; its prover and verifier stay the one set it links. The change is the PQZ L2 plan's Task 4b, a core
 change that plan carries (owner 2026-12-14; was: the first task of the L3 round), in the core's pool hash, on a path
-the build without Ligero compiles too, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
+that compiles with the `pqzh` feature off (controller call 2026-12-14, the owner may override: kept as a required
+property although no shipped build lacks Ligero after Task 4c, because a feature flag never disables a kind
+silently; tested on a test-only harness build), and does not touch the verify path of the Nethermind plugin; a test shows the active set's
 constants byte-identical to the one-set build's. **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
 `ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
 from one root per UA (ZAP-0054's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every

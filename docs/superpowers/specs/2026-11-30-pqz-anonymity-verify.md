@@ -123,7 +123,7 @@ with a forgotten label bump and consistently regenerated vectors is caught only 
 143, replacing call 140; Codex U-14, Fable F10-5): `v1` is the first implementation of the pool relations' proofs,
 the O4 key chain included; what exists under it before, on the unmerged `pqz-anonymity-build` branch (the hash rows,
 their KATs and the assigned ids), is hash rows, not relation-proof vectors. The process above applies to every
-relation edit after that first implementation (the L0/L1 plan's rework entry). At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false
+relation edit after that first implementation (the L0/L1 plan's rework entry). At a set without a pool (`n2816-kmax65536` as built; [SPECIFIED as a pool set](../../contracts/pq-zero-knowledge.md#n2816-pool-set)) the pool constants are zero and `PqzSet.HAS_POOL` is false
 (review X-9); there op 15 answers `…00`, a schedule holding `poolSelftestGas` is refused at start-up, and the start-up
 compare is skipped (review R2-P-3). Adding the pool constants moves `SET_DIGEST` for every PQZ token of the release (`ModuleMismatch`, a
 payment request's `setDigest`), which needs no migration while every chain is test-only; op 6's `SELFTEST` does not
