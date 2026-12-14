@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using NUnit.Framework;
+
+namespace Nethermind.Pqz.Test;
+
+/// <summary>Plan 2026-12-13-fndsa-multi-l01 Task 14: <c>Calibrate</c>'s <c>FNDSA_MULTI</c> rows. The corpus check
+/// (33 inputs at N = 2^k for each k = 3 to 9, else refused before any clock read or file) and the output in the
+/// schedule's form, which the plugin parses. No timing here.</summary>
+public class FnDsaMultiCalibrateTests
+{
+    /// <summary>A corpus of header-only inputs (the check reads op, count and the file count; the timing would refuse
+    /// them as unverified).</summary>
+    private static string Corpus(Action<string>? edit = null)
+    {
+        string d = Path.Combine(Path.GetTempPath(), "fndsa-multi-cal-" + Guid.NewGuid().ToString("N"));
+        for (int k = 3; k <= 9; k++)
+        {
+            Directory.CreateDirectory(Path.Combine(d, $"k{k}"));
+            for (int i = 0; i < 33; i++)
+                File.WriteAllBytes(Path.Combine(d, $"k{k}", i == 32 ? "long.bin" : $"{i:00}.bin"), [1, (byte)((1 << k) >> 8), (byte)(1 << k)]);
+        }
+        edit?.Invoke(d);
+        return d;
+    }
+
+    [Test]
+    public void FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k()
+    {
+        string full = Corpus();
+        try
+        {
+            Assert.That(FnDsaMultiCal.Load(full).Select(kv => (kv.Key, kv.Value.Count)), Is.EqualTo(Enumerable.Range(3, 7).Select(k => (k, 33))), "the full corpus (control)");
+        }
+        finally { Directory.Delete(full, true); }
+        var cases = new (string Name, Action<string> Edit, string Want)[]
+        {
+            ("k 9 missing", d => Directory.Delete(Path.Combine(d, "k9"), true), "k = 9"),
+            ("32 inputs at k 5", d => File.Delete(Path.Combine(d, "k5", "long.bin")), "k = 5"),
+            ("a count of 2^k - 1 at k 4", d => File.WriteAllBytes(Path.Combine(d, "k4", "00.bin"), [1, 0, 15]), "k = 4"),
+            ("op 2 at k 3", d => File.WriteAllBytes(Path.Combine(d, "k3", "00.bin"), [2, 0, 8]), "k = 3"),
+        };
+        foreach (var (name, edit, want) in cases)
+        {
+            string d = Corpus(edit);
+            try
+            {
+                Exception? e = Assert.Throws<InvalidOperationException>(() => FnDsaMultiCal.Load(d), name);
+                Assert.That(e!.Message, Does.Contain(want), name);
+            }
+            finally { Directory.Delete(d, true); }
+        }
+    }
+
+    /// <summary>An incomplete corpus ends the selected run with rc 2, before any clock read and with no file written.</summary>
+    [Test]
+    public void FnDsaMulti_selected_run_refuses_an_incomplete_corpus_before_any_clock()
+    {
+        string d = Corpus(d => Directory.Delete(Path.Combine(d, "k7"), true)), o = d + "-out";
+        Func<long> clock = Cal.Clock;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read");
+        try
+        {
+            Assert.That(Cal.Exec(["run", "x", "x", "x", o, "--label", "t", "--fndsa-multi", "--fndsa-multi-corpus", d]), Is.EqualTo(2));
+            Assert.That(Directory.Exists(o) && Directory.EnumerateFileSystemEntries(o).Any(), Is.False, "no file written");
+        }
+        finally
+        {
+            Cal.Clock = clock;
+            Directory.Delete(d, true);
+            if (Directory.Exists(o)) Directory.Delete(o, true);
+        }
+    }
+
+    /// <summary>The output: one schedule holding exactly the seven rows and the self-test price (the smallest row, as
+    /// D6's <c>selftestGas</c>), which the plugin's strict parser takes.</summary>
+    [Test]
+    public void FnDsaMulti_output_is_the_schedule_form()
+    {
+        Dictionary<int, long> gas = new() { [3] = 7000, [4] = 5000, [5] = 3000, [6] = 2000, [7] = 4000, [8] = 6000, [9] = 8000 };
+        JsonObject s = FnDsaMultiCal.Schedule(gas);
+        Assert.That(s.Select(kv => kv.Key).Order(), Is.EqualTo(new[] { "fndsaMulti", "fndsaMultiSelftestGas", "timestamp" }));
+        Assert.That((long)s["fndsaMultiSelftestGas"]!, Is.EqualTo(2000));
+        Assert.That(s["fndsaMulti"]!.AsArray().Select(r => ((int)r!["k"]!, (long)r["gas"]!)), Is.EqualTo(gas.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value))));
+        JsonObject full = SpecTests.Schedule(1_000_000);
+        full["fndsaMulti"] = s["fndsaMulti"]!.DeepClone();
+        full["fndsaMultiSelftestGas"] = s["fndsaMultiSelftestGas"]!.DeepClone();
+        PqzSchedule p = PqzReleaseSpec.ScheduleOf(SpecTests.Provider(SpecTests.WithPqz(full)).GetSpec(new Nethermind.Core.Specs.ForkActivation(10_000, 2_000_000)))!;
+        Assert.That((p.FnDsaMultiGas(3), p.FnDsaMultiGas(9), p.FnDsaMultiMinGas, p.FnDsaMultiSelftestGas), Is.EqualTo((7000L, 8000L, 2000L, (long?)2000)));
+    }
+}

@@ -137,7 +137,7 @@ static class Pool
     /// reset to the current RSS (clear_refs 5), then the absolute VmHWM after the call (controller 2026-12-07; was
     /// VmHWM less the VmRSS read after the reset, below zero on calls adding < 1 MiB: both kernel readings are
     /// approximate per-CPU counters). A reset the kernel refuses throws; so does a value not above zero.</summary>
-    static double PeakMiB(Action f)
+    internal static double PeakMiB(Action f)
     {
         GC.Collect();
         File.WriteAllText("/proc/self/clear_refs", "5");

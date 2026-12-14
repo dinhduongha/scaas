@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """P6-ANON S8: add-schedule.py <chainspec.json> <calib-engine-pqz.json> <timestamp> <out.json> [--ops 7] [--id pqzl] [--selftest]
-        [--pool]
+        [--pool] [--fndsa-multi]
 
 Path A on a chain that already has engine.Pqz (RUNBOOK "Two activation paths"): writes <out> = <chainspec> with one more
 schedule at <timestamp> (decimal or 0x hex, after the last one): a copy of the last schedule whose rows of the given ops
@@ -26,6 +26,10 @@ chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVE
 --pool (the Merkle hash plan's Task 13; PQP-0051, PQP-0054) sets the five pool scalar fields, poolSelftestGas and op 13's
 four prices, each as the calibration file's first schedule holds it (a positive integer, else refused), as --selftest sets
 selftestGas; poolSelftestGas must be the new schedule's smallest pool proof row (ops 8 .. 12, 14; controller call 39).
+--fndsa-multi (plan 2026-12-13-fndsa-multi-l01 Task 14; CTR-PQZ-0053) sets fndsaMulti and fndsaMultiSelftestGas from the
+calibration file's first schedule (Calibrate --fndsa-multi's output): exactly seven rows k 3 .. 9 each once, each gas and
+the self-test price a positive integer, else refused; without --ops it imports no PQZ row (every row and price of the
+last schedule kept).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
 import copy
@@ -57,6 +61,8 @@ VERIFY = ("mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas
 # the five pool scalar fields (the plugin's PoolSelftestGas and MerkleFields) and the pool proof ops (PqzSchedule.IsPoolOp)
 POOL = ("poolSelftestGas", "poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas")
 POOL_OPS = (8, 9, 10, 11, 12, 14)
+# FNDSA_MULTI's rows (CTR-PQZ-0053, the plugin's FnDsaMultiPrecompile.MinK .. MaxK)
+MULTI_K = range(3, 10)
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _pc = importlib.util.spec_from_file_location("patch_chainspec", os.path.join(_HERE, "patch-chainspec.py"))
 _pcm = importlib.util.module_from_spec(_pc)
@@ -117,12 +123,26 @@ def main(src, cal, ts, out, *flags):
     if len(css) != 1:
         sys.exit(f"{cal} has {len(css)} schedules, not 1 (a calibration output)")
     cs = css[0]
-    new_rows = [r for r in cs["pqz"] if pick(r)]
-    if not new_rows:
-        sys.exit(f"no rows of ops {sorted(ops)} id {idp} in {cal}")
+    multi = "--fndsa-multi" in flags
+    if multi:
+        m, mst = cs.get("fndsaMulti"), cs.get("fndsaMultiSelftestGas")
+        if (
+            type(m) is not list
+            or sorted(r.get("k") for r in m if type(r) is dict and set(r) == {"k", "gas"}) != list(MULTI_K)
+            or any(type(r["gas"]) is not int or r["gas"] <= 0 for r in m)
+            or type(mst) is not int
+            or mst <= 0
+        ):
+            sys.exit(
+                f"{cal}: fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not seven rows k 3 .. 9 each once with a positive gas and a positive self-test price"
+            )
     s = copy.deepcopy(sch[-1])
     s["timestamp"] = hex(t)
     old = {KEY(r): r["gas"] for r in s["pqz"]}
+    # --fndsa-multi alone imports no PQZ row: the last schedule's rows and prices stay as they are
+    new_rows = [r for r in cs["pqz"] if pick(r)] if "--ops" in flags or not multi else []
+    if not new_rows and not multi:
+        sys.exit(f"no rows of ops {sorted(ops)} id {idp} in {cal}")
     # review W-F (2026-10-19): a replaced row with no new row would be a miss from T on (…00 for every honest proof of
     # that shape), a duplicate key makes every node refuse to start; both are refused here
     dropped = {KEY(r) for r in s["pqz"] if pick(r)} - {KEY(r) for r in new_rows}
@@ -155,6 +175,8 @@ def main(src, cal, ts, out, *flags):
         s["mldsa87Gas"] = MLDSA87_GAS
     if "--mldsa" in flags:
         s["mldsa44Gas"], s["mldsa65Gas"] = MLDSA44_GAS, MLDSA65_GAS
+    if multi:
+        s["fndsaMulti"], s["fndsaMultiSelftestGas"] = m, mst
     for kind in ("fndsa512", "fndsa1024"):
         if f"--{kind}" in flags:
             s[f"{kind}Gas"] = fndsa_price(flags[flags.index(f"--{kind}") + 1], kind)
@@ -176,6 +198,11 @@ def main(src, cal, ts, out, *flags):
         + (f", mldsa87 {s['mldsa87Gas']} (calibrated 2026-11-15)" if "mldsa87Gas" in s else "")
         + "".join(f", {k[:-3]} {s[k]}" for k in ("fndsa512Gas", "fndsa1024Gas") if k in s)
         + "".join(f", {k} {s[k]}" for k in POOL if k in s)
+        + (
+            f", fndsaMulti {[r['gas'] for r in sorted(s['fndsaMulti'], key=lambda r: r['k'])]} selftest {s['fndsaMultiSelftestGas']}"
+            if multi
+            else ""
+        )
     )
     for r in new_rows:
         shape = f" M {r.get('legs')} auditorOn {r.get('auditorOn')}" if r["op"] == 7 else ""
@@ -336,6 +363,39 @@ def check():
         refused(
             "--pool poolSelftestGas not the smallest", f"{cal}: poolSelftestGas 302 is not", "--ops", "8,9", "--pool"
         )
+        # --fndsa-multi (plan 2026-12-13-fndsa-multi-l01 Task 14): Calibrate --fndsa-multi's output (one schedule holding
+        # exactly fndsaMulti and fndsaMultiSelftestGas; fixture values, not prices) goes into a new last schedule; every
+        # earlier schedule and every price it inherits byte-identical; the new schedule's other keys are the last one's
+        mrows = [{"k": k, "gas": 1000 + k} for k in range(3, 10)]
+        mcal = lambda **k: json.dump(
+            {"schedules": [{"timestamp": "0x0", "fndsaMulti": mrows, "fndsaMultiSelftestGas": 1003} | k]},
+            open(cal, "w"),
+        )
+        chainspec([sched, dict(sched, timestamp="0x1", fndsa512Gas=211)])
+        before = json.dumps(json.load(open(src))["engine"]["Pqz"]["schedules"])
+        mcal()
+        g = main(src, cal, later(), out, "--fndsa-multi")
+        sch2 = g["engine"]["Pqz"]["schedules"]
+        assert json.dumps(sch2[:-1]) == before, "the earlier schedules byte-identical"
+        new = sch2[-1]
+        assert (new["fndsaMulti"], new["fndsaMultiSelftestGas"]) == (mrows, 1003), new
+        inherited = {k: v for k, v in new.items() if k not in ("timestamp", "fndsaMulti", "fndsaMultiSelftestGas")}
+        assert json.dumps(inherited) == json.dumps({k: v for k, v in sch2[-2].items() if k != "timestamp"}), new
+        for name, bad in (
+            ("a missing row", dict(fndsaMulti=mrows[:-1])),
+            ("a duplicate k", dict(fndsaMulti=mrows[:-1] + [mrows[0]])),
+            ("k 10", dict(fndsaMulti=mrows[:-1] + [{"k": 10, "gas": 1}])),
+            ("gas 0", dict(fndsaMulti=[dict(mrows[0], gas=0)] + mrows[1:])),
+            ("no self-test price", dict(fndsaMultiSelftestGas=None)),
+            ("self-test price 0", dict(fndsaMultiSelftestGas=0)),
+        ):
+            mcal(**bad)
+            if bad.get("fndsaMultiSelftestGas", 1) is None:
+                json.dump({"schedules": [{"timestamp": "0x0", "fndsaMulti": mrows}]}, open(cal, "w"))
+            refused(f"--fndsa-multi {name}", f"{cal}: fndsaMulti", "--fndsa-multi")
+        mcal()
+        main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)
+        chainspec([sched])
         json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
         # a new shape (no row in the last schedule) is no drop: the op 7 roll-out of 2026-10-17 added its rows so
         json.dump(

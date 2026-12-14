@@ -20,6 +20,8 @@
 # the calib target's corpus and pool corpus per set (L1 plan Task 29 / 30; build-image.sh with CALIB=1), the ceilings
 !pqz-core/nethermind/bin/calib-*/corpus.jsonl
 !pqz-core/nethermind/bin/calib-*/corpus-pool.jsonl
+# FNDSA_MULTI's calibration corpus per set (plan 2026-12-13-fndsa-multi-l01 Task 14; build-image.sh with CALIB=1)
+!pqz-core/nethermind/bin/calib-*/fndsa-multi
 !pqz-core/nethermind/pool-ceilings.json
 # op 13's vector file per pool set (the Merkle hash plan's Task 11: the calib stage copies it)
 !smartcontracts/vectors/pqz-pool/*/merkle-op.json

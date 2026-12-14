@@ -96,6 +96,9 @@ CT=calib
 if [ "${CALIB:-0}" = 1 ]; then
     rm -rf "bin/calib-$SET" && mkdir -p "bin/calib-$SET"
     cp "$C" "bin/calib-$SET/corpus.jsonl"
+    # FNDSA_MULTI's calibration corpus (plan 2026-12-13-fndsa-multi-l01 Task 14, CTR-PQZ-0054): the crate's generator,
+    # deterministic, the same at every set; Calibrate --fndsa-multi refuses an image without it
+    run sh -c "cd ../fndsa-multi && cargo run --release --locked --features prove --bin fndsa-multi-vectors -- --corpus '$(pwd)/bin/calib-$SET/fndsa-multi'"
     if [ -d "$ROOT/smartcontracts/vectors/pqz-pool/$SET" ]; then
         run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
     else

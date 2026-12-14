@@ -137,6 +137,8 @@ ARG PQZ_SET
 COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
 COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl /opt/pqz-calibrate/data/
+# FNDSA_MULTI's calibration corpus (plan 2026-12-13-fndsa-multi-l01 Task 14): k<k>/*.bin, 33 inputs per k = 3 .. 9
+COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/fndsa-multi /opt/pqz-calibrate/data/fndsa-multi
 # the PQ verify rows (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of
 # verify.json and the ML-DSA rows of mldsa_rows.mjs, the same for every set
 COPY smartcontracts/vectors/fndsa/verify.json pqz-core/nethermind/mldsa-rows.json /opt/pqz-calibrate/data/
