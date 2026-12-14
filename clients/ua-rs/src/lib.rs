@@ -281,6 +281,7 @@ pub const PURPOSES: &[&str] = &[
     "msig-update",
     "pqz-verdict",
     "auditor-consent",
+    "zether-pool",
 ];
 
 /// The off-chain purpose of a sealed container's sender signature, `keccak256("scaas.ua.purpose.seal.v1")` (MD-10, ua-rs-sign

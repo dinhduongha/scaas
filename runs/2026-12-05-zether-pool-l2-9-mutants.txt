@@ -1,0 +1,5 @@
+# 9 mutants at commit 4de27ec70 (name | outcome | test)
+key-trust-report | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolKeys.t.sol' --match-test 'test_libraryReportingReleaseDigestOverOtherBytes_refused'
+key-id-no-assoc-bit | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolKeys.t.sol' --match-test 'test_circuitIdFormula'
+key-check-three | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolKeys.t.sol' --match-test 'test_checkKeysEveryPosition'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

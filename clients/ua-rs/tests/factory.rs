@@ -150,7 +150,7 @@ fn chain_env_kat_rows() {
         assert!(clone_env(&runtime[..45]).is_none(), "the proxy alone");
         assert!(clone_env(&[]).is_none(), "no code");
     }
-    // the bounds: at most 4 deps and 2 params, `hedera` a bool
+    // the bounds: at most 5 deps (zether-pool L2 Task 13, the KAT's `zether-pool` row above) and 2 params, `hedera` a bool
     let c = clone_env(&bytes(&k["envs"][0]["cloneInitCode"])[10..])
         .unwrap()
         .1;
@@ -163,10 +163,10 @@ fn chain_env_kat_rows() {
     assert!(at(&|rt| rt[45 + 92] = 2).is_none(), "hedera 2");
     assert!(
         at(&|rt| {
-            rt[45 + 93] = 5;
-            rt.splice(45 + 94..45 + 94, [0u8; 100]);
+            rt[45 + 93] = 6;
+            rt.splice(45 + 94..45 + 94, [0u8; 120]);
         })
         .is_none(),
-        "five deps"
+        "six deps"
     );
 }

@@ -629,10 +629,12 @@ const canonicalIds = [
 
 // --- messages ---
 const digest = label("digest");
-// per kind: the portable PoP's purpose (pop v2, UA-8 P1); then every purpose at v1 under webauthn-p256
+// per kind: the portable PoP's purpose (pop v2, UA-8 P1); then every purpose at v1 under webauthn-p256; then the Zether UA's
+// pool purpose (`0x0141`, `zether-pool`: the message a hidden depositor or an `aspUA` signs, ZAP-0015, ZAP-0026; review S-7)
 const messages = [
   ...[...key.keys(), 0x0120, 0x0121, 0x0142].map((kind) => [kind, "pop", 2]),
   ...ua.PURPOSES.map((p) => [0x0100, p, 1]),
+  [0x0141, "zether-pool", 1],
 ].map(([kind, purpose, version]) => ({
   kind,
   purpose,

@@ -1,0 +1,12 @@
+# 18 mutants at commit 4de27ec70 (name | outcome | test)
+dh-skip-sigma | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_valueMismatchRefusedBySigma'
+dh-skip-pok | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_check10_BadOpeningPok'
+dh-pok-on-other-point | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_check10_BadOpeningPok'
+dh-ctx-from-signed-digest | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_acceptedDeposit'
+dh-sink-key-unchecked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_check2_PoolSinkKey'
+dh-legs-two | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_check2_PoolDepositLegs'
+dh-decoy-fee-allowed | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_check2_PoolDecoyFee'
+dh-verify-before-counters | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_staleCountersCostNoVerify'
+dh-own-counter-copy | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_staleCountersCostNoVerify'
+z2-sink-credits-pending | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_sinkNeverCredited'
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded

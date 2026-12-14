@@ -16,7 +16,11 @@ Falcon key: the other kind's positive is a software positive). Reads take the no
 to the next node. Records: runs/…-step5b/records-<net>-verifiers.jsonl, book deployments/onchain-<net>-verifiers.json.
   python3 -I script/onchain/verifiers.py <net> <rpc>[,<rpc>…]
   python3 -I script/onchain/verifiers.py --self-check      (no chain: the resolution and path checks over fixtures)
-MuSig2 / FROST have no row in these vectors (their keys are aggregates): not asked here. UNAUDITED."""
+MuSig2 / FROST have no row in these vectors (their keys are aggregates): not asked here.
+zether-pool L2 Task 36: the pool verifier set of the deploy (`zether_pool_verifier_set`, the base book's ZetherPoolVerifier)
+asked `verify` over each release proof row (smartcontracts/vectors/zether-pool/proofs-release.json, circuits 0-18, the
+columns in ZAP-0064's order as test/zether/pool/PoolRelease.t.sol reads them): each must return, and with its proof's last
+byte flipped must revert (a negative). UNAUDITED."""
 
 import json
 import os
@@ -38,6 +42,8 @@ PRECOMPILE, PART, CACHED, KIND = (
 PQ5 = {"mldsa44": 0x0130, "mldsa65": 0x0131, "mldsa87": 0x0134, "fndsa512": 0x0132, "fndsa1024": 0x0135}
 ML = {"mldsa44": 1, "mldsa65": 2, "mldsa87": 3}  # PqUA.mldsaParts
 CAP = 1 << 24  # the eth_call gas: EIP-7825's cap, Nethermind's own
+POOL_VERIFY = "77a3e971"  # verify(uint8,uint256[],(bytes32,bytes32,bytes32,bytes32)[],bytes)
+R = 0x73EDA753299D7D483339D80809A1D80553BDA402FFFE5BFEFFFFFFFF00000001  # BLS12-381's scalar field
 BY_NAME = {
     "webauthn-p256": "WebAuthnP256Verifier",
     "p256": "P256Verifier",
@@ -135,6 +141,66 @@ def cached_case(q, addr, name, kd, msg, sig, flip):
     m = bytes(x ^ 0xFF for x in msg) if flip else msg
     r = q("eth_call", [{"to": addr, "data": enc(CACHED, chunks, m, sig), "gas": hex(CAP)}, "latest", over])
     return int(r, 16) == 1 if r not in ("0x", None) else None
+
+
+def pool_call(c, pub, cols, proof):
+    """`verify(uint8 circuitId, uint256[] publicInputs, G1[] cCp, bytes proof)`, ABI-encoded."""
+    w = lambda n: n.to_bytes(32, "big")
+    a = w(len(pub)) + b"".join(w(x) for x in pub)
+    g = w(len(cols)) + b"".join(cols)
+    pr = b(proof)
+    return "0x" + POOL_VERIFY + (w(c) + w(128) + w(128 + len(a)) + w(128 + len(a) + len(g)) + a + g + pr).hex()
+
+
+def pool_rows(path):
+    """The release rows as `PoolRelease.t.sol`'s `_row`: (circuit, public inputs, columns, proof)."""
+    x = lambda h: bytes.fromhex(h[2:])
+    out = []
+    for r in json.load(open(path))["rows"]:
+        c = r["circuitId"]
+        if c == 18:
+            pub, cols = [int(r["leaf"], 0), int(r["label"], 0), int(r["D"], 0) % R], [x(r["cCp"])]
+        else:
+            pub = [int(v, 16) for v in r["public"]]
+            cols = [x(r["credit"]["cCpW"])] if 8 <= c < 16 else []
+            cols += [x(r["link"]["cCp"])] if c < 16 and c % 2 == 1 else []
+        assert all(len(g) == 128 for g in cols), c
+        out.append((c, pub, cols, x(r["proof"])))
+    return out
+
+
+def pool_case(urls, net, addr):
+    """The pool verifier set over every release row, and each row with its proof's last byte flipped."""
+    rec, bad = [], 0
+    for c, pub, cols, proof in pool_rows(os.path.join(VEC, "../zether-pool/proofs-release.json")):
+        for flip in (False, True):
+            pr = proof[:-1] + bytes([proof[-1] ^ 1]) if flip else proof
+            try:
+                rpc(urls, "eth_call", [{"to": addr, "data": pool_call(c, pub, cols, pr), "gas": hex(CAP)}, "latest"])
+                got = "returned"
+            except RuntimeError as e:
+                got = f"reverted {str(e)[:60]}"
+            ok = got.startswith("reverted") if flip else got == "returned"
+            bad += not ok
+            rec.append(
+                {
+                    "net": net,
+                    "to": addr.lower(),
+                    "label": "ZetherPoolVerifier",
+                    "sel": POOL_VERIFY,
+                    "tx": "",
+                    "gas": 0,
+                    "status": (2 if ok else 0) if flip else (1 if ok else 0),
+                    "what": f"{'negative: ' if flip else 'view '}ZetherPoolVerifier.verify circuit {c}"
+                    + (", proof flipped" if flip else ""),
+                    "script": "verifiers",
+                    "got": got,
+                }
+            )
+            print(
+                f"{'ok ' if ok else 'BAD'} zether-pool ZetherPoolVerifier.verify circuit {c}{' flipped' if flip else ''}: {got}"
+            )
+    return rec, bad
 
 
 def run(net, q, dep, at, vec, say=print):
@@ -298,6 +364,13 @@ def main():
     vec = [(x["name"], x) for x in json.load(open(os.path.join(VEC, "signatures.json")))["derived"]]
     vec += [(x["name"], x) for x in json.load(open(os.path.join(VEC, "pq_signatures.json")))["kinds"]]
     rec, book, bad = run(net, lambda m, p: rpc(urls, m, p), dep, at, vec)
+    for addr in at.get("ZetherPoolVerifier", [])[:1]:  # zether-pool L2 Task 36; a deploy without the pool: not asked
+        book[addr] = "ZetherPoolVerifier"
+        pr, pb = pool_case(urls, net, addr)
+        rec += pr
+        bad += pb
+    if "ZetherPoolVerifier" not in at:
+        print("skip zether-pool: no ZetherPoolVerifier in the deploy")
     with open(os.path.join(OUTD, f"records-{net}-verifiers.jsonl"), "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rec)
     with open(os.path.join(EVM, f"deployments/onchain-{net}-verifiers.json"), "w") as f:

@@ -1,6 +1,7 @@
 # Zether anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; nothing built; the BLS12-381 verifiers, the CP construction and the Σ links are new code,
+**Status:** SPECIFIED; EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
+and the on-chain group are that plan's Tasks 31, 32 and 36, not built; [zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); the BLS12-381 verifiers, the CP construction and the Σ links are new code,
 **UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
 code changes (§2), security, privacy, vectors, flows, controller calls (§16) and open questions (§17). Rule ids and

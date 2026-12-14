@@ -68,11 +68,11 @@ pub const PROXY_HEAD: [u8; 10] = [0x36, 0x3d, 0x3d, 0x37, 0x3d, 0x3d, 0x3d, 0x36
 pub const PROXY_TAIL: [u8; 15] = [
     0x5a, 0xf4, 0x3d, 0x82, 0x80, 0x3e, 0x90, 0x3d, 0x91, 0x60, 0x2b, 0x57, 0xfd, 0x5b, 0xf3,
 ];
-const MAX_DEPS: usize = 4;
+const MAX_DEPS: usize = 5;
 const MAX_PARAMS: usize = 2;
 
 /// A clone's `ChainEnv`: `chainUid ‖ registry ‖ govRouter ‖ smartKeyAccountImpl ‖ hedera ‖ nDeps ‖ deps ‖ nParams ‖ params`
-/// (at most 4 deps, 2 params). The reference readers check `--registry` against `registry` (owner 2026-11-08).
+/// (at most 5 deps, 2 params). The reference readers check `--registry` against `registry` (owner 2026-11-08).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChainEnv {
     pub chain_uid: [u8; 32],
@@ -106,7 +106,7 @@ pub fn clone_runtime(implementation: &[u8; 20], e: &ChainEnv) -> Vec<u8> {
 }
 
 /// A runtime's implementation and `ChainEnv` when it is exactly a clone of a chain-neutral release: the proxy, then one env
-/// within its bounds (`hedera` 0 or 1, at most 4 deps and 2 params) and nothing after; `None` for any other code.
+/// within its bounds (`hedera` 0 or 1, at most 5 deps and 2 params) and nothing after; `None` for any other code.
 pub fn clone_env(runtime: &[u8]) -> Option<([u8; 20], ChainEnv)> {
     let take = |at: &mut usize, n: usize| -> Option<&[u8]> {
         let s = runtime.get(*at..at.checked_add(n)?)?;

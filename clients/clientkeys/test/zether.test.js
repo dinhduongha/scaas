@@ -197,6 +197,23 @@ test("every UA-ledger write: Schnorr by x over uaMessage(0x0141, purpose, digest
     assert.throws(() => zetherSign("bls12381", fromHex(k.x), p, digest), /does not sign/, p);
 });
 
+// review S-7: the pool purpose a hidden depositor or an `aspUA` signs (ZAP-0015, ZAP-0026), against kinds.json's `0x0141`
+// `zether-pool` row (the registry's `uaMessage`: UAKinds.t.sol and the prover read the same row)
+test("zether-pool: zetherSign signs the pool purpose over the registry's uaMessage(0x0141, zether-pool, digest)", () => {
+  const K = JSON.parse(readFileSync(new URL("kinds.json", dir)));
+  const row = K.messages.find((r) => r.kind === 0x0141 && r.purpose === "zether-pool");
+  assert.ok(row, "kinds.json: the 0x0141 zether-pool row");
+  const k = R33.bls12381.keys[0];
+  const sig = zetherSign("bls12381", fromHex(k.x), "zether-pool", row.digest);
+  assert.equal(sig.length, 160);
+  assert.equal(hex(uaMessage(0x0141, purposeTag("zether-pool"), fromHex(row.digest))), row.uaMsg);
+  assert.ok(schnorrVerify("bls12381", fromHex(k.Y), fromHex(row.uaMsg), sig));
+  assert.equal(
+    schnorrVerify("bls12381", fromHex(k.Y), uaMessage(0x0141, purposeTag("metatx"), fromHex(row.digest)), sig),
+    false,
+  );
+});
+
 // CTR-ZTH-0025 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
 // message by one key never share `R`), and the vector tests' fixed nonce is `schnorrSignVectorNonce` only.
 test("schnorrSign takes no nonce; two signatures never share R", async () => {

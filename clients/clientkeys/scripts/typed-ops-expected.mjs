@@ -258,6 +258,60 @@ const OTHER = {
   // CTR-PQZ-0041: the call takes the signed n and skip; `rollSeq`, `rolled`, `entriesHash` and `chainUid` the contract reads
   PqzRollOver: (m, s) => [m.ua, m.keyVersion, m.n, m.skip, m.validUntilBlock, ["0x", s, []]],
   ZetherSetRollOverMode: (m, s) => [m.ua, m.mode, m.validUntilBlock, ["0x", s, []]],
+  // ZAP-0017: the call takes the delivery (`extra.delivery`), never `chainUid` or `deliveryHash`
+  ZetherPoolDepositPublic: (m, s, d) => {
+    const x = d.extra.delivery;
+    return [
+      m.depositor,
+      m.denomination,
+      m.rightPair,
+      m.salt,
+      m.nonce,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
+  // ZAP-0015: the call takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, the two proofs,
+  // the Σ link and the delivery (`extra`); never `chainUid`, `depositor`, `label` or the four signed hashes
+  ZetherPoolDepositHidden: (m, s, d) => {
+    const t = m.statement.transfer;
+    const { transferProof, sigma: g, depositProof, delivery: x } = d.extra;
+    return [
+      [
+        t.accSeq,
+        t.sendCounter,
+        t.validUntilBlock,
+        t.salt,
+        t.beneficiaryUA,
+        t.decoyFee,
+        G(t.yFrom),
+        G(t.dOut),
+        G(t.cDeb),
+        t.legs.map((l) => [G(l.yTo), G(l.cOut), G(l.cAud), G(l.dAud)]),
+        t.sealedMemo,
+      ],
+      transferProof,
+      m.statement.leaf,
+      [G(g.cCp), G(g.a1), G(g.a2), g.zV, g.zS, g.zR0, g.zR1, [G(g.pok.a), g.pok.zV, g.pok.zR0, g.pok.zR1]],
+      depositProof,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.statement.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
+  // ZAP-0022: the call takes five members of `statement` and, unsigned, the proof (`extra`); never `chainUid` or `proofHash`
+  ZetherPoolRagequit: (m, s, d) => [
+    m.statement.label,
+    m.statement.leafIndex,
+    m.statement.amount,
+    m.statement.nullifier,
+    m.statement.validUntilBlock,
+    d.extra.proof,
+    ["0x", s, []],
+  ],
+  // ZAP-0026: the call takes `root`, `seq`, `validUntilBlock`; never `chainUid`
+  ZetherPoolAspRoot: (m, s) => [m.root, m.seq, m.validUntilBlock, ["0x", s, []]],
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

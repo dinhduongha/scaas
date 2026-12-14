@@ -9,6 +9,7 @@
     "NormalRegulatedTokenP": "module",
     "NormalZetherRegulatedToken": "release",
     "NormalZetherRegulatedTokenA": "module",
+    "NormalZetherRegulatedTokenO": "module",
     "NormalZetherRegulatedTokenP": "module",
     "NormalZetherRegulatedTokenZ": "module",
     "WrappedPqzRegulatedToken": "release",
@@ -19,6 +20,7 @@
     "WrappedRegulatedTokenP": "module",
     "WrappedRegulatedTokenW": "module",
     "WrappedZetherRegulatedToken": "release",
+    "WrappedZetherRegulatedTokenO": "module",
     "WrappedZetherRegulatedTokenP": "module",
     "WrappedZetherRegulatedTokenW": "module",
     "WrappedZetherRegulatedTokenZ": "module"
@@ -30,10 +32,11 @@
   "NormalRegulatedToken": 18325,
   "NormalRegulatedTokenA": 27613,
   "NormalRegulatedTokenP": 29381,
-  "NormalZetherRegulatedToken": 21754,
+  "NormalZetherRegulatedToken": 26676,
   "NormalZetherRegulatedTokenA": 25900,
+  "NormalZetherRegulatedTokenO": 26515,
   "NormalZetherRegulatedTokenP": 30398,
-  "NormalZetherRegulatedTokenZ": 26049,
+  "NormalZetherRegulatedTokenZ": 26116,
   "WrappedPqzRegulatedToken": 31882,
   "WrappedPqzRegulatedTokenP": 31248,
   "WrappedPqzRegulatedTokenQ": 31082,
@@ -41,8 +44,9 @@
   "WrappedRegulatedToken": 24127,
   "WrappedRegulatedTokenP": 29816,
   "WrappedRegulatedTokenW": 28925,
-  "WrappedZetherRegulatedToken": 28326,
+  "WrappedZetherRegulatedToken": 33910,
+  "WrappedZetherRegulatedTokenO": 26536,
   "WrappedZetherRegulatedTokenP": 30945,
   "WrappedZetherRegulatedTokenW": 29900,
-  "WrappedZetherRegulatedTokenZ": 31167
+  "WrappedZetherRegulatedTokenZ": 31247
 }

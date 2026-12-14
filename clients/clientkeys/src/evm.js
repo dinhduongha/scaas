@@ -360,6 +360,18 @@ const STRUCTS = Object.fromEntries(
     PqzVerdict:
       "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil",
     PqzSignedVerdict: "PqzVerdict pqzVerdict,UASig sig",
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    ZetherPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit's signed statement (its `transfer` the `ZetherMulti` the
+    // transfer entries sign), and its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067); the token hashes the link into
+    // the signed `sigmaHash`
+    ZetherPoolDepositHiddenStatement:
+      "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
+    ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
+    ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
+    ZetherPoolRagequitStatement:
+      "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock",
   }).map(([name, list]) => [name, fields(list)]),
 );
 
@@ -720,6 +732,74 @@ const OPS = {
     call: (m, sig) => [
       ["bytes32", m.ua],
       ["uint64", m.expectedPendingSeq],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the token
+  // reads `chainUid` and hashes `x.delivery` into `deliveryHash` itself; the call takes neither word
+  ZetherPoolDepositPublic: {
+    raw:
+      "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash," +
+      "uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolDepositPublic",
+    call: (m, sig, x) => [
+      ["bytes32", m.depositor],
+      ["uint64", m.denomination],
+      ["bytes32", m.rightPair],
+      ["bytes16", m.salt],
+      ["uint64", m.nonce],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor (purpose `zether-pool`); the call
+  // takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, `x.transferProof`, `x.sigma`,
+  // `x.depositProof`, `x.delivery`; the token reads `chainUid`, derives `depositor` and `label`, and hashes the delivery, the two
+  // proofs and the Σ link into the signed words itself
+  ZetherPoolDepositHidden: {
+    raw: "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
+    on: ZETHER,
+    entry: "mtxPoolDepositHidden",
+    call: (m, sig, x) => [
+      ["ZetherMulti", m.statement.transfer],
+      ["bytes", required(x.transferProof, "the transfer proof")],
+      ["bytes32", m.statement.leaf],
+      ["ZetherPoolSigma", required(x.sigma, "the Σ link")],
+      ["bytes", required(x.depositProof, "the deposit proof")],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
+      ["uint64", m.statement.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor (purpose `zether-pool`); the
+  // call takes five members of the signed statement and, unsigned, `x.proof`; the token reads `chainUid` and hashes the proof
+  // into the signed `proofHash` itself
+  ZetherPoolRagequit: {
+    raw: "ZetherPoolRagequitStatement statement,bytes32 proofHash",
+    on: ZETHER,
+    entry: "mtxPoolRagequit",
+    call: (m, sig, x) => [
+      ["bytes32", m.statement.label],
+      ["uint32", m.statement.leafIndex],
+      ["uint64", m.statement.amount],
+      ["bytes32", m.statement.nullifier],
+      ["uint64", m.statement.validUntilBlock],
+      ["bytes", required(x.proof, "the proof")],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
+  // token reads `chainUid`, the call takes the other three words
+  ZetherPoolAspRoot: {
+    raw: "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolSetAspRoot",
+    call: (m, sig) => [
+      ["bytes32", m.root],
+      ["uint64", m.seq],
       ["uint64", m.validUntilBlock],
       ["UASig", uaSigOf(sig)],
     ],

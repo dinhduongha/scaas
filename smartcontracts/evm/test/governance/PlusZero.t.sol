@@ -47,14 +47,16 @@ import {
     NormalZetherTokenP,
     NormalZetherTokenT,
     NormalZetherTokenA,
-    NormalZetherTokenZ
+    NormalZetherTokenZ,
+    NormalZetherTokenO
 } from "../../src/zether/NormalZetherTokenModules.sol";
 import {
     WrappedZetherTokenP,
     WrappedZetherTokenT,
     WrappedZetherTokenA,
     WrappedZetherTokenW,
-    WrappedZetherTokenZ
+    WrappedZetherTokenZ,
+    WrappedZetherTokenO
 } from "../../src/zether/WrappedZetherTokenModules.sol";
 import {
     NormalPqzTokenP,
@@ -974,6 +976,43 @@ contract NormalZetherProbeZ is NormalZetherTokenZ {
     }
 }
 
+/// `NormalZetherProbe`'s overrides in its kind's module O (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
+contract NormalZetherProbeO is NormalZetherTokenO {
+    constructor(address f_, bytes memory a) NormalZetherTokenO(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+
+    function _regZetherSender(IZetherToken.G1 calldata y) internal view override {
+        _seat(H_ZSENDER, y.x0, y.y1, 0);
+    }
+}
+
 contract WrappedZetherProbe is WrappedZetherToken, Armed {
     constructor(address f_, bytes memory a) WrappedZetherToken(f_, a) {}
 
@@ -1161,6 +1200,43 @@ contract WrappedZetherProbeW is WrappedZetherTokenW {
 /// `WrappedZetherProbe`'s overrides in its kind's module Z (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
 contract WrappedZetherProbeZ is WrappedZetherTokenZ {
     constructor(address f_, bytes memory a) WrappedZetherTokenZ(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+
+    function _regZetherSender(IZetherToken.G1 calldata y) internal view override {
+        _seat(H_ZSENDER, y.x0, y.y1, 0);
+    }
+}
+
+/// `WrappedZetherProbe`'s overrides in its kind's module O (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
+contract WrappedZetherProbeO is WrappedZetherTokenO {
+    constructor(address f_, bytes memory a) WrappedZetherTokenO(f_, a) {}
 
     function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
         _seat(H_PRE, f, bytes32(s), m);

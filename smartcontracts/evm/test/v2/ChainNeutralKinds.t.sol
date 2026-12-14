@@ -174,13 +174,13 @@ contract ChainNeutralKindsTest is Test {
         vm.prank(address(f));
         vm.expectRevert(IFactoryToken.EnvMissing.selector);
         NormalToken(z).initialize(nid(address(this)), 1, _cfg());
-        // more deps or params than the format holds
+        // more deps or params than the format holds (deps: at most 5 since zether-pool L2 Task 13, was 4)
         IFactoryToken.ChainEnv memory e = EnvKit.env(UID_, address(ureg), address(0), false);
-        e.deps = new address[](5);
-        address five = EnvKit.clone(address(impl), e);
+        e.deps = new address[](6);
+        address six = EnvKit.clone(address(impl), e);
         vm.prank(address(f));
         vm.expectRevert(IFactoryToken.EnvMissing.selector);
-        NormalToken(five).initialize(nid(address(this)), 1, _cfg());
+        NormalToken(six).initialize(nid(address(this)), 1, _cfg());
         e.deps = new address[](4);
         e.params = new bytes32[](3);
         address three = EnvKit.clone(address(impl), e);

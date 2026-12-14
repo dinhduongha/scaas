@@ -1,0 +1,82 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# zether-pool L2 Task 36, group `zetherpool`: the pool entries on the four Zether kinds (script/onchain/ZetherPool.s.sol,
+# every proof under the release keys), then the records for coverage.py (forge, trace on a local node, neg). RPC: the
+# node; NET: local | scaas-testnet; PRIVATE_KEY: the sender (a test key); the books by the chain's key (NET-EVM-0013).
+# The provers are refused by name when missing, stale or built without their feature: zether-cli (`hazmat`, its
+# `decrypt`) and zether-pool-vectors (`test-hooks`, its `release <entry>`).
+# From smartcontracts/evm, in the foreground (matrix.sh puts a local target under scripts/capped):
+#   env NET=local RPC=http://127.0.0.1:8545 PRIVATE_KEY=… sh script/onchain/zetherpool.sh
+set -eu
+SLOW=--slow
+[ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
+. script/onchain/fee.sh
+command -v anvil >/dev/null || PATH=$HOME/.foundry/bin:$PATH
+: "${RPC:?}" "${NET:?}" "${PRIVATE_KEY:?}"
+export FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether
+OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
+mkdir -p "$OUTD"
+CHAIN=$(cast chain-id --rpc-url "$RPC")
+GENESIS=$(cast block 0 --field hash --rpc-url "$RPC")
+python3 -I script/deploybook.py path "$CHAIN" "$GENESIS" >/dev/null
+SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
+ZP=../../clients/zether-prover
+# the sources cargo compiled into binary $1 (the first line of its dep-info `$1.d`), else the directories given: a file of
+# another binary of the crate (a mutant run rewrites it) never marks this one stale
+srcs() {
+    b=$1
+    shift
+    if [ -f "$b.d" ]; then sed -n '1s/^[^:]*: //p' "$b.d"; else echo "$@"; fi
+}
+ZCLI=${ZETHER_CLI:-$ZP/target/release/zether-cli}
+ZB="cargo build --release --features hazmat --bin zether-cli (clients/zether-prover)"
+[ -x "$ZCLI" ] || {
+    echo "ZETHER_CLI_MISSING: $ZCLI; $ZB"
+    exit 2
+}
+[ -z "$(find $(srcs "$ZCLI" $ZP/src ../../clients/scaas-ct/src) $ZP/Cargo.toml $ZP/Cargo.lock \
+    ../../clients/scaas-ct/Cargo.toml -newer "$ZCLI" | head -1)" ] || {
+    echo "ZETHER_CLI_STALE: $ZCLI is older than its sources; $ZB"
+    exit 2
+}
+case $(printf '{}' | "$ZCLI" decrypt 2>&1) in *hazmat*)
+    echo "ZETHER_CLI_NO_HAZMAT: $ZCLI; $ZB"
+    exit 2
+    ;;
+esac
+ZPV=${ZETHER_POOL_VECTORS:-$ZP/pool/target/release/zether-pool-vectors}
+PB="cargo build --release --locked --features test-hooks --bin zether-pool-vectors (clients/zether-prover/pool)"
+[ -x "$ZPV" ] || {
+    echo "ZETHER_POOL_VECTORS_MISSING: $ZPV; $PB"
+    exit 2
+}
+[ -z "$(find $(srcs "$ZPV" $ZP/pool/src) $ZP/pool/Cargo.toml $ZP/pool/Cargo.lock -newer "$ZPV" | head -1)" ] || {
+    echo "ZETHER_POOL_VECTORS_STALE: $ZPV is older than its sources; $PB"
+    exit 2
+}
+case $("$ZPV" release 2>&1) in *"release <entry>"*) ;; *)
+    echo "ZETHER_POOL_VECTORS_NO_RELEASE: $ZPV has no \`release <entry>\`; $PB"
+    exit 2
+    ;;
+esac
+rc=0
+L=$OUTD/zetherpool-$NET.log
+B=broadcast/ZetherPool.s.sol/$CHAIN/pool-latest.json
+rm -f "$B"
+: >"$L"
+remote_fee "$RPC"
+NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/ZetherPool.s.sol --tc ZetherPoolGroup \
+    --sig 'pool()' --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
+grep -E '^ok |FAIL|Error' "$L" | tail -12 || true
+if [ -f "$B" ]; then
+    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-zetherpool.json" "$B" || rc=1
+    [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" zetherpool "$RPC" || rc=1
+    if [ -f "deployments/onchain-$NET-zetherpool-neg.txt" ]; then
+        python3 -I script/onchain/coverage.py neg "$NET" zetherpool "$RPC" >"$OUTD/zetherpool-neg-$NET.log" 2>&1 || rc=1
+        grep -E '^BAD|^negatives' "$OUTD/zetherpool-neg-$NET.log" || true
+    fi
+else
+    echo "FAIL no broadcast record $B"
+    rc=1
+fi
+exit $rc

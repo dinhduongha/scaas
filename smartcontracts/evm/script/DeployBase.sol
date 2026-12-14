@@ -22,6 +22,12 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../src/zether/pool/ZetherPoolSpendLib.sol";
+import {PoseidonBls} from "../src/zether/pool/PoseidonBls.sol";
+import {ZetherPoolVerifier} from "../src/zether/pool/ZetherPoolVerifier.sol";
+import {IZetherPoolVerifier} from "../src/zether/pool/IZetherPoolVerifier.sol";
+import {IZetherPool} from "../src/zether/pool/IZetherPool.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {NormalToken} from "../src/metatx/NormalToken.sol";
 import {WrappedToken} from "../src/metatx/WrappedToken.sol";
@@ -1746,12 +1752,23 @@ abstract contract DeployBase is DeployBook {
         } catch {}
     }
 
-    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`.
+    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
+    ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
+    ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
+    ///         32), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 6 : 4);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(ZetherLib));
-        if (underlying) (l[4], l[5]) = (address(WrappedLib), address(ZetherWrappedLib));
+        l = new address[](underlying ? 9 : 7);
+        (l[0], l[1], l[2], l[3], l[4], l[5], l[6]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(ZetherLib),
+            address(ZetherPoolLib),
+            address(PoseidonBls),
+            address(ZetherPoolSpendLib)
+        );
+        if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
@@ -1768,6 +1785,7 @@ abstract contract DeployBase is DeployBook {
     ///         `--code-size-limit 65536`, forge script `--disable-code-size-limit` (deploy.sh passes it; each transaction's
     ///         gas limit is explicit, NET-EVM-0011; docs/networks/evm.md). Each release is checked against `CHAIN_CODE_LIMIT` first (`_checkCodeFits`).
     function _deployZether(OpenFactory f, bool register, address smartKeyAccountImpl, address reg) internal {
+        _checkPoolGasFit();
         address dis = address(new ZetherDisclosure{salt: salt}());
         IZetherInnerProductVerifier ip = new ZetherInnerProductVerifierBls12381{salt: salt}();
         address tv = address(new ZetherTransferVerifierBls12381{salt: salt}(ip));
@@ -1775,9 +1793,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "zether_inner_product_verifier_bls12381", address(ip));
         vm.serializeAddress("deploy", "zether_verifier_bls12381", tv);
         vm.serializeAddress("deploy", "zether_burn_verifier_bls12381", bv);
+        address pool = _poolVerifierSet();
+        _checkPoolRelease(IZetherPoolVerifier(pool));
+        vm.serializeAddress("deploy", "zether_pool_verifier_set", pool);
         if (register) {
-            address[] memory deps = new address[](4);
-            (deps[0], deps[1], deps[2], deps[3]) = (tv, bv, address(ip), dis);
+            address[] memory deps = new address[](5);
+            (deps[0], deps[1], deps[2], deps[3], deps[4]) = (tv, bv, address(ip), dis, pool);
             _zetherReleases(f, reg, smartKeyAccountImpl, deps);
             f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_ZETHER, true, f.chainUid());
             f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_ZETHER, true, f.chainUid());
@@ -1786,6 +1807,134 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "zether_disclosure", dis);
         vm.serializeAddress("deploy", "zether_registry", reg); // = ua_registry
         vm.serializeAddress("deploy", "zether_statements", zetherStatements);
+    }
+
+    /// @notice ZAP-0009: the sha256 of the pool release's final transcript (`POOL_TRANSCRIPT_SHA256`, the committed
+    ///         extraction `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`), the deploy's own pin.
+    bytes32 internal constant POOL_RELEASE_TRANSCRIPT =
+        0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
+
+    /// @notice ZAP-0009's release key digests, `circuitId` 0..18, 32 bytes each: the deploy's own pins, equal to the
+    ///         committed release rows (`keys-release.json`, checked against the transcript by `zether-pool-setup keys
+    ///         --check`; `ZetherDeploy.t.sol` compares them).
+    bytes internal constant POOL_RELEASE_KEY_DIGESTS =
+        hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
+
+    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of kinds 2, 3,
+    ///         10 and 11: `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
+    ///         (`ZetherPoolKeys`, `ZetherPoolKeysPart0..2`). Tests put a test-key set here.
+    function _poolVerifierSet() internal virtual returns (address) {
+        return address(new ZetherPoolVerifier{salt: salt}());
+    }
+
+    /// @notice ZAP-0009's deploy-side refusal, before any env names the set: the set's transcript is the release's
+    ///         (`POOL_RELEASE_TRANSCRIPT`) and, per `circuitId` 0..18, `sha256` of the key bytes it serves and its pinned
+    ///         `POOL_KEY_DIGESTS` both equal the deploy's pin (`POOL_RELEASE_KEY_DIGESTS`), else `PoolKeyDigest(circuitId)`. A set whose keys agree
+    ///         with its own pins but are not the release's (a whole test-key set) is refused here; the token's creation
+    ///         checks only the set's own pins.
+    function _checkPoolRelease(IZetherPoolVerifier set) internal view {
+        require(
+            set.POOL_TRANSCRIPT_SHA256() == POOL_RELEASE_TRANSCRIPT,
+            "pool verifier set: POOL_TRANSCRIPT_SHA256 is not the release's (ZAP-0009)"
+        );
+        bytes memory pins = POOL_RELEASE_KEY_DIGESTS;
+        for (uint8 c; c < 19; ++c) {
+            bytes32 pin;
+            assembly ("memory-safe") {
+                pin := mload(add(add(pins, 32), mul(c, 32)))
+            }
+            if (_keyDigestOf(set, c) != pin || set.POOL_KEY_DIGESTS(c) != pin) revert IZetherPool.PoolKeyDigest(c);
+        }
+    }
+
+    /// @notice `sha256(set.keyBytes(c))` in one buffer above the free pointer, never kept: the deploy's frame holds every
+    ///         release's bytes already and the test EVM caps memory (forge `memory_limit`).
+    function _keyDigestOf(IZetherPoolVerifier set, uint8 c) private view returns (bytes32 d) {
+        bytes4 sel = IZetherPoolVerifier.keyBytes.selector;
+        bool ok;
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            mstore(p, sel)
+            mstore(add(p, 4), c)
+            ok := staticcall(gas(), set, p, 36, 0, 0)
+            let n := returndatasize()
+            if and(ok, gt(n, 63)) {
+                returndatacopy(p, 0, n)
+                let len := mload(add(p, 32))
+                ok := and(eq(mload(p), 32), iszero(gt(add(len, 64), n)))
+                if ok { ok := staticcall(gas(), 2, add(p, 64), len, 0, 32) }
+                d := mload(0)
+            }
+        }
+        if (!ok) revert IZetherPool.PoolKeyDigest(c);
+    }
+
+    /// @notice The pool's rows of the fit check (zether-pool L2 Task 32's measured rows): the token's creation with the
+    ///         property and the largest entry measured (the token's first hidden deposit, `CREATOR`, `CHAIN_DERIVED`, a
+    ///         delivery; `ZetherDeploy.t.sol` checks it is the largest pool row of the table).
+    function _poolGasFitRows() internal pure returns (string[] memory r) {
+        r = new string[](2);
+        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolDepositHidden_fresh_creator_delivery_first");
+    }
+
+    /// @notice `_checkGasRowsFit` of `_poolGasFitRows` over `test/vectors/sdk_gas/ZetherToken.json`, before anything of the
+    ///         Zether stack is sent; the table's text is dropped after (the free pointer restored: the deploy's frame is
+    ///         near forge's memory limit).
+    function _checkPoolGasFit() internal view {
+        uint256 fmp;
+        assembly ("memory-safe") {
+            fmp := mload(0x40)
+        }
+        _checkGasRowsFit(
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json")), _poolGasFitRows()
+        );
+        assembly ("memory-safe") {
+            mstore(0x40, fmp)
+        }
+    }
+
+    /// @notice ZAP-0080's fit check (Codex B-21) on the whole transaction (review S-4): each named row of the SDK gas
+    ///         table `table` (`<row>_regular`, `<row>_state`, `<row>_calldata` the call's bytes, as `test/vectors/sdk_gas/`
+    ///         holds them) fits this chain: its transaction gas, regular + the intrinsic 15,000 + the calldata at the floor
+    ///         (64 a byte, never below the standard 4 / 16 a byte), <= `txGasCap` (EIP-7825), and that + state <= the block
+    ///         gas limit (EIP-8037); a row that does not fit, or is missing a part, is refused by name before anything is
+    ///         sent.
+    function _checkGasRowsFit(string memory table, string[] memory rows) internal view {
+        uint256 block_ = _blockGasLimit();
+        for (uint256 i; i < rows.length; ++i) {
+            string memory r = string.concat(".", rows[i], "_regular");
+            string memory s = string.concat(".", rows[i], "_state");
+            string memory c = string.concat(".", rows[i], "_calldata");
+            if (!vm.keyExistsJson(table, r) || !vm.keyExistsJson(table, s) || !vm.keyExistsJson(table, c)) {
+                revert(string.concat("gas row ", rows[i], ": missing (sdk_gas)"));
+            }
+            (uint256 regular, uint256 state) = (vm.parseJsonUint(table, r), vm.parseJsonUint(table, s));
+            uint256 overhead = 15_000 + 64 * vm.parseJsonUint(table, c);
+            uint256 txGas = regular + overhead;
+            if (txGas > txGasCap || txGas + state > block_) {
+                revert(
+                    string.concat(
+                        string.concat(
+                            "gas row ",
+                            rows[i],
+                            ": transaction ",
+                            vm.toString(txGas),
+                            " (regular ",
+                            vm.toString(regular),
+                            " + intrinsic and calldata ",
+                            vm.toString(overhead),
+                            ")"
+                        ),
+                        " + state ",
+                        vm.toString(state),
+                        " does not fit TX_GAS_CAP ",
+                        vm.toString(txGasCap),
+                        " / block gas limit ",
+                        vm.toString(block_)
+                    )
+                );
+            }
+        }
     }
 
     /// @notice `_deployZether`'s two releases (`NORMAL_ZETHER`, `WRAPPED_ZETHER`) on `deps`, each with its body modules.

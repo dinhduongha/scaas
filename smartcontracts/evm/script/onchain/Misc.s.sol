@@ -71,7 +71,7 @@ contract Misc is OnchainBase {
     bytes cfg0; // the kind-0 config of f2's tokens
     uint256 lane = 100; // key 1's next free lane on the wallet
     bytes32 um; // the msig (`_msig`): f2's admin from `_factoryRouter` (round 3r)
-    GovernanceRouter gr; // the chain's router (f5's)
+    GovernanceRouter gr; // f2's router (`_factory`)
     string internal constant E3R =
         "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)";
     string internal constant ENV_T =
@@ -340,12 +340,19 @@ contract Misc is OnchainBase {
     function _factory() internal {
         vm.startBroadcast(k1);
         f2 = new OpenFactory(_pad(a1));
-        f2.configureChain(uid, 0, f5.govRouter(), f5.govRouter().codehash, 0, bytes32(0));
+        // G-3 (CTR-GOV-0033, 2026-11-25): configureChain refuses a router whose factory() is another factory
+        // (RouterFactoryMismatch), so f2 takes a GovernanceRouter of its own, naming it, on f5's router's registry and Hedera flag
+        GovernanceRouter g5 = GovernanceRouter(f5.govRouter());
+        gr = new GovernanceRouter(
+            uid, g5.registry(), _dep("smart_key_account_implementation"), g5.IS_HEDERA(), address(f2)
+        );
+        f2.configureChain(uid, 0, address(gr), address(gr).codehash, 0, bytes32(0));
         ms.push(address(new NormalTokenP(address(f2), "")));
         ms.push(address(new NormalTokenT(address(f2), "")));
         ms.push(address(new NormalTokenA(address(f2), "")));
         vm.stopBroadcast();
         _book(address(f2), "OpenFactory");
+        _book(address(gr), "GovernanceRouter");
         for (uint256 i; i < 3; ++i) {
             _book(ms[i], "NormalToken");
         }
@@ -434,7 +441,6 @@ contract Misc is OnchainBase {
     ///      approvals (the token release deployed by key 3 through its approval, the class release likewise; the DEX one
     ///      revoked), the deprecations, the kind switches, the directory's relay pair. Key 1 has no shortcut any more.
     function _factoryRouter() internal {
-        gr = GovernanceRouter(f5.govRouter());
         vm.broadcast(k1);
         f2.transferAdmin(um, uid);
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory a) = _mauth("UAAcceptAdmin", "", address(f2), "");

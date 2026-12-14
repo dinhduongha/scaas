@@ -78,6 +78,7 @@ def main():
         ("zether_verifier_bls12381", "ZetherTransferVerifierBls12381"),
         ("zether_burn_verifier_bls12381", "ZetherBurnVerifierBls12381"),
         ("zether_inner_product_verifier_bls12381", "ZetherInnerProductVerifierBls12381"),
+        ("zether_pool_verifier_set", "ZetherPoolVerifier"),  # zether-pool L2 Task 31
         ("dex_implementation", "SCaaSDex"),
         ("demo_token", "NormalToken"),
         ("demo_token_2", "NormalToken"),

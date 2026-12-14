@@ -25,20 +25,22 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
         return n;
     }
     if (kind == 2) {
-        n = new string[](4);
+        n = new string[](5);
         n[0] = "NormalZetherTokenModules.sol:NormalZetherTokenP";
         n[1] = "NormalZetherTokenModules.sol:NormalZetherTokenT";
         n[2] = "NormalZetherTokenModules.sol:NormalZetherTokenA";
         n[3] = "NormalZetherTokenModules.sol:NormalZetherTokenZ";
+        n[4] = "NormalZetherTokenModules.sol:NormalZetherTokenO";
         return n;
     }
     if (kind == 3) {
-        n = new string[](5);
+        n = new string[](6);
         n[0] = "WrappedZetherTokenModules.sol:WrappedZetherTokenP";
         n[1] = "WrappedZetherTokenModules.sol:WrappedZetherTokenT";
         n[2] = "WrappedZetherTokenModules.sol:WrappedZetherTokenA";
         n[3] = "WrappedZetherTokenModules.sol:WrappedZetherTokenW";
         n[4] = "WrappedZetherTokenModules.sol:WrappedZetherTokenZ";
+        n[5] = "WrappedZetherTokenModules.sol:WrappedZetherTokenO";
         return n;
     }
     if (kind == 4) {
@@ -77,22 +79,24 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
         return n;
     }
     if (kind == 10) {
-        n = new string[](5);
+        n = new string[](6);
         n[0] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenP";
         n[1] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenT";
         n[2] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenA";
         n[3] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenZ";
         n[4] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenR";
+        n[5] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenO";
         return n;
     }
     if (kind == 11) {
-        n = new string[](6);
+        n = new string[](7);
         n[0] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenP";
         n[1] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenT";
         n[2] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenA";
         n[3] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenW";
         n[4] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenZ";
         n[5] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenR";
+        n[6] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenO";
         return n;
     }
     if (kind == 12) {

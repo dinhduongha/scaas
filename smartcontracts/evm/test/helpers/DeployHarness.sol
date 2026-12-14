@@ -23,6 +23,30 @@ contract DeployHarness is DeployBase {
         txGasCap = 1 << 24; // `TX_GAS_CAP` (owner X1): a test chain under EIP-7825 (`setTxGasCap` for another)
     }
 
+    address internal poolSet;
+
+    /// zether-pool L2 Task 31: a pool verifier set made by the test (a test-key set) in place of the release set.
+    function setPoolSet(address set) external {
+        poolSet = set;
+    }
+
+    function _poolVerifierSet() internal override returns (address) {
+        return poolSet == address(0) ? super._poolVerifierSet() : poolSet;
+    }
+
+    function poolGasFitRows() external pure returns (string[] memory) {
+        return _poolGasFitRows();
+    }
+
+    function poolReleaseKeyDigests() external pure returns (bytes memory) {
+        return POOL_RELEASE_KEY_DIGESTS;
+    }
+
+    /// `_checkGasRowsFit` over `table` (a JSON text), at this harness's `TX_GAS_CAP` and block gas limit.
+    function checkGasRowsFit(string calldata table, string[] calldata rows) external view {
+        _checkGasRowsFit(table, rows);
+    }
+
     bool internal newerBook;
 
     /// Stands in for an existing book of the next generation (`deployments/<key>-ua-gen<n + 1>.json`; no files in a test).
