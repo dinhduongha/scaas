@@ -153,7 +153,8 @@ fn amounts_not_below_q_prove() {
 #[test]
 fn honest_at_takes_the_tokens_values() {
     use pqz_stmt::pool::Body;
-    use pqzh_ligero::pool::fixture::{honest_at, At};
+    use pqzh_ligero::pool::fixture::{canon, honest_at, sink_key, At};
+    use pqzh_ligero::pool::hash::pool_dom;
     let p = Params::proven();
     let mut at = At::of([2; 32], [0x33; 20], [5; 32]);
     (at.idx, at.n_dep, at.n_in) = (3, 3, 4);
@@ -186,7 +187,19 @@ fn honest_at_takes_the_tokens_values() {
             Body::Ragequit(b) => b.pi,
             Body::Link(b) => b.pi,
         };
-        assert_eq!(pi, at.pi.map(|w| w.0), "{n:?} {f:?}: the token's π");
+        // π and the sink key recomputed from the token's words, not read back from `at`
+        assert_eq!(
+            pi,
+            pool_dom(&[5; 32], &[0x33; 20]).map(|w| w.0),
+            "{n:?} {f:?}: the token's π"
+        );
+        if let Body::NoteIn(b) = &x.stmt.body {
+            assert_eq!(
+                b.pk_pool,
+                canon(&sink_key(&[5; 32])),
+                "the token's sink key"
+            );
+        }
         let pf = rel::prove(x.op, &stmt, &x.wit, [3; 32], &p)
             .unwrap_or_else(|e| panic!("{n:?} {f:?}: {e}"));
         assert!(rel::verify(x.op, &stmt, &pf, &p), "{n:?} {f:?}");
