@@ -553,9 +553,11 @@ payee rebuilds another leaf and drops it. Tests: a hidden and a public deposit w
 sealed, each; the unchanged request signed as the control; a mutant that leaves either term out of the comparison
 killed by its case. **A withdraw's in-pool payee is compared too** (Codex fix re-read of 2026-12-14, Z-1; as the PQZ
 design's proving call, PQP-0114): under `CREATOR` the proving call of a withdraw, public or hidden-amount, takes the
-confirmed payee (the five terms) and the amount it receives as named fields and refuses (`Argument`, no proof,
-nothing sealed) when they differ from the request its delivery is sealed to and the change it builds. The
-confirmation alone binds the first proof, which is made before the review. A proof made again under the same
+shown payee (the five terms) and the amount it receives as named fields and refuses (`Argument`, no proof,
+nothing sealed) when they differ from the request its delivery is sealed to and the change it builds. The first
+proof is made before the review, so its call takes the terms proposed for it, the ones the review then shows; a
+proof made again takes the terms the user approved, kept with the operation (re-read 3, Z-5). The comparison runs
+on both calls, and the confirmation's order is unchanged. A proof made again under the same
 approval (another relayer at the confirmed fee, a stale root; ZAP-0059, ZAP-0060) would otherwise seal to whatever
 request it is handed: one with the same UA, version and `a_k` but another `kemPk` and its matching hash passes the
 payer's checks, and its holder opens the delivery, `ρ′` included. Tests: for each of the two withdraws a second

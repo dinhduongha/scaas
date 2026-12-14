@@ -761,7 +761,7 @@ registry writes, fee 0 allowed, its ZAP-0075 row confirmed; on the user's choice
 (Task 12). A request, publish-request or publish-KEM call on a UA whose family-1 version 1 is not registered (absent from
 `paymentKemAt` for `(ua, 1, 1)`, a dedicated version published first not counting; ZAP-0077's first-receive row,
 restated after round-2 review Z-4) first publishes version 1, then, for a call that names or publishes a dedicated
-version, that version once version 1's record has landed, then only the request the call names once its version's
+version, that version once version 1's record has landed and only when `paymentKemAt` holds no record of it (re-read 3, Z-8), then only the request the call names once its version's
 record has landed, each final by the chain's rule. **Nothing signed waits** (ruling 6; ZAP-0077's Change of
 2026-12-09): each later step is prepared and signed only after the record it waits for is final, as a row of its own
 in the same group (Task 2); between the steps the store holds no signed later step and the display shows it pending; if the key is locked when the record lands, it stays pending until the next unlock. For
@@ -780,8 +780,11 @@ only on the group's explicit choice, ZAP-0053's custody terms shown before any p
   then the dedicated one, and only the dedicated request issued; the same on a UA that already has version 1: no
   second version-1 send; a UA whose only version is a dedicated one published first: version 1 still registered
   first); a dedicated version already registered is not sent again (the class of the PQZ fix re-read's P-2):
-  `sparse_registry_with_a_dedicated_version_sends_version_1_only`, one case per call, the request issued under the
-  held record (red on a second write, `UAKemVersion`).
+  `sparse_registry_with_a_dedicated_version_sends_version_1_only`, one case per call, the fixture holding no
+  published or pending request (re-read 3, Z-8): version 1 the only `setPaymentKemKey` in all three; the two request
+  calls then issue under the held record; `zether_anon_publish_kem` issues no request and republishes none, a
+  request under the version after it as the control, and with a published request in the fixture it republishes it
+  (red on a second write, `UAKemVersion`).
 - [ ] **Steps 2–4:** red, implement, green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=11`): `first-receive-request-before-final`; `first-receive-signs-at-confirm`
   (the second step signed and written with the first); `first-receive-on-view-handle`;
@@ -1158,8 +1161,8 @@ handle is refused.
 **Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another device of the same seed spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
 
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
-recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The confirmed payee terms and the amount the payee receives are handed to L3's proving call as named
-fields (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; L3 Task 17).
+recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
+fields: at the prepare the terms proposed for the review, at a later build the approved ones kept with the operation (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; L3 Task 17).
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1192,7 +1195,7 @@ columns (Task 17).
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-13): the prover's input refusal for a mismatched recipient pair reaches the caller as `AnonRecipientKeyMismatch`, zero sends; the SDK checks nothing more. Test (round-2 reread Z2-4): a `Y_rcpt` of another UA refused under that name, zero sends; the recipient's own key proved as control.
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
-handed with the payee's amount to L3's proving call as named fields (ZAP-0075; L3 Task 17). Test:
+handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved ones at a later build, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5). Test:
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
@@ -1335,12 +1338,16 @@ operation's public state says, for a sent pool row, that it may still land until
 record is written, whatever a relayer answered, and never "failed" or "cancelled" (OPL-0008, ZAP-0077).
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0059: a build for the next relayer and a re-proof on a stale root hand the proving call the in-pool payee's terms and the
-request the user confirmed, kept with the operation, never ones taken again from the caller; a request replaced
-between two attempts is `Argument` at ZAP-0075's comparison, no proof, zero sends. Tests, each for
-`zether_anon_withdraw` and `zether_anon_withdraw_hidden`:
-`second_build_refused_on_a_request_replaced_between_attempts` (`kemPk` with its matching `kemPkHash`, then `k`
-alone; after a relayer's refusal and after a stale root), `second_build_with_the_confirmed_request_sent` (the
-control); mutant `rebuild-takes-the-request-again`.
+request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller
+replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is
+`Argument` at ZAP-0075's comparison, no proof, zero sends. Tests (re-read 3, Z-6: two cases), each for
+`zether_anon_withdraw` and `zether_anon_withdraw_hidden`, with `kemPk` and its matching `kemPkHash` replaced, then
+`k` alone, after a relayer's refusal and after a stale root:
+`second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept
+request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the
+proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
+`second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by
+the first.
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
 

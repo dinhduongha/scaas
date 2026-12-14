@@ -772,11 +772,12 @@ changed in one byte, is refused with nothing returned. The type encoding is this
 Tests: `record_sealed_and_opened_under_ua_scope`, `record_refused_under_other_ua_type_scope` (three cases, the
 matching open as control), `kept_entry_refused_by_record_call`, `record_refused_as_entry_by_a_pool_call`,
 `record_one_byte_changed_refused`. Mutants: `record-aad-without-type`, `record-aad-without-scope`,
-`record-key-is-the-box-key` (a kept entry opens as a record), each killed by its case. **Added (fix re-read of 2026-12-14, Z-2):** the refusal cases do not kill the last two (with the key equal the
+`record-key-is-the-box-key`; the first is killed by its case. **Added (fix re-read of 2026-12-14, Z-2):** the refusal cases do not kill the last two (with the key equal the
 associated data still differs, and without the scope in the associated data the key still does), so the record
 key and associated data are known answers, as the box's are (R3-5): `record_key_and_aad_known_answers`, the
 UA's scope and a pool's, then one row per field changed alone (the label, the type, the scope), each carrying
-both values, which kills them; `record_refused_under_other_ua_type_scope` takes a fourth case, another tier.
+both values, which kills them; the fourth refusal, another tier, is Task 14's, where the view handles exist, as
+the box's (re-read 3, Z-7).
 
 - [ ] **Step 1: tests:** every seal and open row of `delivery.json`; `open_returns_no_rho`; a note for `a_k`
   delivered under another version dropped (R-6); under `CREATOR` a `passed = 0` delivery reported unpassed
@@ -1000,7 +1001,9 @@ The export's version read and its refusal are the SDK's too (L4 Task 16; the cla
   call; the box of a shared incoming handle refused by a per-version one and the reverse, and a box sealed by
   the spend handle refused (`Aead`) by a full and by an incoming handle of the same UA and token (Task 10's box;
   these rows moved here, where the handles exist: R2-4); Task 10's `box_key_and_aad_known_answers` for the full,
-  the shared incoming and a per-version handle, with the changed-tier, scope and version rows (R3-5).
+  the shared incoming and a per-version handle, with the changed-tier, scope and version rows (R3-5);
+  `record_refused_under_another_tier` (Task 10's record sealed by the spend handle refused, nothing returned, by a
+  full and by an incoming handle of the same UA and token, the spend handle's open as the control; re-read 3, Z-7).
 - [ ] **Steps 2–4:** red, implement, green; G-ua.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=14`): `vk-export-without-confirm`; `vk-export-above-tier`;
   `vk-incoming-carries-fvkseed` (killed by `view_key_fields_by_tier`); `vk-import-kem-unchecked`;
@@ -1214,7 +1217,9 @@ proves nothing** (owner 2026-12-14; fix round 4, R4-4): a call handed a `head, v
 is `Argument`, no proof.
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0075 "A withdraw's in-pool payee is compared too". Required properties: under `CREATOR` the proving call of the public and of the hidden-amount
-withdraw takes the confirmed payee (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`) and the amount it receives
+withdraw takes the shown payee (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; at the first proof, made
+before the review, the terms proposed for it; at a proof made again the approved terms kept with the operation;
+re-read 3, Z-5) and the amount it receives
 as named fields and compares them with the request its delivery is sealed to (Task 10) and the change it builds;
 one that differs is `Argument`, no proof, nothing sealed. Tests, each for both withdraws:
 `withdraw_refused_on_replaced_kem_key` (the request's `kemPk` and matching `kemPkHash` replaced, the confirmed
