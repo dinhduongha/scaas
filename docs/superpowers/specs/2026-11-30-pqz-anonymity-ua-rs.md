@@ -176,8 +176,9 @@ view key carries one per instance with a pool, six in PQP-0010's order (`n2304-k
 `n2048-kmax1024`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3; an address carries
 no pool). **Every build computes all six** (owner 2026-12-13, question Q1 of the L3/L4 review): every `pqz` build of
 `ua-rs` carries the pool hash constants of all three pool sets, public constants only, so an export from any build is
-byte-identical; its prover and verifier stay the one set it links. The change is the first task of the L3 round, in
-`pqzh-ligero`'s pool hash, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
+byte-identical; its prover and verifier stay the one set it links. The change is the PQZ L2 plan's Task 4b, a core
+change that plan carries (owner 2026-12-14; was: the first task of the L3 round), in the core's pool hash, on a path
+the build without Ligero compiles too, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
 constants byte-identical to the one-set build's. **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
 `ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
 from one root per UA (ZAP-0054's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every

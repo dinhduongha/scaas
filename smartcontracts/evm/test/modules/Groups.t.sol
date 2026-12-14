@@ -97,6 +97,41 @@ contract GroupsTest is Test {
         "underlyings"
     ];
 
+    /// O on 2, 3, 10, 11 (CTR-TOK-0030's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
+    /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
+    /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
+    /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`. Task 20: the ragequit.
+    /// Task 21: `poolAuditorLink`. Task 22: the hidden withdraw and `poolCredit`. Task 23: the ASP root and `poolAspRoots`. Task 24:
+    /// `poolDeposits`. Task 26: `poolSpends`.
+    string[24] internal oNames = [
+        "poolOn",
+        "poolConfig",
+        "poolSink",
+        "poolId",
+        "poolDeliveries",
+        "poolDeliveryCount",
+        "mtxPoolDepositPublic",
+        "mtxPoolDepositHidden",
+        "poolDeposit",
+        "poolNonce",
+        "poolLeaves",
+        "poolNextIndex",
+        "poolRoots",
+        "poolDepositCount",
+        "mtxPoolWithdraw",
+        "poolNullifier",
+        "mtxPoolRagequit",
+        "poolAuditorLink",
+        "mtxPoolWithdrawHidden",
+        "poolCredit",
+        "mtxPoolSetAspRoot",
+        "poolAspRoots",
+        "poolDeposits",
+        "poolSpends"
+    ];
+    /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025).
+    string[] internal oRegNames = ["poolExclude", "poolAssocRoots"];
+
     function create(bytes memory init) external returns (address a) {
         assembly ("memory-safe") {
             a := create(0, add(init, 32), mload(init))
@@ -224,44 +259,55 @@ contract GroupsTest is Test {
 
     /// pqz-pool L2 Task 6 (controller call 9, property 1): the pool's rows of each PQZ kind (4, 5, 12, 13) are exactly its
     /// `<Kind>O` module's entries, O is the kind's last module, and no other module of the kind holds one (the face only
-    /// forwards: `test_g_everyStubForwardsToItsModule`); the other kinds have no O.
-    /// Each entry task extends `oNames` with its rows (`oExclude` on 12, 13 drops the rows those kinds do not take).
-    string[7] internal oNames =
+    /// forwards: `test_g_everyStubForwardsToItsModule`). Each entry task extends `pqzONames` with its rows.
+    string[7] internal pqzONames =
         ["poolOn", "poolConfig", "poolConstant", "poolSink", "poolPsid", "poolWithdrawForm", "poolAssocStep"];
 
-    function _oExclude(uint8, string memory) internal pure returns (bool) {
-        return false;
-    }
-
+    /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
+    /// holds one; no other kind has O.
     function test_g_poolEntriesRunInO() public view {
         for (uint256 x; x < kinds.length; ++x) {
-            this.poolEntriesRunInO(kinds[x]); // one frame per kind: its parsed artifacts are freed after it
+            uint8 k = kinds[x];
+            uint256 o = _find(k, "O");
+            bool zether = k == 2 || k == 3 || k == 10 || k == 11;
+            bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
+            if (!zether && !pqz) {
+                assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
+                continue;
+            }
+            string[] memory names = kindModuleNames(k);
+            assertEq(o, names.length - 1, string.concat(faces[k], ": O, last in modules()"));
+            this.poolRowsIn(names[o], k, true);
+            for (uint256 m; m < o; ++m) {
+                this.poolRowsIn(names[m], k, false);
+            }
         }
     }
 
-    function poolEntriesRunInO(uint8 k) external view {
-        uint256 o = _find(k, "O");
-        bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
-        if (!pqz) {
-            assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
-            return;
+    /// @dev `test_g_poolEntriesRunInO`'s check of one module `artifact` of kind `k`, its artifact read once, in a frame of its
+    ///      own (memory freed per module): with `isO`, exactly the kind's pool rows; else none.
+    function poolRowsIn(string memory artifact, uint8 k, bool isO) external view {
+        string[] memory es = _entries(artifact);
+        string[] memory rows = _poolRows(k);
+        if (isO) assertEq(es.length, rows.length, string.concat(artifact, ": the pool's rows and no other"));
+        for (uint256 i; i < rows.length; ++i) {
+            assertEq(_has(es, rows[i]), isO, string.concat(artifact, ": ", rows[i]));
         }
-        assertTrue(o != type(uint256).max, string.concat(faces[k], ": O"));
-        string[] memory names = kindModuleNames(k);
-        assertEq(o, names.length - 1, string.concat(faces[k], ": O is the last module"));
-        string[] memory os = _entries(names[o]);
-        uint256 want;
-        for (uint256 i; i < oNames.length; ++i) {
-            if (_oExclude(k, oNames[i])) continue;
-            ++want;
-            assertTrue(_has(os, oNames[i]), string.concat(faces[k], "O: ", oNames[i]));
-        }
-        assertEq(os.length, want, string.concat(faces[k], "O: the pool rows and no other"));
-        for (uint256 m; m < o; ++m) {
-            string[] memory es = _entries(names[m]);
-            for (uint256 i; i < oNames.length; ++i) {
-                assertFalse(_has(es, oNames[i]), string.concat(names[m], ": ", oNames[i]));
+    }
+
+    /// @dev The pool rows of kind `k`: Zether's (`oRegNames` too on 10, 11), or the PQZ kinds'.
+    function _poolRows(uint8 k) internal view returns (string[] memory r) {
+        if (k == 4 || k == 5 || k == 12 || k == 13) {
+            r = new string[](pqzONames.length);
+            for (uint256 i; i < r.length; ++i) {
+                r[i] = pqzONames[i];
             }
+            return r;
+        }
+        uint256 reg = k >= 8 ? oRegNames.length : 0;
+        r = new string[](oNames.length + reg);
+        for (uint256 i; i < r.length; ++i) {
+            r[i] = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
         }
     }
 
@@ -270,28 +316,33 @@ contract GroupsTest is Test {
     function test_g_everyStubForwardsToItsModule() public {
         uint256 routed;
         for (uint256 x; x < kinds.length; ++x) {
-            uint8 k = kinds[x];
-            (address[] memory ms,) = deployKindModules(k, F, _core(k));
-            string memory n = faces[k];
-            address impl = this.create(
-                bytes.concat(vm.getCode(string.concat(n, ".sol:", n)), abi.encode(F, kindImplArgs(k, ms, _core(k))))
-            );
-            string[] memory names = kindModuleNames(k);
-            for (uint256 i; i < ms.length; ++i) {
-                vm.etch(ms[i], abi.encodePacked(hex"60", uint8(i + 1), hex"60005260206000f3"));
-            }
-            for (uint256 i; i < ms.length; ++i) {
-                string[] memory sigs = _entries(names[i]);
-                for (uint256 j; j < sigs.length; ++j) {
-                    (bool ok, bytes memory ret) =
-                        impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(2048)));
-                    string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
-                    assertTrue(ok, what);
-                    assertEq(ret, abi.encode(i + 1), what);
-                    ++routed;
-                }
-            }
+            routed += this.routeKind(kinds[x]); // one call frame per kind: its memory (the artifacts read) is freed after it
         }
         emit log_named_uint("T66B-3P | stubs routed to their module", routed);
+    }
+
+    /// Every entry of kind `k`'s modules, called on its face with the modules replaced by stubs answering their position.
+    function routeKind(uint8 k) external returns (uint256 routed) {
+        (address[] memory ms,) = deployKindModules(k, F, _core(k));
+        string memory n = faces[k];
+        address impl = this.create(
+            bytes.concat(vm.getCode(string.concat(n, ".sol:", n)), abi.encode(F, kindImplArgs(k, ms, _core(k))))
+        );
+        string[] memory names = kindModuleNames(k);
+        for (uint256 i; i < ms.length; ++i) {
+            vm.etch(ms[i], abi.encodePacked(hex"60", uint8(i + 1), hex"60005260206000f3"));
+        }
+        for (uint256 i; i < ms.length; ++i) {
+            string[] memory sigs = _entries(names[i]);
+            for (uint256 j; j < sigs.length; ++j) {
+                // 4,096 zero bytes: the longest static head, `mtxPoolWithdrawHidden`'s (99 words, zether-pool T22), fits
+                (bool ok, bytes memory ret) =
+                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(4096)));
+                string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
+                assertTrue(ok, what);
+                assertEq(ret, abi.encode(i + 1), what);
+                ++routed;
+            }
+        }
     }
 }

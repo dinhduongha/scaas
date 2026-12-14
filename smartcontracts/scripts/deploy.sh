@@ -5,7 +5,10 @@
 #                            gas cap, the registry's txGasCap, owner X1: probed first by script/tx_gas_cap.py through TX_CAP_NODES?
 #                            (default the RPC); TX_GAS_CAP is the book's owner-set value, used only where no cap is found, else
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
-#                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
+#                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL; no pq-verifiers step then, and a
+#                            book with gen_verify_only entries is refused, VERIFY_ONLY_UNAVAILABLE, fndsa-precompile FP-16),
+#                            PQ_TEST_PROFILE? (a test chain profile file, one chain-uids.json row keyed by chainId and
+#                            genesisHash, read only on a test chain the table does not list, FP-9), REGISTRAR?, DEMO_SUPPLY?,
 #                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            Every forge run is the release build (controller call 21, owner 2026-12-13): script/release.sh,
@@ -38,14 +41,19 @@
 #                            the fork, capped at the RPC's block gas limit; one that needs more than that limit refuses
 #                            the plan by name (TxGasOverBlockLimit) before anything is sent. No forge estimate, no
 #                            multiplier. First (owner 2026-11-15) script/pq_verifiers.py deploys on the real chain the
-#                            verifiers whose constructors probe its own precompiles (PqzKeyVerifier for pqz-mlwe 0x0142,
-#                            and with MLDSA_PRECOMPILE=on, the default, MldsaVerifier 0x0130 / 0x0131 / 0x0134; forge's EVM
-#                            has none of these precompiles), by CREATE2 with DEPLOY_SALT after each probe passes, and hands
-#                            them to Deploy.s.sol (PQZ_KEY_VERIFIER, MLDSA44_VERIFIER, MLDSA65_VERIFIER, MLDSA87_VERIFIER):
-#                            the gen-1 registry lists the kinds on them, and its gate refuses a registry that misses a
-#                            precompile the chain answers; a chain without them (anvil): skipped by name, the ML-DSA kinds
-#                            on the registry's expanded-key cache. MLDSA_PRECOMPILE=off (owner 2026-11-15): every ML-DSA kind
-#                            on the cache, as a chain without a precompile (the deploy JSON's mldsa<x>_path says which). DEPLOY_PQZ=1 publishes the PQZ releases 4, 5, 12, 13 on this factory (on for the SCaaS
+#                            verifiers whose constructors probe its own precompiles (forge's EVM has none), by CREATE2
+#                            with DEPLOY_SALT: PqzKeyVerifier for pqz-mlwe 0x0142, handed to Deploy.s.sol as
+#                            PQZ_KEY_VERIFIER (its gate refuses a registry that misses it where the chain answers the PQZ
+#                            self-test), and the PQ verify kinds' wrappers (MldsaVerifier 0x0130 / 0x0131 / 0x0134,
+#                            FndsaVerifier 0x0132 / 0x0135): the step is a sender (FP-9), each creation simulated by eth_call
+#                            at one pinned block before any send (a revert: PQ_PROBE_FAILED <kind>, nothing sent), its reads
+#                            through TX_CAP_NODES (default the RPC), RPC_AGREE=1 the strict-majority option (ARCH-POS-0015),
+#                            which DeployBase finds by their address alone (fndsa-precompile FP-9: the chain profile in chain-uids.json lists a kind's own
+#                            precompile and its activation; listed and active needs the wrapper there, PQ_WRAPPER_MISSING,
+#                            else the kind's Solidity verifier, ML-DSA on the registry's expanded-key cache).
+#                            MLDSA_PRECOMPILE=off (the three ML-DSA kinds) and FNDSA_PRECOMPILE=off (the two Falcon kinds),
+#                            each default on: the kinds' Solidity verifiers whatever the chain has (the deploy JSON's
+#                            <kind>_path says which). DEPLOY_PQZ=1 publishes the PQZ releases 4, 5, 12, 13 on this factory (on for the SCaaS
 #                            testnet; script/pqz/e2e.py keeps its own factory for its harness runs).
 #                            Batches (NET-EVM-0011 Change, owner 2026-11-15): DeploySend sends the plan in batches of
 #                            DEPLOY_BATCH (default 16) transactions, one forge run each without --slow
@@ -163,7 +171,7 @@ case "$FAMILY" in
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
         DS="${DEPLOY_SET:-}"
-        [ -z "$DS" ] || python3 -I script/deploybook.py set-check "$DS" "${MLDSA_PRECOMPILE:-}" >/dev/null ||
+        [ -z "$DS" ] || python3 -I script/deploybook.py set-check "$DS" "${MLDSA_PRECOMPILE:-}" "${FNDSA_PRECOMPILE:-}" >/dev/null ||
             {
                 echo "[deploy] FAIL DEPLOY_SET $DS refused, nothing sent"
                 exit 1
@@ -229,20 +237,36 @@ case "$FAMILY" in
                 }
         }
         T0=$SECONDS
+        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
+        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
+        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
+        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail chain-profile 1
+            export PQ_TEST_PROFILE_JSON
+        fi
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
-        # MldsaVerifiers 0x0130 / 0x0131 / 0x0134 with MLDSA_PRECOMPILE=on), on the real chain before the simulation (forge's EVM has no such precompile),
-        # by CREATE2 with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); their addresses reach Deploy.s.sol by
-        # env. A precompile the chain lacks: that verifier is skipped by name (DeployBase's gate then requires nothing).
-        feegate pq-verifiers
-        say "pq-verifiers start"
-        "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-        PV="$(python3 -I script/pq_verifiers.py "$NET" 2>>"$DL")" || {
+        # PQ verify kinds' wrappers), on the real chain before the simulation (forge's EVM has no such precompile), by CREATE2
+        # with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); PQZ_KEY_VERIFIER reaches Deploy.s.sol by env, the
+        # wrappers by their address alone (fndsa-precompile FP-9: nothing handed in). No PQZ precompile: PqzKeyVerifier is
+        # skipped by name (DeployBase's gate then requires nothing); a kind the chain profile does not list as active is not
+        # sent (DeployBase installs its Solidity verifier); a listed one whose creation's simulation reverts refuses the whole
+        # step, PQ_PROBE_FAILED <kind>, nothing sent.
+        # fndsa-precompile FP-9, FP-16: with UA_GEN_BOOK (a later generation) no chain step runs: the later generation sends no
+        # wrapper, forwards every Falcon and ML-DSA kind a predecessor holds and takes its 0x0142 verifier from the home
+        if [ -z "${UA_GEN_BOOK:-}" ]; then
+            feegate pq-verifiers
+            say "pq-verifiers start"
+            "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
+            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} 2>>"$DL")" || {
+                printf '%s\n' "$PV" | grep '^\[deploy\]' || true
+                tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
+                fail pq-verifiers 1
+            }
             printf '%s\n' "$PV" | grep '^\[deploy\]' || true
-            tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
-            fail pq-verifiers 1
-        }
-        printf '%s\n' "$PV" | grep '^\[deploy\]' || true
-        for kv in $(printf '%s\n' "$PV" | grep -E '^(PQZ_KEY_VERIFIER|MLDSA44_VERIFIER|MLDSA65_VERIFIER|MLDSA87_VERIFIER)=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
+            for kv in $(printf '%s\n' "$PV" | grep -E '^PQZ_KEY_VERIFIER=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
+        else
+            say "pq-verifiers skipped: UA_GEN_BOOK (a later generation sends no wrapper, FP-9)"
+        fi
         say "simulate start chain $C $K"
         "${RF[@]}" script "script/$DSCRIPT" --rpc-url "$NET" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
         follow $! || fail simulate $?

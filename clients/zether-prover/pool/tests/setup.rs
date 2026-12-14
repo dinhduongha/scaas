@@ -9,7 +9,9 @@ use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{One, Zero};
 use std::sync::OnceLock;
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic};
-use zether_pool::keys::{check_row, keys, preimage_plonk, rows_json, KeyRow, KEY_TAG_PLONK};
+use zether_pool::keys::{
+    check_row, keys, preimage_plonk, rows_json, solidity, KeyRow, KEY_TAG_PLONK,
+};
 use zether_pool::setup::{
     contribute, eip4844_powers, powers_from_json, powers_json, verify_update, Powers, SetupError,
 };
@@ -168,6 +170,58 @@ fn test_srs_marked() {
     let json = rows_json(rows(), big());
     assert_eq!(json.matches("\"srs\": \"test-insecure\"").count(), 19);
     assert!(!json.contains("\"srs\": \"release\""));
+}
+
+/// L2 Task 9: the written key libraries hold every row's preimage and digest, by `circuitId` in order, and `srs()`
+/// answers the string's label. `ZETHER_POOL_SOL_OUT=<dir>` also writes the files there, for `forge fmt --check` and a build.
+#[test]
+fn solidity_writer_roundtrip() {
+    let files = solidity(rows(), &big().label);
+    let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "ZetherPoolKeys.sol",
+            "ZetherPoolKeysPart0.sol",
+            "ZetherPoolKeysPart1.sol",
+            "ZetherPoolKeysPart2.sol"
+        ]
+    );
+    if let Ok(dir) = std::env::var("ZETHER_POOL_SOL_OUT") {
+        for (n, t) in &files {
+            std::fs::write(format!("{dir}/{n}"), t).unwrap();
+        }
+    }
+    let src: String = files.iter().map(|(_, t)| t.as_str()).collect();
+    let mut got = Vec::new();
+    let mut lines = src.lines().map(str::trim);
+    while let Some(l) = lines.next() {
+        let Some(id) = l
+            .strip_prefix("if (circuitId == ")
+            .and_then(|s| s.strip_suffix(") {"))
+        else {
+            continue;
+        };
+        assert_eq!(lines.next(), Some("return ("));
+        let pre = lines.next().unwrap();
+        let pre = pre
+            .strip_prefix("hex\"")
+            .unwrap()
+            .strip_suffix("\",")
+            .unwrap();
+        let dig = lines.next().unwrap().strip_prefix("0x").unwrap();
+        got.push((
+            id.parse::<u8>().unwrap(),
+            hex::decode(pre).unwrap(),
+            hex::decode(dig).unwrap(),
+        ));
+    }
+    let want: Vec<_> = rows()
+        .iter()
+        .map(|r| (r.circuit_id, r.preimage.clone(), r.digest.to_vec()))
+        .collect();
+    assert_eq!(got, want);
+    assert!(src.contains("return \"test-insecure\";"));
 }
 
 /// A-12 (Fable FZ-9): every selector commitment of every built key 0–18 is live.

@@ -13,6 +13,9 @@
 #   copy.sh wipe                       empty both data dirs (through alpine:3: the files belong to the container user)
 #   copy.sh rpc <method> [params-json] JSON-RPC to the follower through nginx
 #   copy.sh signer-rpc <method> [params-json]  JSON-RPC to the signer inside the network (curl container)
+#   copy.sh profile <genesis file> <rpc> <out>   the run-time test profile (fndsa-precompile FP-9; pool L2 plan U5): keyed to
+#                                      the node's chain id and block-zero hash, the five PQ addresses each with the timestamp of
+#                                      the first engine.Pqz schedule that prices it (its activation); written outside the repo
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -91,6 +94,22 @@ PY
         docker run --rm --memory 64m --network pqzcopy_net curlimages/curl:8.21.0 -s -H 'content-type: application/json' \
             --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" http://10.76.22.10:8545
         echo
+        ;;
+    profile)
+        G0=$(curl -s -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["0x0",false]}' "$2")
+        python3 -I - "$1" "$G0" "$3" <<'PY'
+import json, sys
+g, b0, out = json.load(open(sys.argv[1])), json.loads(sys.argv[2])["result"], sys.argv[3]
+own = {"mldsa44": 0x5CAA0012, "mldsa65": 0x5CAA0013, "mldsa87": 0x5CAA0014, "fndsa512": 0x5CAA0015, "fndsa1024": 0x5CAA0016}
+listed = {}
+for s in sorted(g["engine"]["Pqz"]["schedules"], key=lambda s: int(str(s["timestamp"]), 0)):
+    for name, a in own.items():
+        if name + "Gas" in s and name not in listed:
+            listed[name] = {"address": f"0x{a:040x}", "activation": int(str(s["timestamp"]), 0)}
+p = {"chainId": int(g["params"]["chainId"], 0), "genesisHash": b0["hash"], "keepsOwnPrecompiles": True, "ownPrecompiles": listed}
+json.dump(p, open(out, "w"))
+print(f"profile {out}: chain {p['chainId']}, block 0 {b0['hash'][:18]}..., {', '.join(sorted(listed)) or 'none'}")
+PY
         ;;
     *)
         echo "unknown command $cmd"

@@ -580,6 +580,54 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
         _relay("NormalZetherToken", nz);
         _relay("WrappedZetherToken", wz);
     }
+
+    /// zether-pool L2 Task 26 (anonymity contract spec ZAP-0084's table): the pool rows of the four Zether kinds' pin
+    /// files, each class as the table writes it, both ways (every row of the table pinned, no other pool row): the two
+    /// deposits, the ragequit and the ASP root `SIGNED`; the two withdraws `PERMISSIONLESS` (the proof is the
+    /// authority); `poolExclude` `BIT(5)` with `MissingRole` on kinds 10 and 11 only.
+    function test_zetherPoolRowsAsZap0084() public view {
+        string[4] memory faces =
+            ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"];
+        string memory open = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)";
+        string[7] memory names = [
+            "mtxPoolDepositHidden",
+            "mtxPoolDepositPublic",
+            "mtxPoolWithdraw",
+            "mtxPoolWithdrawHidden",
+            "mtxPoolRagequit",
+            "mtxPoolSetAspRoot",
+            "poolExclude"
+        ];
+        string[7] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)"];
+        for (uint256 f; f < 4; ++f) {
+            AuditRow[] memory rows = _pin(faces[f]);
+            uint256 want = f >= 2 ? 7 : 6;
+            uint256 seen;
+            for (uint256 i; i < rows.length; ++i) {
+                string memory name = vm.split(rows[i].sig, "(")[0];
+                if (!_startsWith(name, "pool") && !_startsWith(name, "mtxPool")) continue;
+                ++seen;
+                uint256 k;
+                while (k < want && keccak256(bytes(names[k])) != keccak256(bytes(name))) {
+                    ++k;
+                }
+                assertLt(k, want, string.concat(faces[f], ": a pool row outside ZAP-0084's table: ", name));
+                assertEq(rows[i].class, classes[k], string.concat(faces[f], ": ", name));
+                if (k == 6) assertEq(rows[i].error, "MissingRole(uint8,bytes32)", faces[f]);
+            }
+            assertEq(seen, want, string.concat(faces[f], ": every row of ZAP-0084's table"));
+        }
+    }
+
+    function _startsWith(string memory s, string memory p) internal pure returns (bool) {
+        bytes memory a = bytes(s);
+        bytes memory b = bytes(p);
+        if (a.length < b.length) return false;
+        for (uint256 i; i < b.length; ++i) {
+            if (a[i] != b[i]) return false;
+        }
+        return true;
+    }
 }
 
 /// `NORMAL_PQZ` and `WRAPPED_PQZ`.

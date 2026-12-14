@@ -35,14 +35,22 @@ has() {
 python3 -I script/onchain/zether_reg.py gen
 # the prover every part calls (ZETHER_CLI, as ZetherE2E and e2e-zether.sh): refused by name when missing, older than its
 # sources (clients/zether-prover, clients/scaas-ct) or built without `hazmat` (`decrypt` refused)
+# the sources cargo compiled into binary $1 (the first line of its dep-info `$1.d`), else the directories given: a file of
+# another binary of the crate (a mutant run rewrites it) never marks this one stale
+srcs() {
+    b=$1
+    shift
+    if [ -f "$b.d" ]; then sed -n '1s/^[^:]*: //p' "$b.d"; else echo "$@"; fi
+}
 ZCLI=${ZETHER_CLI:-../../clients/zether-prover/target/release/zether-cli}
 ZB="cargo build --release --features hazmat --bin zether-cli (clients/zether-prover)"
 [ -x "$ZCLI" ] || {
     echo "ZETHER_CLI_MISSING: $ZCLI; $ZB"
     exit 2
 }
-[ -z "$(find ../../clients/zether-prover/src ../../clients/zether-prover/Cargo.toml ../../clients/zether-prover/Cargo.lock \
-    ../../clients/scaas-ct/src ../../clients/scaas-ct/Cargo.toml -newer "$ZCLI" | head -1)" ] ||
+[ -z "$(find $(srcs "$ZCLI" ../../clients/zether-prover/src ../../clients/scaas-ct/src) \
+    ../../clients/zether-prover/Cargo.toml ../../clients/zether-prover/Cargo.lock ../../clients/scaas-ct/Cargo.toml \
+    -newer "$ZCLI" | head -1)" ] ||
     {
         echo "ZETHER_CLI_STALE: $ZCLI is older than its sources; $ZB"
         exit 2

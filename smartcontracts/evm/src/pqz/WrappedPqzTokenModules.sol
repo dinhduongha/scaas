@@ -16,12 +16,9 @@ import "../metatx/MtxPipelineLib.sol";
 import "./IPqzToken.sol";
 import "./PqzSet.sol";
 import "./WrappedPqzTokenCore.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @title WrappedPqzTokenP: the body module P of WrappedPqzToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1337,7 +1334,7 @@ contract WrappedPqzTokenS is WrappedPqzTokenCore {
     }
 }
 
-/// @title WrappedPqzTokenO: the body module O of WrappedPqzToken (the PQZ pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+/// @title WrappedPqzTokenO: the body module O of WrappedPqzToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
 ///        storage only its core's (M6). UNAUDITED.
 contract WrappedPqzTokenO is WrappedPqzTokenCore {

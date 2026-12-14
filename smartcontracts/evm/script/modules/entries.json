@@ -6551,6 +6551,200 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "fb4a3796",
+    "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositPublic",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 depositor",
+     "uint64 denomination",
+     "bytes32 rightPair",
+     "bytes16 salt",
+     "uint64 nonce",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "depositor",
+     "denomination",
+     "rightPair",
+     "salt",
+     "nonce",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "18d24710",
+    "sig": "mtxPoolSetAspRoot(bytes32,uint64,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolSetAspRoot",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 root",
+     "uint64 seq",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "root",
+     "seq",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f69aeb82",
+    "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdraw",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdraw calldata w",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -7283,6 +7477,374 @@
     "vis": "external",
     "domain": "governance",
     "group": "A"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "29077565",
+    "sig": "poolDeposit(bytes32)",
+    "name": "poolDeposit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 label"
+    ],
+    "names": [
+     "label"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "267b4191",
+    "sig": "poolDeposits(uint32,uint32)",
+    "name": "poolDeposits",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "3e0dc34e",
+    "sig": "poolId()",
+    "name": "poolId",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "20010585",
+    "sig": "poolLeaves(uint32,uint32)",
+    "name": "poolLeaves",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2669655",
+    "sig": "poolNonce(bytes32)",
+    "name": "poolNonce",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6aa20f69",
+    "sig": "poolNullifier(bytes32)",
+    "name": "poolNullifier",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "5d64e3fb",
@@ -9660,6 +10222,200 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "fb4a3796",
+    "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositPublic",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 depositor",
+     "uint64 denomination",
+     "bytes32 rightPair",
+     "bytes16 salt",
+     "uint64 nonce",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "depositor",
+     "denomination",
+     "rightPair",
+     "salt",
+     "nonce",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "18d24710",
+    "sig": "mtxPoolSetAspRoot(bytes32,uint64,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolSetAspRoot",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 root",
+     "uint64 seq",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "root",
+     "seq",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f69aeb82",
+    "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdraw",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdraw calldata w",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -10741,6 +11497,374 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "29077565",
+    "sig": "poolDeposit(bytes32)",
+    "name": "poolDeposit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 label"
+    ],
+    "names": [
+     "label"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "267b4191",
+    "sig": "poolDeposits(uint32,uint32)",
+    "name": "poolDeposits",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "3e0dc34e",
+    "sig": "poolId()",
+    "name": "poolId",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "20010585",
+    "sig": "poolLeaves(uint32,uint32)",
+    "name": "poolLeaves",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2669655",
+    "sig": "poolNonce(bytes32)",
+    "name": "poolNonce",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6aa20f69",
+    "sig": "poolNullifier(bytes32)",
+    "name": "poolNullifier",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "2eba6021",
@@ -27829,6 +28953,200 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "fb4a3796",
+    "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositPublic",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 depositor",
+     "uint64 denomination",
+     "bytes32 rightPair",
+     "bytes16 salt",
+     "uint64 nonce",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "depositor",
+     "denomination",
+     "rightPair",
+     "salt",
+     "nonce",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "18d24710",
+    "sig": "mtxPoolSetAspRoot(bytes32,uint64,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolSetAspRoot",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 root",
+     "uint64 seq",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "root",
+     "seq",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f69aeb82",
+    "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdraw",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdraw calldata w",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -28671,6 +29989,420 @@
     "vis": "external",
     "domain": "governance",
     "group": "A"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint32 _p1, uint32 _p2",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "29077565",
+    "sig": "poolDeposit(bytes32)",
+    "name": "poolDeposit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 label"
+    ],
+    "names": [
+     "label"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "267b4191",
+    "sig": "poolDeposits(uint32,uint32)",
+    "name": "poolDeposits",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f687dd7",
+    "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",
+    "name": "poolExclude",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "bytes32 ref",
+     "bytes32[32] calldata siblings",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "label",
+     "ref",
+     "siblings",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "3e0dc34e",
+    "sig": "poolId()",
+    "name": "poolId",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "20010585",
+    "sig": "poolLeaves(uint32,uint32)",
+    "name": "poolLeaves",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2669655",
+    "sig": "poolNonce(bytes32)",
+    "name": "poolNonce",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6aa20f69",
+    "sig": "poolNullifier(bytes32)",
+    "name": "poolNullifier",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "5d64e3fb",
@@ -31505,6 +33237,200 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "fb4a3796",
+    "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositPublic",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 depositor",
+     "uint64 denomination",
+     "bytes32 rightPair",
+     "bytes16 salt",
+     "uint64 nonce",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "depositor",
+     "denomination",
+     "rightPair",
+     "salt",
+     "nonce",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "18d24710",
+    "sig": "mtxPoolSetAspRoot(bytes32,uint64,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolSetAspRoot",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 root",
+     "uint64 seq",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "root",
+     "seq",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f69aeb82",
+    "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdraw",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdraw calldata w",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -32696,6 +34622,420 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint32 _p1, uint32 _p2",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "29077565",
+    "sig": "poolDeposit(bytes32)",
+    "name": "poolDeposit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 label"
+    ],
+    "names": [
+     "label"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "267b4191",
+    "sig": "poolDeposits(uint32,uint32)",
+    "name": "poolDeposits",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f687dd7",
+    "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",
+    "name": "poolExclude",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "bytes32 ref",
+     "bytes32[32] calldata siblings",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "label",
+     "ref",
+     "siblings",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "3e0dc34e",
+    "sig": "poolId()",
+    "name": "poolId",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "20010585",
+    "sig": "poolLeaves(uint32,uint32)",
+    "name": "poolLeaves",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2669655",
+    "sig": "poolNonce(bytes32)",
+    "name": "poolNonce",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6aa20f69",
+    "sig": "poolNullifier(bytes32)",
+    "name": "poolNullifier",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32[30] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "2eba6021",
@@ -43470,6 +45810,7 @@
   "IZetherVerifier": "src/zether/IZetherVerifier.sol",
   "MetaTxLib": "src/common/MetaTxLib.sol",
   "RollOverMode": "src/zether/ZetherTypes.sol",
-  "UA": "src/zether/ZetherTypes.sol"
+  "UA": "src/zether/ZetherTypes.sol",
+  "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol"
  }
 }

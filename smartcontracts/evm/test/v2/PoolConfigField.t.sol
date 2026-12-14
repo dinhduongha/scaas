@@ -29,7 +29,9 @@ import {MockERC20} from "../helpers/Mocks.sol";
 /// `CUSTOM` `ConfigFieldForOtherKind(4)` on the Zether kinds (that pool is not built; the PQZ kinds' `CUSTOM` since
 /// pqz-pool L2 Task 6: `test/pqz/pool/PqzPoolCreate.t.sol`), `DEFAULT` and `OFF` with every other field zero accepted
 /// (off), any other field set `PoolConfigInvalid(<its 1-based position>)`. Each negative beside the all-zero positive.
-/// **UNAUDITED.**
+/// On the Zether kinds these releases are the four-dependency env (no pool verifier set): since zether-pool L2 Task 14
+/// `ZetherPoolLib.init` reads the field, and `test_ownField_custom_refusedBeforePoolRelease` is its no-verifier-set
+/// case; the five-dependency releases are `test/zether/pool/PoolCreate.t.sol`'s. **UNAUDITED.**
 abstract contract PoolCases is Test {
     uint8 internal constant D_NONE = 0;
     uint8 internal constant D_ZETHER = 1;

@@ -15,6 +15,7 @@ GENERATED files: edit the entries table or this script, then regenerate. UNAUDIT
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -83,8 +84,9 @@ KFILE = {
     "NormalPqzRegulatedToken": "src/regulated",
     "WrappedPqzRegulatedToken": "src/regulated",
 }
+# O: the anonymity pools (CTR-TOK-0030's Change of 2026-12-06; the Zether kinds by zether-pool L2 Task 14, the PQZ kinds by
+# their plan), last in `modules()`
 # D, L: the DEX's (src/dex/SCaaSDexAdmin.sol, SCaaSDexLiquidityModule.sol); S was Q2 (id 8 kept), R new (owner 2026-11-10)
-# O: the PQZ pool (pqz-pool L2 Task 6, controller call 9), last in `modules()`
 GROUP_ID = {"P": 1, "T": 2, "A": 3, "W": 4, "Z": 5, "Q": 6, "P2": 7, "S": 8, "G": 9, "D": 10, "L": 11, "R": 12, "O": 13}
 GROUP_DOC = {
     "P": "the signed pipeline, named transfers and pay",
@@ -99,7 +101,7 @@ GROUP_DOC = {
     "G": "governance",
     "D": "the DEX's governance",
     "L": "the DEX's liquidity",
-    "O": "the PQZ pool",
+    "O": "the anonymity pool",
 }
 TOKEN_KIND = {
     "NormalToken": "NORMAL",
@@ -132,9 +134,17 @@ def rel(frm, to):
     return r if r.startswith(".") else "./" + r
 
 
+def kind_imports(k):
+    """The files of `E["imports"]` whose name kind `k`'s entries use (merge of dev into pqz-pool-l2, owner ruling
+    2026-12-14 A: a face's via-IR unit holds no source it does not use; the Zether pool's `ZetherPoolTypes`, with
+    `PoseidonBls`, out of the PQZ faces')."""
+    text = json.dumps(E["kinds"][k])
+    return {f for n, f in E["imports"].items() if re.search(rf"\b{re.escape(n)}\b", text)}
+
+
 def imports(k, path, extra=()):
     files = sorted(
-        set(E["imports"].values())
+        kind_imports(k)
         | {f"{KFILE[k]}/{k}Core.sol", "src/metatx/ITokenModule.sol", "src/factory/IOpenFactory.sol"}
         | ({"src/pqz/PqzSet.sol"} if PQZ(k) else set())
         | set(extra)

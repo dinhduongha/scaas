@@ -1,0 +1,12 @@
+# U4 mutants at commit e24dc2ba4 (name | outcome | test)
+sd-send-before-all-simulated | killed | python3 -I script/test_pq_verifiers.py revert_refused_zero_sends
+sd-0142-first | killed | python3 -I script/test_pq_verifiers.py revert_refused_zero_sends
+sd-sends-when-off | killed | python3 -I script/test_pq_verifiers.py no_send_when_code_present_before_activation_unlisted_or_off
+sd-read-failure-as-probe | killed | python3 -I script/test_pq_verifiers.py read_failure_not_probe_failed
+sd-latest | killed | python3 -I script/test_pq_verifiers.py failover_mid_read_restarts
+sd-failover-partial | killed | python3 -I script/test_pq_verifiers.py failover_mid_read_restarts
+sd-address-drift | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_sender_address_equals_deploybase --ffi
+sd-profile-on-mainnet | killed | python3 -I script/test_pq_verifiers.py sender_runtime_profile_confined
+sd-profile-overrides-listed | killed | python3 -I script/test_pq_verifiers.py sender_runtime_profile_confined
+sd-profile-any-genesis | killed | python3 -I script/test_pq_verifiers.py sender_runtime_profile_confined
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded

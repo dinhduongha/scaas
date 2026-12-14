@@ -21,6 +21,7 @@ import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
+import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `WrappedZetherRegulatedToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
 ///         as before (metatx-split R4: a client decodes an error a library or a module raises), declarations only, no code.
@@ -108,6 +109,24 @@ interface IWrappedZetherRegulatedTokenAbi {
         uint256 tax,
         bytes32 digest
     );
+    event PoolAspRoot(bytes32 root, uint64 seq);
+    event PoolDeposited(
+        bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
+    );
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
+    event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
+    event PoolWithdrawnHidden(
+        bytes32 indexed nullifier, bytes32 indexed recipient, bytes32 relayer, uint64 fee, uint32 changeIndex
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RateChangeCancelled(address indexed underlying);
     event RateChangeProposed(
@@ -190,22 +209,31 @@ interface IWrappedZetherRegulatedTokenAbi {
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
     error AmountZero();
+    error AspRootForbidden();
+    error AspSeq();
     error AssociateFailed(int64 responseCode);
+    error AssociationPathStale();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
+    error AuditorLinkForbidden();
+    error AuditorLinkRequired();
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
+    error BadAuditorLink();
     error BadAuditorMode(uint8 mode);
+    error BadCredit();
+    error BadCreditSigma();
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
     error BadInit();
     error BadMinFill(bytes32 orderHash);
+    error BadOpeningPok();
     error BadPayload(uint256 length);
     error BadPoint();
     error BadRecipientCount(uint256 count);
@@ -215,11 +243,16 @@ interface IWrappedZetherRegulatedTokenAbi {
     error DecimalsUnreadable(address u);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryForbidden();
+    error DeliveryMalformed();
+    error DenominationUnknown();
+    error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
     error DuplicateUnderlying(address u);
     error EnvMissing();
     error EscrowFillShape(bytes32 orderHash);
+    error Expired(uint256 validUntilBlock);
     error FailedCall();
     error FeatureInvalidForKind(uint8 bit);
     error FeatureLocked(uint8 bit);
@@ -233,6 +266,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error FeeRecipientFrozen(bytes32 account);
     error FeeRecipientIsPayee();
     error FeeRecipientRequired();
+    error FeeWithoutRelayer();
     error ForceTargetRefused(bytes32 account);
     error FreezeCooldown(uint64 until);
     error FreezeTargetRefused(bytes32 account);
@@ -251,6 +285,10 @@ interface IWrappedZetherRegulatedTokenAbi {
     error InsufficientBalance(uint256 balance, uint256 needed);
     error InsufficientReserve(address u, uint256 out, uint256 reserve);
     error InvalidShortString();
+    error LabelExcluded();
+    error LabelTaken();
+    error LabelUnknown();
+    error LeafUnknown();
     error LiquidityShape(uint8 code);
     error LockedNotSubset();
     error MaxSupplyExceeded(uint256 supply, uint256 maxSupply);
@@ -278,6 +316,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error NoSuchRole(uint8 bit);
     error NonceAboveCap(bytes32 orderHash);
     error NonceInvalidated(bytes32 orderHash);
+    error NotAField();
     error NotAdmin(bytes32 caller);
     error NotDex(address caller);
     error NotFrozen(bytes32 account);
@@ -287,6 +326,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
     error NotRateAdmin();
+    error NullifierSpent();
     error OperatorTargetRefused(bytes32 account);
     error OrderClosed(bytes32 orderHash);
     error OrderExceeded(uint256 remaining);
@@ -304,9 +344,19 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
+    error PoolAuditorCopy();
     error PoolConfigInvalid(uint8 field);
+    error PoolDecoyFee();
+    error PoolDisabled();
+    error PoolFieldForMode();
+    error PoolKeyDigest(uint8 circuitId);
+    error PoolLeg();
+    error PoolNonce();
+    error PoolPayee();
     error PriceLimit(bytes32 orderHash);
+    error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
+    error PublicDepositsOff();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
     error RateChangePending();
@@ -347,12 +397,15 @@ interface IWrappedZetherRegulatedTokenAbi {
     error TaxRecipientIsPayee();
     error TransferEntryDisabled(uint8 disclosureMode);
     error TransferExpired(uint256 validUntilBlock);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
     error UnderlyingInvalid(address u);
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
+    error UnknownAspRoot();
+    error UnknownRoot();
     error UnknownUnderlying(address u);
     error UnwrapBelowMin(uint256 out, uint256 minOut);
     error UnwrapRecipientInvalid(address recipient);
@@ -397,7 +450,7 @@ interface IWrappedZetherRegulatedTokenAbi {
 
 /// @title WrappedZetherRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`WrappedZetherRegulatedTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Z Zether, R regulated). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Z Zether, R regulated, O the anonymity pool). UNAUDITED.
 contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappedZetherRegulatedTokenAbi {
     address private immutable _MP;
     address private immutable _MT;
@@ -405,19 +458,21 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     address private immutable _MW;
     address private immutable _MZ;
     address private immutable _MR;
+    address private immutable _MO;
 
-    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, W, Z, R (`modules()`).
+    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, W, Z, R, O (`modules()`).
     constructor(address factory_, bytes memory implArgs)
         WrappedZetherRegulatedTokenCore(factory_, _coreArgs(implArgs))
     {
         RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
-        if (a.modules.length != 6) revert ModuleMissing(a.modules.length);
+        if (a.modules.length != 7) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
         _MW = _module(a.modules, 3, 4);
         _MZ = _module(a.modules, 4, 5);
         _MR = _module(a.modules, 5, 12);
+        _MO = _module(a.modules, 6, 13);
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
@@ -446,7 +501,8 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         if (g == 3) return _MA;
         if (g == 4) return _MW;
         if (g == 5) return _MZ;
-        return _MR;
+        if (g == 12) return _MR;
+        return _MO;
     }
 
     function _modulePure(uint8 g) private pure returns (address m) {
@@ -459,8 +515,8 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function modules() external view returns (address[] memory m) {
-        m = new address[](6);
-        (m[0], m[1], m[2], m[3], m[4], m[5]) = (_MP, _MT, _MA, _MW, _MZ, _MR);
+        m = new address[](7);
+        (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MW, _MZ, _MR, _MO);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -841,6 +897,62 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         _forward(_MP);
     }
 
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata,
+        bytes calldata,
+        bytes32,
+        ZetherPoolTypes.ZetherPoolSigma calldata,
+        bytes calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function mtxPoolDepositPublic(
+        bytes32,
+        uint64,
+        bytes32,
+        bytes16,
+        uint64,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function mtxPoolRagequit(bytes32, uint32, uint64, bytes32, uint64, bytes calldata, IUARegistry.UASig calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -1134,6 +1246,98 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         )
     {
         _forwardView(_MW);
+    }
+
+    function poolAspRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolAssocRoots() external view returns (bytes32[30] memory _p0, uint32 _p1, uint32 _p2) {
+        _forwardView(_MO);
+    }
+
+    function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolCredit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveries(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveryCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposits(uint32, uint32)
+        external
+        view
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolExclude(bytes32, bytes32, bytes32[32] calldata, bytes32) external {
+        _forward(_MO);
+    }
+
+    function poolId() external view returns (uint256 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolLeaves(uint32, uint32) external view returns (bytes32[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(bytes32) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolSink() external view returns (IZetherToken.G1 memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolSpends(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
     }
 
     function previewUnwrap(address, uint256) external view returns (uint256 out, uint256 burned) {

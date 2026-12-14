@@ -6,20 +6,14 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
 import "./ITokenModule.sol";
 import "./IWrappedToken.sol";
 import "./WrappedTokenCore.sol";
-import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
-import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @notice The events and errors of `WrappedToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them

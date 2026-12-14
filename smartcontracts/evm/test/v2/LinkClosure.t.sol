@@ -16,6 +16,9 @@ import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
 import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
+import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
+import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
@@ -28,6 +31,10 @@ import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
+import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
+import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
+import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
+import {ZetherPoolKeysPart2} from "../../src/zether/pool/keys/ZetherPoolKeysPart2.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {closureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
@@ -59,7 +66,14 @@ contract LinkClosureTest is Test {
         "UARegistryAuxLib",
         "UARegistryRegLib",
         "UARegistryPayLib",
-        "RegulatedLib"
+        "RegulatedLib",
+        "ZetherPoolKeys",
+        "ZetherPoolKeysPart0",
+        "ZetherPoolKeysPart1",
+        "ZetherPoolKeysPart2",
+        "ZetherPoolLib",
+        "PoseidonBls",
+        "ZetherPoolSpendLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -82,6 +96,13 @@ contract LinkClosureTest is Test {
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
         if (h == keccak256("UARegistryPayLib")) return address(UARegistryPayLib);
         if (h == keccak256("RegulatedLib")) return address(RegulatedLib);
+        if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
+        if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
+        if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
+        if (h == keccak256("ZetherPoolKeysPart2")) return address(ZetherPoolKeysPart2);
+        if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
+        if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
+        if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -286,6 +307,20 @@ contract LinkClosureTest is Test {
     /// library's (the registry's closure unchanged: the core is in it). The deployed registry
     /// (through `DeployBase`, CREATE2) holds exactly two DELEGATECALLs, `_lib`'s (to either library, by the entry) and (T66b R-1)
     /// `_libRaw`'s (1 -> 2), and both targets are in its code.
+    /// zether-pool L2 Task 9 (ZAP-0009, controller call 2): the pool verifier set links the release key libraries, the
+    /// dispatcher and its three parts (ZAP-0009: at least two), and nothing else; each part links nothing.
+    function test_poolVerifierClosure() public view {
+        string[] memory c = _closure("ZetherPoolVerifier", new string[](0));
+        assertEq(c.length, 4, "the pool verifier set's closure");
+        assertEq(_addr(c[0]), address(ZetherPoolKeys), c[0]);
+        assertEq(_addr(c[1]), address(ZetherPoolKeysPart0), c[1]);
+        assertEq(_addr(c[2]), address(ZetherPoolKeysPart1), c[2]);
+        assertEq(_addr(c[3]), address(ZetherPoolKeysPart2), c[3]);
+        for (uint256 i = 1; i < 4; ++i) {
+            assertEq(_closure(c[i], new string[](0)).length, 0, string.concat(c[i], " links nothing"));
+        }
+    }
+
     function test_registryClosure() public {
         string[] memory c = _closure("UARegistry", new string[](0));
         address[] memory want = registryClosureLibs();
@@ -355,8 +390,14 @@ contract LinkClosureTest is Test {
     /// `GovernanceLib.useLimited`, plan T28) and in `UARegistryAuxLib` (exactly 1, -> `UARegistryCoreLib`'s shared helpers,
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
-    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the
-    /// pool's resolution at `initialize`, its link reference; the same plan's Task 6: 0 -> 1).
+    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
+    /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 7, -> `PoseidonBls.hash2` and `PoseidonBls.rootOf`, external: the
+    /// public deposit's leaf and the association leaf, reached since zether-pool L2 Task 17: 0 -> 4; `poolExclude`'s
+    /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7) and in
+    /// `ZetherPoolSpendLib` (exactly 1, -> `PoseidonBls.hash2`: the change leaf's insert, `ZetherPoolLib._insert`
+    /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
+    /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
+    /// link reference; pqz-pool L2 Task 6: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -369,13 +410,18 @@ contract LinkClosureTest is Test {
             // RegulatedLib: plan T28's bodies inline `GovernanceUse.use`, whose one call to `GovernanceLib.useLimited` is
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
-            uint256 want = h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
-                || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
-                ? 2
-                : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
-                    || h == keccak256("UARegistryPayLib") || h == keccak256("PqzStateLib")
-                    ? 1
-                    : 0;
+            // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
+            uint256 want = h == keccak256("ZetherPoolLib")
+                ? 7
+                : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
+                    || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
+                    ? 2
+                    : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
+                        || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
+                        || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
+                        || h == keccak256("PqzStateLib")
+                        ? 1
+                        : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }
@@ -448,16 +494,12 @@ contract LinkClosureTest is Test {
         c = _addr(name).code;
     }
 
-    /// the offset of the first exact copy of `d` in `c[0:end]`, else `end`
-    function _cutAt(bytes memory c, uint256 end, bytes memory d) internal pure returns (uint256) {
-        bytes32 h = keccak256(d);
-        for (uint256 i; i + d.length <= end; ++i) {
-            bool hit;
-            assembly ("memory-safe") {
-                let p := add(add(c, 32), i)
-                hit := and(eq(mload(p), mload(add(d, 32))), eq(keccak256(p, mload(d)), h))
-            }
-            if (hit) return i;
+    /// The index of `tag`'s first occurrence in `c[0:end]`, else `end`.
+    function _before(bytes memory c, uint256 end, bytes memory tag) internal pure returns (uint256) {
+        for (uint256 i; i + tag.length <= end; ++i) {
+            uint256 k;
+            while (k < tag.length && c[i + k] == tag[k]) ++k;
+            if (k == tag.length) return i;
         }
         return end;
     }
@@ -472,10 +514,16 @@ contract LinkClosureTest is Test {
             "no CBOR metadata trailer"
         );
         end -= 2 + mlen;
+        // a key library's data (zether-pool L2 Task 9): its keys' preimages, each from ZAP-0009's tag, follow the code; their
+        // bytes hold 0xfe / 0xff, so the code ends before the first tag
+        end = _before(c, end, "SCAAS-ZETHER-POOL-KEY-PLONK-V1");
+        // `ZetherPoolLib`'s data (Task 14): `H_pool`'s hash-to-curve DST, the store slot and the BLS12-381 modulus `p`
+        // follow the code; `p`'s bytes hold 0xfe / 0xff, so the code ends before the DST
+        end = _before(c, end, "SCAAS-ZETHER-POOL-SINK-V1");
         // pqz-pool L2 Task 7: the pool's empty-subtree tables (`PqzPoolPerm*.Z`, 2,112 B each) are data after the code
         // (`PqzPoolInitLib` pushes `z_32`), and their bytes hold 0xfe / 0xff: cut at the first exact copy of either
-        end = _cutAt(c, end, PqzPoolPermMds.Z);
-        end = _cutAt(c, end, PqzPoolPermP2.Z);
+        end = _before(c, end, PqzPoolPermMds.Z);
+        end = _before(c, end, PqzPoolPermP2.Z);
         // cut at the last 0xfe: assumes solc ends the runtime code with INVALID, then its data and the CBOR metadata
         while (end > 0 && c[end - 1] != 0xfe) --end;
         for (uint256 i; i < end; ++i) {

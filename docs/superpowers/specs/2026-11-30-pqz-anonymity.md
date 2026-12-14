@@ -2478,8 +2478,10 @@ Codex review unless marked) it came from.
   passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
   (PQP-0002, PQP-0060). **Publish order:** the public-wraps spec's
-  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (by op 6's three answers: the precompile
-  answers, no precompile of this set, no answer; reviews of 2026-12-13, S-7 and R-2); the order is bound to the
+  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (owner rulings 2026-12-14, by the release's env
+  and the chain's precompile: an env without a verifier after the sink pointer check; an env with one after the pool
+  schedule on a chain with this set's precompile, refused by name where the precompile is absent, another set's or
+  unread); the order is bound to the
   approval, and the deploy script repeats the checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.

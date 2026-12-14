@@ -6,7 +6,6 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
@@ -15,12 +14,9 @@ import "../metatx/MtxPipelineLib.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzSet.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @title NormalPqzTokenP: the body module P of NormalPqzToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1015,7 +1011,7 @@ contract NormalPqzTokenQ is NormalPqzTokenCore {
     }
 }
 
-/// @title NormalPqzTokenO: the body module O of NormalPqzToken (the PQZ pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+/// @title NormalPqzTokenO: the body module O of NormalPqzToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
 ///        storage only its core's (M6). UNAUDITED.
 contract NormalPqzTokenO is NormalPqzTokenCore {

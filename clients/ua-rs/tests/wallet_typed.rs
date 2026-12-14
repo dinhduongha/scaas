@@ -158,8 +158,10 @@ fn typed_ops_json_rows() {
     // the seventh sync (ua-mtx-merge 44cd27d2e): + 27 ops (the three-key `PqzRollOver`, the admin ops for UA*Ownership, the
     // verifier fee, wrap limits, supply caps, lists, catalogue and chain entries ops of the router); 3h T61: + UASetProofStore;
     // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-0033's Change:
-    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-0034: -> (117, 152), the router's two pool exclusions
-    assert_eq!((ops, rows), (117, 152));
+    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-0034: -> (117, 152), the router's two pool exclusions;
+    // zether-pool L2 Task 17 (ZAP-0084): -> (118, 153), `ZetherPoolDepositPublic`; Task 18: -> (119, 154), `ZetherPoolDepositHidden`;
+    // Task 20: -> (120, 155), `ZetherPoolRagequit`; Task 23: -> (121, 156), `ZetherPoolAspRoot`
+    assert_eq!((ops, rows), (121, 156));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes

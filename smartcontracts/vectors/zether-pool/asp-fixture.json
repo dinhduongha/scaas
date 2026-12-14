@@ -1,0 +1,6 @@
+{
+  "comment": "Written by test/zether/pool/harness/PoolAspFixture.t.sol (ASP_FIXTURE=1), do not edit: the state of the NAMED_ASP withdraw row (L2 plan controller call 26). Test keys only. UNAUDITED.",
+  "rows": [
+    {"name": "asp_with", "seed": 200, "circuitId": 2, "token": "0x99A5470d3a55f42b19aB4DF4d11a3D7614A56B21", "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464", "chainId": 31337, "poolId": "0x000000001eae79f3d46690870d2965f2b5fffd5a564ea9dd30b8c8ab2942be0a", "index": 0, "label": "0x61c9f3387c39207e893cd62d6745d0a55f33dcd4d910333aad927aaf3c01322a", "v": 1000, "rho": 160, "leg": 1, "recipient": "0x000000000000000000000000000000000000000000000000000000000000beef", "amount": 600, "relayer": "0x0000000000000000000000000000000000000000000000000000000000004e1a", "fee": 5, "validUntilBlock": 1000000, "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000", "leaves": ["0x26dedcab750464c5d25d118e1df0b5af8d471419d8decc580ff66d92b02c1ad4", "0x2e0afc05ed866606c06a6ff04a16fc0558ed926fbb4848c6fd9db36b676e1037"], "aspLabels": ["0x00000000000000000000000000000000000000000000000000000000000007e1", "0x61c9f3387c39207e893cd62d6745d0a55f33dcd4d910333aad927aaf3c01322a"], "aspIndex": 1}
+  ]
+}

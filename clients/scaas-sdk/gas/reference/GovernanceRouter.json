@@ -153,7 +153,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_fresh_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 539,
+        "measured": 519,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_ua_factory-gov_router_mtxApproveRelease_fresh_factory-verify_0x0108_delta"
       },
       "regular": {
@@ -171,7 +171,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_used_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 539,
+        "measured": 519,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_ua_factory-gov_router_mtxApproveRelease_fresh_factory-verify_0x0108_delta"
       },
       "regular": {
@@ -1365,16 +1365,16 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 900000,
-      "measured": 899730,
+      "measured": 899752,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 608,
+        "measured": 588,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {
         "gas": 313000,
-        "measured": 312210,
+        "measured": 312232,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether_regular"
       }
     },
@@ -1383,16 +1383,16 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 802000,
-      "measured": 801810,
+      "measured": 801832,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 608,
+        "measured": 588,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {
         "gas": 313000,
-        "measured": 312210,
+        "measured": 312232,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether_regular"
       }
     },
@@ -1431,7 +1431,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetChainEntries_fresh_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 538,
+        "measured": 518,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetChainEntries_ua_factory-gov_router_mtxSetChainEntries_fresh_factory-verify_0x0108_delta"
       },
       "regular": {
@@ -1449,7 +1449,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetChainEntries_used_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 538,
+        "measured": 518,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetChainEntries_ua_factory-gov_router_mtxSetChainEntries_fresh_factory-verify_0x0108_delta"
       },
       "regular": {
@@ -2246,39 +2246,27 @@
       "entry": "mtxZetherPoolExclude",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 254000,
-      "measured": 253685,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_stub",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 532,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_ua_stub-gov_router_mtxZetherPoolExclude_fresh_stub-verify_0x0108_delta"
-      },
+      "gas": 5158000,
+      "measured": 5157447,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271",
       "regular": {
-        "gas": 58000,
-        "measured": 57845,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_stub_regular"
-      },
-      "stand_in": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-word siblings array; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure"
+        "gas": 5060000,
+        "measured": 5059527,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
+      }
     },
     {
       "entry": "mtxZetherPoolExclude",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 156000,
-      "measured": 155765,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_stub",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 532,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_ua_stub-gov_router_mtxZetherPoolExclude_fresh_stub-verify_0x0108_delta"
-      },
+      "gas": 5060000,
+      "measured": 5059527,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271",
       "regular": {
-        "gas": 58000,
-        "measured": 57845,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_stub_regular"
-      },
-      "stand_in": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-word siblings array; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure"
+        "gas": 5060000,
+        "measured": 5059527,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
+      }
     }
   ]
 }

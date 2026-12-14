@@ -86,7 +86,7 @@ var Groups = []string{"p256", "ed25519", "secp256k1", "bn254-g1", "bls12381-g1",
 
 var Purposes = []string{"pop", "metatx", "metatx-cancel", "member", "zether-auth", "zether-owner", "keyop",
 	"payee-fee", "vp", "vc-anchor", "trade", "kem", "pqz-key", "membership", "msig-update", "pqz-verdict",
-	"auditor-consent"}
+	"auditor-consent", "zether-pool"}
 
 const (
 	DomainType   = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"

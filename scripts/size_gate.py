@@ -131,9 +131,13 @@ def library_sizes(root):
     length = lambda o: (len(o["object"]) - 2) // 2  # noqa: E731
     sizes = {}
     for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
-        for art in glob.glob(os.path.join(out_dir(root), os.path.basename(sol), "*.json")):
+        rel = os.path.relpath(sol, root)
+        # forge moves a file whose name another source shares to out/<its directory>/<file>/: the artifact counts
+        # only when its compilation target is this source (a test/ file of the same name is not it)
+        for art in glob.glob(os.path.join(out_dir(root), "**", os.path.basename(sol), "*.json"), recursive=True):
             j = json.load(open(art))
-            if j["deployedBytecode"]["object"].startswith(LIBRARY_HEAD):
+            target = j.get("metadata", {}).get("settings", {}).get("compilationTarget", {rel: None})
+            if rel in target and j["deployedBytecode"]["object"].startswith(LIBRARY_HEAD):
                 name = os.path.basename(art)[: -len(".json")]
                 sizes[name] = {"runtime_size": length(j["deployedBytecode"]), "init_size": length(j["bytecode"])}
     return sizes
@@ -306,6 +310,20 @@ if __name__ == "__main__":
                     open(os.path.join(root, "out", "L.sol", f"{name}.json"), "w"),
                 )
             assert library_sizes(root) == {"L": s(25, 40)}
+            # a library of the same file name under test/, moved by forge: only src/'s counts
+            os.makedirs(os.path.join(root, "out", "a", "L.sol"))
+            os.rename(os.path.join(root, "out", "L.sol", "L.json"), os.path.join(root, "out", "a", "L.sol", "L.json"))
+            meta = lambda t: {"settings": {"compilationTarget": {t: "L"}}}  # noqa: E731
+            for d, t, n in (("a", "src/a/L.sol", 3), ("", "test/L.sol", 9)):
+                json.dump(
+                    {
+                        "bytecode": {"object": "0x" + "00" * 40},
+                        "deployedBytecode": {"object": LIBRARY_HEAD + "00" * n},
+                        "metadata": meta(t),
+                    },
+                    open(os.path.join(root, "out", d, "L.sol", "L.json"), "w"),
+                )
+            assert library_sizes(root) == {"L": s(26, 40)}, library_sizes(root)
             os.environ["FOUNDRY_OUT"] = "out/release"  # controller call 21: the release build's own directory
             assert library_sizes(root) == {} and out_dir(root) == os.path.join(root, "out/release")
             os.environ.pop("FOUNDRY_OUT")

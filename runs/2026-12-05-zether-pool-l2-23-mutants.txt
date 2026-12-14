@@ -1,0 +1,6 @@
+# 23 mutants at commit 4de27ec70 (name | outcome | test)
+asp-seq-unchecked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test 'test_setAspRootChecks'
+asp-zero-root-ok | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test 'test_setAspRootChecks'
+asp-window-unbounded | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test 'test_rootLeavesWindowAfterThirty'
+asp-unwritten-known | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test 'test_unwrittenSlotNeverKnown'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

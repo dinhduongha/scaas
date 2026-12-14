@@ -129,6 +129,14 @@ The signature verifiers of every UA kind and the curve, hash and encoding librar
   must never take a candidate that answers `1` to a negative row; `BlsMultiKeyData.sol`, the `bls12381-multi` (0x0121) key-data
   forms (`compress`, `expand`, `point`; spec `2026-11-19-bls12381-multi.md` §2), inlined, unvalidated by design: invariants 1
   and 6 apply, and every caller must pass only key data `UAKinds.validateKeyData` accepted)
+  (added 2026-12-14, the Falcon precompile spec `T/docs/superpowers/specs/2026-12-08-fndsa-precompile.md` FP-6 and FP-16,
+  CTR-UA-0064, CTR-UA-0069; holds for a tree that carries branch `pqz-pool-l2-u`: `FndsaVerifier` and `MldsaVerifier` take
+  `(kind, candidate, probeValid, probeInvalid, probeGas)`, revert on a failed probe and never fall back to Solidity. **The
+  Draft-candidate probing and the verify-only carry are refused by name in the deploy** (`DRAFT_PROBE_UNAVAILABLE`,
+  `VERIFY_ONLY_UNAVAILABLE`): no deploy builds or installs `MlDsaVerifyOnly.sol`, which stays in `src/` with its contract
+  tests and stays in scope as code. Do not report the gaps FP-16 lists for those two paths as open findings; do report any
+  way a deploy reaches either path, or any call of a Draft address `0x12` / `0x13` / `0x14`. Their script code is in
+  `smartcontracts/evm/legacy/fndsa-precompile/`, not built and out of scope)
 - `smartcontracts/evm/src/common/{Bls12381,HashToCurve,Ed25519,Sha512,CurveSigs,SigCheck,WebAuthnClientData,MultiSig}.sol`
 - `smartcontracts/evm/src/pqz/PqzKeyVerifier.sol`
 

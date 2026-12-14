@@ -7,7 +7,6 @@ import {envClosure} from "../helpers/ProbeModules.sol";
 
 import {Test, Vm} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
-import {MldsaKit} from "../helpers/MldsaKit.sol";
 import {Create2Probe} from "../zether/ZetherDeploy.t.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
@@ -60,13 +59,6 @@ import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
 contract PqzKeyVerifierStandIn {
     address public constant PRECOMPILE = PqzSafety.PQZ;
     bytes32 public constant PROOF_SYSTEM_ID = PqzSafety.PQZL_ID;
-}
-
-/// The two getters of an `MldsaVerifier(0x0134)` on the SCaaS testnet's precompile, at an address no deploy built: since 3zh (F-6)
-/// `DeployBase` refuses it (`test_deployPqzRefusals`).
-contract Mldsa87VerifierStandIn {
-    uint16 public constant KIND = 0x0134;
-    address public constant PRECOMPILE = 0x000000000000000000000000000000005caA0014;
 }
 
 /// @notice Plan T16 (CTR-GOV-0019, GD-12; spec S0, S8, §12.10): every kind has a deploy path, the chain's `GovernanceRouter` is
@@ -356,20 +348,19 @@ contract GovDeployTest is Test {
         _published(IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED);
     }
 
-    /// Owner 2026-11-15 (`DEPLOY_PQZ`): with every flag and the two verifiers `deploy.sh evm`'s first step builds on the chain (here
-    /// stand-ins with the getters `DeployBase` checks; forge has no PQZ / ML-DSA-87 precompile), the deploy publishes all 12
-    /// token kinds 0-5 and 8-13, version 1, enabled; the gen-1 registry lists `pqz-mlwe` 0x0142 and `mldsa87` 0x0134 on them and
-    /// the gate (the chain's probe forced to pass) holds; the PQZ envs: deps `[PQZ_KEY_VERIFIER]`, the kind's link closure, the
-    /// regulated ones the registry pin.
+    /// Owner 2026-11-15 (`DEPLOY_PQZ`): with every flag and the `PqzKeyVerifier` `deploy.sh evm`'s first step builds on the chain
+    /// (here a stand-in with the getters `DeployBase` checks; forge has no PQZ precompile), the deploy publishes all 12 token
+    /// kinds 0-5 and 8-13, version 1, enabled; the gen-1 registry lists `pqz-mlwe` 0x0142 on it and `mldsa87` 0x0134 (on the
+    /// cache: no chain profile here, FP-9) and the gate (the chain's `PQZ` self-test forced to pass) holds; the PQZ envs: deps
+    /// `[PQZ_KEY_VERIFIER]`, the kind's link closure, the regulated ones the registry pin.
     function test_deployPqzPublishesEveryKind() public {
         DeployHarness h = new DeployHarness();
         h.setWrapped(true);
         h.setRegulated(true);
         h.setComplianceAdmin(address(this));
         address pqv = address(new PqzKeyVerifierStandIn());
-        address v87 = MldsaKit.onChain(2, 0x000000000000000000000000000000005caA0014, keccak256("scaas.deploy.v1")); // F-6
-        h.setPqz(true, pqv, v87);
-        h.forcePq(true, true);
+        h.setPqz(true, pqv);
+        h.forcePq(true);
         (OpenFactory f, string memory json) = h.deploy(ZUID, true, ska);
         uint8[12] memory ks = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
         for (uint256 i; i < 12; ++i) {
@@ -380,7 +371,7 @@ contract GovDeployTest is Test {
         IUARegistry reg = IUARegistry(vm.parseJsonAddress(json, ".ua_registry"));
         assertTrue(reg.kindEnabled(0x0142) && reg.kindEnabled(0x0134), "the gen-1 registry lists 0x0142 and 0x0134");
         assertEq(vm.parseJsonAddress(json, ".pqz_key_verifier"), pqv);
-        assertEq(vm.parseJsonAddress(json, ".mldsa87_verifier"), v87);
+        assertEq(vm.parseJsonString(json, ".mldsa87_path"), "cache");
         assertEq(
             vm.parseJsonAddress(json, ".implementation_wrapped_pqz_regulated"),
             f.implementationOf(IOpenFactory.TokenKind(13), 1)
@@ -412,10 +403,11 @@ contract GovDeployTest is Test {
     }
 
     /// `DEPLOY_PQZ` without `PQZ_KEY_VERIFIER` (a chain without the PQZ precompile: the first step built none) is refused by name;
-    /// so is a chain whose probe passes and whose registry would miss the kind.
+    /// so is a chain whose probe passes and whose registry would miss the kind. (The `mldsa87` 0x0134 cases are in
+    /// `legacy/fndsa-precompile/`: FP-9, the chain profile decides each PQ verify kind.)
     function test_deployPqzRefusals() public {
         DeployHarness h = new DeployHarness();
-        h.setPqz(true, address(0), address(0));
+        h.setPqz(true, address(0));
         vm.expectRevert(
             bytes(
                 "DEPLOY_PQZ: no PQZ_KEY_VERIFIER (deploy.sh evm's pq-verifiers step needs the chain's PQZ precompile)"
@@ -423,28 +415,10 @@ contract GovDeployTest is Test {
         );
         h.deploy(ZUID, false, ska);
         h = new DeployHarness();
-        h.forcePq(true, false);
+        h.forcePq(true);
         vm.expectRevert(
             bytes(
                 "gen-1 registry: PQ precompile kind 0x0142 the probe passes is missing (PQZ_KEY_VERIFIER: deploy.sh evm's pq-verifiers step)"
-            )
-        );
-        h.deploy(ZUID, false, ska);
-        h = new DeployHarness();
-        h.forcePq(false, true);
-        vm.expectRevert(
-            bytes(
-                "gen-1 registry: PQ precompile kind 0x0134 the probe passes is missing (MLDSA87_VERIFIER: deploy.sh evm's pq-verifiers step)"
-            )
-        );
-        h.deploy(ZUID, false, ska);
-        // F-6 (3zh): a verifier answering KIND and PRECOMPILE, not at this build's CREATE2 address, is refused by name
-        h = new DeployHarness();
-        h.setPqz(false, address(0), address(new Mldsa87VerifierStandIn()));
-        h.forcePq(false, true);
-        vm.expectRevert(
-            bytes(
-                "MLDSA87_VERIFIER: not this build's CREATE2 address of MldsaVerifier(0x0134, its precompile, pq_kat.json's probe) with DEPLOY_SALT (F-6)"
             )
         );
         h.deploy(ZUID, false, ska);

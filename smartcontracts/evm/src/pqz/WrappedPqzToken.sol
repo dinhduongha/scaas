@@ -15,12 +15,9 @@ import "../metatx/IWrappedToken.sol";
 import "./IPqzToken.sol";
 import "./PqzSet.sol";
 import "./WrappedPqzTokenCore.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @notice The events and errors of `WrappedPqzToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -370,7 +367,7 @@ interface IWrappedPqzTokenAbi {
 
 /// @title WrappedPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`WrappedPqzTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Q PQZ, S the PQZ state, setters and views, O the PQZ pool). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Q PQZ, S the PQZ state, setters and views, O the anonymity pool). UNAUDITED.
 contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     address private immutable _MP;
     address private immutable _MT;

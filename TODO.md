@@ -39,6 +39,13 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
 
 ### Now (order)
 
+- **Zether pool L2 (branch `zether-pool-l2`, plan `docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md`).** Built:
+  Tasks 1–30, 31 Steps 0–1 (release-key entry proofs; deploy, digest refusal, fit check), 32's measurable rows, 33, 35.
+  Open: Task 31 Steps 2–4 (the anvil e2e of the release: hidden deposit, withdraw, ragequit from chain state); Task 32's
+  integrated maximum (`circuitId` 15 needs a proof table), `pendC`-only credit, worst root scan, relayed
+  `mtxZetherPoolExclude` on a real token, SDK reference rows; Task 36 (on-chain group `zetherpool`); Task 34 (round end);
+  the pool tests' `test_gasPin` pins red since before 2026-12-13 (owner). UNAUDITED.
+
 - **Work order (owner 2026-10-29, optimised the same day; supersedes the earlier 2026-10-29 order and the older "next"
   lines below where they conflict).** Streams run in parallel within the limits (3 agents, 2 `capped` slots); each
   stream keeps its order:
