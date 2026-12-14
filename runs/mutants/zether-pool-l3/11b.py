@@ -41,14 +41,20 @@ TASKS["11b"] = [
         "msig/never-updated/one-node",
     ),
     (
-        # the stored key alone taken as the key data when the blob is withheld
+        # the stored key alone taken as the key data when the blob is withheld, and the key data not hashed against the
+        # id (the blob's refusal alone is equivalent: Q alone never hashes to the id, so the id check is the guard)
         "pub-stored-key-alone-accepted",
         [
             (
                 _P,
                 "    let rest = first_bytes(&blob)?;",
                 "    let rest = first_bytes(&blob).unwrap_or(&[]);",
-            )
+            ),
+            (
+                f"{UA}/src/ua_portable.rs",
+                "    if !is_record_of(kind, key_data, ua)? || *purpose == pop_v2_tag() || !sig.key_data.is_empty() {",
+                "    if *purpose == pop_v2_tag() || !sig.key_data.is_empty() {",
+            ),
         ],
         _T11B,
         "musig2/stored-key-only",
@@ -69,13 +75,13 @@ TASKS["11b"] = [
             )
         ],
         _T11B,
-        "kemPkHash/zero-request/A-record",
+        "secp256k1/older-request",
     ),
     (
         "pub-digest-without-kemhash",
         [(_P, "        kem_pk_hash: request_hash,", "        kem_pk_hash: [0; 32],")],
         _T11B,
-        "kemPkHash/A-request/A-record",
+        "secp256k1/honest",
     ),
     (
         "pub-seq-not-the-index",
