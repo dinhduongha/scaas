@@ -70,6 +70,55 @@ FN_DSA_FRAMING = (
     "r3::falcon_verify_finish(signature, r3::FALCON_SIG_PADDED, key, &mut h, tmp) == 0 } }"
 )
 
+GEN = "pqz-core/fndsa-multi/src/bin/fndsa-multi-vectors.rs"
+
+
+def regen(test):
+    """the generator (mutated) writes into a temp dir beside unpatched.json; the crate's reader reads it there"""
+    return (
+        "scripts/capped bash -c 'cd pqz-core/fndsa-multi && T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && "
+        "mkdir -p $T/fndsa-multi && cp ../../smartcontracts/vectors/fndsa-multi/unpatched.json $T/fndsa-multi/ && "
+        "CARGO_BUILD_JOBS=2 cargo run --locked --release -q --features prove --bin fndsa-multi-vectors -- --dir $T && "
+        f"FNDSA_MULTI_VECTORS_DIR=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --features prove --test vectors -- --exact {test}'"
+    )
+
+
+NEG_SELF_CHECK = (GEN, '        assert_eq!(verify(input), Err(*refusal), "{id}");\n', "")
+PROVE_SELF_CHECK = (
+    GEN,
+    "            Some(index) => {\n"
+    "                assert_eq!(\n"
+    "                    got,\n"
+    "                    Err(ProveRefusal::BadSignature { index: *index }),\n"
+    "                    \"{id}\"\n"
+    "                );\n"
+    "                assert!(\n"
+    "                    !round3_accepts(&keys[*index], message, &signatures[*index]),\n"
+    "                    \"{id}: round-3 accepts\"\n"
+    "                );\n"
+    "            }\n",
+    "            Some(_) => {\n                let _ = (round3_accepts, ProveRefusal::Fault);\n            }\n",
+)
+
+
+def neg_removed(id_, old, new="{}"):
+    """negative `id_`'s change removed (its edit made a no-op), with the generator's own check of that refusal"""
+    return (
+        f"{id_}: the change removed (the row is its control)",
+        [(GEN, old, new), NEG_SELF_CHECK],
+        regen("negatives_give_their_named_refusal"),
+        "negatives_give_their_named_refusal ... FAILED",
+    )
+
+
+def prove_removed(id_, old, new):
+    return (
+        f"{id_}: the change removed (the row is its control)",
+        [(GEN, old, new), PROVE_SELF_CHECK],
+        regen("prover_side_rows_give_proves_verdict"),
+        "prover_side_rows_give_proves_verdict ... FAILED",
+    )
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -370,6 +419,60 @@ TASKS = {
             [(PROVE, "    if message.len() != MESSAGE_BYTES {\n        return Err(ProveRefusal::MessageLength);\n    }\n", "")],
             crate(PROVE_TEST, "the_message_is_32_bytes"),
             "the_message_is_32_bytes ... FAILED",
+        ),
+    ],
+    # Task 8 (CTR-PQZ-0054): each negative's change removed from the generator (the reader must fail), one expected
+    # word flipped, one corpus input's proof changed by a bit
+    "t8": [
+        neg_removed("neg-message-bit", "        &|v| v[3] ^= 1,\n", "        &|_| {},\n"),
+        neg_removed("neg-salt-bit", "        &|v| v[salt(0)] ^= 1,\n", "        &|_| {},\n"),
+        neg_removed("neg-key-replaced", "        &|v| v[at(3)..at(4)].copy_from_slice(&pool[SPARE].pk),\n", "        &|_| {},\n"),
+        neg_removed("neg-records-swapped",
+                    "            v[at(1)..at(2)].copy_from_slice(&k6);\n            v[at(6)..at(7)].copy_from_slice(&k1);\n"
+                    "            let (s1, s6) = (v[salt(1)..salt(2)].to_vec(), v[salt(6)..salt(7)].to_vec());\n"
+                    "            v[salt(1)..salt(2)].copy_from_slice(&s6);\n            v[salt(6)..salt(7)].copy_from_slice(&s1);\n",
+                    "            let _ = (k1, k6);\n"),
+        neg_removed("neg-count-less",
+                    "            v[1..3].copy_from_slice(&7u16.to_be_bytes());\n            v.drain(at(7)..at(8));\n",
+                    "            let _ = v;\n"),
+        neg_removed("neg-key-coefficient-q",
+                    "            v[at(5) + 1] = 0xc0;\n            v[at(5) + 2] = (v[at(5) + 2] & 0x03) | (1 << 2);\n",
+                    "            let _ = v;\n"),
+        neg_removed("neg-key-header-0a", "        &|v| v[at(3)] = 0x0a,\n", "        &|_| {},\n"),
+        neg_removed("neg-magic-v1p", '        &|v| v[proof_at..proof_at + 16].copy_from_slice(b"aerie/falcon/v1p"),\n',
+                    "        &|_| {},\n"),
+        neg_removed("neg-common-salt", "        v.extend_from_slice(&common);\n", "        v.extend_from_slice(&k.proof);\n"),
+        neg_removed("neg-degree-10", "        &|v| v[proof_at + 18] = 10,\n", "        &|_| {},\n"),
+        neg_removed("neg-trailing-byte", "        &|v| v.push(0),\n", "        &|_| {},\n"),
+        neg_removed("neg-body-cut", "        v.pop();\n", ""),
+        neg_removed("neg-count-0", "        v[1..3].copy_from_slice(&0u16.to_be_bytes())\n", "        let _ = v;\n"),
+        neg_removed("neg-count-513", "        v[1..3].copy_from_slice(&513u16.to_be_bytes())\n", "        let _ = v;\n"),
+        neg_removed("neg-unpatched-pin", "            v.extend_from_slice(unpatched);\n        },\n    );\n    edit(\n",
+                    "            v.extend_from_slice(&k.proof);\n        },\n    );\n    edit(\n"),
+        neg_removed("neg-unpatched-pin-our-magic",
+                    "            v.truncate(proof_at);\n            v.extend_from_slice(unpatched);\n"
+                    '            v[proof_at..proof_at + 16].copy_from_slice(b"aerie/falcon/r3p");\n',
+                    "            let _ = v;\n"),
+        prove_removed("prove-fn-dsa-framing", '("prove-fn-dsa-framing", fn_dsa),', '("prove-fn-dsa-framing", signatures[BAD].clone()),'),
+        prove_removed("prove-minus-zero", "    minus_zero[zero].0 = true;\n", "    let _ = zero;\n"),
+        prove_removed("prove-coefficient-2048", "    large[0] = (false, 2048);\n", ""),
+        prove_removed("prove-nonzero-tail", "    *tail.last_mut().unwrap() |= 1;\n", ""),
+        (
+            "one expected word flipped (the known answers' 1 written as 0)",
+            [(GEN, '\\"input\\":\\"{}\\",\\"expect\\":1}}{sep}"', '\\"input\\":\\"{}\\",\\"expect\\":0}}{sep}"')],
+            regen("known_answers_are_their_fields_and_verify"),
+            "known_answers_are_their_fields_and_verify ... FAILED",
+        ),
+        (
+            "one corpus input's proof changed by a bit",
+            [(GEN, '            fs::write(dir.join(format!("{i:02}.bin")), v).unwrap();',
+              '            let mut v = v.clone();\n            if i == 0 { let last = v.len() - 1; v[last] ^= 1; }\n'
+              '            fs::write(dir.join(format!("{i:02}.bin")), v).unwrap();')],
+            "scripts/capped bash -c 'cd pqz-core/fndsa-multi && T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && "
+            "CARGO_BUILD_JOBS=2 cargo run --locked --release -q --features prove --bin fndsa-multi-vectors -- --corpus $T && "
+            "FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact "
+            "the_corpus_holds_valid_independent_inputs_and_a_long_one'",
+            "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
         ),
     ],
 }
