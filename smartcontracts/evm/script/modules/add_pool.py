@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13 and 14 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14 and 15 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -148,6 +148,40 @@ ROWS += [
         (WHP, OUTP),
     ),
 ]
+# Task 15 (PQP-0028): the two-step hidden withdraw, both steps unsigned, and their statement views
+SA = f"(bytes32,address,{DIGEST},{DIGEST},{DIGEST},{DIGEST},{DIGEST},bytes16,bytes32,{DIGEST},bytes8,address,uint64,bytes32,uint64,{DELIVERY},{DIGEST},uint64,uint64)"
+SB = f"(bytes32,address,{DIGEST},uint64,bytes32,address,bytes32,uint64)"
+SAP, SBP = "PqzPoolWithdrawStepA calldata w", "PqzPoolWithdrawStepB calldata b"
+ROWS += [
+    row(
+        "a7787fc4",
+        f"mtxPoolWithdrawStepA({SA},bytes,{VERDICT})",
+        "mtxPoolWithdrawStepA",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (SAP, PROOF, V),
+    ),
+    row("f570c3f5", f"poolStepAStatement({SA})", "poolStepAStatement", "bytes memory _p0", "view", "", (SAP,)),
+    row(
+        "a8a42927",
+        f"mtxPoolWithdrawStepB({SB},{OUT},bytes,{VERDICT})",
+        "mtxPoolWithdrawStepB",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (SBP, OUTP, PROOF, V),
+    ),
+    row(
+        "dcedb503",
+        f"poolStepBStatement({SB},{OUT})",
+        "poolStepBStatement",
+        "bytes memory _p0",
+        "view",
+        "",
+        (SBP, OUTP),
+    ),
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
@@ -194,9 +228,27 @@ ERRORS = [
         "name": "PoolWithdrawForm",
         "type": "error",
     },
+    # Task 15 (PQP-0028)
+    {
+        "inputs": [{"internalType": "bytes32", "name": "ua", "type": "bytes32"}],
+        "name": "PoolRecipientRefused",
+        "type": "error",
+    },
+    {"inputs": [], "name": "PoolStepAConsumed", "type": "error"},
+    {"inputs": [], "name": "PoolStepAUnknown", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
+NF = {
+    "components": [
+        {"internalType": "uint256", "name": "w0", "type": "uint256"},
+        {"internalType": "uint256", "name": "w1", "type": "uint256"},
+    ],
+    "indexed": False,
+    "internalType": "struct PqzPoolDigest",
+    "name": "nf",
+    "type": "tuple",
+}
 EVENTS = [
     {
         "anonymous": False,
@@ -280,6 +332,29 @@ EVENTS = [
         "name": "PoolWithdrawHidden",
         "type": "event",
     },
+    # Task 15 (PQP-0028)
+    {
+        "anonymous": False,
+        "inputs": [
+            NF,
+            {"indexed": False, "internalType": "uint32", "name": "changeIndex", "type": "uint32"},
+            B32("recipient", False),
+            {"indexed": False, "internalType": "uint64", "name": "fee", "type": "uint64"},
+            {"indexed": False, "internalType": "uint64", "name": "feeB", "type": "uint64"},
+        ],
+        "name": "PoolStepA",
+        "type": "event",
+    },
+    {
+        "anonymous": False,
+        "inputs": [
+            NF,
+            B32("recipient", False),
+            {"indexed": False, "internalType": "uint64", "name": "feeB", "type": "uint64"},
+        ],
+        "name": "PoolStepB",
+        "type": "event",
+    },
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -287,7 +362,7 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS if r["sig"] not in have)
-# Tasks 10-14: the rows name them
+# Tasks 10-15: the rows name them
 for n in (
     "PqzPoolDelivery",
     "PqzPoolDigest",
@@ -296,6 +371,8 @@ for n in (
     "PqzPoolPublicDeposit",
     "PqzPoolWithdraw",
     "PqzPoolWithdrawHidden",
+    "PqzPoolWithdrawStepA",
+    "PqzPoolWithdrawStepB",
 ):
     E["imports"][n] = "src/pqz/pool/PqzPoolTypes.sol"
 E["imports"] = dict(sorted(E["imports"].items()))

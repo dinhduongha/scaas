@@ -10,11 +10,15 @@ T = "test/pqz/pool/PqzPoolWithdrawHidden.t.sol"
 
 FORM = "        if (l.withdrawForm != 1) revert IPqzPool.PoolWithdrawForm(l.withdrawForm);\n"
 KV = "        if (v != kv) revert IPqzToken.StaleKeyVersion(to, kv, v);\n"
-PARTY = "            if (to == s.auditorUA) revert IPqzToken.AuditorAsParty(to);\n"
+PARTY = "            if (to == aud) revert IPqzToken.AuditorAsParty(to);\n"  # `aud`: Task 15's parameter
 OPENINGS = "        if (openingsHash != (open ? "
 AUD_ST = "        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;\n"
 REF = 'ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), nf));'
-RECORD = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);"
+# Task 15 put the same record line into spendStepB: the anchor takes spendHidden's credit call before it
+RECORD = (
+    "w.salt, out, w.nullifier, c.auditorEpoch);\n"
+    "        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);"
+)
 FROM_POOL = "        _fromPool(w.feeRecipient, w.fee);\n    }\n\n    /// @notice PQP-0061: the merged hidden"
 DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
 VERIFY = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict);\n"
@@ -49,14 +53,16 @@ def m(name, edits, test, path=T):
 
 def unchecked(field):
     """`packed-canonical-dropped-<field>`: that field's call site reads it through the decoder without the `< q` check."""
-    old = {
+    part = {
         "u": "unpack(out.u, PqzCt.PK / 32)",
         "vRecipient": "unpack(out.vRecipient, vk)",
         "vAuditor": "unpack(out.vAuditor, a ? vk : 0)",
     }[field]
+    # the merged form's line (Task 15's stepB has the same calls after `s = bytes.concat(s, `)
+    old = "        b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));"
     return m(
         f"packed-canonical-dropped-{field}",
-        [(ST, old, old.replace("unpack(", "_unchecked(")), (ST, C1, UNCHECKED + C1)],
+        [(ST, old, old.replace(part, part.replace("unpack(", "_unchecked("))), (ST, C1, UNCHECKED + C1)],
         "test_packed_cases",
     )
 
@@ -78,7 +84,7 @@ MUTANTS = [
     m("hid-entryref-omits-nf", (WD, REF, REF.replace(", nf));", "));")), "test_entryPtr_andEntryRef"),
     m(
         "hid-record-omits-epoch",
-        (WD, RECORD, "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], 0);"),
+        (WD, RECORD, RECORD.replace("c.entryAuditorEpoch[ref]);", "0);")),
         "test_nullifierRecord_auditorEpoch",
     ),
     m(

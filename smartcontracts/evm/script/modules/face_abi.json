@@ -1378,6 +1378,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolSinkKeyMismatch",
      "type": "error"
@@ -1390,6 +1401,16 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
      "type": "error"
     },
     {
@@ -3023,6 +3044,92 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
      "type": "event"
     },
     {
@@ -5037,6 +5144,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolSinkKeyMismatch",
      "type": "error"
@@ -5049,6 +5167,16 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
      "type": "error"
     },
     {
@@ -6337,6 +6465,92 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
      "type": "event"
     },
     {
@@ -19246,6 +19460,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolSinkKeyMismatch",
      "type": "error"
@@ -19258,6 +19483,16 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
      "type": "error"
     },
     {
@@ -21136,6 +21371,92 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
      "type": "event"
     },
     {
@@ -23577,6 +23898,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolSinkKeyMismatch",
      "type": "error"
@@ -23589,6 +23921,16 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
      "type": "error"
     },
     {
@@ -25122,6 +25464,92 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
      "type": "event"
     },
     {

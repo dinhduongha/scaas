@@ -11,7 +11,9 @@ import {
     PqzPoolOutput,
     PqzPoolPublicDeposit,
     PqzPoolWithdraw,
-    PqzPoolWithdrawHidden
+    PqzPoolWithdrawHidden,
+    PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepB
 } from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
@@ -103,6 +105,22 @@ interface IPqzPool {
     ///         credit of `recipient` (op 1's `Credited`), `fee` to the fee recipient.
     event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
 
+    /// @notice PQP-0028: step B names a nullifier without a step-A record.
+    error PoolStepAUnknown();
+
+    /// @notice PQP-0028: the step-A record was consumed by an earlier step B.
+    error PoolStepAConsumed();
+
+    /// @notice PQP-0028 (ruling 16): on kinds 12 / 13 step B's recipient `ua` is denied and not frozen; nothing is consumed.
+    error PoolRecipientRefused(bytes32 ua);
+
+    /// @notice PQP-0028: step A spent nullifier `nf`; its change is leaf `changeIndex`; the payout to `recipient` waits for step
+    ///         B (the step-A record); `fee` to the fee recipient, `feeB` kept in `SHIELD_POOL` for step B's sender.
+    event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
+
+    /// @notice PQP-0028: step B of nullifier `nf` landed: the payout a PQZ credit of `recipient`, `feeB` to its fee recipient.
+    event PoolStepB(PqzPoolDigest nf, bytes32 recipient, uint64 feeB);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -170,6 +188,35 @@ interface IPqzPool {
     /// @notice PQP-0061: the merged hidden withdraw's statement (core §7.4), `out` through the entry's decoder (`BadPayload`,
     ///         `PoolNotCanonical`); a view does not repeat the entry's other checks.
     function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        returns (bytes memory);
+
+    /// @notice PQP-0028: step A of the two-step hidden withdraw (`poolWithdrawForm() = 2`, else `PoolWithdrawForm(1)`),
+    ///         unsigned: op 9 (`WITHDRAW-COMMIT`) over the statement the token builds, the nullifier spent, the change leaf
+    ///         inserted, the step-A record (`cw`, `recipient`, `wMemo`, `feeB`, the auditor epoch), `fee` out of `SHIELD_POOL`.
+    function mtxPoolWithdrawStepA(
+        PqzPoolWithdrawStepA calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: step A's statement (core §7.3, `WITHDRAW-COMMIT`); a view does not repeat the entry's state checks.
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata w) external view returns (bytes memory);
+
+    /// @notice PQP-0028: step B, unsigned, anyone may send it: op 11 (`NOTE-OUT`) over the statement from the step-A record
+    ///         and `b` (`out` decoded from the stored form), the payout a PQZ credit of the record's recipient in op 1's blob
+    ///         layout, the record consumed, `feeB` out of `SHIELD_POOL`. Open under `PAUSE`.
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: step B's statement (core §7.5, `NOTE-OUT`), `out` through the entry's decoder; a view does not
+    ///         repeat the entry's other checks (it answers for a consumed or unknown record too).
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
         external
         view
         returns (bytes memory);

@@ -113,6 +113,8 @@ interface IWrappedPqzRegulatedTokenAbi {
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
+    event PoolStepB(PqzPoolDigest nf, bytes32 recipient, uint64 feeB);
     event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
     event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
     event PqzDebitProof(
@@ -339,9 +341,12 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolNotRelayer();
+    error PoolRecipientRefused(bytes32 ua);
     error PoolSinkKeyMismatch();
     error PoolSinkRequired();
     error PoolSinkReserved();
+    error PoolStepAConsumed();
+    error PoolStepAUnknown();
     error PoolTokenMismatch();
     error PoolUnsupportedOnThisChain();
     error PoolUnsupportedSet();
@@ -1665,6 +1670,33 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawStepA(PqzPoolWithdrawStepA calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
         external
         view
         returns (bytes memory _p0)

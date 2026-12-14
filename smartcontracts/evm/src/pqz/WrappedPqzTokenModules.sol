@@ -1464,4 +1464,39 @@ contract WrappedPqzTokenO is WrappedPqzTokenCore {
     {
         return _poolWithdrawHiddenStatementBody(w, out);
     }
+
+    function mtxPoolWithdrawStepA(
+        PqzPoolWithdrawStepA calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepABody(w, proof, pqzVerdict);
+    }
+
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata w)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepAStatementBody(w);
+    }
+
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepBBody(b, out, proof, pqzVerdict);
+    }
+
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepBStatementBody(b, out);
+    }
 }

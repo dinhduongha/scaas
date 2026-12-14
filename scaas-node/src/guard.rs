@@ -3108,11 +3108,12 @@ pub(crate) mod tests {
         // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): 174 -> 175,
         // `UAPqzPoolDepositHidden`; pqz-pool L2 T11 (PQP-0021): 175 -> 176, the plain `mtxPoolDepositComplete`; T12
         // (PQP-0024): 176 -> 177, the plain `mtxPoolDepositPublic`; T13 (PQP-0026): 177 -> 178, the plain `mtxPoolWithdraw`;
-        // T14 (PQP-0027): 178 -> 179, the plain `mtxPoolWithdrawHidden`
+        // T14 (PQP-0027): 178 -> 179, the plain `mtxPoolWithdrawHidden`; T15 (PQP-0028): 179 -> 181, the plain
+        // `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            179,
-            "table rows: 119 typed with an entry, 60 plain"
+            181,
+            "table rows: 119 typed with an entry, 62 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -5122,8 +5123,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows); pqz-pool L2 T12 (PQP-0024, PQP-0124): 347 -> 351,
     // `mtxPoolDepositPublic` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments); pqz-pool L2 T13 (PQP-0026,
     // PQP-0124): 351 -> 355, `mtxPoolWithdraw` on the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows);
-    // pqz-pool L2 T14 (PQP-0027, PQP-0124): 355 -> 359, `mtxPoolWithdrawHidden` on the four PQZ kinds (PERMISSIONLESS, rowed)
-    const ROWED: usize = 359;
+    // pqz-pool L2 T14 (PQP-0027, PQP-0124): 355 -> 359, `mtxPoolWithdrawHidden` on the four PQZ kinds (PERMISSIONLESS, rowed);
+    // pqz-pool L2 T15 (PQP-0028, PQP-0124): 359 -> 367, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` on the four PQZ kinds
+    const ROWED: usize = 367;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
     const GOVERNED: usize = 319;

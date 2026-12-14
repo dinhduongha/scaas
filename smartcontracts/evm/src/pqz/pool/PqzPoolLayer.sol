@@ -26,7 +26,9 @@ import {
     PqzPoolPublicDeposit,
     PqzPoolTyped,
     PqzPoolWithdraw,
-    PqzPoolWithdrawHidden
+    PqzPoolWithdrawHidden,
+    PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepB
 } from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
@@ -274,6 +276,66 @@ abstract contract PqzPoolLayer is PqzLayer {
     {
         _poolOn();
         return PqzPoolStmtLib.withdrawHidden(w, out);
+    }
+
+    // ------------------------------------------------------------------ two-step hidden withdraw (PQP-0028)
+
+    /// @notice Step A, in PQP-0028's order: §6's common checks, `PAUSE` (kinds 12 / 13), `PqzPoolWithdrawLib.checkStepA` (the
+    ///         form, the digests, the relayer, the fee rules on `fee`, `feeB`, `feeL`, the range, the link and mode fields, the
+    ///         recipient's table, a free slot, the root, `aspRoot`, the nullifier, the recipient's registration and
+    ///         `AuditorAsParty`), the recipient's `_regReceiver` and the fee recipient's `_regFeeTo` (kinds 12 / 13), the
+    ///         delivery's lengths, op 9's proof or verdict over `WITHDRAW-COMMIT`'s statement, `spendStepA`'s effects and
+    ///         `fee` out of `SHIELD_POOL`. The link's effects are Task 16's.
+    function _mtxPoolWithdrawStepABody(
+        PqzPoolWithdrawStepA calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        PqzPoolWithdrawLib.checkStepA(w);
+        _regReceiver(w.recipient);
+        _regFeeTo(w.feeRecipient, w.fee);
+        PqzPoolDepositLib.requireDelivery(w.delivery);
+        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendStepA(
+            w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
+        );
+        _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice PQP-0061: step A's statement (no state check).
+    function _poolStepAStatementBody(PqzPoolWithdrawStepA calldata w) internal view returns (bytes memory) {
+        _poolOn();
+        return PqzPoolStmtLib.stepA(w);
+    }
+
+    /// @notice Step B, in PQP-0028's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkStepB` (the
+    ///         record, the relayer, the fee rules on `feeB`, the credit checks over the keys and `out`), the fee recipient's
+    ///         `_regFeeTo` (kinds 12 / 13; the recipient's recheck is Task 20's), op 11's proof or verdict over `NOTE-OUT`'s
+    ///         statement (`out` decoded there), `spendStepB`'s effects and `feeB` out of `SHIELD_POOL`.
+    function _mtxPoolWithdrawStepBBody(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(b.chainUid, b.token, b.validUntilBlock);
+        uint64 feeB = PqzPoolWithdrawLib.checkStepB(b, out);
+        _regFeeTo(b.feeRecipient, feeB);
+        _poolVerify(PqzPoolStmtLib.OP_NOTE_OUT, PqzPoolStmtLib.stepB(b, out), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendStepB(b, out);
+        _fromPool(b.feeRecipient, feeB);
+    }
+
+    /// @notice PQP-0061: step B's statement, `out` through the entry's decoder; no other check.
+    function _poolStepBStatementBody(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        internal
+        view
+        returns (bytes memory)
+    {
+        _poolOn();
+        return PqzPoolStmtLib.stepB(b, out);
     }
 
     /// @notice §6's `PAUSE` of the withdraws (bit 7): a regulated kind (12 / 13) overrides it with its pause check; the

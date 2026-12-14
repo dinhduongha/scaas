@@ -160,8 +160,11 @@ abstract contract PqzPoolPublicBase is PqzPoolStep2Base {
         p.batch = vm.parseJsonUint(j, string.concat(a, "batch"));
         p.nonce = vm.parseJsonUint(j, string.concat(a, "nonce"));
         p.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(a, "validUntilBlock")));
-        ain = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].input"));
-        aout = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].output"));
+        if (vm.keyExistsJson(j, string.concat(r, ".merkle[0]"))) {
+            // an OFFCHAIN token's row has no op 13 call (the Solidity tree)
+            ain = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].input"));
+            aout = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].output"));
+        }
         leaf.w0 = vm.parseJsonUint(j, string.concat(r, ".leaf.w0"));
         leaf.w1 = vm.parseJsonUint(j, string.concat(r, ".leaf.w1"));
         root.w0 = vm.parseJsonUint(j, string.concat(r, ".root.w0"));

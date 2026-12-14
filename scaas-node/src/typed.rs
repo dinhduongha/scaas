@@ -144,6 +144,9 @@ const NESTED: &[(&str, &str)] = &[
     // (pqz-pool L2 Task 14)
     ("PqzPoolWithdrawHidden", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock"),
     ("PqzPoolOutput", "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
+    // PQP-0028: the two-step hidden withdraw's structs, unsigned (`ctx` binds each; pqz-pool L2 Task 15)
+    ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -468,6 +471,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // PQP-0027, PQP-0124 (pqz-pool L2 Task 14): the merged hidden withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`;
     // the job kind and the relayer's checks are the node's round
     ("mtxPoolWithdrawHidden", P, "PqzPoolWithdrawHidden w,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0028, PQP-0124 (pqz-pool L2 Task 15): the two-step hidden withdraw's steps, both unsigned and PERMISSIONLESS (step B
+    // by anyone unless `b.relayer` names its one sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolWithdrawStepA", P, "PqzPoolWithdrawStepA w,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolWithdrawStepB", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3448,10 +3455,11 @@ mod tests {
         // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
         // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
         // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments); T13 (PQP-0026): 58 -> 59, the PQZ kinds'
-        // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS)
+        // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            60,
+            62,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

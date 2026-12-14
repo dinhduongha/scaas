@@ -16,6 +16,8 @@ import {
     PqzPoolTyped,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
+    PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepB,
     PoolNotCanonical,
     IPqzPoolHash
 } from "./PqzPoolTypes.sol";
@@ -95,6 +97,7 @@ library PqzPoolStmtLib {
     uint8 internal constant OP_NOTE_IN = 8;
     uint8 internal constant OP_WITHDRAW = 9;
     uint8 internal constant OP_WITHDRAW_HIDDEN = 10;
+    uint8 internal constant OP_NOTE_OUT = 11;
 
     /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
     ///         `π`, the label `H_6(π; depositNo)` (by the hash at `hash`), the record's commitment `c`, `cm = n.leaf` (the only
@@ -163,6 +166,42 @@ library PqzPoolStmtLib {
         }
         uint256 vk = PqzCt.V / 32;
         b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
+    }
+
+    /// @notice PQP-0028, core §7.3: step A's statement (op 9, `WITHDRAW-COMMIT`): §7.3's body with `cw` (from `w`) in place
+    ///         of `amount` and `be8(feeB)` right after `be8(fee)`: the header (`ctx` the `hashStruct` of `w`), `π`, `root`,
+    ///         `aspRoot` (`A1`), `nf`, `changeLeaf`, `C1`'s words, `cw`, `be8(fee)`, `be8(feeB)`, `linkCommit` and `be8(feeL)`
+    ///         (`L1`). Every word from `w` but `π` (state). No state check: the entry's (`PqzPoolWithdrawLib.checkStepA`).
+    function stepA(PqzPoolWithdrawStepA calldata w) public view returns (bytes memory b) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        b = bytes.concat(header(opTag(WITHDRAW_COMMIT), PqzPoolTyped.ctxOfWithdrawStepA(w)), _pi(l), abi.encode(w.root));
+        if (l.config.associationMode != 0) b = bytes.concat(b, abi.encode(w.aspRoot));
+        b = bytes.concat(b, abi.encode(w.nullifier, w.changeLeaf));
+        if (l.config.ragequitMode == 1) b = bytes.concat(b, _memoSalt(w.vMemo.w0, w.salt));
+        b = bytes.concat(b, abi.encode(w.cw), abi.encodePacked(w.fee, w.feeB));
+        if (l.config.auditorLink) b = bytes.concat(b, abi.encode(w.linkCommit), abi.encodePacked(w.feeL));
+    }
+
+    /// @notice PQP-0028, core §7.5: step B's statement (op 11, `NOTE-OUT`, `192 + 48 + 64 + 2N·8 + 128` bytes, `+ 8N + 128`
+    ///         with the auditor copy): the header (`ctx` the `hashStruct` of `b`), `π`, the step-A record's `cw`, `pk_R` (the
+    ///         record's recipient's key at `b.recipientKeyVersion`), `pk_a` (`U1`: the current key of the record's epoch
+    ///         auditor, `PqzCore.auditorAt`), then `u`, `v_R`, `v_a` (`U1`) from `out` by `unpack` (`BadPayload`,
+    ///         `PoolNotCanonical`). No other check: the entry's (`PqzPoolWithdrawLib.checkStepB`); an unknown record reads zero.
+    function stepB(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out) public view returns (bytes memory s) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzPoolStore.StepA storage r = l.stepA[PqzPoolDigestLib.nfKey(b.nullifier)];
+        bool a = PqzCore.$().auditorMode != ZetherTypes.AuditorMode.NONE;
+        address reg = ChainEnvCode.registry();
+        (address kr,) = PqzCore._keyAtOf(reg, r.recipient, b.recipientKeyVersion);
+        s = bytes.concat(
+            header(opTag(NOTE_OUT), PqzPoolTyped.ctxOfWithdrawStepB(b)), _pi(l), abi.encode(r.cw), _sinkKey(kr)
+        );
+        if (a) {
+            (, address ka,) = PqzCore._keyOf(reg, PqzCore.auditorAt(r.auditorEpoch));
+            s = bytes.concat(s, _sinkKey(ka));
+        }
+        uint256 vk = PqzCt.V / 32;
+        s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
     }
 
     /// @notice PQP-0027's decoder of one packed field (the wire form is the token's stored form): exactly `k` stored groups

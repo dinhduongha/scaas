@@ -633,6 +633,13 @@ library PqzCore {
         return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
     }
 
+    /// @notice The auditor UA of epoch `e` by `auditorUAOf`'s rule (CTR-PQZ-0043): the current one for the current epoch, the
+    ///         history's otherwise (the pool's step-A record, PQP-0028).
+    function auditorAt(uint32 e) internal view returns (bytes32) {
+        PqzStorage storage s = $();
+        return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
+    }
+
     // ------------------------------------------------------------------ multi-recipient transfer (op 7, CTR-PQZ-0026)
 
     /// @notice The op 7 statement and every cheap check, in the precompile buffer.
