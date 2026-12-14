@@ -853,7 +853,7 @@ simulation.** Status: **SPECIFIED**.
   and its `fee` at or above its quote, and a hidden deposit only when `t.beneficiaryUA` is and the transfer's inner fee
   is (the Zether design's ZAP-0057; `POOL_FEE_BELOW_QUOTE` otherwise); its other signed rows pay nothing (fee 0) and are taken
   from a namespace or at the gateway's door under NODE-GW-0001's fee-0 rule (controller call 69). `GET /v1/info` lists per pool token the minimum `fee`,
-  `feeB`, `feeL` it takes and its `pool_release_margin_blocks` ([NODE-JOB-0032](#NODE-JOB-0032)); lane caps and quotes apply
+  `feeB`, `feeL` it takes (one named minimum per priced entry, SPECIFIED: the PQZ node spec's PQP-0128 adds `feeHidden` and `feeA`, the Zether one's ZAP-0089 `withdraw_hidden`; controller call 302) and its `pool_release_margin_blocks` ([NODE-JOB-0032](#NODE-JOB-0032)); lane caps and quotes apply
   [NODE-JOB-0034](#NODE-JOB-0034)'s gas fit.
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`
   ([NODE-STO-0011](store.md#NODE-STO-0011)) is held by one live job, in any lane or namespace, survives restarts and is

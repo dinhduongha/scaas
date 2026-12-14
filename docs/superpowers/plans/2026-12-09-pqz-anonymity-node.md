@@ -823,6 +823,12 @@ where this gateway takes it); the chain's `fee_recipient` is the field the annou
 `GET /v1/info` gains `relayers` and `fee0_entries`, from the same source. The form of a token whose verifier the
 configuration cannot reach is Task 12's.
 
+**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** PQP-0128: `fee_min` is `{fee, feeHidden, feeA, feeB, feeL}`, one named
+minimum per priced entry, and `GET /v1/info` gains `feeHidden` and `feeA` too. Test:
+`fee_min_names_each_withdraw_entry` (the withdraw, the hidden withdraw and step A priced apart: each announced; each
+entry below its own minimum refused `POOL_FEE_BELOW_QUOTE`, at it queued). Mutant: `announce-one-fee-minimum`,
+killed by it.
+
 - [ ] **Step 1: Write the failing tests:** PQP-0128's pins: a pool token listed with every field; a withdraw bound
   to a listed lane at `fee_min.fee` queued; the same after the fee file's rate was raised refused
   `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate; `relayers_are_exactly_this_chains_lanes`.

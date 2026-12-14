@@ -747,6 +747,12 @@ built once by whichever node round comes first.
 root, where this gateway takes them). **(job API)** `GET /v1/info` gains `relayer`, `withdraw` and
 `deposit_hidden`, from the same source.
 
+**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** ZAP-0089: `fee_min` is `{withdraw, withdraw_hidden, deposit_hidden}`,
+one named minimum per priced entry, and `GET /v1/info` gains `withdraw_hidden` too. Test:
+`fee_min_names_each_withdraw_entry` (the two withdraws priced apart at 2 and 5: both announced; a hidden-amount
+withdraw at 2 refused `POOL_FEE_BELOW_QUOTE`, at 5 queued; a public-amount one at 2 queued). Mutant:
+`announce-one-withdraw-minimum`, killed by it.
+
 - [ ] **Step 1: Write the failing tests:** ZAP-0089's announce pin (a pool token listed with every field, `relayer`
   equal to the chain's `fee_recipient` left-zero-padded); `relayer_is_32_zero_bytes_when_fee_recipient_is_unset`;
   `fee_min_follows_the_fee_file`; `no_lane_address_in_the_zether_object`.

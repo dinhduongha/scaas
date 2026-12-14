@@ -104,6 +104,7 @@ answers the highest generation's row.
 | `POST /v1/metatx {chain, token, contract?, …}` (an address `MetaTransfer`) | `400` | no token and no mandate wallet has that entry since the merge ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)): a served token or `contract = wallet` ⇒ `OP_KIND_MISMATCH` by name, pointing at `/v1/ua-metatx` and `/v1/op`; any other token ⇒ `token not served`; the rest of the body is never read. Tests: `metatx_door_refuses_a_token_by_name`, `metatx_door_refuses_a_mandate_wallet_by_name` |
 | `POST /v1/ops {chain, op}` | `op` = the job API `signed_op` payload; `202 {"status": "queued", "intent_id": "<digest hex>"}` | below |
 | `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)) |
+| `POST /v1/ua/write {chain, entry, args}` (SPECIFIED, [NODE-GW-0010](#NODE-GW-0010): a registered UA's standalone registry write, `args` the entry's named fields) | `call` job to `chain.ua_registry` with the entry's selector | `entry` one of the seven standalone writes; a registration entry `OP_KIND_MISMATCH`, any other `BAD_PAYLOAD`; `HEX_ARGS_REFUSED`; the job row's bounds; everything else the registry's check |
 | `POST /v1/ua/register {chain, entry, …args}` (the [CTR-UA-0036](../contracts/accounts.md#CTR-UA-0036) arguments as named fields, the shape of clientkeys `registrationArgs`: `{chain, entry, kind?, keyData? \| structure? \| key?, attrs: {pqzKey?: 0x…, pqzPopHash?: 0x…, kem?: {scheme: n, mlkemEk: 0x…, x25519: 0x…}, kemPkHash?: 0x…, paymentKems: [{family: n, version: "n", kem: {scheme, mlkemEk, x25519}, sig: {keyData, signature, members}}]}, pop, pqzPop?: 0x…}`; the PQZ and KEM attributes only for a PQ holder, [CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016), [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032); `paymentKems` (owner 2026-12-02; required, `[]` for none) with the bounds and checks of the job's field, stated once in [job-api.md](job-api.md#named-entries): at most 256 entries, each bounded as `setPaymentKemKey`'s arguments, everything else the registry's check (ZAP-0054 of the Zether anonymity design); `pqzPop` may be omitted and given later by a `storePqzPop` call job) | `call` job to `chain.ua_registry` ([NODE-GW-0003](#NODE-GW-0003)) with the entry's selector; a PQ registration whose full-call estimate exceeds min(block gas limit, relayer cap) is relayed split: `register` without the proof, then `storePqzPop`; with payment KEM entries, `register` without them, then one `setPaymentKemKey` per entry (SPECIFIED) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); the node recomputes `h = keccak256(GROUP(pqz-mlwe) ‖ pqzKey)` and the KEM record hash and verifies the PoP of cheap kinds over the portable `registrationDigest` ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007): no `chain_uid` in it); it never verifies `R_REG` locally (simulation does); body limit 160 KiB; per-chain registration quota |
 | `GET /v1/intents/{intent_id}` (BUILT for `/v1/ops` rows, plan T28; `consumed_kind` SPECIFIED) | the `~gateway` job: `{"intent_id", "state", "consumed_kind"?, "tx_hash"?, "updated_at"}` | **only for gateway-origin rows**: rows from peers or from the job API (incl. private-chain intents) answer 404, the same as unknown or expired ids |
 | `POST /v1/dex/orders`, `…/cancel`, `…/cancel-all`; `GET /v1/dex/{markets,depth,trades,ticker,orders}` (`GET /v1/dex/orders?maker=`), `GET /v1/dex/exchanges/{ref}` (SPECIFIED) | [dex-venue.md#routes](dex-venue.md#routes) | managed markets add `NOT_ELIGIBLE {reason}`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`, `PAUSED`, `ATTESTATION_SHORTER`; mesh `route_order` ⇒ `MANAGED_LOCAL` ([dex-venue.md#managed-markets](dex-venue.md#managed-markets)) |
@@ -210,6 +211,31 @@ answered queued once; the thirteen other `PqChat` writes refused unread; an unli
 off, a `public` chain by default, a key past its bucket refused, another key taken; nothing queued on a refusal). Clients: the
 SDK's `AppCore::relay_app_call` ([scaas-sdk.md](../clients/scaas-sdk.md)).
 
+<a id="ua-write"></a><a id="NODE-GW-0010"></a>**NODE-GW-0010** — **One gateway route takes the standalone registry writes of a registered UA**
+(controller call 303 of the PQZ anonymity spec's §17, 2026-12-14; owner: no, the owner may override; the pool
+designs' Codex full read of 2026-12-14, B-22). Status: **SPECIFIED**, not built. NODE-GW-0003 makes every registry
+write a gateway `call` job, but `POST /v1/ua/register` takes an unregistered UA only and the job API is server-side
+([NODE-ADM-0006](admin-auth.md#NODE-ADM-0006)), so a registered UA without a native payer had no way to send one.
+`POST /v1/ua/write {chain, entry, args}`: `entry` is one of NODE-GW-0003's registry writes that is no registration
+(`setKemKey`, `storePqzPop`, `setPqzKey`, `acceptMembership`, `updateMsig`, `setPaymentKemKey`, `setPaymentRequest`);
+`args` are that entry's named fields, as its plain row of [the job API's table](job-api.md#named-entries) states them,
+with that row's bounds. No `data` field and no hex bundle (`HEX_ARGS_REFUSED`). The node builds the calldata from the
+named fields and queues the same `call` job to `chain.ua_registry` in `~gateway` as that row does (`job_live_call`
+dedupes a retry); the registry checks the signature the entry carries, and the node holds no key and makes no
+pre-check of what the registry enforces: a refusal reaches the caller as the simulation's revert, by name. The
+route's allow-list is the seven entries above and equals, in both directions, the registry's selectors of
+NODE-GW-0003's list that are no registration (the `PLAIN` rows of `typed.rs`, `guard.rs`'s registry rule,
+`selector_audit/`): a registration entry is refused by name, pointing at `/v1/ua/register` (`OP_KIND_MISMATCH`), and
+any other entry is `BAD_PAYLOAD` before the body is read further. Fee 0 is allowed
+([CTR-UA-0031](../contracts/accounts.md#CTR-UA-0031)); the body limit is `/v1/ua/register`'s (`storePqzPop` carries a
+proof); the job is counted and priced by its own row, as NODE-GW-0003 says for a write that arrives as its own job,
+under the same sponsor policy. Answer: `202 {"status": "queued", "intent_id": …}` as `/v1/ua/register`'s. Tests:
+`ua_write_door_takes_each_standalone_write` (one case per entry, a registered UA with no native payer, the calldata
+byte-equal to the job row's), `ua_write_door_refuses_a_registration_entry_by_name`,
+`ua_write_door_refuses_an_unknown_entry`, `ua_write_door_refuses_hex_args`,
+`ua_write_allow_list_equals_the_registry` (both directions against `selector_audit/`; a mutant that drops one entry,
+and one that adds `register`, each killed by it).
+
 <a id="ua-register"></a><a id="NODE-GW-0003"></a>**NODE-GW-0003** — **Gateway `call` jobs exist only for the UA
 registry's writes and the pool entries listed below.** `POST /v1/op` takes a registered token's signed `mtx*` entries
 (typed-signing N1), the six signed `PqChat` topic records of [NODE-GW-0009](#NODE-GW-0009) and, on a pool token, the
@@ -224,7 +250,7 @@ table rows, guard rule `Rule::UaRegistry`; a relayed `register` / `registerMsig`
 send register without pqzPop, then storePqzPop`; one with payment KEM entries over the cap names them too, `send register without paymentKems (and pqzPop), then storePqzPop and setPaymentKemKey per entry`, SPECIFIED, owner 2026-12-02) and the sponsor policy below covers every write above; the call-table rows are built for every write above (`ua8` `64c233d4`, the typed rows in `typed-signing` Part R;
 `setPaymentKemKey`, `setPaymentRequest` and the `paymentKems` field in plan 2026-12-05-pqz-anonymity-l2 Tasks 25a-25c),
 and the refusal for a proof over the cap; **this route and the sponsor policy are not built** (no gateway route, no sponsor-policy code;
-`TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`). It is a gateway
+`TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`); a registered UA's standalone write has its own gateway route, [NODE-GW-0010](#NODE-GW-0010) (SPECIFIED). It is a gateway
 capability, not an `allow_call` grant ("gateway capability, not a namespace grant") ([NODE-JOB-0009](job-api.md#NODE-JOB-0009) is unchanged for namespaces);
 `job_live_call` dedupes retries; every registration lives in `~gateway`, so the per-namespace index
 ([NODE-JOB-0013](job-api.md#NODE-JOB-0013)) dedupes them node-wide. Sponsored registration spam is bounded by the per-chain
