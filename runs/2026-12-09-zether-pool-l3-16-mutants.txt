@@ -1,0 +1,18 @@
+# 16 mutants at commit 4899f5a97 (name | outcome | test)
+digest-route-signs-pool-purpose-ua_request | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+digest-route-signs-pool-purpose-ua_sig-native | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+digest-route-signs-pool-purpose-msig_sig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+digest-route-signs-pool-purpose-msig_slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+digest-route-signs-pool-purpose-uaSig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+dep-generic-route-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes generic_route_refuses_the_pool_structs
+fixed-route-under-pool-purpose-ownerAuth | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes fixed_routes_sign_under_their_own_purpose
+fixed-route-under-pool-purpose-pop | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes fixed_routes_sign_under_their_own_purpose
+fixed-route-under-pool-purpose-auditorPop | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes fixed_routes_sign_under_their_own_purpose
+fixed-route-under-pool-purpose-app | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes fixed_routes_sign_under_their_own_purpose
+fixed-route-under-pool-purpose-msig_app | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes fixed_routes_sign_under_their_own_purpose
+app-route-accepts-pool-purpose | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features app-core,vectors --test app_core app_record_paths_and_refusals
+record-route-signs-payment-kem-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-signs-payment-kem-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
