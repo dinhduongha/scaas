@@ -1,4 +1,4 @@
-# 13 mutants at commit 11bce4f56 (name | outcome | test)
+# 13 mutants at commit bcae4c300 (name | outcome | test)
 cus-digest-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
 cus-member-from-proposal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
 cus-role3-any-role2-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
