@@ -297,7 +297,8 @@ them. The EVM door becomes that, not a second mechanism.
 **Required properties** (the Transitional note; NODE-GW-0005's `/v1/ops` paragraph read for the EVM routes):
 - an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, committed before
   the `202`; its origin key is its typed digest, which is its `intent_id`;
-- a second post of the same item answers `200` with the stored state and inserts nothing;
+- a second post of the same item is answered by [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) (as SH-D amends
+  it; a live row: the existing job, nothing inserted; a `dead` row: that rule's generation decision, SH-8);
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
@@ -808,11 +809,15 @@ gateway a wallet chose: the same signed bytes at two gateways end as one landing
   `wrong_auth_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
   `correct_auth_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent));
   `fee0_signed_entry_taken_on_private_refused_on_public`; `exclusion_not_taken_at_the_door`;
-  `same_public_deposit_at_two_nodes_one_lands_one_consumed`.
+  `same_public_deposit_at_two_nodes_one_lands_one_consumed`;
+  `signed_entry_reposted_after_dead_is_a_first_post` (a public deposit whose job ended `dead` before its block
+  bound, its UA nonce unused, posted again with the same fields: the same `intent_id`, inserted at the next origin
+  generation and sent; posted while its row is live, `200` and one job, the control; fix re-read 7, Z-R34).
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`ZPN_TASK=8`): `fee0-entry-on-public-taken-without-a-policy`;
   `exclusion-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `consumed-reported-dead`;
-  `signed-entry-simulated-before-its-auth` (ZAP-0120); `non-cheap-auth-check-takes-no-unit` (ZAP-0120).
+  `signed-entry-simulated-before-its-auth` (ZAP-0120); `non-cheap-auth-check-takes-no-unit` (ZAP-0120);
+  `dead-signed-row-answered-200` (ZAP-0090).
 - [ ] **Step 6: Commit** `zether-pool node T8: the Zether entries at door A (ZAP-0091, ZAP-0120)`.
 
 ## Part F — reads, the job API, operations
