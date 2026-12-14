@@ -1542,7 +1542,9 @@ Required:
   differs) is a change this seed cannot derive: successor `not followed`, no entry (ZAP-0053).
 - **A `head, value unknown` entry.** No leaf can be rebuilt, so the record alone decides. A record at the
   position whose memo opens under the creator memo key of the leaf word gives the owner and the flag: the key
-  is this seed's and takes the leaf, so a record of a discarded checkpoint does not open. Absent, the change is
+  is this seed's and takes the leaf, so a record made for another leaf word does not open; the same transfer
+  landed again with the same leaf after a reorganisation opens, and rightly: neither the key nor the
+  associated data names a checkpoint, whose invalidation is L4's (fix round 8, R8-1). Absent, the change is
   own (ZAP-0055: an own change carries no record). A record at the position whose memo does not open is never
   own change: the spend is returned by its record's public values, its successor is `not followed`, and no
   entry is written.
@@ -1618,8 +1620,10 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   entry with the leaf word at its position changed, and over the second page set (the discarded checkpoint):
   stale, nothing derived, the line again from its root; that entry handed to Task 17's call: `Argument`, no
   proof, beside the ordinary head's proof; under `vectors` the entry's fields listed: none is a value; the `CREATOR` lines of unknown value (R5-2),
-  each of three spends followed in three runs of one spend record, every run given only the entry the run
-  before returned, its one spend record, the leaf word at that entry's position and the leaf word at the
+  each of three spends followed in three runs of one spend record, the first run given the root's inputs of
+  its history (a line starts at its root: the deposit record, whose salt and nonce give the root's `ρ` under
+  the handle's seed; no entry precedes it; fix round 8, R8-2), the second and the third given only the entry the run
+  before returned, and every run its one spend record, the leaf word at that entry's position and the leaf word at the
   change's position (two indices), the tree's leaf count, and the delivery records, their first ordinal and
   the delivery count of the same read (R6-1; fix round 7, R7-3): the unpassed own line, the passed line read by its
   creator and the line whose second spend is an in-pool transfer each equal to the whole run, the third spend
@@ -1639,7 +1643,9 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   above 0: waiting, not own change; the memo that does not open (R7-2), a genuine in-pool transfer on the line
   of unknown value: the spend by its record's public values, successor `not followed`, no entry returned, the
   head not advanced as own change, no fault (red while a memo that does not open reads as own change: an entry
-  with the old owner); a delivery record of the discarded checkpoint at the change's position: the same; from an
+  with the old owner); a delivery record of the discarded checkpoint at the change's position, the canonical
+  leaf there another word: the same; its control, the same transfer landed again with the same leaf and memo:
+  the memo opens and the transfer is followed (R8-1); from an
   ordinary head on the line under the bound: the own change advanced with the delivery input withheld (the
   leaf decides), the transfer advanced with its record and waiting without it, and the transfer whose memo does
   not open `not followed`; the unpassed delivery spent by another seed: its builder's runs end at that spend, successor `not
@@ -1683,7 +1689,9 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   (a run not closed below the position read as absence) killed by the first-ordinal control,
   `rec-delivery-absence-needs-record-below` (a count of 0, or a first record above the position, never
   settled) killed by the absence rows (R7-1), and `rec-unopened-memo-as-own` killed by the row of the memo that
-  does not open (R7-2); `rec-head-past-tree-end-kept`
+  does not open (R7-2); `rec-missing-change-word-as-not-followed` (the change's leaf word not given answered
+  `not followed` instead of waiting) killed by the withheld change-word row and its retry (R7-3; fix round 8,
+  R8-3); `rec-head-past-tree-end-kept`
   (a head at or above the leaf count returned as it was) killed by the shortened-tree row, on both kinds of
   head (R5-3); `rec-above-bound-unrebuilt-as-outgoing` killed by the above-bound self-deposit row (R3-3); each
   of the others killed by its row.
