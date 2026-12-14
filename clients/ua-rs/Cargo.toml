@@ -494,6 +494,11 @@ required-features = ["zether", "vectors"]
 name = "zether_pool_ragequit_exit"
 required-features = ["zether", "vectors", "fam-evm"]
 
+# zether-pool L3 Task 19: the remaining signatures and ZAP-0075's display table (a native EVM key among the signers)
+[[test]]
+name = "zether_pool_display"
+required-features = ["zether", "fam-evm"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

@@ -120,8 +120,8 @@ TASKS["18"] += [
         [
             (
                 _POL,
-                '            | "ZetherPoolRagequit"\n            | "ZetherPoolAspRoot"\n    )',
-                '            | "ZetherPoolAspRoot"\n    )',
+                '            | "ZetherPoolRagequit"\n            | "ZetherPoolAspRoot"\n',
+                '            | "ZetherPoolAspRoot"\n',
             )
         ],
         ua_test("--test zether_pool_routes generic_route_refuses_the_pool_structs"),

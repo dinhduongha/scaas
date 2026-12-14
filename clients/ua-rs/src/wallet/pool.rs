@@ -44,6 +44,7 @@ mod hidden;
 mod issue;
 mod kept;
 mod ragequit;
+mod signed;
 mod view;
 mod withdraw;
 pub use custody::{
@@ -73,6 +74,7 @@ pub use kept::{
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
+pub use signed::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{

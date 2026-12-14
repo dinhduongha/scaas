@@ -687,9 +687,9 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 /// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. A native key is `Argument` for
 /// `AuditorConsent`: its contract checks it through the registry (`requireAuthorized`), so a native id would sign the
 /// registry-domain `UAAuth(id, purpose, digest)` digest, which this function cannot build (it takes no registry domain;
-/// [`sign_auditor_consent_native`] does). The pool's four statements are `Argument` for every key: only the pool's checked
-/// calls sign them (zether-pool L3 Task 16, U-6). `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is
-/// always signed under its check.
+/// [`sign_auditor_consent_native`] does). The pool's four statements and the router's `UAZetherPoolExclude` are
+/// `Argument` for every key: only the pool's checked calls sign them (zether-pool L3 Tasks 16, 19; U-6). `Expect::Any`
+/// and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
@@ -718,9 +718,10 @@ pub fn sign_scaas(
     super::uasig::ua_sig(key, None, &scaas_purpose(td)?, &digest)
 }
 
-/// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)): the pool's four statements, which only the pool's
-/// checked calls sign (they take ZAP-0075's shown terms and build any proof hash themselves); the generic routes
-/// ([`sign_scaas`], [`sign_scaas_bls_multi`]) refuse them for every key (`Argument`, nothing signed).
+/// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)): the pool's four statements and (Task 19) the
+/// router's exclusion, which only the pool's checked calls sign (they take ZAP-0075's shown terms and build any proof
+/// hash themselves); the generic routes ([`sign_scaas`], [`sign_scaas_bls_multi`]) refuse them for every key
+/// (`Argument`, nothing signed).
 fn pool_struct(td: &TypedData) -> bool {
     matches!(
         td.primary_type(),
@@ -728,6 +729,7 @@ fn pool_struct(td: &TypedData) -> bool {
             | "ZetherPoolDepositHidden"
             | "ZetherPoolRagequit"
             | "ZetherPoolAspRoot"
+            | "UAZetherPoolExclude"
     )
 }
 

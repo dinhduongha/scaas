@@ -176,6 +176,8 @@ pub use pool::{
     CustodyVerdict,
 };
 #[cfg(feature = "zether")]
+pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+#[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::{

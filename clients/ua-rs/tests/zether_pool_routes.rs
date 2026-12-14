@@ -107,22 +107,20 @@ fn typed_ops() -> Value {
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
-/// The pool struct `name` of `typed_ops.json` (the zether domain) and the check of its own fields (no shown terms).
+/// The pool struct `name` of `typed_ops.json` (the zether domain; the exclusion the router's) and the check of its own
+/// fields (no shown terms).
 fn pool_struct(ops: &Value, name: &str) -> (TypedData, Expect) {
     let o = &ops["ops"][name];
-    let d = &o["domains"]["zether"];
+    let (dk, dn) = if name == "UAZetherPoolExclude" {
+        ("gov_router", "SCaaS GovernanceRouter")
+    } else {
+        ("zether", "SCaaS ZetherToken")
+    };
+    let d = &o["domains"][dk];
     let contract: [u8; 20] = hexb(&d["domain"]["verifyingContract"]).try_into().unwrap();
     let chain_id: u64 = d["domain"]["chainId"].as_str().unwrap().parse().unwrap();
     let uid: [u8; 32] = hexb(&d["domain"]["salt"]).try_into().unwrap();
-    let td = scaas_typed_data(
-        name,
-        Some("SCaaS ZetherToken"),
-        &contract,
-        chain_id,
-        &uid,
-        &o["message"],
-    )
-    .unwrap();
+    let td = scaas_typed_data(name, Some(dn), &contract, chain_id, &uid, &o["message"]).unwrap();
     assert_eq!(td.digest().unwrap().to_vec(), hexb(&d["digest"]), "{name}");
     let ex = Expect::Op {
         op: name.into(),
@@ -395,7 +393,7 @@ fn digest_routes_refuse_the_pool_purpose() {
     }
 }
 
-/// Class (a), the generic route (U-6): a pool struct handed to `sign_scaas` (a UA key, a native key) or
+/// Class (a), the generic route (U-6): a pool struct (and the router's exclusion, Task 19) handed to `sign_scaas` (a UA key, a native key) or
 /// `sign_scaas_bls_multi` (a group member's partial) with its typed fields, proof hashes included, and a check of those
 /// same fields (no shown terms): `Argument`, nothing signed. The same routes sign another entry's struct (the control).
 #[test]
@@ -414,6 +412,7 @@ fn generic_route_refuses_the_pool_structs() {
         "ZetherPoolDepositHidden",
         "ZetherPoolRagequit",
         "ZetherPoolAspRoot",
+        "UAZetherPoolExclude",
     ] {
         let (td, ex) = pool_struct(&ops, name);
         for (who, key) in [
