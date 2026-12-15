@@ -4,15 +4,18 @@
 beside a valid one, is refused (rc 2) before the log or the record is opened, and the previous record stays. A copy of
 the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written. `--list-tasks` (the CI
 sweep's task list, ARCH-POS-0032): a runner's `TASKS` keys in its order without the aggregate `all`, `one` for a runner
-with no `TASKS`, the runner imported from its root and its `__main__` block not run.
+with no `TASKS`, the runner imported from its root and its `__main__` block not run. Sessions (owner 2026-12-16 "D"):
+one baseline per distinct command, not per mutant; inside a capped scope a command naming scripts/capped is refused.
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,6 +136,47 @@ class NoTestRan(unittest.TestCase):
     def test_positive_control_a_mutant_that_runs_survives(self):
         cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
         rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
+        self.assertEqual(rc, 1)
+        self.assertIn("m | survived", self.record.read_text())
+
+
+class Session(unittest.TestCase):
+    """A mutant session (pqz-core/nethermind/test-session.sh run under scripts/capped): the unmutated tree's result does not
+    change within a run, so each distinct command runs its baseline once; a command naming scripts/capped inside the
+    session's scope would wait for the slot the session holds, so the run is refused before anything is written."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+
+    def test_baseline_once_per_distinct_command(self):
+        # every run, baseline or mutant, appends a line to runs.txt (not a target): 2 distinct commands, 3 mutants
+        a = "echo a >> runs.txt; printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
+        b = "echo b >> runs.txt; printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
+        muts = [("m1", [("n.txt", "1", "2")], a), ("m2", [("n.txt", "1", "3")], a), ("m3", [("n.txt", "1", "4")], b)]
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": ""}):
+            rc = self.lib.run("t", muts, None, "p")
+        self.assertEqual(rc, 1)  # all survive
+        self.assertEqual((self.tmp / "runs.txt").read_text().split(), ["a", "b", "a", "a", "b"])
+
+    def test_nested_capped_refused_in_a_scope(self):
+        muts = [("m", [("n.txt", "1", "2")], "scripts/capped true"), ("plain", [("n.txt", "1", "3")], "true")]
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "1"}):
+            rc = self.lib.run("t", muts, None, "p")
+            self.assertEqual(rc, 2)
+            self.assertFalse((self.tmp / "runs" / "p-t-mutants.log").exists(), "the log was opened")
+            self.assertEqual(self.record.read_text(), "the previous record\n")
+            # positive control: the same scope, only the command without capped selected, runs
+            rc = self.lib.run("t", muts, {"plain"}, "p")
+        self.assertEqual(rc, 1)
+        self.assertIn("plain | survived", self.record.read_text())
+
+    def test_capped_outside_a_scope_not_refused(self):
+        # control of the refusal's condition: outside a scope (CI's pass-through capped) the command runs
+        cap = self.tmp / "scripts" / "capped"
+        cap.write_text('#!/bin/sh\necho "[capped] slot acquired" >&2\nexec "$@"\n')
+        cap.chmod(0o755)
+        cmd = "scripts/capped sh -c \"printf 'ℹ tests %s\\n' $(cat n.txt)\""
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": ""}):
+            rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
         self.assertEqual(rc, 1)
         self.assertIn("m | survived", self.record.read_text())
 

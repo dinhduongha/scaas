@@ -231,6 +231,14 @@ b), and `PQZ_SET=<set> build-image.sh <label>` builds that set's library, plugin
 `chain/engine-pqz-provisional-<n>.json` (`n2048` / `n2304` / `n2560` / `n2816`, the R0 fix ids; the SCaaS testnet's live
 `2.2.0-pqz5` ran `engine-pqz-provisional-n2304.json` 2026-10-26 to 2026-10-31; `2.2.0-pqz6` ran the calibrated `engine-pqz.json` until 2026-11-04; `2.2.0-pqz7` runs its rows as schedule 0 plus schedule 1 = the same rows + `mldsa87Gas` 102,000 PROVISIONAL, `runs/2026-11-04-testnet-reset1-engine-pqz.json`).
 
+**Mutant sessions (owner 2026-12-16 "D").** A mutant run of many filtered suites runs in one session:
+`FNDSA_MULTI_TASK=<task> scripts/capped pqz-core/nethermind/test-session.sh run python3 -I runs/<runner>.py run [name...]`.
+One container of `run-tests.sh`'s image, mounts, `--memory` and environment lives for the whole run, holding one capped
+slot; each suite is `test-session.sh test` (a `docker exec`, the restore done once at the start, then `--no-restore` and
+an incremental build with the compiler server kept alive); the container goes on every way out. The runner's commands
+inside it name no `scripts/capped` (`runs/mutants_lib.py` refuses one in a capped scope); `PQZ_DOCKER_NETWORK=host` when
+the default bridge resolves no name (the restore is the only network use). `run-tests.sh` stays the one-shot runner.
+
 **The reviewed library (review W-G, 2026-10-19).** `build-image.sh` reads `ExpectedLibrarySha256` from
 `Nethermind.Pqz/SelfTest.cs`, builds `libpqz_ffi.so` (the `ffi-export` target) and stops with `FAIL the built library is
 not the reviewed one` unless the two hashes are equal; the Dockerfile checks the library in the image against the same

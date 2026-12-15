@@ -169,7 +169,10 @@ COPYGEN = "smartcontracts/evm/script/onchain/copygen.py"
 
 
 def plugin_test(name):
-    """one test of the plugin's suite (run-tests.sh, the pinned SDK image; its filtered log under pqz-core/nethermind/runs/ is not committed)"""
+    """one test of the plugin's suite (run-tests.sh, the pinned SDK image; its filtered log under pqz-core/nethermind/runs/ is not committed);
+    under a session (scripts/capped pqz-core/nethermind/test-session.sh run ...: one container, one slot) its `test`"""
+    if os.environ.get("PQZ_TEST_SESSION"):
+        return f"PQZ_TEST_FILTER=Name={name} pqz-core/nethermind/test-session.sh test"
     return f"PQZ_TEST_FILTER=Name={name} scripts/capped pqz-core/nethermind/run-tests.sh"
 LOCK_CHECK = "scripts/aerie_lock_check.py"
 

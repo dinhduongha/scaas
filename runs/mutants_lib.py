@@ -4,7 +4,9 @@ lists mutants as (name, [(file, old, new), ...], test command[, expect]); `expec
 hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
 byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
-`not loaded` (the text is missing or the mutant does not compile). A run, baseline or mutant, that ran no test
+`not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
+pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
+nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
 (scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
@@ -40,6 +42,11 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     if unknown:  # a stale or misspelled name: refused before the log or the record is opened (review CX56 X-3)
         print(f"[mutants] {task}: FAIL not in the task's list, nothing written: {' '.join(unknown)}")
         return 2
+    if os.environ.get("CAPPED_SCOPE"):  # a session holds this work tree's slot (pqz-core/nethermind/test-session.sh)
+        nested = [m[2] for m in mutants if (not only or m[0] in only) and "scripts/capped" in m[2]]
+        if nested:  # a nested capped would wait for the slot its own session holds, or take a second one
+            print(f"[mutants] {task}: FAIL inside a capped scope, a command names scripts/capped, nothing written: {nested[0]}")
+            return 2
     out = Path(__file__).with_name(f"{prefix}-{task}-mutants.txt")
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
