@@ -1429,6 +1429,14 @@ STATUS = {
             "PqzKeyVersion",
             "KeyInUse",
             "WebAuthnTooLong",
+            "PoolTranscript",
+            "PoolCircuit",
+            "PoolKeyMismatch",
+            "PoolProof",
+            "KemHashMismatch",
+            "AnonRequestForeign",
+            "LeafMismatch",
+            "AnonRequestUnverified",
         ],
         21,
     )
@@ -1542,6 +1550,17 @@ for name, res, args in [
     ("wallet_pqz_reconstruct", st, [P, P, u8, u8, u8, u8, u8, u8, u64, u8, P]),
     ("wallet_pqz_held_key", st, [P, u8, P]),
     ("pqz_seed_backup_warning", st, [u16, u8, u64, u8, sz, u8, P]),
+    ("pool_keys_load", st, [u8, sz]),
+    ("pool_commands", st, [P, P]),
+    ("wallet_pool_spend", st, [P, u8, u8, u8, P]),
+    ("pool_spend_free", None, [P]),
+    ("wallet_payment_kem_key", st, [P, u8, C.c_uint8, u64, P]),
+    ("payment_kem_key_free", None, [P]),
+    ("pool_call", st, [u8, u8, P, P, P]),
+    ("pool_spend_call", st, [P, u8, u8, P, P, P]),
+    ("pool_view_import", st, [u8, P, P, P]),
+    ("pool_view_call", st, [P, u8, u8, P, P, P]),
+    ("pool_view_free", None, [P]),
 ]:
     f = getattr(LIB, "scaas_ua_" + name)
     f.restype, f.argtypes = res, args
@@ -1677,8 +1696,9 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(44).decode(), "UAStatusUnknown"
-        )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended)
+            L.status_name(52).decode(), "UAStatusUnknown"
+        )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
+        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -3501,6 +3521,103 @@ class WalletNative(WalletCase):
         self.assertEqual(
             L.key_address(ua, C.create_string_buffer(64), C.byref(sz(64))), ERR_ARGUMENT, "a UA key has no address"
         )
+
+
+# zether-pool L3 Task 25 (ZAP-0076): the pool's command door through the C ABI. Rows whose expected value is a public output
+# are read here, through the product library; the rows that need fixed randomness, the test string or a secret's value are
+# read by ua-rs's own tests (this library never builds `vectors`). UNAUDITED.
+POOL = VEC.parent / "zether-pool"
+CMD_RS = HERE.parents[1] / "ua-rs" / "src" / "facade" / "zether_pool" / "cmd.rs"
+
+
+def pool_json(fn, *args):
+    """`(status name, the JSON answer or None)` of a pool door call."""
+    st_, out = sig_of(fn, *args)
+    return st_, (json.loads(out.rstrip(b"\0").decode()) if st_ == "" else None)
+
+
+class WalletPool(WalletCase):
+    def free_call(self, cmd, body):
+        return pool_json(L.pool_call, cmd.encode(), json.dumps(body).encode(), None)
+
+    def spend(self):
+        d = json.loads((POOL / "derivations.json").read_text())
+        s = handle(
+            L.wallet_pool_spend,
+            self.w("pq_kat"),
+            b(d["seeds"][0]["ua"]),
+            b(d["fixture"]["chainUid"]),
+            b(d["fixture"]["token"]),
+        )
+        self.addCleanup(L.pool_spend_free, s)
+        return s, d
+
+    def test_pool_commands_are_the_facade_list(self):
+        # surface_is_full: the ABI's list is ua-rs's POOL_COMMANDS, read from its source, not written here
+        import re
+
+        src = CMD_RS.read_text()
+        block = src[src.index("pub const POOL_COMMANDS") :]
+        block = block[: block.index("\n];")]
+        names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block)
+        st_, lst = pool_json(L.pool_commands)
+        self.assertEqual(st_, "")
+        self.assertEqual([c["name"] for c in lst], names)
+        self.assertEqual(len(names), 53)
+        self.assertEqual(len(set(names)), len(names))
+        for c in lst:
+            self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)
+
+    def test_pool_type_strings(self):
+        typed = json.loads((POOL / "typed.json").read_text())
+        n = 0
+        for row in typed["structs"]:
+            st_, o = self.free_call("poolTypeString", {"name": row["name"]})
+            if st_ == "":
+                self.assertEqual(o["typeString"], row["typeString"], row["name"])
+                n += 1
+        self.assertGreater(n, 0)
+
+    def test_pool_refusals_at_the_door(self):
+        # an unknown field, a too-deep object, an oversized body, an unknown command: SCAAS_UA_ERR_ARGUMENT
+        self.assertEqual(self.free_call("poolTypeString", {"name": "ZetherPoolRagequit"})[0], "")
+        for body in ({"name": "ZetherPoolRagequit", "transcript": {}}, {"name": "ZetherPoolRagequit", "key": {}}):
+            self.assertEqual(self.free_call("poolTypeString", body)[0], "UAArgument", body)
+        deep = {"name": [[[[[[[[["x"]]]]]]]]]}
+        self.assertEqual(self.free_call("poolTypeString", deep)[0], "UAArgument")
+        big = '{"name":"' + "a" * (1 << 20) + '"}'
+        self.assertEqual(pool_json(L.pool_call, b"poolTypeString", big.encode(), None)[0], "UAArgument")
+        self.assertEqual(self.free_call("poolNoSuchCommand", {})[0], "UAArgument")
+        # a spend command is no free command
+        self.assertEqual(self.free_call("poolAddress", {"version": 1, "k": 1})[0], "UAArgument")
+
+    def test_pool_spend_address_is_the_row(self):
+        s, d = self.spend()
+        v1 = d["seeds"][0]["versions"][0]
+        st_, o = pool_json(L.pool_spend_call, s, b"poolAddress", json.dumps({"version": 1, "k": 1}).encode(), None)
+        self.assertEqual(st_, "")
+        self.assertEqual(o["address"], v1["addresses"][0]["a"])
+        bad = json.dumps({"version": 1, "k": 1, "transcript": {}}).encode()
+        self.assertEqual(pool_json(L.pool_spend_call, s, b"poolAddress", bad, None)[0], "UAArgument")
+
+    def test_pool_keys_through_the_abi(self):
+        # the transcript is a byte input of the ABI, never a command field: one byte changed and one byte long refused,
+        # the release bytes load, then the key digests are keys-release.json's
+        t = (POOL / "srs" / "eip4844-2p15.json").read_bytes()
+        changed = bytearray(t)
+        changed[len(t) // 2] ^= 1
+        for x in (bytes(changed), t + b"\0"):
+            self.assertEqual(name_of(L.pool_keys_load(x, len(x))), "UAPoolTranscript")
+        ok(L.pool_keys_load(t, len(t)))
+        ok(L.pool_keys_load(t, len(t)))
+        rows = json.loads((POOL / "keys-release.json").read_text())
+        n = 0
+        for r in rows:
+            st_, o = self.free_call("poolKeyDigest", {"circuitId": r["circuitId"]})
+            if st_ == "":
+                self.assertEqual(o["digest"], r["digest"], r["circuitId"])
+                n += 1
+        self.assertGreater(n, 0)
 
 
 if __name__ == "__main__":
