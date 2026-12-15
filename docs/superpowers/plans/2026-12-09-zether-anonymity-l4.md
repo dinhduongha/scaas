@@ -156,8 +156,8 @@ the plan does not start.
   relayer-bound entry, which goes to its relayer only (ZAP-0059, ZAP-0078).
 - **Nothing private in clear:** `sdk.state` holds public data only; notes, lines, requests, dedications, kept
   attestations and checkpoints rest sealed (ZAP-0078). No secret crosses from `ua-rs`.
-- **No figure in SDK code** (CLI-SDK-0009's gas-table rule): a quote takes a measured row or the estimate rule and
-  names its source. A gas pin moves only with old → new figures in the commit.
+- **No gas figure in SDK code** (CLI-SDK-0009). A pool quote names its source and follows Task 17 when a row
+  is missing. It makes no estimate request.
 - **Byte formats move everywhere at once:** this layer generates no vector file. If a task finds it needs a row no
   list holds, the row is added by that list's generator (`clientkeys`, `zether-pool-vectors`, L3's forge state
   writer) with every reader of ZAP-0079's table in one commit; no vector file is edited by hand.
@@ -193,27 +193,39 @@ that removing a deferred method from either inventory fails by name and an unrel
 
 ### Gate recipes
 
-Sized per AGENTS.md "Verify" and the round rule (owner 2026-11-18): a task runs its own suites, its mutants and every
-pin it moves; the full matrix runs once, at the round's end. No PQZ gate applies.
+Follow [ARCH-POS-0043](../../decisions/ARCH-POS-0043.md). For each implementation task record the red line
+in its commit, run its own tests green, build the affected crates and run the applicable size gate. Stop at a
+crossed size limit. Kill every task mutant locally as above. Expose the runner's lists in its module-level
+`TASKS` for CI.
 
-- **G-sdk** (every SDK task), from `clients/scaas-sdk`, in two cells: **the pool cell**, CI's feature list of the
-  `scaas-sdk` job with `zether-anon` added, and **the cell without it** (CI's list as it is, where no pool call
-  exists): `../../scripts/capped cargo clippy --locked --all-targets --features <cell> -- -D warnings`, then
-  `../../scripts/capped cargo test --locked --features <cell> --lib --test <the task's tests>`. A task that edits a
-  file outside the feature (`src/op/`, `src/account/register.rs`, `src/admin.rs`, `src/events.rs`, `src/watch.rs`,
-  `src/error.rs`) adds the suites that file's tests live in (`--lib`, `--test account_ops`, `--test confidential`,
-  `--test confidential_pqz`, `--test history`, `--test completeness`, `--test feature_tree`) and CI's cell without
-  `evm`.
-- **G-rpc** (a task that edits `clients/scaas-rpc/`): its `cargo test --locked --all-features` and clippy, capped.
-- **G-trace** (Tasks 4, 6–9, 14, 20–27): the request-trace test of Task 4 and, for a decrypting class, the paired
-  traces of Task 29.
+- **Tasks 1–19** close when all parallel work on reads, requests, custody, quotes and submission is committed,
+  before Tasks 20–27 start.
+- **Tasks 20–31** close after the last source change, including all of Tasks 29–31, before Task 32 checks
+  the completed refusal table.
+
+At each group end run every affected suite once at the default set. Include the applicable recipes below,
+broad Clippy, G-deps and G-fmt. Commit the group's moved pins (including gas and test counts) separately with
+old → new figures. Fix each failure in its own commit citing the responsible task's SHA. No PQZ set or gate
+applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
+
+- **G-sdk** runs in `clients/scaas-sdk`. Per task use CI's `scaas-sdk` features with `zether-anon` added
+  (the pool cell). Run `../../scripts/capped cargo test --locked --features <cell>` with the task's test
+  files or filtered library tests and build with those features. Use a different cell for a test that
+  requires it. At group end run the affected suites and `../../scripts/capped cargo clippy --locked
+  --all-targets --features <cell> -- -D warnings` in the pool cell and CI's original cell. For changes
+  outside the feature include CI's cell without `evm` and the affected library, `account_ops`,
+  `confidential`, `confidential_pqz`, `history`, `completeness` and `feature_tree` suites where they apply.
+- **G-rpc** runs the task's own tests and build in `clients/scaas-rpc` with all features. At group end
+  run its full `cargo test --locked --all-features` and Clippy through `scripts/capped`.
+- **G-trace** runs the task's own request traces as each read or class lands. At group end run Task 4's
+  full trace suite and, once built, Task 29's paired traces.
 - **G-gas** (Task 17): `python3 gas/generate.py --check`, `python3 gas/test_generate.py`, and the forge reader of
   `sdk_gas/` if a row moved.
-- **G-wasm** (Tasks 1, 30): CI's `scaas-sdk-wasm` line (`cargo check --locked --target wasm32-unknown-unknown` with
+- **G-wasm** (both group ends): CI's `scaas-sdk-wasm` line (`cargo check --locked --target wasm32-unknown-unknown` with
   its feature list) and the JS binding's clippy line.
 - **G-bind** uses the [shared SDK gate recipe](2026-12-09-pqz-anonymity-l4.md#gate-recipes) for every new
   call and every change to an exported type, including `SdkError`, `RegisterAttrs` and events.
-- **G-deps** (Task 1, and any task that moves a lock): `cargo deny --locked check` and `cargo audit` for
+- **G-deps** (group ends): `cargo deny --locked check` and `cargo audit` for
   `scaas-sdk` and `scaas-rpc`; `python3 scripts/deps_current.py`; `python3 scripts/check_test_features.py`.
 - **G-docs:** `python3 scripts/docs_check.py check`, `python3 scripts/docs_check.py paths`. **G-fmt:**
   `scripts/format.sh --check` over every language. **G-refusals:** `python3 scripts/vector_refusals.py --check` once
@@ -243,6 +255,7 @@ Roles are the spec's; names and homes are controller call 1.
 
 | Path | Responsibility | Task |
 |---|---|---|
+| `.github/workflows/ci.yml` | the SDK pool cell and its header line | 1 |
 | `clients/scaas-sdk/Cargo.toml`, `Cargo.lock`, `src/lib.rs` (the feature bit), `src/error.rs`, `tests/feature_tree.rs` | feature `zether-anon` (it takes `zether`), its bit in `Sdk::features`, the refusal codes, the `[[test]]` rows | 1 |
 | `clients/scaas-sdk/src/confidential/` (new files beside `zether.rs`, under the feature) | the pool's reads, checkpoints, scan, notes, requests, dedications, custody, view keys, the entries' prepares | 4–16, 19–24, 27 |
 | `clients/scaas-sdk/src/confidential/read.rs`, `words.rs` | the reading layer reused; the pool's word sets | 4 |
@@ -322,8 +335,8 @@ spelled as the spec spells it (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedica
 - [ ] **Step 2: tests:** `feature_tree.rs` gains the feature (its bit, what it takes, no call of the pool's without
   it); `every_pool_refusal_has_one_code` (each name above answers from the code table, once). Red: the feature and
   the codes do not exist.
-- [ ] **Steps 3–4:** add them; G-sdk (both cells, `--lib --test feature_tree`), G-wasm, G-deps, G-bind (the error
-  type is exported: regenerate what moves, in this commit).
+- [ ] **Steps 3–4:** add them; G-sdk for the new feature and code tests with and without the feature.
+  Regenerate changed exports under G-bind. Add the pool cell and its header line to `ci.yml`'s `scaas-sdk` job.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=1`): `feat-anon-without-zether` (the feature no longer takes `zether`) and
   `code-two-spellings` (one code answered under a second spelling), each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T1: feature zether-anon, refusal codes, baseline`.
@@ -746,7 +759,7 @@ is already bound. The task that first builds the shared registration edits
 and regenerates every language's surface under G-bind: `review_register`'s row with its blocking twin, the
 unsigned registration as a bound object beside `RegistryWrite`, `prepare_register`'s changed input, and the two
 commands (`account review-register` prints the review and asks nothing; `account prepare-register` reviews, asks,
-signs and sends, its texts L6 Task 5's), the tests' floor counts moved old → new. L6 Task 13 asserts these rows
+signs and sends, its texts L6 Task 5's), with any floor count changes in the group's pin commit. L6 Task 13 asserts these rows
 and adds none.
 
 Tests, on the fake chain with a counting signer and a prover whose two runs give two proofs:
@@ -776,8 +789,7 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
   entry; a front-run registration repaired by `setPaymentKemKey`; in a build without the PQZ pool's signer, the
   default registration refused `FeatureMissing` with zero sends on a counting gateway and RPC list, and the same
   registration with `pqz_pool` off sent with family 1 alone (the control).
-- [ ] **Steps 2–4:** red, implement in the existing split (`registration_gas` and its steps), green; G-sdk with
-  `--lib --test account_ops`, G-bind (the attributes' record is exported).
+- [ ] **Steps 2–4:** red, implement in the existing split (`registration_gas` and its steps), green; G-sdk and the focused G-bind tests.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=10`): `reg-unlisted-family-sent`; `reg-release-check-dropped`;
   `reg-entry-step-uncapped`; `reg-repair-skipped-on-already-registered`; `reg-msig-carries-entry`;
   `reg-missing-signer-family-dropped` (the family silently left out instead of refused); each killed by
@@ -1049,25 +1061,23 @@ that entry in that table's order, each named by its value, beside CLI-SDK-0009's
 domain kind from the token and has no fresh-lane part); a key outside the format is `GasFieldUnknown`; the SDK
 picks the variant from `poolConfig()` and the operation's own fields; a column it may not read without a read keyed
 by the destination (a first credit, a `pendC`-only `pending` of the recipient) takes the dearest row of the entry
-over that column; with no measured row, CLI-SDK-0009's estimate rule, the quote naming its source; every row is held
+over that column. The quote names its source (ZAP-0078). Every row is held
 to both caps: regular gas over the per-transaction cap or regular + state over the block is `GasAboveTxCap`,
 nothing sent. A token fee has no cap of the SDK's (ZAP-0077): no code adds one.
 
 **Restated from the spec (round 2):** ZAP-0078 (round-2 review Z-9): test: a first `CHAIN_DERIVED` public deposit (`poolDepositCount() = 0`) quoted at its first-insert row, the next one at the steady row.
 
-**Added (spec fix of 2026-12-14, the Codex full read, B-27 / C-4).** "CLI-SDK-0009's estimate rule" above and "no row: the estimate" in Step 1 read:
-CLI-SDK-0009's next sources in its order (the module tables, the reference table the chain profile opts in to, then
-the app's own figure, with the margin); never an estimate request, since these operations decrypt in `prepare`
-(OPL-0007). With no figure from any source: `GasUnquoted` on a self-relay, zero sends; through a gateway the gas is
-reported unquoted and the quote is not refused. Tests: `no_row_no_figure_self_relay_is_gas_unquoted` and
-`no_row_no_figure_gateway_quote_is_unquoted`, each with zero estimate requests in the recorded trace; the app's
-figure used and named, and a measured row, as the controls. Mutant: `gas-estimate-request-on-missing-row`, killed by
-the trace.
+**Missing row** (ZAP-0078, B-27 / C-4). Try the module tables, the reference table if the chain profile
+opts in, then the app's own figure with the margin (CLI-SDK-0009). Never request an estimate (OPL-0007).
+With no figure, self-relay returns `GasUnquoted` with zero sends. A gateway quote proceeds with gas marked
+unquoted. Test `no_row_no_figure_self_relay_is_gas_unquoted` and `no_row_no_figure_gateway_quote_is_unquoted`.
+Assert zero estimate requests in each trace. Use a measured row and a named app figure as positive controls.
+The trace must kill `gas-estimate-request-on-missing-row`.
 
 - [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
   with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
-  a deposit over the block `GasAboveTxCap`, one under both caps quoted; no row: the estimate, its source named.
-- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-gas, G-trace. A pin that moves: old → new in the commit.
+  a deposit over the block `GasAboveTxCap`, one under both caps quoted; the missing-row cases above.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace. Run the gas generator tests if changed.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=17`): `gas-variant-ignored`; `gas-cheapest-on-unreadable-column`;
   `gas-state-left-out-of-block-cap`; `gas-recipient-read-for-first-credit`; each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T17: pool quotes`.
@@ -1365,7 +1375,7 @@ attempt, the control). Mutant: `landed-names-first-matching-attempt`, killed by 
 
 **Closes:** ZAP-0077's terminal facts; OPL-0003's sentence on a row's block deadline for the pool's rows.
 
-### Task 26: The issuer's and the ASP's calls (ZAP-0077's "issuer and ASP" row)
+### Task 26: The issuer's and the ASP's calls (ZAP-0077's issuer and ASP rows)
 
 **Files:** Modify `src/admin.rs`, `src/surface.rs`, `tests/completeness.rs`; Test `src/admin_tests.rs` and a new
 `tests/` file
@@ -1381,12 +1391,12 @@ re-signed unseen; `UAZetherPoolExclude` leaves `PLANNED` in `src/surface.rs` and
 - [ ] **Step 1: tests:** an exclusion direct and relayed, landed, the label `excluded`; an ASP root landed at its
   `seq`; `AssociationPathStale` from the simulation: no second signature before a second confirmation (the facade's
   sign counter), then the rebuilt entry landing; `completeness.rs` green with the pair as an entry point.
-- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--test completeness`.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk including the new completeness test.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=26`): `excl-resign-unseen`; `excl-ref-from-caller` (the siblings taken as an
   input); each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T26: exclusion and ASP root calls`.
 
-**Closes:** ZAP-0077's issuer and ASP row.
+**Closes:** ZAP-0077's issuer and ASP rows.
 
 ### Task 27: `zether_anon_audit_scan` (ZAP-0077's auditor row; ZAP-0040; ZAP-0013)
 
@@ -1505,7 +1515,7 @@ Removed earlier, with the dispatch (call 307): the tests `dead_reprove_seen_firs
   The ASP posts the original root again before the block bound. The first attempt lands and the SDK reports
   `Landed` on the matching final record (ZAP-0077). Run the cell tests and interrupt before the write ahead,
   between that write and the send, and after the send before recording `sent`.
-- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--lib`, G-trace.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=28`): `fo-same-bytes-to-second-relayer`; `fo-new-fee-unconfirmed`;
   `fo-earlier-attempt-shown-dead`; `fo-second-attempt-overwrites-row`; `fo-attempts-in-two-groups`;
   `win-reprove-on-any-stale`; `win-reprove-after-excluded-label`;
@@ -1564,7 +1574,7 @@ expiry or on a timer. No worker is required.
 - [ ] **Step 1: tests** (S4 §6): on a fake clock, native: a read due inside a successful preview issued on time, as
   inside a refused one; wasm32's three cases: a refused preview not acknowledged and a successful one not answered
   issue no read past the prepared value's expiry; each acknowledged, the reads resume.
-- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--lib`, G-wasm, G-bind (a new call on an exported object).
+- [ ] **Steps 2–4:** red, implement, green; G-sdk and the focused G-bind tests.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=30`), S4 §6's: the pause removed; the pause ended at `prepare`'s return for
   a refused preview; each killed by the wasm32 row.
 - [ ] **Step 6: Commit** `zether-pool L4 T30: the watch during a preview`.
@@ -1641,24 +1651,24 @@ without it the test self-relays and says so in its summary line.
 
 ### Task 35: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
 
-- [ ] **Step 1:** on the final tree: G-fmt over every language; G-deps; G-gas; G-bind for every language;
-  G-refusals; the whole mutant list once more (`ZPL4_TASK=all`), the summary committed.
-- [ ] **Step 2:** the full matrix on CI, dispatched by hand on the branch after the owner's word to push (secret
-  scan of the outgoing diff first, `runs/` and JSON included, read the hits, then push by explicit SHA): `gh
-  workflow run ci.yml --ref zether-pool-l4 -f full=ci-full` (`scaas-sdk` in every cell, `scaas-sdk-wasm`,
-  `scaas-sdk-bindings`, `scaas-rpc`, `scaas-cli`, the app cores over the SDK, `ua-rs`, the forge directories, the
-  node, the docs job). The pool cell is added to the `scaas-sdk` job's list in this round, with its header line.
-- [ ] **Step 3:** what CI does not run, on the machine: Task 34.
-- [ ] **Step 4:** record `runs/2026-12-09-zether-pool-l4-summary.txt` (`step | commit | rc | counts`, the CI run's
-  URL). Any edit after it restarts it.
+- [ ] **Step 1:** check the group records and each task's local mutant record. On the owner's word scan the
+  outgoing diff for secrets (including `runs/` and JSON), read the hits and push the final SHA explicitly in
+  a separate step.
+- [ ] **Step 2:** dispatch both workflows on the branch at that SHA.
+  - `gh workflow run ci.yml --ref zether-pool-l4 -f full=ci-full`
+  - `gh workflow run mutants.yml --ref zether-pool-l4 -f runner=runs/2026-12-09-zether-pool-l4-mutants.py -f selector=ZPL4_TASK -f tasks=all`
+- [ ] **Step 3:** run Task 34 locally on the final tree.
+- [ ] **Step 4:** record both URLs and tables in `runs/2026-12-09-zether-pool-l4-summary.txt` with the local
+  results (`step | commit | rc | counts`). Check the sharded sweep for missing tasks and survivors.
 - [ ] **Step 5:** a `scaas-review` round (skill `scaas-review`; every dimension of `docs/review.md`; one area for
   the SDK layer, a cross-layer area (L3 ↔ L4, L4 ↔ the node's door, L4 ↔ what L5 will call), a cryptography area,
   an adversarial area: the lying node, the colluding relayer, the payer who chose the delivery), looped until no
   P0, P1 or P2 is open; each P0–P2 verified before it is fixed
   ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Until an AI audit round covers it: **UNAUDITED**.
-- [ ] **Step 6:** report and hand-off, **only if** `gh run view <run id> --json headSha,conclusion` shows
-  `conclusion = success` and `headSha` equal to `git rev-parse HEAD` of the branch; otherwise back to Step 2. No
-  merge by an agent: the owner merges into `dev`. L5 starts once this layer is merged and reviewed clean (ZAP-0071).
+- [ ] **Step 6:** report only when `gh run view <run id> --json headSha,conclusion` shows success for both
+  runs on the branch's final SHA with every mutant killed. Rerun infrastructure failures. After any edit
+  repeat from Step 1 on the new final SHA. Only the owner merges into `dev`. L5 starts once this layer
+  is merged and reviewed clean (ZAP-0071).
 
 ---
 
@@ -1666,22 +1676,18 @@ without it the test self-relays and says so in its summary line.
 
 - **Order.** Nothing starts before L3 is merged and reviewed clean (ruling 1). Then 1, then 2 (a spec edit, reviewed) and 3 side by side. Part B: 4 → 5 → 6 → 7; 8 and 9 after 7. Part C
   starts after 5 and the review of 2. Run 10 → 11 → 12 → 13 → 14 alongside 15, then 16 after 9, 14 and 15.
-  Part D starts with 17, 18 and 19 after 2. After those and 16, run 20 → 21, 22 → 23, 24, 26 and 27.
+  Part D starts with 17, 18 and 19 after 2. After the [first group closes](#gate-recipes), run 20 → 21, 22 → 23, 24, 26 and 27.
   Run 25 after 20–24 and 28 after 25. In Part E run 29 after 20–24, 30 after 21 and 31 after 28.
-  Finish with Part F in order, 32 through 35.
-- **Gate once on the final tree:** the full matrix runs at Task 35 only; each task runs the gates its Step 4 names,
-  its mutants and every pin it moves, in its own commit.
+  Close the second group before Part F, then run 32 through 35 in order.
 - **No full PQZ gate, no `pqz-gate.yml` run, no `proofSystemId` move:** nothing under `pqz-core/` and no transcript
   or relation moves. A task that finds it needs a change below `ua-rs`'s surface stops and reports: that is L3's or
   L0's.
 - **A call the SDK needs and `ua-rs` lacks** is an L3 finding: it goes back to that layer with its property and
   test; the SDK grows no cryptography to bridge it (CLI-SDK-0001).
-- **Counts in existing tests** (`tests/feature_tree.rs`, `tests/completeness.rs`, the gas reference's row counts,
-  the bindings' generated surfaces) move with the commit that moves them, old → new in the commit body.
 - **The trace test is the layer's spine.** Task 4's recorder is extended by every task that adds a read; a task
   that adds a request and does not add it to the trace's expected set is not done.
 - **Gas rows:** this plan measures nothing. A row Task 17 needs and L2 Task 32 did not write is reported to that
-  task; the quote uses the estimate rule and says so until the row exists.
+  task. Follow Task 17's missing-row rule until it exists.
 
 ## What belongs to L5–L7
 

@@ -196,32 +196,48 @@ If Task 24 adds `pqz_anon_request_auth` after the first L6 phase, defer only tha
 
 ### Gate recipes
 
-Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
+Follow [ARCH-POS-0043](../../decisions/ARCH-POS-0043.md). For each implementation task run its tests red
+first and put the failing line in the commit. Run its own tests green, build the affected crates and run the
+applicable size gate. A crossed size limit stops the task. Kill every task mutant locally against the committed
+code as above. Expose the implemented mutant lists in the runner's module-level `TASKS` for CI.
 
-- **G-sdk** (every task that edits `clients/scaas-sdk`): from `clients/scaas-sdk`, `../../scripts/capped cargo test
-  --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test <the task's test
-  files>` and `--lib <the task's modules>`, then `../../scripts/capped cargo clippy --locked --all-targets
-  --features <the same> -- -D warnings`.
-- **G-sets** (Tasks 10, 11, 19, 20, 27, 28, 30, 32, whose bytes or figures differ per set): the task's tests at the
-  two other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
-- **G-op** (every task that edits `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`): the suites
-  those files hold, `--lib op::tests --test confidential --test confidential_pqz --test wallet_ops --test handoff`.
-- **G-rpc** (Tasks 1, 7, 21): from `clients/scaas-rpc`, `../../scripts/capped cargo test --locked --all-features`
-  and the clippy line of the CI header.
+Close each group once, after all its members commit, including parallel work.
+
+- **Tasks 2–20 and 26** close before Tasks 27–33 start. Keep Task 26's split order in [Execution notes](#execution-notes).
+- **Tasks 27–35, PRECOMPILE** close after Task 35's first surface check, before Task 36's first landing tests.
+- **Task 1, Tasks 21–25 and the deferred OFFCHAIN work of Tasks 27–35** close after Task 35 checks the full
+  surface, before the OFFCHAIN landing tests. Task 1 waits for S5's file without blocking PRECOMPILE.
+
+At each group end run every suite the changes reach at the default set, then G-sets. Include the applicable
+recipes below, broad Clippy, G-tree, G-feat and G-fmt. Commit all moved pins separately with old → new values.
+Fix each failure in its own commit tracing it to the responsible task's SHA. The full matrix and whole-list
+mutant sweep run on CI at Task 38.
+
+- **G-sdk** runs in `clients/scaas-sdk` with `--features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin`.
+  Per task use `../../scripts/capped cargo test --locked` with those features and the task's test files or
+  filtered library tests, then build with the same features. At group end run the affected suites in full
+  and `../../scripts/capped cargo clippy --locked --all-targets --features <the same> -- -D warnings`.
+  Include the user profile, account, account operations and admin suites where touched.
+- **G-sets** runs only at group ends. Run all built pool tests at `n2048-kmax1024` and `n2560-kmax16384`
+  with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
+- **G-op** runs at group end for changes to `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`.
+  Run `--lib op::tests` and the `confidential`, `confidential_pqz`, `wallet_ops` and `handoff` test suites.
+- **G-rpc** runs the task's own tests and build in `clients/scaas-rpc` with all features. At group end run
+  `../../scripts/capped cargo test --locked --all-features` and the CI header's Clippy line.
 - **G-gas** (Task 18): from `clients/scaas-sdk`, `python3 gas/generate.py --check`, `python3 gas/test_generate.py`.
 - **G-wasm** (Task 5 and any task that edits `src/watch.rs` or `src/wasm/`): `../../scripts/capped cargo check
   --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm`.
 - **G-tree:** `../../scripts/capped cargo test --locked --test feature_tree --test completeness`.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
   **G-feat:** `python3 scripts/check_test_features.py`.
-- **G-bind** (CLI-SDK-0012, CLI-SDK-0017). For a new call run the SDK's `cargo test --locked --test binding`
-  in CI's `uniffi,user-profile` and `sync-api,user-profile` feature cells and the CLI's
-  `cargo test --locked --test cli`, each through `scripts/capped` in its crate. For every exported change
-  (including errors, events and registration), regenerate the enabled surfaces in the same commit with
-  `bash clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh`. Against that commit run
+- **G-bind** (CLI-SDK-0012, CLI-SDK-0017). Per task run the focused coverage tests in **Coverage until L6**
+  red then green. Regenerate changed exports (including errors, events and registration) in that commit with
+  `bash clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh`. At group end run the SDK's `cargo test --locked
+  --test binding` in CI's `uniffi,user-profile` and `sync-api,user-profile` feature cells and the CLI's
+  `cargo test --locked --test cli`, each through `scripts/capped` in its crate. Check the group's final exports with
   `SCAAS_GEN=<lang> bash clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check` from the root for each
-  enabled generator in `clients/scaas-sdk/bindings/langs`. JS has no generator step. Run its CI wasm clippy
-  line and `bash run.sh` in `clients/scaas-sdk/bindings/js`. Run the binding and CLI tests above too.
+  enabled generator in `clients/scaas-sdk/bindings/langs`. For JS run its CI wasm Clippy line and `bash run.sh`
+  in `clients/scaas-sdk/bindings/js`.
 - **G-round:** Task 38.
 
 ## Review Focus
@@ -277,7 +293,7 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
 | `clients/scaas-sdk/runs/` (the landing runner), `runs/2026-12-09-pqz-pool-l4-landing.txt` | §10's landing tests on a local Nethermind copy | 36 |
 | `.github/workflows/ci.yml` | the `scaas-sdk` job: the pool tests in the default cell and one cell per other pool set; its header | 35 |
 | `docs/clients/scaas-sdk.md`, `docs/clients/scaas-rpc.md`, `docs/decisions/`, the specs' status lines | the built rules, tagged BUILT, **UNAUDITED** | 37 |
-| `runs/2026-12-09-pqz-pool-l4-mutants.py`, `runs/mutants/pqz-pool-l4/` | the runner and the lists | 1 … 34 |
+| `runs/2026-12-09-pqz-pool-l4-mutants.py`, `runs/mutants/pqz-pool-l4/` | the runner and the lists | 1 … 35 |
 
 ## Controller calls (the owner may override each)
 
@@ -335,7 +351,7 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
   `scripts/vector_refusals.py` exists (controller call 5); (d) which of S3's §7 rows already have a test (S3 was
   written at `ff4fe85ce`); (e) the open points still open, each recorded as ruled or open; (f) the form of L3's
   sealed entries and the bounds per command (L3 controller call 11), as built; (g) each set's `HAS_POOL`, `POOL_MERGED_WITHDRAW`.
-- [ ] **Step 4:** the baseline: G-op, G-rpc, G-gas, G-tree and G-feat green on the base, their counts recorded.
+- [ ] **Step 4:** record the base SHA and available baseline suite counts from CI.
 - [ ] **Step 5: Commit** `pqz-pool L4 T0: entry record`.
 
 ### Task 26, Step 1: Specify the pool classes before implementation (OPL-0001)
@@ -371,8 +387,10 @@ reader is found wrong.
   `section_counts_asserted`, `answer_rows_read_to_their_values`, `error_body_rows_read_as_their_code`,
   `fake_verifier_refuses_a_refusal_rows_body_with_its_code`, `no_hand_written_answer_in_tests` (a source scan of
   `T/` for an answer literal outside `fake_verifier.rs`); the refusal rows read as RFP-0004 states.
-- [ ] **Steps 2–4:** red (the fake still answers its own shape); move the fake and the tests to the file; G-sdk,
-  G-op, G-rpc.
+  Require a built request with numeric `op.args.p` and an answer with a hex `chainId` (S5 §1). Exercise the
+  fake with the accepted request first, then its paired refusal, asserting both status and code. Check each
+  section against its expected count independently of the rows read from the file.
+- [ ] **Steps 2–4:** red (the fake still answers its own shape); move the fake and the tests to the file; G-sdk, G-rpc.
 - [ ] **Step 5: Mutants** (`POOL_TASK=1`; S5's §8): `sdk-sends-p-as-string` killed by
   `sdk_request_equals_a_request_row`; `reader-chainid-number-only` killed by `answer_rows_read_to_their_values`;
   `fake-accepts-any-body` killed by `fake_verifier_refuses_a_refusal_rows_body_with_its_code`; one request row
@@ -395,7 +413,7 @@ reader is found wrong.
 - [ ] **Step 1: Write the failing tests:** `cell_<call>_<state>` per cell of §5 (the built ones are named there and
   are kept); `ready_row_refused_renewal_records_its_reason`; `pending_state_names_drop_unsent_and_deadline`;
   `export_carries_no_pending_row` with `export_carries_a_ready_row` as its control.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op, `--test user_profile`.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=2`; S3's §7): `drop-unsent-accepts-ready` killed by
   `cell_drop_unsent_ready`; `export-keeps-pending` killed by `export_carries_no_pending_row`;
   `resume-records-nothing-for-ready` killed by `ready_row_refused_renewal_records_its_reason`.
@@ -415,7 +433,7 @@ margin, default 180 s, controller call 8), `T/confidential_pqz.rs`.
 - [ ] **Step 1: Write the failing tests:** `verdict_judged_by_the_head_time_device_behind` (a verdict past the
   head's time is asked again, not sent), `…_device_ahead` (no needless request), `margin_added_to_the_head_time`,
   `stored_payer_tx_calldata_equals_the_rows_after_each_attach` (first attach, an expired verdict, a path change).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `verdict-holds-by-device-clock` killed by
   `verdict_judged_by_the_head_time_device_behind`; `attach-keeps-previous-payer-tx` killed by
   `stored_payer_tx_calldata_equals_the_rows_after_each_attach`; `margin-subtracted` killed by
@@ -441,7 +459,7 @@ margin, default 180 s, controller call 8), `T/confidential_pqz.rs`.
   `same_message_retry_answers_the_first_id`, `prepare_on_a_committed_lane_and_nonce_refused`; the crash rows:
   `stop_after_the_attach_in_memory`, `stop_after_a_send_before_the_sent_write` (the two S3 names as missing) and one
   per other row not yet covered (Task 0's inventory (d)).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`): `submit-leaves-earlier-pending` and `handoff-leaves-earlier-pending`
   killed by their tests; `removal-ignores-chain-and-contract` killed by the control;
   `resume-writes-a-removed-row` killed by its test; `resume-sends-without-asking-after-attach-stop` killed by
@@ -466,7 +484,7 @@ margin, default 180 s, controller call 8), `T/confidential_pqz.rs`.
   the wasm32 scheduling path selected, S4's §6 three cases: `no_watch_read_during_a_refused_preview_until_acknowledged`,
   `no_watch_read_during_an_unanswered_successful_preview_past_expiry`, `reads_resume_after_each_acknowledgement`;
   `end_preview_without_a_preview_does_nothing`; `native_watch_schedule_unchanged` (the control).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op, G-wasm, G-bind for `Op::end_preview`.
+- [ ] **Steps 2–4:** red; implement; G-sdk, G-wasm, G-bind for `Op::end_preview`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=5`; S4's §6): `pause-removed`, `pause-ends-at-prepare-return-when-refused`,
   `pause-ends-at-expiry` each killed by its case; `one-request-after-a-successful-proof` (S3's §7) killed by the
   trace rows.
@@ -512,7 +530,7 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   last entries separately), `only_requested_entries_per_call` (record each selection, including a second batch
   over the same pages, and check every identity and bound). With the original delivery withheld after reopen,
   the facade still finds the entry for proving against the canonical words. Task 11 tests recovery.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-tree.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`): `records-written-plain` killed by the byte scan;
   `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`,
@@ -636,7 +654,7 @@ re-read P-R11).
   `excluded_note_kept_apart_with_its_exit`, `label_out_of_the_association_root_not_shown_as_money`,
   `asp_list_<not_rebuilding_a_root|over_the_limit|duplicate_position>_refused` beside `matching_asp_list_used`,
   `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `excluded-note-dropped` and `label-check-skipped` killed by their
   tests; `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
   `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`.
@@ -670,7 +688,7 @@ its zero change: both in the restored line); `unspent_zero_change_is_the_live_no
   `view_handle_shows_own_hidden_deposit_unknown_and_w_unverified`, `unpassed_delivery_shown_unpassed`,
   `obligation_kept_at_zero_change`, `unknown_line_continues_after_reopen_without_a_value` (Task 6's sealed
   head advances across calls and is never selected for proving, with a known-value line as the control).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `line-ends-at-zero-change-dropping-obligation`,
   `incoming-tier-sums-a-balance`, `lineage-outgoing-deposit-traversed`, `spent-note-shown` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T11: lines, note recovery, displays by tier (PQP-0091, PQP-0117)`.
@@ -935,7 +953,7 @@ is already bound. The task that first builds the shared registration edits
 and regenerates every language's surface under G-bind: `review_register`'s row with its blocking twin, the
 unsigned registration as a bound object beside `RegistryWrite`, `prepare_register`'s changed input, and the two
 commands (`account review-register` prints the review and asks nothing; `account prepare-register` reviews, asks,
-signs and sends, its texts L6 Task 5's), the tests' floor counts moved old → new. L6 Task 13 asserts these rows
+signs and sends, its texts L6 Task 5's), with any floor count changes in the group's pin commit. L6 Task 13 asserts these rows
 and adds none.
 
 Tests, on the fake chain with a counting signer and a prover whose two runs give two proofs:
@@ -967,7 +985,7 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
   `first_receive_holds_nothing_signed` (between the steps the store searched: no signature and no row for the
   second step), `registration_with_a_family_without_its_signer_refused` (a build without the Zether pool's signer:
   the default registration `FeatureMissing` with zero sends; `zether_pool` off: sent with family 2 alone).
-- [ ] **Steps 2–4:** red; implement; G-sdk, `--lib account`, `--test account --test account_ops`, G-bind.
+- [ ] **Steps 2–4:** red; implement; G-sdk, G-bind.
 - [ ] **Step 5: Mutants** (`POOL_TASK=15`): `request-issued-before-the-record-landed`,
   `group-ua-gets-entries-by-default`, `old-registry-sends-anyway`, `second-step-signed-at-confirm`,
   `missing-signer-family-dropped` each killed by its test.
@@ -1011,14 +1029,18 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
 
 - [ ] **Step 1: Write the failing tests:** start the tier table with the calls built through Task 15.
   For each restricted call test `view_handle_<call>_refused_zero_sends` on incoming and full handles with
-  the same call on a spend handle as the positive control. Each later task adds its call's row and control
-  red first with that call, including Task 24 in the `OFFCHAIN` phase. Task 35 checks the complete table.
+  the same call on a spend handle as the positive control. Reset counters after setup. On `AnonTierRefused`
+  assert zero RPC reads separately from zero sends on the gateway and RPC list, including the export refusals.
+  For KEM publication require the spend control to make a registry read on the same fixture.
+  Each later task adds its call's row and control red first, including Task 24 in the `OFFCHAIN` phase.
+  Task 35 checks the complete table.
   Test `full_export_from_incoming_refused`, `shared_or_other_version_export_from_per_version_refused`,
   `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
   `import_naming_another_ua_refused` (every recorded read keyed by the named UA; the bytes' own UA named as the
   control).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` killed by a zero-sends assertion;
+- [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` (KEM publication) killed by
+  the zero-reads assertion even when the refusal and send counts are unchanged;
   `full-handle-may-publish-kem` and `incoming-handle-exports-full` killed by their tests;
   `import-reads-under-the-bytes-ua` (the UA taken from the bytes, the named one ignored) killed by the import's test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T16: view keys and the tier gate (PQP-0116, PQP-0126)`.
@@ -1070,7 +1092,7 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   `unreadable_column_takes_the_dearest_row`, `no_row_uses_the_estimate_rule_and_names_it`,
   `unknown_key_field_refused`, `regular_and_state_apart_in_the_quote`, `no_figure_in_sdk_source` (the existing
   source scan extended to `P/`).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op, G-gas.
+- [ ] **Steps 2–4:** red; implement; G-sdk. Run the gas generator tests here if changed.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `variant-ignored-first-row-wins` killed by
   `withdraw_row_picked_by_variant`; `unreadable-column-takes-cheapest` killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T18: pool quotes and gas row key (PQP-0118)`.
@@ -1126,7 +1148,7 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   - For step B and hidden ragequit put the block limit between the ciphertext-only and full-blob totals.
     Assert `AnonContinuationUnfit` and `AnonExitUnfit` respectively, zero sends. Admit both with room for
     the whole blob.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets. A figure that differs from §10's: stop (Global Constraints).
+- [ ] **Steps 2–4:** red; implement; G-sdk. A figure that differs from §10's: stop (Global Constraints).
 - [ ] **Step 5: Mutants** (`POOL_TASK=19`): `price-at-measured-proof`, `enumerate-minimal-lists-only`,
   `price-by-auth-bytes-budget`, `one-max-over-both-sides` (the two maxima taken from one list),
   `reads-at-two-blocks`, `cap-always-2-to-24`, `price-current-position-only`, `charge-terminal-frontier`,
@@ -1158,7 +1180,7 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   `depositor_assertion_1024_counted_8192_not_at_the_floor_counted_at_sig_max_8192`;
   `paths_below_threshold_no_fitting_path_zero_requests` beside its one-more-endpoint control;
   `unboundable_erc1271_member_only_list_zero_step1_sends`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=20`): `part-sized-for-a-single-key-verifier` killed by the 32,352 B row;
   `json-only-sizing` killed by the 32,448 B row; `signer-without-path-counted` killed by its test;
   `sig-max-not-applied` killed by the 8,192 B test.
@@ -1286,7 +1308,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   assembled with A's held part),
   `debit_renewal_needs_no_new_signature`; `step2_renewal_never_signed_by_a_relayer_key`;
   `carrier_sends_the_request_unchanged`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24`): `handoff-proof-verified-before-the-bound`,
   `verification-outcome-not-remembered`, `cache-ignores-statement`, `uncounted-member-contribution-used`,
   `handed-valid-until-replaced` each killed by its test.
@@ -1313,7 +1335,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   `committed_resume_asks_the_same_request`, `signed_form_row_carries_signed_form_over_empty_acc_hint`,
   `carrier_recomputes_the_id`, `carrier_trusts_a_result_only_after_its_checks`,
   `carrier_follows_the_duplicate_digest_uid`, `at_send_row_still_pending_and_droppable` (the control).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=25`; S3's §7): `at-request-written-pending` killed by
   `drop_unsent_refuses_a_committed_row`; `carrier-takes-the-rows-id` killed by `carrier_recomputes_the_id`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T25: store carriers, the state Committed (PQP-0096, OPL-0005 (b))`.
@@ -1356,7 +1378,7 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   an unrelated operation in another group; the id holding nothing of the note);
   `unsigned_entry_is_ready_once_proved_and_written`; `drop_unsent_and_cancel_on_a_pool_row_answer_argument`;
   `restart_between_two_transactions_resumes_both_rows`.
-- [ ] **Steps 3–4:** red; implement; G-sdk, G-op.
+- [ ] **Steps 3–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=26`): `landed-on-gateway-status`, `landed-on-nullifier-alone` (the change
   leaf not compared), `expired-shown-cancelled`, `terminal-read-by-nullifier-view`, `second-transaction-overwrites-the-row`,
   `continuation-in-another-group`, `drop-unsent-accepts-a-pool-row` each killed by its test.
@@ -1391,7 +1413,7 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   `proof_hash_recorded_before_step2_is_sent`, `creator_deposit_for_another_owner_sets_beta_1`,
   `lineage_named_asp_deposit_warns_first`; `self_deposit_and_deposit_to_another_owner_land` (the controls);
   `request_for_another_token_or_chain_refused`. **(door)** `step2_through_the_gateways_door_lands`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=27`): `step1-before-the-step2-price`, `path-check-after-step1`,
   `deposit-no-taken-as-the-last-index`, `delivery-deferred-to-step2`, `skip-delivery-check-on-restart`,
   `count-payer-without-margin`, `payer-ignores-total-cap` each killed by its test.
@@ -1416,14 +1438,19 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 **Restated from the spec (round 2):** PQP-0091 (round-2 review P-2): on an `msig` a fresh install recovers the credit from the seed and state with the vault entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (CLI-SGN-0049). PQP-0091's self-relay figure for step 2 is the computed one (round-2 review P-16: at `n2304-kmax4096` 206,248 B of proof, 13,199,872 gas at 64 a byte, 19,799,808 with the half margin, over 2^24: `GasAboveTxCap`).
 
 - [ ] **Step 1: Write the failing tests:** `stopped_between_the_steps_completed_from_a_fresh_install` for a
-  self-deposit and for a deposit to another owner; `lying_node_cannot_feed_another_credit`;
-  `expired_verdict_renewed_over_the_same_proof_no_reprove`, `expired_struct_reproves`;
+  self-deposit and for a deposit to another owner. In `lying_node_cannot_feed_another_credit` first recover
+  the genuine credit and observe step 2. Repeat from the same initial state with one byte of stored `u`
+  changed. Assert that `poolRecover` rejects the credit. At the SDK boundary count zero attempts to prepare step 2
+  for that credit and zero sends. The byte comparison and its mutant belong to L3 Task 17.
+  Also test `expired_verdict_renewed_over_the_same_proof_no_reprove`, `expired_struct_reproves`;
   `raised_quorum_waited_out_zero_broadcasts`; `submitter_renewal_returns_the_fresh_request`;
   `door_renewal_obtains_the_verdict_and_posts_the_same_entry` with `door_job_in_another_state_posts_nothing` as its
   control; `the_reposted_entry_differs_only_in_its_verdict`; `step2_alone_never_refuses`. **(door)** the door
   renewal against the node (PQP-0130's pin: `200`, leased and sent).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
-- [ ] **Step 5: Mutants** (`POOL_TASK=28`): `recover-skips-the-byte-compare`, `renewal-reproves-always`,
+- [ ] **Steps 2–4:** red; implement; G-sdk.
+- [ ] **Step 5: Mutants** (`POOL_TASK=28`): `recover-continues-after-facade-refusal` (the SDK tries to
+  prepare step 2 after `poolRecover` refuses) killed by the zero-attempt assertion in
+  `lying_node_cannot_feed_another_credit`; `renewal-reproves-always`,
   `door-renewal-posts-a-request-not-a-verdict`, `door-renewal-on-any-reason` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T28: step 2 alone, renewal at a submitter and at a door, recovery (PQP-0091)`.
 
@@ -1445,7 +1472,7 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 - [ ] **Step 1: Write the failing tests:** `public_deposit_lands_with_its_leaf_index`,
   `public_deposit_<AnonRequestForeign|KemHashMismatch|AnonRequestNone|AnonRequestUnverified>` each beside its
   control, `exclusion_direct_and_through_the_router`, `asp_root_posted`, `completeness_holds_the_router_pairs`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-tree, `--lib admin`.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=29`): `public-deposit-skips-the-request-check` killed by its negatives;
   `exclusion-router-pair-left-planned` killed by `completeness_holds_the_router_pairs`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T29: public deposit, exclusion, ASP root (PQP-0116)`.
@@ -1484,7 +1511,7 @@ path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an associ
   `offchain_withdraw_binds_a_relayer`; `pending_step_b_reproved_after_a_restore`; `pending_link_reproved`;
   `rotation_after_step_a_reproves_step_b_at_the_current_version`; `view_key_shows_but_never_reproves`;
   `no_read_keyed_by_the_destination_before_submission`.
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=30`): `first-spend-before-the-continuation-price`,
   `bundle-not-compared-with-held-key`, `obligation-dropped-at-zero-change`, `step-b-reproved-at-the-old-version`
   each killed by its test.
@@ -1637,7 +1664,7 @@ lists every unfit (kind, shape). Required of this task:
   `leafIndex ≥ nextIndex`; a spent nullifier; a payout other than 1; another `amount`; a passed
   `validUntilBlock`; a proof over the bound; a proof failing locally), the matching handoff as the control;
   `sign_checks_before_any_signature` (the key-use counter at 0 on every refusal).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=32`): one guard removed per case, each killed by its `sign_refuses_<case>`;
   `sign-before-the-proof-check` killed by the counter; `exit-fit-ignores-the-kind` (every depositor priced as the
   cheapest kind) killed by `unfit_exit_refused_for_every_row_of_the_record`; `exit-unfit-falls-back-to-public` (the
@@ -1685,7 +1712,7 @@ is built as a test of today's behaviour; BCF-0003's wider outcome set waits for 
   `pool_<class>_review_quote_requests_equal_for_every_outcome` per class; `cancelled_pool_preview_leaves_nothing`
   (stores and an export searched after a cancelled preview, beside a submitted one as control);
   `no_request_after_a_decrypting_facade_call_in_p` (the scan).
-- [ ] **Steps 2–4:** red; implement; G-sdk, G-op.
+- [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=34`): `one-request-after-a-successful-proof`, once per class, killed by
   that class's trace tests; `draft-written-at-prepare` killed by `cancelled_pool_preview_leaves_nothing`; `event-names-a-dropped-record` killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T34: pool events and request traces`.
@@ -1715,10 +1742,12 @@ for the current phase exist.
   `pool_absent_without_pqz`, `error_codes_append_only`, one `rows_<file>` reader per file with its count,
   `every_refusal_of_pqp_0116_has_a_negative_and_a_control` (a table in the test: refusal → the two test names,
   each resolved in the test binary).
-- [ ] **Step 2:** `ci.yml`: the `scaas-sdk` job runs the pool tests in its default cell and, per other pool set, a
-  cell with `pqz,pqz-set-<set>,admin`; the header lists each.
-- [ ] **Steps 3–4:** green; G-sdk, G-sets, G-tree, G-feat, G-fmt, G-bind.
-- [ ] **Step 5: Commit** `pqz-pool L4 T35: surface, row readers, CI cells`.
+- [ ] **Step 2:** record the failing surface test before making changes. In `ci.yml` run the pool tests in the
+  `scaas-sdk` job's default cell and one cell per other pool set with `pqz,pqz-set-<set>,admin`. List each in the header.
+- [ ] **Steps 3–4:** complete the inventory and readers, then run G-sdk.
+- [ ] **Step 5: Mutants** (`POOL_TASK=35`): remove one required call from the surface inventory.
+  `surface_is_exactly_pqp_0116` must fail by name.
+- [ ] **Step 6: Commit** `pqz-pool L4 T35: surface, row readers, CI cells`. Close this phase's group before Task 36.
 
 ### Task 36: The landing tests (§10's pins on a local chain)
 
@@ -1728,6 +1757,8 @@ the positive self-relays.
 
 **Files:** Create `clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.sh`, `T/pqz_pool_landing.rs` (ignored by
 default), `runs/2026-12-09-pqz-pool-l4-landing.txt`.
+
+Run only the landing cases for the phase that just closed. At round end run both phases on the final tree.
 
 - [ ] **Step 1:** the runner starts the local chain (Docker with `--memory`, the SCaaS testnet's profile: the cap,
   its block gas limit), deploys by L2's scripts, prints a short progress line per step and keeps full output in a
@@ -1785,12 +1816,15 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
   before it is fixed ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); the loop runs until no P0 – P2 is open.
 - [ ] **Step 3: Local, what CI does not run:** Task 36's runner on the final tree; the SDK's anvil e2e
   (`sdk-e2e`, 6 GB, alone: no other capped job beside it).
-- [ ] **Step 4: The full matrix on CI** ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)), on the final tree:
-  `gh workflow run ci.yml --ref pqz-pool-l4 -f full=ci-full`, dispatched when the owner says the branch may be
-  pushed. Its table and URL go to `runs/2026-12-09-pqz-pool-l4-round.txt`. A red job is a finding, fixed, then the
-  matrix again.
-- [ ] **Step 5:** before any push: the outgoing diff scanned for secrets (`runs/` and the JSON included), the hits
-  read, then the push as a separate step by explicit SHA, on the owner's word.
+- [ ] **Step 4:** on the owner's word, scan the outgoing diff for secrets (including `runs/` and JSON), read
+  the hits and push the final SHA explicitly in a separate step.
+- [ ] **Step 5:** dispatch both workflows on that SHA's branch ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)).
+  - `gh workflow run ci.yml --ref pqz-pool-l4 -f full=ci-full`
+  - `gh workflow run mutants.yml --ref pqz-pool-l4 -f runner=runs/2026-12-09-pqz-pool-l4-mutants.py -f selector=POOL_TASK -f tasks=all`
+
+  Check both runs' `headSha` against the final SHA and require success with no missing task or survivor in the
+  sharded sweep. Record both URLs and tables in `runs/2026-12-09-pqz-pool-l4-round.txt`. Rerun infrastructure
+  failures. After any fix repeat both dispatches on the new final SHA.
 - [ ] **Step 6:** report to the owner: the SHAs, the matrix, the open points still open. No merge.
 
 ## Execution notes
@@ -1800,7 +1834,7 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
   Task 13 follows 12. Task 26 Steps 2–6 need 5 and 8. After both 13 and 26, run 14 → 15 → 16 → 17.
   Task 18 can run after 6. After 16 and 18, run 19 → 20. Part F runs 21 → 22 → 23 → 24 → 25
   after Task 1 and the service round. Task 22 needs 20 and Task 24 needs 16.
-- **Operations.** After Parts D and E, run 27 → 28 → 29, 30 → 31, 32 and 33. Task 34 follows all those calls.
+- **Operations.** After the [first group closes](#gate-recipes), run 27 → 28 → 29, 30 → 31, 32 and 33. Task 34 follows all those calls.
   Part H closes each phase with Task 35's tier and surface checks before landing tests. Keep parallel edits
   in separate worktrees or commit by explicit path. Rebase additions to `src/error.rs` and `src/config.rs`
   on each other and serialize edits to `src/op/submit.rs` and the tier table.

@@ -115,10 +115,14 @@ SDK's generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012
 `clients/scaas-sdk/tests/binding.rs`'s Rust-only list, which that test enforces.
 
 What CLI-SDK-0012 already fixes holds for the pool's calls unchanged: named records, secrets only as `SecretBytes`
-(for the pool, a view key's bytes), a refusal as its code, the load check, no binding written by hand. The signer
-wrappers' part is ZAP-0076's: every wrapper adds the pool's builders, digests and signing calls beside its Zether
-calls and reads ZAP-0079's rows in its test, and an app reaches the pool through the SDK's bindings, never through a
-wrapper. The reference string is downloaded and checked by the SDK (ZAP-0078); L6 adds no second source or pin.
+(for the pool, a view key's bytes), a refusal as its code, the load check, no binding written by hand. All signer
+wrappers except `ua-dart` add the pool's builders, digests and signing calls beside their Zether calls and test
+them against ZAP-0079's rows. Under [ZAP-0076's Change of 2026-12-14](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076),
+`ua-dart` holds no secret and offers only public struct builders, digests and display checks. It reads their
+test rows itself and records “no entry point” with the `ua-dart-frb` reader for every other pool operation.
+`ua-dart-frb` signs in Rust through `ua-rs` (on the web see **Browser custody** below). An app reaches the
+pool through the SDK's bindings, never through a wrapper.
+The reference string is downloaded and checked by the SDK (ZAP-0078); L6 adds no second source or pin.
 Whether a browser can run a pool proof within ZAP-0060's window is not claimed here: the JS binding has no wasm
 threads (`clients/scaas-sdk/src/wasm.rs` refuses `atomics`), and the web build is PLANNED with
 [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
@@ -171,13 +175,8 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    an explicit option allow overwriting an existing file?
 6. **The reference string without a network** (ZAP-0078): the SDK downloads it. Should the CLI take it from a file
    for an air-gapped machine?
-7. **The wrappers without Zether key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
-   `ua-cs` and `ua-dart` hold no Zether key code today. ZAP-0076 says every wrapper adds the pool's builders, digests
-   and signing calls. All eight, or only the wrappers that offer Zether calls today? **Answered** (owner 2026-12-09;
-   ZAP-0076's Change): all eight, each reading every pool row of ZAP-0079 with its refusal lists, `ua-dart` in Dart.
-   `ua-dart` holds no secret (owner 2026-12-14; ZAP-0076's Change of that date, which replaces "`ua-dart` in
-   Dart"): it builds the structs, the digests and the display check in Dart; the derivations, the delivery and
-   every signature are `ua-dart-frb`'s, in Rust. `ua-dart` neither proves nor reads the pool (owner 2026-12-14).
+7. **The wrappers without Zether key code.** Which wrappers cover the pool? **Answered** (owner 2026-12-09
+   and 2026-12-14). All eight, with the `ua-dart` exception in §23.10.
 8. **The browser.** No figure exists for a pool proof on wasm32 without threads against ZAP-0060's window. Measure
    with the L4 build, or leave the pool out of the web build until bridge mode? **Answered in part** (owner 2026-12-14).
    §23.10 applies ZAP-0076's web rule to the SDK binding. Proving time and when to include the pool

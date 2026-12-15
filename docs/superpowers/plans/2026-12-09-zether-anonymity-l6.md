@@ -526,7 +526,7 @@ the CLI uses for a secret and wiped.
 
 **Closes:** ZAP-0082's view-key clause; §23.11 rows 4 and 5.
 
-### Task 10: The issuer's and the ASP's commands (ZAP-0077's "issuer and ASP" row)
+### Task 10: The issuer's and the ASP's commands (ZAP-0077's issuer and ASP rows)
 
 **Waits for:** L4 Task 26; Task 2.
 
