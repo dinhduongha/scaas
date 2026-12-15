@@ -4540,6 +4540,167 @@ class WalletPoolRelease(PoolRows):
         for other in (15, 18, 19, 20):
             self.assertEqual(self.verify(other, r), ("UAPoolCircuit", None), other)
 
+    def test_proving_end_to_end(self):
+        # one proving call under the release keys through the product door: seed 0's public deposit, then its ragequit
+        # (circuit 16) proved on the handle and verified by poolVerifyRagequit
+        r = self.D["seeds"][0]
+        s = self.pspend(r)
+        dom = {"contract": r["token"], "chainId": 22779, "chainUid": r["chainUid"]}
+        shown = {"amount": 1000, "fee": 0, "auditor": False, "payee": None, "groupTerms": False, "attesting": None}
+        dep = {
+            "domain": dom,
+            "denomination": 1000,
+            "payee": None,
+            "nonce": 3,
+            "validUntilBlock": 1,
+            "creator": False,
+            "dummy": False,
+        }
+        st_, d = self.spend_cmd(s, "poolDepositPublic", {"args": dep, "shown": shown})
+        self.assertEqual(st_, "")
+        opening = {"deposit": {"v": 1000, "label": d["label"], "source": 2, "nonce": 3, "salt": d["fields"]["salt"]}}
+        args = {
+            "domain": dom,
+            "creator": False,
+            "index": 0,
+            "pages": [[d["leaf"]]],
+            "opening": opening,
+            "record": {"depositor": r["ua"], "source": 2, "nonce": 3},
+            "validUntilBlock": 1,
+        }
+        st_, q = self.spend_cmd(s, "poolRagequit", {"args": args, "shown": {"depositor": r["ua"], "value": 1000}})
+        self.assertEqual(st_, "")
+        self.assertEqual(q["circuitId"], 16)
+        body = {"circuitId": 16, "public": q["public"], "proof": q["fields"]["proof"]}
+        self.assertEqual(self.free_call("poolVerifyRagequit", body), ("", {"verified": True}))
+        other = {**opening["deposit"], "v": 999}
+        bad = {**args, "opening": {"deposit": other}}
+        self.assertNotEqual(
+            self.spend_cmd(s, "poolRagequit", {"args": bad, "shown": {"depositor": r["ua"], "value": 1000}})[0], ""
+        )
+
+
+def committed(e):
+    """An entry file's row as the test door gives it (the PoKs by their bytes), as zether_pool_withdraw.rs's `committed`."""
+    c = {k: e[k] for k in ("circuitId", "w", "deliveryHash", "digest", "ctx", "proof")}
+    for k in ("link", "sigma"):
+        if k in e:
+            c[k] = {**e[k], "pok": e[k]["pok"]["bytes"]}
+    for k in ("credit", "keyEpoch"):
+        if k in e:
+            c[k] = e[k]
+    return c
+
+
+class PoolEntryRows(PoolRows):
+    """Task 25: one row of each per-entry file proved through the test-only build at its fixture's seed, under the test
+    string, byte for byte the file's: entries.json (the hidden deposit), withdraw, link, hidden, asp, exclude,
+    integrated (the withdraws), ragequit, exclude-ragequit."""
+
+    def pair(self, f, i=0):
+        fix = json.loads((POOL / f"{f}-fixture.json").read_text())["rows"][i]
+        ent = json.loads((POOL / f"{f}-entries.json").read_text())["rows"][i]
+        self.assertEqual(fix["name"], ent["name"], f)
+        return fix, ent
+
+    def test_deposit_hidden_row(self):
+        fix = json.loads((POOL / "entries-fixture.json").read_text())["rows"][0]
+        e = json.loads((POOL / "entries.json").read_text())["rows"][0]
+        self.assertEqual((fix["name"], e["seed"]), (e["name"], 100))
+        self.assertFalse(fix["name"].startswith("creator_delivery"))
+        empty = {"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"}
+        o = vok("depositHiddenRow", {"row": fix, "delivery": empty, "seed": 100})
+        for k in (
+            "D",
+            "statement",
+            "memo",
+            "transferProof",
+            "label",
+            "leaf",
+            "entryRef",
+            "depositor",
+            "cCp",
+            "depositProof",
+        ):
+            self.assertEqual(o[k], e[k], k)
+        self.assertEqual(o["D"], fix["D"])
+        want = {k: e["sigma"][k] for k in ("a1", "a2", "zV", "zS", "zR0", "zR1")}
+        self.assertEqual(o["sigma"], {**want, "pok": e["sigma"]["pok"]["bytes"]})
+
+    def test_withdraw_rows(self):
+        for f in ("withdraw", "link", "hidden", "asp", "exclude", "integrated"):
+            fix, e = self.pair(f)
+            self.assertEqual(vok("withdrawRow", {"row": fix}), committed(e), f)
+
+    def test_ragequit_rows(self):
+        for f in ("ragequit", "exclude-ragequit"):
+            fix, e = self.pair(f)
+            o = vok("ragequitRow", {"row": fix})
+            self.assertEqual(o["circuitId"], e["circuitId"], f)
+            self.assertEqual((o["public"][0], o["public"][4], o["public"][6]), (e["leaf"], e["nullifier"], e["ctx"]), f)
+            self.assertEqual((o["fields"]["nullifier"], o["fields"]["proof"]), (e["nullifier"], e["proof"]), f)
+            self.assertEqual(o["digest"], e["digest"], f)
+
+
+class PoolStateRead(PoolRows):
+    """Task 25: one reading call end to end against state.json (zether_pool_scan.rs's first test): history
+    `import_lines`, page set `unspent` read at the pinned layout (namespaces.json `zetherPool`), b's handle scans the two
+    deposits for it, each followed by its nullifier (among page set `full`'s spends); a's handle finds nothing."""
+
+    S = json.loads((POOL / "state.json").read_text())
+    ROOT = json.loads((VEC.parent.parent / "evm" / "test" / "v2" / "layout" / "namespaces.json").read_text())
+
+    def field(self, n):
+        return b(self.ROOT["zetherPool"]["root"])[:31] + bytes([n])
+
+    @staticmethod
+    def at(i, slot):
+        return kk(i.to_bytes(32, "big") + slot)
+
+    def page_set(self, name):
+        h = next(x for x in self.S["histories"] if x["name"] == "import_lines")
+        ps = next(x for x in h["pageSets"] if x["name"] == name)
+        words = {w[0]: w[1] for w in ps["words"]}
+        code = {c[0].lower(): c[1] for c in ps["code"]}
+        word = lambda slot: b(words.get(hx(slot), "0x" + "00" * 32))
+        return h, ps, word, code
+
+    def zua(self, mid):
+        zk = handle(L.wallet_zether_key, self.w(mid), 60, 0, 7)
+        self.addCleanup(L.zether_key_free, zk)
+        y, ua = C.create_string_buffer(128), C.create_string_buffer(32)
+        ok(L.zether_public(zk, y, ua))
+        return ua.raw
+
+    def test_scan_unspent(self):
+        h, ps, word, code = self.page_set("unspent")
+        leaves = [hx(word(self.at(i, self.field(68)))) for i in range(ps["nextIndex"])]
+        records = []
+        for i in range(ps["deliveryFirst"], ps["deliveryEnd"]):
+            w = word(self.at(i, self.field(75)))
+            records.append({"leafIndex": int.from_bytes(w[28:], "big"), "code": code[hx(w[8:28]).lower()]})
+        self.assertEqual(len(records), 2, "the public and the hidden deposit for b")
+        run = {"start": 0, "pages": [leaves], "nextIndex": ps["nextIndex"], "deliveries": records}
+        body = {"versions": [1], "creator": False, "run": run, "entries": []}
+
+        def scan(mid):
+            s = handle(L.wallet_pool_spend, self.w(mid), self.zua(mid), b(h["chainUid"]), b(h["token"]))
+            self.addCleanup(L.pool_spend_free, s)
+            return self.spend_cmd(s, "poolScan", body)
+
+        st_, o = scan("bip39_test")
+        self.assertEqual(st_, "")
+        self.assertEqual([n["position"] for n in o["notes"]], [r["leafIndex"] for r in records])
+        for n, k in zip(o["notes"], (1, 2)):
+            self.assertEqual((n["v"], n["k"], n["kemVersion"], n["passed"]), (1000, k, 1, False))
+        self.assertEqual((len(o["kept"]), o["stale"]), (2, []))
+        _, _, fword, _ = self.page_set("full")
+        n_spends = int.from_bytes(fword(self.field(5))[8:16], "big")
+        spent = {hx(fword(self.at(i, self.field(71)))) for i in range(n_spends)}
+        for n in o["notes"]:
+            self.assertIn(n["nullifier"], spent, n["position"])
+        self.assertEqual(scan("pq_kat"), ("", {"notes": [], "kept": [], "stale": []}))
+
 
 if __name__ == "__main__":
     unittest.main()
