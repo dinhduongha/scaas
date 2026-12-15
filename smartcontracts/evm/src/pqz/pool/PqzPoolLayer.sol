@@ -7,6 +7,8 @@ import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {POOL_SINK} from "./PqzPoolTypes.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {IAdmin} from "../../governance/IAdmin.sol";
+import {GovernanceUse} from "../../governance/GovernanceBase.sol";
+import {GovernanceBits} from "../../governance/GovernanceBits.sol";
 import {PqzLayer} from "../PqzLayer.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {IPqzToken} from "../IPqzToken.sol";
@@ -93,6 +95,7 @@ abstract contract PqzPoolLayer is PqzLayer {
         (r, f) = PqzPoolDepositLib.depositHidden(
             _envTransfer(_defaultMode()), t, commitment, delivery, accHint, proof, pqzAuth, pqzVerdict
         );
+        _assoc(1);
         _payFees(f, f.fee - f.verifierFee);
     }
 
@@ -176,6 +179,9 @@ abstract contract PqzPoolLayer is PqzLayer {
         address h = _poolHash(PqzPoolStore.layout().config.hashMatrix);
         _poolVerify(PqzPoolStmtLib.OP_NOTE_IN, PqzPoolDepositLib.noteInStatement(n, h), proof, pqzVerdict);
         PqzPoolDepositLib.complete(n.depositNo, n.leaf, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);
+        if (PqzPoolStore.layout().assocStep == 2) {
+            PqzPoolExitLib.assocInsert(n.depositNo, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);
+        }
     }
 
     /// @notice PQP-0061: step 2's statement (no state check: a view does not repeat the entry's).
@@ -209,6 +215,36 @@ abstract contract PqzPoolLayer is PqzLayer {
         _poolMove(d.depositor, MetaTxLib.pad(MetaTxLib.SHIELD_POOL), d.denomination * s.shieldScale);
         PqzPoolDepositLib.depositPublic(
             d, s.pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
+        );
+        _assoc(0);
+    }
+
+    /// @dev The association leaf of the deposit just numbered (`depositCount − 1`) where `poolAssocStep()` is `step` (0:
+    ///      the public deposit, either step); nothing on a token without `CHAIN_DERIVED` (PQP-0037, PQP-0009).
+    function _assoc(uint8 step) private {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        uint8 a = l.assocStep;
+        if (a == 0 || (step != 0 && step != a)) return;
+        PqzPoolExitLib.assocInsert(
+            l.depositCount - 1, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(l.config.hashMatrix)
+        );
+    }
+
+    // ------------------------------------------------------------------ the exclusion (PQP-0037, PQP-0110)
+
+    /// @notice `freeze`'s pair in its order (`RegulatedBase._freezeBody`): the holder of bit 5 on this chain's word
+    ///         (`_holderOnChain`), then `GovernanceUse.use` (bit 5 set, held, a limited grant's expiry and budget, one use);
+    ///         then `PqzPoolExitLib.exclude`. Neither `PAUSE` nor `FREEZE`'s state is read. The faces of kinds 12 / 13 only.
+    function _poolExcludeBody(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bytes32 chainUid_)
+        internal
+    {
+        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);
+        PqzPoolExitLib.exclude(
+            depositNo,
+            ref,
+            path,
+            PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN,
+            _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
     }
 

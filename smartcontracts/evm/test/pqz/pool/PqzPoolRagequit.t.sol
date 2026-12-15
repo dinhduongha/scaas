@@ -39,9 +39,7 @@ import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 ///         check. Synthetic ragequits run on `OFFCHAIN` fixture tokens (the Solidity tree, a public deposit of `alice` first);
 ///         the `entries.json` rows replay op 12 on the four ragequit tokens of the set. The excluded depositor's ragequit is
 ///         Task 18's (controller call T17-3). UNAUDITED.
-contract PqzPoolRagequitTest is PqzPoolWithdrawBase {
-    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
-
+abstract contract PqzPoolRagequitBase is PqzPoolWithdrawBase {
     /// a synthetic output: its packed fields and their `be8` coefficients
     struct Out {
         PqzPoolOutput o;
@@ -195,8 +193,6 @@ contract PqzPoolRagequitTest is PqzPoolWithdrawBase {
         return keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", r.chainUid, r.token, r.nullifier));
     }
 
-    // ------------------------------------------------------------------ the rows (core §7.6, PQP-0061)
-
     /// Fixture token `v` with its script's rows 0–2 landed (step 1, step 2, the public deposit).
     function _rowTok(V memory v) internal returns (address t) {
         string memory n = _name(v);
@@ -209,6 +205,13 @@ contract PqzPoolRagequitTest is PqzPoolWithdrawBase {
         _give(t, alice, D1 * SCALE);
         _send(t, p);
     }
+}
+
+/// The ragequit's tests (the helpers above are shared with Task 18's exclusion suite: an excluded deposit ragequits).
+contract PqzPoolRagequitTest is PqzPoolRagequitBase {
+    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
+
+    // ------------------------------------------------------------------ the rows (core §7.6, PQP-0061)
 
     /// Row 3 of fixture token `name` if it is a ragequit: its arguments, statement and proof.
     function _rowR(string memory name)

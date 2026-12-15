@@ -149,6 +149,16 @@ interface IPqzPool {
     /// @notice PQP-0030: the note of nullifier `nf` at leaf `leafIndex` (deposit `depositNo`'s label) ragequit to its depositor.
     event PoolRagequit(PqzPoolDigest nf, uint64 depositNo, uint32 leafIndex);
 
+    /// @notice PQP-0037: the record is already excluded (an exclusion is permanent; no re-admission entry).
+    error PoolAlreadyExcluded();
+
+    /// @notice PQP-0037: `path` is not the form `poolAssocStep()` takes (32 siblings where 1, empty where 2), or where 1 it
+    ///         does not reproduce the stored association root.
+    error PoolPathMismatch();
+
+    /// @notice PQP-0037: deposit `depositNo` excluded from the association tree, `ref` the issuer's reference.
+    event PoolExcluded(uint64 indexed depositNo, bytes32 ref);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -285,6 +295,12 @@ interface IPqzPool {
         external
         view
         returns (bytes memory);
+
+    /// @notice PQP-0037 (`CHAIN_DERIVED`; the faces of kinds 12 / 13 only): `freeze`'s pair (bit 5 on this chain's word, one
+    ///         use), then the exclusion of deposit `depositNo` from the association tree: `path` the 32 siblings of its leaf
+    ///         where `poolAssocStep() = 1`, empty where 2. Relayed for a holder that is no native account only by the
+    ///         `GovernanceRouter`'s `mtxPqzPoolExclude` (PQP-0110). Checks neither `PAUSE` nor `FREEZE`'s state.
+    function poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bytes32 chainUid_) external;
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);

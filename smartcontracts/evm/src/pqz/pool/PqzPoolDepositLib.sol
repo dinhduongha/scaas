@@ -114,7 +114,7 @@ library PqzPoolDepositLib {
     ///         H_6(π; n), precommitment)` into the note tree at its next index (op 13's `APPEND` where `op`, else the hash at
     ///         `hash`; PQP-0007), the deposit record (`source = 2`, `status = 2`, `commitment = precommitment`), the per-UA list,
     ///         the delivery record (`depositNo = n`, the leaf's index) if one is given, `PoolDeposited`. The association leaf
-    ///         under `CHAIN_DERIVED` is Task 18's.
+    ///         under `CHAIN_DERIVED` follows (the token, `PqzPoolExitLib.assocInsert`).
     function depositPublic(PqzPoolPublicDeposit calldata d, bool op, address hash) public {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         PqzCore.$().totalShielded += d.denomination;

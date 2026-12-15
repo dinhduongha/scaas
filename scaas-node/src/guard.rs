@@ -4405,9 +4405,14 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "setDenied(bytes32[],bool,bytes32)",
             "enableFeature(uint8,bytes32)",
         ];
-        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 only (the router relays it)
-        let pool_exclude = ["poolExclude(bytes32,bytes32,bytes32[32],bytes32)"];
-        let zether_pool = kind.contains("Zether");
+        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 (the router relays it);
+        // pqz-pool L2 T18 (PQP-0037, PQP-0110): the PQZ form on kinds 12, 13
+        let pool_exclude = [if kind.contains("Zether") {
+            "poolExclude(bytes32,bytes32,bytes32[32],bytes32)"
+        } else {
+            "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)"
+        }];
+        let pool_kind = kind.contains("Zether") || kind.contains("PqzRegulated");
         assert_eq!(
             added
                 .keys()
@@ -4415,7 +4420,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 .collect::<std::collections::BTreeSet<_>>(),
             controls
                 .into_iter()
-                .chain(pool_exclude.into_iter().filter(|_| zether_pool))
+                .chain(pool_exclude.into_iter().filter(|_| pool_kind))
                 .collect(),
             "{kind}"
         );
@@ -5127,11 +5132,13 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // pqz-pool L2 T14 (PQP-0027, PQP-0124): 355 -> 359, `mtxPoolWithdrawHidden` on the four PQZ kinds (PERMISSIONLESS, rowed);
     // pqz-pool L2 T15 (PQP-0028, PQP-0124): 359 -> 367, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` on the four PQZ kinds;
     // pqz-pool L2 T16 (PQP-0029, PQP-0124): 367 -> 371, `mtxPoolLink` on the four PQZ kinds; pqz-pool L2 T17 (PQP-0030,
-    // PQP-0124): 371 -> 375, `mtxPoolRagequit` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments)
+    // PQP-0124): 371 -> 375, `mtxPoolRagequit` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments);
+    // pqz-pool L2 T18 (PQP-0037, PQP-0110): GOVERNED 319 -> 321, `poolExclude` BIT(5) on the PQZ kinds 12, 13 (no node row:
+    // the router's `mtxPqzPoolExclude` relays it)
     const ROWED: usize = 375;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
-    const GOVERNED: usize = 319;
+    const GOVERNED: usize = 321;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

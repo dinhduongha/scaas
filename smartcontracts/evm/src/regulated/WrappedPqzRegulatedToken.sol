@@ -113,6 +113,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolExcluded(uint64 indexed depositNo, bytes32 ref);
     event PoolLinked(PqzPoolDigest nf);
     event PoolRagequit(PqzPoolDigest nf, uint64 depositNo, uint32 leafIndex);
     event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
@@ -329,6 +330,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
+    error PoolAlreadyExcluded();
     error PoolAmountRange();
     error PoolConfigInvalid(uint8 field);
     error PoolCreditConsumed(uint64 depositNo);
@@ -348,6 +350,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PoolNotCanonical();
     error PoolNotDepositor();
     error PoolNotRelayer();
+    error PoolPathMismatch();
     error PoolPayoutKind();
     error PoolRecipientRefused(bytes32 ua);
     error PoolSinkKeyMismatch();
@@ -1745,5 +1748,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+    }
+
+    function poolExclude(uint64, bytes32, PqzPoolDigest[] calldata, bytes32) external {
+        _forward(_MO);
     }
 }

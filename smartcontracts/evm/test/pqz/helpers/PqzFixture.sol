@@ -92,7 +92,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     function _stack() internal virtual {
         _registryStack();
         ct = new PqzCtHarness();
-        factory = EnvKit.factory(registrar, PQZ_UID, notice);
+        factory = _newFactory();
         // plan 5g-Z2: the PQZL release, its verifier the env's (CTR-ZTH-0020)
         normalImpl = NormalPqzToken(
             Catalogue.release(factory, IOpenFactory.TokenKind.NORMAL_PQZ, 1, _penv(), type(NormalPqzToken).creationCode)
@@ -110,6 +110,11 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         bob = _pqzUA(_slice(txStmt, 640 + PqzCt.PK, PqzCt.PK), 2);
         aud = _pqzUA(_slice(txStmt, 640 + 2 * PqzCt.PK, PqzCt.PK), 3);
         carol = _pqzUA(_pk(7), 4);
+    }
+
+    /// The stack's factory; a test whose tokens take a `GovernanceRouter` makes the router first and passes it.
+    function _newFactory() internal virtual returns (OpenFactory) {
+        return EnvKit.factory(registrar, PQZ_UID, notice);
     }
 
     function _cfg(uint256 maxShielded) internal view virtual returns (IFactoryToken.TokenConfig memory c) {

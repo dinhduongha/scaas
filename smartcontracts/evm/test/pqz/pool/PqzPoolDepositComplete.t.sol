@@ -342,6 +342,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         pq.accept(_op8(w.st, w.proof));
+        pq.unloadRow(w.appendIn); // `_rowToken` loads the script's calls
         uint256 snap = vm.snapshotState();
         IPqzPool(t).mtxPoolDepositComplete(w.n, w.proof, noVerdict()); // no revert: the miss answers the poison
         assertEq(_failedFlag(), 1, "a miss marks the test failed");

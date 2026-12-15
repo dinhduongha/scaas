@@ -1350,4 +1350,11 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
     {
         return _poolRagequitStatementBody(r, out);
     }
+
+    function poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bytes32 chainUid_)
+        external
+        onlyDelegated
+    {
+        _poolExcludeBody(depositNo, ref, path, chainUid_);
+    }
 }

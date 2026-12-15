@@ -6,15 +6,96 @@ import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {IPqzToken} from "../IPqzToken.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzCt} from "../PqzCt.sol";
+import {IRegulatedToken} from "../../regulated/IRegulatedToken.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
+import {PqzPoolTree} from "./PqzPoolTree.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
-import {PqzPoolDigestLib, PqzPoolOutput, PqzPoolRagequit, PqzPoolRagequitAuth, PqzPoolTyped} from "./PqzPoolTypes.sol";
+import {
+    IPqzPoolHash,
+    PqzPoolDigest,
+    PqzPoolDigestLib,
+    PqzPoolOutput,
+    PqzPoolRagequit,
+    PqzPoolRagequitAuth,
+    PqzPoolTyped
+} from "./PqzPoolTypes.sol";
 
 /// @title The pool's exit (PQP-0030, the ragequit; PQP-0032, PQP-0033): a linked external library (PQP-0004), reached by
 ///        `DELEGATECALL`, so `address(this)` is the token and the state its `scaas.pqz` and `scaas.pqz.pool` namespaces. The
-///        token keeps the depositor's `poolAuth`, the hooks, the proof and the public payment. **UNAUDITED.**
+///        token keeps the depositor's `poolAuth`, the hooks, the proof and the public payment. Also the association tree of
+///        `CHAIN_DERIVED` (PQP-0037, PQP-0009): its insert at the deposits and the exclusion. **UNAUDITED.**
 library PqzPoolExitLib {
+    uint8 internal constant CHAIN_DERIVED = 1;
+    /// PQP-0011's tag of the association leaf `H_5(label)`
+    uint8 internal constant TAG_ASP = 5;
+    uint8 internal constant TAG_LABEL = 6;
+
+    /// @notice The association leaf `H_5(H_6(π; n))` of deposit `n` into the association tree (`CHAIN_DERIVED`): where
+    ///         `poolAssocStep() = 1` `APPEND` on its frontier (step 1 and the public deposit, in `depositNo` order); where 2
+    ///         the stored-node write at index `n` (step 2 and the public deposit), none for an excluded record (PQP-0037).
+    ///         op 13 where `op`, else the library at `hash`. The token calls it only where the step is the tree's.
+    function assocInsert(uint64 n, bool op, address hash) public {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        if (l.deposits[n].excluded) return;
+        PqzPoolDigest memory leaf = assocLeaf(l, n, hash);
+        uint8 m = l.config.hashMatrix;
+        if (l.assocStep == 1) PqzPoolTree.append(l.assoc, leaf, m, op, hash);
+        else PqzPoolTree.pathWrite(l.assoc, l.assocNodes, n, leaf, m, op, hash, false);
+    }
+
+    /// @notice PQP-0037's exclusion after `freeze`'s pair (the token's), in order: the pool on (`PoolDisabled`);
+    ///         `CHAIN_DERIVED` (`PoolFieldForMode`); `ref ≠ 0` (`RefRequired`); `depositNo < depositCount`
+    ///         (`PoolCreditUnknown`); not excluded (`PoolAlreadyExcluded`); every `path` digest canonical
+    ///         (`PoolNotCanonical`); where `poolAssocStep() = 1` 32 siblings reproducing the stored root, then the second path
+    ///         and the frontier repair (`PqzPoolTree.excludeFrontier`); where 2 `path` empty (`PoolPathMismatch`) and, for a
+    ///         leaf in the tree, the stored-node write of `0^8`. A leaf in the tree: `assocEpoch + 1`, the window restarted
+    ///         from the new root; every record `excluded = true`, `PoolExcluded`.
+    function exclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bool op, address hash) public {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        if (!l.on) revert IPqzPool.PoolDisabled();
+        if (l.config.associationMode != CHAIN_DERIVED) revert IPqzPool.PoolFieldForMode();
+        if (ref == 0) revert IRegulatedToken.RefRequired();
+        if (depositNo >= l.depositCount) revert IPqzPool.PoolCreditUnknown(depositNo);
+        PqzPoolStore.Deposit storage d = l.deposits[depositNo];
+        if (d.excluded) revert IPqzPool.PoolAlreadyExcluded();
+        uint8 m = l.config.hashMatrix;
+        bool inTree = l.assocStep == 1 || d.status == 2;
+        if (l.assocStep == 1) {
+            PqzPoolTree.excludeFrontier(l.assoc, depositNo, assocLeaf(l, depositNo, hash), path, m, op, hash);
+        } else {
+            for (uint256 i; i < path.length; ++i) {
+                PqzPoolTyped.canonical(path[i]);
+            }
+            if (path.length != 0) revert PqzPoolTree.PoolPathMismatch();
+            PqzPoolDigest memory z;
+            if (inTree) PqzPoolTree.pathWrite(l.assoc, l.assocNodes, depositNo, z, m, op, hash, true);
+        }
+        if (inTree) l.assocEpoch += 1;
+        d.excluded = true;
+        emit IPqzPool.PoolExcluded(depositNo, ref);
+    }
+
+    /// @notice PQP-0011's association leaf of deposit `n`: `H_5(H_6(π; n))`, by the pool hash at `hash`
+    function assocLeaf(PqzPoolStore.Layout storage l, uint64 n, address hash)
+        internal
+        view
+        returns (PqzPoolDigest memory)
+    {
+        uint256[6] memory pi;
+        for (uint256 i; i < 6; ++i) {
+            pi[i] = l.pi[i];
+        }
+        uint256[] memory x = new uint256[](1);
+        x[0] = n;
+        uint256[8] memory label = IPqzPoolHash(hash).sponge(TAG_LABEL, pi, x);
+        x = new uint256[](8);
+        for (uint256 i; i < 8; ++i) {
+            x[i] = label[i];
+        }
+        return PqzPoolDigestLib.pack(IPqzPoolHash(hash).sponge(TAG_ASP, pi, x));
+    }
+
     /// @notice PQP-0030's checks after §6's common ones, in order: `nf` canonical; `payout ∈ {1, 2}` (`PoolPayoutKind`);
     ///         payout 1: `amount > 0` and `out` empty (`PoolPayoutKind`); payout 2: `amount = 0` (`PoolPayoutKind`), `out`'s
     ///         lengths (`BadPayload(length)`), `openingsHash` the openings' hash on an opening token, else 0

@@ -73,14 +73,43 @@ abstract contract PqzPoolStep2Base is PqzPoolStep1Base {
         assertEq(keccak256(w.proof), vm.parseJsonBytes32(j, string.concat(r, ".proofKeccak")), "the row file's proof");
     }
 
-    /// Fixture token `v` with its step 1 (row k = 0) landed: deposit 0 pending.
+    /// Fixture token `v` with its step 1 (row k = 0) landed: deposit 0 pending. Every op 13 call its script records is
+    ///      loaded first (Task 18: the association tree's `APPEND` at step 1, its `PATH` at step 2 and the public deposit).
     function _rowToken(V memory v) internal returns (address t) {
         t = _make(v);
+        _loadScript(_name(v));
         (IPqzToken.PqzTransferArgs memory a, PqzPoolDigest memory c, PqzPoolDelivery memory d, bytes memory st,) =
             _row(_name(v));
         _accept(st, P);
         IPqzPool(t).mtxPoolDepositHidden(a, c, d, P, _pqAuth(), "", _verdictFor(t, st, P));
         assertEq(_depositCount(t), 1);
+    }
+
+    /// Every `merkle` call of every row of fixture token `variant`'s script into the stand-in (in a frame of its own: the
+    ///      file read there is not kept in the caller's memory).
+    function _loadScript(string memory variant) internal {
+        this.loadScriptOf(variant);
+    }
+
+    function loadScriptOf(string calldata variant) external {
+        string memory j = vm.readFile(string.concat(_dir(), "entries.json"));
+        uint256 i;
+        while (
+            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
+                != keccak256(bytes(variant))
+        ) {
+            ++i;
+        }
+        string memory t = string.concat(".tokens[", vm.toString(i), "].rows[");
+        for (uint256 k; vm.keyExistsJson(j, string.concat(t, vm.toString(k), "]")); ++k) {
+            string memory r = string.concat(t, vm.toString(k), "].merkle[");
+            for (uint256 c; vm.keyExistsJson(j, string.concat(r, vm.toString(c), "]")); ++c) {
+                string memory x = string.concat(r, vm.toString(c), "]");
+                pq.loadRow(
+                    vm.parseJsonBytes(j, string.concat(x, ".input")), vm.parseJsonBytes(j, string.concat(x, ".output"))
+                );
+            }
+        }
     }
 
     /// The row's op 8 input accepted by the stand-in, and its `APPEND` loaded.

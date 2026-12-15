@@ -1279,6 +1279,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolAlreadyExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolAmountRange",
      "type": "error"
     },
@@ -1400,6 +1405,11 @@
     {
      "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPathMismatch",
      "type": "error"
     },
     {
@@ -3074,6 +3084,25 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolExcluded",
      "type": "event"
     },
     {
@@ -19545,6 +19574,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolAlreadyExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolAmountRange",
      "type": "error"
     },
@@ -19666,6 +19700,11 @@
     {
      "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPathMismatch",
      "type": "error"
     },
     {
@@ -21585,6 +21624,25 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolExcluded",
      "type": "event"
     },
     {

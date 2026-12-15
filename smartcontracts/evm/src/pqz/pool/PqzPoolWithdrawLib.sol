@@ -408,7 +408,8 @@ library PqzPoolWithdrawLib {
     }
 
     /// @dev PQP-0026's `aspRoot`: zero under `ALL` (`PoolNotCanonical`); under `CHAIN_DERIVED` one of the association tree's
-    ///      last roots, under `NAMED_ASP` one of `aspRoots` (`UnknownAspRoot`). The epoch's restart is Task 18's.
+    ///      last roots of the current epoch (an exclusion restarts the ring, PQP-0037), under `NAMED_ASP` one of `aspRoots`
+    ///      (`UnknownAspRoot`).
     function _aspRoot(PqzPoolStore.Layout storage l, PqzPoolDigest calldata a) internal view {
         uint8 m = l.config.associationMode;
         if (m == 0) {

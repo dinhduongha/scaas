@@ -381,6 +381,11 @@
    "error": ""
   },
   {
+   "sig": "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)",
+   "class": "BIT(5)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
    "sig": "pqzCancelVerifier(bytes32)",
    "class": "ADMIN",
    "error": "NotAdmin(bytes32)"

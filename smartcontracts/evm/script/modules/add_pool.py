@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14, 15, 16 and 17 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10 to 18 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -221,6 +221,35 @@ ROWS += [
         (RQP, OUTP),
     ),
 ]
+# Task 18 (PQP-0037, PQP-0110): the exclusion, on kinds 12 / 13 only (`CHAIN_DERIVED` exists there alone; bit 5)
+REG = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+REG_ROWS = [
+    row(
+        "034cfbb0",
+        f"poolExclude(uint64,bytes32,{DIGEST}[],bytes32)",
+        "poolExclude",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        ("uint64 depositNo", "bytes32 ref", "PqzPoolDigest[] calldata path", "bytes32 chainUid_"),
+    ),
+]
+REG_ERRORS = [
+    {"inputs": [], "name": "PoolAlreadyExcluded", "type": "error"},
+    {"inputs": [], "name": "PoolPathMismatch", "type": "error"},
+    {"inputs": [], "name": "RefRequired", "type": "error"},
+]
+REG_EVENTS = [
+    {
+        "anonymous": False,
+        "inputs": [
+            {"indexed": True, "internalType": "uint64", "name": "depositNo", "type": "uint64"},
+            {"indexed": False, "internalType": "bytes32", "name": "ref", "type": "bytes32"},
+        ],
+        "name": "PoolExcluded",
+        "type": "event",
+    },
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
@@ -421,7 +450,7 @@ E = json.load(open("script/modules/entries.json"))
 for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
-    es.extend(r for r in ROWS if r["sig"] not in have)
+    es.extend(r for r in ROWS + (REG_ROWS if k in REG else []) if r["sig"] not in have)
 # Tasks 10-17: the rows name them
 for n in (
     "PqzPoolDelivery",
@@ -447,11 +476,11 @@ A = json.load(open("script/modules/face_abi.json"))
 for k in PQZ:
     errs = A["kinds"][k]["error"]
     names = {e["name"] for e in errs}
-    errs.extend(e for e in ERRORS if e["name"] not in names)
+    errs.extend(e for e in ERRORS + (REG_ERRORS if k in REG else []) if e["name"] not in names)
     errs.sort(key=lambda e: e["name"])
     evs = A["kinds"][k]["event"]
     have = {e["name"] for e in evs}
-    evs.extend(e for e in EVENTS if e["name"] not in have)
+    evs.extend(e for e in EVENTS + (REG_EVENTS if k in REG else []) if e["name"] not in have)
     evs.sort(key=lambda e: e["name"])
 with open("script/modules/face_abi.json", "w") as f:
     json.dump(A, f, indent=1)

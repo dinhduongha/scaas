@@ -264,7 +264,8 @@ contract GroupsTest is Test {
     /// step 2 and its statement view; 10 -> 12. Task 12: the public deposit; 12 -> 13. Task 13: the public withdraw and its
     /// statement view; 13 -> 15. Task 14: the merged hidden withdraw and its statement view; 15 -> 17.
     /// Task 15: the two-step hidden withdraw's steps and their statement views; 17 -> 21. Task 16: the link and its view;
-    /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25.
+    /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25. Task 18: `poolExclude`, kinds 12 and 13 only
+    /// (`pqzORegNames`, PQP-0037).
     string[25] internal pqzONames = [
         "poolOn",
         "poolConfig",
@@ -292,6 +293,7 @@ contract GroupsTest is Test {
         "mtxPoolRagequit",
         "poolRagequitStatement"
     ];
+    string[] internal pqzORegNames = ["poolExclude"];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
     /// holds one; no other kind has O.
@@ -325,12 +327,13 @@ contract GroupsTest is Test {
         }
     }
 
-    /// @dev The pool rows of kind `k`: Zether's (`oRegNames` too on 10, 11), or the PQZ kinds'.
+    /// @dev The pool rows of kind `k`: Zether's (`oRegNames` too on 10, 11), or the PQZ kinds' (`pqzORegNames` too on 12, 13).
     function _poolRows(uint8 k) internal view returns (string[] memory r) {
         if (k == 4 || k == 5 || k == 12 || k == 13) {
-            r = new string[](pqzONames.length);
+            uint256 preg = k >= 12 ? pqzORegNames.length : 0;
+            r = new string[](pqzONames.length + preg);
             for (uint256 i; i < r.length; ++i) {
-                r[i] = pqzONames[i];
+                r[i] = i < pqzONames.length ? pqzONames[i] : pqzORegNames[i - pqzONames.length];
             }
             return r;
         }

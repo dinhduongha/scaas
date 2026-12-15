@@ -595,6 +595,12 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
     /// Kind 12: step 1 under PAUSE is `TokenPaused` (op 1's sender row); after the pause it lands.
     function test_paused_refuses() public {
         address t = _make(_reg());
+        // its step 1's association `APPEND` (Task 18: deposit 0's leaf), answered as the script's row 0 records it
+        string memory j = vm.readFile(string.concat(_dir(), "entries.json"));
+        string memory r = string.concat("$.tokens[?(@.variant == '", _name(_reg()), "')].rows[0].merkle[0]");
+        vm.mockCall(
+            PQZ, vm.parseJsonBytes(j, string.concat(r, ".input")), vm.parseJsonBytes(j, string.concat(r, ".output"))
+        );
         uint64 until = uint64(block.timestamp + 1 days);
         vm.prank(issuer);
         IRegulatedToken(t).pause(REF, until, EnvKit.codeUidOf(t));

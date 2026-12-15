@@ -41797,6 +41797,32 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "034cfbb0",
+    "sig": "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)",
+    "name": "poolExclude",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 depositNo",
+     "bytes32 ref",
+     "PqzPoolDigest[] calldata path",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "depositNo",
+     "ref",
+     "path",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -47370,6 +47396,32 @@
      "out"
     ],
     "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "034cfbb0",
+    "sig": "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)",
+    "name": "poolExclude",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 depositNo",
+     "bytes32 ref",
+     "PqzPoolDigest[] calldata path",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "depositNo",
+     "ref",
+     "path",
+     "chainUid_"
+    ],
+    "returns": "",
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
