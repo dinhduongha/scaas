@@ -51,7 +51,7 @@ PROFILE = ["clients/scaas-profile/"]
 # the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
 NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 # the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
-ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx"]
+ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt"]
 
 JOBS = {
     # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
@@ -135,7 +135,14 @@ JOBS = {
     "ua-cxx": ["clients/ua-cxx/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     # the pool's state reader (zether-pool L3 Task 25) reads the pinned layout of the pool's storage words
     "ua-c": ["clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
-    "ua-qt": ["clients/ua-qt/", "smartcontracts/vectors/", "smartcontracts/near/", "smartcontracts/algorand/"] + UARS,
+    "ua-qt": [
+        "clients/ua-qt/",
+        "smartcontracts/vectors/",
+        "smartcontracts/near/",
+        "smartcontracts/algorand/",
+        NAMESPACES,
+    ]
+    + UARS,
     # ua-py, ua-go, ua-cs load libscaas_ua_c (the wallet surface, MD-3): the job builds clients/ua-c first
     "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,

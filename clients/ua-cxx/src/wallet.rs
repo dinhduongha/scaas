@@ -1476,7 +1476,7 @@ fn pool_keys_load(transcript: &[u8]) -> R<()> {
 }
 /// The pool's commands (JSON `[{name, doors, fields}]`, `doors` the bits 1 free, 2 spend, 4 and 8 a viewing handle): the list
 /// a wrapper's surface test reads. Names and fields are ASCII identifiers: no escape needed.
-fn pool_commands() -> String {
+pub fn pool_commands() -> String {
     let q = |s: &&str| format!("\"{s}\"");
     let list: Vec<String> = pool::POOL_COMMANDS
         .iter()
