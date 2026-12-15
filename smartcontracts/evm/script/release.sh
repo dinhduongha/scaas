@@ -94,7 +94,7 @@ if [ "${1:-}" = --self-test ]; then
     echo '{"metadata":{"settings":{"viaIR":true}}}' >"$T/out/release/WrappedPqzToken.sol/WrappedPqzToken.json"
     mkdir -p "$T/out/release/pqz/WrappedPqzToken.sol"
     ! faces "$T" 2>/dev/null || { echo "self-test: a nested twin passed" && exit 1; }
-    for bad in out out/ . / /tmp/x out/.. out/../src cache/x; do
+    for bad in out out/ . / /var/x out/.. out/../src cache/x; do
         FOUNDRY_OUT=$bad
         ! prepare "$T" 2>/dev/null || { echo "self-test: FOUNDRY_OUT=$bad was accepted" && exit 1; }
     done
