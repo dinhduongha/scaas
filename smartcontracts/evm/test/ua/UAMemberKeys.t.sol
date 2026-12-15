@@ -330,30 +330,47 @@ contract UAMemberKeysTest is MemberKeysBase {
             }
             (bytes memory input,,, uint256 count) = v.listInput(G, _full(keys.length), _hi(keys.length));
             assertEq(count, keys.length);
-            bytes memory want;
-            for (uint256 i; i < keys.length; ++i) {
-                want = bytes.concat(want, keys[i]);
-            }
+            bytes memory want = _cat(keys);
             _assertKeys(input, want);
             // gaps: every third member, and the last
             uint16[] memory x = new uint16[]((keys.length + 2) / 3 + 1);
-            bytes memory gaps;
+            bytes[] memory gapKeys = new bytes[](x.length);
             uint256 k;
             for (uint256 i; i < keys.length; i += 3) {
+                gapKeys[k] = keys[i];
                 x[k++] = uint16(i);
-                gaps = bytes.concat(gaps, keys[i]);
             }
             if ((keys.length - 1) % 3 != 0) {
+                gapKeys[k] = keys[keys.length - 1];
                 x[k++] = uint16(keys.length - 1);
-                gaps = bytes.concat(gaps, keys[keys.length - 1]);
             }
             assembly ("memory-safe") {
                 mstore(x, k)
+                mstore(gapKeys, k)
             }
+            bytes memory gaps = _cat(gapKeys);
             (input,,, count) = v.listInput(G, _bitmap(x), _hi(k));
             assertEq(count, k);
             _assertKeys(input, gaps);
         }
         assertGe(rows, 1, "the N = 64 row at least");
+    }
+
+    /// The parts in order, in one allocation: a `bytes.concat` per part copies the whole buffer each time, so the frame's
+    /// memory grows quadratically (131,639,616 B at the N = 513 row, above Foundry's default memory_limit of 2^25 B).
+    function _cat(bytes[] memory parts) internal pure returns (bytes memory out) {
+        uint256 n;
+        for (uint256 i; i < parts.length; ++i) {
+            n += parts[i].length;
+        }
+        out = new bytes(n);
+        uint256 at;
+        for (uint256 i; i < parts.length; ++i) {
+            bytes memory b = parts[i];
+            assembly ("memory-safe") {
+                mcopy(add(add(out, 32), at), add(b, 32), mload(b))
+            }
+            at += b.length;
+        }
     }
 }
