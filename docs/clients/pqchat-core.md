@@ -63,7 +63,8 @@ message stores `matrix`, `chain` (a `PqChat` instance) and `chainstore` (a `PqCh
 (`callMember`, `callOffer`, `callAnswer`, `callCandidates`, `callKey`), the HCS, Waku and libp2p adapters,
 device linking and the epoch-key export (UA-7 P6, §14 O5), and records authored by an `msig` (an `msig` admin's epoch or removal,
 an `msig` topic owner), whose co-signers need the full record on other devices (`MsigAuthorPlanned`). A content of a type out of
-scope is shown as unsupported and never acted on (UA-7 P49).
+scope is shown as unsupported and never acted on (UA-7 P49). This includes
+[`paymentRequest`](#payment-request) until the SPECIFIED support in §1.1 is built.
 
 <a id="chainstore-entry"></a>**The `chainstore` entry is served** (owner 2026-11-28: implemented before the tag; its means
 controller calls, CLI-PQC-0002's Change in [decisions](../decisions.md)): a session that lists
@@ -124,8 +125,15 @@ carries the canonical bytes of a single `receive` or `pay-request` in
 [UA-7 §6.4.1](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md) JSON represents each part as lowercase
 `0x`-hex. The decoded bytes must match the QR parts byte for byte. There is no second set of payment fields in chat.
 
-Apply the session's content and store limits and QR §7's bounds before allocation. An oversized message
-follows the existing `ContentTooLarge` rule per store. Never truncate or drop a part. After ordinary message verification and opening, pass the parts through
+Apply the session and QR §7 bounds before allocation. Before sealing or selecting stores, count the complete canonical JSON
+content in UTF-8 bytes, including common fields, hex prefixes and framing. Above S5's 16,380-byte limit
+([CLI-PQC-0003](../decisions/CLI-PQC-0003.md)), refuse the send with `ContentTooLarge` for the whole session.
+Even the [smallest PQZ payout key](../contracts/pq-zero-knowledge.md) takes 16,384 bytes, or 32,768 hex digits
+alone. Until the sender can carry it, every PQZ payout bundle fails this check, even on Matrix. Never split
+the request across messages, truncate it or drop the bundle. For content that fits, apply the existing
+per-store envelope limits separately.
+
+After ordinary message verification and opening, pass the parts through
 the SDK's QR import and review (§9). A malformed or incomplete request or any other payload kind offers no payment.
 The chat sender's identity does not verify a payee signature. Receiving a message never signs or submits a payment.
 Test round trips and refusals against the shared [QR §10 vectors](../superpowers/specs/2026-11-28-qr-payloads.md#10-vectors).

@@ -127,13 +127,26 @@ on every channel, including [PqChat](../../clients/pqchat-core.md#payment-reques
 | `amount-hidden` | Zether confidential transfer or PQZ confidential transfer | Token and recipient UA. The SDK reads the transfer key from the registry or token under the respective protocol |
 | `anonymous` | Zether pool payment or PQZ pool payment | Token, recipient UA and the `pool` map below, including the payment KEM public key |
 
-**Suggested amount.** On all three paths, `amount` is optional (`u256`, §4.3, in base units). When absent, ask the
-payer to enter an amount. Never substitute zero for an omitted suggestion.
+**Suggested amount.** On all three paths, `amount` is optional (`u256`, §4.3). The wire value and the value
+in the payee's digest count the token's smallest **public** units (the native coin's smallest units for a
+native payment). Display both the suggestion and the payer's choice in the same asset using its decimals,
+without rounding. If the decimals are unknown, label the integers as base units. When the suggestion is absent,
+ask the payer to enter an amount. Never substitute zero for an omitted suggestion.
 The wallet always shows the payment path. On export and import it labels a present value “Payee’s suggestion”. Anyone who can read
 the request can read the suggestion, even for a private payment. The payer can enter any amount the operation allows.
 Show “You pay” separately. Use the payer's choice for the quote, review, confirmation, proof where required and
 payment signature. Changing that choice requires a fresh quote and confirmation. It leaves the original request
 and any payee signature intact. Neither the suggestion nor that signature proves payment. Never copy the suggestion into a confidential `signed-op` (§6).
+
+**Payer's choice.** Parse the choice exactly into whole public base units `p`. A public payment uses `p`
+directly. For an amount-hidden transfer or anonymous payment, read the selected token's `shieldScale` from
+the active chain through the SDK. One shielded unit costs that many public units
+([CTR-ZTH-0004](../../contracts/zether.md#CTR-ZTH-0004), [PQZ accounting](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0017),
+[ZAP-0014](2026-11-30-zether-anonymity-contract.md#ZAP-0014), [PQZ pool accounting](2026-11-30-pqz-anonymity-contract.md)).
+Require a positive scale and an exact quotient. Pass `p / shieldScale` shielded units to the corresponding
+transfer or pool builder, subject to its range, denomination and fee checks. Never assume a missing scale is one.
+For fractional base units or a nonzero remainder, report `QrAmountNotScaled` and ask for a new choice before
+quoting, proving or signing. An unrepresentable suggestion remains visible, editable and verifiable.
 
 **Validation.** Apply the same checks on export and import. Refuse a missing or unknown path or a token that cannot
 use the selected path (`QrMalformed`), and a field from another path (`QrFieldUnknown`). Never fall back to a public
@@ -175,7 +188,7 @@ forms of §4.1, the EIP-681 export of §8.1) for an account without a backup whi
 
 **scaas-app's default build** (no SDK, no SCaaS signing) shows a `receive` with `to_address` for a native account it holds,
 and scans only such a `receive`, in the symbol or either URI form: it maps the chain pair to a chain by the chain-key table of its
-release data (§4.1), refuses an unknown pair (`ProfileMismatch`), a `to_ua`, a `pay_no` and every other kind (`QrNeedsScaas`), and shows its own native wallet's
+release data (§4.1), refuses an unknown pair (`ChainProfileMismatch`), a `to_ua`, a `pay_no` and every other kind (`QrNeedsScaas`), and shows its own native wallet's
 review before its own confirm. Every rule of §9 holds there except the SDK's review and quote, which its native wallet replaces.
 
 ### 3.2 `pay-request`
@@ -183,7 +196,9 @@ review before its own confirm. Every rule of §9 holds there except the SDK's re
 **SPECIFIED.** Every `pay-request` carries the chain pair (§4.3), `payment`, `token` and `to` (payee UA, `bytes32`).
 It may include the §3 suggestion and `payer` (subject id, `bytes32`, absent when anyone may pay). An anonymous
 request also carries `pool`. The amount-hidden and anonymous paths use their own operation, expiry and replay
-rules. Neither uses `PayMeta`, `entryRef` or the public payment lane.
+rules. Neither uses `PayMeta`, the public payment's `metaPayId` reference or its `payLane(entryRef)`.
+[Zether](../../contracts/zether.md) and [PQZ](../../contracts/pq-zero-knowledge.md) confidential transfers
+each produce their own protocol's `entryRef`.
 
 **Public path only.** Add the named fields of [CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003) and
 [CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026), `meta` (`salt`, `pay_no`, `save`, `schema`, `body`) and
@@ -227,10 +242,12 @@ string, including the path, presence and value of the suggestion and every appli
 PaymentRequest(bytes32 chainUid,string token,bytes32 to,string payment,bool hasAmount,uint256 amount,bytes32 salt,bytes32 payNo,bool save,uint16 schema,bytes body,uint256 validUntil,bytes32 payer,string relayer,PoolRequest pool)PoolRequest(uint8 family,uint64 kemVersion,bytes32 kemPkHash,bytes kemPk,uint32 k,bytes aK,RequestBundle bundle)RequestBundle(uint8 scope,uint64 version,bytes pqzKey,bytes32 pqzKeyHash,bytes openKem,bytes32 openKemHash)
 ```
 
-`token` and `relayer` use the envelope's address text (§4.3). `aK` is `a_k`. `hasAmount` is true exactly when
+Use the [§4.4 fields](#request-parts) by name. Map `chain_uid` to `chainUid`, `valid_until` to `validUntil`
+and `pool.a_k` to `pool.aK`. Take `salt`, `payNo` (from `pay_no`), `save`, `schema` and `body` from `meta`.
+`token` and `relayer` use the envelope's address text (§4.3). `hasAmount` is true exactly when
 `amount` is present, distinguishing a suggested zero from omission. Only for hashing, fill absent fields recursively
 with their type's zero value (empty dynamic strings and bytes, false booleans, zero numbers and fixed bytes).
-`body` is empty for schema 0. The payer's choice never enters this digest.
+For pinned keys use §6.1's dynamic-byte hashes. The payer's choice and transport framing never enter this digest.
 A present `payer` or `relayer` that is itself zero (32 zero bytes or the family's zero address) is `QrNotCanonical`.
 Swapping the relayer hint on a signed request fails signature verification. It is signed by the payee's UA through `ua-rs` under a new off-chain purpose
 `scaas.ua.purpose.pay-request.v1` (outside every contract's purpose list, as the seal purpose is,
@@ -259,7 +276,7 @@ Both directions of the hand-off use it:
 - **Scan and submit** ("pay the partner's gas from a scanned QR"). The scanner's SDK runs `Op::import_signed` on the assembled
   blob with every check of §27.5 (c), as built (`clients/scaas-sdk/src/op/handoff.rs`), quotes it, shows the review and, on the
   user's confirm, submits it as a self-relay paid by the scanner's native key. The checks, in their order: the chain
-  (`ProfileMismatch`; the info part's chain pair besides, §4.3); a listed token of the profile (`ProfileMismatch`); the kind
+  (`ChainProfileMismatch`; the info part's chain pair besides, §4.3); a listed token of the profile (`ChainProfileMismatch`); the kind
   (`ImportKindRefused`; a confidential kind is refused until §6's import is built); the payee: where the struct has `to` or
   `payment.to`, it is one of the scanner's ids (`ImportNotPayee`); the relayer: `MODE_RESTRICT_RELAYER` clear (unbound, `relayer`
   and `feeRecipient` zero by `canon`), or set with `relayer` the scanner's payer address, else `ImportRelayerBound` (an operation
@@ -298,7 +315,7 @@ screen in that flow.
 The registration blob (SDK spec §7, up to 768 KiB) has no QR form in this frame: a PQ registration with a PQZ key's proof
 exceeds every bound of §6 and goes as a file, as today. No payload carries a secret: no seed, private key, key handle export,
 passphrase, PQZ opening in clear, Zether sender randomness or seed, opening token, or the plaintext of an encrypted `PayMeta`
-body. Every envelope field of every kind is in the schema tables of §4.3; an unknown field is refused, and inside `op` the
+body. The envelope schemas in §§4.3–4.4 reject unknown fields. Inside `op` the
 rebuild by `ua-rs` refuses any field the struct does not have, so a secret has no field to travel in.
 
 ## 4. The canonical form
@@ -342,7 +359,7 @@ outside the set is `QrNotCanonical`.
   duplicate either way is refused when loaded), so decoding maps `<chain>` to the pair and re-encoding maps the pair back to the
   same key: C-Chain and Fuji are two keys and two pairs, never one. A key is never reused for another chain; a release whose
   table moves a key's pair (a reset of a chain SCaaS runs) is a new version, and a readable text made before it then names the
-  new pair (a residual, §11). An unknown key is `ProfileMismatch`, its message saying "unknown chain key" (perhaps a newer
+  new pair (a residual, §11). An unknown key is `ChainProfileMismatch`, its message saying "unknown chain key" (perhaps a newer
   release's), apart from "another chain".
 - **Canonical.** A readable text decodes to exactly one canonical CBOR payload and is accepted only if re-encoding that payload
   under the same table gives back the same text (an unknown, duplicated or out-of-order parameter, upper-case hex, a leading
@@ -421,9 +438,9 @@ Every info part carries `kind` and, except `link`, the **chain pair** of [NET-AL
 `chain_uid` (`bytes32`) and `chain_id` (`uint`), the latter present exactly when the family's chain profile names a chain id
 (`ChainProfile.chain_id`: the EVM, Hedera) and absent elsewhere, where `chain_uid` is the chain's whole identity. A payload is
 bound to one chain: a pair that is not the active profile's (either half differing, `chain_id` missing where the profile has one
-or present where it has none) is `ProfileMismatch` (§9). Avalanche C-Chain and Fuji, Ethereum and ETC share a `chain_uid` and
-differ in `chain_id`, so a request made on one is refused on the other in every form. A `signed-op`'s `op` keeps the blob's own
-`chain_uid`, as built; its info part carries the pair beside it, and the two `chain_uid`s must be equal (`ProfileMismatch`).
+or present where it has none) is `ChainProfileMismatch` (§9). Avalanche C-Chain and Fuji have distinct chain pairs
+([NET-ALL-0022](../../networks/README.md#NET-ALL-0022)), so a request made on one is refused on the other in every form. A `signed-op`'s `op` keeps the blob's own
+`chain_uid`, as built; its info part carries the pair beside it, and the two `chain_uid`s must be equal (`ChainProfileMismatch`).
 
 **`op`** (a `signed-op`'s info part) is the hand-off blob, its names byte for byte (camelCase inside `message` and `extra`, as
 built), without the signatures that go to slots (§3.3), mapped from its JSON by shape with one closed rule: a JSON string that
@@ -437,6 +454,44 @@ struct tables lives in the core. The one exception is the pinnable-path table of
 **Frames are not packed fields.** A signature or bulk part's `data` is a slice of one object's canonical bytes (§5, §6): a
 transport frame. Reassembled, it decodes as the typed map it was cut from, or the assembly is refused; no frame is ever read
 as a parameter.
+
+<a id="request-parts"></a>
+### 4.4 Request parts
+
+**SPECIFIED.** For both request kinds, the map after `SQ ‖ 0x01` is the info map below or a §5.1 frame.
+Only frames carry `part`. The following maps are closed. Use §4.2 ordering and §4.3 types. Omit an absent
+optional field entirely, including `amount` (a suggested zero is the text `0`). The zero values for digest
+construction in §3.2 never supply missing wire fields.
+
+| Map | Fields |
+|---|---|
+| Info, both kinds | `kind` and `payment` (text), the chain pair, `token` (address, omitted only for the native coin), optional `amount` (u256), `sigs` and the applicable rows below |
+| Info, `receive` | `to_ua` (bytes32) or `to_address` (address), optional `pay_no` (bytes32) and `relayer` (address), subject to §3.1 |
+| Info, `pay-request` | `to` (bytes32), optional `payer` (bytes32). Only on the public path, require `meta` and `valid_until` (uint) and allow `relayer` (address) |
+| `meta` | `salt` and `pay_no` (bytes32), `save` (bool), `schema` (uint), `body` (bytes). All five are required. For schema 0 encode an empty byte string (`0x40` in CBOR). The readable URI omits that parameter and decoding restores it. For schemas 1 and 2 require nonempty bytes |
+| `pool` (info, anonymous only, required there) | `family`, `kemVersion`, `k` (uint), `kemPkHash` (bytes32), `kemPk`, `a_k` (bytes), and `bundle` only for a PQZ payout. Apply §3's family-specific widths and checks |
+| `pool.bundle` | `scope`, `version` (uint), `pqzKeyHash` (bytes32). Include `openKemHash` (bytes32) exactly for the two off-chain scopes, zero when the record has no opening key ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)). The keys themselves travel in bulk |
+
+**Signature.** `sigs` is an empty map for every `receive` and unsigned `pay-request`. For a signed
+`pay-request` its sole key is `payee`, whose value is a map of `digest` (bytes32, §3.2) and `count` (uint,
+1–16). Each signature frame has `slot` equal to `payee`. The signer is `to`. The assembled signature object
+is the [UASig](../../contracts/accounts.md#CTR-UA-0036) map of `keyData` (bytes), `signature` (bytes) and
+`members` (array). Each member is a map of `index` (uint), `sig` (bytes) and `members` (array of maps
+containing only `index` and `sig` of the same types). Preserve member order, enforce uint16 indices
+and include unused byte strings and arrays as empty values.
+
+**Bulk.** The info map has a `bulk` field exactly when `pool.bundle` is present. It is a map of `len` (uint,
+encoded bulk object length), `k` (uint, source fragment count under §5.4) and `pins` (map). Each pin's key
+is a literal path. Require `pool.bundle.pqzKey` and include `pool.bundle.openKem` exactly when the record
+has an opening key. Each value is a map of `len` (uint, raw key length) and
+`hash` (bytes32, `keccak256` of those raw bytes). The bulk object is a flat map with exactly the same text
+keys and the raw byte strings as values. Check lengths and hashes (§6.1). In the info map, `pool` and
+`bundle` are nested maps. Dots are literal only in pin and bulk object keys.
+
+Encode each assembled object as a single §4.2 map without the part prefix. Compute §5.1's `len` and
+`crc32` over that encoding before padding. Frame it under §5 with the declared count (`bulk.k` for bulk).
+In file and chat order, emit the info part, then the signature frames in ascending `seq`, then the systematic
+bulk frames in ascending `seq` when carried in-band.
 
 ## 5. Size: the split by meaning
 
@@ -452,7 +507,7 @@ takes level M as an option (§8.1), and the part counts below then grow. One tab
 |---|---|---|---|
 | `part` | text | `sig` | `bulk` |
 | `info` | bytes32 | the binding hash (§5.2 (2)) | the same |
-| `slot` | text | the signature's slot (`auth`, `pqzAuth`, …) | absent |
+| `slot` | text | the signature's slot (§4.4 for requests, §3.3 for operations) | absent |
 | `seq` | uint | 1 to `count` | 1 to 2^32 − 1 (above `count`: repair frames) |
 | `count` | uint | the slot's parts, as the info part declares | k, the bulk's source fragments |
 | `len` | uint | the signature object's length | the bulk object's length |
@@ -520,7 +575,7 @@ whose key the registry holds sends no key data and needs fewer parts. Key and si
 | `mldsa65` | 3,309 + 1,952 = 5,261 B | 2 | 5 |
 | `mldsa87` | 4,627 + 2,592 = 7,219 B | 3 | 7 |
 | `slhdsa128s` | 7,856 + 32 = 7,888 B | 3 | 7 |
-| `msig` | the members' signatures together | as their sum; above 16, file form | — |
+| `msig` | the members' signatures together | as their sum, subject to §5.2 (4) | — |
 
 A PQZ entry signed by an `mldsa65` holder has two slots (`auth` and `pqzAuth`), so four signature parts at the default.
 
@@ -583,8 +638,7 @@ carries.
 
 ### 6.1 Pins in the info part
 
-**PQZ request keys (SPECIFIED).** For §3's PQZ payout bundle, always pin `pool.bundle.pqzKey` and, when present,
-`pool.bundle.openKem` by the same path, length and hash rule below. These are the only pinnable request fields.
+**PQZ request keys (SPECIFIED).** Only [§4.4's key paths](#request-parts) may be pinned in a request.
 Keep the payment `kemPk` in the info part. Check the assembled keys against both the transport pins and PQP-0092's
 own key hashes before use. Missing or oversized keys never turn a payout request into a note-only request.
 
@@ -803,8 +857,8 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   signature (the payer's `UAMetaTransfer`, the scanner's native transaction for a self-relay) is made only on the user's
   confirm of the assembled payload's review ([CLI-SDK-0036](../../decisions/CLI-SDK-0036.md)), and a fresh quote above the reviewed
   one asks again ([CLI-PQV-0018](../../clients/pqvault-core.md#CLI-PQV-0018)).
-- **Mismatches.** A chain pair that is not the active profile's (§4.3): refused (`ProfileMismatch`). A `signed-op` contract that is not
-  a listed token of the profile: refused (the import's `ProfileMismatch`). A `receive` or `pay-request` token that is not
+- **Mismatches.** A chain pair that is not the active profile's (§4.3): refused (`ChainProfileMismatch`). A `signed-op` contract that is not
+  a listed token of the profile: refused (the import's `ChainProfileMismatch`). A `receive` or `pay-request` token that is not
   listed: a Caution with the address, and the user decides. A `pay-request` that names a `payer` other than the scanning account:
   `QrPayerMismatch`.
 - **Expiry.** `valid_until` shown where present. A public `pay-request` less than 120 s ahead of now is `QrExpired`, a `signed-op` the import's
@@ -848,7 +902,7 @@ one thing.
 | `chain_keys.json` | the chain-key table version the vectors use (§4.1), its EVM rows equal to `chain-uids.json`'s; the readers load it, never their own table |
 | `receive.json` | public requests to a UA id and a native address (EVM, Sui, and Solana with its base58 case kept); with and without `amount`, `pay_no`, `token`, `relayer`: canonical hex, the base64url URI and the readable URI of each (a row with no readable form says so); the same `receive` on `avalanche-mainnet` and `avalanche-testnet`: two byte forms, two texts |
 | `pay_request.json` | public requests, unsigned and payee-signed, each with and without `payer` and with and without a `relayer` hint: the `PaymentRequest` digest of each (§3.2, including `hasAmount`); `entryRef` equal to the metatx vectors' `metaPayId` for the same `PayMeta`; the payer's `UAMetaTransfer` digest for a request with a non-zero hint, unbound (both mode bits clear, built once with the hint copied into a message `relayer` and once with zero: one digest, equal to the digest of a request without a hint) and bound (`MODE_RESTRICT_RELAYER`, `relayer` = the hint: another digest); the readable URI of every unsigned row; one row on a v1 family |
-| `receive.json`, `pay_request.json` on all paths | For each of Zether and PQZ, use the same token on the public, amount-hidden and anonymous paths. For each path test omission, zero and a positive suggestion. Pin the named fields, canonical parts, both URI forms where available and byte equality after PqChat round trip. Include a PQZ note-only request and one with the payout bundle. For `pay-request` cover unsigned and signed forms with distinct digests for omission and zero. |
+| `receive.json`, `pay_request.json` on all paths | For each of Zether and PQZ, use the same token on the public, amount-hidden and anonymous paths. For each path test omission, zero and a positive suggestion. Pin the named fields, canonical parts and both URI forms where available. For `pay-request` cover unsigned and signed forms with distinct digests for omission and zero. Apply the codec and delivery tests below. |
 | `eip681.json` | native with and without `amount`, a plain ERC-20 with `amount`, each as exact text in EIP-55 case and as the symbol's bytes |
 | `signed_op.json` | a secp256k1 transfer (info + 1 signature part); **an `mldsa65` derived-UA payment: info part + 2 signature parts**; an `slhdsa128s` op (3 parts); the `mldsa65` payment at a 1,140-byte maximum (5 parts); a byte string with a digit run and Shift-JIS-shaped pairs; each assembled from every order of its parts; a confidential transfer unbound and one bound to the scanner, and an unshield, each with its review rows (the fixed line, the public signed fields, the front-running line when unbound) |
 | `bulk.json` | a Zether single transfer (k = 6, systematic and the first repair frames); a PQZL transfer at `n2048-kmax1024` (k ≈ 68) with repair frames and a decode from a mixed subset; a class (c) row (pins only, the bulk file beside it); a digest rebuilt from pins for `UAPqzTransfer` (`bytes[]`, `bytes` in a struct array) equal to the full struct's digest in `typed_ops.json` |
@@ -860,8 +914,22 @@ Additional `negative.json` pairs for [§3](#payment-requests) change one field e
 `payment`, an unsupported path, public metadata on a confidential transfer, a missing pool key, wrong family,
 wrong key hash, a foreign token, a missing pinned payout key and a bundle on Zether. Against a valid payee signature,
 remove a suggested zero or change the suggestion. Separately substitute a payee signature from another path or
-another valid KEM record. Require digest or signature failure. Run the request rows through both channels, with a
-positive control for each store that fits the message and a size refusal where it does not fit.
+another valid KEM record. Require digest or signature failure.
+
+**Request encoding.** Pin one payee-signed PQZ `pay-request` with both payout keys at the default part size
+in `pay_request.json`. Pin the §4.4 info bytes and binding hash, the digest from the full request and from
+pins (equal), the signature and bulk objects and every systematic part. Require byte equality in clientkeys,
+Rust and the PqChat hex codec, including decoding the ordered part strings back to bytes without sending.
+In separate negative rows change the slot name, replace the `sigs` map with an array, omit a pin, nest a
+dotted bulk key or change a pinned length. For a public schema-0 control, omit the required empty CBOR
+`body` and require refusal. Its readable URI must restore the empty byte string.
+
+**Chat delivery.** Follow [PqChat §1.1](../../clients/pqchat-core.md#payment-request). Round-trip fitting
+requests through each store that accepts the envelope and compare the recovered parts byte for byte.
+Use a fitting unsigned PQZ note-only request as the control. Adding the payout bundle must give `ContentTooLarge`
+before store selection, with zero sends, including with Matrix alone. Test the common content limit at
+the boundary and one byte above, and a store's smaller envelope limit separately where applicable.
+For malformed requests that fit, require the same import refusals after chat delivery as on direct QR import.
 
 ## 11. Tests and gates
 
@@ -872,11 +940,21 @@ assembles to the same payload; `cargo build --target wasm32-unknown-unknown` of 
 `cargo tree -e features` showing no `image` feature in the SDK's tree; the image layer's round trip (PNG, SVG, APNG, the set)
 and the binary vectors through the chosen decoder, with one byte-mode segment required; a test that `sign_typed` refuses the
 by-hash builder input; a test that importing a confidential `signed-op` addressed to the importer makes no call to a
-decapsulation, PQZ or Zether decryption handle (a counting spy, with the ordinary balance read as its positive control); the
-wallet's review on every request path with a suggestion of 10 and a chosen amount of 7 (show both labels,
-build for 7, keep the original request verifiable, never attach 10 to a confidential `signed-op`), and with no
-suggestion (ask the payer for the amount). Check that registry publication remains byte-identical. Test the
-TUI's snapshot of a drawn QR at a size that holds it; the review rows the rulings added, each against its exact text: the
+decapsulation, PQZ or Zether decryption handle (a counting spy, with the ordinary balance read as its positive control).
+
+For each request kind and each token family, use a six-decimal token with `shieldScale = 10,000`.
+Suggest 100,000 public units and choose 70,000. Show the two labels with 0.10 and 0.07 tokens.
+Build for 70,000 on the public path and 7 shielded units on the amount-hidden and anonymous paths
+using operations that admit 7. Check the quote, proof where applicable and signed payment. Change the choice
+to 70,001. The public payment needs a new quote and confirmation. Both private choices must fail with
+`QrAmountNotScaled` before a new quote, proof or signature. A signed suggestion of 70,001 still verifies
+and allows a choice of 70,000. Repeat at scale 1 with a suggestion of 10 and choice of 7, and with no
+suggestion (prompt the payer). Keep the original request verifiable and its suggestion out of confidential
+`signed-op` payloads. Check that registry publication remains byte-identical.
+
+Export a native EVM `receive` to an address with only `amount` among §8.1's warning fields. Require the
+clear-text warning for both `scaas:` forms and EIP-681, including for zero. Omit `amount` as the control.
+Test the TUI's snapshot of a drawn QR at a size that holds it; the review rows the rulings added, each against its exact text: the
 confidential fixed line with its public-field names, the relayer row in both states derived from the mode bits (and not from the
 field), the unsigned Caution of every readable import, "payee is a contact" apart from "signed by"; a CLI end-to-end on a local chain: `op hand-off` → `qr hand-off` →
 `qr export --format png-set` → `qr import` → `op import-signed` → submit, for a secp256k1 and an `mldsa65` signer. Before the
@@ -935,7 +1013,7 @@ Named refusals of the format core and the SDK's QR calls (the CLI maps each to i
 cannot carry), `QrNotScaas` (an EIP-681 or other non-`scaas:` URI scanned), `QrNoReadableForm` (a payload the readable URI form
 cannot carry),
 `QrPayeeFeeRefused` (a payee-fee settlement, which no QR form carries, at export and import), `QrSchemaRefused`,
-`QrPayMetaRefused`,
+`QrPayMetaRefused`, `QrAmountNotScaled` (the payer's choice cannot be expressed in whole operation units),
 `QrPayerMismatch`, `QrExpired`, `QrSourceRefused`, `QrNeedsScaas`, `QrNotFound` (no QR in an image), `QrImageTooLarge`,
-`QrTerminalTooSmall`; and the existing `ProfileMismatch` (a chain pair not the active profile's, or an unknown chain key, the
-message telling which) and `Import*` refusals of the hand-off import.
+`QrTerminalTooSmall`; and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
+unlisted hand-off contract, the message telling which) and `Import*` refusals of the hand-off import.
