@@ -76,3 +76,48 @@ TASKS["25"] = [
         "('UAPoolProof', None) != ('', {'verified': True})",
     ),
 ]
+
+# --- ua-py (scaas_ua.wallet over libscaas_ua_c; the secret rows through ua-c's test-only library) ---
+_PY = "clients/ua-py"
+
+
+def uapy_test(cls):
+    """ua-c's product (debug) and test-only libraries built, then one class of ua-py's tests/test_pool.py."""
+    return (f"cd {_UC} && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+            " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+            f" --target-dir target/vectors && cd ../ua-py && SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so"
+            f" ../../scripts/capped python3 -m unittest tests.test_pool.{cls}")
+
+
+TASKS["25"] += [
+    (
+        "uapy-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uapy_test("PoolDelivery.test_request_rows"),
+        "'KemHashMismatch' != 'AnonRequestForeign'",
+    ),
+    (
+        # a row read through ua-c's test-only library
+        "uapy-opening-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        uapy_test("PoolDelivery.test_opening_rows"),
+        "'LeafMismatch' != 'Aead'",
+    ),
+    (
+        "uapy-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uapy_test("PoolPayment"),
+        "'AnonRequestUnverified' != 'KemHashMismatch'",
+    ),
+    (
+        # one pool command dropped from the binding's list
+        "uapy-command-dropped",
+        [(f"{_PY}/scaas_ua/wallet.py",
+          '    return _str(_c("pool_commands"), cap=1 << 16)',
+          '    return json.dumps([c for c in json.loads(_str(_c("pool_commands"), cap=1 << 16)) if c["name"] != "poolScan"])')],
+        uapy_test("WalletPool.test_pool_commands_are_the_facade_list"),
+        "Lists differ",
+    ),
+]

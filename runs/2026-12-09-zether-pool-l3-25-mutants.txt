@@ -1,4 +1,4 @@
-# 25 mutants at commit 8454b7a84 (name | outcome | test); two runs (5 + 2), the same commit
+# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0
 uac-request-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
@@ -6,4 +6,8 @@ uac-published-outcome-replaced | killed | python3 -m unittest tests.test_vectors
 uac-command-dropped | killed | python3 -m unittest tests.test_vectors.WalletPool.test_pool_commands_are_the_facade_list
 uac-entry-row-ctx | killed | python3 -m unittest tests.test_vectors.PoolEntryRows.test_withdraw_rows
 uac-ragequit-public-short | killed | python3 -m unittest tests.test_vectors.WalletPoolRelease.test_proving_end_to_end
-7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+uapy-request-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolDelivery.test_request_rows
+uapy-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolDelivery.test_opening_rows
+uapy-published-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolPayment
+uapy-command-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_pool_commands_are_the_facade_list
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

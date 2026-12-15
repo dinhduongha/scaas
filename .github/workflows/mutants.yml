@@ -115,6 +115,17 @@ jobs:
       - name: clientkeys dependencies
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
+      # a signer wrapper's toolchain, as its own CI job provisions it, when the runner's text names the wrapper (zether-pool L3
+      # Task 25, fix round 2 R2-8: a shard without its toolchain is red, never skipped)
+      - id: wrap
+        name: wrappers the runner names
+        run: |
+          for w in ua-py; do
+            if grep -rqF -- "clients/$w" "$RUNNER" runs/mutants/; then echo "${w//-/_}=true" >>"$GITHUB_OUTPUT"; fi
+          done
+      - name: ua-py dependencies
+        if: steps.wrap.outputs.ua_py == 'true'
+        run: pip install -r clients/ua-py/requirements.txt
       # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
       - name: cargo fetch (locked)
         run: |
