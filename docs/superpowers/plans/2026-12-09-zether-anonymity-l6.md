@@ -87,6 +87,7 @@ column says what a task needs **technically**; whether it may start before the m
 | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` | 26 | 10 |
 | `zether_anon_audit_scan` | 27 | 4 |
 | another relayer: the rebuild at a new fee, both attempts live | 28 | 7, 11 |
+| `Op::revise`, the kept withdraw operation's re-confirmation with a revised `change` or `payout` (ZAP-0059; re-review 7, Codex L6-15 = Opus L6-17) | 28 | 7, 13 |
 | the paired traces at the SDK; no row before `submit` | 29 | 12 |
 | the call that ends a preview without sending (BCF-0006), on an exported object | 30 | 2, 13 |
 | the pool's events (an exported type) | 31 | 13 |
@@ -97,7 +98,7 @@ column says what a task needs **technically**; whether it may start before the m
 **What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-zether-anonymity-l4.md#coverage-until-l6).
 Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
 pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
-also replaces the shared `Op::end_preview` exception as specified in L4, or checks the coverage already
+also replaces the shared `Op::end_preview` and `Op::revise` exceptions as specified in L4, or checks the coverage already
 in place. Test both scans without those exceptions. L4 Task 10's registration is already covered.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
@@ -462,17 +463,30 @@ both withdraws, passed to the SDK unchanged. Under `CREATOR`, from a note of 100
 the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
 sends or proposes 4 unasked. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
 
-**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise <operation id>` on a pool
+**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise --op <id>` on a pool
 withdraw row, for both withdraws: `--change <q>`, `--payout <w>` or both, named by the user and never proposed by the CLI, passed
 unchanged to the SDK as the input of the kept operation's re-confirmation (ZAP-0059, CLI-SDK-0009), never a call of
 the SDK's withdraw. For the revised build it prints both outputs and the fee,
 with the earlier attempt beside it while that is live, and asks; `--yes` answers that prompt as above and never chooses a revision. Tests on the
-fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --change 4`
-and, in a separate run, `op revise --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
+fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --op <id> --change 4`
+and, in a separate run, `op revise --op <id> --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
 send, both attempts in one operation (`op state` prints both attempts in it);
 answered `n`, zero new sends and the earlier attempt still printed live. Mutants `cli-revise-starts-a-new-withdraw`
 (the revision sent as a new withdraw call), killed by the operation count; `cli-revise-drops-the-revision` (the
 options parsed, not passed), killed by the `--change 4` case.
+
+**Added (re-review 7, Codex L6-15 = Opus L6-17, Codex L6-16, Codex L6-17 = Opus L6-16).** `op revise` is the
+command of the shared SDK call `Op::revise` (L4 Task 28 states its properties; one subcommand per SDK call,
+CLI-SDK-0017; confirm class `op`: the call returns the revised attempt as an operation object, which the
+CLI quotes, reviews, asks for and submits), for both withdraws; the CLI adds no logic, and Task 13 binds
+the call in every surface as it binds the call that ends a preview. The operation is named by `--op <id>`, never by
+position. With two live withdraw operations, `op revise --op <id> --change 4` revises the named one, and `op state`
+prints the other unchanged (its attempts, fee, outputs and state). After a job of the operation has read `dead`
+(ZAP-0060), `op revise --op <id> --payout 88` prints the SDK's `Argument` by name with zero proofs and sends, prints
+the earlier attempt still live, and names this task's withdraw command as the path. In a separate run, that withdraw
+command with `--payout 88 --change 7` at fee 5 is a new operation under its own group id. It sends once, and the
+earlier attempt is still printed live. Mutant `cli-revise-after-dead-starts-a-withdraw` (the CLI calls the withdraw
+itself on that refusal), killed by the operation count of the `dead` case.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`, each killed by
   its test (`n` at that prompt: zero sends of that build; `y` as the control); `rebuild-n-says-nothing-sent`, killed
@@ -639,7 +653,7 @@ other pool type carries one (a handle is an id, not key material); a refusal cro
 `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` among them, answer by name in each generated surface that
 has an error table; review Z-8); the call that ends a preview without sending
 (L4 Task 30) is bound in every surface, since an application over the JS binding must make it after every
-`prepare` error (BCF-0006); every language of `bindings/langs` is regenerated and its `--check` is green.
+`prepare` error (BCF-0006); `Op::revise` (L4 Task 28) is bound the same way, one row for both pools (Task 7); every language of `bindings/langs` is regenerated and its `--check` is green.
 
 **Browser custody (§23.10, L6-1).** Run the check with `zether-anon` enabled in a test build before
 Task 16 enables it in the JS build under either reading of open point 3.
@@ -689,7 +703,9 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). Each
     field crosses as a byte-slice parameter the glue copies through that export, never as a JS value (`Uint8Array`,
     `JsValue`) the Rust body copies inside wasm (`copy_to`, `to_vec`), which the counter cannot see (re-review 6,
-    Codex and Opus L6-14); a test reads the generated surface's parameter types of the receive call and refuses a JS value. For the ciphertext one
+    Codex and Opus L6-14); a test reads the generated JS glue of the receive call, or the Rust export's signature, and
+    requires each field passed by copy through the allocator export, refusing a JS value. It never reads the `.d.ts`
+    types, where `&[u8]` and `Uint8Array` look alike (re-review 7, Opus L6-18 (b)). For the ciphertext one
     byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
     with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
@@ -724,8 +740,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
   and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
   The copy counter must kill `pool-copy-before-length-check` (the JS-side length check moved after the call into wasm)
-  and `pool-glue-copies-before-check` (a field taken as an owned byte array the glue copies, the Rust check unchanged).
-  The parameter-type test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
+  and, in its own run, `pool-glue-copies-before-check` (the glue copies one field into wasm before the JS-side length
+  check of every field has run; re-review 7, Codex L6-18 = Opus L6-18 (a): an owned byte array alone adds no copy,
+  since the pinned generator copies owned and borrowed slices alike).
+  The glue test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
   `to_vec` before the Rust check).
   The fixed-length retries must kill `pool-session-reuse-length` (return `Argument` for a wrong fixed length before
   consuming the session).

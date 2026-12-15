@@ -74,6 +74,7 @@ are taken by name; the task numbers are those of the L3 and L4 plans as they sto
 | the pool module `src/confidential/pqz_pool/` under `pqz`; the public pool calls exactly PQP-0116's list; each refusal of PQP-0116's last column and of §20 with one stable code in the SDK's table | 6, 35 | 1, 2, 15 |
 | the operation's states and calls by state; the export of a profile; the deadline by the chain | 2, 3, 4 | 11, 12 |
 | `Op::end_preview`, the call that ends a preview without sending (BCF-0006) | 5 | 12, 13 |
+| `Op::revise`, the kept withdraw operation's re-confirmation with a revised `change` or `payout` (PQP-0093; re-review 7, Codex L6-15 = Opus L6-17) | 31 | 7, 13 |
 | `pqz_anon_scan`, `pqz_anon_notes`; the note states by name; the displays by tier; `AspListRefused` | 10, 11 | 3, 4 |
 | `pqz_anon_import_opening`, `pqz_anon_resend_opening`; `OpeningRefused` | 12 | 4, 8 |
 | `pqz_anon_request`, `pqz_anon_dedications_confirm` (at most 1,024 entries); `KemKeyNotOwn`, `PayoutBundleNotCurrent`, `KemVersionDedicated`, `KemDedicationsUnconfirmed` | 13 | 3, 5 |
@@ -105,7 +106,7 @@ point 1.
 **What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-pqz-anonymity-l4.md#coverage-until-l6).
 Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
 pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
-also replaces the shared `Op::end_preview` exception as specified in L4, or checks the coverage already
+also replaces the shared `Op::end_preview` and `Op::revise` exceptions as specified in L4, or checks the coverage already
 in place. Test both scans without those exceptions. L4 Task 15's registration is already covered.
 
 ### From L3 (the [L3 plan](2026-12-09-pqz-anonymity-l3.md))
@@ -497,17 +498,30 @@ that, so the answer moves one test.
 the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
 sends or proposes 4 unasked. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
 
-**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise <operation id>` on a pool
+**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise --op <id>` on a pool
 withdraw row: `--change <q>`, `--payout <w>` or both, named by the user and never proposed by the CLI, passed
 unchanged to the SDK as the input of the kept operation's re-confirmation (PQP-0093, CLI-SDK-0009), never a call of
 the SDK's withdraw. For the revised build it prints both outputs and every fee (`fee`, `feeB`, `feeL`) with its recipient,
 with the earlier attempt beside it while that is live, and asks; `--yes` answers that prompt as above and never chooses a revision. Tests on the
-fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --change 4`
-and, in a separate run, `op revise --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
+fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --op <id> --change 4`
+and, in a separate run, `op revise --op <id> --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
 send, both attempts in one operation group (`op state` prints both attempts under its group id);
 answered `n`, zero new sends and the earlier attempt still printed live. Mutants `cli-revise-starts-a-new-withdraw`
 (the revision sent as a new withdraw call), killed by the operation count; `cli-revise-drops-the-revision` (the
 options parsed, not passed), killed by the `--change 4` case.
+
+**Added (re-review 7, Codex L6-15 = Opus L6-17, Codex L6-16, Codex L6-17 = Opus L6-16).** `op revise` is the
+command of the shared SDK call `Op::revise` (L4 Task 31 states its properties; one subcommand per SDK call,
+CLI-SDK-0017; confirm class `op`: the call returns the revised attempt as an operation object, which the
+CLI quotes, reviews, asks for and submits); the CLI adds no logic, and Task 13 binds the call in every
+surface as it binds `Op::end_preview`. The operation is named by `--op <id>`, never by position. With two live
+withdraw operations, `op revise --op <id> --change 4` revises the named one, and `op state` prints the other
+unchanged (its attempts, fee, outputs and state). After a job of the operation has read `dead` (PQP-0092),
+`op revise --op <id> --payout 88` prints the SDK's `Argument` by name with zero proofs and sends, prints the earlier
+attempt still live, and names this task's withdraw command as the path. In a separate run, that withdraw command with
+`--payout 88 --change 7` at fee 5 is a new operation under its own group id. It sends once, and the earlier attempt
+is still printed live. Mutant `cli-revise-after-dead-starts-a-withdraw` (the CLI calls the withdraw itself on that
+refusal), killed by the operation count of the `dead` case.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`,
   `committed-fee-exit-sent-unasked`, each killed by its test (`n` at that prompt: zero sends of that build; `y` as
@@ -697,7 +711,7 @@ are ordinary values); a refusal crosses as its code (the pool's codes answer by 
 that has an error table); `Op::end_preview` is bound in every surface, since an application over the JS binding
 must make it after every `prepare` error, and when the holder cancels a preview; never at `prepare`'s return
 (BCF-0006; review P-4; the same row serves both pools, built once by whichever round comes
-first); every language of `bindings/langs` is regenerated and its `--check` is green; the load check is unchanged.
+first); `Op::revise` (L4 Task 31) is bound the same way, one row for both pools (Task 7); every language of `bindings/langs` is regenerated and its `--check` is green; the load check is unchanged.
 
 **Browser custody (§28.10, L6-1).** The JS build already links `pqz`. The first commit exposing pool rows
 must pass the check, including under reading A of open point 5.
@@ -747,7 +761,9 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). Each
     field crosses as a byte-slice parameter the glue copies through that export, never as a JS value (`Uint8Array`,
     `JsValue`) the Rust body copies inside wasm (`copy_to`, `to_vec`), which the counter cannot see (re-review 6,
-    Codex and Opus L6-14); a test reads the generated surface's parameter types of the receive call and refuses a JS value. For the ciphertext one
+    Codex and Opus L6-14); a test reads the generated JS glue of the receive call, or the Rust export's signature, and
+    requires each field passed by copy through the allocator export, refusing a JS value. It never reads the `.d.ts`
+    types, where `&[u8]` and `Uint8Array` look alike (re-review 7, Opus L6-18 (b)). For the ciphertext one
     byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
     with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
@@ -782,8 +798,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
   and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
   The copy counter must kill `pool-copy-before-length-check` (the JS-side length check moved after the call into wasm)
-  and `pool-glue-copies-before-check` (a field taken as an owned byte array the glue copies, the Rust check unchanged).
-  The parameter-type test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
+  and, in its own run, `pool-glue-copies-before-check` (the glue copies one field into wasm before the JS-side length
+  check of every field has run; re-review 7, Codex L6-18 = Opus L6-18 (a): an owned byte array alone adds no copy,
+  since the pinned generator copies owned and borrowed slices alike).
+  The glue test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
   `to_vec` before the Rust check).
   The fixed-length retries must kill `pool-session-reuse-length` (return `Argument` for a wrong fixed length before
   consuming the session).

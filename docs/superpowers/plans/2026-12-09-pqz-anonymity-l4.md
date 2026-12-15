@@ -181,11 +181,12 @@ them only to the missing-row checks, including `every_typed_entry_point_is_liste
 the reverse checks and the SDK's completeness tests. A stale exception, one for an already covered call or
 an unlisted extra method in the same file must fail. Keep deferred calls out of FRB generation until bound.
 
-Keep separate inventories for each pool's `Confidential` and `Admin` calls and one shared entry for
-`Op::end_preview` (BCF-0006). The first L4 task to add the shared call records it once. Each L6 Task 2 removes
+Keep separate inventories for each pool's `Confidential` and `Admin` calls and one shared entry each for
+`Op::end_preview` (BCF-0006) and `Op::revise` (PQP-0093's revision, Task 31; re-review 7, Codex L6-15). The first
+L4 task to add a shared call records it once. Each L6 Task 2 removes
 its pool's CLI exceptions as commands or reasoned `EXCLUDED` rows take over. Task 13 removes the binding
 exceptions and temporary FRB exclusions as exports or justified Rust-only rows take over. At each step the
-first pool to reach it also replaces the shared exception. For the native CLI record the reason in
+first pool to reach it also replaces the shared exceptions. For the native CLI record the reason in
 `EXCLUDED` under CLI-SDK-0017 (only wasm32 pauses the watch). Bind the call in every surface. The second
 pool checks the existing coverage. Never reinstate a removed exception. Registration stays covered in
 full from its first change.
@@ -1753,6 +1754,23 @@ reads `dead`; the kept operation builds nothing (zero proofs and zero sends); th
 `w = 88` and `q = 7` at fee 5 is a new operation, quoted, confirmed, built with 7 and sent, the earlier attempt
 still shown live. Mutant `new-withdraw-refused-after-a-dead-job` (a new withdraw call refused while the note's
 earlier operation carries `q`), killed by it.
+
+**Added (re-review 7, Codex L6-15 = Opus L6-17; the twin of the Zether plan's Task 28).** The revision is the shared public call
+`Op::revise` on `Op`, one call for both pools, built once by whichever pool's round comes first (the
+other adds its own cases). It is recorded in the coverage inventories (Coverage until L6) and in OPL §5's row.
+Required properties: it takes the operation id and the caller's revised `change`, revised `payout` or both. It
+acts only on a pool withdraw operation that carries a chosen change, none of whose jobs has read `dead` (PQP-0092)
+and none of whose attempts has landed. There it returns the next attempt with the revised values as an operation
+object: quoted, its review showing both outputs, every fee (`fee`, `feeB`, `feeL`) and the live earlier attempt, and confirmed
+and submitted as CLI-SDK-0009's re-confirmation of a new fee. Only that submit replaces the kept `q` or `w`
+(sealed, as the chosen change is kept) and adds the attempt to the same operation group. Declined, nothing is kept
+or sent. Anywhere else (a job read `dead`, a landed or ended operation, another class, a revision whose
+`v − w − fee − feeB − feeL` at the quoted fee differs from the revised `q`) it is `Argument` with zero proofs and sends. It
+never calls the withdraw. Red first: the binding check and `one_command_per_sdk_call_both_ways` fail by name until
+the shared exception is recorded. The revisions of `chosen_change_revised_after_a_timeout` and
+`chosen_change_kept_after_a_revision` go through this call. Test `revise_refused_outside_a_live_withdraw`
+(`Argument`, zero proofs and sends, on an operation with a job read `dead`, on a landed one and on a deposit), beside the live
+revision as the control. Mutant `revise-builds-after-dead`, killed by it.
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
