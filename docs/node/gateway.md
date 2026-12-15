@@ -224,7 +224,26 @@ table rows, guard rule `Rule::UaRegistry`; a relayed `register` / `registerMsig`
 send register without pqzPop, then storePqzPop`; one with payment KEM entries over the cap names them too, `send register without paymentKems (and pqzPop), then storePqzPop and setPaymentKemKey per entry`, SPECIFIED, owner 2026-12-02) and the sponsor policy below covers every write above; the call-table rows are built for every write above (`ua8` `64c233d4`, the typed rows in `typed-signing` Part R;
 `setPaymentKemKey`, `setPaymentRequest` and the `paymentKems` field in plan 2026-12-05-pqz-anonymity-l2 Tasks 25a-25c),
 and the refusal for a proof over the cap; **this route and the sponsor policy are not built** (no gateway route, no sponsor-policy code;
-`TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`). It is a gateway
+`TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`).
+<a id="ua-standalone-writes"></a>**A registered UA's standalone write** (a key, a payment KEM version, a payment request,
+a PQZ record, a membership, an `msig` update; controller call 304 of the PQZ anonymity spec's §17, 2026-12-14, which
+replaces call 303; owner: no, the owner may override): no gateway route takes it and none is specified. It is that same
+job-API `call` row ([the `registry`, plain row](job-api.md#named-entries), BUILT), which already states what such a
+write needs, each once: named `args` and calldata the node builds ([NODE-JOB-0020](job-api.md#NODE-JOB-0020));
+`op.validUntil`, the job's deadline, which a record with none of its own needs; `token`, the generation the registry
+line names for the write (`holderOf(ua)` for a key write, `setPaymentKemKey` and `setPaymentRequest` among them,
+`pqzHomeOf(ua)` for a PQZ write, any other generation refused `UA_WRONG_GENERATION` by name,
+[CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065)); the job API's idempotency for a retry (the same origin and payload:
+`200` with the existing job, [NODE-JOB-0004](job-api.md#NODE-JOB-0004)) and `job_live_call` for a distinct submission
+of a call live in that namespace (`409 DUPLICATE_CALL {uid}`, the live job to follow,
+[NODE-JOB-0013](job-api.md#NODE-JOB-0013); fix re-read 2, P-R15); and the [call table](job-api.md#call-table)'s
+allow-list, held equal to the registry's entries in both directions (the scoped PQZ writes `setPqzScopedKey` and
+`storePqzScopedPop` are rows of it too, [NODE-JOB-0028](job-api.md#NODE-JOB-0028)). Its sender is a job-API client (server side,
+[NODE-ADM-0006](admin-auth.md#NODE-ADM-0006)) or the holder's own native payer; a client build with neither sends
+nothing (`SubmitPathNone`, [CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)); a signed record is public data,
+anyone's to land. A second door for these writes (`POST /v1/ua/write`, call 303) was specified on 2026-12-14 and
+withdrawn the same day: its review did not converge (the re-read's Z-R1 to Z-R5, P-R2 to P-R6), each open row being a
+rule this job row already has. The gateway's own relaying of a registry write is a gateway
 capability, not an `allow_call` grant ("gateway capability, not a namespace grant") ([NODE-JOB-0009](job-api.md#NODE-JOB-0009) is unchanged for namespaces);
 `job_live_call` dedupes retries; every registration lives in `~gateway`, so the per-namespace index
 ([NODE-JOB-0013](job-api.md#NODE-JOB-0013)) dedupes them node-wide. Sponsored registration spam is bounded by the per-chain
