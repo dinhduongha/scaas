@@ -57,7 +57,7 @@ TASKS["11b"] = [
             ),
         ],
         _T11B,
-        "musig2/stored-key-only",
+        "another key's data signing for the payee accepted",
     ),
     (
         "pub-request-kemhash-unchecked",

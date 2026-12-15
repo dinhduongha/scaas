@@ -136,6 +136,70 @@ fn kem_record_signature_one_byte_off_refused() {
     );
 }
 
+/// A node serving a key of its own as the payee's: the honest row's registration blob with another secp256k1 key's
+/// data, the payment KEM record and the request signed by that key over the payee's id. Every signature verifies under
+/// the served key data, so only the key data hashed whole against the id (ZAP-0076) refuses it. The control: the
+/// blob's key data found is the payee's (it derives the id), the row unchanged built.
+#[test]
+fn another_keys_data_signing_for_the_payee_refused() {
+    let s = state();
+    let r = row(&s, "secp256k1/honest");
+    let (w, mut c) = (words(r), ptrs(r));
+    let q = check(&s, r, &w, &c).unwrap();
+    let payee = b32(&r["payee"]);
+    let kind = r["kind"].as_u64().unwrap() as u16;
+    let sk = k256::ecdsa::SigningKey::from_slice(&[0x42; 32]).unwrap();
+    let kd = sk.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec();
+    let sign = |m: [u8; 32]| {
+        let (sig, rec) = sk.sign_prehash_recoverable(&m);
+        [sig.to_bytes().as_slice(), &[27 + rec.to_byte()]].concat()
+    };
+    // the blob `abi.encode(keyRest, ...)`: keyRest at 0x40 + 32, 64 bytes
+    let mut head = [0u8; 32];
+    head[31] = 0x40;
+    let blob = c
+        .iter_mut()
+        .find(|(_, b)| b.len() > 33 && b[1..33] == head)
+        .unwrap();
+    assert_eq!(
+        scaas_ua::derive_ua(kind, &blob.1[97..161], false).unwrap(),
+        payee
+    );
+    blob.1[97..161].copy_from_slice(&kd);
+    let kem = c
+        .iter_mut()
+        .find(|(_, b)| b.len() == 1 + 1_601 + 65 && b[1] == 1)
+        .unwrap();
+    let kem_pk = kem.1[1..1 + 1_601].to_vec();
+    let m = scaas_ua::ua_portable::payment_kem_record_message(
+        kind,
+        &payee,
+        1,
+        q.kem_version(),
+        &kem_pk,
+    )
+    .unwrap();
+    kem.1[1 + 1_601..].copy_from_slice(&sign(m));
+    let rec = PaymentRequestRecord {
+        ua: payee,
+        family: 1,
+        chain_uid: s.chain_uid,
+        token: s.token,
+        seq: r["seq"].as_u64().unwrap() as u32,
+        kem_version: q.kem_version(),
+        kem_pk_hash: scaas_ua::keccak256(&kem_pk),
+        k: q.k(),
+        a_k: q.a_k().to_vec(),
+    };
+    let req = c.iter_mut().find(|(_, b)| b.len() == 1 + 65).unwrap();
+    req.1[1..].copy_from_slice(&sign(rec.message(kind).unwrap()));
+    assert_eq!(
+        code(check(&s, r, &w, &c)),
+        "AnonRequestUnverified",
+        "another key's data signing for the payee accepted"
+    );
+}
+
 /// The reads are bounded before any is used: one word or one pointer too many, one pointer's code too long, and a
 /// slot given twice with two values, each `Argument`; a word the check needs and does not get, `AnonRequestUnverified`.
 #[test]
