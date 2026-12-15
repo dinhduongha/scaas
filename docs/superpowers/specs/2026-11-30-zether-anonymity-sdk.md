@@ -134,7 +134,7 @@ checkpoint on a block reorganised away discarded, and a replacement opening impo
 holds another leaf dropped with its note (Codex L3L4 E-10).
 **Delivery coverage.** Apply [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)
 to the family-1 keys verified under ZAP-0087. The [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
-covers the uncovered `poolDeliveries` pages, all their SSTORE2 records and the canonical leaves, deposits
+covers both prior and new `poolDeliveries` pages, all their SSTORE2 records and the canonical leaves, deposits
 and spends used with them. Merge with scanned and imported notes by
 `(pool, leafIndex)` before counting or reporting them. Watching continues under an unconfirmed version.
 **Test.** A named node omits version 2 while serving genuine pages with deliveries for versions 1 and 2.
@@ -144,7 +144,10 @@ issuance restrictions. Repeat after an interruption during replay. No read singl
 Restart from the single-source cache with strict majority enabled on three nodes. Keep the block hash and
 list counts fixed. Require a fresh whole read including the delivery code before opening. With agreement
 only on the registry and no whole-read majority, refuse replay and leave coverage unchanged.
-**Per delivery record** try each verified `zether-pool` payment KEM version whose prefix ends before
+Repeat with the first node also returning a same-length substitution in version 1's SSTORE2 record.
+Its failed opening advances version 1's coverage. At the same pointer and note root the majority
+returns the genuine bytes and both versions. Recover both notes exactly once, as on a fresh scan.
+**Per delivery record** try each verified `zether-pool` payment KEM version whose retained prefix ends before
 this record. Decapsulate, open and take the sealed `k` and accept only if the leaf rebuilt with `a_k` of that `k` **and the UA and version of the key that
 opened the record** (ZAP-0053) equals `leaves[leafIndex]`. The pairing is cryptographic, not remembered (spec review R-6,
 replacing E-4's request-log quarantine): a note made for an `a_k` learned from one request and delivered under another
@@ -159,7 +162,7 @@ its label in the pages it already holds (under `CHAIN_DERIVED` not `excluded` in
 depends on that label (spec review E-5); under `CREATOR` it shows the note as revocable by the label's depositor until
 withdrawn (ZAP-0033). Failures drop silently. ≈ one hybrid decapsulation per record and version (tens of microseconds;
 10^6 records ≈ 30–60 s of one core per version [estimate, PQZ note §7.3]). A newly usable version incurs
-this cost for the full history. A covered version needs only the new records.
+this cost for the full history. An existing version incurs it for the invalidated suffix and new records.
 **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted root's leaf
 list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"; one form: records of
 `u32be(position) ‖ Fr32be(label)`, 36 B each, no header; a length that is not a multiple of 36, a label `≥ r` or a

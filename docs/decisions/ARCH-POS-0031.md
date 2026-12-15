@@ -1260,11 +1260,19 @@ external trace. Public fields remain available. The distinct PQZ evidence and re
 [PQP-0036](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0036) still apply to PQZ.
 
 <a id="delivery-coverage"></a>
-**Delivery coverage per payment KEM key** (2026-12-15, Z-9, owner: no, SPECIFIED). A list cursor proves
+**Delivery coverage per payment KEM key** (2026-12-15, Z-9, Z-14, owner: no, SPECIFIED). A list cursor proves
 nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
 the sealed checkpoint keeps the length of the contiguous delivery prefix processed under each verified
 `(family, version, kemPkHash)`. A missing entry starts at zero. Only keys the handle can rebuild and use
 count. Coverage neither confirms a dedication nor changes issuance rights.
+
+Bind each prefix to the exact ordered delivery records tried, including their positions, referenced
+bytes and immutable inputs to the opening and acceptance checks. Keep authenticated evidence of that
+content with the checkpoint. A note root alone cannot authenticate a delivery. On a reread, compare
+against that evidence **before** skipping any trial. For every affected key, invalidate coverage
+from the first changed or unverified record onward. Start at zero if no prefix can be verified.
+Apply this also to absent keys before replacing the cached bytes, so their return cannot restore stale
+coverage. Recompute affected scan results from the accepted read and merge them by delivery identity.
 
 At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
 a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
@@ -1274,10 +1282,13 @@ scan. Commit coverage with the resulting local state only after the whole range 
 that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
 checkpoint and roll coverage back with it on a reorganisation.
 
-**Storage failure (2026-12-15, Z4-24, owner: no, SPECIFIED).** Stage the changed records under a fresh
+**Storage failure (2026-12-15, Z4-24, Z-15, owner: no, SPECIFIED).** Stage the changed records under a fresh
 revision. Once every required item is durable, publish the checkpoint, coverage and revision together
-by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name, publish no partial results and
-send nothing. On restart ignore uncommitted revisions and retry from the last complete checkpoint.
+by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name,
+return no partial results and send nothing. A failure before publication leaves the previous revision
+in force. An error after publication can leave the new revision visible. On reopen, follow the stored
+checkpoint and [profile anchor rule](CLI-UPR-0028.md) where applicable. Resume from one complete revision,
+ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
 This applies over a plain store and over [a profile](../clients/scaas-sdk.md#pool-manifests).
 Hidden sets keep the same commit order in memory only.
 
@@ -1286,7 +1297,9 @@ and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sd
 [PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
 
 <a id="delivery-replay-policy"></a>
-**Read policy for delivery replay** (2026-12-15, Z-13, owner: no, SPECIFIED). Count cached inputs only
+**Read policy for delivery replay** (2026-12-15, Z-13, Z-14, owner: no, SPECIFIED). Replay includes
+previously [covered deliveries](#delivery-coverage). Recheck the evidence on failover or a change
+of read policy even when the usable keys are unchanged. Count cached inputs only
 where authenticated local records bind the exact bytes, including pointed-to code, to the chain, pool,
 final block hash and sources that returned them. Apply [ARCH-POS-0015](ARCH-POS-0015.md) and
 [CLI-UAL-0031](CLI-UAL-0031.md) to the **current** endpoint list, source eligibility and agreement setting.
