@@ -212,9 +212,13 @@ applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
 
 - **G-sdk** runs in `clients/scaas-sdk`. Per task use CI's `scaas-sdk` features with `zether-anon` added
   (the pool cell). Run `../../scripts/capped cargo test --locked --features <cell>` with the task's test
-  files or filtered library tests and build with those features. Use a different cell for a test that
-  requires it. At group end run the affected suites and `../../scripts/capped cargo clippy --locked
-  --all-targets --features <cell> -- -D warnings` in the pool cell and CI's original cell. For changes
+  files or filtered library tests and build with those features. Keep the pool cell without `user-profile`
+  for Task 5's plain-store test and its mutant. For profile-backed tests and their mutants use the pool
+  cell plus `user-profile,test-hooks` (debug only), including Task 5's reopen tests and Task 29's export
+  check. Gate only the profile cases on these features in mixed test files. Keep `test-hooks` out of
+  release and binding builds.
+  At group end run the affected suites and `../../scripts/capped cargo clippy --locked
+  --all-targets --features <cell> -- -D warnings` in both pool cells and CI's original cell. For changes
   outside the feature include CI's cell without `evm` and the affected library, `account_ops`,
   `confidential`, `confidential_pqz`, `history`, `completeness` and `feature_tree` suites where they apply.
 - **G-rpc** runs the task's own tests and build in `clients/scaas-rpc` with all features. At group end
@@ -257,7 +261,7 @@ Roles are the spec's; names and homes are controller call 1.
 
 | Path | Responsibility | Task |
 |---|---|---|
-| `.github/workflows/ci.yml` | the SDK pool cell and its header line | 1 |
+| `.github/workflows/ci.yml` | both SDK pool cells and their header lines | 1 |
 | `clients/scaas-sdk/Cargo.toml`, `Cargo.lock`, `src/lib.rs` (the feature bit), `src/error.rs`, `tests/feature_tree.rs` | feature `zether-anon` (it takes `zether`), its bit in `Sdk::features`, the refusal codes, the `[[test]]` rows | 1 |
 | `clients/scaas-sdk/src/confidential/` (new files beside `zether.rs`, under the feature) | the pool's reads, checkpoints, scan, notes, requests, dedications, custody, view keys, the entries' prepares | 4–16, 19–24, 27 |
 | `clients/scaas-sdk/src/confidential/read.rs`, `words.rs` | the reading layer reused; the pool's word sets | 4 |
@@ -327,7 +331,8 @@ spelled as the spec spells it (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedica
 `AnonRequestForeign`, `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `HandoffMismatch`,
 `AspListRefused`, `OpeningRefused`, `CustodyAttestationRefused`, `AnonTierRefused`, `RegistryReleaseUnsupported`);
 `GasAboveTxCap`, `GasAboveBlockShare`, `GasFieldUnknown` and `Argument` are the existing codes, reused; a code of
-`ua-rs` or of the contract keeps its own name (CLI-SDK-0013).
+`ua-rs` or of the contract keeps its own name (CLI-SDK-0013). Reuse any shared codes already present,
+including `HandoffMismatch` if PQZ L4 Task 32 ran first.
 
 **Restated from the spec (round 2):** ZAP-0077's refusal list gains `ViewKeyCheckUnconfirmed` (an imported view handle whose `check` is not yet confirmed; verdict Z-1) and `AnonRecipientKeyMismatch` (`Y_rcpt` not the recipient UA's key, the prover's refusal, ZAP-0065; round-2 review Z-13); both join the refusal codes and Task 32's table.
 
@@ -338,7 +343,7 @@ spelled as the spec spells it (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedica
   it); `every_pool_refusal_has_one_code` (each name above answers from the code table, once). Red: the feature and
   the codes do not exist.
 - [ ] **Steps 3–4:** add them; G-sdk for the new feature and code tests with and without the feature.
-  Regenerate changed exports under G-bind. Add the pool cell and its header line to `ci.yml`'s `scaas-sdk` job.
+  Regenerate changed exports under G-bind. Add both G-sdk pool cells to `ci.yml`'s `scaas-sdk` job and header.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=1`): `feat-anon-without-zether` (the feature no longer takes `zether`) and
   `code-two-spellings` (one code answered under a second spelling), each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T1: feature zether-anon, refusal codes, baseline`.
@@ -418,9 +423,9 @@ from position 0 or the reader's last position (`poolLeaves`, `poolDeliveries`, `
 root rings) and reads keyed by the reader's own UA (its Zether account and its transfer records, `poolNonce(ua)`,
 its payment KEM versions). For Task 27, include every hidden deposit's transfer and auditor words under
 ZAP-0056, using the ordered record in the layout with ZAP-0010's counter. The root of a page run is rebuilt by `ua-rs`'s tree call and accepted only against a
-root of the ring read the same way. One read is made at the **head**: the leaf pages from the last final
-checkpoint to the head and the newest ring root there, for a proof's root only, the root recomputed and checked,
-never fed to a decapsulation and never shown. The fake chain records every request.
+root of the ring read the same way. Read the proof's roots at the **head** as ZAP-0056 specifies. Check
+the leaf pages from the last final checkpoint to the head against the newest note root and read the applicable
+association ring at that head. Never feed these reads to a decapsulation or display them. The fake chain records every request.
 
 - [ ] **Step 1: tests:** `pool_reads_are_whole_pages` (over a scripted wallet history, no recorded request carries a
   nullifier, label, leaf index or change index of the wallet's notes outside a whole page; a keyed view call in the
@@ -472,7 +477,8 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
   stored bytes hold no label, value, UA of a payee or `kemPk` in clear (a byte search, with a clear-store positive
   control); two tokens of one chain and two chains of one chain id kept apart; a conflicting write refused and
   retried; `pool_records_without_user_profile` (an `Sdk` over a plain `SecureStore`, built without `user-profile`:
-  every record kind and individual entry written, reopened and read back, then repeated over a profile's store),
+  every record kind and individual entry written, reopened and read back), `pool_records_with_user_profile`
+  (repeat the same cases over a profile's store in G-sdk's profile cell),
   `sealed_entries_survive_reopen` (store more lines than one command takes, reopen and retrieve the first and
   last entries separately), `only_requested_entries_per_call` (check each selection against the positions
   requested and the command bound, including the second batch over the same pages). With the original
@@ -568,10 +574,10 @@ ZAP-0078's note states, scans by tier and display states; ZAP-0053's recovery as
 
 **Required properties:** the SDK fetches no list; the caller hands each posted root's leaf list as bytes with its
 size limit; the SDK reads within the limit before parsing, parses by ZAP-0026's bounds, rebuilds the root through
-the facade's tree call and uses the list only when that root is one of `poolAspRoots()` read at the scan's final
-block; any other list is dropped, `AspListRefused`, local, nothing sent, its notes shown "no verified witness".
-
-**Restated from the spec (round 2):** ZAP-0056 (round-2 review Z-7): a list whose root is in the ring at the head only is kept for proving alone (at most 30 such lists, each within the caller's size limit), never for a note's state, and dropped once its root leaves the head ring; test: under `NAMED_ASP`, more than 30 ASP posts between the final block and the head, the label in a held list whose root is in the head ring only: proved from that list and landed, the note's state still the final scan's.
+the facade's tree call and uses the verified lists in the final block's `poolAspRoots()` for the note's
+state. Under ZAP-0056 keep up to 30 lists whose roots are in the head ring alone for proving, each within
+the caller's limit. Drop a list in neither ring with `AspListRefused` locally, send nothing and classify
+the note over the remaining verified lists.
 
 **Added (spec fix of 2026-12-14, the Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 2). Test: `asp_list_at_the_last_position`
 (a 36-byte list naming position `0xffffffff`: used when its root is in the ring, `AspListRefused` when it is not,
@@ -579,7 +585,9 @@ each within the memory bound of L3's row).
 
 - [ ] **Step 1: tests:** a list that rebuilds no posted root, one a byte over the caller's limit (and one at the
   limit, used: the accept twin), one with a duplicate position: each `AspListRefused` with zero requests after the
-  refusal; a matching list used.
+  refusal; a matching list used. With more than 30 ASP posts between the final block and the head, scan a
+  list whose root is in the head ring alone and which alone contains the label. Check the retained list, the unchanged
+  final-block note state and removal when the root leaves the head ring. Task 22 tests the proof.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=8`): `asp-limit-after-parse`; `asp-root-not-in-window-accepted`;
   `asp-duplicate-accepted`; each killed by its test.
@@ -1244,7 +1252,7 @@ class.
 
 **Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
 
-**Waits for:** Tasks 2, 4, 7, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
+**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
 offsets, before this task is built** (ruling 9; open point 1).
 
 **Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
@@ -1274,6 +1282,8 @@ fields: at the prepare the terms proposed for the review, at a later build the a
   exactly the caller's amount after the warning (no rounding, no split: one operation, one amount);
   the self-relay sent only after the confirmation that names the link, zero sends without it; the trace: no read
   keyed by the note, the root from the head, nothing of the head shown.
+  Repeat Task 8's `NAMED_ASP` scan with more than 30 posts. Prove from the retained list whose root is in
+  the head ring alone, land the withdrawal and check that the note's displayed state stays the final scan's.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=22`): `wd-old-root` (a root other than the newest); `wd-free-expiry`;
   `wd-self-relay-without-confirmation`; `wd-full-withdraw-warning-dropped`; `wd-amount-rounded-by-sdk`;

@@ -82,13 +82,13 @@ are taken by name; the task numbers are those of the L3 and L4 plans as they sto
 | `pqz_anon_custody_attest`, `pqz_anon_custody_check`; `CustodyAttestationRefused` | 17 | 4, 8 |
 | the quote over the pool's gas rows | 18 | 6, 7 |
 | `pqz_anon_availability`; `AnonDepositUnavailable`, `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, `AnonContinuationUnfit`, `AnonExitUnfit` | 19, 20 | 4, 6, 7, 8 |
-| `pqz_anon_request_auth`; `HandoffMismatch`, `ProofNotValid`; §20's client | 21 … 25 | 16 (after the verifier-service round) |
+| `pqz_anon_request_auth` reusing `HandoffMismatch` from the cooperative exit, `ProofNotValid` and §20's client | 21 … 25 | 16 (after the verifier-service round) |
 | the pool's classes in S3's machine: one row per attempt and per transaction under one group id, no cancel, the terminal facts (landed, consumed, expired) | 26 | 11 |
 | `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`; `AnonRequestForeign`, `SubmitPathNone` | 27, 28 | 6 |
 | `pqz_anon_deposit_public`, `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | 29 | 6, 10 |
 | `pqz_anon_withdraw` (its forms, the change, the bundles); `PayoutBundleRequired`, `PayoutBundleMismatch` | 30 | 7 |
 | the relayers: the relayer and fee the quote reads from the announce and shows, the caller's override (PQP-0116's Change of 2026-12-09); the self-relay's confirmation that names the link; another relayer at a new fee; the state "committed fee below every quote" with its exits | 31 | 7, 11 |
-| `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`; the handoff | 32 | 3, 8 |
+| `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, the handoff and `HandoffMismatch` | 32 | 3, 8 |
 | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | 33 | 10 |
 | the pool's events (an exported type); the paired traces at the SDK | 34 | 12, 13 |
 | the fake chain's pool state from L2's fixture, the counting gateway and RPC list, the fake verifier | 1, 7 and after | 4–12 |

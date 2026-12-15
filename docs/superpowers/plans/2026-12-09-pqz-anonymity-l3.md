@@ -1437,7 +1437,12 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
 
 - [ ] **Step 1: Write the failing tests:** `recover_one_history_on_spend_handle` (a public and a hidden
   self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass);
-  `full_handle_trace_equals_spend_trace_but_q5` (the hidden self-deposit's amount `unknown`, a step A's `w` on
+  `recover_rejects_altered_step1_credit` (PQP-0091). With a spend handle, recover the pending deposit from
+  each genuine step-1 recovery row of `seeds.json` (self and other owner). Change just one byte of stored
+  `u` so it still decodes canonically. Keep `v_t`, the seed and the commitment unchanged so
+  the same digits reach the byte comparison. Assert that `poolRecover` rejects that credit and that the
+  decrypt counter stays at zero in both runs.
+  Also test `full_handle_trace_equals_spend_trace_but_q5` (the hidden self-deposit's amount `unknown`, a step A's `w` on
   that line `unverified`, a public withdraw on it with its record's amount); `change_leaf_mismatch_drops_line`;
   `wmemo_checked_against_cw`; `creator_memo_checked_against_leaf`; `restored_payee_finds_7_of_10_after_3`;
   `recover_answer_fields` (the answer's keys listed; none of the five forbidden values);
@@ -1523,7 +1528,10 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   red while a missing word reads as a word not given: the line never starts again; the control, a head below
   the leaf count with its word withheld: not advanced, not named unmatched).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets.
-- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `recover-skips-change-leaf` killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `recover-skips-credit-comparison` omits only the byte comparison
+  of the re-encrypted pair with stored `(u, v_t)`, leaving the commitment check intact.
+  `recover_rejects_altered_step1_credit` must fail because the mutant accepts the altered credit.
+  `recover-skips-change-leaf` killed by
   `change_leaf_mismatch_drops_line`; `recover-full-handle-claims-verified` killed by
   `full_handle_trace_equals_spend_trace_but_q5`; `recover-returns-rho-prime` killed by `recover_answer_fields`;
   `recover-skips-cw` killed by `wmemo_checked_against_cw`; `recover-continuation-unchecked` (a later run trusts the head without the recheck) killed by

@@ -217,9 +217,16 @@ mutant sweep run on CI at Task 38.
   Per task use `../../scripts/capped cargo test --locked` with those features and the task's test files or
   filtered library tests, then build with the same features. At group end run the affected suites in full
   and `../../scripts/capped cargo clippy --locked --all-targets --features <the same> -- -D warnings`.
-  Include the user profile, account, account operations and admin suites where touched.
+  Include the account, account operations and admin suites where touched.
+  Keep this cell without `user-profile` for Task 6's plain-store test and its mutant.
+  For profile tests add a second cell with the same features plus `user-profile,test-hooks` (debug only).
+  In mixed test files gate only the profile cases on these features so the plain-store control still runs.
+  Run Task 2's export tests and their mutant with `--test user_profile` and Task 6's profile cases and their
+  mutants with `--test pqz_pool_records` in that cell. At group end run the affected suites in full and
+  Clippy there too. Keep `test-hooks` out of release and binding builds.
 - **G-sets** runs only at group ends. Run all built pool tests at `n2048-kmax1024` and `n2560-kmax16384`
-  with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
+  with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`. Apply G-sdk's
+  additional profile features only to the profile tests at each set.
 - **G-op** runs at group end for changes to `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`.
   Run `--lib op::tests` and the `confidential`, `confidential_pqz`, `wallet_ops` and `handoff` test suites.
 - **G-rpc** runs the task's own tests and build in `clients/scaas-rpc` with all features. At group end run
@@ -291,7 +298,7 @@ mutant sweep run on CI at Task 38.
 | `T/pqz_pool_<part>.rs` (one file per task), `T/common/{fake_chain,fake_http}.rs`, `T/common/fake_verifier.rs` | the tests; the fake chain gains the pool's views from L2's fixture; the fake verifier answers from S5's file | 1 … 35 |
 | `T/confidential.rs`, `T/confidential_pqz.rs`, `src/op/tests.rs` | S3's cell, interruption and trace tests beside the built ones | 2 … 5 |
 | `clients/scaas-sdk/runs/` (the landing runner), `runs/2026-12-09-pqz-pool-l4-landing.txt` | §10's landing tests on a local Nethermind copy | 36 |
-| `.github/workflows/ci.yml` | the `scaas-sdk` job: the pool tests in the default cell and one cell per other pool set; its header | 35 |
+| `.github/workflows/ci.yml` | the `scaas-sdk` job with G-sdk's two cells and one cell per other pool set, and its header | 35 |
 | `docs/clients/scaas-sdk.md`, `docs/clients/scaas-rpc.md`, `docs/decisions/`, the specs' status lines | the built rules, tagged BUILT, **UNAUDITED** | 37 |
 | `runs/2026-12-09-pqz-pool-l4-mutants.py`, `runs/mutants/pqz-pool-l4/` | the runner and the lists | 1 … 35 |
 
@@ -525,7 +532,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   (a byte scan for a known deposit number and salt), `two_handles_of_one_profile_see_one_record_set`,
   `seed_only_restore_has_no_vault_only_items`, `a_closed_profile_refuses_every_record_call`,
   `pool_records_without_user_profile` (an `Sdk` over a plain `SecureStore`, built without `user-profile`: every
-  kind and individual entry written, reopened, read back, then repeated over a profile's store),
+  kind and individual entry written, reopened and read back), `pool_records_with_user_profile` (repeat the
+  same cases over a profile's store in G-sdk's profile cell),
   `sealed_entries_survive_reopen` (store more lines than one command takes, reopen and retrieve the first and
   last entries separately), `only_requested_entries_per_call` (record each selection, including a second batch
   over the same pages, and check every identity and bound). With the original delivery withheld after reopen,
@@ -645,12 +653,11 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   the head's ring only (fix re-read P-4), and in neither ring `AspListRefused` (local, nothing sent); the states of
   PQP-0117 answered by `pqz_anon_notes`.
 
-**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-2): a first-scanned `CREATOR` pass on an opening token takes `poolScan`'s two calls; the second is fed from the held pages and pointer bytes, with no read the returned number chooses (test: the counting RPC list unchanged between the calls). PQP-0092, PQP-0117 (B-4): a note's `NAMED_ASP` state is PQP-0038's over every verified list of the window, a dropped list counting as unavailable; "spendable using an older root" is a shown state with its warning. Test: `rejected_newer_list_beside_usable_older_one_is_spendable_by_older_root`. PQP-0092 (fix re-read P-4): the scan reads the head's ring (roots only) and keeps a verified list whose root is the head's alone, for the proof and nothing else, at most the ring's 30, dropped once its root has left both rings; `pqz_anon_withdraw` takes no list and proves from the kept ones. Tests: `head_only_list_kept_for_the_proof_alone` (Task 7's `asp_root_at_the_head_after_30_posts` run through `pqz_anon_scan` and `pqz_anon_withdraw`; the note's shown state unchanged), `list_in_neither_ring_refused`, `head_only_list_dropped_after_its_root_left_the_ring`; mutant `scan-drops-head-only-lists`.
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-2): a first-scanned `CREATOR` pass on an opening token takes `poolScan`'s two calls; the second is fed from the held pages and pointer bytes, with no read the returned number chooses (test: the counting RPC list unchanged between the calls). PQP-0092, PQP-0117 (B-4): a note's `NAMED_ASP` state is PQP-0038's over every verified list of the window, a dropped list counting as unavailable; "spendable using an older root" is a shown state with its warning. Test: `rejected_newer_list_beside_usable_older_one_is_spendable_by_older_root`. PQP-0092 (fix re-read P-4) limits the scan to the head's roots for this read and to 30 lists held for proofs alone.
 
 **Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 10). Test: `asp_list_at_the_last_position`
 (a one-record list at position `2^32 − 1`: used when its root is in the ring, refused when it is not, within the
-memory bound of L3's row; the withdraw's membership path taken from L3's sparse path call under the same bound, fix
-re-read P-R11).
+memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read P-R11).
 
 - [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
@@ -660,9 +667,15 @@ re-read P-R11).
   omitted-version case through restart and failover, including interruption before coverage commits. Check
   the pointer trace, a single result per delivery identity and no repeat decapsulation on an unchanged scan. Repeat
   on a spend handle.
+  In `head_only_list_kept_for_the_proof_alone`, run Task 7's `asp_root_at_the_head_after_30_posts` through
+  `pqz_anon_scan` with the label in the head's newest list alone. Inspect the retained list and its root in
+  the test fixture and assert that `pqz_anon_notes` still shows the final block's state. Also test
+  `list_in_neither_ring_refused` and
+  `head_only_list_dropped_after_its_root_left_the_ring` (the root has left both rings).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=10`): `excluded-note-dropped` and `label-check-skipped` killed by their
-  tests; `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
+- [ ] **Step 5: Mutants** (`POOL_TASK=10`): `scan-drops-head-only-lists` killed by the retention assertion;
+  `excluded-note-dropped` and `label-check-skipped` killed by their tests;
+  `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
   `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`. Kill a scan starting every key
   at the same cursor with the omitted-version case.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
@@ -1286,8 +1299,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 ### Task 24: Authorization by class, renewal, the handoff (PQP-0104; `pqz_anon_request_auth`)
 
-**Files:** Modify `P/verifier.rs`; Create `T/pqz_pool_request_auth.rs`; Modify `src/error.rs` (`HandoffMismatch`,
-`ProofNotValid`).
+**Files:** Modify `P/verifier.rs` and `src/error.rs` (`ProofNotValid`). Create `T/pqz_pool_request_auth.rs`.
+Reuse the shared `HandoffMismatch` code from Task 32's `PRECOMPILE` phase.
 
 **Interfaces:**
 - Produces: a renewal authorized as PQP-0104's table states per class (a debit, step 1 and a ragequit by the
@@ -1316,7 +1329,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   assembled with A's held part),
   `debit_renewal_needs_no_new_signature`; `step2_renewal_never_signed_by_a_relayer_key`;
   `carrier_sends_the_request_unchanged`.
-- [ ] **Steps 2–4:** red; implement; G-sdk.
+- [ ] **Steps 2–4:** red; implement; G-sdk, G-bind for the changed exports.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24`): `handoff-proof-verified-before-the-bound`,
   `verification-outcome-not-remembered`, `cache-ignores-statement`, `uncounted-member-contribution-used`,
   `handed-valid-until-replaced` each killed by its test.
@@ -1448,8 +1461,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 - [ ] **Step 1: Write the failing tests:** `stopped_between_the_steps_completed_from_a_fresh_install` for a
   self-deposit and for a deposit to another owner. In `lying_node_cannot_feed_another_credit` first recover
   the genuine credit and observe step 2. Repeat from the same initial state with one byte of stored `u`
-  changed. Assert that `poolRecover` rejects the credit. At the SDK boundary count zero attempts to prepare step 2
-  for that credit and zero sends. The byte comparison and its mutant belong to L3 Task 17.
+  changed as in L3 Task 17's `recover_rejects_altered_step1_credit`. Assert that `poolRecover` rejects the credit.
+  At the SDK boundary count zero attempts to prepare step 2 for that credit and zero sends.
   Also test `expired_verdict_renewed_over_the_same_proof_no_reprove`, `expired_struct_reproves`;
   `raised_quorum_waited_out_zero_broadcasts`; `submitter_renewal_returns_the_fresh_request`;
   `door_renewal_obtains_the_verdict_and_posts_the_same_entry` with `door_job_in_another_state_posts_nothing` as its
@@ -1519,6 +1532,10 @@ path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an associ
   `offchain_withdraw_binds_a_relayer`; `pending_step_b_reproved_after_a_restore`; `pending_link_reproved`;
   `rotation_after_step_a_reproves_step_b_at_the_current_version`; `view_key_shows_but_never_reproves`;
   `no_read_keyed_by_the_destination_before_submission`.
+  In `withdraw_uses_the_head_only_list`, repeat Task 10's 30-post scan under `NAMED_ASP` and call
+  `pqz_anon_withdraw` with no list input. Assert that the proof uses the newest head root whose retained
+  list includes the label, the withdrawal is admitted and the displayed state stays the final scan's.
+  Repeat with Task 10's last-position list and check L3's sparse membership path within the same memory bound.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=30`): `first-spend-before-the-continuation-price`,
   `bundle-not-compared-with-held-key`, `obligation-dropped-at-zero-change`, `step-b-reproved-at-the-old-version`
@@ -1636,7 +1653,8 @@ Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 ### Task 32: The ragequit and the cooperative exit (`pqz_anon_ragequit`, `…_prove`, `…_sign`)
 
-**Files:** Create `P/ragequit.rs`, `T/pqz_pool_ragequit.rs`.
+**Files:** Create `P/ragequit.rs`, `T/pqz_pool_ragequit.rs`. In the `PRECOMPILE` phase append
+`HandoffMismatch` to `src/error.rs` or reuse the existing code if Zether L4 Task 1 already added it.
 
 **Interfaces:**
 - Produces: the ragequit priced with the depositor's key class and the quorum (`AnonExitUnfit`); the cooperative
@@ -1657,27 +1675,26 @@ lists every unfit (kind, shape). Required of this task:
   the decision with it;
 - the public ragequit is offered as the separate choice the spec requires (contract spec §10): its own call, its
   own fit check, proof and depositor authorization; `AnonExitUnfit` names it as available and never starts it;
-- on the same local chain as the L2 task, in both of its configurations (`soft`: ML-DSA on the cache, Falcon in
-  Solidity; `precompile`: the local `scaas/nethermind-pqz` copy; never the live SCaaS testnet), for each unfit
-  (kind, shape): the refusal happens before any send (the chain's transaction count of the payer and of the
-  submitter unchanged, the nullifier unspent), and the public ragequit of the same note then lands. The test is in
-  `T/pqz_pool_ragequit.rs`, ignored by default, and runs on Task 36's runner (its Step 4b).
+- Task 36 Step 4b checks the same rows on the local chain after the group closes.
 
 - [ ] **Step 1: Write the failing tests:** `ragequit_public_and_hidden_land`; `unfit_exit_refused`;
   `unfit_exit_refused_for_every_row_of_the_record` (one case per unfit (kind, shape), zero sends, a fitting kind on the same shape as the control); `unfit_exit_names_the_public_ragequit_and_does_not_start_it`;
-  `public_ragequit_after_an_unfit_exit_is_its_own_call`; the chain test
-  `unfit_exit_refused_before_any_send_then_public_lands` (ignored by default; both configurations);
+  `public_ragequit_after_an_unfit_exit_is_its_own_call`. In `unfit_exit_refused_before_any_send`, use the
+  counting SDK fixture for each send path. First observe a fitting hidden exit sent through that path.
+  Replay from the same state with fresh counters and lower only the block limit as in Task 19's full-blob
+  case. Require `AnonExitUnfit` and zero send attempts at the gateway, submitter and RPC list. Also test
   `cooperative_exit_between_two_wallets_sharing_no_state_lands`; one `sign_refuses_<case>` per case of the list
   (another `chainUid`, token or depositor; a record whose depositor is not the signing UA or whose `status ≠ 2`;
   `leafIndex ≥ nextIndex`; a spent nullifier; a payout other than 1; another `amount`; a passed
   `validUntilBlock`; a proof over the bound; a proof failing locally), the matching handoff as the control;
-  `sign_checks_before_any_signature` (the key-use counter at 0 on every refusal).
-- [ ] **Steps 2–4:** red; implement; G-sdk.
+  `sign_checks_before_any_signature` (the key-use counter at 0 on every refusal). Assert the exact
+  `HandoffMismatch` code on each mismatch and a single entry for it in the SDK code table before Part F.
+- [ ] **Steps 2–4:** red; implement; G-sdk, G-bind for the changed exports.
 - [ ] **Step 5: Mutants** (`POOL_TASK=32`): one guard removed per case, each killed by its `sign_refuses_<case>`;
   `sign-before-the-proof-check` killed by the counter; `exit-fit-ignores-the-kind` (every depositor priced as the
   cheapest kind) killed by `unfit_exit_refused_for_every_row_of_the_record`; `exit-unfit-falls-back-to-public` (the
   public ragequit sent without its own choice) killed by `unfit_exit_names_the_public_ragequit_and_does_not_start_it`;
-  `exit-fit-after-send` killed by the chain test's transaction counts.
+  `exit-fit-after-send` killed by the send counters in `unfit_exit_refused_before_any_send`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T32: ragequit and the cooperative exit (PQP-0116, PQP-0030)`.
 
 ### Task 33: The auditor's calls (`pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import`)
@@ -1744,14 +1761,16 @@ for the current phase exist.
 - [ ] **Step 1: Write the failing tests:** `surface_is_exactly_pqp_0116`, `every_pool_pair_has_one_entry_point`,
   `view_handle_keeps_exactly_the_listed_calls` (Task 16's table against PQP-0116's last row and the built
   module both ways, running every refusal and positive control. In the first phase omit only the unbuilt
-  handoff call, then require it and rerun the full table after Part F and the `OFFCHAIN` steps),
+  `pqz_anon_request_auth` call, then require it and rerun the full table after Part F and the `OFFCHAIN` steps),
   `deferred_calls_match_the_unbound_inventory` (include Task 5's shared call until covered, remove a
   temporary row and require failure by name, then add an unrelated method and require failure for that method),
   `pool_absent_without_pqz`, `error_codes_append_only`, one `rows_<file>` reader per file with its count,
   `every_refusal_of_pqp_0116_has_a_negative_and_a_control` (a table in the test: refusal → the two test names,
-  each resolved in the test binary).
+  each resolved in the test binary). In the first phase cover `HandoffMismatch` with Task 32's cooperative
+  exit. Add Task 24's handoff cases and `ProofNotValid` when `pqz_anon_request_auth` lands.
 - [ ] **Step 2:** record the failing surface test before making changes. In `ci.yml` run the pool tests in the
-  `scaas-sdk` job's default cell and one cell per other pool set with `pqz,pqz-set-<set>,admin`. List each in the header.
+  `scaas-sdk` job's default cell and one cell per other pool set with `pqz,pqz-set-<set>,admin`. Include G-sdk's
+  profile cell for the profile suites. List each in the header.
 - [ ] **Steps 3–4:** complete the inventory and readers, then run G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=35`): remove one required call from the surface inventory.
   `surface_is_exactly_pqp_0116` must fail by name.
@@ -1787,11 +1806,12 @@ Run only the landing cases for the phase that just closed. At round end run both
   limits that take the full quotes including margins. Land a hidden deposit with its step 2, a public withdraw,
   a two-step withdraw with its link and a ragequit on `PRECOMPILE` and `OFFCHAIN` tokens. **(door)** Run the
   same operations through the gateway on a fitting profile.
-- [ ] **Step 4b: The unfit exits** (owner 2026-12-13; Task 32's chain test): the runner starts the chain in each
-  of the L2 plan's Task 30 configurations (`soft` and `precompile`), and for each unfit (kind, shape) of that
-  task's record runs `unfit_exit_refused_before_any_send_then_public_lands`: `AnonExitUnfit`, no transaction from
-  the payer or the submitter, the nullifier unspent, then the public ragequit landed; a fitting hidden ragequit
-  lands first as the control.
+- [ ] **Step 4b: The unfit exits** (owner 2026-12-13). Add `unfit_exit_refused_before_any_send_then_public_lands`
+  to `T/pqz_pool_landing.rs` (ignored by default). Run it in both configurations of L2 Task 30 (`soft` with
+  ML-DSA on the cache and Falcon in Solidity, and `precompile` on the local `scaas/nethermind-pqz` copy).
+  Land a fitting hidden ragequit first. For every unfit (kind, shape) in that configuration's record, require
+  `AnonExitUnfit`, unchanged transaction counts for both payer and submitter and an unspent nullifier.
+  Then explicitly choose the public ragequit for the same note and check that it lands.
 - [ ] **Step 5:** the record: `step | commit | rc | counts`, each asserted figure beside the spec's, no durations.
   A figure that differs: stop and report.
 - [ ] **Step 6: Commit** `pqz-pool L4 T36: landing tests on a local chain`.
@@ -1841,7 +1861,8 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
   After review, run 2 → 3 → 4 → 5 alongside 6 → 7 → 8 → 9 → 10 → 11 → 12. Task 1 waits for S5's file.
   Task 13 follows 12. Task 26 Steps 2–6 need 5 and 8. After both 13 and 26, run 14 → 15 → 16 → 17.
   Task 18 can run after 6. After 16 and 18, run 19 → 20. Part F runs 21 → 22 → 23 → 24 → 25
-  after Task 1 and the service round. Task 22 needs 20 and Task 24 needs 16.
+  after Task 1 and the service round. Task 22 needs 20. Task 24 reuses Task 16's tier gate and the
+  `HandoffMismatch` code available by Task 32's `PRECOMPILE` step.
 - **Operations.** After the [first group closes](#gate-recipes), run 27 → 28 → 29, 30 → 31, 32 and 33. Task 34 follows all those calls.
   Part H closes each phase with Task 35's tier and surface checks before landing tests. Keep parallel edits
   in separate worktrees or commit by explicit path. Rebase additions to `src/error.rs` and `src/config.rs`
