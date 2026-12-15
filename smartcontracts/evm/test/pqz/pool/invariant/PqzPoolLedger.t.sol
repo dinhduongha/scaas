@@ -400,7 +400,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
     /// 2 a step B owed after its link (`PoolLinkPending`), 3 a live deposit note.
     function _pick(uint256 seed, uint256 n, uint8 what) internal view returns (bool, uint256) {
         for (uint256 j; j < n; ++j) {
-            uint256 k = (seed + j) % n;
+            uint256 k = (seed % n + j) % n;
             bool open = what == 0
                 ? pends[k].open
                 : what == 1
@@ -415,7 +415,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
     function _liveNote(uint256 seed, uint256 need) internal view returns (bool, uint256) {
         uint256 n = notes.length;
         for (uint256 j; j < n; ++j) {
-            uint256 k = (seed + j) % n;
+            uint256 k = (seed % n + j) % n;
             if (notes[k].live && notes[k].v >= need) return (true, k);
         }
         return (false, 0);
@@ -498,6 +498,16 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
 
     /// The handler reaches every entry in one scripted order, the four invariants after each receipt: on both tokens every
     /// entry but the link and the exclusion, which are kind 13's (kind 4 has no link and association mode `ALL`).
+    /// A seed of `2^256 − 1` picks without an overflow (a found sequence: a public deposit, two step As, the link).
+    function test_maxSeed_picks() public {
+        this.handlePublic(44703823708112829946345931765306470);
+        this.handleStepA(type(uint256).max);
+        this.handleStepA(type(uint256).max - 1);
+        this.handleLink(type(uint256).max);
+        this.handleRagequit(type(uint256).max);
+        _all();
+    }
+
     function test_handlerReachesEveryEntry() public {
         if (fault) return;
         for (uint8 i; i < 2; ++i) {
