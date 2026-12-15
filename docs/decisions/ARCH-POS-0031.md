@@ -1232,3 +1232,27 @@ published request for this `(ua, family, token)` under
 the notice names the version payers by UA use. At count zero it says that no request is published and payment
 by UA is unavailable (`AnonRequestNone`). In either case the SDK warns that anyone may land a signed pending
 request until it lands or the count passes its `seq`. The notice follows whichever request lands first.
+
+**Zether hidden deposit recovery** (2026-12-15, Z-6, Z-7, owner: no, SPECIFIED). Ordinary transfers advance
+the same sender counter as pool deposits. A log-free reader therefore needs the original counter in
+[ZAP-0010](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) to check the transfer location.
+[ZAP-0074's deposit reader](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)
+preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
+[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
+
+<a id="delivery-coverage"></a>
+**Delivery coverage per payment KEM key** (2026-12-15, Z-9, owner: no, SPECIFIED). A list cursor proves
+nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
+the sealed checkpoint keeps the length of the contiguous delivery prefix processed under each verified
+`(family, version, kemPkHash)`. A missing entry starts at zero. Only keys the handle can rebuild and use
+count. Coverage neither confirms a dedication nor changes issuance rights.
+
+At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
+a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
+unchanged. Use canonical pages held locally or read whole ordered pages from zero under the scan's block and
+node policy. Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
+scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
+that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
+checkpoint and roll coverage back with it on a reorganisation. The two designs define their own replay inputs
+and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
+[PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).

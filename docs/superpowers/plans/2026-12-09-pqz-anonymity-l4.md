@@ -583,6 +583,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
   under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
+- Store PQP-0092's delivery coverage in the sealed checkpoint. Test rollback with a delivery position reused
+  on the new branch. The replacement must be uncovered.
 - Withhold openings past the resumed checkpoint from display, balances and use until `ua-rs` rechecks them
   against the replayed pages (PQP-0092, L3 Tasks 16, 18). Supply the canonical counts, deposit record, leaf
   once present and any required sink credit. Keep unmatched entries apart, including those past the new end.
@@ -631,12 +633,13 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 **Interfaces:**
 - Consumes: `poolScan` (it opens, rebuilds the leaf and returns the position, `v`, `β`, `k`, the deposit number
   and, on a handle that returns it, the nullifier), the tree calls.
-- Produces: per record from the last position, one `poolScan` call per own `pqz-pool` payment KEM version; a
-  record that does not open or match dropped with no trace outside the device; a record of a hidden deposit still
-  `status = 1` kept with its deposit number, its commitment checked at once and its leaf watched for; before a
-  note is shown, its deposit record checked in the held pages (not `excluded`; under `CHAIN_DERIVED` its label in
-  the current association root; under `NAMED_ASP` PQP-0038's spendability), a note failing only that kept apart
-  with its exit, never shown as money and never dropped; a `NAMED_ASP` list taken from the caller as bytes with
+- Produces: for each verified family-2 key, run `poolScan` on the delivery records outside its covered prefix
+  (PQP-0092's delivery replay included), with both calls where the sink check needs them. Drop a record
+  that does not open or match with no trace outside the device. For a hidden deposit still at `status = 1`,
+  keep the record with its deposit number, check its commitment at once and watch for its leaf. Before showing
+  a note, check its deposit record in the held pages (not `excluded`; under `CHAIN_DERIVED` its label in
+  the current association root; under `NAMED_ASP` PQP-0038's spendability). Keep a note failing only that
+  check apart with its exit, never shown as money and never dropped. Take a `NAMED_ASP` list as bytes with
   the caller's size limit, read within it before parsing, its root rebuilt by the tree call and used for a note's
   state only when it is one of `poolAspRoots()` at the scan's final block, kept for a proof alone when it is one of
   the head's ring only (fix re-read P-4), and in neither ring `AspListRefused` (local, nothing sent); the states of
@@ -653,11 +656,15 @@ re-read P-R11).
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
   `excluded_note_kept_apart_with_its_exit`, `label_out_of_the_association_root_not_shown_as_money`,
   `asp_list_<not_rebuilding_a_root|over_the_limit|duplicate_position>_refused` beside `matching_asp_list_used`,
-  `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`.
+  `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`. Run PQP-0092's
+  omitted-version case through restart and failover, including interruption before coverage commits. Check
+  the pointer trace, a single result per delivery identity and no repeat decapsulation on an unchanged scan. Repeat
+  on a spend handle.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `excluded-note-dropped` and `label-check-skipped` killed by their
   tests; `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
-  `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`.
+  `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`. Kill a scan starting every key
+  at the same cursor with the omitted-version case.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
 
 ### Task 11: A note's line, note recovery, the displays by tier (PQP-0091 "Note recovery", PQP-0117)
@@ -798,11 +805,12 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   least three nodes; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign`, each with
   zero sends; the request built is note-only.
 
-**Restated from the spec (round 2):** PQP-0116's publish-KEM row (round-2 review P-9): `KemVersionDedicated`, zero sends, for a version number already used in a registry the wallet uses, or held in the sealed store as dedicated to another pool, the same dedication excepted. Test: `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken.
+**Restated from the spec (round 2):** PQP-0116's publish-KEM row (round-2 review P-9): `KemVersionDedicated`, zero sends, for a version number already used in a registry the wallet uses, or held in the sealed store as dedicated to another pool, the same dedication excepted. Test: `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken. Repeat on first receive with the version already held and accept a common dedication only with the user's explicit choice of every pair.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control; `AnonRequestNone` for a hidden and for a public deposit; a published request for
-  token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address` (the stated residue);
+  token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address`. Run PQP-0118's
+  signed but unlanded request served as latest beside the accurate count-zero read. Test
   the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
   landed, no signature for it in the store before). Run PQP-0118's notice cases with version 1 published and
   with only its signature pending, including refusal, failure and each landing order. Assert the notice, pending

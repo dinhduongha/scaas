@@ -159,7 +159,7 @@ their first step, and do not start without it.
   fix is committed, then the mutants run again; the last commit, `<title>: mutants`, holds the record only.
 - **Plans state properties, not signatures** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)): a task gives what
   a call must do and the tests that show it; names of functions, commands, files and tests are the build's unless a
-  spec fixes them (`poolScan`, `poolRecover`, `poolImport`, `zetherPoolLinkRead`, `poolVerifyRagequit`,
+  spec fixes them (`poolScan`, `poolRecover`, `poolImport`, `zetherPoolDepositRead`, `zetherPoolLinkRead`, `poolVerifyRagequit`,
   `poolViewKeyExport`, `poolViewKeyImport`, the error codes).
 - Every report on this code says **UNAUDITED**.
 
@@ -222,7 +222,7 @@ the path in the same commit, with the script's own test (on `dev` the pool direc
 1. **A refusal that is only the wallet's.** ZAP-0087 says so itself: a view handle's refusals bind the API, not the
    exported bytes. The review checks that each is a property of the handle's type (no proving, signing or
    `poolRecover` call exists on it), never a runtime flag a caller sets.
-2. **A reading call as a decryption oracle.** `zetherPoolLinkRead` and the scan decrypt words a third party wrote:
+2. **A reading call as a decryption oracle.** the deposit and spend readers and the scan decrypt words a third party wrote:
    the epoch check before the key (Task 23), the record's proof checked on chain before the words existed, one
    refusal code, the key unused on every refusal.
 3. **A payment made to an address the payee cannot rebuild.** The chain word, token, version and `k` of a request
@@ -1388,7 +1388,8 @@ layer checks the terms and returns the decoded fields.
 `test/zether/ZetherStateVectors.t.sol` writes `smartcontracts/vectors/zether/state.json`) and
 `smartcontracts/vectors/zether-pool/state.json`
 
-**Reads:** L2 Tasks 19–22, 24, 26 (merged). No file under `src/` is edited. **Waits for:** Task 5 (the wallets'
+**Reads:** L2 Tasks 19–22, 24, 26 (merged). No file under `src/` is edited. **Waits for:** the
+[L2 Task 18 follow-up](2026-12-05-zether-anonymity-l2.md) for ZAP-0010, Task 5 (the wallets'
 seeds), Tasks 16–18 and G2's end (plan review U-14; R2-4): the history's notes are the seeds' own, so its deposits, withdraws and
 ragequits are proved by those tasks' calls under `vectors` and landed by the writer, in the fixture passes L2's
 entry rows use (forge writes the state a proof is made over, the prover proves, forge lands it).
@@ -1437,6 +1438,11 @@ partial withdraw, nothing else); a pool whose first delivery record lies above a
 in-pool transfer whose delivery record has valid lengths and a creator memo that does not open under the
 spender's creator memo key, on the above-bound line and on the line under the bound. The pages of a continuation
 run name the leaf word at the head's position and the leaf word at the change's position apart, by their indices.
+
+**Auditor rows for Task 23.** On BUNDLE and COMPACT tokens include a hidden deposit at sender counter
+zero and another after unrelated sender transfers. Include the ordered deposit words, transfer and
+`entryAuditorEpoch` words and epoch keys across a key replacement. Cover a valid optional omission and copies
+of zero, the device's maximum recoverable amount and that amount plus one.
 
 **Required properties of the rows:** from one fixed history on a BUNDLE and on a COMPACT token (ZAP-0053's recovery
 list: a hidden and a public self-deposit, two partial withdraws, one hidden-amount, a ragequit, a received note, a
@@ -1831,11 +1837,16 @@ opening `kemVersion` as `poolScan`'s does (Task 21).
 **Closes:** ZAP-0053's recovery (the computation); ZAP-0074's `poolRecover`. The log-less node, its request record
 and ZAP-0056's privacy check are L4's test.
 
-### Task 23: `zetherPoolLinkRead` (ZAP-0074; ZAP-0013, ZAP-0040, ZAP-0065)
+### Task 23: `zetherPoolDepositRead` and `zetherPoolLinkRead` (ZAP-0074; ZAP-0013, ZAP-0040, ZAP-0065)
 
-**Files:** Modify the pool facade; Test `tests/no_oracle.rs` and a new `tests/` file reading `state.json`
+**Files:** Modify the pool facade and the validated state reader in `clients/zether-prover/src/`.
+Test `tests/no_oracle.rs` and a new `tests/` file reading `state.json`.
 
-**Required properties:** the auditor's handle; the call takes a spend record's location, its raw words and SSTORE2
+**Hidden deposits.** Consume Task 20's rows through [ZAP-0074's deposit reader](../specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read).
+Reuse the transfer layout and role checks. Preserve the typed search result inside the validated reader.
+Never infer it from a string or retry `openDisclosure`. Use `secret_mul` as for the spend reader.
+
+**Spend records.** On the auditor's handle `zetherPoolLinkRead` takes a spend record's location, its raw words and SSTORE2
 bytes (the link with its `keyEpoch`, for a hidden-amount withdraw the credit record with its `keyEpoch`) and the
 labels of the `poolDeposits` pages the caller holds. **The link and the credit are present independently** (plan
 review U-12; ZAP-0074 on `dev`, Codex L3L4 A-4, C-4: the contract keeps the link only when the token's
@@ -1849,7 +1860,11 @@ device's bound (Task 22's rule). Never `x_a` or a pad. The products of `x_a` wit
 go through the prover's existing constant-time multiplication for a secret scalar (`zether-prover`'s
 `secret_mul`), as do the secret products of Tasks 21 and 22 (plan review U-23).
 
-- [ ] **Step 1: tests** (in `no_oracle.rs`'s form): a link and a credit of another `keyEpoch` refused with the key
+- [ ] **Step 1: tests** (in `no_oracle.rs`'s form): check Task 20's deposit rows for `absent` (no key use),
+  zero, the maximum and `above bound`. Starting from a valid copy, change the counter, label, reference,
+  sink, epoch or key separately. Also try a half copy and an omission under `FULL`. Each gives `Argument`
+  with no key use. The ordinary disclosure call still refuses omission and bound exhaustion as `Argument`.
+  For spends, a link and a credit of another `keyEpoch` refused with the key
   unused (the arena's use counter), the landed records read as the positive control; a non-zero payout without the
   copy returned `absent`, a genuine zero payout with it returned as 0 (Codex T-9); a bare ciphertext with no location
   refused; the refusal rows through RFP-0009's reader (one code, the key unused); `state.json`'s kind-3 spend with
@@ -1857,15 +1872,17 @@ go through the prover's existing constant-time multiplication for a secret scala
   covers both: the zero link's epoch refuses the call); the same spend with the credit's `keyEpoch` of another
   epoch refused with the key unused; an all-zero link beside a present link of another epoch (refused): absence is
   read from the record, not from a failed epoch; a `w` above the bound returned `above bound`.
-- [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle.
-- [ ] **Step 5: Mutants** (`ZPL3_TASK=23`): `link-epoch-unchecked`; `link-epoch-checked-after-key`;
+- [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle, G-zp.
+- [ ] **Step 5: Mutants** (`ZPL3_TASK=23`): omit the deposit reference comparison, skip the deposit epoch
+  check, or map bound exhaustion to absence. Kill each with its corresponding row. Spend mutants include
+  `link-epoch-unchecked`; `link-epoch-checked-after-key`;
   `link-absent-as-zero`; `link-second-refusal-code`; `link-absent-link-epoch-checked` (the epoch rule applied to
   an absent link) killed by the credit-without-link row; `link-credit-epoch-from-link` (the credit read under the
   link's epoch) killed by the other-epoch credit row; `link-above-bound-as-absent` killed by the above-bound row;
   each of the others killed by its test.
-- [ ] **Step 6: Commit** `zether-pool L3 T23: zetherPoolLinkRead`.
+- [ ] **Step 6: Commit** `zether-pool L3 T23: auditor reads`.
 
-**Closes:** ZAP-0074's `zetherPoolLinkRead`.
+**Closes:** ZAP-0074's `zetherPoolDepositRead` and `zetherPoolLinkRead`.
 
 ## Part F — the surface, the wrappers, the round
 

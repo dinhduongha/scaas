@@ -2193,7 +2193,8 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 
 **Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
 Tasks 1–27, 31 (Step 0, Step 1) and 35, and Task 32's measurable rows), UNAUDITED; the release's anvil e2e (Task 31
-Steps 2–4), the integrated-maximum gas row and the on-chain group (Task 36) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and
+[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
 [overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
 no rule.
 

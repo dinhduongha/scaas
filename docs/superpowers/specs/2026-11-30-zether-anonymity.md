@@ -779,8 +779,8 @@ listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../
 this design's side: 79 a payment by UA alone built only from verified records: `setPaymentRequest` keeps the record's
 signature by SSTORE2 (no new slot, ≈ 1,530 per byte), the payer rebuilds both digests and checks both signatures under
 key data whose hash is the UA, an `msig` at a structure version ≥ 1 only under the majority option with at least three
-nodes (amended by call 93: every `msig` payee), `AnonRequestUnverified`, the residue a withheld or earlier genuine request paying the payee's own address, the
-redirect limit removed (ZAP-0054, its §10 row, ZAP-0056, ZAP-0076, ZAP-0077, §12); 80 a signed request kept pending until it
+nodes (amended by call 93: every `msig` payee), `AnonRequestUnverified`, the residual risks of
+[ZAP-0054](2026-11-30-zether-anonymity-contract.md#ZAP-0054) including a genuine signed request that never landed (ZAP-0054, its §10 row, ZAP-0056, ZAP-0076, ZAP-0077, §12); 80 a signed request kept pending until it
 lands or is dead, and a pending one republished at a late dedication (ZAP-0077, ZAP-0078, ZAP-0087); 81 the confirm call
 adds entries, contradictions and ill-formed lists `Argument`, the carried list complete for the versions at the
 export, the import's status display, any handle refusing a version first seen (ZAP-0087, ZAP-0077), amended by call 297 (no
