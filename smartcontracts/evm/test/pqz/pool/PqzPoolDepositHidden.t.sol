@@ -137,6 +137,7 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
     function _pqzhClass() internal {
         if (!PqzSet.PQZH_VALUE) return;
         pqv = _newPqzVerifier(PQZH_ID);
+        _mockPoolSelftest(PqzSet.POOL_SELFTEST); // _newPqzVerifier's _mockSelfTest set op 15 back to the zero word
         factory = EnvKit.factory(registrar, PQZ_UID, 0);
         Catalogue.release(
             factory,
