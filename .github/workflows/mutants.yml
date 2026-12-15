@@ -154,20 +154,27 @@ jobs:
         if: steps.wrap.outputs.ua_dart_frb == 'true' || steps.wrap.outputs.ua_dart == 'true'
         with:
           sdk: 3.14.1
+      # and its Rust core's crates: the runner builds rust/ offline from inside clients/ua-dart-frb, a path the fetch step's
+      # match on clients/ua-dart-frb/rust does not see (zether-pool L3 T28)
       - name: ua-dart-frb dependencies
         if: steps.wrap.outputs.ua_dart_frb == 'true'
         working-directory: clients/ua-dart-frb
-        run: dart pub get --enforce-lockfile
+        run: |
+          dart pub get --enforce-lockfile
+          cargo fetch --locked --manifest-path rust/Cargo.toml
       - name: ua-dart dependencies
         if: steps.wrap.outputs.ua_dart == 'true'
         working-directory: clients/ua-dart
         run: dart pub get
-      # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
+      # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names, or
+      # the text of a scripts/*.py it names (zether-pool L3 T28: scripts/check_test_features.py runs cargo tree over its
+      # ARTIFACTS, offline)
       - name: cargo fetch (locked)
         run: |
+          srcs=("$RUNNER" runs/mutants/ $(grep -rhoE 'scripts/[A-Za-z0-9_]+\.py' "$RUNNER" runs/mutants/ | sort -u))
           for l in $(git ls-files '*Cargo.lock' | grep -v /legacy/); do
             d=$(dirname "$l")
-            if grep -rqF -- "$d" "$RUNNER" runs/mutants/; then cargo fetch --locked --manifest-path "$d/Cargo.toml"; fi
+            if grep -rqF -- "$d" "${srcs[@]}"; then cargo fetch --locked --manifest-path "$d/Cargo.toml"; fi
           done
       - name: scripts/capped as a pass-through
         run: printf '#!/bin/sh\necho "[capped] slot acquired" >&2\nexec "$@"\n' >scripts/capped
@@ -185,8 +192,9 @@ jobs:
           recs=()
           for r in $(git ls-files -m -o --exclude-standard -- 'runs/*-mutants.txt'); do
             cp "$r" "$o/" && recs+=("$(basename "$r")")
-            if [ -f "${r%.txt}.log" ]; then cp "${r%.txt}.log" "$o/"; fi
           done
+          # every log, a baseline red's too (it writes no record; its output is only in the log)
+          for l in runs/*-mutants.log; do if [ -f "$l" ]; then cp "$l" "$o/"; fi; done
           python3 -I -c 'import json, sys; print(json.dumps({"task": sys.argv[1], "rc": int(sys.argv[2]), "records": sys.argv[3:]}))' \
             "$TASK" "$rc" "${recs[@]}" >"$o/result.json"
           cat "$o/result.json"
