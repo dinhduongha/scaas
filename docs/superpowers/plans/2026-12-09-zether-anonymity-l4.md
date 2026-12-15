@@ -825,7 +825,8 @@ covers every request and stands until a new export, the confirm call keeping not
 ZAP-0087's second Change of 2026-12-14); `KemVersionDedicated` holds in both directions.
 The late dedication: when a token with a published or a pending request moves to a version, its republication
 (one `setPaymentRequest`, confirmed by the user) is signed and sent only once the version's record has landed
-(ruling 6, as Task 11: no signed republication is held) and shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version. The
+(ruling 6, as Task 11: no signed republication is held) and shown as pending until it lands. Follow ZAP-0077's
+[payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice) even on refusal or failure. The
 dedication point is re-read from `UAPaymentKemSet` as display data and is absent when logs are not served.
 
 **Restated from the spec (round 2):** ZAP-0077's dedication test reads "issues with no dedication confirm (its `check` confirmed)": a shared view handle issues only once its `check` is confirmed (Task 16), the dedication rule unchanged.
@@ -836,13 +837,13 @@ dedication point is re-read from `UAPaymentKemSet` as display data and is absent
   original spend handle a version another device published refused until confirmed there; each `Argument` case beside an accepted list;
   `KemVersionDedicated` both ways for a request and for a publication, the dedicated pair as control; the late
   dedication (version 1 → 2: the republication signed and sent only after version 2's record landed, no signature
-  for it in the store before; a payer by UA paying
-  under 1 before and 2 after; a token with a signed request never landed: the republication sent, the pending
-  record dead once it lands); a node serving no logs: the point absent, nothing refused.
+  for it in the store before). Run ZAP-0077's notice cases with version 1 published and with only its signature
+  pending, including refusal, failure and each landing order. Assert the notice, pending warning, payer result
+  and send count. With no logs served the dedication point is absent and nothing is refused.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=12`): `ded-unconfirmed-issues`; `ded-contradiction-accepted`;
-  `ded-1025-accepted`; `ded-other-token-under-dedicated-version`; `ded-republish-before-record-lands`; each killed
-  by its test.
+  `ded-1025-accepted`; `ded-other-token-under-dedicated-version`; `ded-republish-before-record-lands`;
+  `ded-pending-shown-as-published` killed by the count-zero notice. Each mutant must fail its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T12: dedications`.
 
 **Closes:** ZAP-0087's SDK side; ZAP-0077's dedication row and the three dedication refusals; ZAP-0078's dedication
@@ -1312,7 +1313,8 @@ version: the registry record); **consumed** when another operation wrote that re
 ahead of the payee's withdraw: shown revoked, never paid; a deposit's counter used by another build's label);
 **expired** when `validUntilBlock` is below a final block's number with the record absent. No pool operation has a
 cancel; a row is shown live until one of the three. The relayed exclusion keeps CLI-SDK-0018's facts (the router's
-event and nonce). A gateway's status never ends a row (Task 18).
+event and nonce). A native holder's direct exclusion follows the native transaction's `tx_state` under ZAP-0077,
+including after restart. A gateway's status never ends a row (Task 18).
 
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-8): an ASP root's ring slot is its `seq`'s while `seq ≤ aspSeq < seq + 30`, compared without subtraction; with `aspSeq < seq` the post has not landed and is pending whatever the slot holds; consumed only when the slot holds another root inside that range. Test: an ASP root of `seq` 42 read at `aspSeq` 41, its slot holding `seq` 12's root: pending, neither landed nor consumed.
 
@@ -1401,12 +1403,14 @@ label under the link, the hidden credits' copies; a record of another `keyEpoch`
 fee shown and confirmed again unless the first confirmation covered the whole list at one fee; each attempt is a
 row of its own in a state of S3's §3, the rows of one operation sharing a group id (ruling 5; OPL-0001's Change of
 2026-12-09), with no state added and no row holding two builds; the operation's public state is read over its
-group: live until one row lands or each expires at its block bound, the earlier shown as still live, the others
-`consumed` once one landed. On
-`POOL_ROOT_STALE` or `UnknownRoot` the SDK re-proves only when its own read of the whole ring at the head no longer
-holds the proof's root; otherwise the answer is that relayer's refusal and the next relayer is taken. After
-`UnknownAspRoot` it rescans first and, when the label is no longer in the set, ends the operation with the note's
-state instead of proving again. For the pool's classes every cell of S3 §5 that Task 2 wrote has a test asserting
+group under ZAP-0077. Earlier attempts remain live until they land, are consumed or expire at their respective
+block bounds. A landing consumes the other live attempts. On `POOL_ROOT_STALE`,
+`UnknownRoot` or `UnknownAspRoot` the SDK checks the note window and any association window at the same head
+([ZAP-0060](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0060)). When both roots remain, it handles the
+relayer's refusal under ZAP-0059. A missing root requires rebuilding the affected path before proving again.
+While the label has no witness at the head, the SDK makes no new proof or post. It keeps following each sent
+attempt until it lands, is consumed or expires, showing the note's final scan state alongside the operation.
+For the pool's classes every cell of S3 §5 that Task 2 wrote has a test asserting
 its outcome and its request count, zero for a refusal (OPL-0002): `hand_off` and `drop_unsent` `Argument`, a second
 `submit` `PreparedUnknown`, `resend` on an Ended row `Argument`, an imported row passed by until
 `follow_imported`; each row of §5's crash table that the classes can reach has its interruption test (OPL-0006: a
@@ -1471,14 +1475,21 @@ Removed earlier, with the dispatch (call 307): the tests `dead_reprove_seen_firs
   shown live until one lands, the other then `consumed`; `attempts_are_rows_of_one_group` (two rows, one group id,
   each with its own relayer, fee and block bound; an unrelated operation in another group; the group id public
   and holding nothing of the note); a restart between the attempts: both rows resumed; a new fee shown again, and not shown when the first
-  confirmation covered the list at that fee; `POOL_ROOT_STALE` while the own ring read still holds the root: no
-  proof, the next relayer; the root gone: one re-prove; `UnknownAspRoot` with the label excluded: no proof, the
-  note's state; the cell tests; the interruption tests (before the write ahead; after the write, before the send;
-  after a send, before the row is written `sent`).
+  confirmation covered the list at that fee; `POOL_ROOT_STALE` with both roots held triggers no stale-root
+  re-proof and follows the next-relayer rule.
+  With a free relayer and a valid witness, losing just the note root or just the association root gives one new
+  proof in each case. With `UnknownAspRoot` and an excluded label, show the note's state and keep the sent attempt
+  live. In `asp_reposts_root_and_original_attempt_lands`, the ASP drops the label and the old root leaves the
+  window while the note root remains valid. The admitted job waits under `POOL_ROOT_STALE`. Even with a second
+  relayer free, assert zero new proofs and posts and a live attempt before and after restart and `resume`.
+  The ASP posts the original root again before the block bound. The first attempt lands and the SDK reports
+  `Landed` on the matching final record (ZAP-0077). Run the cell tests and interrupt before the write ahead,
+  between that write and the send, and after the send before recording `sent`.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk with `--lib`, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=28`): `fo-same-bytes-to-second-relayer`; `fo-new-fee-unconfirmed`;
   `fo-earlier-attempt-shown-dead`; `fo-second-attempt-overwrites-row`; `fo-attempts-in-two-groups`;
   `win-reprove-on-any-stale`; `win-reprove-after-excluded-label`;
+  `win-missing-witness-ends-attempt` killed by `asp_reposts_root_and_original_attempt_lands`;
   `cell-drop-unsent-accepts-pool-row`; `crash-resume-skips-sent-write`; each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T28: failover, the window, the machine's cells`.
 

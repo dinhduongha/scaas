@@ -706,8 +706,9 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   or is dead (the token's count passed its `seq`), its display saying anyone may land it; after a dedication of a
   pool with a published or pending request, its republication under the version, confirmed by the user, signed and
   sent only once the version's record has landed (final; ruling 6, ZAP-0077's Change of 2026-12-09: no signed
-  republication is held, and it is a row of its own in the same group), shown pending until then, and when declined or failed the display
-  keeping that payers by UA pay under the earlier version. The read: the payee's published request and key read
+  republication is held, and it is a row of its own in the same group), shown pending until it lands. Follow
+  PQP-0116's [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice) even on refusal or failure.
+  The read: the payee's published request and key read
   as storage words and SSTORE2 code under the decryption-read rule, the pointer list's length word bounded before
   any piece is read, both records verified by L3's check, an `msig` payee only under the majority option with at
   least three nodes; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign`, each with
@@ -719,11 +720,13 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   honest read as its control; `AnonRequestNone` for a hidden and for a public deposit; a published request for
   token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address` (the stated residue);
   the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
-  landed, no signature for it in the store before; a pending
-  never-landed request dead once the republication lands); `pending_request_survives_restart`.
+  landed, no signature for it in the store before). Run PQP-0118's notice cases with version 1 published and
+  with only its signature pending, including refusal, failure and each landing order. Assert the notice, pending
+  warning, payer result and send count. Keep `pending_request_survives_restart`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=14`): `msig-payee-read-from-one-node`, `length-word-read-after-pieces`,
   `republication-sent-before-the-record-landed`, `republication-signed-at-confirm`, `published-request-token-not-compared` each killed by its test.
+  `pending-shown-as-published` is killed by the count-zero notice.
 - [ ] **Step 6: Commit** `pqz-pool L4 T14: KEM and request publication, paying by UA (PQP-0092, PQP-0116)`.
 
 ### Task 15: The payment KEM at registration; first receive (PQP-0116's two rows; ZAP-0077's row)
@@ -1329,7 +1332,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 - Produces: the public deposit for a request, a payee UA alone or self, with the same request refusals as the
   hidden deposit and none of its pricing; the exclusion direct or by the router's `mtxPqzPoolExclude` (the
   `PLANNED` rows L2's Part S left in `tests/completeness.rs` become entry points); the ASP root posted by `aspUA`.
-  Their terminal facts are Task 26's (the UA nonce used with its record).
+  The public deposit and ASP root use Task 26's terminal facts. The exclusion follows PQP-0116's native send
+  or router operation, according to the path taken.
 
 **Restated from the spec (round 2):** PQP-0116 "The paths of the signed direct entries" (PQP-0124, PQP-0169): a public deposit, a ragequit and an ASP root go by self-relay from a native payer, through a job-API submitter, or at a gateway whose announce lists the entry in `fee0_entries`; with none of them `SubmitPathNone`, zero sends; a gateway that does not list it is no path for it. Test: with no listing gateway, no submitter and no native payer, `SubmitPathNone` with zero sends; a listing gateway taking it as control.
 
@@ -1466,7 +1470,11 @@ Mutant: `standalone-write-posted-to-ua-register`, killed by it.
   `first_relayer_refuses_second_build_bound_to_the_second_both_live`; `relayer_bound_bytes_never_sent_to_another_gateway`;
   `new_fee_confirmed_again_unless_the_list_was_confirmed`; `every_quote_above_feeb_names_the_state_and_offers_the_exits`;
   `recipients_own_send_of_step_b_never_unasked`; `offchain_payout_to_another_ua_offers_only_those_exits`;
-  `waiting_reason_shown_never_terminal`; against the fake gateway: `relayer_and_fee_come_from_the_announce`,
+  `waiting_reason_shown_never_terminal`. In `asp_reposts_root_and_original_attempt_lands` (PQP-0092),
+  a `NAMED_ASP` withdraw's association root leaves the window, the note root stays valid and no verified list
+  at the head includes the label. Even with another relayer free, assert zero new proofs and posts and a live
+  attempt across restart and `resume`. The ASP posts the root again before expiry and the original attempt
+  lands by PQP-0116's final record. Against the fake gateway: `relayer_and_fee_come_from_the_announce`,
   `announced_terms_shown_before_the_confirmation`, `caller_override_replaces_the_announced_terms` (the proof binds
   the caller's), `gateway_without_the_pool_token_offers_no_relayer`, `announce_read_before_the_facade_call` (the
   trace). **(door)** the same read and `POOL_FEE_BELOW_QUOTE` against the node.
@@ -1474,6 +1482,7 @@ Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 - [ ] **Step 5: Mutants** (`POOL_TASK=31`): `self-relay-without-confirmation`, `same-bytes-to-the-next-gateway`,
   `earlier-attempt-shown-dead`, `committed-fee-exit-sent-unasked`, `announced-fee-not-shown`,
   `override-ignored`, `announce-read-after-the-proof` each killed by its test.
+  `missing-witness-ends-attempt` is killed by `asp_reposts_root_and_original_attempt_lands`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T31: relayers (PQP-0093)`.
 
 ### Task 32: The ragequit and the cooperative exit (`pqz_anon_ragequit`, `…_prove`, `…_sign`)

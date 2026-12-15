@@ -1223,3 +1223,12 @@ design): **a published payment request may name its key.** `UAPaymentRequestReco
 
 The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
 payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).
+
+<a id="late-dedication-notice"></a>
+**Payment by UA after a late dedication** (clarification 2026-12-15, Z-3, calls 77, 80 and 84, owner: no,
+SPECIFIED). While republication is pending, declined or unsuccessful, the SDK bases the notice on the latest
+published request for this `(ua, family, token)` under
+[ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054). If a request is published,
+the notice names the version payers by UA use. At count zero it says that no request is published and payment
+by UA is unavailable (`AnonRequestNone`). In either case the SDK warns that anyone may land a signed pending
+request until it lands or the count passes its `seq`. The notice follows whichever request lands first.
