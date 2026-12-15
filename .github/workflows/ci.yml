@@ -1099,8 +1099,9 @@ jobs:
           (cd pqzh/ligero && cargo test --locked --release --doc --features "set-$PQZ_SET,circuit-cache-file")
           # every test target, tests/fndsa.rs and tests/fndsa_vectors.rs (the Falcon export, FP-3, FP-7) among them;
           # falcon_rs_features_pinned runs `cargo tree --offline --all-features`, so every locked package is fetched first
-          # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi
-          (cd ffi && cargo fetch --locked && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
+          # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
+          # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
+          (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
