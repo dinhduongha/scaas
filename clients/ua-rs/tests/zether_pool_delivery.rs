@@ -18,8 +18,14 @@ fn vec_dir(f: &str) -> String {
         env!("CARGO_MANIFEST_DIR")
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(vec_dir(f)).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn bytes(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
@@ -106,8 +112,8 @@ fn own_request(
 const LABEL: Word = [0x11; 32];
 
 /// The control opened by the product call: the opened note's public outputs equal the row's, and no `ρ` in them.
-#[test]
-fn control_opened_by_its_seed() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn control_opened_by_its_seed() {
     let (_w, h, c) = control();
     let o = h
         .open_delivery(
@@ -631,7 +637,7 @@ fn record_refused_as_entry_by_a_pool_call() {
 
 /// Feature `vectors`: the rows reproduced byte for byte, the known answers, and the dummy's draws.
 #[cfg(feature = "vectors")]
-mod rows {
+pub(crate) mod rows {
     use super::*;
 
     fn cref<T>(r: &scaas_ua::wallet::Result<T>) -> String {
@@ -648,8 +654,8 @@ mod rows {
     };
 
     /// Every `sealing.sealed` row: `kemCt`, `sealedNote`, the leaf, the key and AAD, and the creator memo, byte for byte.
-    #[test]
-    fn sealed_rows() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn sealed_rows() {
         let rows = sealing()["sealed"].as_array().unwrap().clone();
         assert_eq!(rows.len(), 3);
         for r in &rows {
@@ -708,8 +714,8 @@ mod rows {
 
     /// Every `sealing.openings` row with its outcome (RFP-0004: the count, the exact code, nothing produced on a
     /// refusal).
-    #[test]
-    fn opening_rows() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn opening_rows() {
         let rows = sealing()["openings"].as_array().unwrap().clone();
         assert_eq!(rows.len(), 13);
         for r in &rows {
@@ -779,8 +785,8 @@ mod rows {
     }
 
     /// The control sealed by the product path at the row's randomness: `kemCt` and `sealedNote` byte for byte.
-    #[test]
-    fn control_sealed_byte_for_byte() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn control_sealed_byte_for_byte() {
         let (w, h, c) = control();
         let q = &c["request"];
         let req = request_check(q, &h.chain_uid(), &h.token()).unwrap();
@@ -809,8 +815,8 @@ mod rows {
 
     /// `box_key_and_aad_known_answers`: the spend handle's key and AAD equal derivations.json's spend row; the key and
     /// AAD functions equal every handle row and every changed-field row.
-    #[test]
-    fn box_key_and_aad_known_answers() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn box_key_and_aad_known_answers() {
         let (_w, h, _) = control();
         let b = load("zether-pool/derivations.json")["box"].clone();
         let spend = &b["handles"][0];
@@ -848,8 +854,8 @@ mod rows {
 
     /// `record_key_and_aad_known_answers`: the spend handle's record key and AAD under a pool's scope and the UA's equal
     /// derivations.json's rows; the functions equal each changed-field row (the label, the type, the scope byte).
-    #[test]
-    fn record_key_and_aad_known_answers() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn record_key_and_aad_known_answers() {
         let (_w, h, _) = control();
         let rec = load("zether-pool/derivations.json")["record"].clone();
         for (i, ua_scope) in [(0, false), (1, true)] {

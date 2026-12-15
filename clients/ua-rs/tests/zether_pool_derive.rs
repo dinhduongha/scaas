@@ -12,8 +12,14 @@ fn vec_dir(f: &str) -> String {
         env!("CARGO_MANIFEST_DIR")
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(vec_dir(f)).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn bytes(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
@@ -55,8 +61,8 @@ fn spend(w: &Wallet, r: &Value) -> scaas_ua::wallet::ZetherPoolSpend {
 }
 
 /// `seeds`: `a_0` and every `a_k` of both versions, from the product call.
-#[test]
-fn address_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn address_rows() {
     let v = rows();
     let mut n = 0;
     for r in v["seeds"].as_array().unwrap() {
@@ -82,8 +88,8 @@ fn address_rows() {
 /// Every derivation row: `fs` (the re-draw by an injected first zero), `seeds`' branches and chain, `rho`, `change`,
 /// `creatorMemoKey`.
 #[cfg(feature = "vectors")]
-#[test]
-fn derivation_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn derivation_rows() {
     use scaas_ua::wallet::vectors_pool_fs;
     let v = rows();
     let fs = v["fs"].as_array().unwrap();
@@ -167,8 +173,8 @@ fn derivation_rows() {
 
 /// A word `>= r` named as an owner, a nullifier or a leaf is `Argument`; `r − 1` is the accept twin.
 #[cfg(feature = "vectors")]
-#[test]
-fn derivation_words_are_canonical() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn derivation_words_are_canonical() {
     let v = rows();
     let w = wallet("pq_kat");
     let h = spend(&w, &v["seeds"][0]);
