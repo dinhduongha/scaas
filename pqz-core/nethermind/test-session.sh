@@ -22,52 +22,61 @@ PROJ=Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj
 PQZ_SET=${PQZ_SET:-n2304-kmax4096}
 
 case "${1:-}" in
-run)
-    shift
-    [ $# -gt 0 ] || { echo "test-session.sh run: no command" >&2; exit 2; }
-    # the session's slot: refused outside scripts/capped (its scope sets CAPPED_SCOPE)
-    [ "${CAPPED_SCOPE:-}" = 1 ] || { echo "test-session.sh run: FAIL not under scripts/capped (the session holds one slot)" >&2; exit 2; }
-    NAME=pqz-test-session-$$-$(date +%s)
-    trap 'docker rm -f "$NAME" >/dev/null 2>&1 || :' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    trap 'exit 129' HUP
-    docker run -d --rm --init --name "$NAME" ${PQZ_DOCKER_NETWORK:+--network "$PQZ_DOCKER_NETWORK"} --memory 4g --cpus 4 \
-        -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
-        -e NUGET_PACKAGES="$HOME/.nuget/packages" -v "$HOME/.nuget/packages:$HOME/.nuget/packages" \
-        -v "$ROOT:$ROOT" -w "$HERE" "$SDK" sleep "${PQZ_SESSION_MAX:-43200}" >/dev/null
-    echo "[session] $NAME started; restore (once)" >&2
-    docker exec "$NAME" dotnet restore "$PROJ" -p:PqzSet="$PQZ_SET" -v q >&2
-    echo "[session] restored; running: $*" >&2
-    rc=0
-    (cd "$CALLER" && PQZ_TEST_SESSION=$NAME PQZ_SET=$PQZ_SET exec "$@") || rc=$?
-    echo "[session] $NAME: command exit $rc; removing the container" >&2
-    exit "$rc"
-    ;;
-test)
-    [ -n "${PQZ_TEST_SESSION:-}" ] || { echo "test-session.sh test: no session (run it under test-session.sh run)" >&2; exit 2; }
-    OUT=runs/$(date +%F)-session-test-$PQZ_SET${PQZ_TEST_FILTER:+-filtered}.log
-    docker exec -e PQZ_SET="$PQZ_SET" ${PQZ_FFI_DIR:+-e PQZ_FFI_DIR="$PQZ_FFI_DIR"} ${PQZ_CORPUS:+-e PQZ_CORPUS="$PQZ_CORPUS"} \
-        ${PQZ_POOL_CORPUS:+-e PQZ_POOL_CORPUS="$PQZ_POOL_CORPUS"} ${PQZ_HOOKS_DIR:+-e PQZ_HOOKS_DIR="$PQZ_HOOKS_DIR"} \
-        -e PQZ_TEST_FILTER="${PQZ_TEST_FILTER:-}" -e PQZ_EXPECT_PINNED="${PQZ_EXPECT_PINNED:-}" -w "$HERE" "$PQZ_TEST_SESSION" sh -c '
+    run)
+        shift
+        [ $# -gt 0 ] || {
+            echo "test-session.sh run: no command" >&2
+            exit 2
+        }
+        # the session's slot: refused outside scripts/capped (its scope sets CAPPED_SCOPE)
+        [ "${CAPPED_SCOPE:-}" = 1 ] || {
+            echo "test-session.sh run: FAIL not under scripts/capped (the session holds one slot)" >&2
+            exit 2
+        }
+        NAME=pqz-test-session-$$-$(date +%s)
+        trap 'docker rm -f "$NAME" >/dev/null 2>&1 || :' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        trap 'exit 129' HUP
+        docker run -d --rm --init --name "$NAME" ${PQZ_DOCKER_NETWORK:+--network "$PQZ_DOCKER_NETWORK"} --memory 4g --cpus 4 \
+            -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+            -e NUGET_PACKAGES="$HOME/.nuget/packages" -v "$HOME/.nuget/packages:$HOME/.nuget/packages" \
+            -v "$ROOT:$ROOT" -w "$HERE" "$SDK" sleep "${PQZ_SESSION_MAX:-43200}" >/dev/null
+        echo "[session] $NAME started; restore (once)" >&2
+        docker exec "$NAME" dotnet restore "$PROJ" -p:PqzSet="$PQZ_SET" -v q >&2
+        echo "[session] restored; running: $*" >&2
+        rc=0
+        (cd "$CALLER" && PQZ_TEST_SESSION=$NAME PQZ_SET=$PQZ_SET exec "$@") || rc=$?
+        echo "[session] $NAME: command exit $rc; removing the container" >&2
+        exit "$rc"
+        ;;
+    test)
+        [ -n "${PQZ_TEST_SESSION:-}" ] || {
+            echo "test-session.sh test: no session (run it under test-session.sh run)" >&2
+            exit 2
+        }
+        OUT=runs/$(date +%F)-session-test-$PQZ_SET${PQZ_TEST_FILTER:+-filtered}.log
+        docker exec -e PQZ_SET="$PQZ_SET" ${PQZ_FFI_DIR:+-e PQZ_FFI_DIR="$PQZ_FFI_DIR"} ${PQZ_CORPUS:+-e PQZ_CORPUS="$PQZ_CORPUS"} \
+            ${PQZ_POOL_CORPUS:+-e PQZ_POOL_CORPUS="$PQZ_POOL_CORPUS"} ${PQZ_HOOKS_DIR:+-e PQZ_HOOKS_DIR="$PQZ_HOOKS_DIR"} \
+            -e PQZ_TEST_FILTER="${PQZ_TEST_FILTER:-}" -e PQZ_EXPECT_PINNED="${PQZ_EXPECT_PINNED:-}" -w "$HERE" "$PQZ_TEST_SESSION" sh -c '
         echo "# P6f tests (session) in $(. /etc/os-release; echo $PRETTY_NAME), $(openssl version), SDK $(dotnet --version), $(date -u +%FT%TZ)"
         dotnet test '"$PROJ"' -c Release -m:2 --no-restore -p:PqzSet="$PQZ_SET" ${PQZ_TEST_FILTER:+--filter "$PQZ_TEST_FILTER"} --logger "console;verbosity=normal"
         rc=$?
         echo "rc=$rc"
         exit $rc' >"$OUT" 2>&1 && rc=0 || rc=$?
-    # from here as run-tests.sh: the summary lines, the failed tests, a run of no test refused
-    grep -E "^# P6f|sha256 loaded|Passed!|Failed!|Total tests|Passed:|Failed:|rc=" "$OUT" || :
-    grep -E "^  Failed |error [A-Z]+[0-9]+:" "$OUT" || :
-    n=$(sed -n 's/^Total tests: *\([0-9][0-9]*\).*/\1/p' "$OUT" | tail -n 1)
-    if [ "$rc" = 0 ] && [ "${n:-0}" = 0 ]; then
-        echo "test-session.sh: no test executed: FAILED"
-        rc=1
-    fi
-    echo "test-session.sh: exit $rc ($OUT)"
-    exit "$rc"
-    ;;
-*)
-    echo "usage: scripts/capped pqz-core/nethermind/test-session.sh run CMD... | test-session.sh test (inside a session)" >&2
-    exit 2
-    ;;
+        # from here as run-tests.sh: the summary lines, the failed tests, a run of no test refused
+        grep -E "^# P6f|sha256 loaded|Passed!|Failed!|Total tests|Passed:|Failed:|rc=" "$OUT" || :
+        grep -E "^  Failed |error [A-Z]+[0-9]+:" "$OUT" || :
+        n=$(sed -n 's/^Total tests: *\([0-9][0-9]*\).*/\1/p' "$OUT" | tail -n 1)
+        if [ "$rc" = 0 ] && [ "${n:-0}" = 0 ]; then
+            echo "test-session.sh: no test executed: FAILED"
+            rc=1
+        fi
+        echo "test-session.sh: exit $rc ($OUT)"
+        exit "$rc"
+        ;;
+    *)
+        echo "usage: scripts/capped pqz-core/nethermind/test-session.sh run CMD... | test-session.sh test (inside a session)" >&2
+        exit 2
+        ;;
 esac
