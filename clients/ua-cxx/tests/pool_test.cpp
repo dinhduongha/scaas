@@ -39,7 +39,7 @@ static void eq_(const json &got, const json &want, const json &ctx, int line) {
 #define EQ(got, want, ctx) eq_(json(got), json(want), json(ctx), __LINE__)
 #define FAIL(ctx)                                                                                                      \
     do {                                                                                                               \
-        std::fprintf(stderr, "pool_test.cpp:%d: %s\n", __LINE__, std::string(ctx).c_str());                           \
+        std::fprintf(stderr, "pool_test.cpp:%d: %s\n", __LINE__, std::string(ctx).c_str());                            \
         ++failures;                                                                                                    \
     } while (0)
 
@@ -96,7 +96,9 @@ static Out pj(const std::function<std::string()> &f) {
 static std::string outcome_of(const std::string &st) { return st.empty() ? "accept" : st.substr(2); }
 // a JSON number or a decimal string as its digits, the rows' two forms of one value
 static std::string num(const json &v) { return v.is_string() ? v.get<std::string>() : v.dump(); }
-static int bit(const json &v) { return (v.is_boolean() && v.get<bool>()) || (!v.is_boolean() && num(v) == "1") ? 1 : 0; }
+static int bit(const json &v) {
+    return (v.is_boolean() && v.get<bool>()) || (!v.is_boolean() && num(v) == "1") ? 1 : 0;
+}
 static uint64_t u64(const json &v) { return v.is_string() ? std::stoull(v.get<std::string>()) : v.get<uint64_t>(); }
 static json pick(const json &r, std::initializer_list<const char *> keys) {
     json x = json::object();
@@ -247,7 +249,8 @@ static TestDoor &V() {
 static void *vwallet(const std::string &id) {
     auto m = mnemonic(id);
     void *w = nullptr;
-    if (int32_t st = V().from_mnemonic(m["words"].get<std::string>().c_str(), m["passphrase"].get<std::string>().c_str(), &w)) {
+    if (int32_t st =
+            V().from_mnemonic(m["words"].get<std::string>().c_str(), m["passphrase"].get<std::string>().c_str(), &w)) {
         std::fprintf(stderr, "testdoor wallet: %s\n", V().status_name(st));
         std::exit(1);
     }
@@ -346,7 +349,8 @@ static void commands_are_the_facade_list() {
 static void refusals_at_the_door() {
     EQ(free_call("poolTypeString", {{"name", "ZetherPoolRagequit"}}).first, "", "control");
     for (auto k : {"transcript", "key"})
-        EQ(free_call("poolTypeString", {{"name", "ZetherPoolRagequit"}, {k, json::object()}}), Out("UAArgument", nullptr), k);
+        EQ(free_call("poolTypeString", {{"name", "ZetherPoolRagequit"}, {k, json::object()}}),
+           Out("UAArgument", nullptr), k);
     json deep = "x";
     for (int i = 0; i < 9; ++i)
         deep = json::array({deep});
@@ -529,8 +533,8 @@ static void derivation_secret_rows() {
         rrows.push_back(x);
     EQ(rrows.size(), 5, "record rows");
     for (auto &r : rrows) {
-        json g = vok("recordKeyAad", pick(r, {"branchSeed", "ua", "chainUid", "token", "tier", "scope", "version", "type",
-                                              "recordScope", "label"}));
+        json g = vok("recordKeyAad", pick(r, {"branchSeed", "ua", "chainUid", "token", "tier", "scope", "version",
+                                              "type", "recordScope", "label"}));
         EQ(json::array({g["key"], g["aad"]}), json::array({r["key"], r["aad"]}), r.dump());
     }
     int accepted = 0;
@@ -554,7 +558,8 @@ static void delivery_rows() {
     EQ(sl["requests"].size(), 25, "requests");
     for (auto &r : sl["requests"]) {
         json p = r["paying"];
-        auto [st, got] = free_call("poolRequestCheck", {{"request", r["fields"]}, {"chainUid", p["chainUid"]}, {"token", p["token"]}});
+        auto [st, got] = free_call("poolRequestCheck",
+                                   {{"request", r["fields"]}, {"chainUid", p["chainUid"]}, {"token", p["token"]}});
         EQ(outcome_of(st), r["outcome"], r["name"]);
         if (st.empty())
             EQ(json::array({num(got["kemVersion"]), got["k"], got["aK"]}),
@@ -573,13 +578,16 @@ static void delivery_rows() {
             FAIL(r["name"].get<std::string>() + ": an answer beside a refusal");
     }
     json c = sl["control"], q = c["request"];
-    auto [st, got] = free_call("poolRequestCheck", {{"request", q}, {"chainUid", q["chainUid"]}, {"token", q["token"]}});
+    auto [st, got] =
+        free_call("poolRequestCheck", {{"request", q}, {"chainUid", q["chainUid"]}, {"token", q["token"]}});
     EQ(json::array({st, got["kemVersion"], got["k"]}), json::array({"", 1, 1}), "control");
     auto s = pspend(D["seeds"][0]);
-    json body = {{"version", 1}, {"leafIndex", 41}, {"leaf", c["leaf"]}, {"kemCt", c["kemCt"]}, {"sealedNote", c["sealedNote"]}};
+    json body = {
+        {"version", 1}, {"leafIndex", 41}, {"leaf", c["leaf"]}, {"kemCt", c["kemCt"]}, {"sealedNote", c["sealedNote"]}};
     auto [st2, g] = spend_cmd(s, "poolOpenDelivery", body);
     json n = c["opened"];
-    EQ(json::array({st2, g["position"], num(g["v"]), g["label"]}), json::array({"", 41, num(n["v"]), n["label"]}), "open");
+    EQ(json::array({st2, g["position"], num(g["v"]), g["label"]}), json::array({"", 41, num(n["v"]), n["label"]}),
+       "open");
     EQ(json::array({bit(g["passed"]), num(g["k"])}), json::array({bit(n["passed"]), num(n["k"])}), "open");
     if (g.contains("rho") || g.dump().find(n["rho"].get<std::string>().substr(2)) != std::string::npos)
         FAIL("the note's rho in the answer");
@@ -592,13 +600,15 @@ static void delivery_secret_rows() {
         json got = vok("sealTo", pick(r, {"kemSeed", "m", "e", "chainUid", "token", "note", "owner"}));
         for (auto k : {"kemPkHash", "kemCt", "sealedNote", "leaf", "aad"})
             EQ(got[k], r[k], r["name"].get<std::string>() + " " + k);
-        json key = vok("deliveryKey",
-                       {{"kemSecret", r["kemSecret"]}, {"chainUid", r["chainUid"]}, {"token", r["token"]}, {"anchor", got["leaf"]}});
+        json key = vok("deliveryKey", {{"kemSecret", r["kemSecret"]},
+                                       {"chainUid", r["chainUid"]},
+                                       {"token", r["token"]},
+                                       {"anchor", got["leaf"]}});
         EQ(json::array({key["key"], key["aad"]}), json::array({r["key"], r["aad"]}), r["name"]);
         if (r.contains("creatorMemo") && r["creatorMemo"].is_object()) {
             json m = r["creatorMemo"];
             json body = {{"fvkSeed", m["fvkSeed"]}, {"chainUid", r["chainUid"]}, {"token", r["token"]},
-                         {"leaf", got["leaf"]}, {"owner", r["owner"]}, {"passed", r["note"]["passed"]}};
+                         {"leaf", got["leaf"]},     {"owner", r["owner"]},       {"passed", r["note"]["passed"]}};
             EQ(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"]);
         }
     }
@@ -606,7 +616,8 @@ static void delivery_secret_rows() {
     for (auto &r : sl["openings"]) {
         std::string mode = r["mode"].get<std::string>(), name = r["name"].get<std::string>();
         if (mode == "delivery") {
-            auto [st, got] = vcall("openWith", pick(r, {"kemSeed", "kemCt", "sealedNote", "chainUid", "token", "leaf", "owner"}));
+            auto [st, got] =
+                vcall("openWith", pick(r, {"kemSeed", "kemCt", "sealedNote", "chainUid", "token", "leaf", "owner"}));
             EQ(outcome_of(st), r["outcome"], name);
             if (st.empty()) {
                 json n = r["note"];
@@ -616,13 +627,16 @@ static void delivery_secret_rows() {
                 FAIL(name + ": an answer beside a refusal");
             }
         } else if (mode == "aead") {
-            json k = vok("deliveryKey",
-                         {{"kemSecret", zeros(32)}, {"chainUid", r["chainUid"]}, {"token", r["token"]}, {"anchor", r["anchor"]}});
+            json k = vok("deliveryKey", {{"kemSecret", zeros(32)},
+                                         {"chainUid", r["chainUid"]},
+                                         {"token", r["token"]},
+                                         {"anchor", r["anchor"]}});
             EQ(k["aad"] == r["aad"], r["family"].get<int>() == 1, name);
             std::string st;
             Bytes pt;
             try {
-                pt = aeadOpen(kAeadAes256GcmSiv, bytes(r["key"]), Bytes(12), bytes(r["aad"]), bytes(r["sealedNote"])).copy();
+                pt = aeadOpen(kAeadAes256GcmSiv, bytes(r["key"]), Bytes(12), bytes(r["aad"]), bytes(r["sealedNote"]))
+                         .copy();
             } catch (const Error &e) {
                 st = e.code();
             }
@@ -640,7 +654,11 @@ static void delivery_secret_rows() {
     }
     json c = sl["control"], fx = sl["sealed"][0];
     void *s = vspend(D["seeds"][0]);
-    json body = {{"request", c["request"]}, {"note", merge(c["note"], {{"passed", 0}})}, {"m", fx["m"]}, {"e", fx["e"]}, {"creator", false}};
+    json body = {{"request", c["request"]},
+                 {"note", merge(c["note"], {{"passed", 0}})},
+                 {"m", fx["m"]},
+                 {"e", fx["e"]},
+                 {"creator", false}};
     json got = vok("sealDelivery", body, nullptr, s);
     EQ(pick(got, {"leaf", "kemCt", "sealedNote"}), pick(c, {"leaf", "kemCt", "sealedNote"}), "control sealed");
 }
@@ -665,11 +683,17 @@ static json g1(const std::string &tag) {
 static json o() { return {{"x0", zeros(32)}, {"x1", zeros(32)}, {"y0", zeros(32)}, {"y1", zeros(32)}}; }
 static std::string scalar(const std::string &tag) { return hx(mod_r(U256::of(kk(tag))).be()); }
 static json pok(const std::string &tag) {
-    return {{"a", g1(tag + ".a")}, {"zV", scalar(tag + ".zV")}, {"zR0", scalar(tag + ".zR0")}, {"zR1", scalar(tag + ".zR1")}};
+    return {{"a", g1(tag + ".a")},
+            {"zV", scalar(tag + ".zV")},
+            {"zR0", scalar(tag + ".zR0")},
+            {"zR1", scalar(tag + ".zR1")}};
 }
 static json delivery(bool populated) {
     if (populated)
-        return {{"kemScheme", 1}, {"kemCt", by("kemCt", 1600)}, {"sealedNote", by("sealedNote", 93)}, {"creatorMemo", by("memo", 49)}};
+        return {{"kemScheme", 1},
+                {"kemCt", by("kemCt", 1600)},
+                {"sealedNote", by("sealedNote", 93)},
+                {"creatorMemo", by("memo", 49)}};
     return {{"kemScheme", 0}, {"kemCt", "0x"}, {"sealedNote", "0x"}, {"creatorMemo", "0x"}};
 }
 static json link(bool on) {
@@ -682,25 +706,44 @@ static json link(bool on) {
     return d;
 }
 static json deposit_hidden(bool populated) {
-    json tr = {{"accSeq", 7}, {"sendCounter", 3}, {"validUntilBlock", "1000000"}, {"salt", by("t.salt", 16)},
-               {"beneficiaryUA", w("t.beneficiaryUA")}, {"decoyFee", "0"}, {"yFrom", g1("t.yFrom")}, {"dOut", g1("t.dOut")},
-               {"cDeb", g1("t.cDeb")},
-               {"legs", json::array({{{"yTo", g1("hPool")}, {"cOut", g1("t.cOut")}, {"cAud", g1("t.cAud")}, {"dAud", g1("t.dAud")}}})},
-               {"sealedMemo", by("t.sealedMemo", 77)}};
+    json tr = {
+        {"accSeq", 7},
+        {"sendCounter", 3},
+        {"validUntilBlock", "1000000"},
+        {"salt", by("t.salt", 16)},
+        {"beneficiaryUA", w("t.beneficiaryUA")},
+        {"decoyFee", "0"},
+        {"yFrom", g1("t.yFrom")},
+        {"dOut", g1("t.dOut")},
+        {"cDeb", g1("t.cDeb")},
+        {"legs",
+         json::array({{{"yTo", g1("hPool")}, {"cOut", g1("t.cOut")}, {"cAud", g1("t.cAud")}, {"dAud", g1("t.dAud")}}})},
+        {"sealedMemo", by("t.sealedMemo", 77)}};
     json sigma = {{"cCp", g1("sigma.cCp")}, {"a1", g1("sigma.a1")}, {"a2", g1("sigma.a2")}, {"pok", pok("sigma.pok")}};
     for (auto k : {"zV", "zS", "zR0", "zR1"})
         sigma[k] = scalar(std::string("sigma.") + k);
-    return {{"depositor", w("depositor")}, {"transfer", tr}, {"leaf", w("leaf")}, {"label", w("label")},
-            {"delivery", delivery(populated)}, {"validUntilBlock", 999000}, {"transferProof", by("transferProof", 1312)},
-            {"sigma", sigma}, {"depositProof", by("depositProof", 384)}};
+    return {{"depositor", w("depositor")},
+            {"transfer", tr},
+            {"leaf", w("leaf")},
+            {"label", w("label")},
+            {"delivery", delivery(populated)},
+            {"validUntilBlock", 999000},
+            {"transferProof", by("transferProof", 1312)},
+            {"sigma", sigma},
+            {"depositProof", by("depositProof", 384)}};
 }
 static json deposit_public() {
-    return {{"depositor", w("pub.depositor")}, {"denomination", 1000000}, {"rightPair", w("pub.rightPair")},
-            {"salt", by("pub.salt", 16)}, {"nonce", 4}, {"delivery", delivery(true)}, {"validUntilBlock", 998000}};
+    return {{"depositor", w("pub.depositor")},
+            {"denomination", 1000000},
+            {"rightPair", w("pub.rightPair")},
+            {"salt", by("pub.salt", 16)},
+            {"nonce", 4},
+            {"delivery", delivery(true)},
+            {"validUntilBlock", 998000}};
 }
 static json withdraw(int leg, bool on, bool populated) {
-    json x = {{"leg", leg}, {"recipient", w("w.recipient")}, {"amount", 250000}, {"relayer", w("w.relayer")}, {"fee", 1500},
-              {"validUntilBlock", 997000}};
+    json x = {{"leg", leg},  {"recipient", w("w.recipient")}, {"amount", 250000}, {"relayer", w("w.relayer")},
+              {"fee", 1500}, {"validUntilBlock", 997000}};
     for (auto k : {"root", "aspRoot", "nullifier", "changeLeaf"})
         x[k] = w(std::string("w.") + k);
     return {{"w", x}, {"delivery", delivery(populated)}, {"link", link(on)}, {"linkOn", on}};
@@ -717,8 +760,8 @@ static json withdraw_hidden(bool on, bool populated) {
     return {{"w", x}, {"credit", credit}, {"delivery", delivery(populated)}, {"link", link(on)}, {"linkOn", on}};
 }
 static json ragequit() {
-    return {{"label", w("rq.label")}, {"leafIndex", 41}, {"amount", 500000}, {"nullifier", w("rq.nullifier")},
-            {"validUntilBlock", 995000}, {"proof", by("rq.proof", 512)}};
+    return {{"label", w("rq.label")},         {"leafIndex", 41},           {"amount", 500000},
+            {"nullifier", w("rq.nullifier")}, {"validUntilBlock", 995000}, {"proof", by("rq.proof", 512)}};
 }
 static json asp_root() { return {{"root", w("asp.root")}, {"seq", 12}, {"validUntilBlock", 994000}}; }
 // (the builder command, the named fields) of a typed.json row
@@ -786,20 +829,24 @@ static void typed_rows() {
             EQ(json::array({x.value("signedDigest", json(nullptr)), x.value("purpose", json(nullptr))}),
                json::array({nullptr, nullptr}), name);
         // no caller-supplied hash: a hash field or chainUid among the named fields refused
-        for (auto k : {"deliveryHash", "sigmaHash", "creditHash", "auditorLinkHash", "transferProofHash", "depositProofHash",
-                       "proofHash", "chainUid"})
+        for (auto k : {"deliveryHash", "sigmaHash", "creditHash", "auditorLinkHash", "transferProofHash",
+                       "depositProofHash", "proofHash", "chainUid"})
             EQ(free_call(cmd, {{"domain", dom}, {"fields", merge(fields, {{k, "0x" + std::string(64, '1')}})}}),
                Out("UAArgument", nullptr), name + " " + k);
     }
     // the exclusion row: an unbound relayer and fee recipient zeroed
     json op = vec("typed/typed_ops.json")["ops"]["UAZetherPoolExclude"];
     json dm = op["domains"]["gov_router"], dd = dm["domain"];
-    json body = {{"router", dd["verifyingContract"]}, {"chainId", dd["chainId"]}, {"chainUid", dd["salt"]}, {"message", op["message"]}};
+    json body = {{"router", dd["verifyingContract"]},
+                 {"chainId", dd["chainId"]},
+                 {"chainUid", dd["salt"]},
+                 {"message", op["message"]}};
     auto [st, got] = free_call("poolTypedExclude", body);
     EQ(json::array({st, got["signedDigest"], got["purpose"]}), json::array({"", dm["digest"], purpose_hex("metatx")}),
        "exclusion");
     EQ(op["message"]["mode"], 0, "mode");
-    json m = merge(op["message"], {{"relayer", "0x" + std::string(38, '0') + "aa"}, {"feeRecipient", "0x" + std::string(38, '0') + "bb"}});
+    json m = merge(op["message"], {{"relayer", "0x" + std::string(38, '0') + "aa"},
+                                   {"feeRecipient", "0x" + std::string(38, '0') + "bb"}});
     auto [st2, got2] = free_call("poolTypedExclude", merge(body, {{"message", m}}));
     EQ(json::array({st2, got2["signedDigest"], got2["signed"]["message"]["relayer"]}),
        json::array({"", dm["digest"], zeros(20)}), "unbound");
@@ -809,8 +856,11 @@ static void custody_rows() {
     json tv = pvec("typed.json"), dom = typed_dom(tv), c = tv["custody"];
     std::string zp = purpose_hex("zether-pool");
     auto custody_deposit = [&](const json &payee, const json &msig, const json &member) {
-        auto [st, got] =
-            free_call("poolTypedCustodyDeposit", {{"msig", msig}, {"member", member}, {"domain", dom}, {"deposit", gen::deposit_public()}, {"payee", payee}});
+        auto [st, got] = free_call("poolTypedCustodyDeposit", {{"msig", msig},
+                                                               {"member", member},
+                                                               {"domain", dom},
+                                                               {"deposit", gen::deposit_public()},
+                                                               {"payee", payee}});
         EQ(st, "", "custody deposit");
         return got;
     };
@@ -831,7 +881,8 @@ static void custody_rows() {
             EQ(dep["signedDigest"], dr["depositDigest"], name);
             json x = custody_deposit(dr["payee"], m["msig"], m["member"]);
             dg = x["signedDigest"];
-            EQ(json::array({x["purpose"], x["signed"]["message"]["recordDigest"]}), json::array({zp, m["recordDigest"]}), name);
+            EQ(json::array({x["purpose"], x["signed"]["message"]["recordDigest"]}),
+               json::array({zp, m["recordDigest"]}), name);
         } else {
             auto [st, got] = free_call("poolTypedCustody", pick(m, {"msig", "member", "role", "recordDigest"}));
             EQ(st, "", name);
@@ -839,9 +890,11 @@ static void custody_rows() {
         }
         EQ(dg, r["typedDigest"], name);
         if (r.contains("uaMessage"))
-            EQ(hx(uaMessage(uint16_t(r["memberKind"].get<int>()), purposeTag("zether-pool"), bytes(dg))), r["uaMessage"], name);
+            EQ(hx(uaMessage(uint16_t(r["memberKind"].get<int>()), purposeTag("zether-pool"), bytes(dg))),
+               r["uaMessage"], name);
     }
-    EQ(free_call("poolTypedCustodyDeposit", {{"msig", m1}, {"member", m2}, {"domain", dom}, {"deposit", gen::asp_root()}, {"payee", nullptr}}),
+    EQ(free_call("poolTypedCustodyDeposit",
+                 {{"msig", m1}, {"member", m2}, {"domain", dom}, {"deposit", gen::asp_root()}, {"payee", nullptr}}),
        Out("UAArgument", nullptr), "not a deposit");
     json rec = c["depositRecord"];
     auto [st2, ts2] = type_string("ZetherPoolCustodyDeposit");
@@ -878,7 +931,8 @@ static void custody_rows() {
                 kept = merge(r["kept"]["message"], {{"signature", r["kept"]["signature"]}});
             asked = {{"request", {{"record", req}, {"kept", kept}, {"registered", r["registeredKemPkHash"]}}}};
         }
-        Out o = free_call("poolCustodyCheck", {{"msig", sc["msig"]}, {"members", members}, {"asked", asked}, {"attestation", att}});
+        Out o = free_call("poolCustodyCheck",
+                          {{"msig", sc["msig"]}, {"members", members}, {"asked", asked}, {"attestation", att}});
         std::string out = r["outcome"].get<std::string>();
         if (out == "verified")
             EQ(o, Out("", {{"verified", r["member"]}}), r["name"]);
@@ -910,7 +964,11 @@ static void custody_attest_rows() {
                 twin = x;
         json rec;
         if (role == 1)
-            rec = {{"deposit", {{"domain", typed_dom(tv)}, {"deposit", r["deposit"]}, {"payee", nullptr}, {"delivery", r["delivery"]}}}};
+            rec = {{"deposit",
+                    {{"domain", typed_dom(tv)},
+                     {"deposit", r["deposit"]},
+                     {"payee", nullptr},
+                     {"delivery", r["delivery"]}}}};
         else if (role == 2)
             rec = {{"kemRecord", merge(r["record"], {{"kemPkHash", hx(keccak256(bytes(r["record"]["kemPk"])))}})}};
         else
@@ -938,7 +996,8 @@ static void registration_calldata_rows() {
         int n = r["paymentKemCount"].get<int>();
         EQ(r["args"]["attrs"]["paymentKems"].size(), n, "count");
         std::string cd = json::parse(registryCalldata(r["args"].dump()))["calldata"].get<std::string>();
-        EQ(json::array({cd, cd.substr(0, 10)}), json::array({r["calldata"], r["selector"]}), r["entry"].dump() + std::to_string(n));
+        EQ(json::array({cd, cd.substr(0, 10)}), json::array({r["calldata"], r["selector"]}),
+           r["entry"].dump() + std::to_string(n));
         seen.insert(r["entry"].dump() + std::to_string(n));
     }
     EQ(seen.size(), 18, "six entries x 0, 1, 2");
@@ -955,8 +1014,8 @@ static void class_b_routes_refuse_the_pool_purpose() {
     Key k = W("pq_kat").uaKey(0x0108, 0, 0);
     EQ(code_of([&] { k.signUa(zp, digest); }), "UAArgument", "sign_ua");
     EQ(code_of([&] { k.signUa(mt, digest); }), "", "sign_ua control");
-    EQ(code_of([&] { uaSig(json{{"purpose", hx(zp)}, {"digest", hx(digest)}, {"key", 0}}.dump(), {&k}); }), "UAArgument",
-       "uasig key");
+    EQ(code_of([&] { uaSig(json{{"purpose", hx(zp)}, {"digest", hx(digest)}, {"key", 0}}.dump(), {&k}); }),
+       "UAArgument", "uasig key");
     EQ(code_of([&] { uaSig(json{{"purpose", hx(mt)}, {"digest", hx(digest)}, {"key", 0}}.dump(), {&k}); }), "",
        "uasig key control");
     EQ(code_of([&] { webauthnChallenge(zp, digest); }), "UAArgument", "webauthn");
@@ -972,8 +1031,9 @@ static void class_b_routes_refuse_the_pool_purpose() {
     keys.reserve(64);
     auto pos = [&](const json &x) {
         json kj = x["key"];
-        keys.push_back(W(kj["mnemonic"].get<std::string>())
-                           .uaKey(uint16_t(kj["kind"].get<int>()), kj["account"].get<uint32_t>(), kj["index"].get<uint32_t>()));
+        keys.push_back(
+            W(kj["mnemonic"].get<std::string>())
+                .uaKey(uint16_t(kj["kind"].get<int>()), kj["account"].get<uint32_t>(), kj["index"].get<uint32_t>()));
         return int(keys.size() - 1);
     };
     json slots = json::array();
@@ -993,8 +1053,8 @@ static void class_b_routes_refuse_the_pool_purpose() {
     std::vector<const Key *> kp;
     for (auto &k : keys)
         kp.push_back(&k);
-    EQ(code_of([&] { uaSig(json{{"purpose", hx(zp)}, {"digest", r["digest"]}, {"msig", m}}.dump(), kp); }), "UAArgument",
-       "uasig msig");
+    EQ(code_of([&] { uaSig(json{{"purpose", hx(zp)}, {"digest", r["digest"]}, {"msig", m}}.dump(), kp); }),
+       "UAArgument", "uasig msig");
     EQ(code_of([&] { uaSig(json{{"purpose", r["purposeTag"]}, {"digest", r["digest"]}, {"msig", m}}.dump(), kp); }), "",
        "uasig msig control");
 }
@@ -1004,7 +1064,8 @@ static void payment_rows() {
     EQ(json::array({p["rows"].size(), p["kemRecords"].size()}), json::array({4, 2}), "counts");
     for (auto &r : p["rows"]) {
         auto [st, got] = free_call("poolPaymentRequestRecord", {{"record", r["record"]}});
-        EQ(json::array({st, got["hash"], got["digest"]}), json::array({"", r["hashStruct"], r["digest"]}), "request record");
+        EQ(json::array({st, got["hash"], got["digest"]}), json::array({"", r["hashStruct"], r["digest"]}),
+           "request record");
     }
     for (auto &r : p["kemRecords"]) {
         json rec = merge(r["record"], {{"kemPkHash", hx(keccak256(bytes(r["record"]["kemPk"])))}});
@@ -1018,12 +1079,19 @@ static void payment_rows() {
     EQ(s["rows"].size(), 16, "published rows");
     for (auto &r : s["rows"]) {
         std::string name = r["name"].get<std::string>();
-        json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}), {{"chainUid", s["chainUid"]}, {"token", s["token"]}});
+        json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}),
+                          {{"chainUid", s["chainUid"]}, {"token", s["token"]}});
         auto [st, got] = free_call("poolPublishedRequestCheck", body);
         EQ(st.empty() ? std::string("built") : st.substr(2), r["outcome"], name);
         if (st.empty()) {
             bool b = name.size() >= 9 && name.compare(name.size() - 9, 9, "/B-record") == 0;
-            EQ(got, json({{"recipient", r["payee"]}, {"kemVersion", 1}, {"kemPkHash", hashes[b ? 1 : 0]}, {"k", 1}, {"aK", aK}}), name);
+            EQ(got,
+               json({{"recipient", r["payee"]},
+                     {"kemVersion", 1},
+                     {"kemPkHash", hashes[b ? 1 : 0]},
+                     {"k", 1},
+                     {"aK", aK}}),
+               name);
         } else if (!got.is_null()) {
             FAIL(name + ": an answer beside a refusal");
         }
@@ -1053,7 +1121,8 @@ static void entry_rows() {
     EQ(json::array({fix["name"], e["seed"]}), json::array({e["name"], 100}), "the deposit row");
     json empty = {{"kemScheme", 0}, {"kemCt", "0x"}, {"sealedNote", "0x"}, {"creatorMemo", "0x"}};
     json got = vok("depositHiddenRow", {{"row", fix}, {"delivery", empty}, {"seed", 100}});
-    for (auto k : {"D", "statement", "memo", "transferProof", "label", "leaf", "entryRef", "depositor", "cCp", "depositProof"})
+    for (auto k :
+         {"D", "statement", "memo", "transferProof", "label", "leaf", "entryRef", "depositor", "cCp", "depositProof"})
         EQ(got[k], e[k], k);
     EQ(got["D"], fix["D"], "D");
     json sg = e["sigma"];
@@ -1067,7 +1136,9 @@ static void entry_rows() {
         json g = vok("ragequitRow", {{"row", fx}});
         json pub = g["public"], fl = g["fields"];
         EQ(json::array({g["circuitId"], pub[0], pub[4], pub[6], fl["nullifier"], fl["proof"], g["digest"]}),
-           json::array({en["circuitId"], en["leaf"], en["nullifier"], en["ctx"], en["nullifier"], en["proof"], en["digest"]}), f);
+           json::array(
+               {en["circuitId"], en["leaf"], en["nullifier"], en["ctx"], en["nullifier"], en["proof"], en["digest"]}),
+           f);
     }
 }
 
@@ -1090,7 +1161,8 @@ static void state_read() {
     // history import_lines, page set unspent at the pinned layout (namespaces.json zetherPool): b's handle scans the two
     // deposits for it, each nullifier among page set full's spends; a's handle finds nothing
     json st = pvec("state.json");
-    Bytes root = bytes(json::parse(read_file(repo("smartcontracts/evm/test/v2/layout/namespaces.json")))["zetherPool"]["root"]);
+    Bytes root =
+        bytes(json::parse(read_file(repo("smartcontracts/evm/test/v2/layout/namespaces.json")))["zetherPool"]["root"]);
     auto field = [&](uint8_t n) {
         Bytes f(root.begin(), root.begin() + 31);
         f.push_back(n);
@@ -1137,10 +1209,13 @@ static void state_read() {
     json records = json::array();
     for (uint64_t i = ps.ps["deliveryFirst"].get<uint64_t>(); i < ps.ps["deliveryEnd"].get<uint64_t>(); ++i) {
         Bytes w = ps.word(at(i, field(75)));
-        records.push_back({{"leafIndex", be_int(w, 28, 32)}, {"code", ps.code[hx(Bytes(w.begin() + 8, w.begin() + 28))]}});
+        records.push_back(
+            {{"leafIndex", be_int(w, 28, 32)}, {"code", ps.code[hx(Bytes(w.begin() + 8, w.begin() + 28))]}});
     }
     EQ(records.size(), 2, "the public and the hidden deposit for b");
-    json body = {{"versions", {1}}, {"creator", false}, {"entries", json::array()},
+    json body = {{"versions", {1}},
+                 {"creator", false},
+                 {"entries", json::array()},
                  {"run", {{"start", 0}, {"pages", {leaves}}, {"nextIndex", next}, {"deliveries", records}}}};
     auto scan = [&](const std::string &mid) {
         auto zk = W(mid).zetherKey(60, 0, 7);
@@ -1165,7 +1240,8 @@ static void state_read() {
     for (auto &n : notes)
         if (!spent.count(n["nullifier"].get<std::string>()))
             FAIL(n["position"].dump() + ": the nullifier is not among the spends");
-    EQ(scan("pq_kat"), Out("", {{"notes", json::array()}, {"kept", json::array()}, {"stale", json::array()}}), "a's scan");
+    EQ(scan("pq_kat"), Out("", {{"notes", json::array()}, {"kept", json::array()}, {"stale", json::array()}}),
+       "a's scan");
 }
 
 // --- the proving keys (each ctest test is its own process: keys_through_the_abi's refusals see an empty slot) ---
@@ -1213,14 +1289,20 @@ static void proving_end_to_end() {
     json r = D["seeds"][0];
     auto s = pspend(r);
     json dom = {{"contract", r["token"]}, {"chainId", 22779}, {"chainUid", r["chainUid"]}};
-    json shown = {{"amount", 1000}, {"fee", 0}, {"auditor", false}, {"payee", nullptr}, {"groupTerms", false}, {"attesting", nullptr}};
-    json dep = {{"domain", dom}, {"denomination", 1000}, {"payee", nullptr}, {"nonce", 3}, {"validUntilBlock", 1},
-                {"creator", false}, {"dummy", false}};
+    json shown = {{"amount", 1000},      {"fee", 0}, {"auditor", false}, {"payee", nullptr}, {"groupTerms", false},
+                  {"attesting", nullptr}};
+    json dep = {{"domain", dom},        {"denomination", 1000}, {"payee", nullptr}, {"nonce", 3},
+                {"validUntilBlock", 1}, {"creator", false},     {"dummy", false}};
     auto [st, d] = spend_cmd(s, "poolDepositPublic", {{"args", dep}, {"shown", shown}});
     EQ(st, "", "deposit");
     json opening = {{"v", 1000}, {"label", d["label"]}, {"source", 2}, {"nonce", 3}, {"salt", d["fields"]["salt"]}};
-    json args = {{"domain", dom}, {"creator", false}, {"index", 0}, {"pages", {{d["leaf"]}}}, {"opening", {{"deposit", opening}}},
-                 {"record", {{"depositor", r["ua"]}, {"source", 2}, {"nonce", 3}}}, {"validUntilBlock", 1}};
+    json args = {{"domain", dom},
+                 {"creator", false},
+                 {"index", 0},
+                 {"pages", {{d["leaf"]}}},
+                 {"opening", {{"deposit", opening}}},
+                 {"record", {{"depositor", r["ua"]}, {"source", 2}, {"nonce", 3}}},
+                 {"validUntilBlock", 1}};
     json rq = {{"depositor", r["ua"]}, {"value", 1000}};
     auto [st2, q] = spend_cmd(s, "poolRagequit", {{"args", args}, {"shown", rq}});
     EQ(json::array({st2, q["circuitId"]}), json::array({"", 16}), "ragequit");
