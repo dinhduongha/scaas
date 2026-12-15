@@ -417,6 +417,12 @@ call; `patch-chainspec.py --check` in the local run), Task 21 (the gas by layout
 call that does not fit), Task 22 (the tools' self-checks), Task 23 (the install of schedule 2, the three stops, the
 choice of the highest pass on made-up passes).
 
+**Fix round 3, 2026-12-15** (the second re-review, eight P3 rows; the spec's §11, last paragraph). Changed below:
+Task 20 (the lengths with `op` = 1 and 548,245 B; the red on the Task 19 tree is a priced call; `add-schedule.py`
+takes eight rows before its refusal is shown red; the two shell runners; `Calibrate` writes no schedule at or above
+8,000,000; the CI change selector), Task 21 (three replacements in one page; the one-page floor), Task 23 (the
+stops before any file, the two bounds on made-up passes, the pass files in the change selector).
+
 **Two streams, side by side.** Tasks 18 → 19 → 20 (the core, the vectors, the export and the plugin) touch
 `pqz-core/` and `smartcontracts/vectors/`. Task 21 (the list) touches `smartcontracts/evm/` only and reads the
 vector file: it starts on the N = 64 row and takes the N = 513 row when Task 19 has committed it. No file is shared.
@@ -511,14 +517,21 @@ Task 19 left red (the N = 513 row, the `count` = 1,025 negative) close here.
   of 1,028,154 B with only `count` changed to 1,025. Its length is inside the limit and inside the bounds the
   formulas give `count` = 1,025, so only the `count` check refuses it: a miss at the smallest row and the length
   term, with no library call. Control: the unchanged input reaches the library. The Rust vector stays as it is.
-- **The lengths that were the failed call** (spec §8 item 6). At `count` = 512: 548,410 B is priced at `row[9]`
-  and reaches the library; 548,411 B and 1,028,154 B are misses with no library call; 1,028,155 B is the failed
-  call. On the tree before this task the first three are the failed call.
+- **The lengths that were the failed call** (spec §8 item 6), each with `op` = 1 and `count` = 512: 548,244 B,
+  548,245 B (the first byte the old limit refused) and 548,410 B are priced at `row[9]` and reach the library;
+  548,411 B and 1,028,154 B are misses with no library call; 1,028,155 B is the failed call. Control on `op`: the
+  548,245 B input with only `op` changed to 3 is a miss at the smallest row, with no library call.
+  Two earlier trees, kept apart. Before Task 18 the limit is 548,244 and every longer input is the failed call.
+  On the Task 19 tree the library already exports 1,028,154 (Task 18) and the plugin's `hi(512)` is that export
+  [repo: `FnDsaMultiPrecompile.Hi`], so 548,245 B to 1,028,154 B are all priced at `row[9]` and reach the library.
 - **Eight rows or none.** A schedule with the seven rows `k` = 3 to 9 refuses the start, as does one without
   `k` = 10, with a duplicate `k`, or with `k` = 11. Keep and no rise cover `row[10]` like every row
   (`PQ_PRICE_RAISED fndsaMulti[k=10]`). `chain/add-schedule.py` gives the same verdict on the same list.
 - `Calibrate` measures `k` = 3 to 10 and refuses a corpus that lacks `k` = 10 or holds fewer than 33 inputs for
-  it; its output holds the eight rows and the self-test price.
+  it; its output holds the eight rows and the self-test price. **It writes no schedule file for a pass whose
+  `row[10]` is at or above 8,000,000** (spec §9 item 21): the stop that holds a `t_k` above 60 ms, with the same
+  exit and the table kept in the text output. Tested on made-up times, no clock read: `t_ecMul` 0.016 ms and
+  `t_10` 21.332 ms give exactly 8,000,000 and no file; `t_10` 21.329 ms gives 7,999,000 and the file.
 - **The installed file holds no `fndsaMulti` key until Task 23** (spec §9 item 21). A seven-row schedule is now
   refused, and no `k` = 10 row is calibrated yet, so schedule 2 leaves `chain/engine-pqz.json`: the file is
   byte-identical to the one before Task 17 Step 2 installed the schedule (the parent of `14d8ebf72`), two
@@ -542,20 +555,44 @@ Task 19 left red (the N = 513 row, the `count` = 1,025 negative) close here.
     a chain id that is neither 22779 nor 22777 (patch-chainspec); `--testnet-reset` on 22779 (patch-chainspec); the
     mark in a schedule that is not the last; a copy's genesis that holds it (copygen). The three give one verdict
     on one list.
+  - *The two shell runners that write a genesis themselves* (spec §9 item 21). `chain/copy.sh init` refuses a
+    source that holds the mark, by the same name, before it writes either genesis file. Its genesis step is
+    tested alone (no container, no key tool): a marked source leaves neither file; the control at 7,999,999
+    writes both; from the committed fixture the two files are byte-identical before and after this task. The
+    on-chain runner (`mldsa_on_copy.sh init`) writes no genesis itself: the block period and the chain id it asks
+    for are part of copygen's one checked write, and for one input the genesis is byte-identical to the one
+    copygen and the runner's edit gave before this task. Its refusal is copygen's: a copy's genesis that holds
+    the mark, with a period and a chain id asked for, is refused and left byte-identical (control 7,999,999).
+    The dated scripts under `runs/` are records and are not changed.
   - *The start:* the plugin's start-up check that holds keep and no rise refuses the same lists by the same name
     (the direct load: a chainspec no tool wrote). Control: 7,999,999 starts. Parsing a schedule does not refuse
     the mark, so a test can load a fixture that holds it.
   - Each chain tool's `--check` holds its cases; copygen's are a self-check or a test that CI runs with the chain
     scripts' self-checks. `chain/RUNBOOK.md`'s roll-out steps name the refusal.
+- **CI selects the new checks** (`.github/ci_changes.py`; a `runs/` path it does not list selects no job).
+  copygen's check runs in the `pqz` job's step of the chain scripts' self-checks, so
+  `smartcontracts/evm/script/onchain/copygen.py` is an input of that job. Task 17's combined file, which the test
+  of the installed schedule reads, is listed for the `nethermind-plugin` job. The selector's own tests hold each
+  path alone: a change of copygen only selects `pqz`; a change of the combined file only selects
+  `nethermind-plugin`. Red first: neither does today.
 - The `OP_SELFTEST` word is unchanged, in the library and in the plugin's constant.
 - The four `ExpectedLibrarySha256` move, old → new in the commit, each reproduced by `ffi-hashes.sh`; the node
   image builds and passes its start-up self-test (Task 13b's properties, rerun).
 
-- [ ] **Step 1: Red.** The tests above on the Task 19 tree: the plugin prices no `k` = 10; an eight-row schedule
-  is refused; 548,411 B at `count` = 512 is the failed call; each tool writes a list that holds the mark.
+- [ ] **Step 1: Red.** The tests above on the Task 19 tree, its library built: the plugin prices no `k` = 10; an
+  eight-row schedule is refused; with `op` = 1 and `count` = 512, 548,411 B and 1,028,154 B are **priced at
+  `row[9]` and reach the library** where a miss is expected (the run records the price and the library call it
+  saw; a failed call there is not this red); `patch-chainspec.py`, copygen and `copy.sh init` write a list that
+  holds the mark.
+  `add-schedule.py` cannot show that red yet: it refuses every eight-row file, the mark and its control alike,
+  by its seven-row rule and before it writes [repo: `multi_refusal`]. So, in this order: its red is the 7,999,999
+  control refused; it takes eight rows; then, with no refusal of the mark yet, the marked calibration file and
+  the append to a marked chainspec are both written and both controls pass, which is the red of the refusal;
+  then the refusal.
 - [ ] **Step 2: Implement.** **Step 3: Run** `ffi/run.sh` and `run-tests.sh` at the default set
   (`dotnet build-server shutdown` after each capped run); `add-schedule.py --check`; `patch-chainspec.py --check`;
-  copygen's check; `check-provisional-ids.py`.
+  copygen's check; the test of `copy.sh init`'s genesis step; the change selector's tests;
+  `check-provisional-ids.py`.
 - [ ] **Step 4: Mutants,** each in the plugin and, where the tool holds the same rule, in the tool: the cap left
   at 512; the largest `k` left at 9; a seven-row schedule accepted; a schedule without `k` = 10 accepted; `k`
   computed so that 513 to 1,024 falls on `row[9]`; the miss rule applied before the limit at `hi(1,024) + 1`;
@@ -564,8 +601,10 @@ Task 19 left red (the N = 513 row, the `count` = 1,025 negative) close here.
   run says so); the limit left at 548,244 for the miss rule; the placeholder refusal dropped, in each of the three
   tools and in the start-up check; the refusal reading the last schedule only; the refusal reading the result but
   not the chainspec given; the refusal skipped under `--testnet-reset`; the refusal kept for chain id 22779 only;
-  the installed-file assertion accepting a `fndsaMulti` key. The mutants of Tasks 11 and 13 that sit on the old
-  boundary are rerun at the new one.
+  the installed-file assertion accepting a `fndsaMulti` key; the refusal dropped in `copy.sh init`; the `op` read
+  dropped from the row (the `op` = 3 control kills it); `Calibrate`'s stop at "above" where the rule says "at or
+  above" (the 8,000,000 case kills it); copygen, then the combined file, taken out of the change selector. The
+  mutants of Tasks 11 and 13 that sit on the old boundary are rerun at the new one.
 - [ ] **Step 5: Commit,** with the limit, the four hashes and the installed file's sha256 old → new.
 
 ### Task 21: The list of member keys — **end of group B**
@@ -618,17 +657,22 @@ contract in this round: L2 links it into `UARegistry` and adds the entry points.
   pages it touches plus 97,920 a slot written for the first time, and the test asserts it.
   - *Contiguous:* one join into a list of 8; 128 joins into one page, with the page's pointer slot fresh and not
     fresh, and with the length's first write; a full list of 1,024 built in eight calls; two leaves in one page.
-  - *Scattered, in a full list of 1,024:* one replacement (the old blob still there); three replacements at the
-    indexes 0, 128 and 256 (12,305,790 of state gas by the formula); eight, one in each page; a call of two
-    entries on the two sides of a page boundary.
+  - *In a full list of 1,024:* one replacement (the old blob still there); three replacements inside one page
+    (one blob, 4,101,930 by the formula) beside three at the indexes 0, 128 and 256 (12,305,790); eight, one in
+    each page; a call of two entries on the two sides of a page boundary. A join into a full list is refused (the
+    index is taken); every join above goes to a vacant entry.
   - *At both depths:* every layout that reads a record, with the records local and at the deepest line (the list
     in generation 16, the records in generation 1); the cost of the walk a member, cold and after the line's
     addresses are warm.
 - **A call that does not fit writes nothing, and the library holds no limit.** The library holds no gas figure,
   no block limit and no cap on the pages of a call: the block gas limit is the chain's. A call of each layout,
   given less gas than it was measured to need, reverts whole: every page address and the length as before, no
-  account created. The split is the caller's, by the formula; who computes it is L2's.
-- **Reported with the numbers, for each layout and depth:** the largest call (pages touched, entries) whose
+  account created. The split is the caller's, by the formula; who computes it is L2's. **One page is the floor
+  of a split:** the one-entry replacement in a full page, given less gas than it needs, reverts whole like the
+  others, and no smaller call changes that page.
+- **Reported with the numbers, for each layout and depth:** the one-page floor (regular gas, state gas and their
+  sum for one replacement in a full page; a block gas limit below the sum cannot change that page); the largest
+  call (pages touched, entries) whose
   regular gas fits 2^24, and the largest whose regular plus state gas fits 12 M (an example block limit, not a
   rule), each beside the limit it was held to.
 - Each figure beside the spec's §7 estimate, old → new, and §7's table and CTR-UA-0077's table take the measured
@@ -678,8 +722,11 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
   cold first call at `k` = 10 and the peak memory.
   **Stop, install nothing and go to the owner with the numbers** if `t_10` is above 60 ms; if `row[10]` is at or
   above 8,000,000 (the placeholder's figure, spec §9 item 21); or if `row[10]` is below 2,347,000, the smallest of
-  the seven rows: `fndsaMultiSelftestGas` is the smallest row and it does not move, and a smaller `row[10]` would
-  break one of the two.
+  the seven rows (2,347,000 itself passes): `fndsaMultiSelftestGas` is the smallest row and it does not move, and
+  a smaller `row[10]` would break one of the two.
+  **The first two stops come before any schedule file:** they are `Calibrate`'s own (Task 20). Such a pass leaves
+  its text output and no schedule file, so a pass without its file is the stop, read first, before the three
+  passes are compared; the numbers for the owner are in the text output.
 - [ ] **Step 3:** install schedule 2 in `chain/engine-pqz.json` by the path of Task 17 Step 2, from an eight-row
   file: `k` = 3 to 9 and `fndsaMultiSelftestGas` from Task 17's combined file, `row[10]` from Step 2. Schedules 0
   and 1 are byte-identical; schedule 2 is schedule 1 with exactly the two keys added, at the timestamp the tool
@@ -690,9 +737,15 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
   **The choice of the highest pass is tested on made-up passes.** The three real passes may tie after the rounding
   to the thousand, and then the lowest, the first and the highest pass are one figure. So the selection the test
   uses is run on three made-up pass files whose `row[10]` differ, the highest in the second, and on a tie control
-  (three equal figures give that figure). Mutants: `row[10]` one step off the highest, on the installed file; the
+  (three equal figures give that figure). **The two bounds, on made-up passes too:** a highest pass of 2,346,000
+  installs nothing and 2,347,000 installs; a highest pass of 8,000,000 installs nothing and 7,999,000 installs; a
+  missing pass file installs nothing. Mutants: `row[10]` one step off the highest, on the installed file; the
   lowest pass taken, the first, the last (the made-up passes kill each; the run says whether the real ones could);
-  the figure 8,000,000 given as `row[10]` (the tool refuses; control 7,999,999).
+  the figure 8,000,000 given as `row[10]` (the tool refuses; control 7,999,999); the lower stop dropped; the lower
+  stop refusing 2,347,000; a missing pass file skipped.
+  **CI selects the test** (`.github/ci_changes.py`, as in Task 20): the three pass files and the eight-row file
+  are listed for the `nethermind-plugin` job, each held alone by the selector's own tests. Red first: a change of
+  one pass file only selects no job.
 - [ ] **Step 4:** `run-tests.sh` at the four sets under the installed schedule; the spec's §7 table gets the
   measured row and the totals that follow from it; commit the pass files, the eight-row file and the summary,
   with the installed file's sha256 old → new. The roll-out on a kept chain (spec §10 item 16) is after this step

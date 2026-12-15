@@ -185,8 +185,9 @@ not Amsterdam's.)
   **The pages a call touches bound its state gas; its count of entries does not.** A call pays
   `Σ (121 + 20·n_p) · 1,530` over the distinct pages `p` it touches, `n_p` the entries of the page after the call,
   and 97,920 for each slot it writes for the first time: at most `P · 4,101,930 + F · 97,920` for `P` pages and `F`
-  fresh slots. In a full list, 128 joins into one page are 4,101,930; three replacements at the indexes 0, 128 and
-  256 are three blobs, 12,305,790; eight replacements, one in each page, are 32,815,440.
+  fresh slots. 128 joins into one page are one blob, 4,101,930, and need its 128 entries vacant (an occupied index
+  refuses a join). In a full list three replacements inside one page are one blob, 4,101,930; three at the indexes
+  0, 128 and 256 are three blobs, 12,305,790; eight, one in each page, are 32,815,440.
 - **A membership change: its regular gas** [estimate; nothing here is measured]. Per joined or replacing member the
   read of its registry record, and the scan for a key already in the list: 523,776 comparisons over the eight
   calls of a full build and 122,816 in the last one, about 24.1 M and 5.65 M at the 46 gas a comparison the
@@ -204,19 +205,23 @@ not Amsterdam's.)
   state gas is at most the block gas limit of the chain. **The bound of a call is its layout:** the state gas by
   the pages touched and the fresh slots (above); the regular gas by the members joined or replacing, each a record
   read (2,100 local; 33,600 at the deepest line, before the walk's calls) and a scan of the whole list (about 46
-  gas a comparison, unmeasured). A leave reads no record. Two calls of the same count differ widely:
-  - *contiguous,* the last call of a full build, 128 joins into one page: about 5.65 M + 0.27 M regular and 4.20 M
-    state, 10.1 M in all, when the records are local, and about 5.65 M + 4.30 M + 4.20 M = 14.15 M before the
-    walk's calls at the deepest line;
-  - *scattered,* three replacements at the indexes 0, 128 and 256 of a full list: 12,305,790 of state gas alone,
-    above a 12 M block with three members.
+  gas a comparison, unmeasured). A leave reads no record. The layout decides, not the count:
+  - *the last call of a full build,* 128 joins into the one page still vacant: about 5.65 M + 0.27 M regular and
+    4.20 M state, 10.1 M in all, when the records are local, and about 5.65 M + 4.30 M + 4.20 M = 14.15 M before
+    the walk's calls at the deepest line;
+  - *three replacements in a full list, the same count twice:* inside one page they are one blob, 4,101,930 of
+    state gas; at the indexes 0, 128 and 256 they are three blobs, 12,305,790 of state gas alone, above a 12 M
+    block.
   So neither a count of entries nor a block gas limit is promised, and **the library holds no gas figure and no
   limit of its own**: the block gas limit is the chain's. A call that does not fit runs out of gas and writes
-  nothing (no page, no pointer, no length). The caller splits it, and can, because the cost is the stated function
-  of the layout: fewer pages a call, down to one (a page written in two calls pays its blob twice; the smallest
-  call, one member, is about the page's own state gas). Who computes the split is L2's. Task 21 checks the formula
-  against measured calls, contiguous and scattered, with the records local and at the deepest line, and reports
-  for each layout the largest call that fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
+  nothing (no page, no pointer, no length). The caller splits it by the stated function of the layout: fewer pages
+  a call, down to one. **A split helps only while a call of one page fits.** One page is the floor: a call that
+  sets one entry of a full page still writes that page's whole blob, 4,101,930 of state gas, and a page written in
+  two calls pays its blob twice. On a chain whose block gas limit is below the cost of a one-page call no split
+  fits, and that page cannot be changed there; the library holds no limit and does not hide it. Who computes the
+  split is L2's. Task 21 reports the one-page floor and checks the formula against measured calls, contiguous and
+  scattered, with the records local and at the deepest line, and reports for each layout the largest call that
+  fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
   The calls are independent: no creation protocol is needed; when a group may be used is L2's.
 - **The transaction's size** at 1,024 signers is about 110 KB of calldata. L2 checks it against the size a node's
   transaction pool accepts.
@@ -251,8 +256,9 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
    `hi(count)` is 166 B higher: a length in that band was the failed call at `count` = 512 and a miss below it, and
    is now priced at its row and refused with the zero word. And the limit is 1,028,154 B (was 548,244): every
    length from 548,245 to 1,028,154 B was the failed call whatever `op` and `count` said, and is now judged like
-   any other length. At `count` = 512 that is the band up to 548,410 B and a miss from 548,411 to 1,028,154 B. The
-   tests hold both ends of each interval (the plan's Task 20;
+   any other length. With `op` = 1 and `count` = 512 that is the band up to 548,410 B and a miss from 548,411 to
+   1,028,154 B; with another `op` every one of these lengths is a miss. The tests hold both ends of each interval,
+   548,244 and 548,245 B among them, and an `op` that is not 1 at the same length (the plan's Task 20;
    [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
 7. **The list of member keys builds the precompile's `keys`** (CTR-UA-0077): for the N = 64 and N = 513 vector rows,
    the bytes the library copies for a list of those rows' keys are the row's `keys`, byte for byte, for the full
@@ -348,18 +354,31 @@ does not change in the revision. If the build has to touch it, that part runs it
     file. That statement and every flag built on it are withdrawn: nothing can show how long a file is kept, and
     the review of the mechanism did not converge. So:
     - **The mark.** `fndsaMulti[k=10]` at exactly 8,000,000 is the placeholder, in any schedule of any file. A
-      calibrated `row[10]` at or above 8,000,000 stops at the owner with the numbers (Task 23), so no calibrated
-      row equals it. If the owner then rules a row at that figure, the mark moves with that ruling.
+      real pass can give that figure: the formula rounds up to the thousand, so a `t_10` of 21.332 ms at a
+      `t_ecMul` of 0.016 ms is exactly 8,000,000. **So the stop comes before any schedule is written.** A pass
+      whose `row[10]` is at or above 8,000,000 ends in the calibration tool's own stop, the one that holds a `t_k`
+      above 60 ms [repo: `Calibrate`, `FnDsaMultiCal.Write`]: no schedule file, the measured table in its text
+      output, the numbers to the owner (Task 23). No calibration file holds the figure, so no calibrated row
+      equals it. If the owner then rules a row at that figure, the mark moves with that ruling.
     - **Only test fixtures hold it.** The plugin's tests build their eight-row schedules in the test project and
       load them directly. No tool writes a fixture into a chainspec, and `chain/engine-pqz.json` never holds the
       mark.
     - **Every tool that writes a chainspec refuses it:** `chain/add-schedule.py`, `chain/patch-chainspec.py` and
-      `smartcontracts/evm/script/onchain/copygen.py` (the shell runners write through these). Each refuses the
-      chainspec it reads and the result it would write when any schedule holds the mark, by name
+      `smartcontracts/evm/script/onchain/copygen.py`. Each refuses the chainspec it reads and the result it would
+      write when any schedule holds the mark, by name
       (`PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`) and before anything is written. No flag lifts the refusal; the chain
       id and `--testnet-reset` do not change it. The three give one verdict on one list. Each tool's self-check
       holds the refusal with its control one below the figure, and CI runs them (the job step of `ci.yml` that
-      runs the chain scripts' self-checks).
+      runs the chain scripts' self-checks; the change selector names each tool and each `runs/` file a check
+      reads, Tasks 20 and 23).
+    - **Two shell runners write a genesis themselves** [repo: `chain/copy.sh`,
+      `smartcontracts/evm/script/onchain/mldsa_on_copy.sh`, each in its `init`]. `copy.sh init` writes a copy's two
+      starting genesis files from the committed fixture, which holds no `engine.Pqz` today. It is under the rule
+      like the three tools: it gives its source their verdict and refuses, by the same name, before either file
+      is written. The on-chain runner sets the block period and the chain id on the file copygen has just
+      written. That edit moves into copygen's one checked write, and the runner writes no genesis of its own. The
+      dated scripts under `runs/` that edited a chainspec (the reset of 2026-10-21 among them) are records of
+      past runs and are not run again; what such a script or a hand wrote meets the start-up refusal below.
     - **The node refuses it at start-up.** The start-up check that holds keep and no rise refuses a list with the
       mark in any schedule, by the same name, before a block is processed. So a chainspec edited by hand, or
       written by a tool outside the repository, does not run either. A test loads a fixture without that check; no
@@ -514,3 +533,12 @@ measures and what it does not. §8 item 6: the second interval of lengths that c
 `hi(count)` row, the prices rows, 12 challenge families with three on the ladder; CTR-PQZ-0045's line on distinct
 keys. CTR-UA-0077's paragraph on the gas of a membership change. The plan's Tasks 19 to 23. The paragraph above:
 which rows were verified. The owner's rulings are untouched.
+
+**Fix round 3, 2026-12-15** (the second re-review by Codex: every earlier row closed, no open P0, P1 or P2, eight
+new P3 rows, fixed without a verification; no further round). §9 item 21: the stop at or above 8,000,000 is the
+calibration tool's own and comes before any schedule file, because a real pass can round to that figure; the two
+shell runners that write a genesis themselves (`copy.sh init` under the refusal, the on-chain runner's edit inside
+copygen's write). §7: joins need vacant entries; three replacements in one page beside three across pages; a split
+helps only while a call of one page fits. §8 item 6: `op` = 1, and 548,245 B. The revision table's `hi(count)` and
+build-stop rows and CTR-PQZ-0053: the stop below 2,347,000. CTR-UA-0077's gas paragraph. The plan's Tasks 20, 21
+and 23 (the reds that can be shown, the CI change selector). The owner's and the controller's rulings are untouched.
