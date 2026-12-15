@@ -308,8 +308,9 @@ TASKS["16"] += [
         [
             (
                 _DH,
-                "        let signature = sign_proved(zkey, &p.typed.digest()?, &mut OsRng)?;",
-                "        let signature = sign_proved(zkey, &p.digest, &mut OsRng)?;",
+                # (T20 1/n, 345736ebd: the draws from `rng`; the product path is the one followed by `outgoing`)
+                "        let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
+                "        let signature = sign_proved(zkey, &p.digest, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
             )
         ],
         _hid("signed_after_proving"),
