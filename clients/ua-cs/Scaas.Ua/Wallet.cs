@@ -87,6 +87,29 @@ internal sealed class PqzHandle : UaHandle
     protected override void Free(IntPtr p) => Native.scaas_ua_pqz_key_free(p);
 }
 
+internal sealed class PoolSpendHandle : UaHandle
+{
+    protected override void Free(IntPtr p) => Native.scaas_ua_pool_spend_free(p);
+}
+
+internal sealed class PoolViewHandle : UaHandle
+{
+    protected override void Free(IntPtr p) => Native.scaas_ua_pool_view_free(p);
+}
+
+internal sealed class PaymentKemHandle : UaHandle
+{
+    protected override void Free(IntPtr p) => Native.scaas_ua_payment_kem_key_free(p);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct PoolHandlesC
+{
+    public IntPtr* Signers;
+    public nuint NSigners;
+    public IntPtr UaKey, ZetherKey, PaymentKemKey;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct MemoryProtectionC
 {
@@ -217,6 +240,19 @@ internal static unsafe class Native
     [DllImport(L)] internal static extern int scaas_ua_export_pqz_leaf_raw_version(WalletHandle w, uint account, uint index, ulong version, byte* o);
     [DllImport(L)] internal static extern int scaas_ua_wallet_seal_pq_key(WalletHandle w, uint account, uint index, ulong version, byte* pass, byte* o, ref nuint n);
     [DllImport(L)] internal static extern int scaas_ua_pqz_open_leaf(byte* vault, byte* pass, byte* prf, uint account, uint index, ulong version, out PqzHandle k);
+    [DllImport(L)] internal static extern int scaas_ua_registry_calldata(byte* input, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_keys_load(byte* t, nuint len);
+    [DllImport(L)] internal static extern int scaas_ua_pool_commands(byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_wallet_pool_spend(WalletHandle w, byte* ua, byte* chainUid, byte* token, out PoolSpendHandle s);
+    [DllImport(L)] internal static extern void scaas_ua_pool_spend_free(IntPtr s);
+    [DllImport(L)] internal static extern int scaas_ua_wallet_payment_kem_key(WalletHandle w, byte* ua, byte family, ulong version, out PaymentKemHandle k);
+    [DllImport(L)] internal static extern void scaas_ua_payment_kem_key_free(IntPtr k);
+    [DllImport(L)] internal static extern int scaas_ua_payment_kem_pk(PaymentKemHandle k, byte* pk, byte* hash);
+    [DllImport(L)] internal static extern int scaas_ua_pool_call(byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_spend_call(PoolSpendHandle s, byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_view_import(byte* req, out PoolViewHandle v, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_view_call(PoolViewHandle v, byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern void scaas_ua_pool_view_free(IntPtr v);
 }
 #pragma warning restore SYSLIB1054
 
@@ -757,6 +793,24 @@ public sealed unsafe class Wallet : IDisposable
         return UaLib.OutStr(1 << 20, (o, ref n) => Native.scaas_ua_wallet_link_seal(H, sender.H, pk, (nuint)sessionKemPk.Length, c, o, ref n));
     }
 
+    /// <summary>The pool's spend handle of <paramref name="ua32"/> on (<paramref name="chainUid32"/>, <paramref name="token20"/>)
+    /// (zether-pool L3 Task 25, ZAP-0053): <c>poolSeed</c> stays in the wallet's store.</summary>
+    public PoolSpend PoolSpend(byte[] ua32, byte[] chainUid32, byte[] token20)
+    {
+        using var a = new Args();
+        UaLib.Check(Native.scaas_ua_wallet_pool_spend(H, a.Sized(ua32, 32, "ua32"), a.Sized(chainUid32, 32, "chainUid32"), a.Sized(token20, 20, "token20"), out var s));
+        return new PoolSpend(s);
+    }
+
+    /// <summary>The payment KEM key of <paramref name="ua32"/>, <paramref name="family"/> (1 or 2) and <paramref name="version"/>
+    /// (ZAP-0054): its secret stays in the wallet's store.</summary>
+    public PaymentKemKey PaymentKemKey(byte[] ua32, byte family, ulong version)
+    {
+        using var a = new Args();
+        UaLib.Check(Native.scaas_ua_wallet_payment_kem_key(H, a.Sized(ua32, 32, "ua32"), family, version, out var k));
+        return new PaymentKemKey(k);
+    }
+
     public ZetherKey ZetherKey(uint coin, uint account, uint use)
     {
         UaLib.Check(Native.scaas_ua_wallet_zether_key(H, coin, account, use, out var k));
@@ -1140,5 +1194,139 @@ public sealed unsafe class PqzKey : IDisposable
         using var a = new Args();
         var b = a.Str(box);
         return UaLib.SecretOut((o, ref n) => Native.scaas_ua_pqz_open_balance_cache(H, b, o, ref n));
+    }
+}
+
+/// <summary>The handles a pool command may use, each null when the command takes none: <c>Signers</c> the keys a command's
+/// <c>by</c> (or <c>signer</c>) names by position, a UA key, a Zether key, a payment KEM key.</summary>
+public sealed record PoolHandles(IReadOnlyList<WalletKey>? Signers = null, WalletKey? UAKey = null, ZetherKey? ZetherKey = null,
+    PaymentKemKey? PaymentKemKey = null);
+
+/// <summary>The Zether pool's commands (zether-pool L3 Task 25, ZAP-0076): the three doors of libscaas_ua_c, JSON in and out,
+/// the command list, the proving keys' load and the registry call of a registration. UNAUDITED.</summary>
+public static unsafe class Pool
+{
+    /// <summary>A pool answer's buffer: one call (a size query would prove again).</summary>
+    public const int OutMax = 1 << 20;
+
+    internal unsafe delegate int DoorFn(byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
+
+    /// <summary>The pool's proving keys from the transcript's bytes, once a process (a later load changes nothing); another
+    /// length or a changed byte is UAPoolTranscript.</summary>
+    public static void KeysLoad(byte[] transcript)
+    {
+        UaLib.Load();
+        using var a = new Args();
+        UaLib.Check(Native.scaas_ua_pool_keys_load(a.Pin(transcript), (nuint)transcript.Length));
+    }
+
+    /// <summary>The commands, JSON <c>[{name, doors, fields}]</c> (doors: 1 free, 2 spend, 4 and 8 a viewing handle).</summary>
+    public static string Commands()
+    {
+        UaLib.Load();
+        return UaLib.OutStr(1 << 16, (o, ref n) => Native.scaas_ua_pool_commands(o, ref n));
+    }
+
+    /// <summary>A free command (door 1): its JSON answer.</summary>
+    public static string Call(string cmd, string request, PoolHandles? h = null)
+    {
+        UaLib.Load();
+        return Run(null, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_call(c, r, hc, o, ref n));
+    }
+
+    /// <summary>A view key's import (<c>{bytes, named, kemRecords}</c>): the viewing handle and the import's JSON answer.</summary>
+    public static (PoolView View, string Answer) ViewImport(string request)
+    {
+        UaLib.Load();
+        using var a = new Args();
+        var buf = new byte[OutMax];
+        nuint n = OutMax;
+        PoolViewHandle v;
+        fixed (byte* o = buf) UaLib.Check(Native.scaas_ua_pool_view_import(a.Str(request), out v, o, ref n));
+        return (new PoolView(v), Encoding.UTF8.GetString(buf, 0, (int)n - 1));
+    }
+
+    /// <summary>The registry call of a registration's <c>args</c> (<c>entry</c>, <c>attrs.paymentKems</c> ...): JSON <c>{calldata}</c>.</summary>
+    public static string RegistryCalldata(string registration)
+    {
+        UaLib.Load();
+        using var a = new Args();
+        var r = a.Str(registration);
+        return UaLib.OutStr(1 << 16, (o, ref n) => Native.scaas_ua_registry_calldata(r, o, ref n));
+    }
+
+    /// <summary>One door call with the handles held for it (a reference each, so Dispose never frees under it).</summary>
+    internal static string Run(SafeHandle? lead, string cmd, string request, PoolHandles? h, DoorFn f)
+    {
+        var signers = h?.Signers ?? [];
+        SafeHandle?[] all = [lead, h?.UAKey?.H, h?.ZetherKey?.H, h?.PaymentKemKey?.H, .. signers.Select(k => (SafeHandle?)k.H)];
+        var held = new bool[all.Length];
+        var ps = new IntPtr[all.Length];
+        try
+        {
+            for (var i = 0; i < all.Length; i++)
+                if (all[i] is { } x)
+                {
+                    x.DangerousAddRef(ref held[i]);
+                    ps[i] = x.DangerousGetHandle();
+                }
+            using var a = new Args();
+            var c = a.Str(cmd);
+            var r = a.Str(request);
+            var buf = new byte[OutMax];
+            nuint n = OutMax;
+            fixed (IntPtr* sp = ps)
+            fixed (byte* o = buf)
+            {
+                var hc = new PoolHandlesC { Signers = signers.Count == 0 ? null : sp + 4, NSigners = (nuint)signers.Count, UaKey = ps[1], ZetherKey = ps[2], PaymentKemKey = ps[3] };
+                UaLib.Check(f(c, r, h is null ? null : &hc, o, ref n));
+            }
+            return Encoding.UTF8.GetString(buf, 0, (int)n - 1);
+        }
+        finally
+        {
+            for (var i = 0; i < all.Length; i++)
+                if (held[i]) all[i]!.DangerousRelease();
+        }
+    }
+}
+
+/// <summary>The pool's spend handle (<see cref="Wallet.PoolSpend"/>): <c>poolSeed</c> stays in the wallet's store.</summary>
+public sealed unsafe class PoolSpend : IDisposable
+{
+    internal readonly PoolSpendHandle H;
+    internal PoolSpend(PoolSpendHandle h) => H = h;
+    public void Dispose() => H.Dispose();
+
+    /// <summary>A spend command (door 2): its JSON answer.</summary>
+    public string Call(string cmd, string request, PoolHandles? h = null) =>
+        Pool.Run(H, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_spend_call(H, c, r, hc, o, ref n));
+}
+
+/// <summary>A viewing handle of the pool (<see cref="Pool.ViewImport"/>).</summary>
+public sealed unsafe class PoolView : IDisposable
+{
+    internal readonly PoolViewHandle H;
+    internal PoolView(PoolViewHandle h) => H = h;
+    public void Dispose() => H.Dispose();
+
+    /// <summary>A viewing command (doors 4 and 8, as the handle's tier allows): its JSON answer.</summary>
+    public string Call(string cmd, string request, PoolHandles? h = null) =>
+        Pool.Run(H, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_view_call(H, c, r, hc, o, ref n));
+}
+
+/// <summary>A payment KEM key (<see cref="Wallet.PaymentKemKey"/>): its secret stays in the wallet's store.</summary>
+public sealed unsafe class PaymentKemKey : IDisposable
+{
+    internal readonly PaymentKemHandle H;
+    internal PaymentKemKey(PaymentKemHandle h) => H = h;
+    public void Dispose() => H.Dispose();
+
+    /// <summary>The key's <c>kemPk</c> (1601 bytes) and <c>kemPkHash</c> (keccak256 of it, the registered word).</summary>
+    public (byte[] Pk, byte[] Hash) Public()
+    {
+        var (pk, hash) = (new byte[UaLib.KemPkLen], new byte[32]);
+        fixed (byte* p = pk, q = hash) UaLib.Check(Native.scaas_ua_payment_kem_pk(H, p, q));
+        return (pk, hash);
     }
 }
