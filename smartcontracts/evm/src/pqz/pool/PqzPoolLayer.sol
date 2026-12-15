@@ -19,18 +19,25 @@ import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
+import {PqzPoolViewLib} from "./PqzPoolViewLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 import {
     PqzPoolAspRoot,
     PqzPoolDigest,
     PqzPoolDelivery,
+    PqzPoolDeliveryRecord,
+    PqzPoolDepositRecord,
     PqzPoolLink,
     PqzPoolLinkOpen,
+    PqzPoolLinkRecord,
+    PqzPoolNullifierRecord,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
     PqzPoolRagequit,
+    PqzPoolSpendRecord,
+    PqzPoolStepARecord,
     PqzPoolTyped,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
@@ -70,6 +77,80 @@ abstract contract PqzPoolLayer is PqzLayer {
 
     function _poolAssocStepBody() internal view returns (uint8) {
         return PqzPoolStore.layout().assocStep;
+    }
+
+    // ------------------------------------------------------------------ PQP-0042's views and pages (PqzPoolViewLib)
+
+    function _poolRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64) {
+        return PqzPoolViewLib.poolRoots();
+    }
+
+    function _poolLeavesBody(uint64 from, uint64 count) internal view returns (PqzPoolDigest[] memory) {
+        return PqzPoolViewLib.poolLeaves(from, count);
+    }
+
+    function _poolNextIndexBody() internal view returns (uint64) {
+        return PqzPoolViewLib.poolNextIndex();
+    }
+
+    function _poolReservedLeavesBody() internal view returns (uint64) {
+        return PqzPoolViewLib.poolReservedLeaves();
+    }
+
+    function _poolNullifierBody(PqzPoolDigest calldata nf) internal view returns (PqzPoolNullifierRecord memory) {
+        return PqzPoolViewLib.poolNullifier(nf);
+    }
+
+    function _poolStepABody(PqzPoolDigest calldata nf) internal view returns (PqzPoolStepARecord memory) {
+        return PqzPoolViewLib.poolStepA(nf);
+    }
+
+    function _poolLinkBody(PqzPoolDigest calldata nf) internal view returns (PqzPoolLinkRecord memory) {
+        return PqzPoolViewLib.poolLink(nf);
+    }
+
+    function _poolDepositBody(uint64 n) internal view returns (PqzPoolDepositRecord memory) {
+        return PqzPoolViewLib.poolDeposit(n);
+    }
+
+    function _poolDepositCountBody() internal view returns (uint64) {
+        return PqzPoolViewLib.poolDepositCount();
+    }
+
+    function _poolDepositCountBody(bytes32 ua) internal view returns (uint64) {
+        return PqzPoolViewLib.poolDepositCount(ua);
+    }
+
+    function _poolDepositAtBody(bytes32 ua, uint64 i) internal view returns (uint64) {
+        return PqzPoolViewLib.poolDepositAt(ua, i);
+    }
+
+    function _poolDeliveriesBody(uint64 from, uint64 count) internal view returns (PqzPoolDeliveryRecord[] memory) {
+        return PqzPoolViewLib.poolDeliveries(from, count);
+    }
+
+    function _poolDeliveryCountBody() internal view returns (uint64) {
+        return PqzPoolViewLib.poolDeliveryCount();
+    }
+
+    function _poolAssocRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64, uint64) {
+        return PqzPoolViewLib.poolAssocRoots();
+    }
+
+    function _poolAspRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64) {
+        return PqzPoolViewLib.poolAspRoots();
+    }
+
+    function _poolDepositsBody(uint64 from, uint64 count) internal view returns (PqzPoolDepositRecord[] memory) {
+        return PqzPoolViewLib.poolDeposits(from, count);
+    }
+
+    function _poolCompletionsBody(uint64 from, uint64 count) internal view returns (uint64[] memory, uint64) {
+        return PqzPoolViewLib.poolCompletions(from, count);
+    }
+
+    function _poolSpendsBody(uint64 from, uint64 count) internal view returns (PqzPoolSpendRecord[] memory, uint64) {
+        return PqzPoolViewLib.poolSpends(from, count);
     }
 
     // ------------------------------------------------------------------ hidden deposit, step 1 (PQP-0020)

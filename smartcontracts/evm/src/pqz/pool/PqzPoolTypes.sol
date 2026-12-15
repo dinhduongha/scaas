@@ -227,6 +227,73 @@ struct PqzPoolLink {
     bytes v;
 }
 
+/// PQP-0042's views of PQP-0009's records, field by field as stored (Task 21); all zero where no record is
+/// the deposit record of `depositNo`
+struct PqzPoolDepositRecord {
+    bytes32 depositor;
+    bytes32 entryRef;
+    PqzPoolDigest commitment;
+    bytes16 salt;
+    uint64 sendCounter;
+    uint64 keyVersion;
+    uint64 denomination;
+    uint32 leafIndex;
+    uint8 source;
+    uint8 status;
+    bool excluded;
+}
+
+/// the nullifier record of `keccak256(abi.encode(nf))`
+struct PqzPoolNullifierRecord {
+    address outBlob;
+    uint32 auditorEpoch;
+    uint64 w;
+    bytes16 salt;
+    uint64 fee;
+    uint32 changeIndex;
+    uint8 kind;
+    uint64[2] vMemo;
+    bytes32 recipient;
+    bytes32 feeRecipient;
+}
+
+/// the step-A record of `keccak256(abi.encode(nf))`
+struct PqzPoolStepARecord {
+    PqzPoolDigest cw;
+    bytes32 recipient;
+    bytes8 wMemo;
+    uint64 feeB;
+    uint32 auditorEpoch;
+    bool consumed;
+}
+
+/// the auditor link record of `keccak256(abi.encode(nf))`
+struct PqzPoolLinkRecord {
+    PqzPoolDigest linkCommit;
+    address blob;
+    uint64 feeL;
+    uint32 auditorEpoch;
+    bool linked;
+    uint64 keyVersion;
+}
+
+/// a delivery record and its bytes as stored (PQP-0081, read back from its SSTORE2 pointer)
+struct PqzPoolDeliveryRecord {
+    uint32 leafIndex;
+    uint64 depositNo;
+    PqzPoolDelivery delivery;
+}
+
+/// a spend log position: its full key, its event (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed) and the
+/// records under the key as of the block read
+struct PqzPoolSpendRecord {
+    bytes32 key;
+    uint8 spendEvent;
+    PqzPoolNullifierRecord nullifier;
+    PqzPoolStepARecord stepA;
+    PqzPoolLinkRecord link;
+}
+
 /// @notice PQP-0109's typehashes and the context word `ctx` of each pool struct (§6): its EIP-712 `hashStruct`, every
 ///         `bytes` member hashed by the token, a struct member by its own `hashStruct`, every digest member canonical
 ///         first (PQP-0008, `PoolNotCanonical()`). **UNAUDITED.**

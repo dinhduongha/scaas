@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10 to 19 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10 to 21 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -234,6 +234,28 @@ ROWS += [
         ("PqzPoolAspRoot calldata a", "IUARegistry.UASig calldata auth"),
     ),
 ]
+# Task 21 (PQP-0042): the views of PQP-0009's records and the ordered pages (PqzPoolViewLib)
+U64P, NFP, PG = ("uint64 from", "uint64 count"), ("PqzPoolDigest calldata nf",), "(uint64,uint64)"
+ROWS += [
+    row("f92b660e", "poolRoots()", "poolRoots", "PqzPoolDigest[30] memory _p0, uint64 _p1"),
+    row("ccd6607e", f"poolLeaves{PG}", "poolLeaves", "PqzPoolDigest[] memory _p0", params=U64P),
+    row("6fba79ed", "poolNextIndex()", "poolNextIndex", "uint64 _p0"),
+    row("22fe4870", "poolReservedLeaves()", "poolReservedLeaves", "uint64 _p0"),
+    row("7a23b679", f"poolNullifier({DIGEST})", "poolNullifier", "PqzPoolNullifierRecord memory _p0", params=NFP),
+    row("64aa85d7", f"poolStepA({DIGEST})", "poolStepA", "PqzPoolStepARecord memory _p0", params=NFP),
+    row("32bea3e7", f"poolLink({DIGEST})", "poolLink", "PqzPoolLinkRecord memory _p0", params=NFP),
+    row("d2b397e1", "poolDeposit(uint64)", "poolDeposit", "PqzPoolDepositRecord memory _p0", params=("uint64 n",)),
+    row("50ff3426", "poolDepositCount()", "poolDepositCount", "uint64 _p0"),
+    row("aede5327", "poolDepositCount(bytes32)", "poolDepositCount", "uint64 _p0", params=("bytes32 ua",)),
+    row("1b756246", "poolDepositAt(bytes32,uint64)", "poolDepositAt", "uint64 _p0", params=("bytes32 ua", "uint64 i")),
+    row("f6f460ba", f"poolDeliveries{PG}", "poolDeliveries", "PqzPoolDeliveryRecord[] memory _p0", params=U64P),
+    row("7f98440f", "poolDeliveryCount()", "poolDeliveryCount", "uint64 _p0"),
+    row("ae68ca34", "poolAssocRoots()", "poolAssocRoots", "PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2"),
+    row("ff52ec64", "poolAspRoots()", "poolAspRoots", "PqzPoolDigest[30] memory _p0, uint64 _p1"),
+    row("6622d426", f"poolDeposits{PG}", "poolDeposits", "PqzPoolDepositRecord[] memory _p0", params=U64P),
+    row("8943a7bb", f"poolCompletions{PG}", "poolCompletions", "uint64[] memory _p0, uint64 _p1", params=U64P),
+    row("7b6d9490", f"poolSpends{PG}", "poolSpends", "PqzPoolSpendRecord[] memory _p0, uint64 _p1", params=U64P),
+]
 # Task 18 (PQP-0037, PQP-0110): the exclusion, on kinds 12 / 13 only (`CHAIN_DERIVED` exists there alone; bit 5)
 REG = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 REG_ROWS = [
@@ -325,6 +347,8 @@ ERRORS = [
     {"inputs": [], "name": "PoolLeafUnknown", "type": "error"},
     {"inputs": [], "name": "PoolNotDepositor", "type": "error"},
     {"inputs": [], "name": "PoolPayoutKind", "type": "error"},
+    # Task 21 (PQP-0042's page bound: the factory's error)
+    {"inputs": [{"internalType": "uint256", "name": "n", "type": "uint256"}], "name": "PageTooLarge", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
@@ -492,13 +516,19 @@ for k in PQZ:
 for n in (
     "PqzPoolAspRoot",
     "PqzPoolDelivery",
+    "PqzPoolDeliveryRecord",
+    "PqzPoolDepositRecord",
     "PqzPoolDigest",
     "PqzPoolLink",
     "PqzPoolLinkOpen",
+    "PqzPoolLinkRecord",
+    "PqzPoolNullifierRecord",
     "PqzPoolNoteIn",
     "PqzPoolOutput",
     "PqzPoolPublicDeposit",
     "PqzPoolRagequit",
+    "PqzPoolSpendRecord",
+    "PqzPoolStepARecord",
     "PqzPoolWithdraw",
     "PqzPoolWithdrawHidden",
     "PqzPoolWithdrawStepA",

@@ -1168,6 +1168,17 @@
     {
      "inputs": [
       {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "until",
        "type": "uint64"
@@ -5146,6 +5157,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {
@@ -19568,6 +19590,17 @@
     {
      "inputs": [
       {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "until",
        "type": "uint64"
@@ -24218,6 +24251,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {

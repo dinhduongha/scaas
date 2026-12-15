@@ -8,12 +8,18 @@ import {
     PqzPoolAspRoot,
     PqzPoolDigest,
     PqzPoolDelivery,
+    PqzPoolDeliveryRecord,
+    PqzPoolDepositRecord,
     PqzPoolLink,
     PqzPoolLinkOpen,
+    PqzPoolLinkRecord,
+    PqzPoolNullifierRecord,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
     PqzPoolRagequit,
+    PqzPoolSpendRecord,
+    PqzPoolStepARecord,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
     PqzPoolWithdrawStepA,
@@ -337,4 +343,69 @@ interface IPqzPool {
 
     /// @notice Where the association leaf is inserted under `CHAIN_DERIVED` (PQP-0003): 1 step 1, 2 step 2; 0 otherwise.
     function poolAssocStep() external view returns (uint8);
+
+    // PQP-0042's views of PQP-0009's records and the ordered pages (Task 21). A page takes `count ≤ 100`, else
+    // `IOpenFactory.PageTooLarge(count)`, never clamped; a `from` at or past the end answers an empty page, a page crossing
+    // the end the records that exist. No entry resends a delivery (PQP-0039).
+
+    /// @notice The note tree's ring of the last 30 roots (PQP-0007) and the number pushed.
+    function poolRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 rootCount);
+
+    /// @notice The note tree's leaves `from` .. `from + count`.
+    function poolLeaves(uint64 from, uint64 count) external view returns (PqzPoolDigest[] memory);
+
+    /// @notice The note tree's next index.
+    function poolNextIndex() external view returns (uint64);
+
+    /// @notice The sink credits not yet consumed (leaf slots reserved by step 1).
+    function poolReservedLeaves() external view returns (uint64);
+
+    /// @notice The nullifier record of `nf` (all zero while unspent).
+    function poolNullifier(PqzPoolDigest calldata nf) external view returns (PqzPoolNullifierRecord memory);
+
+    /// @notice The step-A record of `nf` (the two-step form).
+    function poolStepA(PqzPoolDigest calldata nf) external view returns (PqzPoolStepARecord memory);
+
+    /// @notice The auditor link record of `nf`.
+    function poolLink(PqzPoolDigest calldata nf) external view returns (PqzPoolLinkRecord memory);
+
+    /// @notice The deposit record of deposit `n`.
+    function poolDeposit(uint64 n) external view returns (PqzPoolDepositRecord memory);
+
+    /// @notice `depositCount`.
+    function poolDepositCount() external view returns (uint64);
+
+    /// @notice The number of deposits of `ua`.
+    function poolDepositCount(bytes32 ua) external view returns (uint64);
+
+    /// @notice The deposit number of `ua`'s `i`-th deposit.
+    function poolDepositAt(bytes32 ua, uint64 i) external view returns (uint64);
+
+    /// @notice The delivery records `from` .. `from + count` by index (PQP-0009's order), each with its bytes as stored.
+    function poolDeliveries(uint64 from, uint64 count) external view returns (PqzPoolDeliveryRecord[] memory);
+
+    /// @notice `deliveryCount`: the number of delivery records appended.
+    function poolDeliveryCount() external view returns (uint64);
+
+    /// @notice The association tree's ring of the last 30 roots (`CHAIN_DERIVED`), the number pushed and `assocEpoch`.
+    function poolAssocRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 rootCount, uint64 assocEpoch);
+
+    /// @notice The ring of the ASP's last 30 roots (`NAMED_ASP`) and `aspSeq`.
+    function poolAspRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 aspSeq);
+
+    /// @notice The deposit records at positions (`depositNo`) `from` .. `from + count`.
+    function poolDeposits(uint64 from, uint64 count) external view returns (PqzPoolDepositRecord[] memory);
+
+    /// @notice The completion log at positions `from` .. `from + count` and `completionCount`.
+    function poolCompletions(uint64 from, uint64 count)
+        external
+        view
+        returns (uint64[] memory depositNos, uint64 completionCount);
+
+    /// @notice The spend log at positions `from` .. `from + count` (per position its full key, its event and the records
+    ///         under the key) and `spendCount`.
+    function poolSpends(uint64 from, uint64 count)
+        external
+        view
+        returns (PqzPoolSpendRecord[] memory spends, uint64 spendCount);
 }

@@ -5738,7 +5738,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     // module O links `PqzPoolDepositLib` (step 1); Task 11: `PqzPoolDepositLib` and module O link `PqzPoolStmtLib` (step 2's
     // statement), so that one before it, and module O the two pool hash libraries (`_poolHash`), which link nothing; Task 13:
     // module O links `PqzPoolWithdrawLib` (the spends), which links nothing; Task 17: module O links `PqzPoolExitLib` (the
-    // ragequit), which links nothing
+    // ragequit), which links nothing; Task 21: module O links `PqzPoolViewLib` (the views), which links nothing
     for (dir, lib) in [
         ("pqz/pool", "PqzPoolInitLib"),
         ("pqz/pool", "PqzPoolStmtLib"),
@@ -5747,6 +5747,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         ("pqz/pool", "PqzPoolDepositLib"),
         ("pqz/pool", "PqzPoolWithdrawLib"),
         ("pqz/pool", "PqzPoolExitLib"),
+        ("pqz/pool", "PqzPoolViewLib"),
         ("pqz", "PqzBurnLib"),
         ("pqz", "PqzStateLib"),
         ("pqz", "PqzTransferLib"),

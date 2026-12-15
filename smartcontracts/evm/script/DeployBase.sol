@@ -97,6 +97,7 @@ import {PqzPoolDepositLib} from "../src/pqz/pool/PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "../src/pqz/pool/PqzPoolStmtLib.sol";
 import {PqzPoolWithdrawLib} from "../src/pqz/pool/PqzPoolWithdrawLib.sol";
 import {PqzPoolExitLib} from "../src/pqz/pool/PqzPoolExitLib.sol";
+import {PqzPoolViewLib} from "../src/pqz/pool/PqzPoolViewLib.sol";
 import {PqzPoolHashMds} from "../src/pqz/pool/PqzPoolHashMds.sol";
 import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../src/pqz/PqzWrappedLib.sol";
@@ -2107,9 +2108,9 @@ abstract contract DeployBase is DeployBook {
     ///         `PqzPoolDepositLib` in every PQZ kind (module O's link reference, Task 10); `PqzPoolStmtLib`, `PqzPoolHashMds`,
     ///         `PqzPoolHashP2` in every PQZ kind (step 2's statement and module O's `_poolHash`, Task 11); `PqzPoolWithdrawLib`
     ///         in every PQZ kind (module O's spends, Task 13); `PqzPoolExitLib` in every PQZ kind (module O's ragequit,
-    ///         Task 17).
+    ///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21).
     function _pqzLibs(bool underlying) internal pure returns (address[] memory l) {
-        l = new address[](underlying ? 16 : 14);
+        l = new address[](underlying ? 17 : 15);
         (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
         uint256 n = 3;
         if (underlying) l[n++] = address(WrappedLib);
@@ -2121,7 +2122,8 @@ abstract contract DeployBase is DeployBook {
         (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2)); // module O's `_poolHash` (T11-1)
         l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (PQP-0026's spends, Task 13)
         l[n + 10] = address(PqzPoolExitLib); // module O's link reference (PQP-0030's ragequit, Task 17)
-        if (underlying) l[n + 11] = address(PqzWrappedLib);
+        l[n + 11] = address(PqzPoolViewLib); // module O's link reference (PQP-0042's views, Task 21)
+        if (underlying) l[n + 12] = address(PqzWrappedLib);
     }
 
     /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).

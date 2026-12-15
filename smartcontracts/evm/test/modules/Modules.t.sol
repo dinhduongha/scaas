@@ -65,11 +65,22 @@ contract ModulesTest is Test {
 
     /// One external frame per kind: the frame's memory (every module's init code, every implementation) starts empty
     /// for each kind (merge of dev into pqz-pool-l2: both pools' O modules in one frame went past the EVM's memory
-    /// limit, MemoryOOG).
+    /// limit, MemoryOOG). The PQZ kinds run in their own test (pqz-pool L2 Task 21: with PQP-0042's views in their O
+    /// modules the twelve kinds went past the test's gas limit, 2^33, at kind 13's last module; one transaction each).
     function test_m_constructorChecksEveryModule() public {
         for (uint256 x; x < kinds.length; ++x) {
-            this.constructorChecksKind(kinds[x]);
+            if (!_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
         }
+    }
+
+    function test_m_constructorChecksEveryModule_pqz() public {
+        for (uint256 x; x < kinds.length; ++x) {
+            if (_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
+        }
+    }
+
+    function _pqz(uint8 k) internal pure returns (bool) {
+        return k == 4 || k == 5 || k == 12 || k == 13;
     }
 
     function constructorChecksKind(uint8 k) external {

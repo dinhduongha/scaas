@@ -323,6 +323,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error OrderInactive(bytes32 recordId);
     error OrderUnknown(bytes32 recordId);
     error Overfill(bytes32 orderHash);
+    error PageTooLarge(uint256 n);
     error PauseCooldown(uint64 until);
     error PauseTooLong(uint64 until);
     error PayMetaMismatch(bytes32 entryRef, bytes32 payId);
@@ -1758,5 +1759,77 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
         _forward(_MO);
+    }
+
+    function poolRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolLeaves(uint64, uint64) external view returns (PqzPoolDigest[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolReservedLeaves() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(PqzPoolDigest calldata) external view returns (PqzPoolNullifierRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolStepA(PqzPoolDigest calldata) external view returns (PqzPoolStepARecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolLink(PqzPoolDigest calldata) external view returns (PqzPoolLinkRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposit(uint64) external view returns (PqzPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositAt(bytes32, uint64) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveries(uint64, uint64) external view returns (PqzPoolDeliveryRecord[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveryCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolAssocRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2) {
+        _forwardView(_MO);
+    }
+
+    function poolAspRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposits(uint64, uint64) external view returns (PqzPoolDepositRecord[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolCompletions(uint64, uint64) external view returns (uint64[] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolSpends(uint64, uint64) external view returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
     }
 }

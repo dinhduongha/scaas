@@ -1361,4 +1361,106 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
     function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external onlyDelegated {
         _mtxPoolPostAspRootBody(a, auth);
     }
+
+    function poolRoots() external view onlyDelegated returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        return _poolRootsBody();
+    }
+
+    function poolLeaves(uint64 from, uint64 count) external view onlyDelegated returns (PqzPoolDigest[] memory _p0) {
+        return _poolLeavesBody(from, count);
+    }
+
+    function poolNextIndex() external view onlyDelegated returns (uint64 _p0) {
+        return _poolNextIndexBody();
+    }
+
+    function poolReservedLeaves() external view onlyDelegated returns (uint64 _p0) {
+        return _poolReservedLeavesBody();
+    }
+
+    function poolNullifier(PqzPoolDigest calldata nf)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolNullifierRecord memory _p0)
+    {
+        return _poolNullifierBody(nf);
+    }
+
+    function poolStepA(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolStepARecord memory _p0) {
+        return _poolStepABody(nf);
+    }
+
+    function poolLink(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolLinkRecord memory _p0) {
+        return _poolLinkBody(nf);
+    }
+
+    function poolDeposit(uint64 n) external view onlyDelegated returns (PqzPoolDepositRecord memory _p0) {
+        return _poolDepositBody(n);
+    }
+
+    function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody();
+    }
+
+    function poolDepositCount(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody(ua);
+    }
+
+    function poolDepositAt(bytes32 ua, uint64 i) external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositAtBody(ua, i);
+    }
+
+    function poolDeliveries(uint64 from, uint64 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolDeliveryRecord[] memory _p0)
+    {
+        return _poolDeliveriesBody(from, count);
+    }
+
+    function poolDeliveryCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDeliveryCountBody();
+    }
+
+    function poolAssocRoots()
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2)
+    {
+        return _poolAssocRootsBody();
+    }
+
+    function poolAspRoots() external view onlyDelegated returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        return _poolAspRootsBody();
+    }
+
+    function poolDeposits(uint64 from, uint64 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolDepositRecord[] memory _p0)
+    {
+        return _poolDepositsBody(from, count);
+    }
+
+    function poolCompletions(uint64 from, uint64 count)
+        external
+        view
+        onlyDelegated
+        returns (uint64[] memory _p0, uint64 _p1)
+    {
+        return _poolCompletionsBody(from, count);
+    }
+
+    function poolSpends(uint64 from, uint64 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        return _poolSpendsBody(from, count);
+    }
 }
