@@ -121,3 +121,49 @@ TASKS["25"] += [
         "Lists differ",
     ),
 ]
+
+# --- ua-go (cgo over libscaas_ua_c; the secret rows through ua-c's test-only library, wallet/internal/testdoor) ---
+_GO = "clients/ua-go"
+
+
+def uago_test(run):
+    """ua-c's product (debug) and test-only libraries built, then ua-go's pool tests matching `run`."""
+    return (f"cd {_UC} && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+            " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+            " --target-dir target/vectors && cd ../ua-go && UC=$PWD/../ua-c/target/debug"
+            f" && CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run '{run}' ./wallet/")
+
+
+TASKS["25"] += [
+    (
+        "uago-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uago_test("TestPoolDeliveryRows$"),
+        'got "KemHashMismatch", want "AnonRequestForeign"',
+    ),
+    (
+        # a row read through ua-c's test-only library
+        "uago-opening-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        uago_test("TestPoolDeliverySecretRows$"),
+        'got "LeafMismatch", want "Aead"',
+    ),
+    (
+        "uago-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uago_test("TestPoolPaymentRows$"),
+        'got "AnonRequestUnverified", want "KemHashMismatch"',
+    ),
+    (
+        # one pool command dropped from the binding's list (renamed in its JSON: the list no longer names it)
+        "uago-command-dropped",
+        [(f"{_GO}/wallet/wallet.go",
+          "\treturn outStr(1<<16, func(o unsafe.Pointer, n *C.size_t) C.ScaasUaStatus { return C.scaas_ua_pool_commands((*C.char)(o), n) })",
+          "\ts, err := outStr(1<<16, func(o unsafe.Pointer, n *C.size_t) C.ScaasUaStatus { return C.scaas_ua_pool_commands((*C.char)(o), n) })\n"
+          "\treturn strings.Replace(s, `{\"name\":\"poolScan\",`, `{\"name\":\"poolScanDropped\",`, 1), err")],
+        uago_test("TestPoolCommandsAreTheFacadeList$"),
+        "the list: got",
+    ),
+]
