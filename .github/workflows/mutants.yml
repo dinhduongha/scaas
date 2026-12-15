@@ -171,7 +171,8 @@ jobs:
       # ARTIFACTS, offline)
       - name: cargo fetch (locked)
         run: |
-          srcs=("$RUNNER" runs/mutants/ $(grep -rhoE 'scripts/[A-Za-z0-9_]+\.py' "$RUNNER" runs/mutants/ | sort -u))
+          mapfile -t scripts < <(grep -rhoE 'scripts/[A-Za-z0-9_]+\.py' "$RUNNER" runs/mutants/ | sort -u)
+          srcs=("$RUNNER" runs/mutants/ "${scripts[@]}")
           for l in $(git ls-files '*Cargo.lock' | grep -v /legacy/); do
             d=$(dirname "$l")
             if grep -rqF -- "$d" "${srcs[@]}"; then cargo fetch --locked --manifest-path "$d/Cargo.toml"; fi
