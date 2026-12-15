@@ -15,7 +15,7 @@
 # blobs>: git archive of that commit plus the pinned lib/, compiled ONCE under scripts/capped (CAPPED_SLOTS=3, owner 2026-11-10) with the deploy's profile
 # (FOUNDRY_PROFILE; unset: release where the snapshot's foundry.toml has [profile.release], the release build deploy.sh
 # sends, controller call 21, owner 2026-12-13; else scaas-testnet); a snapshot already built is reused. vcheck.py names
-# each contract's compilation profile (via-ir for a face of kinds 5 and 13, default for the rest). vcheck.py then runs each forge
+# each contract's compiler settings (via-ir for a face of kinds 5 and 13, default for the rest). vcheck.py then runs each forge
 # verify-contract in its snapshot outside capped, in a memory scope with no slot (VERIFY_MEM, default 1G), one at a
 # time, bounded by VERIFY_TIMEOUT (600 s), and aborts if forge compiles. A contract deployed from other sources (an
 # older commit's harness) needs that commit as a further rev. VERIFY_MODE=check: read-only, nothing sent.
@@ -33,11 +33,11 @@ fi
 # chain's book) or one label (vcheck.py reads that set's entries); an unknown label stops by name (DEPLOY_SET_UNKNOWN)
 [ "${DEPLOY_SET:-all}" = all ] || python3 -I script/deploybook.py set-check "$DEPLOY_SET" >/dev/null || exit 1
 python3 -I script/onchain/vcheck.py "$tgt" --config # VERIFY_NOT_CONFIGURED: exit 1
-# prof <snapshot>: its build's profile (vcheck.py's forge_env reads it the same way)
+# prof <snapshot>: the Foundry profile of its build (vcheck.py's forge_env reads it the same way)
 prof() {
     if [ -n "${FOUNDRY_PROFILE:-}" ]; then
         echo "$FOUNDRY_PROFILE"
-    elif grep -q '^\[profile\.release\][[:space:]]*$' "$1/foundry.toml"; then
+    elif sed 's/[[:space:]]*$//' "$1/foundry.toml" | grep -qxF '[profile.release]'; then
         echo release
     else
         echo scaas-testnet
