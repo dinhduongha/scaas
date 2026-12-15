@@ -58,7 +58,7 @@ TASKS["22"] += [
                 "            out.lines.push(line(v, false, outcome));\n",
                 "            let mut l = line(v, false, outcome);\n"
                 "            let start = At { note: mine, owner: a0, at: r.leaf_index, ours: true, known: true };\n"
-                "            self.follow(input, &fvk, start, &mut l, &mut out)?;\n"
+                "            self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;\n"
                 "            out.lines.push(l);\n",
             )
         ],
@@ -128,7 +128,7 @@ TASKS["22"] += [
 ]
 
 # part 4 (the runs: heads in the box, rechecked; roots from the box)
-_T22R = ua_test("--features vectors --test zether_pool_recover across_one_record_runs discarded_checkpoint head_leaf_word")
+_T22R = _T22
 TASKS["22"] += [
     (
         "rec-head-leaf-unchecked",
