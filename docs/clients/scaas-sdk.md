@@ -89,7 +89,8 @@ through initialization results, and a transfer test between two fresh instances 
    The transfer preserves the pool's view-key format and requires neither a wallet seed nor a signature.
 3. The receiver consumes the session on the first open attempt, including a failed attempt. Before copying
    any field into wasm memory, the generated binding glue's copy included, check the fixed field lengths and
-   bound `ciphertext` by the pool's maximum export length plus the 16-byte tag. Open in `ua-rs` under the
+   bound `ciphertext` by the pool's maximum export length plus the 16-byte tag. Each field crosses into wasm as a
+   byte-slice parameter the glue copies, never as a JS value the Rust code copies inside wasm. Open in `ua-rs` under the
    session's purpose and place
    the plaintext in a fresh local pool key handle usable only for import. A failed transfer yields no handle
    and makes no registry read. A spent session or oversized input fails with `Argument`. Seal errors retain

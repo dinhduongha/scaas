@@ -495,7 +495,19 @@ that, so the answer moves one test.
 **Added (re-review 5, L6-13).** The chosen change `q` (PQP-0093's chosen change, CLI-QR-0002) is a named option of
 `pqz_anon_withdraw`, passed to the SDK unchanged. Under `CREATOR`, from a note of 100 with a payout of 91 and `q = 7`: at fee 2
 the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
-offers 4. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
+sends or proposes 4 unasked. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
+
+**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise <operation id>` on a pool
+withdraw row: `--change <q>`, `--payout <w>` or both, named by the user and never proposed by the CLI, passed
+unchanged to the SDK as the input of the kept operation's re-confirmation (PQP-0093, CLI-SDK-0009), never a call of
+the SDK's withdraw. For the revised build it prints both outputs and every fee (`fee`, `feeB`, `feeL`) with its recipient,
+with the earlier attempt beside it while that is live, and asks; `--yes` answers that prompt as above and never chooses a revision. Tests on the
+fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --change 4`
+and, in a separate run, `op revise --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
+send, both attempts in one operation group (`op state` prints both attempts under its group id);
+answered `n`, zero new sends and the earlier attempt still printed live. Mutants `cli-revise-starts-a-new-withdraw`
+(the revision sent as a new withdraw call), killed by the operation count; `cli-revise-drops-the-revision` (the
+options parsed, not passed), killed by the `--change 4` case.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`,
   `committed-fee-exit-sent-unasked`, each killed by its test (`n` at that prompt: zero sends of that build; `y` as
@@ -732,7 +744,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     Count the binding's input copies with a test-build counter (re-review 4, L6-11). The counter sits in the
     JS harness around the instance's allocator export, captured at instantiation as the production-export check
     captures the instance, so it also counts a copy the generated glue makes before the Rust body runs; the binding
-    checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). For the ciphertext one
+    checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). Each
+    field crosses as a byte-slice parameter the glue copies through that export, never as a JS value (`Uint8Array`,
+    `JsValue`) the Rust body copies inside wasm (`copy_to`, `to_vec`), which the counter cannot see (re-review 6,
+    Codex and Opus L6-14); a test reads the generated surface's parameter types of the receive call and refuses a JS value. For the ciphertext one
     byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
     with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
@@ -766,8 +781,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   approval valid after sealing). Each retry test must kill its own mutant. Use `pool-session-reuse-success`
   (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
   and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
-  The copy counter must kill `pool-copy-before-length-check` (copy every field before checking the lengths)
+  The copy counter must kill `pool-copy-before-length-check` (the JS-side length check moved after the call into wasm)
   and `pool-glue-copies-before-check` (a field taken as an owned byte array the glue copies, the Rust check unchanged).
+  The parameter-type test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
+  `to_vec` before the Rust check).
   The fixed-length retries must kill `pool-session-reuse-length` (return `Argument` for a wrong fixed length before
   consuming the session).
   Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
