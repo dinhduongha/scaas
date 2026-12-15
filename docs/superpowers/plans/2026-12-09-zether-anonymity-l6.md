@@ -294,7 +294,9 @@ one; a call is a pool call by the SDK's source (its file under the feature), not
 holds under either naming of the L4 plan's open point 13; the test's existing floor counts move old → new in the
 commit; an `EXCLUDED` pool call is on a side too (its class is known when its command is added). Whatever L4 left
 at `sdk_calls` to keep `one_command_per_sdk_call_both_ways` green is removed here, so from this commit on a pool
-call needs a command or an `EXCLUDED` row.
+call needs a command or an `EXCLUDED` row. The shared `Op::revise` lives outside the pool sources, so the
+test names it on the confirm side with class `op`, once across both rounds (the first round to reach this task adds
+it); mutant `revise-class-not-op` (its class mark changed), killed by it (re-review 8, Codex L6-19).
 
 **Restated from the spec (round 2):** ZAP-0082 and §23.11 row 2 (round-2 reread Z2-3): `zether_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list. So is `zether_anon_view_key_import` (round-3 reread P3-2), and the mutant `class-pool-call-moved` is run for it too.
 
@@ -484,9 +486,19 @@ position. With two live withdraw operations, `op revise --op <id> --change 4` re
 prints the other unchanged (its attempts, fee, outputs and state). After a job of the operation has read `dead`
 (ZAP-0060), `op revise --op <id> --payout 88` prints the SDK's `Argument` by name with zero proofs and sends, prints
 the earlier attempt still live, and names this task's withdraw command as the path. In a separate run, that withdraw
-command with `--payout 88 --change 7` at fee 5 is a new operation under its own group id. It sends once, and the
+command, for each withdraw, with `--amount 88 --change 7` (the flags derived from the SDK's field names; re-review 8,
+Codex L6-20) at fee 5 is a new operation under its own group id. It sends once, and the
 earlier attempt is still printed live. Mutant `cli-revise-after-dead-starts-a-withdraw` (the CLI calls the withdraw
 itself on that refusal), killed by the operation count of the `dead` case.
+
+**Added (re-review 8, Codex L6-21, Codex L6-22).** The guidance after a refusal comes from the SDK's operation and job
+state, never from the `Argument` code alone: the withdraw command is named only when a job of the operation read
+`dead`. Tests: `op revise` on the `dead` case, on a landed operation and with mismatched amounts each print
+`Argument` by name, also under `--json` with the same code, and only the `dead` case names the withdraw command;
+mutant `cli-guidance-on-every-argument`, killed by the landed case. In a session, `op revise --op <id> --change 4`
+prepared and quoted while live, then a job of the operation reads `dead`, then `op submit`: `Argument`, no attempt
+added and zero sends, the kept choice unchanged; the same with the operation still live, one send, the control; L4's
+mutant `revise-checked-at-prepare-only` is killed by it too.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`, each killed by
   its test (`n` at that prompt: zero sends of that build; `y` as the control); `rebuild-n-says-nothing-sent`, killed
