@@ -26,7 +26,10 @@ def m(name, edits, test, path="test/ua/UAMemberKeys.t.sol"):
 
 
 LINE = "test/ua/UAMemberKeysLine.t.sol"
-PAGES = "    // ----- pages -----\n"
+WRITE_TWICE = (
+    "            if (img[p].length != 0) {\n                l.pages[p] = SSTORE2.write(img[p]);\n"
+    "                l.pages[p] = _write(img[p], n[p]);\n            }"
+)
 LEAVE_MOVE = (
     "            if (op != _LEAVE) {\n                (key, pred) = _keyPtr(uas[k], pred);\n            } else {\n"
     "                key = _at(img[p], (n[p] - 1) * 20);\n                _put(img[p], (n[p] - 1) * 20, address(0));\n"
@@ -83,16 +86,12 @@ MUTANTS = [
         "test_replace_keyAtAnotherIndex_refused",
     ),
     m(
-        "a refused call that leaves a page written",
+        "a refused call that leaves a page written (the refusal swallowed, the page written)",
         [
             (
                 "                if (cur != address(0)) revert MemberIndexTaken(i);",
-                "                if (cur != address(0)) {\n                    _leak(l);\n                    return;\n                }",
-            ),
-            (
-                PAGES,
-                "    function _leak(List storage l) private {\n        l.pages[0] = address(1);\n    }\n\n" + PAGES,
-            ),
+                "                if (cur != address(0)) continue;",
+            )
         ],
         "test_join_indexTaken_refused",
     ),
@@ -130,14 +129,9 @@ MUTANTS = [
         "a touched page written twice in one call",
         [
             (
-                "            _put(img[p], o, key);\n",
-                "            _put(img[p], o, key);\n            _again(l, img[p], p);\n",
-            ),
-            (
-                PAGES,
-                "    function _again(List storage l, bytes memory b, uint256 p) private {\n"
-                "        l.pages[p] = SSTORE2.write(b);\n    }\n\n" + PAGES,
-            ),
+                "            if (img[p].length != 0) l.pages[p] = _write(img[p], n[p]);",
+                WRITE_TWICE,
+            )
         ],
         "test_call_severalPages_eachWrittenOnce",
     ),
