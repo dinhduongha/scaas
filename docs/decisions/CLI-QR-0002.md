@@ -2,11 +2,10 @@
 ### CLI-QR-0002 — Four payload kinds in one typed, versioned, chain-bound format: canonical bytes `SQ ‖ 0x01 ‖` a deterministic CBOR map, and the `scaas:` URI of the same bytes
 - old: — · status: current · owner: no · date: 2026-11-28 · normative: decisions/CLI-QR-0002.md#CLI-QR-0002 · superseded-by: —
 
-**Rule.** The kinds are `receive` (a receiver's UA id or native address, chain uid, token, optional amount, `pay_no` and relayer;
-a payment from it is matched by `payNo` alone), `pay-request` (the payee's named fields of CTR-MTX-0003 and CTR-MTX-0026 with an
-optional payer (anyone may pay; whether a request is paid is the payee's reconciliation from the chain's events, owner 2026-11-28); the scanner computes `entryRef` with its family's own `metaPayId`; `PayMeta.schema` 0, 1 or 2 only; an optional
-payee signature under the off-chain purpose `scaas.ua.purpose.pay-request.v1` in a domain with no `verifyingContract`, by `to`
-only), `signed-op` (the hand-off object `SignedOpBlob` under the key `op`, both directions, each signature in its own slot with
+**Rule.** The four envelope kinds are `receive` (a receiver's UA id or native address), `pay-request` (a payee's
+request with an optional payer and optional signature by `to` under the off-chain purpose
+`scaas.ua.purpose.pay-request.v1` in a domain with no `verifyingContract`),
+`signed-op` (the hand-off object `SignedOpBlob` under the key `op`, both directions, each signature in its own slot with
 its own digest: `auth` and each signature of `extra`) and `link` (a `LinkSession`'s public offer, 1,601-byte `kemPk`, no chain
 uid). A part's canonical bytes are `SQ`, the version byte `0x01` (the only format version) and one map in the deterministic
 CBOR subset: text keys sorted by their encoded bytes, shortest unsigned integers, byte strings, printable-ASCII text, arrays,
@@ -50,9 +49,8 @@ never copied; bound = `MODE_RESTRICT_RELAYER` set and `relayer` the hint; the re
 relayer's fallback re-signs the same `PayMeta`, lane and nonce unbound, never a new payment before `validUntil`. (d) **The payee
 signature** has one type string (spec §3.2); an absent `payer` or `relayer` is hashed as the zero value of its type, and a
 present zero one is `QrNotCanonical`; the domain's `chainId` is the pair's (0 where the family has none). "A known contact" is an
-exact-id match under the active pair, the full id shown, apart from the "signed by" row. (e) A `receive` with `amount`, and any
-`pay-request`, on a confidential token is `QrConfidentialAmount`, judged by the SDK from the chain profile's token kind. (f) The
-fallback after a silent bound relayer and the hint read from an unsigned text (spec §3.2) are accepted as controller calls
+exact-id match under the active pair, the full id shown, apart from the "signed by" row. (e) The owner replaced the
+token-based restriction on requests on 2026-12-16 (below). (f) The fallback after a silent bound relayer and the hint read from an unsigned text (spec §3.2) are accepted as controller calls
 (post-review E-7 (b)–(d)).
 
 Change (owner 2026-11-28, owner: yes; status: SPECIFIED; the QR spec's §12 Q8, post-review D-3 / E-7 (a)): a QR `pay-request`
@@ -60,3 +58,19 @@ does not offer the payee-fee mode. The QR formats carry no payee-fee settlement 
 refuses a `pay-request` with payee-fee terms and a `signed-op` of the payee-fee entry or holding the payee's `UAPayeeFee`
 authorization, and import refuses either, with `QrPayeeFeeRefused`. Payee-fee settlement stays available outside QR (metatx §13,
 integration.md's inbound payments).
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED). Classify an off-chain request by how the payer pays.
+Any token with a public path can take a public payment, including Zether and PQZ tokens. An amount-hidden payment
+uses a Zether or PQZ confidential transfer. An anonymous payment uses the respective pool's request and payment
+KEM key. On every channel, both `receive` and `pay-request` may carry an optional `amount` on every path.
+The wallet labels it as the payee's suggestion. The payer may pay a different amount. This supersedes (e) above
+and limits Q7's ban on stating a hidden amount to signed confidential operations
+([CLI-QR-0005](CLI-QR-0005.md), [CLI-QR-0007](CLI-QR-0007.md)). A payee signature authenticates the suggestion
+as issued. On the public path a `receive` payment is matched by `payNo` alone. A public `pay-request` uses
+CTR-MTX-0003 and CTR-MTX-0026 with `PayMeta.schema` 0, 1 or 2. The scanner computes `entryRef` with its family's
+`metaPayId`. The payee reconciles payments from chain events.
+
+[QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests) defines the named fields once.
+[One PqChat message kind](../clients/pqchat-core.md#payment-request) carries the same canonical bytes.
+The registry-published request for many payers stays unchanged and carries no amount
+(controller call 2026-12-16, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075), ZAP-0054).

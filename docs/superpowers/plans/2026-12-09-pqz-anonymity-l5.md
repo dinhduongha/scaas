@@ -14,9 +14,10 @@ pool below the SDK or the SDK names an app core (§28.3), shown able to fail by 
 per guard.
 
 **What it does not build:** no crate, no feature and no source line of `pqchat-core` or `pqvault-core` (PQP-0121:
-they "gain nothing in this design"); no app module in the SDK (PQP-0138); no store test for PQP-0139 and no test of
+neither gains pool logic); no app module in the SDK (PQP-0138); no store test for PQP-0139 and no test of
 PQP-0141's "no keyed read" (§28.3: held by review until an app core makes a pool call); nothing for a payment request
-carried as a PqChat message or a QR payload (PLANNED, a later spec: no task, no frame, no test); no command or
+carried as a PqChat message or a QR payload
+(SPECIFIED in [PQP-0121](../specs/2026-11-30-pqz-anonymity-app.md#PQP-0121), outside this plan); no command or
 binding row (L6); no screen (L7); nothing of the Zether pool.
 
 **Architecture:** none is added. The pool is a token operation and its code is the SDK's `confidential` module under
@@ -225,7 +226,7 @@ PQP-0141's review and S4's paired trace in the same change, under its own plan.
 row. No rule moves to a component doc: `pqchat-core` and `pqvault-core` gain nothing, and CLI-SDK-0019 is unchanged.
 
 - [ ] **Step 1:** §28.3's test BUILT with its commits; §28.1 and §28.2 stay SPECIFIED (rules held by review); the
-  payment request's transport stays PLANNED.
+  payment request's transport stays SPECIFIED.
 - [ ] **Step 2:** G-docs, `python3 scripts/test_docs_check.py`; commit `pqz-pool L5 T5: docs`.
 
 ### Task 6: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
@@ -291,7 +292,7 @@ L5 spec has no open-question section of its own.
 
 | Rule | Covered by | Note |
 |---|---|---|
-| PQP-0121 | 4, 5 | nothing built in an app core; the payment request's transport PLANNED, no task |
+| PQP-0121 | 4, 5 | nothing built in an app core; the payment request's transport SPECIFIED, no task here |
 | PQP-0138 | 1, 2, 3 | no crate, no feature, no app module |
 | PQP-0139 | 4 | held by review; its store test comes with the first app core that makes a pool call |
 | PQP-0141 | 1, 2, 4 | the dependency half tested; "no keyed read" held by review (§28.3) |

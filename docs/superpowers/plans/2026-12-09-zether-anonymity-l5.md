@@ -14,9 +14,10 @@ pool below the SDK or the SDK names an app core (§23.3), shown able to fail by 
 per guard.
 
 **What it does not build:** no crate, no feature and no source line of `pqchat-core` or `pqvault-core` (ZAP-0081:
-they "gain nothing in this design"); no app module in the SDK (ZAP-0096); no store test for ZAP-0097 and no test of
+neither gains pool logic); no app module in the SDK (ZAP-0096); no store test for ZAP-0097 and no test of
 ZAP-0099's "no keyed read" (§23.3: held by review until an app core makes a pool call); nothing for a payment request
-carried as a PqChat message or a QR payload (PLANNED, a later spec: no task, no frame, no test); no command or
+carried as a PqChat message or a QR payload
+(SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081), outside this plan); no command or
 binding row (L6); no screen (L7); nothing of the PQZ pool.
 
 **Architecture:** none is added. The pool is a token operation and its code is the SDK's `confidential` module under
@@ -211,7 +212,7 @@ test, ZAP-0099's review and S4's paired trace in the same change, under its own 
 row. No rule moves to a component doc: `pqchat-core` and `pqvault-core` gain nothing, and CLI-SDK-0019 is unchanged.
 
 - [ ] **Step 1:** §23.3's test BUILT with its commits; §23.1 and §23.2 stay SPECIFIED (rules held by review); the
-  payment request's transport stays PLANNED.
+  payment request's transport stays SPECIFIED.
 - [ ] **Step 2:** G-docs, `python3 scripts/test_docs_check.py`; commit `zether-pool L5 T5: docs`.
 
 ### Task 6: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
@@ -270,7 +271,7 @@ Each is a point this plan does not decide; until answered the task named follows
 
 | Rule | Covered by | Note |
 |---|---|---|
-| ZAP-0081 | 4, 5 | nothing built in an app core; the payment request's transport PLANNED, no task |
+| ZAP-0081 | 4, 5 | nothing built in an app core; the payment request's transport SPECIFIED, no task here |
 | ZAP-0096 | 1, 2, 3 | no crate, no feature, no app module |
 | ZAP-0097 | 4 | held by review; its store test comes with the first app core that makes a pool call |
 | ZAP-0099 | 1, 2, 4 | the dependency half tested; "no keyed read" held by review (§23.3) |

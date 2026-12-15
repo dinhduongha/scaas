@@ -350,7 +350,7 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   version to a token or pool `T` after `T` has already received under the shared version, the per-version key sees
   `T`'s deliveries only from the dedication onward; the earlier ones stay under the shared version, and showing them
   takes that version's key too, which opens every other token on it. Payment requests already issued for `T` under the
-  shared version stay usable (a request has no expiry or amount field; the payer reads no registry state for it) and
+  shared version stay usable (a request has no expiry or fixed amount; the payer reads no registry state for it) and
   are delivered under it, so the user re-issues a request under the dedicated version to each payer; from the
   dedication the wallet issues no new request for `T` under the shared version. No funds risk: the spend key and the
   root view keys see every version. The export display shows the dedication point (block) and names the earlier
@@ -368,8 +368,9 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   `setPaymentRequest` (typed `UAPaymentRequestRecord` under `PURPOSE_PAYMENT_KEM`, anyone may send it, fee 0
   allowed, write-once in publication order, views by count, page and latest), one transaction each; a payer then
   pays with the payee's UA alone, reading both under the decryption-read rule and checking the key against its hash
-  and the record's chain word and token. Off-chain requests stay as they are: one request serves many payers and many
-  payments (no amount, no expiry) and may be public. With per-version keys a payment through a published request
+  and the record's chain word and token. The registry request has no amount or expiry. One off-chain request can
+  serve many payers and payments without expiry and may be public. See [CLI-QR-0002](CLI-QR-0002.md) for the
+  off-chain suggestion (owner 2026-12-16). With per-version keys a payment through a published request
   falls under its version; a separate receiving channel uses its own dedicated version. No circuit or
   delivery-record change (ZAP-0054, ZAP-0055, ZAP-0056, ZAP-0074, ZAP-0075, ZAP-0077, ZAP-0087, PQP-0080, PQP-0090, PQP-0092, PQP-0112,
   PQP-0114, PQP-0116, PQP-0126; both overviews' rulings 17 and 14).

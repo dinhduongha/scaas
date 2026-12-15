@@ -937,8 +937,9 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   controller call 64) and the pool's own fields (for the Zether pool the chain word and the token among them, ZAP-0055);
   the payer refuses a key whose `keccak256` is not `kemPkHash` (ZAP-0056); the key's match to the payee's registry record
   is the issuing wallet's check (ZAP-0053), and the request's integrity covers `kemPk` as it covers the recipient UA (spec
-  review A-14). One request serves many payers and many payments: it has no amount and no expiry, and may be public
-  (a QR code, a website, a message). **The payer reads nothing secret of the payee** (controller call 64 as restated
+  review A-14). One request can serve many payers and payments without expiry and may be public.
+  Only the [off-chain envelope](2026-11-28-qr-payloads.md#payment-requests) may suggest an amount.
+  The registry request carries no amount. **The payer reads nothing secret of the payee** (controller call 64 as restated
   by the owner 2026-12-02; owner: yes): no secret key material keyed by the payee (nothing of the payee is secret on
   chain anyway); public data keyed by the payee (its `kemPk`, a published request, registry records) may be read. A
   lookup is not a privacy defect: a wallet may read many UAs' receiving data, cache it and spread its reads over its
@@ -1211,7 +1212,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
 
-<a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** A payment request (off chain, one request for many payers and payments, no amount, no expiry, possibly public; a QR payload kind is PLANNED; or published in the registry, ZAP-0054) carries `(chainUid, token,
+<a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
+or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,
 recipient UA, family 1, payment KEM version, kemPkHash, kemPk, k, a_k)` (ZAP-0054). `a_k` derives from the chain word and the
 token (ZAP-0053), so the payer's wallet shows both and refuses, before building, a request whose `chainUid` or token is not
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the
