@@ -534,8 +534,8 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
 discarded along with later notes, lines and spend states. Resume from the last canonical checkpoint. Before
 display, counting or use, give `ua-rs` the canonical leaf words and count for kept entries, including replacement
-openings. Drop entries the facade marks stale (ZAP-0074). Keep ZAP-0056's delivery coverage in the sealed
-checkpoint and restore it with the matching local state. Apply the
+openings. Drop entries the facade marks stale (ZAP-0074). Seal ZAP-0056's delivery coverage and its
+content evidence with the checkpoint and restore them with the matching local state. Apply the
 [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
 
 - [ ] **Step 1: tests** (ZAP-0056's checkpoint vectors): an exclusion behind the cursor with no deposit after it,
@@ -544,14 +544,19 @@ checkpoint and restore it with the matching local state. Apply the
   for another leaf. Assert no stale note, balance or proving input and removal of the stale entry. Replay with
   the same leaf as the control. Task 9 repeats the test with a replacement opening. Roll back a covered
   delivery position, reuse it on the new branch and assert that the replacement is uncovered.
-  In `checkpoint_survives_store_failure` reuse Task 5's boundary fixture. Fail the write of entry
-  65,537 and, separately, the checkpoint write after all entries. Assert the injected error, no
-  partial results and zero sends. Reopen with the prior entries, line heads, cursor and key coverage
-  unchanged. Retry and check all entries and one advance. Repeat on a plain store.
+  In `checkpoint_survives_store_failure` reuse Task 5's boundary fixture on a plain store and a profile.
+  Fail entry 65,537 and, separately, the checkpoint write just before publication. Reopen on the prior
+  revision. Then inject a directory sync error after the plain store's checkpoint rename and an anchor
+  write error after the profile manifest is published. Leave the published files in place and verify
+  the new revision on reopen, including anchor recovery under [CLI-UPR-0028](../../decisions/CLI-UPR-0028.md).
+  Each failure must return the injected error, no partial results and zero sends. Compare entries, line
+  heads, cursor and key coverage including content evidence against the same complete revision. Retry
+  from each reopened state and match a successful run with one advance, no duplicates and zero sends.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=6`): `ckpt-epoch-ignored`; `ckpt-hash-unchecked`;
   `ckpt-assoc-root-unchecked`, `reuse-opening-before-replay` each killed by its test.
-  The failed-write cases kill early checkpoint publication and exposing an uncommitted head.
+  The failed-write cases kill early checkpoint publication, exposing an uncommitted head and retrying
+  from the old cursor after the new checkpoint survives.
 - [ ] **Step 6: Commit** `zether-pool L4 T6: checkpoints`.
 
 **Closes:** ZAP-0056's checkpoint paragraph.
@@ -562,8 +567,9 @@ checkpoint and restore it with the matching local state. Apply the
 
 **Waits for:** Tasks 4–6; L3 Tasks 14, 21, 22.
 
-**Required properties:** for each verified family-1 key the scan hands the delivery records outside its
-covered prefix to `poolScan` with the words read, including ZAP-0056's replay of older pages. Keep each accepted note.
+**Required properties:** after validating each family-1 key's coverage against the read under ZAP-0056,
+hand every record beyond the retained prefix to `poolScan` with the words read, including older pages
+for each usable key. Keep each accepted note.
 A failed open adds no request, event or note. A completed nonmatch counts toward ZAP-0056's coverage.
 On a handle that returns the nullifier a note found spent is followed to its change leaf (ZAP-0053 (2))
 and dropped only when no leaf matches; on an incoming handle it stays receipt-only. A fresh install recovers with
@@ -609,6 +615,11 @@ superseded head only once L3 resolves the change.
   node and require the same two of three to agree throughout. With A and B agreeing on the registry
   but only B and C agreeing on the delivery, assert zero replay decapsulations, no new notes and an
   unchanged checkpoint. Retry with B and C agreeing throughout and compare with a fresh scan.
+  Run ZAP-0056's substituted SSTORE2 case. Observe version 1's completed nonmatch before restart
+  and a new trial at that position after correction. Vary one condition at a time. Leave both versions
+  listed throughout, omit the old evidence of the delivery bytes, or omit version 1 during correction
+  and restore it on the next scan. Check one result per leaf and the same note states as a fresh scan.
+  With the entire prefix verified unchanged, skip repeat trials for version 1.
   In `creator_change_across_pages` split just before the transfer's delivery and across a gap with no
   delivery for an unknown-value head. Assert `waiting`, unchanged head and no new entry until settled.
   Reopen, validate the checkpoint and retry with the closing pages. Compare owners, heads and entries
@@ -619,7 +630,8 @@ superseded head only once L3 resolves the change.
   `notes-incoming-as-balance`; `notes-full-tier-spendable`; `scan-shows-head-note`; `scan-change-index-from-deposit`;
   each killed by its test. The omitted-version test also kills a scan that starts a new version at the list
   cursor and one that persists coverage before the recovered notes. The majority restart kills reuse
-  based on the block hash alone and agreement counted separately per page. The split run kills a scan that advances
+  based on the block hash alone and agreement counted separately per page. The correction cases kill
+  retaining nonmatch coverage on changed or unverifiable bytes. The split run kills a scan that advances
   on `waiting` or substitutes a page length for the delivery count.
 - [ ] **Step 6: Commit** `zether-pool L4 T7: scan, notes, recovery`.
 

@@ -614,8 +614,9 @@ discarded and the reader resumes from its last canonical one, so a delivery reor
 again. An excluded note stays in the wallet with its exit, its depositor's ragequit where one exists, never silently
 dropped.
 **Delivery coverage.** Apply [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)
-to the family-2 keys verified under PQP-0126. The replay read policy covers the uncovered `poolDeliveries`
-pages, pointer bytes, key records and held credits for the sink check. Merge by PQP-0112's delivery identity before
+to the family-2 keys verified under PQP-0126. The replay read policy covers both prior and new `poolDeliveries`
+pages, pointer bytes, leaves, deposit records, key records and held credits for the sink check.
+Merge by PQP-0112's delivery identity before
 counting or reporting a note, using `(pool, depositNo)` for a pending or completed deposit and
 `(pool, leafIndex)` for a change. A fresh read starts at zero. The two `poolDeposits` reread rules
 within an incremental scan stay unchanged.
@@ -626,7 +627,11 @@ restrictions. Repeat with a pending deposit, then complete it and check that onl
 depends on which records opened. Restart from the single-source cache with strict majority enabled on three
 nodes at unchanged block hash and list counts. Require a fresh whole read including the delivery and sink
 credit bytes before opening. Without a whole-read majority, refuse replay and leave coverage unchanged.
-**Per record** try each verified `pqz-pool` payment KEM version whose prefix ends before this record
+Repeat with the first node also returning a same-length substitution in version 1's delivery bytes.
+Its failed opening advances version 1's coverage. At the same pointer and note root the majority
+returns the genuine bytes and both versions. Recover both notes exactly once, as on a fresh scan,
+including the sink check on an opening token.
+**Per record** try each verified `pqz-pool` payment KEM version whose retained prefix ends before this record
 (`paymentKemVersions(ua, 2, …)`, PQP-0080). Decapsulate and open under the record's anchor (PQP-0081), take `(v, β, ρ, k, depositNo)` (the
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` of the sealed `k` (a sealed `k = 0` is dropped as a bad record; a sealed positive `k` of any size is taken, PQP-0090) under the version of the key that opened the record (PQP-0090: `d_k` from
 `ivkSeed_v`; review R2-X-1) and accept only
@@ -652,7 +657,8 @@ spendability, and show that the note's exit depends on that label (review E-12 (
 label check is kept apart, not shown as money, with its exit (Codex ALL-12); a record that does not open or match
 is dropped silently (≈ one hybrid decapsulation per record and version; 10^6 records ≈ 30–60 s of one core
 per version [estimate, research note §7.3]). A newly usable version incurs this cost for the full history.
-A covered version needs only the new records. The payer's SDK checks after landing that the delivery record's bytes (`kemCt ‖
+An existing version incurs it for the invalidated suffix and new records.
+The payer's SDK checks after landing that the delivery record's bytes (`kemCt ‖
 sealedNote`) equal the ones the facade sealed, by the `keccak256` it kept with the operation (the facade checked the
 open while the encapsulation secret was live and erased it; nothing kept reopens the record after a restart) and
 **shows** a record the recipient reports unopenable; the resend is off chain, to the

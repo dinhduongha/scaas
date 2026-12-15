@@ -632,7 +632,7 @@ and profile feature cell. Keep the ordinary store control without `user-profile`
   checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
   under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
-- Store PQP-0092's delivery coverage in the sealed checkpoint. Apply the
+- Store PQP-0092's delivery coverage and its content evidence in the sealed checkpoint. Apply the
   [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
   Test rollback with a delivery position reused
   on the new branch. The replacement must be uncovered.
@@ -651,16 +651,21 @@ and profile feature cell. Keep the ordinary store control without `user-profile`
   with the same sources covering the complete read,
   `key_cache_keyed_by_registry_and_scope`, `replay_withholds_openings_until_rechecked` (a changed leaf and
   an unchanged leaf with a changed deposit record, beside a matching replay). Task 12 repeats this through import.
-  In `checkpoint_survives_store_failure` reuse Task 6's boundary fixture. Fail the write of entry
-  65,537 and, separately, the checkpoint write after all entries. Assert the injected error, no
-  partial results and zero sends. Reopen with the prior entries, completion cursor and key coverage
-  unchanged. Retry and check all entries and one advance. Repeat on a plain store.
+  In `checkpoint_survives_store_failure` reuse Task 6's boundary fixture on a plain store and a profile.
+  Fail entry 65,537 and, separately, the checkpoint write just before publication. Reopen on the prior
+  revision. Then inject a directory sync error after the plain store's checkpoint rename and an anchor
+  write error after the profile manifest is published. Leave the published files in place and verify
+  the new revision on reopen, including anchor recovery under [CLI-UPR-0028](../../decisions/CLI-UPR-0028.md).
+  Each failure must return the injected error, no partial results and zero sends. Compare entries,
+  completion cursor and key coverage including content evidence against the same complete revision. Retry
+  from each reopened state and match a successful run with one advance, no duplicates and zero sends.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=8`): `cache-survives-reorg` killed by `reorged_pointer_bytes_fetched_again`,
   `trust-opening-before-replay` by `replay_withholds_openings_until_rechecked`,
   `completion-log-skipped` killed by its test; `assoc-root-not-compared` killed by
   `inconsistent_pages_discarded_and_failed_over`; `key-cache-ignores-scope` killed by its test.
-  The failed-write cases kill early checkpoint publication and exposing an uncommitted entry.
+  The failed-write cases kill early checkpoint publication, exposing an uncommitted entry and retrying
+  from the old cursor after the new checkpoint survives.
 - [ ] **Step 6: Commit** `pqz-pool L4 T8: checkpoints, completion log, cache (PQP-0092)`.
 
 ### Task 9: The key reads are a function of the pages (PQP-0092 "Which keys")
@@ -690,8 +695,9 @@ and profile feature cell. Keep the ordinary store control without `user-profile`
 **Interfaces:**
 - Consumes: `poolScan` (it opens, rebuilds the leaf and returns the position, `v`, `β`, `k`, the deposit number
   and, on a handle that returns it, the nullifier), the tree calls.
-- Produces: for each verified family-2 key, run `poolScan` on the delivery records outside its covered prefix
-  (PQP-0092's delivery replay included), with both calls where the sink check needs them. Drop a record
+- Produces: validate each family-2 key's coverage against the read under PQP-0092. For each usable key,
+  run `poolScan` on every record beyond the retained prefix, including older pages, with both calls
+  where the sink check needs them. Drop a record
   that does not open or match with no trace outside the device. For a hidden deposit still at `status = 1`,
   keep the record with its deposit number, check its commitment at once and watch for its leaf. Before showing
   a note, check its deposit record in the held pages (not `excluded`; under `CHAIN_DERIVED` its label in
@@ -724,6 +730,11 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   pointer bytes and sink credits per node. With A and B agreeing on the registry but only B and C
   agreeing on the delivery, assert zero replay decapsulations, no new notes and an unchanged checkpoint.
   Retry with B and C agreeing throughout and compare with a fresh scan.
+  Run PQP-0092's substituted delivery case. Observe version 1's completed nonmatch before restart
+  and a new trial at that position after correction. Vary one condition at a time. Leave both versions
+  listed throughout, omit the old evidence of the delivery bytes, or omit version 1 during correction
+  and restore it on the next scan. Check the sink credit, one result per delivery identity and the same
+  note states as a fresh scan. With the entire prefix verified unchanged, skip repeat trials for version 1.
   In `head_only_list_kept_for_the_proof_alone`, run Task 7's `asp_root_at_the_head_after_30_posts` through
   `pqz_anon_scan` with the label in the head's newest list alone. Inspect the retained list and its root in
   the test fixture and assert that `pqz_anon_notes` still shows the final block's state. Also test
@@ -736,7 +747,8 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   `unopenable_record_leaves_no_trace` kills `event-on-unopenable-record` and `coverage-skips-nonmatch`.
   Kill a scan starting every key at the same cursor with the omitted-version case.
   The majority restart kills unconditional reuse
-  of canonical pointer bytes and agreement counted separately per page.
+  of canonical pointer bytes and agreement counted separately per page. The correction cases kill
+  retaining nonmatch coverage on changed or unverifiable bytes.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
 
 ### Task 11: A note's line, note recovery, the displays by tier (PQP-0091 "Note recovery", PQP-0117)
