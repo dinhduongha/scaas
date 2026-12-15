@@ -1283,12 +1283,13 @@ scan. Commit coverage with the resulting local state only after the whole range 
 that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
 checkpoint and roll coverage back with it on a reorganisation.
 
-**Storage failure (2026-12-15, Z4-24, Z-15, owner: no, SPECIFIED).** Stage the changed records under a fresh
+**Storage failure (2026-12-15, Z4-24, Z-15, Z4-29, owner: no, SPECIFIED).** Stage the changed records under a fresh
 revision. Once every required item is durable, publish the checkpoint, coverage and revision together
 by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name,
 return no partial results and send nothing. A failure before publication leaves the previous revision
-in force. An error after publication can leave the new revision visible. On reopen, follow the stored
-checkpoint and [profile anchor rule](CLI-UPR-0028.md) where applicable. Resume from one complete revision,
+in force. An error after publication can leave the new revision visible. Before retrying, even in the
+same session, read the stored checkpoint and apply the [profile anchor rule](CLI-UPR-0028.md) where
+applicable. Reconcile the in-memory cursor, coverage and local state with that complete revision,
 ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
 This applies over a plain store and over [a profile](../clients/scaas-sdk.md#pool-manifests).
 Hidden sets keep the same commit order in memory only.
