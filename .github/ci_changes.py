@@ -51,7 +51,7 @@ PROFILE = ["clients/scaas-profile/"]
 # the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
 NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 # the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
-ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt"]
+ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
 
 JOBS = {
     # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
@@ -147,7 +147,7 @@ JOBS = {
     "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,
     "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
-    "ua-dart-frb": ["clients/ua-dart-frb/", "smartcontracts/vectors/"] + UARS,
+    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
     "ua-deps": [
         "clients/",

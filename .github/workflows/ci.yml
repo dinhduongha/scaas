@@ -121,7 +121,8 @@
 #   clients/scaas-ct:      cargo clippy --locked --all-targets --features vectors -- -D warnings; cargo test --locked; cargo test --locked --features vectors
 #                          (secret_mul's own tests: ua-rs and zether-prover only build the crate; ua-rs-sign T15o)
 #   clients/ua-dart-frb:   dart pub get --enforce-lockfile; cargo build --locked --manifest-path rust/Cargo.toml; cargo test --locked --manifest-path rust/Cargo.toml
-#                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); dart test
+#                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); (cd ../ua-c && cargo build
+#                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test
 #   clients/ua-dart:       dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
@@ -1892,6 +1893,11 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: cargo build --locked --manifest-path rust/Cargo.toml
       - run: cargo test --locked --manifest-path rust/Cargo.toml
+      # ua-c's test-only library (zether-pool L3 controller call 25d): opened by test/pool_test.dart (dart:ffi) for the pool's
+      # secret and fixed-randomness rows, never by the binding (load() refuses a `vectors` library)
+      - name: libscaas_ua_c (test-only, feature vectors)
+        working-directory: clients/ua-c
+        run: cargo build --locked --features vectors --target-dir target/vectors
       - run: dart test
       # optional drift guard: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
       #   && flutter_rust_bridge_codegen generate && git diff --exit-code
