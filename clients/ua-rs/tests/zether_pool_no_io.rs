@@ -121,9 +121,18 @@ fn pool_facade_links_no_io() {
 fn pool_source_names_no_io() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut read = 0;
-    for m in ["src/facade/zether_pool", "src/wallet/pool"] {
-        for e in std::fs::read_dir(dir.join(m)).unwrap() {
+    // every file under both directories, a submodule directory included (`cmd/`, Task 25)
+    let mut todo = vec![
+        dir.join("src/facade/zether_pool"),
+        dir.join("src/wallet/pool"),
+    ];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(d).unwrap() {
             let p = e.unwrap().path();
+            if p.is_dir() {
+                todo.push(p);
+                continue;
+            }
             let text = std::fs::read_to_string(&p).unwrap();
             assert_eq!(
                 denied_src(product(&text)),
