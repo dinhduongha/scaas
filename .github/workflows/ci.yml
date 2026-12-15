@@ -113,7 +113,8 @@
 #                          LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath; pool_test.go opens ua-c's test-only library)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors);
 #                          dotnet test Scaas.Ua.Tests (PoolTests opens ua-c's test-only library)
-#   clients/ua-cxx:        cargo clippy --locked --all-targets -- -D warnings; cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
+#   clients/ua-cxx:        cargo clippy --locked --all-targets -- -D warnings; (cd ../ua-c && cargo build --locked --features vectors --target-dir target/vectors);
+#                          cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build (tests/pool_test.cpp opens ua-c's test-only library)
 #   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift, release refuses vectors); cc ... tests/smoke.c (C99 smoke); cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings; cargo build --locked --features vectors --target-dir target/vectors (the test-only library, never shipped); python3 -m unittest -v tests.test_vectors;
 #                          tests/asan-smoke.sh (smoke.c and the staticlib under AddressSanitizer: RUSTC_BOOTSTRAP=1 for -Zsanitizer, test build in target/asan only, owner 2026-11-06)
 #   clients/ua-qt:         cmake -S . -B build -G Ninja (QMAKE, CMAKE_PREFIX_PATH set) && cmake --build build && QT_QPA_PLATFORM=offscreen ctest
@@ -1653,6 +1654,11 @@ jobs:
           workspaces: clients/ua-cxx
       - name: clippy
         run: cargo clippy --locked --all-targets -- -D warnings
+      # ua-c's test-only library (zether-pool L3 controller call 25d): opened by tests/pool_test.cpp (dlopen) for the pool's
+      # secret and fixed-randomness rows, never by the binding (load() refuses a `vectors` build)
+      - name: libscaas_ua_c (test-only, feature vectors)
+        working-directory: clients/ua-c
+        run: cargo build --locked --features vectors --target-dir target/vectors
       - name: configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSCAAS_UA_CARGO_TARGET_DIR="$PWD/target"
       - name: build

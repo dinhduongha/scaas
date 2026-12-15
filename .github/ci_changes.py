@@ -51,7 +51,7 @@ PROFILE = ["clients/scaas-profile/"]
 # the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
 NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 # the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
-ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs"]
+ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx"]
 
 JOBS = {
     # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
@@ -132,7 +132,7 @@ JOBS = {
     "ua-rs": UARS + ["smartcontracts/"] + PROFILE,
     # the Falcon gate in wasm32 (CLI-UAL-0066, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
     "ua-rs-fndsa-wasm": UARS + ["smartcontracts/vectors/"],
-    "ua-cxx": ["clients/ua-cxx/", "smartcontracts/vectors/"] + UARS,
+    "ua-cxx": ["clients/ua-cxx/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     # the pool's state reader (zether-pool L3 Task 25) reads the pinned layout of the pool's storage words
     "ua-c": ["clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-qt": ["clients/ua-qt/", "smartcontracts/vectors/", "smartcontracts/near/", "smartcontracts/algorand/"] + UARS,

@@ -56,4 +56,15 @@ if(BUILD_TESTING)
                  imported_ua_key native_json bls_multi_json)
     add_test(NAME wallet_${t} COMMAND wallet_test ${t})
   endforeach()
+  # zether-pool L3 Task 25: the pool's doors and rows; the secret rows through ua-c's test-only library (controller call 25d,
+  # clients/ua-c/target/vectors/debug, or SCAAS_UA_C_VECTORS_LIB), opened by dlopen in the test, never by the binding
+  add_executable(pool_test tests/pool_test.cpp)
+  target_link_libraries(pool_test PRIVATE ScaasUa::scaas_ua nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+  target_compile_definitions(pool_test PRIVATE SCAAS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
+  foreach(t binding_refuses_the_test_only_library commands_are_the_facade_list refusals_at_the_door keys_through_the_abi
+                 derivation_rows view_key_rows derivation_secret_rows delivery_rows delivery_secret_rows typed_rows custody_rows
+                 custody_attest_rows registration_calldata_rows class_b_routes_refuse_the_pool_purpose payment_rows entry_rows
+                 state_read release_proofs proving_end_to_end)
+    add_test(NAME pool_${t} COMMAND pool_test ${t})
+  endforeach()
 endif()
