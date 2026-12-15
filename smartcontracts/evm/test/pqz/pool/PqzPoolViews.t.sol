@@ -125,11 +125,11 @@ contract PqzPoolViewsTest is PqzPoolAssocBase {
     }
 
     function _link(uint256 s) internal {
-        PqzPoolLink memory k =
-            PqzPoolLink(PqzCt.packMem(_blob(s, PqzCt.PK)), PqzCt.packMem(_blob(s + 1, PqzCt.V)));
+        PqzPoolLink memory k = PqzPoolLink(PqzCt.packMem(_blob(s, PqzCt.PK)), PqzCt.packMem(_blob(s + 1, PqzCt.V)));
         kL = k;
         PqzPoolLinkOpen memory o;
-        (o.chainUid, o.token, o.nullifier, o.linkHash) = (EnvKit.codeUidOf(L), L, aL.nullifier, keccak256(abi.encode(k)));
+        (o.chainUid, o.token, o.nullifier, o.linkHash) =
+        (EnvKit.codeUidOf(L), L, aL.nullifier, keccak256(abi.encode(k)));
         (o.feeRecipient, o.validUntilBlock) = (nid(address(0xFEE1)), uint64(_vub()));
         IPqzToken.PqzSignedVerdict memory v = _poolVerdict(L, IPqzPool(L).poolLinkStatement(o, k), P);
         IPqzPool(L).mtxPoolLink(o, k, P, v);
@@ -153,7 +153,8 @@ contract PqzPoolViewsTest is PqzPoolAssocBase {
         pq.loadRow(row.input, row.output);
         PqzPoolWithdrawHidden memory w;
         (w.chainUid, w.token, w.root, w.nullifier) = (EnvKit.codeUidOf(M), M, _root(M), _c(2001));
-        (w.changeLeaf.w0, w.changeLeaf.w1) = (uint256(bytes32(_slice(row.input, 32, 32))), uint256(bytes32(_slice(row.input, 64, 32))));
+        (w.changeLeaf.w0, w.changeLeaf.w1) =
+        (uint256(bytes32(_slice(row.input, 32, 32))), uint256(bytes32(_slice(row.input, 64, 32))));
         (w.salt, w.recipient, w.fee, w.feeRecipient) = (bytes16(uint128(2001)), bob, WFEE, _feeTo());
         w.validUntilBlock = uint64(_vub());
         hM = w;
@@ -586,10 +587,13 @@ contract PqzPoolViewsTest is PqzPoolAssocBase {
     /// PQP-0039: no entry resends a delivery: no `mtxPoolDeliver…` (nor any `…Resend…`) on any PQZ face's ABI artifact, while
     /// the delivery views are there (the control).
     function test_noDeliverSelector() public view {
-        string[4] memory f = ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
+        string[4] memory f =
+            ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
         for (uint256 i; i < 4; ++i) {
             string memory a = vm.readFile(
-                string.concat(vm.projectRoot(), "/", vm.envOr("FOUNDRY_OUT", string("out")), "/", f[i], ".sol/", f[i], ".json")
+                string.concat(
+                    vm.projectRoot(), "/", vm.envOr("FOUNDRY_OUT", string("out")), "/", f[i], ".sol/", f[i], ".json"
+                )
             );
             string[] memory sigs = vm.parseJsonKeys(a, ".methodIdentifiers");
             bool views;

@@ -388,7 +388,10 @@ interface IPqzPool {
     function poolDeliveryCount() external view returns (uint64);
 
     /// @notice The association tree's ring of the last 30 roots (`CHAIN_DERIVED`), the number pushed and `assocEpoch`.
-    function poolAssocRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 rootCount, uint64 assocEpoch);
+    function poolAssocRoots()
+        external
+        view
+        returns (PqzPoolDigest[30] memory roots, uint64 rootCount, uint64 assocEpoch);
 
     /// @notice The ring of the ASP's last 30 roots (`NAMED_ASP`) and `aspSeq`.
     function poolAspRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 aspSeq);
