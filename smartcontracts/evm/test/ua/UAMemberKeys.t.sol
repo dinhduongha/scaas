@@ -20,11 +20,13 @@ contract UAMemberKeysTest is MemberKeysBase {
         m = _members(h, 1, 12);
     }
 
+    /// The call refused with exactly `err` (the returned bytes compared: `vm.expectRevert` before a low-level call does not
+    /// check them), and nothing written.
     function _refused(bytes memory cd, bytes memory err) internal {
         bytes32 before = _state(h);
-        vm.expectRevert(err);
-        (bool ok,) = address(h).call(cd);
-        ok;
+        (bool ok, bytes memory ret) = address(h).call(cd);
+        assertFalse(ok, "refused");
+        assertEq(ret, err, "refused by name");
         assertEq(_state(h), before, "a refused call writes nothing");
     }
 

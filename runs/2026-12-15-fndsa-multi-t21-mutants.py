@@ -15,7 +15,7 @@ LIB = "smartcontracts/evm/src/ua/UAMemberKeysLib.sol"
 
 def t(test, path="test/ua/UAMemberKeys.t.sol"):
     return (
-        f"cd smartcontracts/evm && ../../scripts/capped forge test --match-path {path} --match-test '^{test}$'",
+        f"cd smartcontracts/evm && ../../scripts/capped forge test --match-path {path} --match-test '^{test}\\b'",
         f"] {test}()",
     )
 
@@ -26,6 +26,7 @@ def m(name, edits, test, path="test/ua/UAMemberKeys.t.sol"):
 
 
 LINE = "test/ua/UAMemberKeysLine.t.sol"
+PAGES = "    // ----- pages -----\n"
 LEAVE_MOVE = (
     "            if (op != _LEAVE) {\n                (key, pred) = _keyPtr(uas[k], pred);\n            } else {\n"
     "                key = _at(img[p], (n[p] - 1) * 20);\n                _put(img[p], (n[p] - 1) * 20, address(0));\n"
@@ -86,8 +87,12 @@ MUTANTS = [
         [
             (
                 "                if (cur != address(0)) revert MemberIndexTaken(i);",
-                "                if (cur != address(0)) {\n                    l.pages[p] = _write(img[p], n[p]);\n                    return;\n                }",
-            )
+                "                if (cur != address(0)) {\n                    _leak(l);\n                    return;\n                }",
+            ),
+            (
+                PAGES,
+                "    function _leak(List storage l) private {\n        l.pages[0] = address(1);\n    }\n\n" + PAGES,
+            ),
         ],
         "test_join_indexTaken_refused",
     ),
@@ -126,8 +131,13 @@ MUTANTS = [
         [
             (
                 "            _put(img[p], o, key);\n",
-                '            _put(img[p], o, key);\n            l.pages[p] = _write(img[p], (i & 127) >= n[p] ? (i & 127) + 1 : n[p]);\n            assembly ("memory-safe") { mstore(mload(add(img, mul(p, 32))), 2560) }\n',
-            )
+                "            _put(img[p], o, key);\n            _again(l, img[p], p);\n",
+            ),
+            (
+                PAGES,
+                "    function _again(List storage l, bytes memory b, uint256 p) private {\n"
+                "        l.pages[p] = SSTORE2.write(b);\n    }\n\n" + PAGES,
+            ),
         ],
         "test_call_severalPages_eachWrittenOnce",
     ),
