@@ -333,7 +333,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// The delivery record of the leaf at `index`, read from `poolDeliveries`, opened with payment KEM version 1.
     function _deliveryOpening(address t, uint32 index) internal view returns (string memory) {
         IZetherPool p = IZetherPool(t);
-        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = p.poolDeliveries(0, uint32(p.poolDeliveryCount()));
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = _deliveries(p);
         for (uint256 i; i < d.length; ++i) {
             if (d[i].leafIndex != index) continue;
             return string.concat(
@@ -352,11 +352,44 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// The note at `index` with the leaves from 0 as read.
     function _at(address t, uint32 index) internal view returns (string memory) {
         IZetherPool p = IZetherPool(t);
-        return string.concat(
-            _n("index", index),
-            ",",
-            _s("leaves", vm.toString(abi.encodePacked(p.poolLeaves(0, uint32(p.poolNextIndex())))))
-        );
+        return string.concat(_n("index", index), ",", _s("leaves", vm.toString(abi.encodePacked(_leaves(p)))));
+    }
+
+    // ------------------------------------------------------------------ the page reads (`MAX_PAGE` 100 a read)
+
+    uint32 constant READ = 100;
+
+    function _leaves(IZetherPool p) internal view returns (bytes32[] memory out) {
+        uint32 n = uint32(p.poolNextIndex());
+        out = new bytes32[](n);
+        for (uint32 i; i < n; i += READ) {
+            bytes32[] memory part = p.poolLeaves(i, n - i < READ ? n - i : READ);
+            for (uint256 j; j < part.length; ++j) {
+                out[i + j] = part[j];
+            }
+        }
+    }
+
+    function _deliveries(IZetherPool p) internal view returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory out) {
+        uint32 n = uint32(p.poolDeliveryCount());
+        out = new ZetherPoolTypes.ZetherPoolDeliveryRecord[](n);
+        for (uint32 i; i < n; i += READ) {
+            ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory part = p.poolDeliveries(i, n - i < READ ? n - i : READ);
+            for (uint256 j; j < part.length; ++j) {
+                out[i + j] = part[j];
+            }
+        }
+    }
+
+    function _labels(IZetherPool p) internal view returns (bytes32[] memory out) {
+        uint32 n = uint32(p.poolDepositCount());
+        out = new bytes32[](n);
+        for (uint32 i; i < n; i += READ) {
+            (bytes32[] memory part,) = p.poolDeposits(i, n - i < READ ? n - i : READ);
+            for (uint256 j; j < part.length; ++j) {
+                out[i + j] = part[j];
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the spends
@@ -585,18 +618,50 @@ contract PoolStateVectorsTest is PoolEntryBase {
     function _code(address t) internal view returns (string memory out, address[] memory made) {
         uint256 n = vm.getNonce(t);
         made = new address[](n - 1);
+        string[] memory parts = new string[](n - 1);
         for (uint256 i = 1; i < n; ++i) {
             address a = vm.computeCreateAddress(t, i);
             made[i - 1] = a;
-            out = string.concat(out, i == 1 ? "" : ",", '["', vm.toString(a), '","', vm.toString(a.code), '"]');
+            parts[i - 1] = string.concat(i == 1 ? "" : ",", '["', vm.toString(a), '","', vm.toString(a.code), '"]');
+        }
+        out = _join(parts, 0, n - 1);
+    }
+
+    /// `s` in `slots`, sorted ascending ([`_sorted`]): a binary search (a history of thousands of words).
+    function _has(bytes32[] memory slots, uint256 s) internal pure returns (bool) {
+        (uint256 lo, uint256 hi) = (0, slots.length);
+        while (lo < hi) {
+            uint256 mid = (lo + hi) / 2;
+            if (uint256(slots[mid]) < s) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo < slots.length && slots[lo] == bytes32(s);
+    }
+
+    /// A sorted copy of `a` (heap sort, in place on the copy; the page set keeps first-write order).
+    function _sorted(bytes32[] memory a) internal pure returns (bytes32[] memory b) {
+        b = new bytes32[](a.length);
+        for (uint256 i; i < a.length; ++i) {
+            b[i] = a[i];
+        }
+        uint256 n = b.length;
+        for (uint256 i = n / 2; i > 0; --i) {
+            _sift(b, i - 1, n);
+        }
+        for (uint256 end = n; end > 1; --end) {
+            (b[0], b[end - 1]) = (b[end - 1], b[0]);
+            _sift(b, 0, end - 1);
         }
     }
 
-    function _has(bytes32[] memory slots, uint256 s) internal pure returns (bool) {
-        for (uint256 i; i < slots.length; ++i) {
-            if (slots[i] == bytes32(s)) return true;
+    function _sift(bytes32[] memory b, uint256 i, uint256 n) internal pure {
+        while (2 * i + 1 < n) {
+            uint256 c = 2 * i + 1;
+            if (c + 1 < n && b[c + 1] > b[c]) ++c;
+            if (b[i] >= b[c]) return;
+            (b[i], b[c]) = (b[c], b[i]);
+            i = c;
         }
-        return false;
     }
 
     function _made(address[] memory made, address a) internal view returns (bool) {
@@ -614,7 +679,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         assertTrue(_has(slots, PROOT + 5), "the counters word is written");
         assertEq(uint64(c), p.poolNextIndex(), "nextIndex at byte 0");
         assertEq(uint64(c >> 192), p.poolDeliveryCount(), "deliveryCount at byte 24");
-        bytes32[] memory leaves = p.poolLeaves(0, uint32(p.poolNextIndex()));
+        bytes32[] memory leaves = _leaves(p);
         for (uint256 i; i < leaves.length; ++i) {
             uint256 s = uint256(keccak256(abi.encode(i, PROOT + 68)));
             assertTrue(_has(slots, s), "every leaf's word is written");
@@ -622,7 +687,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
         _checkDeposits(t, slots);
         _checkSpends(t, slots, made, uint64(c >> 128));
-        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = p.poolDeliveries(0, uint32(p.poolDeliveryCount()));
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = _deliveries(p);
         for (uint256 i; i < d.length; ++i) {
             uint256 s = uint256(keccak256(abi.encode(i, PROOT + 75)));
             uint256 w = uint256(vm.load(t, bytes32(s)));
@@ -634,7 +699,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
 
     function _checkDeposits(address t, bytes32[] memory slots) internal view {
         IZetherPool p = IZetherPool(t);
-        (bytes32[] memory labels,) = p.poolDeposits(0, uint32(p.poolDepositCount()));
+        bytes32[] memory labels = _labels(p);
         for (uint256 i; i < labels.length; ++i) {
             ZetherPoolTypes.ZetherPoolDepositRecord memory r = p.poolDeposit(labels[i]);
             uint256 s = uint256(keccak256(abi.encode(labels[i], PROOT + 72)));
@@ -692,7 +757,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
     function _setTo(string memory name, address t, uint64 end) internal returns (string memory) {
         (string memory words, bytes32[] memory slots) = _words(t);
         (string memory code, address[] memory made) = _code(t);
-        _check(t, slots, made);
+        _check(t, _sorted(slots), made);
         IZetherPool p = IZetherPool(t);
         return string.concat(
             '{"name":"',
@@ -902,16 +967,23 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// member A's request of M, A's and B's own self-deposits, B's deposit for `a`'s Zether UA (an outgoing payment);
     /// and a group-key UA's public self-deposit built by `a`'s handle of it.
     function _groups(string memory name) internal {
+        _groupsOn(name, false);
+    }
+
+    /// [`_groups`] on a `LINEAGE` token, or (`creator`) on a `CREATOR` token, every deposit built with its creator memo
+    /// (L3 Task 22's group rows under `CREATOR`).
+    function _groupsOn(string memory name, bool creator) internal {
         (uint256 a, uint256 b) = (0, 1);
+        string memory c = creator ? ',"creator":true' : "";
         vm.record();
-        address t = _token(false, false);
+        address t = _token(creator, false);
         _groupUA(t, MSIG_UA, UAKinds.MSIG);
         _groupUA(t, GROUP_UA, UAKinds.BLS12381_MULTI);
-        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payeeOf(a, MSIG_UA, 1)));
-        _depositPublicAs(t, a, MSIG_UA, "");
-        _depositPublicAs(t, b, MSIG_UA, "");
-        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payee(a, 1)));
-        _depositPublicAs(t, a, GROUP_UA, "");
+        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payeeOf(a, MSIG_UA, 1), c));
+        _depositPublicAs(t, a, MSIG_UA, c);
+        _depositPublicAs(t, b, MSIG_UA, c);
+        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payee(a, 1), c));
+        _depositPublicAs(t, a, GROUP_UA, c);
         _push(
             name,
             t,
@@ -1144,6 +1216,55 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
     }
 
+    /// L3 Task 22 (ZAP-0021, ZAP-0053 (2)): on a `LINEAGE` token `a`'s hidden self-deposit of `V` withdrawn whole to its
+    /// own account (its change of 0 live: page set `zeroLive`), then that zero change spent by a zero-value withdraw (page
+    /// set `zeroSpent`).
+    function _zeroLine(string memory name) internal {
+        vm.record();
+        address t = _token(false, false);
+        _fundSeed(t, 0);
+        Own memory o = _depositHidden(t, 0, "");
+        string memory q = _spendReq(t, "withdraw", 0, _ua(0), _leafOf(t, o), _ownOpening(t, o));
+        bytes32 nf = _withdraw(t, q, _ua(0), V, false);
+        string memory sets = _set("zeroLive", t);
+        q = _spendReq(t, "withdraw", 0, _ua(0), _last(t), _changeOpening(nf, 0, o.label, 0, 0, false));
+        _withdraw(t, q, _ua(0), 0, false);
+        _push(name, t, string.concat(sets, ",", _set("zeroSpent", t)), "");
+    }
+
+    /// More notes than one command takes entries (L3 controller call 12, `POOL_KEPT_MAX` 1,024).
+    uint256 constant MANY = 1025;
+
+    /// L3 Task 22 (R4-3, controller call 12, Task 24's page bound): on a `LINEAGE` token `a`'s native id's [`MANY`] public
+    /// deposits for `b` on its request at `k` 1 (one prover call), then `b`'s partial withdraw of 100 from the last one
+    /// (its change the last leaf): more than one command's entries, eleven pages of leaves. Gas metering is paused for
+    /// this history alone (its 1,025 deposits and its page set of ~10,000 words pass the test's gas limit; a writer's gas
+    /// is no figure of anything).
+    function _manyImports(string memory name) internal {
+        vm.pauseGasMetering();
+        vm.record();
+        address t = _token(false, false);
+        _public(NormalZetherToken(t), seeds[0].native, (MANY + 10) * V * SCALE);
+        this.manyDeposits(t);
+        uint32 last = _last(t);
+        string memory q = _spendReq(t, "withdraw", 1, _ua(1), last, _deliveryOpening(t, last));
+        _withdraw(t, q, _ua(1), 100, false);
+        _push(name, t, _set("final", t), string.concat(",", _n("count", MANY)));
+        vm.resumeGasMetering();
+    }
+
+    /// [`_manyImports`]' deposits in their own call (its memory, the prover's answer of every calldata, freed after).
+    function manyDeposits(address t) external {
+        require(msg.sender == address(this), "the writer's own call");
+        string memory r = _ffi(_publicReq(t, 0, _nid(0), string.concat(",", _payee(1, 1), ",", _n("count", MANY))));
+        bytes[] memory cd = vm.parseJsonBytesArray(r, ".calldata");
+        assertEq(cd.length, MANY, "one calldata per deposit");
+        for (uint256 i; i < cd.length; ++i) {
+            (bool ok, bytes memory ret) = t.call(cd[i]);
+            _ok(ok, ret, "mtxPoolDepositPublic");
+        }
+    }
+
     /// History `i` in its own call (a fresh memory frame: the histories' strings never add up in one), seeds `a` 0,
     /// `b` 1.
     function history(uint256 i) external {
@@ -1159,13 +1280,16 @@ contract PoolStateVectorsTest is PoolEntryBase {
         else if (i == 8) _imports("import_lines");
         else if (i == 9) _creatorLines("creator_lines");
         else if (i == 10) _memoUnopened("memo_unopened");
-        else _deliveryEdges();
+        else if (i == 11) _deliveryEdges();
+        else if (i == 12) _zeroLine("zero_line");
+        else if (i == 13) _groupsOn("creator_groups", true);
+        else _manyImports("many_imports");
     }
 
     function test_poolStateVectors() public {
         _seed("pq_kat", 0, address(0x5EED01));
         _seed("bip39_test", 0, address(0x5EED02));
-        for (uint256 i; i < 12; ++i) {
+        for (uint256 i; i < 15; ++i) {
             this.history(i);
         }
         string memory out = string.concat(

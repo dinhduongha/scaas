@@ -1667,3 +1667,410 @@ fn credit_bytes_not_from_the_slots_tell_nothing() {
         "the key unused"
     );
 }
+
+/// ZAP-0053 (2), ZAP-0021 (Codex full read A-2): on `zero_line` a's hidden self-deposit withdrawn whole, then its
+/// change of 0 spent by a zero-value withdraw (`zeroSpent`): both spends in the line, the second change the live note of
+/// value 0 (red while a line stops at a zero change: one spend, the live value 0 at the first change).
+#[test]
+fn line_goes_through_a_zero_change() {
+    let a = wallet(A);
+    let h = history("zero_line");
+    let s = set(&h, "zeroSpent");
+    let out = recover(a, &spend(a, &h), &h, &s, false, false, true, &[]);
+    let l = out
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Own)
+        .unwrap();
+    assert_eq!(
+        ws(l),
+        vec![(1, PoolAmount::Value(V)), (1, PoolAmount::Value(0))]
+    );
+    assert_eq!(
+        (l.live_v, l.end),
+        (
+            PoolAmount::Value(0),
+            LineEnd::Live(l.spends[1].change_index)
+        )
+    );
+}
+
+/// The zero change unspent (`zeroLive`) is the line's live note, of value 0, with its head kept.
+#[test]
+fn unspent_zero_change_is_the_live_note() {
+    let a = wallet(A);
+    let h = history("zero_line");
+    let s = set(&h, "zeroLive");
+    let out = recover(a, &spend(a, &h), &h, &s, false, false, true, &[]);
+    let l = out
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Own)
+        .unwrap();
+    assert_eq!(ws(l), vec![(1, PoolAmount::Value(V))]);
+    let at = l.spends[0].change_index;
+    assert_eq!((l.live_v, l.end), (PoolAmount::Value(0), LineEnd::Live(at)));
+    assert!(out
+        .kept
+        .iter()
+        .any(|k| k.root == l.root && k.position == at && k.mark == POOL_MARK_HEAD));
+}
+
+/// A public deposit's nonce (its label's, by the record), salt and value.
+#[cfg(feature = "vectors")]
+fn public_opening(h: &Value, dep: &Word, d: &PoolDepositRecord) -> (u64, [u8; 16], u64) {
+    let (c, t) = pool(h);
+    let n = (0..2048)
+        .find(|n| {
+            zether_prover::pool::label(&c, &t, dep, zether_prover::pool::DepositSource::Public, *n)
+                == d.label
+        })
+        .expect("the deposit's nonce");
+    (
+        n,
+        d.reference[8..24].try_into().unwrap(),
+        u64::from_be_bytes(d.reference[..8].try_into().unwrap()),
+    )
+}
+
+/// The outgoing entry (R3-1) the depositor's handle `by` keeps for its public deposit `d` paid to `owner` at `k`.
+#[cfg(feature = "vectors")]
+fn outgoing_entry(
+    h: &Value,
+    by: &ZetherPoolSpend,
+    d: &PoolDepositRecord,
+    owner: &Word,
+    k: u32,
+) -> String {
+    let (n, salt, v) = public_opening(h, &by.ua(), d);
+    let rho = by.vectors_rho(2, n, &salt, owner).unwrap();
+    by.vectors_keep(
+        scaas_ua::wallet::POOL_MARK_OUTGOING,
+        scaas_ua::wallet::POOL_POSITION_UNKNOWN,
+        v,
+        &d.label,
+        &rho,
+        false,
+        k,
+        owner,
+    )
+    .unwrap()
+    .0
+}
+
+/// Codex U-5, L3L4 A-2, R3-1 (the group rows): on `group_uas` (`LINEAGE`) member B's restore of the msig M with B's box
+/// (the outgoing entries of its two payments: on A's request of M, and to a's Zether UA) shows both `Outgoing`, its own
+/// self-deposit own and A's self-deposit `Unattributed` (never outgoing); without the box both payments are
+/// `Unattributed`. The group-key UA G's self-deposit, built by a, is `Unattributed` in b's restore. On `creator_groups`
+/// (`CREATOR`) B's creator memo attributes both payments with no box; A's self-deposit stays `Unattributed` there too.
+#[cfg(feature = "vectors")]
+#[test]
+fn group_outgoing_by_box_and_by_creator_memo() {
+    let (a, b) = (wallet(A), wallet(B));
+    let sorted = |mut v: Vec<LineRoot>| {
+        v.sort_by_key(|x| format!("{x:?}"));
+        v
+    };
+    let (own, out, u) = (LineRoot::Own, LineRoot::Outgoing, LineRoot::Unattributed);
+    let rec = LineRoot::Received { kem_version: 1 };
+    for (name, creator) in [("group_uas", false), ("creator_groups", true)] {
+        let h = history(name);
+        let s = set(&h, "final");
+        let (c, t) = pool(&h);
+        let m = w32(&h["msig"]);
+        let (am, bm) = (
+            a.zether_pool_spend(m, c, t).unwrap(),
+            b.zether_pool_spend(m, c, t).unwrap(),
+        );
+        let r = s.records();
+        let payments = [
+            (&r.deposits[0], am.address(1, 1).unwrap()),
+            (&r.deposits[3], spend(a, &h).address(1, 1).unwrap()),
+        ];
+        let boxed: Vec<String> = payments
+            .iter()
+            .map(|(d, owner)| outgoing_entry(&h, &bm, d, owner, 1))
+            .collect();
+        let with = recover(b, &bm, &h, &s, creator, true, false, &boxed);
+        assert_eq!(
+            outcomes(&with),
+            sorted(vec![own, out, out, u]),
+            "{name}: B with its box"
+        );
+        let alone = recover(b, &bm, &h, &s, creator, true, false, &[]);
+        let want = if creator {
+            vec![own, out, out, u]
+        } else {
+            vec![own, u, u, u]
+        };
+        assert_eq!(
+            outcomes(&alone),
+            sorted(want),
+            "{name}: B from its seed alone"
+        );
+        let by_a = recover(a, &am, &h, &s, creator, true, false, &[]);
+        assert_eq!(
+            outcomes(&by_a),
+            sorted(vec![own, rec, u, u]),
+            "{name}: member A"
+        );
+        let g = b.zether_pool_spend(w32(&h["group"]), c, t).unwrap();
+        let by_b = recover(b, &g, &h, &s, creator, true, false, &[]);
+        assert_eq!(
+            outcomes(&by_b),
+            vec![u],
+            "{name}: G's deposit from b's seed"
+        );
+    }
+}
+
+/// R3-1 on a single-seed UA: a's hidden deposit for b on `lineage_bundle` restored `Outgoing` with its outgoing entry in
+/// the box exactly as without it (the entry returned as handed), and a's handle derived again from the seed (a wallet
+/// opened anew from the mnemonic) gives the same restore.
+#[cfg(feature = "vectors")]
+#[test]
+fn single_seed_outgoing_entry_restores_the_same() {
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let sp = spend(a, &h);
+    let r = s.records();
+    let (c, t) = pool(&h);
+    let without = recover(a, &sp, &h, &s, false, false, true, &[]);
+    let o = without
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Outgoing)
+        .unwrap();
+    let d = r.deposits.iter().find(|d| d.label == o.label).unwrap();
+    let n = (0..64)
+        .find(|n| {
+            zether_prover::pool::label(
+                &c,
+                &t,
+                &sp.ua(),
+                zether_prover::pool::DepositSource::Hidden,
+                *n,
+            ) == d.label
+        })
+        .unwrap();
+    let salt: [u8; 16] = s.bytes_at(&at(&d.reference, &field_of("zether", 9)))[..16]
+        .try_into()
+        .unwrap();
+    let owner = spend(wallet(B), &h).address(1, 1).unwrap();
+    let rho = sp.vectors_rho(1, n, &salt, &owner).unwrap();
+    let e = sp
+        .vectors_keep(
+            scaas_ua::wallet::POOL_MARK_OUTGOING,
+            scaas_ua::wallet::POOL_POSITION_UNKNOWN,
+            V,
+            &d.label,
+            &rho,
+            false,
+            1,
+            &owner,
+        )
+        .unwrap();
+    let with = recover(
+        a,
+        &sp,
+        &h,
+        &s,
+        false,
+        false,
+        true,
+        std::slice::from_ref(&e.0),
+    );
+    assert_eq!(with.lines, without.lines, "the same restore with the entry");
+    assert!(
+        with.kept.iter().any(|k| k.entry == e.0),
+        "returned as handed"
+    );
+    // `wallet` opens a new wallet from the mnemonic on each call: the handle derived again
+    let again = wallet(A);
+    let sp2 = spend(again, &h);
+    let re = recover(
+        again,
+        &sp2,
+        &h,
+        &s,
+        false,
+        false,
+        true,
+        std::slice::from_ref(&e.0),
+    );
+    assert_eq!(
+        re.lines, with.lines,
+        "the handle derived again from the seed"
+    );
+}
+
+/// `many_imports`' notes as b's imported entries (controller call 22w): each opening rebuilt from its deposit record by
+/// the depositor's handle (a's native id; the payer's resend, Task 21) and sealed by b's handle as `imported` at its leaf.
+#[cfg(feature = "vectors")]
+fn imported_entries(h: &Value, s: &Set, bh: &ZetherPoolSpend) -> Vec<String> {
+    let a = wallet(A);
+    let nat = a.native_key(Network::Evm, 0, None).unwrap();
+    let mut id = [0u8; 32];
+    id[12..]
+        .copy_from_slice(&hex::decode(nat.address().unwrap().trim_start_matches("0x")).unwrap());
+    let (c, t) = pool(h);
+    let payer = a.zether_pool_spend(id, c, t).unwrap();
+    let owner = bh.address(1, 1).unwrap();
+    s.records()
+        .deposits
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let n = i as u64;
+            assert_eq!(
+                zether_prover::pool::label(
+                    &c,
+                    &t,
+                    &id,
+                    zether_prover::pool::DepositSource::Public,
+                    n
+                ),
+                d.label,
+                "nonce {n}"
+            );
+            let salt: [u8; 16] = d.reference[8..24].try_into().unwrap();
+            let rho = payer.vectors_rho(2, n, &salt, &owner).unwrap();
+            let (e, leaf) = bh
+                .vectors_keep(
+                    scaas_ua::wallet::POOL_MARK_IMPORTED,
+                    d.leaf_index,
+                    V,
+                    &d.label,
+                    &rho,
+                    false,
+                    1,
+                    &owner,
+                )
+                .unwrap();
+            assert_eq!(
+                leaf,
+                s.leaves()[d.leaf_index as usize],
+                "the leaf at {}",
+                d.leaf_index
+            );
+            e
+        })
+        .collect()
+}
+
+fn by_root(out: &RecoverOut) -> Vec<RecoveredLine> {
+    let mut l = out.lines.clone();
+    l.sort_by_key(|x| x.root);
+    l
+}
+
+/// R4-3, controller call 12 (`many_imports`: 1,025 notes of b, the last spent in part): b's imported openings, more than
+/// one command takes (`POOL_KEPT_MAX` 1,024: the whole box in one command is `Argument`), handed in two commands over the
+/// same pages with the delivery records withheld (the box's openings the only roots): the second returns the partly
+/// spent root's change as a head, every entry returned and none stale; together the two runs equal the whole run that
+/// finds the same notes by their delivery records; the box returned, handed back, goes on from the head.
+#[cfg(feature = "vectors")]
+#[test]
+fn imported_roots_beyond_one_command() {
+    let b = wallet(B);
+    let h = history("many_imports");
+    let s = set(&h, "final");
+    let bh = spend(b, &h);
+    let entries = imported_entries(&h, &s, &bh);
+    assert_eq!(entries.len(), 1025);
+    let max = scaas_ua::wallet::POOL_KEPT_MAX;
+    let no_records = Opt {
+        delivery: Some((None, None, Vec::new())),
+        ..Opt::default()
+    };
+    let run = |e: &[String]| try_run_over(b, &bh, &h, &s, false, false, false, e, &no_records);
+    assert_eq!(
+        run(&entries),
+        Err(scaas_ua::wallet::Error::Argument),
+        "one command, 1,025 entries"
+    );
+    let (one, two) = (run(&entries[..max]).unwrap(), run(&entries[max..]).unwrap());
+    let whole = recover(b, &bh, &h, &s, false, false, false, &[]);
+    assert_eq!(whole.lines.len(), 1025, "{:?}", whole.lines.len());
+    let mut both = one.clone();
+    both.lines.extend(two.lines.iter().cloned());
+    assert_eq!(
+        by_root(&both),
+        by_root(&whole),
+        "two commands together equal the whole run"
+    );
+    assert!(
+        one.stale.is_empty() && two.stale.is_empty(),
+        "no entry removed"
+    );
+    assert_eq!(one.kept.len(), max, "every entry returned");
+    let spent = two
+        .lines
+        .iter()
+        .find(|l| !l.spends.is_empty())
+        .expect("the partly spent root");
+    assert_eq!(ws(spent), vec![(1, PoolAmount::Value(100))]);
+    let head = two
+        .kept
+        .iter()
+        .find(|k| k.root == spent.root && k.mark == POOL_MARK_HEAD)
+        .expect("its change's head");
+    assert_eq!(LineEnd::Live(head.position), spent.end);
+    assert!(
+        two.kept.iter().any(|k| k.entry == entries[max]),
+        "the imported root kept beside its head"
+    );
+    // the box handed back: the line goes on from its head (no earlier spend replayed), the root used and kept again
+    let again = run(&box_of(&two)).unwrap();
+    let l = again.lines.iter().find(|l| l.root == spent.root).unwrap();
+    assert_eq!(
+        (l.end, l.live_v),
+        (spent.end, spent.live_v),
+        "from the head"
+    );
+    assert!(again.kept.iter().any(|k| k.entry == entries[max]));
+    assert!(again.kept.iter().any(|k| k.entry == head.entry));
+}
+
+/// Task 24's page bound, no state between calls: b's recovery of `many_imports` (eleven pages of leaves) in runs of one
+/// page each, every run given its page, the delivery records of that page with their first ordinal and the count, and
+/// the box the run before returned: together equal to one whole run.
+#[test]
+fn runs_of_one_page_equal_the_whole_run() {
+    let b = wallet(B);
+    let h = history("many_imports");
+    let s = set(&h, "final");
+    let bh = spend(b, &h);
+    let whole = recover(b, &bh, &h, &s, false, false, false, &[]);
+    let page = 100u64;
+    let all = s.deliveries();
+    let (mut got, mut bx) = (Vec::new(), Vec::new());
+    for from in (0..s.next).step_by(page as usize) {
+        let upto = (from + page).min(s.next);
+        let first = all
+            .iter()
+            .position(|(i, _)| *i >= from)
+            .unwrap_or(all.len());
+        let recs: Vec<(u64, Vec<u8>)> = all
+            .iter()
+            .filter(|(i, _)| *i >= from && *i < upto)
+            .cloned()
+            .collect();
+        let o = Opt {
+            from,
+            upto: Some(upto),
+            delivery: Some((Some(first as u64), Some(s.count), recs)),
+            ..Opt::default()
+        };
+        let out = run_over(b, &bh, &h, &s, false, false, false, &bx, &o);
+        bx = box_of(&out);
+        got.extend(out.lines);
+    }
+    assert!(s.next > 10 * page, "eleven pages");
+    let got = RecoverOut {
+        lines: got,
+        ..RecoverOut::default()
+    };
+    assert_eq!(by_root(&got), by_root(&whole));
+}

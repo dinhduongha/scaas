@@ -10,7 +10,7 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_pool::keys::PoolKeys;
-use scaas_ua::facade::zether_pool::tree::TreeState;
+use scaas_ua::facade::zether_pool::tree::{TreeState, PAGE_MAX};
 use scaas_ua::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
 use scaas_ua::wallet::entries::entry;
@@ -333,6 +333,22 @@ fn deposit_public(r: &Value) -> R<Value> {
     )
 }
 
+/// `depositPublic` with `count`: that many deposits at nonces `nonce`, `nonce + 1`, ... (one `rng`, drawn on in turn), as
+/// arrays `{calldata, label}` (zether-pool L3 Task 22's `many_imports`: one process for every deposit).
+fn deposit_public_many(r: &Value) -> R<Value> {
+    let (n0, count) = (num(r, "nonce")?, num(r, "count")?);
+    let mut q = r.clone();
+    let (mut calldata, mut labels) = (Vec::new(), Vec::new());
+    for i in 0..count {
+        q["nonce"] = json!(n0 + i);
+        q["rng"] = json!(num(r, "rng")? * 1_000_000 + i);
+        let p = deposit_public(&q)?;
+        calldata.push(p["calldata"].clone());
+        labels.push(p["label"].clone());
+    }
+    Ok(json!({"calldata": calldata, "label": labels}))
+}
+
 /// The opening of the note at `index` (`opening`): `deposit` (an own deposit's public fields), `delivery` (a received
 /// note's record, payment KEM `version`), or `change` (the change of the spend `nf` this handle made, its value `v`,
 /// `label` and `k` under `version`: `ρ′` the handle's change row, `owner2` its address under `CREATOR`, kept as a head
@@ -377,7 +393,7 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let h = spend(&w, r, fixed(r, "ua")?)?;
     let req = payee(r, &d)?;
     let leaves = bytes(r, "leaves")?;
-    let pages: [&[u8]; 1] = [&leaves];
+    let pages: Vec<&[u8]> = leaves.chunks(PAGE_MAX * 32).collect();
     let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
     let o = get(r, "opening")?;
     let mut kept = String::new();
@@ -493,7 +509,7 @@ fn ragequit(r: &Value, keys: &PoolKeys) -> R<Value> {
     let d = domain(r)?;
     let h = spend(&w, r, fixed(r, "ua")?)?;
     let leaves = bytes(r, "leaves")?;
-    let pages: [&[u8]; 1] = [&leaves];
+    let pages: Vec<&[u8]> = leaves.chunks(PAGE_MAX * 32).collect();
     let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
     let o = get(r, "opening")?;
     let mut kept = String::new();
@@ -565,13 +581,15 @@ fn main() {
         .map_err(|e| e.to_string())
         .and_then(|_| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string()))
         .and_then(|r| {
-            let keys = PoolKeys::vectors_test_string();
+            // the proving keys only for the commands that prove (a public deposit proves nothing)
+            let keys = PoolKeys::vectors_test_string;
             match get(&r, "cmd")?.as_str() {
                 Some("account") => account(&r),
-                Some("depositHidden") => deposit_hidden(&r, &keys),
+                Some("depositHidden") => deposit_hidden(&r, &keys()),
+                Some("depositPublic") if r.get("count").is_some() => deposit_public_many(&r),
                 Some("depositPublic") => deposit_public(&r),
-                Some("withdraw") => withdraw(&r, &keys),
-                Some("ragequit") => ragequit(&r, &keys),
+                Some("withdraw") => withdraw(&r, &keys()),
+                Some("ragequit") => ragequit(&r, &keys()),
                 c => Err(format!("unknown command {c:?}")),
             }
         });

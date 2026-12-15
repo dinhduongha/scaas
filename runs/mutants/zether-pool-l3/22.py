@@ -276,3 +276,51 @@ TASKS["22"] += [
         "received_credits_from_the_slots",
     ),
 ]
+
+# part 9: the zero change, the group rows, the box beyond one command (state.json zero_line, group_uas,
+# creator_groups, many_imports)
+_T22V = ua_test("--features vectors --test zether_pool_recover")
+TASKS["22"] += [
+    (
+        "rec-stops-at-zero-change",
+        [
+            (
+                _R,
+                "        loop {\n            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
+                "        loop {\n"
+                "            if n.known && n.note.v == 0 && !line.spends.is_empty() {\n"
+                "                line.end = LineEnd::Live(n.at);\n"
+                "                return self.stop(line, out, handed, &n, input);\n"
+                "            }\n"
+                "            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
+            )
+        ],
+        _T22V,
+        "line_goes_through_a_zero_change",
+    ),
+    (
+        "rec-group-box-ignored",
+        [(_R, "            let outcome = if boxed || !input.group {", "            let outcome = if !input.group {")],
+        _T22V,
+        "B with its box",
+    ),
+    (
+        "rec-group-creator-memo-ignored",
+        [
+            (
+                _R,
+                "                .flatten()\n            {\n                let note = Note {",
+                "                .flatten()\n                .filter(|_| false)\n            {\n                let note = Note {",
+            )
+        ],
+        _T22V,
+        "B from its seed alone",
+    ),
+    (
+        # a count limit on the roots a run takes from the box (red of R4-3: no head, the change unspendable)
+        "rec-box-roots-capped",
+        [(_R, "        for e in &outgoing {\n            if (e.mark != POOL_MARK_REOPENABLE", "        for e in outgoing.iter().take(1000) {\n            if (e.mark != POOL_MARK_REOPENABLE")],
+        _T22V,
+        "two commands together equal the whole run",
+    ),
+]
