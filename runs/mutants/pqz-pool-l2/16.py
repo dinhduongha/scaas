@@ -2,7 +2,7 @@
 """Task 16's mutants (plan 2026-12-05-pqz-anonymity-l2): the auditor link (PQP-0036, PQP-0029), its packed ciphertext
 (PQP-0027, PQP-0061). Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling.
 
-`link-zero-commit-allowed` is this task's own (controller call T16-3): the former link-field rule, which let a link token
+`link-zero-commit-allowed` is this task's own (controller call T16-2): the former link-field rule, which let a link token
 take a zero `linkCommit` with a positive `feeL`."""
 
 WD = "smartcontracts/evm/src/pqz/pool/PqzPoolWithdrawLib.sol"
