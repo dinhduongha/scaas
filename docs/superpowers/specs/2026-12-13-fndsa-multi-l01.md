@@ -7,7 +7,7 @@ each has its status. The calibration is done (Task 17, the owner's run of 2026-1
 and the self-test price are installed). Not done: the full gate on the final core tree, CI's arm64 job.
 **Revision 2026-12-15 (SPECIFIED, not built): at most 1,024 signers a proof, and the list of member keys L2 reads
 them from** (owner 2026-12-15; §7, §8 items 5 to 7, §9 items 5 and 16 to 21, §10 items 13 to 16, §11; the plan's
-Part C; **fix round of the same day** after its review: §11, its last paragraph). The ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
+Part C; **two fix rounds of the same day** after its review: §11, its last two paragraphs). The ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
 [2026-12-13-fndsa-multi-l01](../plans/2026-12-13-fndsa-multi-l01.md). Background, not normative:
 [the candidates note](../../research/2026-12-12-lattice-aggregation-candidates.md) (§1.2 Aerie, the rulings) and
 [pq-mpc-threshold](../../research/pq-mpc-threshold.md) §3 (the two kinds).
@@ -121,9 +121,12 @@ the gas schedule, not measured; the plan's Task 21 measures the list's part and 
 gas a byte (EIP-7976; [evm.md](../../networks/evm.md)); 1,530 state gas a byte, 120 B a new account and 64 B
 (97,920) a storage slot written for the first time (EIP-8037). Taken from the EIPs and not confirmed in this
 repository: 100 for the read of `EXTCODECOPY` after the cold charge, and a cold `SLOAD` unchanged at 2,100. The 150
-a signer for the loop and the 50,000 for the base and the call are this spec's guesses. Task 21 pins the measured
-figures in place of each. (Before the fix round the table held 2,600 and the EIP-7623 floor, which are not
-Amsterdam's.)
+a signer for the loop and the 50,000 for the base and the call are this spec's guesses. **What Task 21 measures** is
+the list's part of a use: the rows of the key blobs, of the list and of the memory. It does not measure the
+precompile call or a whole transaction, because forge has no `FNDSA_MULTI`: the row is Task 23's, the length term
+and the calldata are their formulas, and the 50,000 stays a guess until L2 measures one use as a transaction on a
+chain that has the precompile. (Before the first fix round the table held 2,600 and the EIP-7623 floor, which are
+not Amsterdam's.)
 
 - **From L1:** the address and the input layout of CTR-PQZ-0052; `OP_SELFTEST` and its constant, so a verifier
   contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 1,024 signers
@@ -148,7 +151,7 @@ Amsterdam's.)
 
 | Part | N = 512 | N = 1,024 |
 |---|---|---|
-| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; the placeholder 8,000,000 until Task 23, and a calibrated row at or above it goes to the owner (§9 item 21) |
+| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; calibrated by Task 23, and a calibrated row at or above 8,000,000 goes to the owner (§9 item 21) |
 | its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
 | memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 | 2,112,673 |
 | the key blobs: per signer a cold account 3,000, the read 100, the copy of 29 words 87, the loop about 150 (3,337 a signer) | 1,708,544 | 3,417,088 |
@@ -159,9 +162,10 @@ Amsterdam's.)
 | left under 2^24 = 16,777,216 | 8.34 M | 3.10 to 4.70 M; 1,304,089 with the row at 8,000,000 |
 
 - **1,024 signers fit one transaction by this estimate; the measurement decides.** Task 21 pins the list's part
-  (the copy of the keys and the pages) and Task 23 the row; the table then holds the measured figures. What is left
-  pays L2's own work (the meta-transaction, the digest, the threshold, the events), which L2 measures. With the row
-  at 8,000,000 that is 1.30 M: if L2's work does not fit beside the calibrated row, the numbers go to the owner.
+  (the copy of the keys, the pages and the memory) and Task 23 the row; the table then holds the measured figures,
+  and the base and the call stay the guess. What is left pays L2's own work (the meta-transaction, the digest, the
+  threshold, the events), which L2 measures. With the row at its ceiling 8,000,000 that is 1.30 M: if L2's work
+  does not fit beside the calibrated row, the numbers go to the owner.
 - **The calldata floor does not set the charge.** EIP-7976's floor for these bytes is 15,000 + 64 · 109,591 =
   7,028,824 at 1,024 signers (15,000 + 64 · 89,111 = 5,718,104 at 512), below the total at both sizes. L2's own
   calldata raises it by 64 a byte; L2 checks its whole transaction against it.
@@ -178,6 +182,11 @@ Amsterdam's.)
   **A full list of 1,024 built in eight calls** of one page each is 8 · (4,101,930 + 97,920) = 33,598,800 state gas
   (the blobs 32,815,440, the eight pointer slots 783,360), and 97,920 more if the length has its own slot; one call
   is 4,199,850 (4,297,770 with a fresh length slot).
+  **The pages a call touches bound its state gas; its count of entries does not.** A call pays
+  `Σ (121 + 20·n_p) · 1,530` over the distinct pages `p` it touches, `n_p` the entries of the page after the call,
+  and 97,920 for each slot it writes for the first time: at most `P · 4,101,930 + F · 97,920` for `P` pages and `F`
+  fresh slots. In a full list, 128 joins into one page are 4,101,930; three replacements at the indexes 0, 128 and
+  256 are three blobs, 12,305,790; eight replacements, one in each page, are 32,815,440.
 - **A membership change: its regular gas** [estimate; nothing here is measured]. Per joined or replacing member the
   read of its registry record, and the scan for a key already in the list: 523,776 comparisons over the eight
   calls of a full build and 122,816 in the last one, about 24.1 M and 5.65 M at the 46 gas a comparison the
@@ -192,12 +201,22 @@ Amsterdam's.)
   - A use reads no record: it takes the blob addresses from the pages. Its budget above does not depend on the
     generation.
 - **A membership change: what must fit** (EIP-8037). Per call, the regular gas is at most 2^24 and regular plus
-  state gas is at most the block gas limit of the chain. The last call of a full build is about 5.65 M + 0.27 M
-  regular and 4.20 M state, 10.1 M in all, when the records are local, and about 5.65 M + 4.30 M + 4.20 M = 14.15 M
-  before the walk's calls at the deepest line. So no block gas limit is promised for a batch of 128: a call takes
-  as many entries as its caller gives, and a caller that does not fit gives fewer (a page written in two calls pays
-  its blob twice; the smallest call, one member, is about the page's own state gas). Task 21 measures both cases, per call the regular and the state
-  gas, and reports the largest batch that fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
+  state gas is at most the block gas limit of the chain. **The bound of a call is its layout:** the state gas by
+  the pages touched and the fresh slots (above); the regular gas by the members joined or replacing, each a record
+  read (2,100 local; 33,600 at the deepest line, before the walk's calls) and a scan of the whole list (about 46
+  gas a comparison, unmeasured). A leave reads no record. Two calls of the same count differ widely:
+  - *contiguous,* the last call of a full build, 128 joins into one page: about 5.65 M + 0.27 M regular and 4.20 M
+    state, 10.1 M in all, when the records are local, and about 5.65 M + 4.30 M + 4.20 M = 14.15 M before the
+    walk's calls at the deepest line;
+  - *scattered,* three replacements at the indexes 0, 128 and 256 of a full list: 12,305,790 of state gas alone,
+    above a 12 M block with three members.
+  So neither a count of entries nor a block gas limit is promised, and **the library holds no gas figure and no
+  limit of its own**: the block gas limit is the chain's. A call that does not fit runs out of gas and writes
+  nothing (no page, no pointer, no length). The caller splits it, and can, because the cost is the stated function
+  of the layout: fewer pages a call, down to one (a page written in two calls pays its blob twice; the smallest
+  call, one member, is about the page's own state gas). Who computes the split is L2's. Task 21 checks the formula
+  against measured calls, contiguous and scattered, with the records local and at the deepest line, and reports
+  for each layout the largest call that fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
   The calls are independent: no creation protocol is needed; when a group may be used is L2's.
 - **The transaction's size** at 1,024 signers is about 110 KB of calldata. L2 checks it against the size a node's
   transaction pool accepts.
@@ -225,19 +244,25 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
    priced at `row[10]` and reaches the library; `count` = 1,025 is refused; `hi(1,024) + 1` bytes is the failed call.
    The mutant "the cap left at 512" is killed at each layer by a test of that layer: the crate, `pqz-ffi`, the plugin,
    the schedule tool, `Calibrate`.
-6. **Nothing at `k` ≤ 9 moves but the one bound.** Every committed vector row, every regenerated proof and the
-   `OP_SELFTEST` word are byte-identical before and after, but the one negative that names the old cap (`count`
-   = 513, which moves to 1,025 with the cap: the plan's Task 18); the rows `k` = 3 to 9 and the self-test price of
-   the installed schedule are byte-identical. The only change an old input can see is `hi(count)`, 166 B higher: a
-   length in that band was the failed call at `count` = 512 and a miss below it, and is now priced at its row and
-   refused with the zero word ([the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
+6. **Nothing at `k` ≤ 9 moves but the two bounds on the length.** Every committed vector row, every regenerated
+   proof and the `OP_SELFTEST` word are byte-identical before and after, but the one negative that names the old cap
+   (`count` = 513, which moves to 1,025 with the cap: the plan's Task 18); the rows `k` = 3 to 9 and the self-test
+   price are the calibrated figures of Task 17. An old input can see two changes, both by its length.
+   `hi(count)` is 166 B higher: a length in that band was the failed call at `count` = 512 and a miss below it, and
+   is now priced at its row and refused with the zero word. And the limit is 1,028,154 B (was 548,244): every
+   length from 548,245 to 1,028,154 B was the failed call whatever `op` and `count` said, and is now judged like
+   any other length. At `count` = 512 that is the band up to 548,410 B and a miss from 548,411 to 1,028,154 B. The
+   tests hold both ends of each interval (the plan's Task 20;
+   [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
 7. **The list of member keys builds the precompile's `keys`** (CTR-UA-0077): for the N = 64 and N = 513 vector rows,
    the bytes the library copies for a list of those rows' keys are the row's `keys`, byte for byte, for the full
    bitmap and for a bitmap with gaps; a blob the registry did not write for that UA cannot enter a list, whether
    the record is held in the group's generation or in an earlier one; no call leaves a key in a list twice.
-8. **No placeholder on a kept chain, and the installed rows are the calibration's** (§9 item 21): the two
-   chainspec tools refuse the placeholder row by name, and the plugin's test of the installed schedule compares
-   every row with the committed calibration files.
+8. **The placeholder is on no chain, and the installed rows are the calibration's** (§9 item 21):
+   `fndsaMulti[k=10]` at 8,000,000 is refused by name by every tool that writes a chainspec, whatever the chain id
+   or the reset mode, and by the node's start-up; `chain/engine-pqz.json` holds no `fndsaMulti` key from Task 20
+   until Task 23 installs the eight calibrated rows; the plugin's test of the installed schedule compares every row
+   with the committed calibration files.
 
 **Code under the feature `test-hooks`** (the injected proof fault of `prove`, the fault-hook library of `pqz-ffi`)
 does not change in the revision. If the build has to touch it, that part runs its affected steps only.
@@ -298,7 +323,9 @@ does not change in the revision. If the build has to touch it, that part runs it
     mechanism with no user; with one schedule each stays one figure. No-rise ([ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)
     item 5) is kept as written: the rows `k` = 3 to 9 and the self-test price do not move. The rebuild is the tool
     path of Task 17 Step 2, so the schedule gets a new timestamp by the tool's wall-clock rule; the roll-out on a
-    chain is the owner's (§10 item 16).
+    chain is the owner's (§10 item 16). **Fix round 2:** the rebuild is Task 23's, with the calibrated row. From
+    Task 20 until then schedule 2 is out of the file (item 21): once the code holds `k` = 10 a seven-row schedule
+    is refused, and no `k` = 10 row enters the file without its calibration.
 17. **The member list is pages of 128 blob addresses** (2026-12-15, owner: no; CTR-UA-0077 item 4 and its table).
     A slot per entry adds 1,024 · 2,100 − 43,520 = 2,106,880 to one use at 1,024 signers: 14.18 to 15.78 M, which
     leaves about 1.0 M under the cap with the row at its upper estimate, and 17.58 M with the row at 8,000,000,
@@ -312,29 +339,46 @@ does not change in the revision. If the build has to touch it, that part runs it
 20. **One `MAX_BODY` for every `k`** (2026-12-15, owner: no). The figure rises from 68,438 to 68,604 B for every
     `count`, so `hi(count)` is 166 B higher at `k` ≤ 9 too. A bound per `k` would need a table in the plugin, which
     today needs the one exported limit.
-21. **The `k` = 10 row is the placeholder 8,000,000 until its calibration; no kept chain takes it; the final rows
-    are the calibration's** (2026-12-15, owner: no; rewritten in the fix round, review row C-3). "Eight rows or
-    none" needs a row in the repository's schedule file as soon as the code holds `k` = 10, before the owner's
-    timing window. The placeholder is an estimate's ceiling and not a measurement. A chainspec that holds it charges
-    it: once the schedule's timestamp passes, a call with `count` 513 to 1,024 pays 8,000,000 and the length term
-    (8,096,390 at the largest input), and no rise then keeps a row that was too low. Nothing shows it is high
-    enough. So:
-    - **The mark.** At `k` = 10 the figure 8,000,000 is the placeholder in every file. A calibrated `row[10]` at or
-      above 8,000,000 stops at the owner with the numbers (Task 23), so no calibrated row equals it.
-    - **No kept chain takes it.** The placeholder row is for the repository's schedule file and the throwaway chains
-      of tests. The two tools that write a chainspec, `chain/add-schedule.py` and `chain/patch-chainspec.py`, refuse
-      a result whose schedules hold it, by name (`PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`) and before anything is
-      written, unless the call states that its output is a throwaway test file. That statement is refused together
-      with `--testnet-reset` (the path that writes the SCaaS testnet's genesis) and for chain id 22777. Each tool's
-      `--check` holds the refusal with its control one step below the figure, and CI runs both self-checks (the job
-      step of `ci.yml` that runs the chain scripts' self-checks). The run book's roll-out step names the check. The
-      roll-out of schedule 2 is after Task 23 (§10 item 16).
+21. **Until its calibration the `k` = 10 row is in no schedule a chain reads; 8,000,000 at `k` = 10 is a
+    placeholder that only test fixtures hold** (2026-12-15, owner: no; rewritten in fix round 2, review row C-3).
+    A chainspec that holds a row charges it: once the schedule's timestamp passes, a call with `count` 513 to
+    1,024 pays the row and the length term (8,096,390 at the largest input for this figure), and no rise then keeps
+    a row that was too low. Nothing shows 8,000,000 is high enough: it is an estimate's ceiling and not a
+    measurement. The first fix round let the two chainspec tools write it when the call stated a throwaway test
+    file. That statement and every flag built on it are withdrawn: nothing can show how long a file is kept, and
+    the review of the mechanism did not converge. So:
+    - **The mark.** `fndsaMulti[k=10]` at exactly 8,000,000 is the placeholder, in any schedule of any file. A
+      calibrated `row[10]` at or above 8,000,000 stops at the owner with the numbers (Task 23), so no calibrated
+      row equals it. If the owner then rules a row at that figure, the mark moves with that ruling.
+    - **Only test fixtures hold it.** The plugin's tests build their eight-row schedules in the test project and
+      load them directly. No tool writes a fixture into a chainspec, and `chain/engine-pqz.json` never holds the
+      mark.
+    - **Every tool that writes a chainspec refuses it:** `chain/add-schedule.py`, `chain/patch-chainspec.py` and
+      `smartcontracts/evm/script/onchain/copygen.py` (the shell runners write through these). Each refuses the
+      chainspec it reads and the result it would write when any schedule holds the mark, by name
+      (`PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`) and before anything is written. No flag lifts the refusal; the chain
+      id and `--testnet-reset` do not change it. The three give one verdict on one list. Each tool's self-check
+      holds the refusal with its control one below the figure, and CI runs them (the job step of `ci.yml` that
+      runs the chain scripts' self-checks).
+    - **The node refuses it at start-up.** The start-up check that holds keep and no rise refuses a list with the
+      mark in any schedule, by the same name, before a block is processed. So a chainspec edited by hand, or
+      written by a tool outside the repository, does not run either. A test loads a fixture without that check; no
+      path of a running node does.
+    - **The installed file.** "Eight rows or none": once the code holds `k` = 10 (Task 20) a schedule with seven
+      rows is refused at start-up. So Task 20 takes schedule 2 out of `chain/engine-pqz.json`: the file is again
+      the two schedules it held before Task 17's install, byte for byte, with no `fndsaMulti` key. The seven
+      calibrated rows and the self-test price stay in Task 17's committed combined file (item 15). Task 23 installs
+      schedule 2 with the eight rows by the tool path of Task 17 Step 2: `k` = 3 to 9 and the self-test price from
+      that file, `row[10]` from its own three passes. Between the two tasks `FNDSA_MULTI` is active on no chain
+      started from the repository's file, and nothing needs it there: the plugin's tests run on fixtures and the
+      calibration on its own schedule.
     - **The final rows are the calibration's.** The plugin test of the installed schedule
       (`Installed_schedule_activates_fndsa_multi` in `SpecTests.cs`, which today compares the seven rows with Task
-      17's combined file) compares, after Task 20, the rows `k` = 3 to 9 and the self-test price with that file and
-      `row[10]` with the placeholder, under that name; after Task 23, `row[10]` with the highest gas of Task 23's
-      three committed pass files, and it then fails on the placeholder. No row of `chain/engine-pqz.json` passes it
-      without a committed calibration file that holds it.
+      17's combined file) asserts, after Task 20, that the installed file holds no `fndsaMulti` key, and checks the
+      activation on a fixture: the installed list and a schedule with Task 17's seven rows and a `row[10]` one
+      below the mark. After Task 23 it reads the installed file again: the rows `k` = 3 to 9 and the self-test
+      price equal Task 17's combined file and `row[10]` the highest gas of Task 23's three committed pass files.
+      No row of `chain/engine-pqz.json` passes it without a committed calibration file that holds it.
     The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,304,089 under 2^24 (§7)
     for L2's own work.
 
@@ -408,8 +452,9 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
     verifier of the aggregate proof in Solidity is not sized; if it is wanted, its gas goes to the owner first
     ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
 16. **The roll-out of schedule 2** on the SCaaS testnet (a reset, or a later timestamp on the running chain) is
-    the owner's, as every roll-out is. It is not before Task 23: a schedule that holds the placeholder row goes to
-    no kept chain, and the tools refuse it (§9 item 21).
+    the owner's, as every roll-out is. It is not before Task 23: until then the repository's schedule file holds no
+    `fndsaMulti` key, and a chainspec with the placeholder row is refused by every tool and at start-up (§9 item
+    21).
 
 ## 11. Revision 2026-12-15: 1,024 signers
 
@@ -446,12 +491,26 @@ the calibration records (at `k` ≤ 9: 71.5 to 85.9 ms and 175 to 185 MiB). They
 `k` = 10 is far above the others, the open point of CTR-PQZ-0055 (building the setups at start-up) is decided with
 it.
 
-**Fix round 2026-12-15** (the review of this revision by Codex, areas A to F; each row verified by Codex before its
-fix, [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). §7: the budget at Amsterdam prices and with the calldata
-floor of EIP-7976 (was 11.6 to 13.2 M, 15.0 M and 1.8 M left at the placeholder; now 12.07 to 13.67 M, 15.47 M and
+**Fix round 2026-12-15** (the review of this revision by Codex, areas A to F). Of its 27 rows, 15 were verified by
+Codex before their fix ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); the other 12, all P3, were fixed
+without a verification, which that rule does not ask of a P3. §7: the budget at Amsterdam prices and with the
+calldata floor of EIP-7976 (was 11.6 to 13.2 M, 15.0 M and 1.8 M left at the placeholder; now 12.07 to 13.67 M, 15.47 M and
 1.30 M); the state gas of a membership change with its pointer slots; a member whose record an earlier generation
 holds; no fixed block limit promised for a batch. §8 items 6 to 8. §9 items 17 and 21 (the placeholder is charged
 where a chainspec holds it; the two checks; "at or above" for the stop). §10 item 16. CTR-UA-0077 items 2, 4, 5
 and 7 and its table. The revision table: the `hi(count)` row, the prices rows, the challenge families. The plan's
 Tasks 18 to 21 and 23. The owner's rulings are untouched: 1,024 in this branch, a blob per member, no software
 path, per-record salts, no rise.
+
+**Fix round 2, 2026-12-15** (the re-review of the first fix round by Codex: 24 of the 27 rows closed, three partly,
+eight new). Its two P2 rows, C-3 and R1-1, were verified by Codex before their fix; its P3 rows were fixed without
+a verification. §9 item 21, rewritten (controller, `owner: no`): the "throwaway test file" statement and its flags
+are withdrawn; the placeholder is in test fixtures only; every tool that writes a chainspec and the node's start-up
+refuse it, whatever the chain id or the reset mode; schedule 2 leaves `chain/engine-pqz.json` at Task 20 and is
+installed with the eight calibrated rows at Task 23 (§8 item 8, §9 item 16, §10 item 16). §7: the state gas of a
+membership change is bounded by the pages a call touches and its fresh slots, not by its count of entries (three
+replacements in three full pages are 12,305,790); the library holds no limit and the caller splits; what Task 21
+measures and what it does not. §8 item 6: the second interval of lengths that changes. The revision table: the
+`hi(count)` row, the prices rows, 12 challenge families with three on the ladder; CTR-PQZ-0045's line on distinct
+keys. CTR-UA-0077's paragraph on the gas of a membership change. The plan's Tasks 19 to 23. The paragraph above:
+which rows were verified. The owner's rulings are untouched.

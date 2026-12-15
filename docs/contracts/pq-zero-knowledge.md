@@ -3302,9 +3302,9 @@ changes: no transcript, relation, frame, identifier or `proofSystemId` moves, so
 Nothing in the source stands against it [pin]: `count` is 16 bits on the wire here and the frame's record count is
 `LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every padded batch from 8 to `2^16` at Falcon-512
 (`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of every setup already covers every
-challenge family of the two installed catalogs: 11 combinations of ring dimension and weights, nine of them outside
-Akita's production ladder and checked by the exact-integer patch ([CTR-PQZ-0051](#CTR-PQZ-0051)), two on the ladder
-and checked against its table of integers, among them (128, 31, 0), which `k` = 10 uses
+challenge family of the two installed catalogs: 12 combinations of ring dimension and weights, nine of them outside
+Akita's production ladder and checked by the exact-integer patch ([CTR-PQZ-0051](#CTR-PQZ-0051)), three on the ladder
+and checked against its table of integers, among them (128, 31, 0), which `k` = 10 uses, and (256, 23, 0)
 (`akita-challenges` `config.rs`); the bound `δ` of [CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
 
 | Rule | Figure | Built (512) | Revision (1,024) |
@@ -3316,12 +3316,12 @@ and checked against its table of integers, among them (128, 31, 0), which `k` = 
 | CTR-PQZ-0051 | the verifier's peak memory | 14,288 KB at N = 512 | measured at N = 1,024 by Task 18; the bound stays the input limit |
 | CTR-PQZ-0051 | the Akita setup | one per `k` = 3 to 9, built at first use | one per `k` = 3 to 10, built at first use; the cold first call and the peak memory at `k` = 10 are measured by the calibration (Task 23). The open point of [CTR-PQZ-0055](#CTR-PQZ-0055), whether start-up builds the setups, covers `k` = 4 to 10 |
 | [CTR-PQZ-0052](#CTR-PQZ-0052) | `count` | 1 to 512 | 1 to 1,024 |
-| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: the band is the 166 B above the built `hi(count)` (a body of 68,439 to 68,604 B at `k` ≤ 9). Built: at `count` = 512 a length in it (548,245 to 548,410 B) is above the limit, so it is the failed call; at `count` below 512 it is a miss. Revision: at every `count` it pays `row[k]` and the length term, reaches `pqz-ffi` and is refused with status 0 and the zero word. The diagnostic follows the content: `BAD_KEY` (a key that is not canonical, checked before the frame), `BAD_FRAME` (the frame's lengths do not agree), `REJECTED` (a frame whose lengths agree, refused by the opening check) |
+| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: the band is the 166 B above the built `hi(count)` (a body of 68,439 to 68,604 B at `k` ≤ 9). Built: at `count` = 512 a length in it (548,245 to 548,410 B) is above the limit, so it is the failed call; at `count` below 512 it is a miss. Revision: at every `count` it pays `row[k]` and the length term, reaches `pqz-ffi` and is refused with status 0 and the zero word. The diagnostic follows the content: `BAD_KEY` (a key that is not canonical, checked before the frame), `BAD_FRAME` (the frame's lengths do not agree), `REJECTED` (a frame whose lengths agree, refused by the opening check). **The limit itself also moves, from 548,244 to 1,028,154 B:** every length from 548,245 to 1,028,154 B is the failed call in the built code, whatever `op` and `count` say, and in the revision is judged like any other length. At `count` = 512 that is the band up to 548,410 B and a miss (the smallest row and the length term, the zero word, no library call) from 548,411 to 1,028,154 B; at a `count` below 512 all of it is a miss |
 | [CTR-PQZ-0053](#CTR-PQZ-0053) | the priced range | 1 ≤ `count` ≤ 512 | 1 ≤ `count` ≤ 1,024 |
 | CTR-PQZ-0053 | the scan a caller must pay for first | up to 512 keys (262,144 coefficients) | up to 1,024 keys (524,288 coefficients) |
 | CTR-PQZ-0053 | the schedule | all seven rows `k` = 3 to 9 and the self-test price, or none | all eight rows `k` = 3 to 10 and the self-test price, or none |
-| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | `k` = 3 to 9 **unchanged**, `fndsaMultiSelftestGas` unchanged (2,347,000, the smallest row). `row[10]` by the same formula from `t_10` at N = 1,024, three passes, the highest gas kept (spec §9 item 15). Until that run the row is the placeholder 8,000,000: not a calibrated price, but the price a chain charges if its chainspec holds it, so no kept chain takes it and the chainspec tools refuse it (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
-| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2, rebuilt with eight rows by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16) |
+| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | `k` = 3 to 9 **unchanged**, `fndsaMultiSelftestGas` unchanged (2,347,000, the smallest row). `row[10]` by the same formula from `t_10` at N = 1,024, three passes, the highest gas kept (spec §9 item 15). Until that run no schedule a chain reads holds a `k` = 10 row: `chain/engine-pqz.json` holds no `fndsaMulti` key from Task 20 to Task 23. 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name, `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
+| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2 with eight rows, by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16). It leaves the file at Task 20, when a seven-row schedule is refused, and is installed at Task 23 with the calibrated `row[10]` (spec §9 item 21) |
 | CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` at or above 8,000,000 (a p99 of about 21.3 ms or more): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7) |
 | [CTR-PQZ-0054](#CTR-PQZ-0054) | known answers | N = 1, 8, 9, 64 | and N = 513 (padded to 1,024) |
 | CTR-PQZ-0054 | the `BAD_COUNT` rows | `count` = 0; `count` = 513 | `count` = 0; `count` = 1,025 |
@@ -3360,7 +3360,9 @@ not zero knowledge, and none is claimed [pin]. Signatures never reach the verifi
 | The signer bitmap | L2, not the proof | the contract derives the ordered key list from its member list and the bitmap; one bitmap gives one list (ascending member index) |
 | The threshold | L2, not the proof | the contract compares the bitmap's weight with it |
 
-L0 and L1 do not require the keys to be distinct; L2's bitmap does that.
+L0 and L1 do not require the keys to be distinct, and the proof accepts a repeated record. L2 does, by two rules: its
+bitmap gives distinct member indexes, and its member list holds a key blob at most once
+([CTR-UA-0077](../decisions/CTR-UA-0077.md) item 4). The bitmap alone does not make the keys distinct.
 
 <a id="CTR-PQZ-0046"></a>**CTR-PQZ-0046 — The round-3 adaptation (BUILT; UNAUDITED).** The adaptation is exactly these four
 changes, in the Aerie patch files `0004-round3` (items 1 to 3) and `0005-round3-fixtures` (item 4). They are not the
