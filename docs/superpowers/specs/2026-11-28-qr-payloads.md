@@ -133,7 +133,7 @@ native payment). Display both the suggestion and the payer's choice in the same 
 without rounding. If the decimals are unknown, label the integers as base units. When the suggestion is absent,
 ask the payer to enter an amount. Never substitute zero for an omitted suggestion.
 The wallet always shows the payment path. On export and import it labels a present value “Payee’s suggestion”. Anyone who can read
-the request can read the suggestion, even for a private payment. The payer can enter any amount the operation allows.
+the request can read the suggestion, even for a private payment. The payer can enter any amount the operation allows (on a public `pay-request` only under `free`, §3.2's [token policy](#token-policy)).
 Show “You pay” separately. Use the payer's choice for the quote, review, confirmation, proof where required and
 payment signature. Changing that choice requires a fresh quote and confirmation. It leaves the original request
 and any payee signature intact. Neither the suggestion nor that signature proves payment. Never copy the suggestion into a confidential `signed-op` (§6).
@@ -264,6 +264,29 @@ itself when it self-relays and wants the signed payment handed back (§8.6). The
 default the payment is signed with `relayer` unbound (any relayer may submit it); the payer may choose to bind it to the
 suggested relayer, and the review then names that relayer. The hint never binds anything by itself.
 
+<a id="token-policy"></a>**Token policy** (owner 2026-12-16, [CLI-QR-0002](../../decisions/CLI-QR-0002.md); SPECIFIED, public path
+only). The payee chooses in the request which token and amount a payment may use, in the optional info field
+`token_policy` (text), one of three values:
+
+| `token_policy` | Request fields | What the payer may pay | `checkPayment` binds ([CLI-SGN-0005](../../clients/signers-clientkeys.md#CLI-SGN-0005)) |
+|---|---|---|---|
+| absent: `exact` | `token` and `amount`, both required | That token and amount only | payee, `entryRef`, token and amount |
+| `listed` | `tokens`: 1 to 16 maps of `token` (address) and `amount` (u256), distinct tokens, in the payee's order; no envelope `token` or `amount` | One listed row: its token and its amount | payee, `entryRef` and one signed row's token and amount |
+| `free` | `token` and optional `amount`, a suggestion (§3) | Any token and amount, on the same `entryRef` | payee and `entryRef`; the token is the payer's choice, pinned from its own profile ([CLI-SGN-0008](../../clients/signers-clientkeys.md#CLI-SGN-0008)), and the amount its confirmed choice |
+
+`exact` is the default and is never written: a present `exact` is `QrNotCanonical`. A value other than `listed` or
+`free`, `exact` without `amount`, or `listed` with no row, more than 16 rows or a repeated token is `QrMalformed`.
+`tokens` without `listed` is `QrFieldUnknown`. On `exact` and `listed` the payer cannot edit the amount, so the §3
+rule that the payer may pay any amount holds on a public `pay-request` only under `free`. The review shows "Payee
+requires <amount> <token>" (`exact`), "Payee accepts" with each listed row and the payer's pick (`listed`), or "Payee
+suggests <amount> <token>; you choose the token and amount" (`free`), then "You pay". A payment whose token is not
+allowed is `QrTokenNotAllowed`; one whose amount differs from the bound amount is `QrAmountNotAllowed`; zero
+signatures either way. Under `exact` and `listed` the payee reconciles on `(token, payee, entryRef)`
+([CTR-MTX-0031](../../contracts/metatx.md#CTR-MTX-0031)), with the payer where the request names one; under `free` it
+reconciles every token on `(payee, entryRef)`, as for a `receive`. A request with a `token_policy` has no readable URI
+form (`QrNoReadableForm`). The signed request bytes change with this field: `pay_request.json` and every client's
+reproducer regenerate when the change is built (AGENTS.md, "Clients and vectors"); no vector is edited before then.
+
 **What unbound and bound mean in the signed struct** ([`MetaTxLib.canon`](../../contracts/metatx.md#digest), AGENTS.md). Unbound (the
 default): the payer's `UAMetaTransfer` has `MODE_RESTRICT_RELAYER` and `MODE_RESTRICT_FEE_RECIPIENT` clear, and `relayer` and
 `feeRecipient` are zero in the message and in the digest; the hint is never copied into the struct. Bound: `MODE_RESTRICT_RELAYER`
@@ -296,11 +319,11 @@ PLANNED with the regulated kinds' client support.
 string, including the path, presence and value of the suggestion and every applicable pool field.
 
 ```text
-PaymentRequest(bytes32 chainUid,string token,bytes32 to,string payment,bool hasAmount,uint256 amount,bytes32 salt,bytes32 payNo,bool save,uint16 schema,bytes body,uint256 validUntil,bytes32 payer,string relayer,PoolRequest pool)PoolRequest(uint8 family,uint64 kemVersion,bytes32 kemPkHash,bytes kemPk,uint32 k,bytes aK,RequestBundle bundle)RequestBundle(uint8 scope,uint64 version,bytes pqzKey,bytes32 pqzKeyHash,bytes openKem,bytes32 openKemHash)
+PaymentRequest(bytes32 chainUid,string token,bytes32 to,string payment,bool hasAmount,uint256 amount,bytes32 salt,bytes32 payNo,bool save,uint16 schema,bytes body,uint256 validUntil,bytes32 payer,string relayer,PoolRequest pool,string tokenPolicy,TokenAmount[] tokens)PoolRequest(uint8 family,uint64 kemVersion,bytes32 kemPkHash,bytes kemPk,uint32 k,bytes aK,RequestBundle bundle)RequestBundle(uint8 scope,uint64 version,bytes pqzKey,bytes32 pqzKeyHash,bytes openKem,bytes32 openKemHash)TokenAmount(string token,uint256 amount)
 ```
 
 Use the [§4.4 fields](#request-parts) by name. Map `chain_uid` to `chainUid`, `valid_until` to `validUntil`
-and `pool.a_k` to `pool.aK`. Take `salt`, `payNo` (from `pay_no`), `save`, `schema` and `body` from `meta`.
+and `pool.a_k` to `pool.aK`, `token_policy` to `tokenPolicy` (absent: the empty string, `exact`). Take `salt`, `payNo` (from `pay_no`), `save`, `schema` and `body` from `meta`.
 `token` and `relayer` use the envelope's address text (§4.3). `hasAmount` is true exactly when
 `amount` is present, distinguishing a suggested zero from omission. Only for hashing, fill absent fields recursively
 with their type's zero value (empty dynamic strings and bytes, false booleans, zero numbers and fixed bytes).
@@ -528,7 +551,8 @@ construction in §3.2 never supply missing wire fields.
 |---|---|
 | Info, both kinds | `kind` and `payment` (text), the chain pair, `token` (address, omitted only for the native coin), optional `amount` (u256), `sigs` and the applicable rows below |
 | Info, `receive` | `to_ua` (bytes32) or `to_address` (address), optional `pay_no` (bytes32) and `relayer` (address), subject to §3.1 |
-| Info, `pay-request` | `to` (bytes32), optional `payer` (bytes32). Only on the public path, require `meta` and `valid_until` (uint) and allow `relayer` (address) |
+| Info, `pay-request` | `to` (bytes32), optional `payer` (bytes32). Only on the public path, require `meta` and `valid_until` (uint) and allow `relayer` (address), `token_policy` (text) and, under `listed`, `tokens` (array), subject to §3.2's token policy |
+| `tokens` (info, `listed` only) | 1 to 16 maps, each of `token` (address) and `amount` (u256), both required |
 | `meta` | `salt` and `pay_no` (bytes32), `save` (bool), `schema` (uint), `body` (bytes). All five are required. For schema 0 encode an empty byte string (`0x40` in CBOR). The readable URI omits that parameter and decoding restores it. For schemas 1 and 2 require nonempty bytes |
 | `pool` (info, anonymous only, required there) | `family`, `kemVersion`, `k` (uint), `kemPkHash` (bytes32), `kemPk`, `a_k` (bytes), and `bundle` only for a PQZ payout. Apply §3's family-specific widths and checks |
 | `pool.bundle` | `scope`, `version` (uint), `pqzKeyHash` (bytes32). Include `openKemHash` (bytes32) exactly for the two off-chain scopes, zero when the record has no opening key ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)). The keys themselves travel in bulk |
@@ -928,10 +952,16 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   Caution, not a copied expiry. A `signed-op` whose `valid_until` exceeds the lane horizon on a family that prunes lane state
   is refused as clientkeys refuses it ([CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004)).
 - **Replay.** The contracts' rules hold: a signature runs at most once (its lane nonce), and a scanned `signed-op` already
-  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at nonce 0 by default
-  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)): for the same payer account, the same `PayMeta` and a family that keeps
-  its lane state, a second scan finds the lane spent (or the first payment still pending) and the review says "you paid this
-  request on <date>" (or "pending"); paying again is offered only under a Caution, at the lane's next nonce, and the review never
+  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at that lane's current
+  nonce, read from the chain ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010),
+  [CLI-SGN-0005](../../clients/signers-clientkeys.md#CLI-SGN-0005)), and may be paid several times (owner 2026-12-16;
+  SPECIFIED: the built signers and the SDK's `prepare_pay` still take nonce 0 only, a later code task). Each payment
+  takes its own explicit confirmation, and one confirmation yields one signed payment: a resend or retry of it reuses
+  the same signed bytes (lane and nonce included), never a new payment. For the same payer account, the same `PayMeta`
+  and a family that keeps its lane state, a later scan shows the information line "paid N times, last on <date>" (N
+  the lane's nonce, the date from the client's own history), with no Caution and no block; a payment of the lane still
+  pending is shown as pending, and a new confirmation made meanwhile is signed at the same chain nonce, so at most one
+  of the two lands, which the review says. The review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
   re-shown with another `salt` is a new payment, and so is every scan of a `receive` with `pay_no`, with no Caution or
   notice for an earlier payment of that number ([§3.1](#receive-payments-not-deduplicated), owner 2026-12-16). A `receive` carries no signature and replays nothing.
@@ -1017,6 +1047,19 @@ Rust and the PqChat hex codec, including decoding the ordered part strings back 
 In separate negative rows change the slot name, replace the `sigs` map with an array, omit a pin, nest a
 dotted bulk key or change a pinned length. For a public schema-0 control, omit the required empty CBOR
 `body` and require refusal. Its readable URI must restore the empty byte string.
+
+**Token policy** (owner 2026-12-16; §3.2). `exact`: the named token and amount sign, the control; another token is
+`QrTokenNotAllowed` and another amount `QrAmountNotAllowed`, zero signatures. `listed` (two rows): each row's token
+and amount sign; an unlisted token is `QrTokenNotAllowed`, a listed token at another amount `QrAmountNotAllowed`, and
+a signed request with one row's amount changed fails signature verification. `free`: another token and amount on
+the same `entryRef` sign, the control; `checkPayment` with another payee or another `entryRef` is refused. Encoding:
+a present `exact` is `QrNotCanonical`; `exact` without `amount`, `listed` with zero, 17 or repeated rows and an
+unknown value are `QrMalformed`; `tokens` without `listed` is `QrFieldUnknown`; each policy's digest is pinned in
+`pay_request.json` when built. **Repeat payments** (owner 2026-12-16; §9). Pay a public `pay-request` and land it;
+scan it again: "paid 1 time, last on <date>", no Caution; confirm: signed at the lane's nonce 1, and it lands.
+Resend that confirmation to two gateways and again after a restart: the same signed bytes and one settlement. The
+signer refuses a payment at a nonce other than the chain's current lane nonce (0 after one landed, and 2), the
+current nonce the control.
 
 **Chat delivery.** Follow [PqChat §1.1](../../clients/pqchat-core.md#payment-request). Round-trip fitting
 requests through each store that accepts the envelope and compare the recovered parts byte for byte.
@@ -1119,6 +1162,8 @@ cannot carry), `QrNotScaas` (an EIP-681 or other non-`scaas:` URI scanned), `QrN
 cannot carry),
 `QrPayeeFeeRefused` (a payee-fee settlement, which no QR form carries, at export and import), `QrSchemaRefused`,
 `QrPayMetaRefused`, `QrAmountNotScaled` (the payer's choice cannot be expressed in whole operation units),
+`QrTokenNotAllowed` (a token the request's token policy does not allow), `QrAmountNotAllowed` (an amount other than the one
+the request's token policy binds),
 `QrPayerMismatch`, `QrExpired`, `QrSourceRefused`, `QrNeedsScaas`, `QrNotFound` (no QR in an image), `QrImageTooLarge`,
 `QrTerminalTooSmall`; and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
 unlisted hand-off contract, the message telling which) and `Import*` refusals of the hand-off import.

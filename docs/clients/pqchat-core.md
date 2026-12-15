@@ -136,6 +136,8 @@ per-store envelope limits separately.
 After ordinary message verification and opening, pass the parts through
 the SDK's QR import and review (§9). A malformed or incomplete request or any other payload kind offers no payment.
 The chat sender's identity does not verify a payee signature. Receiving a message never signs or submits a payment.
+A `pay-request`'s token policy and repeat payments follow QR [§3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)
+and §9 as for a scanned request.
 Test round trips and refusals against the shared [QR §10 vectors](../superpowers/specs/2026-11-28-qr-payloads.md#10-vectors).
 
 ## 2. Secrets and signing
