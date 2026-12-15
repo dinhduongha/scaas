@@ -13,3 +13,8 @@ Change (owner 2026-12-14, [web custody](../clients/ua-libraries.md#wasm-browser-
 Binding checks specified 2026-12-15, L6-1. Status: SPECIFIED). The view-key exception allows no copy into JS or Dart.
 Each pool must pass the [SDK browser custody check](../clients/scaas-sdk.md#pool-web-custody) on import, confirmed
 export and the generic copy calls before the JS binding enables it. Native bindings keep the existing rule.
+
+Change (2026-12-15, L6-4 and L6-5, SPECIFIED). A browser handle is local to one wasm instance. Under the
+[browser custody rule](../clients/scaas-sdk.md#pool-web-custody), the view-key exception permits a sealed
+transfer to the watching device the user approves. Each pool must pass a transfer test between fresh
+instances and an automated check for aliases to secret memory in the production binding before enablement.

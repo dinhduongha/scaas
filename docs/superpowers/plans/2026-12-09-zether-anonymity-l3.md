@@ -1949,7 +1949,7 @@ FN-DSA gate's harness.
 digests, the signing calls, the derivations, the delivery's seal and open, the proving calls, the reading calls, the
 view-key calls), with custody and the ABI only and no cryptography of its own
 ([CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)); `ua-py`, `ua-go`, `ua-cs` and `ua-qt` reach them
-through `ua-c` (controller call 11). No wrapper answers "no entry point" for a pool list: each reads ZAP-0079's
+through `ua-c` (controller call 11). Each of these seven wrappers reads ZAP-0079's
 typed, derivation and delivery rows and every pool refusal list in its own test, by RFP-0004 and RFP-0005 (every
 row, the count, the exact code through the language's one code table, nothing produced); a secret never crosses a
 binding's codec (the existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a library built
@@ -2015,9 +2015,7 @@ package has **no** call that takes, returns or derives a secret (a seed, a deriv
 key) and none that signs, derives, seals, opens, proves or decrypts; it gains no Poseidon, KEM or AEAD code. **The
 path through `ua-dart-frb`:** for every signing row, the digest `ua-dart` builds from the row's named fields is the
 digest `ua-dart-frb`'s signing call signs for the same fields (the signature that call returns verifies under the
-row's key over `ua-dart`'s digest); the derivation, delivery, proving and reading rows are read by `ua-dart-frb`'s
-readers of Task 25 and by none in `ua-dart`. `ua-dart`'s line in RFP-0008's table for such a list says "no entry
-point" and names `ua-dart-frb`'s reader (the exception ZAP-0076's Change of 2026-12-14 allows).
+row's key over `ua-dart`'s digest). Task 26 records the readers for both packages under RFP-0008.
 
 **Added (spec fix of 2026-12-14, the Codex full read, A-3).** ZAP-0076's Change of 2026-12-14: the Dart builders and both digests also cover the two
 payment records ZAP-0074's table signs, `UAPaymentKemRecord` and `UAPaymentRequestRecord` (public records; rows
@@ -2056,15 +2054,20 @@ over them). Mutant: one on the request record's `kemPkHash` word, killed by the 
 
 **Files:** Modify `scripts/vector_refusals.py` (its table) when it exists; `runs/` (the record)
 
-**Required properties:** every refusal list and mixed list this plan added (`derivations.json`, `delivery.json`,
-`typed.json`'s custody list, `ua/payment_request.json`'s published-request list, `state.json` if it holds one) has
-its line: the file, the list's path, its class, its outcome field and vocabulary, and per signer its reader test
-(RFP-0008; for a pool list no signer is "no entry point", ZAP-0076's Change of 2026-12-09, but `ua-dart` on the
-derivation, delivery, signature, proving and reading lists, whose reader is `ua-dart-frb`'s (ZAP-0076's Change of
-2026-12-14; its builder, digest and display readers have their lines)); every boundary row
-has its twin (RFP-0006).
+**Required properties:** record every refusal list and mixed list this plan added, including Task 2's ASP list
+in `trees.json`, `derivations.json`, `delivery.json`, `typed.json`'s custody list, `ua/payment_request.json`'s
+published-request list and any such list in `state.json`. Each line gives the file, list path, class, outcome
+field and vocabulary, and each signer's reader test (RFP-0004, RFP-0008). Every boundary row has its twin
+(RFP-0006).
 
-- [ ] **Step 1:** list this plan's lists with their readers from the tree (not from this plan's text).
+Only `ua-dart` has a narrower surface under [ZAP-0076's Change of 2026-12-14](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076).
+For each public struct builder, digest and display check, name Task 25b's own Dart reader. For every other pool
+operation record `no entry point` for `ua-dart` and name Task 25's `ua-dart-frb` reader. This includes the ASP
+tree calculation with its duplicate-position refusal and acceptance twin.
+
+- [ ] **Step 1:** identify the lists and their readers in the tree. For the ASP list, check that the
+  `ua-dart-frb` reader runs both the duplicate-position refusal and its acceptance twin. Keep the
+  `ua-dart` display checks as a control with their own reader.
 - [ ] **Step 2:** S6 §6's rows for one list of each file, through the mutant runner: one outcome replaced (every
   reader red), one outcome removed (the check and every reader red), one row of an unknown shape appended (every
   reader's count assertion red), one boundary check made a step stricter in `ua-rs` (the twin red).

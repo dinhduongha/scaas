@@ -15,12 +15,12 @@ its Rust-only list (ZAP-0086), the tests of §23.11, and what the cross-layer sp
 request traces through the CLI's commands and S3's states printed as the SDK gives them.
 
 **What it does not build:** no logic (§23.8: "L6 holds no logic"): no check, read, record, digest or proof; no SDK
-call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Task 25: this plan reads its
-result); no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
-controller call 2026-12-13), no reference string from a file, no browser work beyond the list, Task 13's custody check and
-Task 16's feature switch (§23.12's question 4 for the dedications, question 6 and the timing in question 8 remain
-open); nothing for a payment request carried as a PqChat message or
-a QR payload (PLANNED); nothing of the PQZ pool.
+call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Tasks 25 and 25b);
+no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
+controller call 2026-12-13), no reference string from a file. Browser work covers the list, Task 13's
+view-key transfer and custody tests, and Task 16's feature switch (§23.12's question 4 for the dedications,
+question 6 and the timing in question 8 remain open). Payment requests carried as PqChat messages or QR
+payloads remain PLANNED. The PQZ pool has its own plan.
 
 **Architecture:** as §23.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
 with `EXCLUDED`), held equal to the SDK's public calls both ways by `clients/scaas-cli/tests/cli.rs`
@@ -105,7 +105,7 @@ in place. Test both scans without those exceptions. L4 Task 10's registration is
 |---|---|---|
 | the display check: ZAP-0075's row per step, refused when a shown term differs | 19 | 6–10 (the review's lines are the SDK's) |
 | the view key's wire form by tier and scope; the export only after ZAP-0075's row is confirmed | 14 | 9 |
-| every signer wrapper's pool builders, digests and signing calls, each with its reader of ZAP-0079's rows | 25 | 14 |
+| the seven signing wrappers and the public `ua-dart` surface, each with readers of ZAP-0079's rows for its calls | 25, 25b | 14 |
 | L3's lines of the refusal table | 26 | 15 |
 
 ### Already in `dev`, read and not rebuilt
@@ -218,7 +218,7 @@ Roles are the spec's; names are controller call 1.
 | `clients/scaas-cli/src/main.rs`, `src/config.rs` | only what a pool command needs of the shared path: the view key's file, a second confirm where the SDK asks for one | 7, 9 |
 | `clients/scaas-cli/tests/cli.rs` | §23.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands | 1–12 |
 | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `ffi/src/` (generated), `bindings/<lang>/` (generated) | the pool's list rows and the regenerated surfaces | 13 |
-| `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/test/smoke.test.mjs` | browser custody check | 13 |
+| `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/run.sh`, `bindings/js/test/` | browser custody, sealed transfer and production export tests | 13 |
 | `clients/scaas-sdk/tests/binding.rs`, `tests/feature_tree.rs` | §23.11's binding rows; the Rust-only rows with their reasons | 1, 13 |
 | `runs/2026-12-09-zether-pool-l6-wrappers.txt` | the wrappers' record (entry point ↔ reader) | 14 |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | nothing unless a list gains a reader here | 15 |
@@ -607,7 +607,8 @@ a second recorder.
 ### Task 13: The pool's calls in the list (ZAP-0086; §23.11 rows 9 and 11)
 
 **Files:** Modify `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`,
-`src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/test/smoke.test.mjs`; regenerate `ffi/src/` and `bindings/<lang>/` by the generator
+`src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/run.sh`, `bindings/js/test/smoke.test.mjs` and the
+test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
 **Waits for:** L4 Tasks 7–16, 20–27, 30, 31; Task 1; open point 3 for the JS build.
 
@@ -627,6 +628,11 @@ Task 16 enables it in the JS build under either reading of open point 3.
 Keep the pool's `SecretBytes` inside wasm. The generated binding must distinguish a pool key handle from every
 handle the generic copy calls accept, including when a record carries the handle. Apply
 [CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody) at the wasm boundary shared by JS and Dart.
+Implement its transfer in the SDK's wasm handle support using `ua-rs` for the ephemeral key, seal and open.
+Treat the transfer as SDK handle management alongside the copy calls. It adds no pool operation to
+`binding_list!`. Bind the confirmed export to its recipient and use only the Zether purpose on this path.
+The binding passes the receiving instance's local handle to the existing ZAP-0087 import. Expose no generic
+open or decapsulation call. Run the following tests before enabling the pool.
 
 **Restated from the spec (round 2):** ZAP-0077's new call `zether_anon_view_key_check_confirm` (verdict Z-1) has its command and its list entry.
 
@@ -639,35 +645,61 @@ naming the call wherever they name `prepare_register`; mutant `list-review-regis
 removed), killed by `every_async_call_has_a_blocking_twin`.
 
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
-  Run §23.11's browser test in G-bind's JS smoke suite with the pool present. Start with the generic
-  `SecretBytes` path for a public test fixture and verify the test fails when `secret_read` copies the
-  confirmed export. For incoming and full keys, try `secret_read` and `secret_write` separately with correctly
-  sized buffers. Require `Argument`, an untouched read buffer and an unchanged key. Import the opaque export
-  and compare the public `check`. Repeat the copy checks on the imported view handle. Substitute raw fixture
-  bytes and an ordinary handle holding the same valid fixture in separate imports. Both must fail before a
-  registry read. Check that the ordinary handle still supports both copies.
-  Inspect the production exports for aliases, including the smoke suite's `wasm_memory` helper. No binding call
-  may return a view of memory containing a pool secret.
+  Run §23.11's browser test in G-bind's JS smoke suite with the pool present.
+  - **Transfer.** Start two fresh wasm instances with separate memories, stores and handle tables. Only the
+    exporter has the fixture wallet. Before implementing transfer, show that the exporter's handle alone
+    cannot complete the round trip. For shared incoming, per-version incoming and full keys, confirm the
+    watcher's public key and disclosure, deliver only the seal and import through the watcher's new handle.
+    Assert the notice for the watched UA precedes the family-1 registry read. Check the UA, chain, token,
+    tier and scope. Compare both displays to the fixture's SHA-256 `check` (64 hex digits). Give the watcher
+    no expected digest as input to import. Verify `ViewKeyCheckUnconfirmed` on an otherwise permitted request
+    before comparison and success after confirmation. Use a dedicated version for the per-version control.
+    In a fresh session substitute a seal to that recipient of ZAP-0087's altered fixture with recomputed
+    `check`. Require its own display value and `Argument` on confirmation with the original value.
+  - **Refusals.** Decline disclosure and require no seal. After approval, substitute the recipient or the
+    export, or reuse the approval, in separate runs. Require `Argument` and no seal. On receipt, change the
+    tag, use another receiver or seal under the other pool's purpose, one change per run (`SealOpen`).
+    Exceed the ciphertext bound by one byte or reuse a session after success or failure (`Argument`).
+    Each failed receive must yield no key handle and zero registry reads. Use a fresh valid transfer at the
+    bound as the control.
+  - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
+    Try `secret_read` and `secret_write` separately with correctly sized buffers on the export, the receiving
+    key handle and the imported view handle. Require `Argument`, an untouched read buffer and an unchanged
+    key. Imports of raw fixture bytes, an ordinary handle holding them and the exporter's foreign handle
+    must each fail with `Argument` before a registry read, even with coincident local and foreign handle
+    numbers. Both copies must still work on the ordinary handle.
+  - **Production exports.** In `bindings/js/run.sh`, automatically check the generated browser release
+    package alongside the Node smoke build, with the pool enabled and no test hooks. Start red on
+    `wasm_memory`, restoring it through the mutant below if the other pool already removed it. Fail the
+    gate if any public export, re-export or initialization result exposes the helper, the raw instance,
+    its exports or its linear memory. Have the test harness capture the instance at instantiation and
+    compare public byte results and their backing buffers with the live memory, including after growth.
+    Keep glue access internal. Run the existing marker scan in a separate build with a test-only probe.
+    Require the probe to find the live marker first and its last 64 bytes to be absent after release.
+    Neither probe nor test build may ship.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
   G-bind, G-ffi.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=13`): `list-pool-call-dropped` (one row removed), killed by
   `every_async_call_has_a_blocking_twin`'s both-ways half; `list-twin-dropped`, killed by the same test;
   `wasm-pool-export-dropped`, killed by `wasm_exports_every_binding_call`; `viewkey-as-bytes` (the export's output
   typed as plain bytes), killed by a test that reads the list's types for the view-key rows.
-  The JS smoke test must kill `pool-export-copyable` (return a generic handle) and `pool-import-generic`
-  (accept an ordinary secret handle), one change per run.
+  The JS smoke test must kill `pool-export-copyable` (return a generic handle), `pool-import-generic`
+  (accept an ordinary secret handle), `pool-transfer-local` (pass the sender's handle in place of the
+  seal) and `pool-recipient-unchecked` (seal to a substituted recipient), one change per run.
+  Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
+  production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `zether-pool L6 T13: the pool's calls in the bindings' list`.
 
 **Closes:** ZAP-0086's first sentence and browser custody. §23.11 rows 9 and 11.
 
 ### Task 14: Each wrapper reads the pool's rows (ZAP-0086's wrapper sentence; ZAP-0076; §23.11 row 10)
 
-**Files:** Create `runs/2026-12-09-zether-pool-l6-wrappers.txt`. Code only as a finding returned to L3 Task 25.
+**Files:** Create `runs/2026-12-09-zether-pool-l6-wrappers.txt`. Return code findings to L3.
 
 **Waits for:** L3 Tasks 25 and 25b, merged. Question 7 of §23.12 is answered (owner 2026-12-09; ZAP-0076's
 Change; review Z-9).
 
-**Required properties:** L3 Task 25 supplies the wrappers' pool code.
+**Required properties:** L3 Tasks 25 and 25b supply the wrappers' pool code.
 Record one line per wrapper and entry point (`wrapper | entry point | reader test | list`) for `clients/ua-c`,
 `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and `ua-dart-frb`. For each required entry point of ZAP-0076,
 name the wrapper's own test that reads its ZAP-0079 rows, including each refusal list under RFP-0004.
@@ -675,10 +707,12 @@ name the wrapper's own test that reads its ZAP-0079 rows, including each refusal
 Only `ua-dart` has a narrower surface ([ZAP-0076, Change of 2026-12-14](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)).
 It holds no secret. For every struct builder, digest and display check, record its own Dart reader, red-first
 test and mutants. For every other pool operation, record `no entry point` for `ua-dart` and name
-`ua-dart-frb`'s reader.
+`ua-dart-frb`'s reader. Also record the test that the package exports no call taking, returning or
+deriving a secret and `ua-dart-frb`'s test that its signature verifies over the digest `ua-dart` built.
 
-A missing required entry point or reader is a finding for L3 Task 25. For a missing reader, rerun that task's
-mutant after the fix (replace one row's outcome in a scratch copy and require the wrapper's reader to fail).
+Report missing calls or readers to L3 Task 25b for `ua-dart` and Task 25 for the other wrappers.
+After fixing a missing reader, rerun that task's mutant. Replace one row's outcome in a scratch copy
+and require the wrapper's reader to fail.
 An app reaches the pool through the SDK's bindings, never through a wrapper (§23.10). No generated surface of
 Task 13 names a wrapper's call.
 

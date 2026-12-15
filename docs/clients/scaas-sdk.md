@@ -53,7 +53,8 @@ seed's words (`SeedBackup`: shown once, three-word check, [CLI-SGN-0011](signers
 [CLI-SGN-0020](signers-clientkeys.md#CLI-SGN-0020)), and always as `SecretBytes`: one implementation in `ua-rs`, Rust-owned, zeroed on
 drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy calls under a lock with an explicit dispose, never
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
-rule). Sealed exits only otherwise: the sealed backup and the device link ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
+rule). Outside the view-key exception below, the only sealed exits are the backup and the device link
+([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
 a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
@@ -65,10 +66,38 @@ No error, event, log line or `Debug` output carries a secret, an input, a URL, a
 
 <a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
-through `dart:js_interop` receive only public data and opaque handles. Even after disclosure confirmation, view-key
-export keeps the `SecretBytes` in wasm and returns only a handle for the key. Import accepts only a pool key handle
-for those bytes. The binding refuses raw bytes and ordinary `SecretBytes` handles on import, and refuses both
-`secret_read` and `secret_write` on pool handles with `Argument`. No copyable alias may expose the same secret.
+through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
+its issuing wasm instance, pool family and use. A table index alone cannot identify it.
+Confirmed export returns only a local pool key handle for the view key's `SecretBytes`. Import accepts only
+a local pool key handle for those bytes. Raw bytes, foreign handles and ordinary `SecretBytes` handles on
+import, and both `secret_read` and `secret_write` on pool handles, fail with `Argument`. No copyable alias may
+expose the same secret. The production binding must pass an automated check for memory aliases, including
+through initialization results, and a transfer test between two fresh instances before enablement.
+
+**Transfer to a watching device** (SPECIFIED, 2026-12-15). The SDK uses the following procedure inside wasm.
+
+1. The watching device starts a single-use receive session for the chosen pool family. `ua-rs` generates a
+   fresh ephemeral KEM pair and keeps the secret behind the session handle. The exporter obtains the public
+   `kemPk` directly from the watching device's screen under [CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012).
+   The user confirms that recipient with the export disclosure. The SDK binds the approval to the exact
+   export and recipient shown. A decline releases nothing. Changing either after approval or reusing the
+   approval fails with `Argument` and releases nothing.
+2. For that approval alone, `ua-rs` [seals](signers-clientkeys.md#CLI-SGN-0044) the exact confirmed view-key
+   bytes to the approved `kemPk`, with empty associated data and a fixed purpose, `scaas/pqz/view-key/v1` for
+   PQZ or `scaas/zether/view-key/v1` for Zether. The caller delivers only the `Sealed` fields
+   (`version`, `scheme`, `mlkemCt`, `x25519Eph`, `ciphertext`) to the watcher, never to a node or log.
+   The transfer preserves the pool's view-key format and requires neither a wallet seed nor a signature.
+3. The receiver consumes the session on the first open attempt, including a failed attempt. Before copying
+   any field, check the fixed field lengths and bound `ciphertext` by the pool's maximum export length plus
+   the 16-byte tag. Open in `ua-rs` under the session's purpose and place
+   the plaintext in a fresh local pool key handle usable only for import. A failed transfer yields no handle
+   and makes no registry read. A spent session or oversized input fails with `Argument`. Seal errors retain
+   their [original codes](#CLI-SDK-0013). Wipe the session secret and temporary plaintext on every exit.
+4. Run the ordinary import with the watched-UA notice before any registry read and all checks of
+   [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) or
+   [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087). The seal authenticates
+   no sender. Each device computes and displays its own `check` over the view-key bytes. Only the user's
+   confirmation of equality on the watching device lifts `ViewKeyCheckUnconfirmed` for issuance and re-export.
 
 ## 3. The vault
 
