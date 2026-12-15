@@ -458,6 +458,7 @@ same field names is untouched. Since the merge of `ua-mtx-merge` `aa898cf6` (T20
 argument, so a handle cannot be combined with another wallet's seed and two wallets cannot make a second `(ek, pk_X)` for one
 `(ua, version)`. It refuses a kind that is not a KEM holder (`KemHolder`) and a revoked handle (`KeyRevoked`). The FIPS 203 §7.3
 self-test of a derived key runs once per store per `(ua, version)`, its record in the store. BUILT.
+The pool's payment KEM key comes the same way: `Wallet::payment_kem_key(ua, family, version)` derives from this wallet's own seed only (no seed argument), for its own UA or the `msig` / group UA its member builds; `KeyRevoked` after `lock()`, `WalletLocked` while locked; no `KemHolder` refusal (CLI-SGN-0043's Change). BUILT (zether-pool L3 Task 9, `d71740420`), UNAUDITED.
 
 <a id="CLI-UAL-0015"></a>**CLI-UAL-0015** — **EIP-2333 UA kinds have index 0 only.** Their paths have no index level (`0x0104`–`0x0107`,
 `0x0112`), so `index ≠ 0` is `Argument` and two indices can never alias one key; the manifest records 0, `discover_candidates`
@@ -634,10 +635,46 @@ checks parts, never that words are chain state, so CLI-UAL-0030 still binds ever
 |---|---|---|---|
 | PQZ (`facade::pqz`) | `enc`, `proveRegister`, `proveKeyRecord`; `checkProven` (no handle: `facade::pqz::check_proven`, C `scaas_ua_pqz_check`; not in `COMMANDS`) | `balance` (with `forOp7`), `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti` (with `mode`), `auditRead` (the auditor's handle), `proveDisclose` (`RECEIVER_X` or `AUDITOR`), `proveDiscloseSender` and `openMemo` (the sender's handle); path (B): `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven`, `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` | `dec`, `rawProveTransfer`, `rawProveBurn`, `rawProveRefresh`, `rawProveTransferMulti`, `rawProveDisclose`, `rawOpenMemo`, `rawProveDiscloseSender` |
 | Zether (`facade::zether`) | `encrypt`, `pop`, `ownerAuth`, `uaSig`, `shieldCalldata`, `envelope`, `uaEnvelope`, `typedDigest`, `namedCall` | `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`, `recoverTransfer`, `openDisclosure` | `decrypt`, `decryptPending`, `rawCheckBalance`, `rawProveTransfer`, `rawProveTransferMulti`, `rawProveBurn`, `rawOpenMemo`, `rawRecoverTransfer`, `rawOpenDisclosure` |
+| Zether pool (`facade::zether_pool`, `POOL_COMMANDS`, 53; doors free, spend, full and incoming view) | the builders `poolTypeString`, `poolTyped{DepositHidden,DepositPublic,Withdraw,WithdrawHidden,Ragequit,AspRoot,Exclude,Custody,CustodyDeposit}`, `poolPaymentKemRecord`, `poolPaymentRequestRecord`; the tree calls `poolNoteTree`, `poolAssociationTree`, `poolAspTree`, `poolAssociationLeaf`, `poolPathRoot`; the checks `poolRequestCheck`, `poolResendCheck`, `poolPublishedRequestCheck`, `poolCustodyCheck`, `poolKeyDigest`, `poolVerifyRagequit`; the signatures `poolCosignDepositPublic`, `poolSignRagequit`, `poolSignAspRoot`, `poolSignExclude`, `poolSignGroupKemRecord`, `poolSignGroupRequest`, `poolCosignPaymentRequest`, `poolSignPaymentKemRecord`, `poolSignPaymentRequest`, `poolCustodyAttest`; `poolAddress`, `poolIssueRequest`, `poolSealDelivery`, `poolDummyDelivery`, `poolSealRecord`, `poolOutgoingName`, `poolResend`, `poolViewKeyExport`, `poolViewKeyImport`, `poolDepositPublic`, `poolWithdraw`, `poolRagequit` | `poolOpenDelivery`, `poolKeptRead`, `poolOpenRecord`, `poolScan`, `poolImport`, `poolRecover` (pages and the zether-prover `state` words of the UA's own transfers and credits), `poolDepositHidden` (`checkBalance`'s words), `zetherPoolLinkRead` (the auditor's handle; the spend's position and slot words) | the test door `cmd::vectors_pool_call` (C: `scaas_ua_vectors_pool_call` in ua-c's test-only build): the derivation, sealing and per-entry proving rows at fixed randomness |
 
 The words each command reads are in its rustdoc (`facade::pqz::COMMANDS` and `STATE_LAYOUT`; zether-prover `state`). The C ABI
 carries them through `scaas_ua_pqz_call` and `scaas_ua_zether_call` (no new call or status). A binding test asserts that a
 command is in `COMMANDS`, never that the list equals one, so a later proof path can add commands without breaking them.
+
+***The Zether pool's signer layer: BUILT*** (plan [2026-12-09-zether-anonymity-l3](../superpowers/plans/2026-12-09-zether-anonymity-l3.md)
+Tasks 1-26, branch `zether-pool-l3-build`, 2026-12-14 to 2026-12-16; the rules are the
+[L3 spec](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md)'s, cited here, not restated). **UNAUDITED**; the round's
+review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ pool's.
+
+- **Seed derivations, the spend handle and the view tiers** ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053),
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087)): `Wallet::zether_pool_spend(ua, chainUid, token)`
+  (`src/wallet/pool.rs`, T8 `46830fbd7`), `ZetherPoolView<ViewFull>` / `<ViewIncoming>` (`pool/view.rs`, T14 `36e16ca91`);
+  a view handle's refusals are its type's (no proving, signing or `poolRecover` on an incoming handle; compile-fail doc tests).
+  Rows `derivations.json` (clientkeys, T5 `effdffbc5`, `129bcb3fe`).
+- **The payment KEM key** ([ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054)'s seed path):
+  `Wallet::payment_kem_key(ua, family, version)`; the `KemHolder` restriction lifted for this key only
+  ([CLI-SGN-0043](signers-clientkeys.md#CLI-SGN-0043)); the registration entries `attrs.paymentKems` (T9 `d71740420`,
+  `b993e06be`, `ec4db438f`).
+- **Delivery, wire forms and the payer's checks** ([ZAP-0055](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0055),
+  ZAP-0076 "Wire forms"): seal and open, the creator memo, the kept box (`pool/{delivery,kept}.rs`, T10 `0198f5038`); the
+  request and resend checks and the published-request check over the registry's words (`facade/zether_pool/{wire,published}.rs`,
+  T11 `059a5b877`, `d10e91f65`); issuance (T12 `d89ced930`); custody attestation and the cosigner's check (T13 `11bce4f56`).
+- **Proving and signing** ([ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074),
+  [ZAP-0075](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0075)): the proving keys from the checked transcript
+  (T15 `bfcb7a5f2`), `poolVerifyRagequit` (T3 `c1a4a44df`), the deposits (T16 `4899f5a97`, `0487df9a3`, `c19f1f970`; the
+  routes of `PURPOSE_ZETHER_POOL` closed to every generic signer), the withdraws (T17 `386120412`, `480976501`), the ragequit
+  (T18 `f1451984d`), the remaining signatures with their shown terms (T19 `fe9a26fa0`, `6095293ca`, `bcae4c300`). No nonce
+  from a caller; each signature refused when a shown term differs from the struct.
+- **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
+  `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
+  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20).
+- **The commands, the closed surface and the wrappers** ([ZAP-0076](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)):
+  the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
+  signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
+  `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt (the free door in QML), ua-dart-frb); ua-dart the builders, digests and
+  display check only (T25b `972118fee`).
+- **Refusal parity** ([RFP-0008](../superpowers/specs/2026-12-08-refusal-parity.md#RFP-0008)): the eight pool lists with an
+  outcome are lines of `scripts/vector_refusals.py`, each signer's reader named (T26 `c1ceb4455`, mutants `507b765e5`).
 
 ***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the

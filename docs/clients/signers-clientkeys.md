@@ -878,6 +878,7 @@ implicit rejection, never a distinct error. `decaps` returns the 32-byte `ss`, z
 KEK; `dk` and `sk_X` never leave. So a handle is a decapsulation oracle, and a binding never exposes it to page scripts. A random KEM key is
 possible (vault label `kem:<ua>:<version>`) for an owner who wants deleting a version to bound something; nothing produces one in this
 round. The call shape: [CLI-UAL-0014](ua-libraries.md#CLI-UAL-0014). BUILT.
+The pool's payment KEM key (Change of 2026-12-02, [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054)): the same scheme-1 key pair from ZAP-0054's own seed path (its root and per-version seed, family 1 `zether-pool` or 2 `pqz-pool`), never in this key's record space; the `KemHolder` restriction is lifted for that key only, so any kind that signs `uaMessage` holds one, a Zether UA included; the chat KEM key keeps it. BUILT in `ua-rs` (`Wallet::payment_kem_key`, `wallet/kem.rs`; zether-pool L3 Task 9, `d71740420`) and clientkeys (`src/zether-pool.js`, Task 5), rows `zether-pool/derivations.json`. UNAUDITED.
 
 <a id="CLI-SGN-0044"></a>**CLI-SGN-0044** — **Seal is HPKE-like with a single-use key; a container adds the sender's signature under an off-chain
 purpose.** `seal(kemPk, purpose, aad, pt)`: `kem_encaps`, `key = HKDF-SHA256(ikm = ss, salt = empty, info = "scaas/seal/v1" ‖ u8 scheme ‖ be16

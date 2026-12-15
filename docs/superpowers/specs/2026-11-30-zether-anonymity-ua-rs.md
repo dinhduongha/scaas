@@ -1,6 +1,8 @@
 # Zether anonymity: the signer layer (`ua-rs`)
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
+**Status:** BUILT on branch `zether-pool-l3-build` (plan [2026-12-09-zether-anonymity-l3](../plans/2026-12-09-zether-anonymity-l3.md)
+Tasks 1-26, 2026-12-16; the component doc: [ua-libraries](../../clients/ua-libraries.md), "The Zether pool's signer layer");
+the round's CI matrix and review (Task 28) pending; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security,
 privacy (§12), the vectors (§14) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 Zether ≠ PQZ.

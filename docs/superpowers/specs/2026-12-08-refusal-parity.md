@@ -225,7 +225,9 @@ A refusal list in a file that is not written yet (the lists of the
 [verdict wire fixture](2026-12-08-verdict-wire-fixture.md), whose outcome is the service's code with its HTTP status)
 gets its line in the commit that adds its generator. CI runs the check in the docs job. Its own test feeds it one
 list with a row stripped of its outcome and requires the failure. Point 4 finds a signer with no reader; whether a
-reader asserts anything is §6's. SPECIFIED.
+reader asserts anything is §6's. SPECIFIED; the script, its self-test, the docs job's step and the lines of the zether-pool
+L3 lists BUILT (`scripts/vector_refusals.py`, zether-pool L3 Task 26, `c1ceb4455`; point 3 reaches the files of the table);
+the other files' lines and the whole tree's tripwire are this spec's own round.
 
 <a id="RFP-0009"></a>**RFP-0009 — Decrypting paths: the row pins the outcome and that nothing else differs.** This
 rule binds the facades' decrypting commands, the entry points of
