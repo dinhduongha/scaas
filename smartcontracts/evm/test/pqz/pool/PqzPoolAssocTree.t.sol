@@ -579,9 +579,13 @@ contract PqzPoolAssocTreeTest is PqzPoolTreeBase, PqzPoolAssocKit {
     }
 
     /// The second call's input is the first's with the leaf replaced by `0^8`: the same 32 siblings (the `path-new` row).
+    /// Two scenarios: h16's level-0 sibling is `0^8`, the consecutive exclusions' first is not (every level non-zero).
     function test_frontier_secondCall_sameSiblings() public pool {
-        for (uint8 m; m < 2; ++m) {
-            (PqzPoolAssocHarness o,, Sc memory p) = _frontierStart(m, 4, "frontier-exclusion-h16");
+        for (uint256 q; q < 4; ++q) {
+            uint8 m = uint8(q & 1);
+            (PqzPoolAssocHarness o,, Sc memory p) = q < 2
+                ? _frontierStart(m, 4, "frontier-exclusion-h16")
+                : _frontierStart(m, 6, "frontier-exclusions-consecutive");
             string[] memory c = p.calls;
             (bytes memory in0,) = _row(p, c[0]);
             (bytes memory in1,) = _row(p, c[1]);
