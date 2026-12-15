@@ -811,7 +811,7 @@ with the same struct, so one signature works on both paths and one lane is consu
 | `mtxPay(UAMetaTransfer t, UASig auth, PayMeta meta)` ([CTR-MTX-0026](#CTR-MTX-0026)) | `t` as given, `t.entryRef == metaPayId(meta)` (else `PayMetaMismatch`), any lane | any valid mode (fee optional) | `PaymentMeta` before `UAPaymentSettled(…, entryRef)`; the separate `mtxPayMeta` is gone on the EVM |
 | `mtxBatch(UAMetaTransaction[] ms, UASig[] auths)` | each `ms[i]` as given | as `mtxExecute` per item | atomic; one outer tx for many items |
 | `mtxBatchTransfer(UAMetaTransfer[] ts, UASig[] auths)` | each `ts[i]` as given | as `mtxExecuteTransfer` per item | atomic ([CTR-MTX-0024](#CTR-MTX-0024)) |
-| `payLane(bytes32 payId) view returns (uint256)` | — | — | a client convention, not enforced (pay-meta-tax spec §2.2, O3): the lane a client signs on, at nonce 0, when it wants one payment per request; also the outer step of SCaaS's per-payment lane ([CTR-MTX-0010](#CTR-MTX-0010)) |
+| `payLane(bytes32 payId) view returns (uint256)` | — | — | a client convention, not enforced (pay-meta-tax spec §2.2, O3): the lane a client signs on, at nonce 0, when it wants one payment per request; also the outer step of the optional salt convention for a further payment's lane ([lanes of a `pay-request` payment](#per-payment-lane)) |
 
 Exact equivalences (each is a test):
 

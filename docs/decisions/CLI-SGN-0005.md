@@ -26,7 +26,9 @@ picked in the review. The built `checkPayment`, `ua-rs` policy and SDK `prepare_
 nonce 0 and an exact token and amount; their change is a later code task.
 
 Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 8, O:PR-28, C:PR-28, C:PR-29, C:PR-30,
-C:PR-40, Opus PR-33). **Nothing forces a lane.** This replaces the re-review 7 Change above: `checkPayment` checks no
+C:PR-40, Opus PR-33). **Nothing forces a lane.** This replaces only the lane requirement of the re-review 7 Change above; its `listed` row
+binding and its rule of one confirmation, one signed payment (a resend reuses its bytes) stand (re-review 9, RR9-3).
+`checkPayment` checks no
 lane derivation and requires no particular lane. For a QR or chat `pay-request` the lane and nonce are the client's
 own, chosen when it prepares the payment and shown in the review (controller call): by default the first payment on
 `payLane(entryRef)` at nonce 0, as built, and a further payment on another lane at nonce 0 where the token's pay-meta

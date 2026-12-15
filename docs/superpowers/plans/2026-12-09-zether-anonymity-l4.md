@@ -1809,7 +1809,11 @@ revision as the control. Mutant `revise-builds-after-dead`, killed by it.
 
 **Added (re-review 8; Codex Z-25, Z-26 = Z4-45, Z-27 = Z4-42, Z-28 = Z4-41 = Opus Z4-41, Z4-43, Z4-44).** Further
 properties of `Op::revise` (OPL §5's row), for both withdraws. With every relayer of the list holding a live job of
-the operation it answers `NoFreeRelayer`, zero proofs and posts, the kept choice unchanged. Its `submit` checks
+the operation it answers `NoFreeRelayer`, zero proofs and posts, the kept choice unchanged.
+`NoFreeRelayer` is a new `SdkError` variant; its stable `code()` and its appended row in the SDK's error table
+([CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)) come with `Op::revise`, in whichever pool's round builds it
+first (re-review 9, RR9-6).
+Its `submit` checks
 eligibility again. Its quote is fetched before the arithmetic check, its request trace is equal for a success and
 each refusal, and if it proves before the confirmation it is a preview under BCF-0006, on wasm32 paused until
 `submit` or `Op::end_preview`. The sealed choice and the attempt's public row commit together: a crash between their
