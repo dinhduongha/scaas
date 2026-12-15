@@ -1734,7 +1734,11 @@ change `q = 7`: the first build hands 7 and its relayer refuses. In
 `chosen_change_kept_when_the_next_relayers_fee_changes_it`, the next relayer quotes fee 5: no proof, no
 simulation and zero sends, `Argument`, and the proving call never receives 4. Then, as two separate cases, the payer
 explicitly chooses `q = 4`, or revises `w` to 88 and keeps `q = 7`: each is quoted and confirmed again showing both
-outputs and the fee, and the build hands the confirmed `q` and is sent; declining either sends nothing. Control:
+outputs and the fee, and the build hands the confirmed `q` and is sent; declining either sends nothing. After each decline, a restart (a fresh `Sdk` over the same
+store, then `resume`): the kept choice is still `w = 91`, `q = 7`; the next relayer at fee 5 gives `Argument` with
+zero proofs and posts, and at fee 2 builds with 91 and 7 and sends, the control (re-review 7, Codex Z4-39). Mutant
+`revision-kept-before-confirmation` (the declined `q = 4` or `w = 88` written to the operation before the
+confirmation), killed by it. Control:
 the next relayer at fee 2 builds with 7 and sends. Without a chosen change
 `second_build_at_another_fee_hands_the_new_payee_amount` stays as above. Mutant
 `retry-hands-the-residual-for-a-chosen-change`, killed by the first case.
@@ -1743,7 +1747,10 @@ the next relayer at fee 2 builds with 7 and sends. Without a chosen change
 with its note root gone from the ring, a free second relayer quoting fee 5: `Argument`, zero new proofs and zero
 posts, the earlier attempt still shown live; the free second relayer at fee 2 builds with 7 and sends, the control.
 Mutant `stale-root-rebuild-hands-the-residual` (`q` kept on ordinary failover, the residual handed on the stale-root
-rebuild alone), killed by it. `chosen_change_revised_after_a_timeout` (Opus Z-18): the first relayer times out, its
+rebuild alone), killed by it. Beside it (re-review 7, the twin of Codex P4-27): after the fee-2 stale-root rebuild has
+built with 7 and been sent, that attempt times out too and the next relayer quotes fee 5: `Argument`, zero new proofs
+and posts; at fee 2 it builds with 7 and sends, the control. Mutant `stale-root-rebuild-clears-the-chosen-change`
+(`q` dropped once the stale-root rebuild has been sent), killed by it. `chosen_change_revised_after_a_timeout` (Opus Z-18): the first relayer times out, its
 attempt live, and the next quotes fee 5: `Argument`. As two separate cases the payer revises to `q = 4`, or to
 `w = 88` keeping `q = 7`, through the kept operation's re-confirmation, never a new withdraw call: one operation
 holding both attempts, the earlier shown live beside the revised one. Then, each in its own run (Z4-33), land the
@@ -1759,7 +1766,10 @@ killed by the C run.
 at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk` over the same store, then `resume`);
 a third relayer quoting fee 6: `Argument`, zero new proofs and zero posts; in a separate run a third relayer at fee 5 builds with 4 and sends,
 the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
-the operation), killed by it.
+the operation), killed by it. The same with the payout revised (re-review 7, the twin of Codex P4-33): after the
+revision to `w = 88` with `q = 7` is confirmed at fee 5, that attempt times out, then a restart and `resume`; a third
+relayer at fee 5 builds with 88 and 7 and sends; in a separate run a third relayer at fee 2 gives `Argument`, zero new
+proofs and posts. Mutant `revision-restores-the-original-payout`, killed by it.
 `revision_after_a_dead_job_is_a_new_withdraw` (re-review 6, Opus Z4-34, the twin of PQZ Task 31's), for both
 withdraws: from the same pass, a job of the operation reads `dead`; the kept operation builds nothing (zero proofs
 and zero posts); the caller's new withdraw call with `w = 88` and `q = 7` at fee 5 is a new operation, quoted,
@@ -1767,11 +1777,14 @@ confirmed, built with 7 and sent, the earlier attempt still shown live; the two 
 (re-review 7, Codex Z-24 = Codex Z4-38). Mutant `new-withdraw-joins-the-dead-operation` (the new call's attempt given
 the earlier group id), killed by the group ids. Mutant `new-withdraw-refused-after-a-dead-job`
 (a new withdraw call refused while the note's earlier operation carries `q`), killed by it.
-`chosen_change_sealed_not_in_state` (re-review 6, Z4-36), for both withdraws: after the first submission with
-`q = 7` and after the revision to `q = 4`, and to `w = 88` on the hidden form, a byte search of `sdk.state` finds
-neither `q` nor the hidden form's `w` (Task 5's clear-store positive control), and after a restart both are read
-back from the sealed store. Mutant `chosen-change-in-public-row` (`q` copied into the operation's `sdk.state` row),
-killed by it.
+`chosen_change_sealed_not_in_state` (re-review 6, Z4-36; re-review 7, Codex Z4-37 = Opus Z4-37), for both
+withdraws: a `CREATOR` pass whose `v`, `w` and `q` are distinctive (each a random 8-byte pattern in the pool's amount
+range, `v = w + fee + q`), after the first submission and after a revision of `q`, then of `w` on the hidden form.
+The decoded public operation rows of `sdk.state` hold only their allowed public fields, and no field holds `q` or the
+hidden form's `w`. A byte search finds neither value in its binary or its decimal-text encoding, with Task 5's
+clear-store positive control on the same values. After a restart both are read back from the sealed store. Mutants
+`chosen-change-in-public-row` (`q` copied into the operation's `sdk.state` row) and `hidden-payout-in-public-row`
+(the hidden `w` copied there), each killed by it in its own run.
 **Added (re-review 5, Opus Z4-33).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, for both
 withdraws, restart between the refused attempt and the next relayer (a fresh `Sdk` over the same store, then
 `resume`): the same `Argument`, zero proofs and zero sends. Mutant `chosen-change-not-persisted` (`q` held in memory

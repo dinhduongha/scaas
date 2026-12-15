@@ -1725,7 +1725,11 @@ showing both outputs and every fee, proves with the confirmed `q`; declining sen
 `fee = 2`, no deferred fee and `q = 7`; the first relayer refuses and the next quotes fee 5: `Argument`, no proof,
 zero sends, and L3 never receives 4. As two separate cases the payer explicitly chooses `q = 4`, or revises `w`
 to 88 and keeps `q = 7`: each is quoted and confirmed again showing both outputs and the fee, then built with the
-confirmed `q` and sent; declining sends nothing. Control: the next relayer at fee 2 builds with 7 and sends.
+confirmed `q` and sent; declining sends nothing. After each decline, a restart (a fresh `Sdk` over the same
+store, then `resume`): the kept choice is still `w = 91`, `q = 7`; the next relayer at fee 5 gives `Argument` with
+zero proofs and sends, and at fee 2 builds with 91 and 7 and sends, the control (re-review 7, the twin of Codex Z4-39). Mutant
+`revision-kept-before-confirmation` (the declined `q = 4` or `w = 88` written to the operation before the
+confirmation), killed by it. Control: the next relayer at fee 2 builds with 7 and sends.
 Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by it.
 **Added (re-review 5, P4-27, Opus P4-27, Opus P4-28; the twins of Z-19, Z4-33 and Z-18 in the Zether plan's
 Task 28).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, restart between the refused attempt and
