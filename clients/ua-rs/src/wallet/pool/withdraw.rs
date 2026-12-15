@@ -277,6 +277,18 @@ impl ZetherPoolSpend {
         args: &WithdrawArgs<'_>,
         shown: Option<&TransferShown>,
     ) -> Result<Withdrawal> {
+        self.withdraw_with(keys, args, shown, &mut OsRng, &product_prover)
+    }
+
+    /// [`ZetherPoolSpend::withdraw`]'s one path: the seal's draws from `rng` (the product's the OS), the proof by `prover`.
+    fn withdraw_with(
+        &self,
+        keys: &PoolKeys,
+        args: &WithdrawArgs<'_>,
+        shown: Option<&TransferShown>,
+        rng: &mut impl RngCore,
+        prover: WithdrawProver<'_>,
+    ) -> Result<Withdrawal> {
         let dm = args.domain;
         if dm.chain_uid != self.chain_uid || dm.contract != self.token {
             return Err(Error::Argument);
@@ -320,8 +332,8 @@ impl ZetherPoolSpend {
         let sealed = match args.payee {
             Some(req) => {
                 let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));
-                OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
-                OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
+                rng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
+                rng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
                 let change_note = Note {
                     v: change,
                     label: note.label,
@@ -400,7 +412,7 @@ impl ZetherPoolSpend {
             + 4 * u8::from(args.creator)
             + 2 * u8::from(args.association.is_some())
             + u8::from(args.auditor_link);
-        let out = prove(keys, id, &st, &wit, &product_prover)?;
+        let out = prove(keys, id, &st, &wit, prover)?;
         if sealed.as_ref().is_some_and(|s| s.leaf != out.change_leaf) {
             return Err(Error::Argument);
         }
@@ -593,6 +605,27 @@ mod vectors {
             out,
             draws: draws.into_inner(),
         })
+    }
+
+    impl ZetherPoolSpend {
+        /// [`ZetherPoolSpend::withdraw`] with the seal's draws from `rng` and the proof at a seed drawn from it
+        /// (`state.json`'s histories, zether-pool L3 Task 20).
+        pub fn vectors_withdraw(
+            &self,
+            keys: &PoolKeys,
+            args: &WithdrawArgs<'_>,
+            shown: Option<&TransferShown>,
+            rng: &mut impl rand_core::RngCore,
+        ) -> Result<Withdrawal> {
+            let mut seed = [0u8; 32];
+            rng.try_fill_bytes(&mut seed).map_err(|_| Error::Rng)?;
+            let seeded =
+                move |pk: &ProvingKey, id: u8, st: &WithdrawStmtBytes, wit: &WithdrawWitBytes| {
+                    prove_withdraw_bytes_traced(pk, id, st, wit, Some(seed), None, None)
+                        .map(|o| o.0)
+                };
+            self.withdraw_with(keys, args, shown, rng, &seeded)
+        }
     }
 }
 #[cfg(feature = "vectors")]

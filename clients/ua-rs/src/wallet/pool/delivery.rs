@@ -395,8 +395,18 @@ impl ZetherPoolSpend {
     /// generator for this call and kept nowhere (never an own version), 77 fresh random bytes; under `CREATOR` the leaf's
     /// real creator memo (`a_0`, unpassed). The drawn seed and the encapsulation's secrets are wiped before it returns.
     pub fn dummy_delivery(&self, leaf: &Word, creator: bool) -> Result<Delivery> {
+        self.dummy_delivery_from(leaf, creator, &mut OsRng)
+    }
+
+    /// [`ZetherPoolSpend::dummy_delivery`] with its draws from `rng`.
+    pub(super) fn dummy_delivery_from(
+        &self,
+        leaf: &Word,
+        creator: bool,
+        rng: &mut impl RngCore,
+    ) -> Result<Delivery> {
         let mut d = Zeroizing::new([0u8; POOL_DUMMY_DRAWS]);
-        OsRng.try_fill_bytes(&mut d[..]).map_err(|_| Error::Rng)?;
+        rng.try_fill_bytes(&mut d[..]).map_err(|_| Error::Rng)?;
         Ok(self.dummy_with(leaf, creator, &d)?.0)
     }
 

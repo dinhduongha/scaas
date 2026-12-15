@@ -138,6 +138,10 @@ pub(super) struct Draws {
 
 impl Draws {
     pub(super) fn fresh() -> Result<Draws> {
+        Draws::from_rng(&mut OsRng)
+    }
+
+    pub(super) fn from_rng(rng: &mut impl RngCore) -> Result<Draws> {
         let mut d = Draws {
             salt: [0; 16],
             m: Zeroizing::new([0; 32]),
@@ -145,7 +149,7 @@ impl Draws {
             iv: [0; 12],
         };
         for b in [&mut d.salt[..], &mut d.m[..], &mut d.e[..], &mut d.iv[..]] {
-            OsRng.try_fill_bytes(b).map_err(|_| Error::Rng)?;
+            rng.try_fill_bytes(b).map_err(|_| Error::Rng)?;
         }
         Ok(d)
     }

@@ -300,6 +300,20 @@ impl ZetherPoolSpend {
         args: &HiddenDepositArgs<'_>,
         shown: &DepositShown,
     ) -> Result<HiddenDeposit> {
+        self.deposit_hidden_with(zkey, keys, args, shown, &mut OsRng, &product_prover)
+    }
+
+    /// [`ZetherPoolSpend::deposit_hidden`]'s one path: every draw from `rng` (the product's the OS), the deposit proof
+    /// by `deposit`.
+    fn deposit_hidden_with<Rn: RngCore + CryptoRng>(
+        &self,
+        zkey: &ZetherKey,
+        keys: &PoolKeys,
+        args: &HiddenDepositArgs<'_>,
+        shown: &DepositShown,
+        rng: &mut Rn,
+        deposit: DepositProver<'_>,
+    ) -> Result<HiddenDeposit> {
         let d = args.domain;
         if d.chain_uid != self.chain_uid || d.contract != self.token || zkey.ua() != self.ua {
             return Err(Error::Argument);
@@ -359,11 +373,11 @@ impl ZetherPoolSpend {
                 y_aud,
                 a.acc,
                 balance,
-                &mut OsRng,
+                rng,
             )
             .map_err(|_| Error::Argument)
         })?;
-        let mut draws = Draws::fresh()?;
+        let mut draws = Draws::from_rng(rng)?;
         draws.salt = prep.statement().header.salt;
         let lbl = label(
             &self.chain_uid,
@@ -397,7 +411,7 @@ impl ZetherPoolSpend {
                         .delivery,
                 )
             }
-            None if args.dummy => Some(self.dummy_delivery(&leaf, args.creator)?),
+            None if args.dummy => Some(self.dummy_delivery_from(&leaf, args.creator, rng)?),
             None => None,
         };
         let outgoing = match (args.payee, args.creator) {
@@ -425,8 +439,8 @@ impl ZetherPoolSpend {
             delivery: delivery_value(delivery.as_ref()),
             valid_until_block: args.valid_until_block,
         };
-        let p = prove(keys, prep, &leg, &h_pool, &product_prover, &mut OsRng)?;
-        let signature = sign_proved(zkey, &p.typed.digest()?, &mut OsRng)?;
+        let p = prove(keys, prep, &leg, &h_pool, deposit, rng)?;
+        let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;
         Ok(finished(p, lbl, leaf, signature, outgoing))
     }
 }
@@ -572,6 +586,29 @@ mod vectors {
         let p = prove(keys, prep, &leg, &h_pool, &seeded, rng)?;
         let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;
         Ok(finished(p, lbl, leaf, signature, None))
+    }
+    impl ZetherPoolSpend {
+        /// [`ZetherPoolSpend::deposit_hidden`] with every draw from `rng` and the deposit proof at a seed drawn from it
+        /// (`state.json`'s histories, zether-pool L3 Task 20).
+        pub fn vectors_deposit_hidden<Rn: RngCore + CryptoRng>(
+            &self,
+            zkey: &ZetherKey,
+            keys: &PoolKeys,
+            args: &HiddenDepositArgs<'_>,
+            shown: &DepositShown,
+            rng: &mut Rn,
+        ) -> Result<HiddenDeposit> {
+            let mut seed = [0u8; 32];
+            rng.try_fill_bytes(&mut seed).map_err(|_| Error::Rng)?;
+            let seeded = move |pk: &::zether_pool::plonk::ProvingKey,
+                               st: &DepositStmtBytes,
+                               w: u64,
+                               p: &Word,
+                               s: &Word| {
+                ::zether_pool::sigma::prove_deposit_bytes_seeded(pk, st, w, p, s, seed, None)
+            };
+            self.deposit_hidden_with(zkey, keys, args, shown, rng, &seeded)
+        }
     }
 }
 #[cfg(feature = "vectors")]

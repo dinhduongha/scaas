@@ -574,6 +574,12 @@ required-features = ["wallet"]
 name = "zether_pool_size"
 required-features = ["zether"]
 
+# zether-pool L3 Task 20: the prover of smartcontracts/vectors/zether-pool/state.json's histories, called by the forge writer
+# through vm.ffi (test-only: the `vectors` entry points, the test string's keys)
+[[example]]
+name = "zether_pool_history"
+required-features = ["zether", "vectors", "signers"]
+
 [[example]]
 name = "ua_bench"
 required-features = ["pqz"]
