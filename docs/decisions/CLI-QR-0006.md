@@ -33,4 +33,4 @@ pair is the active chain profile's, with no `to_ua`, `pay_no` or `relayer`, in t
 token the chain profile lists with the kind plain ERC-20 (with an `amount` only); `chainId` from the pair; addresses in EIP-55 case;
 the label names the chain and its id; anything else `QrEip681Refused`. (c) A foreign URI scheme is `QrNotScaas`, shown inert,
 escaped and cut to 128 characters; other non-`SQ` content `QrMalformed`. (d) Both text forms and the EIP-681 text are public
-clear text: the export says so when `pay_no`, `payer` or `body` is present.
+clear text. Export warns when `amount`, `pay_no`, `payer` or `body` is present, even for a suggestion alone.

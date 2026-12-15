@@ -40,3 +40,7 @@ a signed struct carries itself (an unshield's `amount` and `recipient`, an unwra
 (d) The default is unbound in every class, class (c) included, its review warning that a public bulk plus the info part lets
 anyone land it. (e) Residual: an unbound operation landed first by the partner or anyone holding it costs the scanner a reverted
 relay under its cap; the scanner avoids it by asking for a binding to its payer address or by declining (spec §11).
+
+Request pins (owner: no, status: SPECIFIED). [QR §4.4](../superpowers/specs/2026-11-28-qr-payloads.md#request-parts)
+defines the separate list of pinnable PQZ payout keys. Check both the transport pins and the key record's
+hashes under PQP-0092. The signed-operation path table does not apply to requests.

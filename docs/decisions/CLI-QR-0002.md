@@ -74,3 +74,8 @@ CTR-MTX-0003 and CTR-MTX-0026 with `PayMeta.schema` 0, 1 or 2. The scanner compu
 [One PqChat message kind](../clients/pqchat-core.md#payment-request) carries the same canonical bytes.
 The registry-published request for many payers stays unchanged and carries no amount
 (controller call 2026-12-16, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075), ZAP-0054).
+
+Implementation details (owner: no, status: SPECIFIED). [QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)
+uses public base units for the suggestion and converts the payer's choice exactly for shielded operations.
+[QR §4.4](../superpowers/specs/2026-11-28-qr-payloads.md#request-parts) fixes the request maps, signature
+slot and bulk encoding for every channel. Delivery remains subject to the channel's limits.

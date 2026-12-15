@@ -34,8 +34,8 @@ said), D-3 (the section the header names). No rule id is added.
 obligations are the SDK's records (PQP-0117), and an app core reaches them only through the SDK
 ([CLI-SDK-0019](../../clients/scaas-sdk.md#CLI-SDK-0019)). Neither app core gains pool logic.
 The [QR request](2026-11-28-qr-payloads.md#payment-requests) carries PQP-0092's anonymous payment fields.
-The [PqChat message](../../clients/pqchat-core.md#payment-request) carries the same bytes
-(SPECIFIED, owner 2026-12-16).
+The [PqChat message](../../clients/pqchat-core.md#payment-request) carries the same bytes subject to its
+sender and store limits (SPECIFIED, owner 2026-12-16). A PQZ payout bundle exceeds the sender limit.
 
 <a id="PQP-0138"></a>**PQP-0138 — The pool is a token operation, so its code is the SDK's.** A pool deposit or withdraw
 moves a token's value, as a confidential transfer does; it is not an application above tokens. Its calls are the SDK's
