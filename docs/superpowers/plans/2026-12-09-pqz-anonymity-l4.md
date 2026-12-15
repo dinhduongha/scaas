@@ -1741,6 +1741,11 @@ the earlier shown live beside the revised one. Then, each in its own run, land t
 `w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4, or `w = 88`, fee 5, change 7.
 Mutants `revision-starts-a-new-operation` (killed by the group count) and `landed-report-uses-the-latest-choice`
 (killed by the `q = 4` case whose fee-2 attempt lands).
+`chosen_change_kept_after_a_revision` (re-review 6, Z-21, the PQZ twin): after the revision to `q = 4` is confirmed
+at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk` over the same store, then `resume`);
+a third relayer quoting fee 6: `Argument`, zero new proofs and zero sends; in a separate run a third relayer at fee 5 builds with 4 and sends,
+the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
+the operation), killed by it.
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
