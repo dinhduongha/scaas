@@ -48,7 +48,7 @@ def _readers(rs, ck, c, py, go, cs, cxx, qt, frb, n):
 
 def _derivations(n=None):
     return _readers(
-        "--test zether_pool_view malformed_rows",
+        "--features vectors --test zether_pool_view malformed_rows",
         "test/zether-pool-derive.test.js",
         "PoolDerivations.test_view_key_malformed_rows",
         "PoolDerivations.test_view_key_malformed_rows",
