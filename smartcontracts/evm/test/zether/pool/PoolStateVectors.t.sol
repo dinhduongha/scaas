@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IERC5267} from "@openzeppelin/contracts/interfaces/IERC5267.sol";
+import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
+import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
+import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
+import {EnvKit} from "../../helpers/EnvKit.sol";
+import {nid} from "../../helpers/Ids.sol";
 import {UACall} from "../../ua/UACall.sol";
+import {ZetherKeys} from "../helpers/ZetherKeys.sol";
 import {PoolEntryBase} from "./harness/PoolEntryFixture.t.sol";
 
 /// @notice zether-pool L3 Task 20 (CLI-UAL-0021; L3 plan controller call 6): the writer of
@@ -14,8 +22,9 @@ import {PoolEntryBase} from "./harness/PoolEntryFixture.t.sol";
 ///         landed here with real proofs: forge writes the state a proof is made over, `ua-rs`'s prover
 ///         (`clients/ua-rs/examples/zether_pool_history.rs`, the `vectors` entry points of Tasks 16-18 on the spend handle of a
 ///         `derivations.json` seed, every draw from a seeded stream) proves it through `vm.ffi`, forge lands it, step by step.
-///         Each page set is the token's every storage word written since the history began (`vm.accesses`), each word read
-///         back against the views at the pinned layout (`test/v2/layout/namespaces.json`, `zetherPool`). Without
+///         Each page set is the token's every storage word written since the history began (`vm.accesses`) and the runtime
+///         code of every contract the token created (the SSTORE2 records: deliveries, credits, transfer records), each word
+///         read back against the views at the pinned layout (`test/v2/layout/namespaces.json`, `zetherPool`). Without
 ///         `ZETHER_POOL_HISTORY` (the built prover) the test is skipped; `POOL_STATE_VECTORS=1` writes the file, otherwise
 ///         the run compares it. From `smartcontracts/evm` (each step in `scripts/capped`):
 ///         `cargo build --release --example zether_pool_history --features zether,vectors,signers` (clients/ua-rs), then
@@ -26,17 +35,23 @@ contract PoolStateVectorsTest is PoolEntryBase {
     uint256 constant ZROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
     uint256 constant PROOT = uint256(ZetherPoolStore.SLOT);
     string constant OUT = "/../vectors/zether-pool/state.json";
+    /// the auditor key that replaces the token's (`setAuditorKey`, epoch 1)
+    uint256 constant X_AUD2 = 0xA0D172;
 
     struct Seed {
         string id;
         uint256 account;
         User u;
-        uint256 balance; // the acc balance forge funded, less what left it
+        address native; // the seed's EVM key at index 0 (`m/44'/60'/0'/0/0`), the public depositor
     }
 
     Seed[] internal seeds;
     string internal histories;
     uint256 internal rngN;
+    /// the acc balance forge funded on a token, less what left it, plus what rolled over
+    mapping(address => mapping(uint256 => uint256)) internal bal;
+    /// what landed in a seed's pending on a token since its last roll-over (a leg-`ZETHER` withdraw, a credit)
+    mapping(address => mapping(uint256 => uint256)) internal pend;
 
     function setUp() public {
         vm.skip(bytes(vm.envOr("ZETHER_POOL_HISTORY", string(""))).length == 0);
@@ -61,8 +76,13 @@ contract PoolStateVectorsTest is PoolEntryBase {
         return string.concat('"', k, '":', vm.toString(v));
     }
 
-    /// The request's location: the token's chain words, a fresh `rng`.
+    function _b(string memory k, bool v) internal pure returns (string memory) {
+        return string.concat('"', k, '":', v ? "true" : "false");
+    }
+
+    /// The request's location: the token's chain words, the registry's domain (a native id's `UAAuth`), a fresh `rng`.
     function _loc(address t) internal returns (string memory) {
+        (,, string memory gen,,, bytes32 regUid,) = IERC5267(address(reg)).eip712Domain();
         return string.concat(
             _n("chainId", block.chainid),
             ",",
@@ -70,12 +90,33 @@ contract PoolStateVectorsTest is PoolEntryBase {
             ",",
             _s("token", vm.toString(t)),
             ",",
-            _n("rng", ++rngN)
+            _s("registry", vm.toString(address(reg))),
+            ",",
+            _n("regGeneration", vm.parseUint(gen)),
+            ",",
+            _s("regChainUid", vm.toString(regUid)),
+            ",",
+            _n("rng", ++rngN),
+            ",",
+            _n("validUntilBlock", VUB)
         );
     }
 
     function _seedReq(uint256 i) internal view returns (string memory) {
         return string.concat(_s("seed", seeds[i].id), ",", _n("account", seeds[i].account));
+    }
+
+    /// `"payee":{seed, account, k}`: seed `i`'s Zether UA's request of payment KEM version 1 at `k`.
+    function _payee(uint256 i, uint256 k) internal view returns (string memory) {
+        return string.concat('"payee":{', _seedReq(i), ",", _n("k", k), "}");
+    }
+
+    function _ua(uint256 i) internal view returns (bytes32) {
+        return ZetherTypes.UA.unwrap(seeds[i].u.ua);
+    }
+
+    function _nid(uint256 i) internal view returns (bytes32) {
+        return nid(seeds[i].native);
     }
 
     // ------------------------------------------------------------------ the seeds' Zether UAs
@@ -94,15 +135,24 @@ contract PoolStateVectorsTest is PoolEntryBase {
             .wrap(UACall.register(reg, _zkind(), u.y, UACall.attrs("", 0, ""), vm.parseJsonBytes(r, ".pop"), ""));
         assertEq(ZetherTypes.UA.unwrap(u.ua), vm.parseJsonBytes32(r, ".ua"), "the registry's UA is ua-rs's");
         i = seeds.length;
-        seeds.push(Seed(id, account, u, 0));
+        seeds.push(Seed(id, account, u, vm.parseJsonAddress(r, ".native")));
     }
 
     function _fundSeed(address t, uint256 i) internal {
         _held(t, seeds[i].u);
-        seeds[i].balance = B_ACC;
+        bal[t][i] = B_ACC;
     }
 
-    // ------------------------------------------------------------------ the steps
+    function _rollOver(address t, uint256 i) internal {
+        NormalZetherToken(t).mtxRollOver(_ua(i), 1);
+        (bal[t][i], pend[t][i]) = (bal[t][i] + pend[t][i], 0);
+    }
+
+    // ------------------------------------------------------------------ the deposits
+
+    function _ok(bool ok, bytes memory ret, string memory what) internal pure {
+        if (!ok) revert(string.concat(what, ": ", vm.toString(ret)));
+    }
 
     /// `[w0, …, w5]` of the account struct and `[{slot, word}]` of its `bytes` points' data (zether-prover `state`'s words).
     function _accountWords(address t, bytes32 ua) internal view returns (string memory words, string memory data) {
@@ -131,9 +181,9 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// Seed `i`'s account on `t` as zether-prover `state` reads it: the balance forge funded, `accSeq`, the block, `psid`
     /// and the raw words.
     function _accountReq(address t, uint256 i) internal view returns (string memory) {
-        (string memory words, string memory data) = _accountWords(t, ZetherTypes.UA.unwrap(seeds[i].u.ua));
+        (string memory words, string memory data) = _accountWords(t, _ua(i));
         return string.concat(
-            _n("balance", seeds[i].balance),
+            _n("balance", bal[t][i]),
             ",",
             _n("accSeq", NormalZetherToken(t).accountState(seeds[i].u.ua).accSeq),
             ",",
@@ -148,40 +198,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
     }
 
-    /// Seed `i`'s hidden self-deposit of `v` on `t`: the label and the transfer's salt (`ρ`'s, ZAP-0053).
-    function _depositHidden(address t, uint256 i, uint64 v, bool compact)
-        internal
-        returns (bytes32 label, bytes16 salt)
-    {
-        string memory req = string.concat(
-            "{",
-            _s("cmd", "depositHidden"),
-            ",",
-            _seedReq(i),
-            ",",
-            _loc(t),
-            ",",
-            _n("amount", v),
-            ',"compact":',
-            compact ? "true" : "false",
-            ",",
-            _s("hPool", vm.toString(abi.encode(IZetherPool(t).poolSink()))),
-            ",",
-            _n("validUntilBlock", VUB),
-            ",",
-            _accountReq(t, i),
-            "}"
-        );
-        string memory r = _ffi(req);
-        (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
-        require(ok, "mtxPoolDepositHidden");
-        label = abi.decode(ret, (bytes32));
-        assertEq(label, vm.parseJsonBytes32(r, ".label"), "the label is ua-rs's");
-        salt = bytes16(uint128(uint256(_w(vm.parseJsonBytes(r, ".transfer"), 13 * 32))));
-        seeds[i].balance -= v;
-    }
-
-    /// An own deposit's public fields: its label, value and the `source`, `nonce` and salt `ρ` is drawn over.
+    /// An own deposit's public fields: its label, value, `source` and the `nonce` and salt `ρ` is drawn over.
     struct Own {
         bytes32 label;
         uint64 v;
@@ -189,7 +206,68 @@ contract PoolStateVectorsTest is PoolEntryBase {
         uint64 nonce;
     }
 
-    function _opening(address t, Own memory o) internal view returns (string memory) {
+    /// Seed `i`'s hidden deposit of `V` on `t` (`extra`: a payee, `creator`); its public fields.
+    function _depositHidden(address t, uint256 i, string memory extra) internal returns (Own memory o) {
+        o.nonce = NormalZetherToken(t).accountState(seeds[i].u.ua).sendCounter;
+        string memory r = _ffi(
+            string.concat(
+                "{",
+                _s("cmd", "depositHidden"),
+                ",",
+                _seedReq(i),
+                ",",
+                _loc(t),
+                ",",
+                _n("amount", V),
+                ",",
+                _b("compact", dMode == 1),
+                ",",
+                _s("hPool", vm.toString(abi.encode(IZetherPool(t).poolSink()))),
+                ",",
+                _accountReq(t, i),
+                extra,
+                "}"
+            )
+        );
+        (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
+        _ok(ok, ret, "mtxPoolDepositHidden");
+        o.label = abi.decode(ret, (bytes32));
+        assertEq(o.label, vm.parseJsonBytes32(r, ".label"), "the label is ua-rs's");
+        o.salt = bytes16(uint128(uint256(_w(vm.parseJsonBytes(r, ".transfer"), 13 * 32))));
+        o.v = V;
+        bal[t][i] -= V;
+    }
+
+    /// Seed `i`'s native id's public deposit of `V` on `t` (`extra`: a payee, `creator`); its public fields.
+    function _depositPublic(address t, uint256 i, string memory extra) internal returns (Own memory o) {
+        o.nonce = IZetherPool(t).poolNonce(_nid(i));
+        string memory r = _ffi(
+            string.concat(
+                "{",
+                _s("cmd", "depositPublic"),
+                ",",
+                _seedReq(i),
+                ",",
+                _loc(t),
+                ",",
+                _n("amount", V),
+                ",",
+                _n("nonce", o.nonce),
+                extra,
+                "}"
+            )
+        );
+        (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
+        _ok(ok, ret, "mtxPoolDepositPublic");
+        o.label = vm.parseJsonBytes32(r, ".label");
+        assertEq(IZetherPool(t).poolDeposit(o.label).depositor, _nid(i), "the label is ua-rs's");
+        o.salt = bytes16(vm.parseJsonBytes(r, ".salt"));
+        o.v = V;
+    }
+
+    // ------------------------------------------------------------------ the openings
+
+    function _ownOpening(address t, Own memory o) internal view returns (string memory) {
         return string.concat(
             '"opening":{',
             _n("v", o.v),
@@ -205,6 +283,48 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
     }
 
+    /// The change of the spend `nf` (value `v` of the line `label`, the owner's `k` under `version`).
+    function _changeOpening(bytes32 nf, uint64 v, bytes32 label, uint256 k, uint256 version, bool creator)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            '"opening":{"change":{',
+            _s("nf", vm.toString(nf)),
+            ",",
+            _n("v", v),
+            ",",
+            _s("label", vm.toString(label)),
+            ",",
+            _n("k", k),
+            ",",
+            _n("version", version),
+            ",",
+            _b("creator", creator),
+            "}}"
+        );
+    }
+
+    /// The delivery record of the leaf at `index`, read from `poolDeliveries`, opened with payment KEM version 1.
+    function _deliveryOpening(address t, uint32 index) internal view returns (string memory) {
+        IZetherPool p = IZetherPool(t);
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = p.poolDeliveries(0, uint32(p.poolDeliveryCount()));
+        for (uint256 i; i < d.length; ++i) {
+            if (d[i].leafIndex != index) continue;
+            return string.concat(
+                '"opening":{"delivery":{',
+                _n("version", 1),
+                ",",
+                _s("kemCt", vm.toString(d[i].delivery.kemCt)),
+                ",",
+                _s("sealedNote", vm.toString(d[i].delivery.sealedNote)),
+                "}}"
+            );
+        }
+        revert("no delivery record at the index");
+    }
+
     /// The note at `index` with the leaves from 0 as read.
     function _at(address t, uint32 index) internal view returns (string memory) {
         IZetherPool p = IZetherPool(t);
@@ -215,12 +335,16 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
     }
 
-    /// Seed `i`'s public-amount withdraw of `amount` (leg `ZETHER`, to its own Zether UA, no fee) of its own deposit `o`.
-    function _withdrawOwn(address t, uint256 i, Own memory o, uint64 amount) internal returns (bytes32 nf) {
-        bytes32 ua = ZetherTypes.UA.unwrap(seeds[i].u.ua);
-        string memory req = string.concat(
+    // ------------------------------------------------------------------ the spends
+
+    /// A spend's request head: seed `i` proving on the handle of `ua` at `index` with `opening`.
+    function _spendReq(address t, string memory cmd, uint256 i, bytes32 ua, uint32 index, string memory opening)
+        internal
+        returns (string memory)
+    {
+        return string.concat(
             "{",
-            _s("cmd", "withdraw"),
+            _s("cmd", cmd),
             ",",
             _seedReq(i),
             ",",
@@ -228,27 +352,35 @@ contract PoolStateVectorsTest is PoolEntryBase {
             ",",
             _s("ua", vm.toString(ua)),
             ",",
-            _at(t, IZetherPool(t).poolDeposit(o.label).leafIndex),
+            _at(t, index),
             ",",
-            _opening(t, o),
+            opening,
             ","
         );
-        req = string.concat(
-            req,
-            _n("leg", 2),
-            ",",
-            _s("recipient", vm.toString(ua)),
-            ",",
-            _n("amount", amount),
-            ",",
-            _s("relayer", vm.toString(bytes32(0))),
-            ",",
-            _n("fee", 0),
-            ",",
-            _n("validUntilBlock", VUB),
-            "}"
+    }
+
+    /// A public-amount withdraw (leg `ZETHER` to `to`, no fee) of `amount`; its nullifier.
+    function _withdraw(address t, string memory head, bytes32 to, uint64 amount, bool creator)
+        internal
+        returns (bytes32 nf)
+    {
+        string memory r = _ffi(
+            string.concat(
+                head,
+                _n("leg", 2),
+                ",",
+                _s("recipient", vm.toString(to)),
+                ",",
+                _n("amount", amount),
+                ",",
+                _s("relayer", vm.toString(bytes32(0))),
+                ",",
+                _n("fee", 0),
+                ",",
+                _b("creator", creator),
+                "}"
+            )
         );
-        string memory r = _ffi(req);
         ZetherPoolTypes.ZetherPoolWithdraw memory w = ZetherPoolTypes.ZetherPoolWithdraw(
             NormalZetherToken(t).chainUid(),
             vm.parseJsonBytes32(r, ".root"),
@@ -256,7 +388,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
             vm.parseJsonBytes32(r, ".nullifier"),
             vm.parseJsonBytes32(r, ".changeLeaf"),
             2,
-            ua,
+            to,
             amount,
             bytes32(0),
             0,
@@ -266,6 +398,110 @@ contract PoolStateVectorsTest is PoolEntryBase {
         ZetherPoolTypes.ZetherPoolAuditorLink memory noLink;
         IZetherPool(t).mtxPoolWithdraw(w, none, noLink, vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
+    }
+
+    /// A hidden-amount withdraw of `amount` to seed `to`'s Zether UA, the auditor copy at the token's current epoch, no
+    /// fee; its nullifier.
+    function _withdrawHidden(address t, string memory head, uint256 to, uint64 amount) internal returns (bytes32 nf) {
+        (uint32 epoch,,,,) = NormalZetherToken(t).auditorState();
+        string memory r = _ffi(
+            string.concat(
+                head,
+                _s("yRcpt", vm.toString(seeds[to].u.y)),
+                ',"auditorCopy":true,"auditor":{',
+                _s("key", vm.toString(NormalZetherToken(t).auditorKey())),
+                ",",
+                _n("epoch", epoch),
+                "},",
+                _s("recipient", vm.toString(_ua(to))),
+                ",",
+                _n("amount", amount),
+                ",",
+                _s("relayer", vm.toString(bytes32(0))),
+                ",",
+                _n("fee", 0),
+                "}"
+            )
+        );
+        ZetherPoolTypes.ZetherPoolWithdrawHidden memory w = ZetherPoolTypes.ZetherPoolWithdrawHidden(
+            NormalZetherToken(t).chainUid(),
+            vm.parseJsonBytes32(r, ".root"),
+            vm.parseJsonBytes32(r, ".aspRoot"),
+            vm.parseJsonBytes32(r, ".nullifier"),
+            vm.parseJsonBytes32(r, ".changeLeaf"),
+            _ua(to),
+            vm.parseJsonBytes32(r, ".wMemo"),
+            bytes32(0),
+            0,
+            VUB
+        );
+        (ZetherPoolTypes.ZetherPoolCredit memory c, ZetherPoolTypes.ZetherPoolCreditSigma memory s) =
+            _credit(vm.parseJsonBytes(r, ".credit"));
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory noLink;
+        IZetherPool(t).mtxPoolWithdrawHidden(w, c, s, none, noLink, vm.parseJsonBytes(r, ".proof"));
+        nf = w.nullifier;
+        pend[t][to] += amount;
+    }
+
+    /// The credit and its Σ from the prover's bytes: five points, then Σ's five points, five scalars and the PoK.
+    function _credit(bytes memory b)
+        internal
+        pure
+        returns (ZetherPoolTypes.ZetherPoolCredit memory c, ZetherPoolTypes.ZetherPoolCreditSigma memory s)
+    {
+        require(b.length == 10 * PT + 5 * 32 + PT + 3 * 32, "credit bytes");
+        c = ZetherPoolTypes.ZetherPoolCredit(_pt(b, 0), _pt(b, PT), _pt(b, 2 * PT), _pt(b, 3 * PT), _pt(b, 4 * PT));
+        (s.a1, s.a2, s.a3, s.a4, s.a5) =
+        (_pt(b, 5 * PT), _pt(b, 6 * PT), _pt(b, 7 * PT), _pt(b, 8 * PT), _pt(b, 9 * PT));
+        uint256 z = 10 * PT;
+        (s.zW, s.zS, s.zT, s.zR0, s.zR1) =
+        (
+            uint256(_w(b, z)),
+            uint256(_w(b, z + 32)),
+            uint256(_w(b, z + 64)),
+            uint256(_w(b, z + 96)),
+            uint256(_w(b, z + 128))
+        );
+        z += 160;
+        s.pok = ZetherPoolTypes.ZetherPoolOpeningPok(
+            _pt(b, z), uint256(_w(b, z + PT)), uint256(_w(b, z + PT + 32)), uint256(_w(b, z + PT + 64))
+        );
+    }
+
+    /// A ragequit of `value` proved from `head`, the label's record `(depositor, source, nonce)`, signed by seed
+    /// `signer`'s native id.
+    function _ragequit(
+        address t,
+        string memory head,
+        bytes32 depositor,
+        uint256 source,
+        uint64 nonce,
+        uint64 value,
+        uint256 signer,
+        bool creator
+    ) internal {
+        string memory r = _ffi(
+            string.concat(
+                head,
+                '"record":{',
+                _s("depositor", vm.toString(depositor)),
+                ",",
+                _n("source", source),
+                ",",
+                _n("nonce", nonce),
+                "},",
+                _n("value", value),
+                ",",
+                _s("signer", seeds[signer].id),
+                ",",
+                _b("creator", creator),
+                "}"
+            )
+        );
+        (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
+        _ok(ok, ret, "mtxPoolRagequit");
+        assertTrue(IZetherPool(t).poolNullifier(vm.parseJsonBytes32(r, ".nullifier")).kind != 0, "the ragequit landed");
     }
 
     // ------------------------------------------------------------------ the words
@@ -292,6 +528,17 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
     }
 
+    /// `[[address, runtime code], …]` of every contract `t` created (`CREATE`, nonce 1 on), in creation order.
+    function _code(address t) internal view returns (string memory out, address[] memory made) {
+        uint256 n = vm.getNonce(t);
+        made = new address[](n - 1);
+        for (uint256 i = 1; i < n; ++i) {
+            address a = vm.computeCreateAddress(t, i);
+            made[i - 1] = a;
+            out = string.concat(out, i == 1 ? "" : ",", '["', vm.toString(a), '","', vm.toString(a.code), '"]');
+        }
+    }
+
     function _has(bytes32[] memory slots, uint256 s) internal pure returns (bool) {
         for (uint256 i; i < slots.length; ++i) {
             if (slots[i] == bytes32(s)) return true;
@@ -299,8 +546,16 @@ contract PoolStateVectorsTest is PoolEntryBase {
         return false;
     }
 
-    /// The words read back at the pinned layout equal the views' answers: the counters, every leaf, each label's record.
-    function _check(address t, bytes32[] memory slots, bytes32[] memory labels) internal view {
+    function _made(address[] memory made, address a) internal view returns (bool) {
+        for (uint256 i; i < made.length; ++i) {
+            if (made[i] == a) return a.code.length != 0;
+        }
+        return false;
+    }
+
+    /// The words read back at the pinned layout equal the views' answers: the counters, every leaf, each deposit's
+    /// record, each spend's nullifier and credit, each delivery's leaf index and record code.
+    function _check(address t, bytes32[] memory slots, address[] memory made) internal view {
         IZetherPool p = IZetherPool(t);
         uint256 c = uint256(vm.load(t, bytes32(PROOT + 5)));
         assertTrue(_has(slots, PROOT + 5), "the counters word is written");
@@ -312,6 +567,21 @@ contract PoolStateVectorsTest is PoolEntryBase {
             assertTrue(_has(slots, s), "every leaf's word is written");
             assertEq(vm.load(t, bytes32(s)), leaves[i], "leaves[i]");
         }
+        _checkDeposits(t, slots);
+        _checkSpends(t, slots, made, uint64(c >> 128));
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = p.poolDeliveries(0, uint32(p.poolDeliveryCount()));
+        for (uint256 i; i < d.length; ++i) {
+            uint256 s = uint256(keccak256(abi.encode(i, PROOT + 75)));
+            uint256 w = uint256(vm.load(t, bytes32(s)));
+            assertTrue(_has(slots, s), "every delivery's word is written");
+            assertEq(uint32(w), d[i].leafIndex, "deliveries[i].leafIndex at byte 0");
+            assertTrue(_made(made, address(uint160(w >> 32))), "deliveries[i].pointer at byte 4: a record's code");
+        }
+    }
+
+    function _checkDeposits(address t, bytes32[] memory slots) internal view {
+        IZetherPool p = IZetherPool(t);
+        (bytes32[] memory labels,) = p.poolDeposits(0, uint32(p.poolDepositCount()));
         for (uint256 i; i < labels.length; ++i) {
             ZetherPoolTypes.ZetherPoolDepositRecord memory r = p.poolDeposit(labels[i]);
             uint256 s = uint256(keccak256(abi.encode(labels[i], PROOT + 72)));
@@ -324,26 +594,46 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
     }
 
-    // ------------------------------------------------------------------ the histories
-
-    function _token(bool compact) internal returns (address t) {
-        dMode = compact ? 1 : 0;
-        t = _ptoken(2, false);
-        dMode = 0;
+    function _checkSpends(address t, bytes32[] memory slots, address[] memory made, uint64 count) internal view {
+        (ZetherPoolTypes.ZetherPoolSpendRecord[] memory sp, uint64 n) = IZetherPool(t).poolSpends(0, 100);
+        assertEq(count, n, "spendCount at byte 16");
+        for (uint256 i; i < sp.length; ++i) {
+            uint256 s = uint256(keccak256(abi.encode(i, PROOT + 71)));
+            assertTrue(_has(slots, s), "every spend's word is written");
+            assertEq(vm.load(t, bytes32(s)), sp[i].nullifier, "spends[i]");
+            assertTrue(_has(slots, uint256(keccak256(abi.encode(sp[i].nullifier, PROOT + 69)))), "the nullifier's word");
+            if (sp[i].credit.cW.x0 == 0 && sp[i].credit.cW.x1 == 0) continue;
+            uint256 cw = uint256(vm.load(t, keccak256(abi.encode(sp[i].nullifier, PROOT + 170))));
+            assertEq(uint32(cw >> 160), sp[i].credit.keyEpoch, "poolCredits.keyEpoch at byte 20");
+            address ptr = address(uint160(cw));
+            assertTrue(ptr == address(0) || _made(made, ptr), "poolCredits.pointer: a record's code");
+        }
     }
 
-    /// The base history (part 1 of Task 20): seed `pq_kat`'s hidden self-deposit, then a partial withdraw of it.
-    function _base(string memory name, bool compact, uint256 a) internal {
-        vm.record();
-        address t = _token(compact);
-        _fundSeed(t, a);
-        uint64 nonce = NormalZetherToken(t).accountState(seeds[a].u.ua).sendCounter;
-        (bytes32 l0, bytes16 salt) = _depositHidden(t, a, V, compact);
-        _withdrawOwn(t, a, Own(l0, V, salt, nonce), 300);
-        bytes32[] memory labels = new bytes32[](1);
-        labels[0] = l0;
+    // ------------------------------------------------------------------ the tokens
+
+    /// Kind 2, `CUSTOM` with the denomination `V`: `LINEAGE` with an `OPTIONAL` auditor the fixture may replace, or
+    /// `CREATOR` without one; `BUNDLE` or `COMPACT` (`compact`).
+    function _token(bool creator, bool compact) internal returns (address t) {
+        IFactoryToken.ZetherPoolConfig memory z = _zp(1);
+        z.denominations = new uint64[](1);
+        z.denominations[0] = V;
+        z.ragequitMode = creator ? 1 : 0;
+        dMode = compact ? 1 : 0;
+        IFactoryToken.TokenConfig memory c = _pcfg(2, !creator, z);
+        if (!creator) {
+            c.features |= uint256(1) << GovernanceBits.AUDITOR;
+            (c.admin, c.lockedFeatures) = (nid(address(this)), 0);
+        }
+        t = factory.createToken(IOpenFactory.TokenKind(2), _release(2, SET_OK), abi.encode(c), bytes32(++saltN));
+        if (!creator) IGovernance(t).grantRole(GovernanceBits.AUDITOR, nid(address(this)), EnvKit.codeUidOf(t));
+    }
+
+    /// The history's page set: the words and the code, checked, appended to the file's histories.
+    function _page(string memory name, address t) internal {
         (string memory words, bytes32[] memory slots) = _words(t);
-        _check(t, slots, labels);
+        (string memory code, address[] memory made) = _code(t);
+        _check(t, slots, made);
         histories = string.concat(
             histories,
             bytes(histories).length == 0 ? "" : ",\n    ",
@@ -355,15 +645,117 @@ contract PoolStateVectorsTest is PoolEntryBase {
             _s("chainUid", vm.toString(NormalZetherToken(t).chainUid())),
             ',"pageSets":[{"name":"final","words":[',
             words,
+            '],"code":[',
+            code,
             "]}]}"
         );
     }
 
+    // ------------------------------------------------------------------ the histories
+
+    /// `a`'s hidden self-deposit and two partial withdraws along its line (the second from the first's change).
+    function _ownLine(address t, uint256 a) internal {
+        Own memory h1 = _depositHidden(t, a, "");
+        uint32 i1 = IZetherPool(t).poolDeposit(h1.label).leafIndex;
+        bytes32 nf = _withdraw(t, _spendReq(t, "withdraw", a, _ua(a), i1, _ownOpening(t, h1)), _ua(a), 300, false);
+        nf = _withdraw(
+            t,
+            _spendReq(t, "withdraw", a, _ua(a), i1 + 1, _changeOpening(nf, V - 300, h1.label, 0, 0, false)),
+            _ua(a),
+            200,
+            false
+        );
+        pend[t][a] += 500;
+    }
+
+    /// `a`'s native id's public self-deposit and its ragequit.
+    function _publicRagequit(address t, uint256 a) internal {
+        Own memory p1 = _depositPublic(t, a, "");
+        _ragequit(
+            t,
+            _spendReq(t, "ragequit", a, _nid(a), IZetherPool(t).poolDeposit(p1.label).leafIndex, _ownOpening(t, p1)),
+            _nid(a),
+            2,
+            p1.nonce,
+            V,
+            a,
+            false
+        );
+    }
+
+    /// A hidden-amount withdraw to `a` before and after the auditor key's replacement, the second of `b`'s unrelated note.
+    function _credits(address t, uint256 a, uint256 b) internal {
+        Own memory h2 = _depositHidden(t, a, "");
+        _withdrawHidden(
+            t,
+            _spendReq(t, "withdraw", a, _ua(a), IZetherPool(t).poolDeposit(h2.label).leafIndex, _ownOpening(t, h2)),
+            a,
+            250
+        );
+        NormalZetherToken(t)
+            .setAuditorKey(
+                ZetherKeys.pub(X_AUD2, bls), 1, _auditorPop(NormalZetherToken(t), X_AUD2, 1), EnvKit.codeUidOf(t)
+            );
+        Own memory h3 = _depositHidden(t, b, "");
+        _withdrawHidden(
+            t,
+            _spendReq(t, "withdraw", b, _ua(b), IZetherPool(t).poolDeposit(h3.label).leafIndex, _ownOpening(t, h3)),
+            a,
+            150
+        );
+    }
+
+    /// ZAP-0053's recovery list on a `LINEAGE` token (seeds `a`, `b`): `a`'s hidden self-deposit and two partial withdraws
+    /// along its line; `a`'s native id's public self-deposit and its ragequit; `a`'s hidden self-deposit spent by a
+    /// hidden-amount withdraw to `a` with the auditor copy; the auditor key replaced; `b`'s hidden self-deposit spent by a
+    /// hidden-amount withdraw to `a` (a credit from an unrelated note) under the new key; `a`'s roll-over of both
+    /// credits; `a`'s hidden deposit for `b` (a received note).
+    function _lineage(string memory name, bool compact, uint256 a, uint256 b) internal {
+        vm.record();
+        address t = _token(false, compact);
+        _fundSeed(t, a);
+        _fundSeed(t, b);
+        _public(NormalZetherToken(t), seeds[a].native, 10 * V * SCALE);
+        _ownLine(t, a);
+        _publicRagequit(t, a);
+        _credits(t, a, b);
+        _rollOver(t, a);
+        // a hidden deposit for b: b's received note
+        _depositHidden(t, a, string.concat(",", _payee(b, 1)));
+        _page(name, t);
+    }
+
+    /// On a `CREATOR` token: `a`'s native id's public deposit for `b`, `b`'s partial withdraw of it (its delivery opened),
+    /// and the ragequit of `b`'s change (proved by `b`, signed by the label's depositor).
+    function _creator(string memory name, bool compact, uint256 a, uint256 b) internal {
+        vm.record();
+        address t = _token(true, compact);
+        _public(NormalZetherToken(t), seeds[a].native, 10 * V * SCALE);
+        Own memory p = _depositPublic(t, a, string.concat(",", _payee(b, 1), ',"creator":true'));
+        uint32 i = IZetherPool(t).poolDeposit(p.label).leafIndex;
+        bytes32 nf = _withdraw(t, _spendReq(t, "withdraw", b, _ua(b), i, _deliveryOpening(t, i)), _ua(b), 400, true);
+        _ragequit(
+            t,
+            _spendReq(t, "ragequit", b, _ua(b), i + 1, _changeOpening(nf, V - 400, p.label, 1, 1, true)),
+            _nid(a),
+            2,
+            p.nonce,
+            V - 400,
+            a,
+            true
+        );
+        _page(name, t);
+    }
+
     function test_poolStateVectors() public {
         uint256 a = _seed("pq_kat", 0, address(0x5EED01));
-        _base("base_bundle", false, a);
+        uint256 b = _seed("bip39_test", 0, address(0x5EED02));
+        _lineage("lineage_bundle", false, a, b);
+        _creator("creator_bundle", false, a, b);
+        _lineage("lineage_compact", true, a, b);
+        _creator("creator_compact", true, a, b);
         string memory out = string.concat(
-            '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
+            '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),
             ',\n  "histories": [\n    ',
             histories,

@@ -11,12 +11,15 @@ use rand_chacha::ChaCha20Rng;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_pool::keys::PoolKeys;
 use scaas_ua::facade::zether_pool::tree::TreeState;
-use scaas_ua::facade::zether_pool::typed::PoolDomain;
+use scaas_ua::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
+use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
 use scaas_ua::wallet::entries::entry;
 use scaas_ua::wallet::{
-    DepositShown, HiddenDepositArgs, NoteOpening, Wallet, WithdrawArgs, WithdrawPayout,
-    ZetherPoolSpend,
+    sign_ragequit, DepositShown, DepositSignature, DepositSigner, HiddenDepositArgs, LabelRecord,
+    NativeKey, Network, NoteOpening, PublicDepositArgs, RagequitArgs, RagequitShown, Wallet,
+    WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, POOL_MARK_HEAD,
 };
+use scaas_ua::Domain;
 use serde_json::{json, Value};
 use std::io::Read;
 
@@ -104,7 +107,80 @@ fn account(r: &Value) -> R<Value> {
             .map_err(|e| format!("{e:?}"))?,
     )
     .map_err(|e| e.to_string())?;
-    Ok(json!({"ua": hx(&k.ua()), "y": hx(&k.y()), "pop": pop["pop"]}))
+    Ok(
+        json!({"ua": hx(&k.ua()), "y": hx(&k.y()), "pop": pop["pop"], "native": hx(&native_id(&native(&w)?)[12..])}),
+    )
+}
+
+/// The seed's EVM native key at index 0, the public depositor of the histories.
+fn native(w: &Wallet) -> R<NativeKey> {
+    w.native_key(Network::Evm, 0, None)
+        .map_err(|e| format!("{e:?}"))
+}
+
+/// A native id: 12 zero bytes and the address.
+fn native_id(n: &NativeKey) -> [u8; 32] {
+    let a =
+        hex::decode(n.address().unwrap_or_default().trim_start_matches("0x")).unwrap_or_default();
+    let mut id = [0u8; 32];
+    id[32 - a.len().min(20)..].copy_from_slice(&a[..a.len().min(20)]);
+    id
+}
+
+/// The registry domain a native id signs `UAAuth` under (`registry`, `regGeneration`, `regChainUid`).
+fn registry(r: &Value) -> R<Domain> {
+    Ok(Domain {
+        generation: u32::try_from(num(r, "regGeneration")?).map_err(|e| e.to_string())?,
+        chain_id: num(r, "chainId")?,
+        registry: fixed(r, "registry")?,
+        chain_uid: fixed(r, "regChainUid")?,
+    })
+}
+
+/// `payee`: `{seed, account, k}`, the payee's Zether UA's request of payment KEM version 1 at `k`, issued by its own
+/// handle against its own key's hash (Task 11's form) and checked for this pool; absent: "self".
+fn payee(r: &Value, d: &PoolDomain) -> R<Option<PaymentRequest>> {
+    let Some(p) = r.get("payee") else {
+        return Ok(None);
+    };
+    let w = wallet(get(p, "seed")?.as_str().unwrap_or_default())?;
+    let ua = zkey(&w, p)?.ua();
+    let registered = w
+        .payment_kem_key(ua, 1, 1)
+        .map_err(|e| format!("{e:?}"))?
+        .kem_pk_hash();
+    let k = u32::try_from(num(p, "k")?).map_err(|e| e.to_string())?;
+    let f = w
+        .zether_pool_spend(ua, d.chain_uid, d.contract)
+        .and_then(|h| h.issue_request(1, k, &registered))
+        .map_err(|e| format!("{e:?}"))?;
+    request_check(&f, &d.chain_uid, &d.contract)
+        .map(Some)
+        .map_err(|e| format!("{e:?}"))
+}
+
+fn terms(q: &PaymentRequest) -> PayeeTerms {
+    PayeeTerms {
+        recipient: q.recipient(),
+        kem_version: q.kem_version(),
+        kem_pk_hash: q.kem_pk_hash(),
+        k: q.k(),
+        a_k: q.a_k(),
+    }
+}
+
+fn flag(r: &Value, k: &str) -> bool {
+    r.get(k).and_then(Value::as_bool) == Some(true)
+}
+
+/// A single key's signature in the entry's `@ua` form.
+fn ua_sig(s: &DepositSignature) -> R<Value> {
+    match s {
+        DepositSignature::Ua(s) => {
+            Ok(json!({"keyData": hx(&s.key_data), "signature": hx(&s.signature), "members": []}))
+        }
+        _ => Err("not a single key's signature".into()),
+    }
 }
 
 /// `depositHidden`: a self-deposit of `amount` from the account words forge read; the entry's calldata.
@@ -129,25 +205,26 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
         get(r, "compact")?.as_bool() == Some(true),
     );
     let h_pool = bytes(r, "hPool")?;
+    let req = payee(r, &d)?;
     let args = HiddenDepositArgs {
         domain: &d,
         amount,
-        payee: None,
+        payee: req.as_ref(),
         compact,
         h_pool: &h_pool,
         auditor: None,
         fee: 0,
         beneficiary: [0; 32],
         valid_until_block: num(r, "validUntilBlock")?,
-        creator: false,
-        dummy: false,
+        creator: flag(r, "creator"),
+        dummy: flag(r, "dummy"),
         account: &words,
     };
     let shown = DepositShown {
         amount,
         fee: 0,
         auditor: false,
-        payee: None,
+        payee: req.as_ref().map(terms),
         group_terms: false,
         attesting: None,
     };
@@ -173,35 +250,171 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
     )
 }
 
-/// `withdraw`: a public-amount withdraw on `leg` of the own deposit (`v`, `label`, `source`, `nonce`, `salt`) at `index`,
-/// the leaves from 0 as forge read them; the withdraw's fields and proof.
+/// `depositPublic`: the seed's native id's public deposit of `amount` (a denomination) at its `nonce`, to `payee` or
+/// "self", signed by `UAAuth` under the registry domain; the entry's calldata.
+fn deposit_public(r: &Value) -> R<Value> {
+    let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
+    let d = domain(r)?;
+    let n = native(&w)?;
+    let h = spend(&w, r, native_id(&n))?;
+    let req = payee(r, &d)?;
+    let amount = num(r, "amount")?;
+    let args = PublicDepositArgs {
+        domain: &d,
+        denomination: amount,
+        payee: req.as_ref(),
+        nonce: num(r, "nonce")?,
+        valid_until_block: num(r, "validUntilBlock")?,
+        creator: flag(r, "creator"),
+        dummy: flag(r, "dummy"),
+    };
+    let shown = DepositShown {
+        amount,
+        fee: 0,
+        auditor: false,
+        payee: req.as_ref().map(terms),
+        group_terms: false,
+        attesting: None,
+    };
+    let reg = registry(r)?;
+    let by = DepositSigner::Native {
+        key: &n,
+        registry: &reg,
+    };
+    let mut g = rng(r)?;
+    let mut draw = |n: usize| -> Vec<u8> {
+        let mut b = vec![0u8; n];
+        rand_chacha::rand_core::RngCore::fill_bytes(&mut g, &mut b);
+        b
+    };
+    let (salt, m, e, iv) = (draw(16), draw(32), draw(32), draw(12));
+    let p = h
+        .vectors_deposit_public(
+            &args,
+            &shown,
+            Some(&by),
+            salt.try_into().unwrap_or_default(),
+            m.try_into().unwrap_or_default(),
+            e.try_into().unwrap_or_default(),
+            iv.try_into().unwrap_or_default(),
+        )
+        .map_err(|e| format!("{e:?}"))?;
+    let sig = ua_sig(p.signature.as_ref().ok_or("unsigned")?)?;
+    let b = entry(
+        "ZetherPoolDepositPublic",
+        "zether",
+        &d.contract,
+        &p.typed.to_value()["message"],
+        &json!({"delivery": p.fields["delivery"]}),
+        &sig,
+    )
+    .map_err(|e| format!("entry: {e:?}"))?;
+    Ok(
+        json!({"calldata": hx(&b.calldata), "label": hx(&p.label), "leaf": hx(&p.leaf),
+        "salt": p.fields["salt"]}),
+    )
+}
+
+/// The opening of the note at `index` (`opening`): `deposit` (an own deposit's public fields), `delivery` (a received
+/// note's record, payment KEM `version`), or `change` (the change of the spend `nf` this handle made, its value `v`,
+/// `label` and `k` under `version`: `ρ′` the handle's change row, `owner2` its address under `CREATOR`, kept as a head
+/// entry at `index`).
+fn opening(h: &ZetherPoolSpend, o: &Value, index: u32, entry: &mut String) -> R<(u64, u8)> {
+    if let Some(c) = o.get("change") {
+        let version = num(c, "version")?;
+        let k = u32::try_from(num(c, "k")?).map_err(|e| e.to_string())?;
+        let a = h.address(version, k).map_err(|e| format!("{e:?}"))?;
+        let rho2 = h
+            .vectors_rho_change(&fixed(c, "nf")?, flag(c, "creator").then_some(&a))
+            .map_err(|e| format!("{e:?}"))?;
+        let (e, _) = h
+            .vectors_keep(
+                POOL_MARK_HEAD,
+                u64::from(index),
+                num(c, "v")?,
+                &fixed(c, "label")?,
+                &rho2,
+                false,
+                k,
+                &a,
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        *entry = e;
+        return Ok((version, 2));
+    }
+    if o.get("delivery").is_some() {
+        return Ok((num(get(o, "delivery")?, "version")?, 1));
+    }
+    Ok((0, 0))
+}
+
+/// `withdraw`: a withdraw of `amount` from the note at `index` (its opening as [`opening`] reads it), the leaves from 0
+/// as forge read them: public on `leg`, or hidden to `yRcpt` with the `auditorCopy` choice under the token's `auditor`
+/// (`{key, epoch, full}`); the withdraw's fields, proof and, hidden, its credit and Σ.
 fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
     let d = domain(r)?;
     let h = spend(&w, r, fixed(r, "ua")?)?;
     let leaves = bytes(r, "leaves")?;
     let pages: [&[u8]; 1] = [&leaves];
+    let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
     let o = get(r, "opening")?;
-    let opening = NoteOpening::Deposit {
-        v: num(o, "v")?,
-        label: fixed(o, "label")?,
-        source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
-        nonce: num(o, "nonce")?,
-        salt: fixed(o, "salt")?,
+    let mut kept = String::new();
+    let (version, form) = opening(&h, o, index, &mut kept)?;
+    let (kem_ct, sealed) = match o.get("delivery") {
+        Some(x) => (bytes(x, "kemCt")?, bytes(x, "sealedNote")?),
+        None => (vec![], vec![]),
+    };
+    let opening = match form {
+        2 => NoteOpening::Kept {
+            version,
+            entry: &kept,
+        },
+        1 => NoteOpening::Delivery {
+            version,
+            kem_ct: &kem_ct,
+            sealed_note: &sealed,
+        },
+        _ => NoteOpening::Deposit {
+            v: num(o, "v")?,
+            label: fixed(o, "label")?,
+            source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
+            nonce: num(o, "nonce")?,
+            salt: fixed(o, "salt")?,
+        },
+    };
+    let (au_key, y_rcpt): ([u8; 128], [u8; 128]) = (
+        r.get("auditor").map_or(Ok([0; 128]), |a| fixed(a, "key"))?,
+        r.get("yRcpt").map_or(Ok([0; 128]), |_| fixed(r, "yRcpt"))?,
+    );
+    let auditor = match r.get("auditor") {
+        Some(a) => Some(WithdrawAuditor {
+            key: &au_key,
+            epoch: num(a, "epoch")?,
+            full: flag(a, "full"),
+        }),
+        None => None,
+    };
+    let payout = match r.get("yRcpt") {
+        Some(_) => WithdrawPayout::Hidden {
+            y_rcpt: &y_rcpt,
+            auditor_copy: flag(r, "auditorCopy"),
+        },
+        None => WithdrawPayout::Public {
+            leg: u8::try_from(num(r, "leg")?).map_err(|e| e.to_string())?,
+        },
     };
     let args = WithdrawArgs {
         domain: &d,
-        creator: false,
+        creator: flag(r, "creator"),
         auditor_link: false,
-        auditor: None,
-        index: u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?,
+        auditor,
+        index,
         from: &TreeState::empty(),
         pages: &pages,
         opening,
         association: None,
-        payout: WithdrawPayout::Public {
-            leg: u8::try_from(num(r, "leg")?).map_err(|e| e.to_string())?,
-        },
+        payout,
         recipient: fixed(r, "recipient")?,
         amount: num(r, "amount")?,
         relayer: fixed(r, "relayer")?,
@@ -212,10 +425,100 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let x = h
         .vectors_withdraw(keys, &args, None, &mut rng(r)?)
         .map_err(|e| format!("{e:?}"))?;
-    Ok(
-        json!({"root": hx(&x.out.root), "aspRoot": hx(&x.out.asp_root), "nullifier": hx(&x.out.nf),
-        "changeLeaf": hx(&x.out.change_leaf), "proof": hx(&x.out.proof)}),
+    let mut out = json!({"root": hx(&x.out.root), "aspRoot": hx(&x.out.asp_root), "nullifier": hx(&x.out.nf),
+        "changeLeaf": hx(&x.out.change_leaf), "wMemo": hx(&x.out.wmemo), "proof": hx(&x.out.proof)});
+    if let Some(c) = &x.out.credit {
+        // `ZetherPoolCredit`'s five points, then Σ's five points, five scalars and the PoK (a ‖ zV ‖ zR0 ‖ zR1)
+        let words = [
+            &c.c_w[..],
+            &c.d_w,
+            &c.c_wa,
+            &c.d_wa,
+            &c.ccp_w,
+            &c.a.concat(),
+            &c.z_w,
+            &c.z_s,
+            &c.z_t,
+            &c.z_r0,
+            &c.z_r1,
+            &c.pok,
+        ]
+        .concat();
+        out["credit"] = hx(&words).into();
+    }
+    Ok(out)
+}
+
+/// `ragequit`: the ragequit of the note at `index` (its opening as [`opening`] reads it) proved on the handle of `ua`,
+/// the label's `record` (`depositor`, `source`, `nonce`), signed by the seed `signer`'s native id under the registry
+/// domain; the entry's calldata.
+fn ragequit(r: &Value, keys: &PoolKeys) -> R<Value> {
+    let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
+    let d = domain(r)?;
+    let h = spend(&w, r, fixed(r, "ua")?)?;
+    let leaves = bytes(r, "leaves")?;
+    let pages: [&[u8]; 1] = [&leaves];
+    let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
+    let o = get(r, "opening")?;
+    let mut kept = String::new();
+    let (version, form) = opening(&h, o, index, &mut kept)?;
+    let opening = match form {
+        2 => NoteOpening::Kept {
+            version,
+            entry: &kept,
+        },
+        _ => NoteOpening::Deposit {
+            v: num(o, "v")?,
+            label: fixed(o, "label")?,
+            source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
+            nonce: num(o, "nonce")?,
+            salt: fixed(o, "salt")?,
+        },
+    };
+    let rec = get(r, "record")?;
+    let record = LabelRecord {
+        depositor: fixed(rec, "depositor")?,
+        source: u8::try_from(num(rec, "source")?).map_err(|e| e.to_string())?,
+        nonce: num(rec, "nonce")?,
+    };
+    let shown = RagequitShown {
+        depositor: record.depositor,
+        value: num(r, "value")?,
+    };
+    let args = RagequitArgs {
+        domain: &d,
+        creator: flag(r, "creator"),
+        index,
+        from: &TreeState::empty(),
+        pages: &pages,
+        opening,
+        record,
+        valid_until_block: num(r, "validUntilBlock")?,
+    };
+    let q = h
+        .ragequit(keys, &args, &shown)
+        .map_err(|e| format!("{e:?}"))?;
+    let sw = wallet(get(r, "signer")?.as_str().unwrap_or_default())?;
+    let (n, reg) = (native(&sw)?, registry(r)?);
+    let by = DepositSigner::Native {
+        key: &n,
+        registry: &reg,
+    };
+    let s = sign_ragequit(&d, &q.fields, &record, &shown, &by).map_err(|e| format!("{e:?}"))?;
+    let td = typed::ragequit(&d, &q.fields)
+        .map_err(|e| format!("{e:?}"))?
+        .signed
+        .ok_or("unsigned")?;
+    let b = entry(
+        "ZetherPoolRagequit",
+        "zether",
+        &d.contract,
+        &td.to_value()["message"],
+        &json!({"proof": q.fields["proof"]}),
+        &ua_sig(&s)?,
     )
+    .map_err(|e| format!("entry: {e:?}"))?;
+    Ok(json!({"calldata": hx(&b.calldata), "nullifier": q.fields["nullifier"]}))
 }
 
 fn main() {
@@ -230,7 +533,9 @@ fn main() {
             match get(&r, "cmd")?.as_str() {
                 Some("account") => account(&r),
                 Some("depositHidden") => deposit_hidden(&r, &keys),
+                Some("depositPublic") => deposit_public(&r),
                 Some("withdraw") => withdraw(&r, &keys),
+                Some("ragequit") => ragequit(&r, &keys),
                 c => Err(format!("unknown command {c:?}")),
             }
         });
