@@ -225,7 +225,9 @@ of its own, to hand the preimage to the receiver over any channel; that recovery
 payer may pay the same `pay_no` any number of times, with different amounts and tokens, from one device or several. A
 rescan of a `receive`, before or after a restart, builds a new payment as usual (a fresh `salt`), whether an earlier
 payment of that number is pending, unmatched or matched; the client blocks nothing and shows no Caution or other
-notice for it. §3.2's fallback after a silent bound relayer is a retry of the same `PayMeta` on the same lane and
+notice for it. One confirmation produces one signed payment: a resend or retry of that confirmation (another
+gateway, a restart, a hand-off sent again) reuses the same signed bytes, the same `salt`, lane and nonce, never a new
+payment. §3.2's fallback after a silent bound relayer, its one re-signature, is a retry of the same `PayMeta` on the same lane and
 nonce, at most one of the two landing, not a new payment. The receiver lists every settlement matched to a `payNo`,
 several per number allowed, with no "duplicate" or "overpaid" label; what it does with them is its own business.
 The receiver lists a
@@ -926,12 +928,10 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   Caution, not a copied expiry. A `signed-op` whose `valid_until` exceeds the lane horizon on a family that prunes lane state
   is refused as clientkeys refuses it ([CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004)).
 - **Replay.** The contracts' rules hold: a signature runs at most once (its lane nonce), and a scanned `signed-op` already
-  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at nonce 0
-  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)), the only payment nonce the signers accept
-  ([CLI-SGN-0005](../../clients/signers-clientkeys.md#CLI-SGN-0005)): for the same payer account, the same `PayMeta` and a
-  family that keeps its lane state, a second scan finds the lane spent (or the first payment still pending) and the review
-  says "you paid this request on <date>" (or "pending"); the client offers no second payment of that request, a further
-  payment needs a new request from the payee (re-review 6, PR-19, controller call), and the review never
+  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at nonce 0 by default
+  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)): for the same payer account, the same `PayMeta` and a family that keeps
+  its lane state, a second scan finds the lane spent (or the first payment still pending) and the review says "you paid this
+  request on <date>" (or "pending"); paying again is offered only under a Caution, at the lane's next nonce, and the review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
   re-shown with another `salt` is a new payment, and so is every scan of a `receive` with `pay_no`, with no Caution or
   notice for an earlier payment of that number ([§3.1](#receive-payments-not-deduplicated), owner 2026-12-16). A `receive` carries no signature and replays nothing.
@@ -1001,9 +1001,8 @@ or notice, and the payment history still offers the first payment's preimage. Th
 pending before its `validUntil`, bound to a relayer that stays silent; that payment's fallback re-signs the same
 `PayMeta`, lane and nonce unbound, and at most one of those two lands. Land two payments of one `pay_no` with
 different amounts and different tokens: both land and the receiver lists both under that `payNo`, with no
-duplicate or overpaid label (owner 2026-12-16; re-review 6, PR-18). Rescan a public `pay-request` already paid by the same account: "you paid this request on
-<date>", no payment offered and zero signatures; a payment at nonce 1 of `payLane(entryRef)` handed to either payment
-signer is refused, nonce 0 the control (re-review 6, PR-19).
+duplicate or overpaid label (owner 2026-12-16; re-review 6, PR-18). Resend one confirmed payment of a `receive`
+with `pay_no` to two gateways and again after a restart: the same signed bytes each time and one settlement.
 Add otherwise equal EVM v3 token fixtures with `PAYABLE` ([CTR-TOK-0022](../../contracts/token-wrappers.md#CTR-TOK-0022))
 enabled and disabled. With `pay_no` the disabled fixture must give `QrPayMetaRefused` on export and import, as bytes
 and in both URI forms, while its ordinary transfer without `pay_no` passes as the control (re-review 4, PR-13).

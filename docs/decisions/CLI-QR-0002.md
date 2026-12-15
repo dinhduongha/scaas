@@ -104,11 +104,6 @@ the join, and offers it whenever the number is not delivered (re-review 6, Opus 
 a record, a rescan of the same `receive` opens the recovery view and builds no second payment with that `pay_no`
 ([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)).
 
-Change (2026-12-16, owner: no, controller call, status: SPECIFIED; re-review 6, PR-19). The client no longer offers
-to pay a public `pay-request` again at the lane's next nonce: the payment signers sign a payment only at nonce 0 of
-`payLane(entryRef)` ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005), unchanged), so a paid request offers
-no payment and a further payment needs a new request from the payee ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
-
 Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 6, PR-18). Payments of a `receive` with `pay_no`
 are not deduplicated. A payer may pay the same `pay_no` any number of times, with different amounts and tokens, from
 one device or several. The client blocks none of them and shows no Caution or other notice for an earlier payment of
@@ -122,3 +117,8 @@ re-review 5 Change above ("a rescan of the same `receive` opens the recovery vie
 QR §9's Caution on the client's own history of a payment with the same `pay_no`
 ([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#receive-payments-not-deduplicated)). A `pay-request` is
 unaffected.
+
+Change (2026-12-16, owner: no, controller call, status: SPECIFIED; re-review 6, PR-18). One confirmation of a
+`receive` payment produces one signed payment: a resend or retry of that confirmation reuses the same signed bytes
+(the same `salt`, lane and nonce), never a new payment
+([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#receive-payments-not-deduplicated)).
