@@ -196,8 +196,8 @@ that pool, off-chain or published (ZAP-0054): a payment through a published requ
 separate receiving channel is a pool-dedicated version the user publishes under, with no second dimension
 (controller call 74, review R3-X-1). The KEM root and `ivkSeed_v` take no chain, so version `v` is one key on every
 chain: a dedication is keyed by `(ua, 2, version)` on every chain, the wallet takes a version number unused in every
-registry it uses (versions are write-once in any order, so any unused `u64` serves) and refuses that number on another
-chain except for the same dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated
+registry it uses (versions are write-once in any order, so any unused `u64` serves). Only the identical
+`(chainUid, token)` can reuse that dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated
 limit): a pool dedicated after it already received under a shared version is seen by the per-version key only from the
 dedication point (a block of the pool's chain) onward; its earlier deliveries stay under the shared version, and
 showing them takes that version's key too, which opens every other pool on it; requests already issued for the pool

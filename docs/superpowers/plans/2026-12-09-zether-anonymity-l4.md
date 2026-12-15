@@ -223,6 +223,10 @@ applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
   --all-targets --features <cell> -- -D warnings` in both pool cells and CI's original cell. For changes
   outside the feature include CI's cell without `evm` and the affected library, `account_ops`,
   `confidential`, `confidential_pqz`, `history`, `completeness` and `feature_tree` suites where they apply.
+  For Task 10 also test and build with `--features vault,account,wallet,zether,zether-anon,admin`.
+  In this build without `pqz`, run `registration_without_pqz_signer_refused` red then green and use
+  the same features and filter for `reg-missing-signer-family-dropped`. Assert the test ran.
+  Keep the default registration with both signers in the pool cell.
 - **G-rpc** runs the task's own tests and build in `clients/scaas-rpc` with all features. At group end
   run its full `cargo test --locked --all-features` and Clippy through `scripts/capped`.
 - **G-trace** runs the task's own request traces as each read or class lands. At group end run Task 4's
@@ -550,7 +554,8 @@ checkpoint and restore it with the matching local state. Apply the
 
 **Required properties:** for each verified family-1 key the scan hands the delivery records outside its
 covered prefix to `poolScan` with the words read, including ZAP-0056's replay of older pages. Keep each accepted note.
-A failed open leaves no request, event or record. On a handle that returns the nullifier a note found spent is followed to its change leaf (ZAP-0053 (2))
+A failed open adds no request, event or note. A completed nonmatch counts toward ZAP-0056's coverage.
+On a handle that returns the nullifier a note found spent is followed to its change leaf (ZAP-0053 (2))
 and dropped only when no leaf matches; on an incoming handle it stays receipt-only. A fresh install recovers with
 `poolRecover` from whole pages alone, against a node that serves no logs. Before a received note is shown its label
 is checked in the pages held (`CHAIN_DERIVED`: not `excluded`; `NAMED_ASP`: ZAP-0026's spendability against the ASP
@@ -580,8 +585,12 @@ superseded head only once L3 resolves the change.
   (Task 27) against the log-less recording node, the trace held to Task 4's rule; each note state reached by one
   fixture and shown under its name; the tier rows (a full handle: an own hidden deposit's value `unknown`, a `wMemo`
   amount on that line `unverified`, a public withdraw's amount as recorded; an incoming handle: no balance, no spend
-  status); an unpassed delivery shown "unpassed" on every tier; a record for another UA: the request trace and the
-  event stream equal to a scan without it; a note in a non-final block not shown. Reopen and follow Task 5's
+  status); an unpassed delivery shown "unpassed" on every tier; a note in a non-final block not shown.
+  From the same checkpoint scan equal-sized pages with the same pointer and SSTORE2 read schedule.
+  Use a matching delivery in the last position, then repeat with a delivery of the same length for another UA.
+  Require identical request traces. Only the control yields a note. The foreign delivery emits no event or
+  log entry. In both runs separately check that the sealed coverage for the tested key advances through
+  the last position after the scan succeeds. Reopen and follow Task 5's
   unknown and above-bound heads across calls, checking each against canonical pages. Neither enters a proving
   call. A known-value head on a spend handle is the control. Run ZAP-0056's omitted-version test through
   restart and failover, including interruption before the checkpoint commits. Assert the replay trace,
@@ -595,7 +604,8 @@ superseded head only once L3 resolves the change.
   Reopen, validate the checkpoint and retry with the closing pages. Compare owners, heads and entries
   with a single complete run. Include a known-value transfer and a zero delivery count as controls.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
-- [ ] **Step 5: Mutants** (`ZPL4_TASK=7`): `scan-drop-emits-event`; `scan-label-unchecked-before-show`;
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=7`): the foreign delivery kills `scan-drop-emits-event` and
+  `scan-coverage-skips-nonmatch`. Also test `scan-label-unchecked-before-show`;
   `notes-incoming-as-balance`; `notes-full-tier-spendable`; `scan-shows-head-note`; `scan-change-index-from-deposit`;
   each killed by its test. The omitted-version test also kills a scan that starts a new version at the list
   cursor and one that persists coverage before the recovered notes. The majority restart kills reuse
@@ -848,9 +858,11 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
   resumed; on the cached path an `mldsa65` registration with both families splitting by the regular cap on a 200 M
   block; `RegistryReleaseUnsupported` with zero sends; a `PaymentKemFamily` simulation refusal registered with zero
   entries sent; a FROST registration carrying none; one family switched off; a blob registration read back with no
-  entry; a front-run registration repaired by `setPaymentKemKey`; in a build without the PQZ pool's signer, the
-  default registration refused `FeatureMissing` with zero sends on a counting gateway and RPC list, and the same
-  registration with `pqz_pool` off sent with family 1 alone (the control).
+  entry; a front-run registration repaired by `setPaymentKemKey`. In `registration_without_pqz_signer_refused`
+  (G-sdk's Task 10 build without `pqz`), list both families. Switch `pqz_pool` off and send family 1 alone.
+  From the same initial state with the default switches require `FeatureMissing` with zero sends on a
+  counting gateway and RPC list.
+  Gate the signer cases individually so the test file runs in both builds.
 - [ ] **Steps 2–4:** red, implement in the existing split (`registration_gas` and its steps), green; G-sdk and the focused G-bind tests.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=10`): `reg-unlisted-family-sent`; `reg-release-check-dropped`;
   `reg-entry-step-uncapped`; `reg-repair-skipped-on-already-registered`; `reg-msig-carries-entry`;

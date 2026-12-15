@@ -446,8 +446,11 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
   a late dedication of a token with a published or pending request republishes it.
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
-  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
-  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`.
+  For the scope of version uniqueness across chains, see the well-formed list in
+  [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) for PQZ and
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087) for Zether.
+  The carried list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
   shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.

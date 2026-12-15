@@ -224,6 +224,10 @@ mutant sweep run on CI at Task 38.
   Run Task 2's export tests and their mutant with `--test user_profile` and Task 6's profile cases and their
   mutants with `--test pqz_pool_records` in that cell. At group end run the affected suites in full and
   Clippy there too. Keep `test-hooks` out of release and binding builds.
+  For Task 15 also test and build with `--features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin`.
+  In this build without `zether`, run `--test pqz_pool_registration registration_with_a_family_without_its_signer_refused`
+  red then green and use the same features and filter for `missing-signer-family-dropped`. Assert the test ran.
+  Keep `default_registration_carries_both_families` in the build with both signers.
 - **G-sets** runs only at group ends. Run all built pool tests at `n2048-kmax1024` and `n2560-kmax16384`
   with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`. Apply G-sdk's
   additional profile features only to the profile tests at each set.
@@ -670,12 +674,17 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 (a one-record list at position `2^32 − 1`: used when its root is in the ring, refused when it is not, within the
 memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read P-R11).
 
-- [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
-  (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
+- [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`,
+  `pending_deposit_record_kept_until_its_leaf`,
   `excluded_note_kept_apart_with_its_exit`, `label_out_of_the_association_root_not_shown_as_money`,
   `asp_list_<not_rebuilding_a_root|over_the_limit|duplicate_position>_refused` beside `matching_asp_list_used`,
-  `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`. Run PQP-0092's
-  omitted-version case through restart and failover, including interruption before coverage commits. Check
+  `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`.
+  In `unopenable_record_leaves_no_trace`, start each scan at the same checkpoint. Use equal-sized pages
+  with the same pointer schedule. At the last position put a matching delivery, then in a separate run
+  an unopenable delivery of the same length. Require identical request traces. Only the control yields
+  a note. The nonmatch emits no event or log entry. In both runs check separately that the sealed
+  coverage for the tested key advances through the last position after the scan succeeds.
+  Run PQP-0092's omitted-version case through restart and failover, including interruption before coverage commits. Check
   the pointer trace, a single result per delivery identity and no repeat decapsulation on an unchanged scan. Repeat
   on a spend handle. Run PQP-0092's strict-majority restart on an opening token. Assert whole pages,
   pointer bytes and sink credits per node. With A and B agreeing on the registry but only B and C
@@ -690,8 +699,9 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `scan-drops-head-only-lists` killed by the retention assertion;
   `excluded-note-dropped` and `label-check-skipped` killed by their tests;
   `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
-  `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`. Kill a scan starting every key
-  at the same cursor with the omitted-version case. The majority restart kills unconditional reuse
+  `unopenable_record_leaves_no_trace` kills `event-on-unopenable-record` and `coverage-skips-nonmatch`.
+  Kill a scan starting every key at the same cursor with the omitted-version case.
+  The majority restart kills unconditional reuse
   of canonical pointer bytes and agreement counted separately per page.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
 
@@ -834,7 +844,9 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   zero sends. The request is note-only. Under ZAP-0054 sign the issuing wallet's family-2 key hash by default,
   zero only by explicit option. Verify the stored key hash and any nonzero signed request hash.
 
-**Restated from the spec (round 2):** PQP-0116's publish-KEM row (round-2 review P-9): `KemVersionDedicated`, zero sends, for a version number already used in a registry the wallet uses, or held in the sealed store as dedicated to another pool, the same dedication excepted. Test: `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken. Repeat on first receive with the version already held and accept a common dedication only with the user's explicit choice of every pair.
+Apply PQP-0116's payment KEM check before publication or reuse. Test `pqz_anon_publish_kem` with a
+version dedicated to token T on chain A. Accept the identical dedication. Change only `chainUid` to B
+and require `KemVersionDedicated` with zero sends, even with explicit confirmation.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control. Test `AnonRequestNone` on the read and a published request for token A
@@ -853,6 +865,7 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   `republication-sent-before-the-record-landed`, `republication-signed-at-confirm`, `published-request-token-not-compared` each killed by its test.
   `pending-shown-as-published` is killed by the count-zero notice. Kill defaulting to zero, ignoring
   the option and skipping the signed hash with the two-record cases.
+  The cross-chain case kills `dedication-compares-token-only`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T14: KEM and request publication, paying by UA (PQP-0092, PQP-0116)`.
 
 ### Task 15: The payment KEM at registration; first receive (PQP-0116's two rows; ZAP-0077's row)
@@ -1025,8 +1038,13 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
   `switched_off_family_registered_at_first_request`, `blob_registration_repaired_at_first_receive`,
   `front_run_registration_repaired`), `first_receive_on_a_view_handle_refused`,
   `first_receive_holds_nothing_signed` (between the steps the store searched: no signature and no row for the
-  second step), `registration_with_a_family_without_its_signer_refused` (a build without the Zether pool's signer:
-  the default registration `FeatureMissing` with zero sends; `zether_pool` off: sent with family 2 alone).
+  second step), `registration_with_a_family_without_its_signer_refused` (G-sdk's Task 15 build without `zether`).
+  With both families listed, switch `zether_pool` off and send family 2 alone. From the same initial state
+  with the default switches require `FeatureMissing` with zero sends. Gate the signer cases individually
+  so the test file runs in both builds.
+  Repeat Task 14's two dedication cases on first receive with version 7 already held and no published
+  or pending request, as in the sparse registry test above.
+  The conflict must stop even the version-1 write. The identical dedication sends version 1 alone.
 - [ ] **Steps 2–4:** red; implement; G-sdk, G-bind.
 - [ ] **Step 5: Mutants** (`POOL_TASK=15`): `request-issued-before-the-record-landed`,
   `group-ua-gets-entries-by-default`, `old-registry-sends-anyway`, `second-step-signed-at-confirm`,
@@ -1094,7 +1112,9 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
 
 **Interfaces:**
 - For `msig` pass the named record for each role to L3 Task 9, which rebuilds the digest and attests
-  only what its seed built. The cosigner's check shows the attesting member and who can spend, recover
+  only what its seed built. For each of the three roles, `pqz_anon_custody_attest` maps PQP-0112's
+  `Argument` for a record built by another seed to `CustodyAttestationRefused` (PQP-0116).
+  The cosigner's check shows the attesting member and who can spend, recover
   and ragequit. Keep an approved role-2 attestation in the sealed store. Apply `CustodyAttestationRefused`
   to PQP-0090's vectors. Without a kept role-2 attestation for the version show the member as unverified
   and approve nothing by default.
@@ -1108,10 +1128,14 @@ its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by i
 - [ ] **Step 1: Write the failing tests:** PQP-0118's custody items, one each (another member; another digest;
   a role-3 attestation by a member other than the version's; one handed with that member's own role-2 attestation
   while the cosigner kept another's, no kept role-2 attestation). Use `attesting_member_shown` as control.
-  For roles 2 and 3 compare the builder's own record with another seed's (`Argument`, nothing signed).
+  In `attest_refuses_foreign_record`, run L3 Task 9's `attest_record_of_another_seed_refused` fixtures
+  through the SDK. For each of roles 1, 2 and 3, attest the builder's own record, then substitute
+  a record of that role built with another member's seed.
+  Require `CustodyAttestationRefused` and zero signatures on each refusal.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `role3-checked-against-the-handed-attestation`,
-  `no-kept-attestation-approves` and `attest-foreign-record` each killed by its test.
+- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `role3-checked-against-the-handed-attestation` and
+  `no-kept-attestation-approves` each killed by its test. In `attest-leaks-argument` pass the L3 error
+  through unchanged at the SDK boundary. Kill it with `attest_refuses_foreign_record`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T17: group custody calls (PQP-0116)`.
 
 ## Part E — pricing before sending
