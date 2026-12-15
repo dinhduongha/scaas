@@ -12,5 +12,6 @@ an info QR with a 2-part ML-DSA-65 signature.
 controller's, owner may override), every refusal bytes can show among them.
 
 Request vectors (owner: no, status: PLANNED). PqChat reads the same [§10 rows](../superpowers/specs/2026-11-28-qr-payloads.md#10-vectors)
-for byte equality, including a signed PQZ payout bundle. Test delivery separately under
+for byte equality, including a signed PQZ payout bundle. Signed requests pin the domain separator as
+well as the digest. Test delivery separately under
 [PqChat §1.1](../clients/pqchat-core.md#payment-request).
