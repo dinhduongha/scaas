@@ -1562,6 +1562,7 @@ for name, res, args in [
     ("pool_view_call", st, [P, u8, u8, P, P, P]),
     ("pool_view_free", None, [P]),
     ("payment_kem_pk", st, [P, P, P]),
+    ("registry_calldata", st, [u8, P, P]),
 ]:
     f = getattr(LIB, "scaas_ua_" + name)
     f.restype, f.argtypes = res, args
@@ -4355,6 +4356,189 @@ class PoolTyped(PoolRows):
                 self.assertEqual((st_, o), ("", "notVerified"), r["name"])
             else:
                 self.assertEqual((st_, o), ("UA" + r["outcome"], None), r["name"])
+
+
+class PoolRoutes(WalletCase):
+    """Task 25: the registration call held to Task 9's calldata rows (portable.json `registrationCalldata`), and the class
+    (b) routes of controller call 13 handed PURPOSE_ZETHER_POOL: refused, nothing signed, beside their controls. ua-c's
+    msig route (`scaas_ua_uasig` with `msig`) takes no record, so the record half of R4-1 has no ua-c export."""
+
+    def test_registration_calldata_rows(self):
+        rc = json.loads((VEC.parent / "ua" / "portable.json").read_text())["registrationCalldata"]
+        rows, seen = rc["rows"], set()
+        for r in rows:
+            n = r["paymentKemCount"]
+            self.assertEqual(len(r["args"]["attrs"]["paymentKems"]), n)
+            got = json.loads(text(L.registry_calldata, jb(r["args"])))
+            self.assertEqual(got["calldata"], r["calldata"], (r["entry"], n))
+            self.assertEqual(got["calldata"][:10], r["selector"], r["entry"])
+            seen.add((r["entry"], n))
+        self.assertEqual(len(seen), 18, "six entries x 0, 1, 2")
+        sig = rc["uaRegistered"]["signature"]
+        self.assertEqual(hx(kk(sig.encode())), rc["uaRegistered"]["topic0"])
+        r = rows[0]
+        self.assertEqual(sig_of(L.registry_calldata, jb({**r["args"], "entry": "setKemKey"})), ("UAArgument", None))
+        self.assertEqual(sig_of(L.registry_calldata, jb({**r["args"], "extra": 1})), ("UAArgument", None))
+
+    def test_class_b_routes_refuse_the_pool_purpose(self):
+        zp, mt, digest = b(purpose("zether-pool")), b(purpose("metatx")), bytes([7]) * 32
+        k = self.key("pq_kat", 0x0108)
+        self.assertEqual(sig_of(L.sign_ua, k, zp, digest), ("UAArgument", None))
+        self.assertEqual(sig_of(L.sign_ua, k, mt, digest)[0], "")
+        arr = (P * 1)(k)
+        for p, want in ((zp, "UAArgument"), (mt, "")):
+            got = sig_of(L.uasig, jb({"purpose": hx(p), "digest": hx(digest), "key": 0}), arr, 1)
+            self.assertEqual(got[0], want)
+            if want:
+                self.assertIsNone(got[1])
+        buf = C.create_string_buffer(32)
+        self.assertEqual(name_of(L.webauthn_challenge(zp, digest, buf)), "UAArgument")
+        self.assertEqual(buf.raw, bytes(32), "nothing written")
+        ok(L.webauthn_challenge(mt, digest, buf))
+        r = next(x for x in SIGN["msig"] if "refused" not in x)
+        keys = []
+
+        def pos(x):
+            k = x["key"]
+            keys.append(self.key(k["mnemonic"], k["kind"], k["account"], k["index"]))
+            return len(keys) - 1
+
+        slots = [
+            {"index": s["index"], "members": [{"index": x["index"], "key": pos(x)} for x in s["members"]]}
+            if "members" in s
+            else {"index": s["index"], "key": pos(s)}
+            for s in r["slots"]
+        ]
+        m = {"keyData": r["keyData"], "slots": slots, **({"inner": r["inner"]} if "inner" in r else {})}
+        arr = (P * len(keys))(*keys)
+        self.assertEqual(
+            sig_of(L.uasig, jb({"purpose": hx(zp), "digest": r["digest"], "msig": m}), arr, len(keys)),
+            ("UAArgument", None),
+        )
+        self.assertEqual(
+            sig_of(L.uasig, jb({"purpose": r["purposeTag"], "digest": r["digest"], "msig": m}), arr, len(keys))[0], ""
+        )
+
+
+class PoolPayment(PoolRows):
+    """Task 25: the two payment records' digests (ua/payment_request.json) and the published-request list
+    (ua/payment_request_state.json, Task 7's rows) through the product door, each row with its outcome."""
+
+    def test_payment_record_rows(self):
+        p = json.loads((VEC.parent / "ua" / "payment_request.json").read_text())
+        self.assertEqual((len(p["rows"]), len(p["kemRecords"])), (4, 2))
+        for r in p["rows"]:
+            st_, o = self.free_call("poolPaymentRequestRecord", {"record": r["record"]})
+            self.assertEqual((st_, o["hash"], o["digest"]), ("", r["hashStruct"], r["digest"]))
+        for r in p["kemRecords"]:
+            rec = {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}
+            st_, o = self.free_call("poolPaymentKemRecord", {"record": rec})
+            self.assertEqual((st_, o["digest"]), ("", r["digest"]))
+
+    def test_published_request_rows(self):
+        s = json.loads((VEC.parent / "ua" / "payment_request_state.json").read_text())
+        d = self.D
+        a_k = d["seeds"][0]["versions"][0]["addresses"][0]["a"]
+        hashes = [hx(kk(b(v["kemPk"]))) for v in d["paymentKem"][0]["versions"][:2]]
+        rows = s["rows"]
+        self.assertEqual(len(rows), 16)
+        for r in rows:
+            body = {
+                "words": r["words"],
+                "code": r["code"],
+                "chainUid": s["chainUid"],
+                "payee": r["payee"],
+                "token": s["token"],
+                "seq": r["seq"],
+                "agreed": r["agreed"],
+            }
+            st_, o = self.free_call("poolPublishedRequestCheck", body)
+            self.assertEqual("built" if st_ == "" else st_[2:], r["outcome"], r["name"])
+            if st_ == "":
+                key = 1 if r["name"].endswith("/B-record") else 0
+                want = {"recipient": r["payee"], "kemVersion": 1, "kemPkHash": hashes[key], "k": 1, "aK": a_k}
+                self.assertEqual(o, want, r["name"])
+            else:
+                self.assertIsNone(o, r["name"])
+
+
+class PoolHandlesC(C.Structure):
+    _fields_ = [("signers", C.POINTER(P)), ("n_signers", sz), ("ua_key", P), ("zether_key", P), ("payment_kem_key", P)]
+
+
+class PoolCustodyAttest(PoolRows):
+    """Task 25: typed.json's `attesting` rows (6) on seed A's handle for the scenario's msig, signed by member A (its
+    native key imported, `keccak256("custody.key.A")`) through the spend door: the own three signed, each attestation
+    the cosigner row's; the three of another seed refused."""
+
+    T, dom = PoolTyped.T, PoolTyped.dom
+
+    def test_attesting_rows(self):
+        sc = self.T["custody"]["scenario"]
+        w = self.w(sc["seeds"]["A"])
+        evm = NETWORKS.index("evm")
+        a = handle(L.wallet_import_native_key, w, evm, kk(b"custody.key.A"), 32)
+        self.addCleanup(L.key_free, a)
+        s = handle(L.wallet_pool_spend, w, b(sc["msig"]), b(sc["chainUid"]), b(sc["token"]))
+        self.addCleanup(L.pool_spend_free, s)
+        signers = (P * 1)(a)
+        h = PoolHandlesC(C.cast(signers, C.POINTER(P)), 1, None, None, None)
+        reg = hx(kk(b(sc["kemRecords"]["A1"]["kemPk"])))
+        rows = self.T["custody"]["attesting"]
+        self.assertEqual(len(rows), 6)
+        for r in rows:
+            role = r["role"]
+            twin = next(x for x in self.T["custody"]["checks"] if x["name"] == f"role{role}/native")
+            if role == 1:
+                rec = {
+                    "deposit": {"domain": self.dom(), "deposit": r["deposit"], "payee": None, "delivery": r["delivery"]}
+                }
+            elif role == 2:
+                rec = {"kemRecord": {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}}
+            else:
+                rec = {"request": {"record": r["record"], "registered": reg}}
+            shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
+            body = json.dumps({"record": rec, "shown": shown}).encode()
+            st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
+            if r["outcome"] == "Argument":
+                self.assertEqual((st_, o), ("UAArgument", None), r["name"])
+                continue
+            self.assertEqual(st_, "", r["name"])
+            want = {**twin["attestation"]["message"], "signature": twin["attestation"]["signature"]}
+            self.assertEqual(o["attestation"], want, r["name"])
+            self.assertEqual(o["attestation"]["recordDigest"], r["recordDigest"], r["name"])
+            self.assertEqual(o["record"]["role"], role, r["name"])
+
+
+class WalletPoolRelease(PoolRows):
+    """Task 25 (ZAP-0074 `poolVerifyRagequit`): proofs-release.json's ragequits (circuits 16 and 17) verified under the
+    release keys through the product door; a withdraw proof refused as its own circuit and as a ragequit. Named to sort
+    after WalletPool: the keys load once a process, so WalletPool's transcript refusals run before this load."""
+
+    def setUp(self):
+        t = (POOL / "srs" / "eip4844-2p15.json").read_bytes()
+        ok(L.pool_keys_load(t, len(t)))
+        self.rows = json.loads((POOL / "proofs-release.json").read_text())["rows"]
+
+    def verify(self, c, r):
+        return self.free_call(
+            "poolVerifyRagequit",
+            {"circuitId": c, "public": "0x" + "".join(x[2:] for x in r["public"]), "proof": r["proof"]},
+        )
+
+    def test_release_ragequits_accepted(self):
+        for c in (16, 17):
+            r = self.rows[c]
+            self.assertEqual(r["circuitId"], c)
+            self.assertEqual(self.verify(c, r), ("", {"verified": True}), c)
+
+    def test_withdraw_proof_refused(self):
+        r = self.rows[0]
+        self.assertEqual(r["circuitId"], 0)
+        self.assertEqual(self.verify(0, r), ("UAPoolCircuit", None))
+        self.assertEqual(self.verify(16, r), ("UAPoolProof", None))
+        for other in (15, 18, 19, 20):
+            self.assertEqual(self.verify(other, r), ("UAPoolCircuit", None), other)
 
 
 if __name__ == "__main__":

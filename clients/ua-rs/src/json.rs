@@ -438,6 +438,17 @@ pub fn registration_args_json(t: &str) -> JsonResult<String> {
     Ok(out.to_string())
 }
 
+/// The registry call of a registration's `args` (as `registration_args_json` gives them, `entry` naming the registry
+/// function, `attrs.paymentKems` its payment KEM entries): `{calldata}`, `wallet::entries::registry_call` byte for byte
+/// (zether-pool L3 Task 25: each wrapper's registration call held to Task 9's calldata rows). Anything else `Argument`.
+#[cfg(feature = "wallet")]
+pub fn registry_call_json(t: &str) -> JsonResult<String> {
+    let v = parse(t)?;
+    let entry = v["entry"].as_str().ok_or(Argument)?;
+    let data = crate::wallet::entries::registry_call(entry, &v).map_err(|_| Argument)?;
+    Ok(json!({ "calldata": hx(&data) }).to_string())
+}
+
 pub fn set_kem_key_args_json(t: &str) -> JsonResult<String> {
     let v = parse(t)?;
     let (ua, version) = (ua_in(&v["ua"])?, v["version"].as_u64().ok_or(Argument)?);

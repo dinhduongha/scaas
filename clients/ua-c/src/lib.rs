@@ -1352,6 +1352,18 @@ pub extern "C" fn scaas_ua_registration_args(
     json_call(ua::json::registration_args_json, input, out, out_len)
 }
 
+/// The registry call of a registration, JSON in and out as `scaas_ua_registration_args`: `input` the `args` it gives
+/// (`entry` one of the registry's registration functions, `attrs.paymentKems` the payment KEM entries); out
+/// `{calldata}` ("0x..." hex, selector first). Anything else `SCAAS_UA_ERR_ARGUMENT`.
+#[no_mangle]
+pub extern "C" fn scaas_ua_registry_calldata(
+    input: *const c_char,
+    out: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    json_call(ua::json::registry_call_json, input, out, out_len)
+}
+
 /// `setKemKey`'s explicit arguments, JSON in and out as `scaas_ua_registration_args`. `input`: `{ua, version, kemPk, sig}`, `sig`
 /// the `UASig` `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}` (absent: empty, the version-0 fill of a hash commit).
 /// Out: `{ua, version, kem, sig}`.
