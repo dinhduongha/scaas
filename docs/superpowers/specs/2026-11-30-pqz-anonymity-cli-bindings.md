@@ -124,6 +124,12 @@ wrapper. Whether a browser can run a pool proof is not claimed here: the JS bind
 (`clients/scaas-sdk/src/wasm.rs` refuses `atomics`), and the web build is PLANNED with
 [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
 
+**Browser custody.** Before enabling the PQZ pool in the JS binding, pass §28.11's browser test against
+[CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody) and [PQP-0115's web rule](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115).
+The pool runs through `ua-rs` compiled to wasm for JS and for Dart through `dart:js_interop`. On import and
+confirmed export, the view key's `SecretBytes` stay in wasm. Only an opaque handle represents the key in JS or
+Dart. This check applies regardless of the open question about proving time.
+
 ### 28.11 Tests (SPECIFIED)
 
 Each negative has its positive control and is run once with its guard removed, through `scripts/mutant_guard.py`
@@ -140,6 +146,7 @@ Each negative has its positive control and is run once with its guard removed, t
 | The registration's review | `tests/cli.rs` | `prepare_register` is called before the answer; answered `n`, a signature is made, anything is sent, or the detail is not "nothing was signed or sent" (`y` as the control); a write `prepare_register` returns was not printed with its quote before that answer, each in its own case: a `cacheExpandedKey` part, a `setKemKey` fill, `storePqzPop`, a `setPaymentKemKey` (one `register` as the control); the value `prepare_register` receives is not the one printed, or a signed write differs from its printed payload outside the signature bytes, `pqzPopHash` included, under a prover whose two runs differ; `y` at the review and `n` at the first write prints "nothing was signed", or sends; a later write answered `n` loses an earlier write's operation id and state, or sends the declined write; with no family listed by the registry the detail names a payment KEM record as signed (one carried family, counted 1, as the control); a write refused by its simulation after the review is sent, or ends without the registration's detail; in a session `account submit-registry-write` answered `n`, on the first handle and on a later one, prints the shared detail; in a session a quote refused on the first handle, and on a later one, prints its code without the registration's detail (a successful quote as the control); a request made before a write's answer carries a signature byte (the request after `y` as the control); a registration of the KEM fill alone names a signature in its detail (round-6 rereads P6-2, P6-5, Z6-1; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; round-3 rereads P3-1, Z3-3's twin) |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs; `Account::review_register` or its blocking twin is missing, or the unsigned registration is not a bound object beside `RegistryWrite` (round-4 reread P4-3) |
 | Each wrapper reads the pool's rows | each `ua-*` test (PQP-0115) | a wrapper offers a pool entry point and its test reads no row of PQP-0119 for it |
+| Browser custody | `clients/scaas-sdk/bindings/js/test/smoke.test.mjs` | a confirmed export exposes key bytes, import accepts raw bytes or a generic secret handle, or either generic copy call can read or overwrite a pool secret. A valid export and import by handle must give the same public `check`, and both copy calls must still work on an ordinary secret |
 
 ### 28.12 Open, for the owner
 
@@ -167,9 +174,6 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    derivations, the delivery and every signature are `ua-dart-frb`'s, in Rust. `ua-dart` neither proves nor reads
    the pool (owner 2026-12-14).
 6. **The browser.** No figure exists for a pool proof on wasm32 without threads. Measure with the L4 build, or leave
-   the pool out of the web build until bridge mode? **Answered in part** (owner 2026-12-14; PQP-0115's Change of
-   that date): where the pool runs on the web is settled. For a JS client and for Dart compiled to the web alike it
-   runs through `ua-rs` compiled to wasm (the PLANNED wasm-bindgen browser binding, Dart through
-   `dart:js_interop`), with no pure-Dart cryptography or prover; a secret stays in the wasm linear memory behind
-   an opaque handle and only public data crosses the JS or Dart boundary. The figure, and with it when the web
-   build takes the pool, stays open.
+   the pool out of the web build until bridge mode? **Answered in part** (owner 2026-12-14).
+   §28.10 applies PQP-0115's web rule to the SDK binding. Proving time and when to include the pool
+   in the web build remain open.

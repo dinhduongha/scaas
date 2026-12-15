@@ -58,8 +58,17 @@ a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
 [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
-[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)). No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
+[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)).
+On the web the [pool custody rule](#pool-web-custody) below limits that exception.
+No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
 `ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
+
+<a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
+Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
+through `dart:js_interop` receive only public data and opaque handles. Even after disclosure confirmation, view-key
+export keeps the `SecretBytes` in wasm and returns only a handle for the key. Import accepts only a pool key handle
+for those bytes. The binding refuses raw bytes and ordinary `SecretBytes` handles on import, and refuses both
+`secret_read` and `secret_write` on pool handles with `Argument`. No copyable alias may expose the same secret.
 
 ## 3. The vault
 
@@ -736,6 +745,8 @@ whose API version or feature bits differ from what it was generated against, or 
 (`AbiMismatch`), in Rust at the library's opening on every binding, FRB's `sdk_open` included (review T26 C-2,
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
+
+The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (SPECIFIED).
 
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the

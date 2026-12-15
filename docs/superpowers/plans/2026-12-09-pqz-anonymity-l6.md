@@ -16,10 +16,10 @@ bind today, and S3's states printed as the SDK gives them.
 **What it does not build:** no logic (§28.8: "L6 holds no logic"): no check, read, record, digest, price or proof;
 no SDK call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Task 23: this plan
 reads its result); no screen (L7); no file form for a public value but the ASP lists' files (§28.9 "The ASP lists",
-controller call 2026-12-13) and nothing for the browser beyond the list (§28.12's question 3 for the other values,
-and 6: open); no new feature (the three builds link the SDK's `pqz` with one set today,
-§28.8); nothing for a payment request carried as a PqChat message or a QR payload (PLANNED); nothing of the Zether
-pool.
+controller call 2026-12-13) and no browser work beyond the list and Task 13's custody check (§28.12's question 3
+for the other values and the timing in question 6 remain open); no new feature (the three builds link the SDK's
+`pqz` with one set today, §28.8); nothing for a payment request carried as a PqChat message or a QR payload
+(PLANNED); nothing of the Zether pool.
 
 **Architecture:** as §28.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
 with `EXCLUDED`), held equal to the SDK's public calls both ways by `clients/scaas-cli/tests/cli.rs`
@@ -144,7 +144,8 @@ refusal of PQP-0122 (review P-1).
   [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): the result of a scan, an import or a preview goes to the
   command's own output and exit code; the CLI makes no request that depends on it (§28.9's last row).
 - **No secret on the command line** (PQP-0122): no flag takes a secret; a view key's bytes are a secret (PQP-0126)
-  and cross a binding only as `SecretBytes` (CLI-SDK-0012). A payment request, a replacement opening as it travels
+  and use `SecretBytes` in the SDK (CLI-SDK-0012). On the web only an opaque handle represents the key
+  ([CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody)). A payment request, a replacement opening as it travels
   and a handoff hold no secret and are ordinary values (§28.9).
 - **Explicit parameters:** a command's options are the call's named inputs; no packed value holding several fields.
 - **The SDK's states, never the CLI's:** a pool operation is printed in the SDK's state; never "failed" or
@@ -236,6 +237,7 @@ Roles are the spec's; names are controller call 1.
 | `clients/scaas-cli/src/main.rs`, `src/config.rs` | only what a pool command needs of the shared path: the view key's file, a second confirm where the SDK asks for one | 7, 9 |
 | `clients/scaas-cli/tests/cli.rs` | §28.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands | 1–12, 16 |
 | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `ffi/src/` (generated), `bindings/<lang>/` (generated) | the pool's list rows and the regenerated surfaces | 13, 16 |
+| `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/test/smoke.test.mjs` | browser custody check | 13 |
 | `clients/scaas-sdk/tests/binding.rs` | §28.11's binding row; the Rust-only rows with their reasons | 1, 13 |
 | `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | the wrappers' record (entry point ↔ reader) | 14 |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | nothing unless a list gains a reader here | 15 |
@@ -656,10 +658,10 @@ call 3).
 
 ## Part C — the bindings
 
-### Task 13: The pool's calls in the list (PQP-0125; §28.11 row 6)
+### Task 13: The pool's calls in the list (PQP-0125; §28.11 rows 8 and 10)
 
 **Files:** Modify `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`,
-`tests/binding.rs`; regenerate `ffi/src/` and `bindings/<lang>/` by the generator
+`src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/test/smoke.test.mjs`; regenerate `ffi/src/` and `bindings/<lang>/` by the generator
 
 **Waits for:** L4 Tasks 5, 10 … 20, 26 … 34 (the built calls, their records and events); Task 1; open point 5 for
 the JS build.
@@ -678,6 +680,12 @@ must make it after every `prepare` error, and when the holder cancels a preview;
 (BCF-0006; review P-4; the same row serves both pools, built once by whichever round comes
 first); every language of `bindings/langs` is regenerated and its `--check` is green; the load check is unchanged.
 
+**Browser custody (§28.10, L6-1).** The JS build already links `pqz`. The first commit exposing pool rows
+must pass the check, including under reading A of open point 5.
+Keep the pool's `SecretBytes` inside wasm. The generated binding must distinguish a pool key handle from every
+handle the generic copy calls accept, including when a record carries the handle. Apply
+[CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody) at the wasm boundary shared by JS and Dart.
+
 **Restated from the spec (round 2):** PQP-0116's new call `pqz_anon_view_key_check_confirm` (verdict P-1) has its command and its list entry.
 
 **Added (round-4 reread P4-3; round-5 reread P5-3):** the account module's `review_register` and the unsigned
@@ -689,36 +697,46 @@ naming the call wherever they name `prepare_register`; mutant `list-review-regis
 removed), killed by `every_async_call_has_a_blocking_twin`.
 
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
+  Run §28.11's browser test in G-bind's JS smoke suite with the pool present. Start with the generic
+  `SecretBytes` path for a public test fixture and verify the test fails when `secret_read` copies the
+  confirmed export. For incoming and full keys, try `secret_read` and `secret_write` separately with correctly
+  sized buffers. Require `Argument`, an untouched read buffer and an unchanged key. Import the opaque export
+  and compare the public `check`. Repeat the copy checks on the imported view handle. Substitute raw fixture
+  bytes and an ordinary handle holding the same valid fixture in separate imports. Both must fail before a
+  registry read. Check that the ordinary handle still supports both copies.
+  Inspect the production exports for aliases, including the smoke suite's `wasm_memory` helper. No binding call
+  may return a view of memory containing a pool secret.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
   G-bind, G-ffi.
 - [ ] **Step 5: Mutants** (`POOL_TASK=13`): `list-pool-call-dropped` (one row removed), killed by
   `every_async_call_has_a_blocking_twin`'s both-ways half; `list-twin-dropped`, killed by the same test;
   `wasm-pool-export-dropped`, killed by `wasm_exports_every_binding_call`; `viewkey-as-bytes` (the export's output
   typed as plain bytes), killed by a test that reads the list's types for the view-key rows.
+  The JS smoke test must kill `pool-export-copyable` (return a generic handle) and `pool-import-generic`
+  (accept an ordinary secret handle), one change per run.
 - [ ] **Step 6: Commit** `pqz-pool L6 T13: the pool's calls in the bindings' list`.
 
-**Closes:** PQP-0125's first sentence; §28.11 row 6.
+**Closes:** PQP-0125's first sentence and browser custody. §28.11 rows 8 and 10.
 
-### Task 14: Each wrapper reads the pool's rows (§28.10's wrapper sentence; PQP-0115; §28.11 row 7)
+### Task 14: Each wrapper reads the pool's rows (§28.10's wrapper sentence; PQP-0115; §28.11 row 9)
 
 **Files:** Create `runs/2026-12-09-pqz-pool-l6-wrappers.txt`. Code only as a finding returned to L3 Task 23.
 
 **Waits for:** L3 Task 23 and, for `ua-dart`, its Task 23b (added by the L3 plan's revision of 2026-12-09), merged.
 
-**Required properties:** the wrappers' pool code is L3 Task 23's, not rebuilt here. §28.12's question 5 is
-answered (owner 2026-12-09, Q3; PQP-0115's Change): every wrapper carries the full pool surface. `ua-dart` holds
-no secret (owner 2026-12-14; PQP-0115's Change of that date): it builds the pool structs, their digests and the
-display check in Dart and has no call that derives, seals, opens, signs or proves; those are `ua-dart-frb`'s. This task holds §28.11's row from the tree: for
-each of `clients/ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`, every pool entry
-point of PQP-0115's list is offered and has a test that reads the rows of PQP-0119 for it (the typed, derivation
-and delivery rows, each refusal list read as RFP-0004 states); a wrapper that lacks an entry point is a finding,
-no longer an allowed answer, except `ua-dart`'s for a derivation, delivery, signature, proving or reading list,
-whose line names `ua-dart-frb`'s reader (the Change of 2026-12-14); the record is one line per wrapper and entry point (`wrapper | entry point | reader
-test | list`); an entry point with no reader is a finding fixed under L3 Task 23's properties, and its mutant
-there (one row's code replaced in a scratch copy: the wrapper's reader red) is run once more for the row; for
-`ua-dart` the record names, per Dart implementation (a builder, a digest, the display check), its red-first test
-and its mutants, the test that its package exports no call taking, returning or deriving a secret, and
-`ua-dart-frb`'s test that its signature verifies over the digest `ua-dart` built.
+**Required properties:** Question 5 of §28.12 is answered (owner 2026-12-09, Q3). L3 Task 23 supplies the wrappers' pool code.
+Record one line per wrapper and entry point (`wrapper | entry point | reader test | list`) for `clients/ua-c`,
+`ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and `ua-dart-frb`. For each required entry point of PQP-0115,
+name the wrapper's own test that reads its PQP-0119 rows, including each refusal list under RFP-0004.
+
+Only `ua-dart` has a narrower surface ([PQP-0115, Change of 2026-12-14](../specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)).
+It holds no secret. For every struct builder, digest and display check, record its own Dart reader, red-first
+test and mutants. For every other pool operation, record `no entry point` for `ua-dart` and name
+`ua-dart-frb`'s reader. Also record the test that the package exports no call taking, returning or
+deriving a secret and `ua-dart-frb`'s test that its signature verifies over the digest `ua-dart` built.
+
+A missing required entry point or reader is a finding for L3 Task 23. For a missing reader, rerun that task's
+mutant after the fix (replace one row's code in a scratch copy and require the wrapper's reader to fail).
 An app reaches the pool through the SDK's bindings, never through a wrapper (§28.10): no generated surface of
 Task 13 names a wrapper's call.
 
@@ -726,7 +744,7 @@ Task 13 names a wrapper's call.
   `dotnet`, `dotnet build-server shutdown`).
 - [ ] **Step 2:** G-docs; commit `pqz-pool L6 T14: the wrappers' pool readers, recorded`.
 
-**Closes:** §28.11 row 7 as a checked record.
+**Closes:** §28.11 row 9 as a checked record.
 
 ### Task 15: Refusal codes and exit codes; S6 at this layer (CLI-CMD-0001; CLI-SDK-0013; RFP-0008)
 
@@ -913,8 +931,8 @@ points the plan found.
    the cost stated in Task 3's commit. Reading B: the limit excludes a call only for inputs that need the long
    value, which makes the list differ by input, not "the same in every build".
 5. **§28.8's JS build against Q6.** The JS binding links `pqz` today and `wasm_exports_every_binding_call` holds
-   the wasm export set equal to the list, so Task 13 exports the pool's calls to the web build as soon as they are
-   list rows. Reading A (planned): they are exported, with no claim that a pool proof runs in a browser (§28.10).
+   the wasm export set equal to the list. Task 13 must pass the custody check before adding rows that
+   expose the pool to JS. Reading A (planned): they are exported, with no claim that a pool proof runs in a browser (§28.10).
    Reading B: the pool is left out of the web build until bridge mode, which needs a guard the pool does not have
    (it is under `pqz`, with no feature of its own: the L4 plan's controller call 1) and so a change at L4.
 6. **The auditor's export through the CLI** (PQP-0116's auditor row; §28.9 names only the view key as a secret).
@@ -947,8 +965,8 @@ points the plan found.
 | PQP-0125 every call bound or Rust-only | 13, 16 | |
 | PQP-0125 CLI-SDK-0012 unchanged: named records, `SecretBytes`, codes, the load check | 1, 13 | |
 | §28.10 the wrappers | 14 | built by L3 Task 23; Q5 answered |
-| §28.10 the browser | — | Q6; open point 5; nothing claimed |
-| §28.11 rows 1–7 | 10, 2, 4–10, 9, 9, 13, 14 | in the table's order |
+| §28.10 browser custody | 13 | Q6 and open point 5 concern timing and inclusion |
+| §28.11 rows 1–10 | 10, 2, 4–10, 9, 9, 4, 5, 13, 14, 13 | in the table's order |
 | PQP-0116's refusals through the binary | 15 | |
 | PQP-0093 the wallet rules at the CLI | 7 | the rules are L4 Task 31's |
 | S3 (states, one row per attempt, no cancel, `resume`) at the CLI | 11 | the machine: L4 Tasks 2 … 4, 26 |
