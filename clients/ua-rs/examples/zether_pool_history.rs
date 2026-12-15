@@ -138,13 +138,17 @@ fn registry(r: &Value) -> R<Domain> {
 }
 
 /// `payee`: `{seed, account, k}`, the payee's Zether UA's request of payment KEM version 1 at `k`, issued by its own
-/// handle against its own key's hash (Task 11's form) and checked for this pool; absent: "self".
+/// handle against its own key's hash (Task 11's form) and checked for this pool; with `ua`, that UA's request (an `msig`'s
+/// or a group-key UA's) issued by the seed's member handle of it; absent: "self".
 fn payee(r: &Value, d: &PoolDomain) -> R<Option<PaymentRequest>> {
     let Some(p) = r.get("payee") else {
         return Ok(None);
     };
     let w = wallet(get(p, "seed")?.as_str().unwrap_or_default())?;
-    let ua = zkey(&w, p)?.ua();
+    let ua = match p.get("ua") {
+        Some(_) => fixed(p, "ua")?,
+        None => zkey(&w, p)?.ua(),
+    };
     let registered = w
         .payment_kem_key(ua, 1, 1)
         .map_err(|e| format!("{e:?}"))?
@@ -251,12 +255,23 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
 }
 
 /// `depositPublic`: the seed's native id's public deposit of `amount` (a denomination) at its `nonce`, to `payee` or
-/// "self", signed by `UAAuth` under the registry domain; the entry's calldata.
+/// "self", signed by `UAAuth` under the registry domain; with `ua`, that UA's deposit (an `msig`'s or a group-key UA's)
+/// built unsigned by the seed's member handle of it (its authorization is the registry's, mocked by the writer); the
+/// entry's calldata.
 fn deposit_public(r: &Value) -> R<Value> {
     let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
     let d = domain(r)?;
     let n = native(&w)?;
-    let h = spend(&w, r, native_id(&n))?;
+    let member = r.get("ua").is_some();
+    let h = spend(
+        &w,
+        r,
+        if member {
+            fixed(r, "ua")?
+        } else {
+            native_id(&n)
+        },
+    )?;
     let req = payee(r, &d)?;
     let amount = num(r, "amount")?;
     let args = PublicDepositArgs {
@@ -292,14 +307,17 @@ fn deposit_public(r: &Value) -> R<Value> {
         .vectors_deposit_public(
             &args,
             &shown,
-            Some(&by),
+            (!member).then_some(&by),
             salt.try_into().unwrap_or_default(),
             m.try_into().unwrap_or_default(),
             e.try_into().unwrap_or_default(),
             iv.try_into().unwrap_or_default(),
         )
         .map_err(|e| format!("{e:?}"))?;
-    let sig = ua_sig(p.signature.as_ref().ok_or("unsigned")?)?;
+    let sig = match &p.signature {
+        Some(s) => ua_sig(s)?,
+        None => json!({"keyData": "0x", "signature": "0x", "members": []}),
+    };
     let b = entry(
         "ZetherPoolDepositPublic",
         "zether",

@@ -6,6 +6,8 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
@@ -37,6 +39,10 @@ contract PoolStateVectorsTest is PoolEntryBase {
     string constant OUT = "/../vectors/zether-pool/state.json";
     /// the auditor key that replaces the token's (`setAuditorKey`, epoch 1)
     uint256 constant X_AUD2 = 0xA0D172;
+    /// the two-seed `msig` of `typed.json`'s `custody.scenario` (members A `pq_kat`, B `bip39_test`)
+    bytes32 constant MSIG_UA = 0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c;
+    /// a group-key UA (`BLS12381_MULTI` by the registry's mock)
+    bytes32 constant GROUP_UA = keccak256("zether-pool.history.group");
 
     struct Seed {
         string id;
@@ -109,6 +115,12 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// `"payee":{seed, account, k}`: seed `i`'s Zether UA's request of payment KEM version 1 at `k`.
     function _payee(uint256 i, uint256 k) internal view returns (string memory) {
         return string.concat('"payee":{', _seedReq(i), ",", _n("k", k), "}");
+    }
+
+    /// `"payee":{seed, account, ua, k}`: `ua`'s request (an `msig`'s) of payment KEM version 1 at `k`, by seed `i`'s
+    /// member handle of it.
+    function _payeeOf(uint256 i, bytes32 ua, uint256 k) internal view returns (string memory) {
+        return string.concat('"payee":{', _seedReq(i), ",", _s("ua", vm.toString(ua)), ",", _n("k", k), "}");
     }
 
     function _ua(uint256 i) internal view returns (bytes32) {
@@ -252,7 +264,14 @@ contract PoolStateVectorsTest is PoolEntryBase {
 
     /// Seed `i`'s native id's public deposit of `V` on `t` (`extra`: a payee, `creator`); its public fields.
     function _depositPublic(address t, uint256 i, string memory extra) internal returns (Own memory o) {
-        o.nonce = IZetherPool(t).poolNonce(_nid(i));
+        return _depositPublicAs(t, i, _nid(i), extra);
+    }
+
+    /// `dep`'s public deposit of `V` on `t`: seed `i`'s native id's, signed, or another UA's (an `msig`'s, a group-key
+    /// UA's) built unsigned by seed `i`'s member handle of it (`extra`: a payee, `creator`); its public fields.
+    function _depositPublicAs(address t, uint256 i, bytes32 dep, string memory extra) internal returns (Own memory o) {
+        o.nonce = IZetherPool(t).poolNonce(dep);
+        if (dep != _nid(i)) extra = string.concat(",", _s("ua", vm.toString(dep)), extra);
         string memory r = _ffi(
             string.concat(
                 "{",
@@ -272,7 +291,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
         _ok(ok, ret, "mtxPoolDepositPublic");
         o.label = vm.parseJsonBytes32(r, ".label");
-        assertEq(IZetherPool(t).poolDeposit(o.label).depositor, _nid(i), "the label is ua-rs's");
+        assertEq(IZetherPool(t).poolDeposit(o.label).depositor, dep, "the label is ua-rs's");
         o.salt = bytes16(vm.parseJsonBytes(r, ".salt"));
         o.v = V;
     }
@@ -828,6 +847,36 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _push(name, t, string.concat(sets, ",", _set("second", t)), "");
     }
 
+    /// `ua` of `kind` funded on `t` (its UA-ledger balance): the registry's `kindOf` and `requireAuthorized` answer for
+    /// it by mock (L3 controller call 20n; PoolDepositPublic.t.sol's `test_msigDepositor` route).
+    function _groupUA(address t, bytes32 ua, uint16 kind) internal {
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (ua)), abi.encode(kind));
+        vm.mockCall(address(reg), abi.encodeWithSelector(IUARegistry.requireAuthorized.selector, ua), "");
+        NormalZetherToken(t).mintToUA(ua, 10 * V * SCALE, EnvKit.codeUidOf(t));
+    }
+
+    /// U-10 (`LINEAGE`): the two-seed `msig` M's public deposits, each built by a member's handle of M: member B's on
+    /// member A's request of M, A's and B's own self-deposits, B's deposit for `a`'s Zether UA (an outgoing payment);
+    /// and a group-key UA's public self-deposit built by `a`'s handle of it.
+    function _groups(string memory name) internal {
+        (uint256 a, uint256 b) = (0, 1);
+        vm.record();
+        address t = _token(false, false);
+        _groupUA(t, MSIG_UA, UAKinds.MSIG);
+        _groupUA(t, GROUP_UA, UAKinds.BLS12381_MULTI);
+        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payeeOf(a, MSIG_UA, 1)));
+        _depositPublicAs(t, a, MSIG_UA, "");
+        _depositPublicAs(t, b, MSIG_UA, "");
+        _depositPublicAs(t, b, MSIG_UA, string.concat(",", _payee(a, 1)));
+        _depositPublicAs(t, a, GROUP_UA, "");
+        _push(
+            name,
+            t,
+            _set("final", t),
+            string.concat(",", _s("msig", vm.toString(MSIG_UA)), ",", _s("group", vm.toString(GROUP_UA)))
+        );
+    }
+
     function test_poolStateVectors() public {
         uint256 a = _seed("pq_kat", 0, address(0x5EED01));
         uint256 b = _seed("bip39_test", 0, address(0x5EED02));
@@ -838,6 +887,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _bound("bound_bundle");
         _dummy("dummy_lineage");
         _replaced("replaced_leaf");
+        _groups("group_uas");
         string memory out = string.concat(
             '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),
