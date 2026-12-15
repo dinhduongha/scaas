@@ -351,6 +351,29 @@ pub(super) trait Pocket {
         Ok(out)
     }
 
+    /// The kept entries `entries` opened, in order (Task 21: an entry's owner and opening beside [`Pocket::kept_read`]'s
+    /// recheck): `Argument` for more than [`POOL_KEPT_MAX`] or one of another length (before any parse), `Aead` for one
+    /// not sealed by this handle or changed.
+    fn open_entries(&self, entries: &[String]) -> Result<Vec<Entry>> {
+        if entries.len() > POOL_KEPT_MAX || entries.iter().any(|e| e.len() != POOL_ENTRY_LEN) {
+            return Err(Error::Argument);
+        }
+        if entries.is_empty() {
+            return Ok(Vec::new());
+        }
+        key_used();
+        self.with_branch(|ps| {
+            let (key, aad) = (self.box_key(ps)?, self.box_aad());
+            entries
+                .iter()
+                .map(|e| {
+                    PARSES.with(|n| n.set(n.get() + 1));
+                    entry_of(&open_form(&key, &aad, e, POOL_ENTRY_LEN)?)
+                })
+                .collect()
+        })
+    }
+
     /// One of the SDK's records (ZAP-0078's kept records that are no opening) sealed under this handle: `record_type` of
     /// [`POOL_RECORD_TYPES`], `ua_scope` the UA as a whole (else this pool); `Argument` for another type or a plaintext
     /// over 1 MiB.

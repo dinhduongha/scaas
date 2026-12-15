@@ -22,11 +22,12 @@
 //! its version's, a shared or full key at least one). `ua-rs` decides of the entries only their count and the list's
 //! form; every dedication refusal is the SDK's. A view handle has, by type, no seal, no dummy, no proving and no signing
 //! call; it opens deliveries of its reach and keeps its entries and records under its own box. UNAUDITED.
-use super::delivery::{open_note, opening_inputs, Opened, Rd};
+use super::delivery::{open_note, opening_inputs, Note, Opened, Rd};
 use super::issue::Issuer;
 use super::kept::{
     aad_of, key_of, record_aad_of, KeptRead, Pocket, BOX, POOL_MARK_REOPENABLE, RECORD,
 };
+use super::scan::{ImportOut, PoolPages, Reader, ScanOut};
 use super::{
     canonical, diversifier_of, h2, ivk_of, ivk_v_of, key_used, nk_of, o_of, Word, ZetherPoolSpend,
 };
@@ -628,19 +629,7 @@ impl<T> ZetherPoolView<T> {
         kem_ct: &[u8],
         sealed_note: &[u8],
     ) -> Result<Opened> {
-        opening_inputs(kem_ct, sealed_note, leaf)?;
-        let seed = self.with_secret(|s| self.kem_seed(s, version))?;
-        let key = KemKeyPair::ephemeral(&seed)?;
-        key_used();
-        let (note, owner) = open_note(
-            |c, e| key.decaps(c, e),
-            kem_ct,
-            sealed_note,
-            &self.chain_uid,
-            &self.token,
-            leaf,
-            |k| self.address(version, k),
-        )?;
+        let (note, owner) = self.open_raw(version, leaf, kem_ct, sealed_note)?;
         let entry = self.keep(POOL_MARK_REOPENABLE, leaf_index, &note, &owner)?;
         Ok(Opened {
             position: leaf_index,
@@ -779,6 +768,67 @@ impl<T> ZetherPoolView<T> {
         shown: &super::issue::RequestShown,
     ) -> Result<Vec<u8>> {
         self.sign(key, r, registered, shown)
+    }
+}
+
+impl<T> Reader for ZetherPoolView<T> {
+    fn pool(&self) -> (Word, [u8; 20]) {
+        (self.chain_uid, self.token)
+    }
+    fn open_raw(
+        &self,
+        version: u64,
+        leaf: &Word,
+        kem_ct: &[u8],
+        sealed_note: &[u8],
+    ) -> Result<(Note, Word)> {
+        opening_inputs(kem_ct, sealed_note, leaf)?;
+        let seed = self.with_secret(|s| self.kem_seed(s, version))?;
+        let key = KemKeyPair::ephemeral(&seed)?;
+        key_used();
+        open_note(
+            |c, e| key.decaps(c, e),
+            kem_ct,
+            sealed_note,
+            &self.chain_uid,
+            &self.token,
+            leaf,
+            |k| self.address(version, k),
+        )
+    }
+    fn owner(&self, version: u64, k: u32) -> Result<Word> {
+        self.address(version, k)
+    }
+    /// A full handle's `nk` (from its `fvkSeed`); an incoming handle holds none (ZAP-0087).
+    fn nk(&self) -> Result<Option<Word>> {
+        if self.tier != 2 {
+            return Ok(None);
+        }
+        self.with_secret(|s| Ok(Some(*nk_of(s.get(..32).ok_or(Error::Argument)?)?)))
+    }
+}
+
+impl<T> ZetherPoolView<T> {
+    /// `poolScan` on this view handle ([`ZetherPoolSpend::pool_scan`]; the nullifiers on a full handle only).
+    pub fn pool_scan(
+        &self,
+        versions: &[u64],
+        creator: bool,
+        pages: &PoolPages<'_>,
+        entries: &[String],
+    ) -> Result<ScanOut> {
+        Reader::scan(self, versions, creator, pages, entries)
+    }
+
+    /// `poolImport` on this view handle ([`ZetherPoolSpend::pool_import`]; the nullifier on a full handle only).
+    pub fn pool_import(
+        &self,
+        resend: &Value,
+        creator: bool,
+        pages: &PoolPages<'_>,
+        entries: &[String],
+    ) -> Result<ImportOut> {
+        Reader::import(self, resend, creator, pages, entries)
     }
 }
 

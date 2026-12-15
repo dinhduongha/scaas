@@ -686,3 +686,62 @@ fn withdraw_proved_again_with_the_confirmed_request() {
         });
     }
 }
+
+/// Task 21 (spec fix B-26, C-3): the payer's resend of an in-pool transfer's change under `CREATOR`, made with no entry
+/// by a handle derived again from the seed (`v′` by the landed record's fee, `ρ′_free` over the spent note's nullifier
+/// and the request's `a_k`), imported by the payee; for the public-amount and the hidden-amount withdraw. Then the
+/// losing attempt (fee 2 beside the landed fee 5): its `v′` does not rebuild the landed change leaf, `Argument`,
+/// nothing sealed.
+#[test]
+fn resend_of_an_in_pool_change_imports() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages, ResendFrom};
+    for hidden in [false, true] {
+        creator_case(hidden, |w, h, a, f| {
+            let req = checked(f);
+            let a = WithdrawArgs {
+                payee: Some(&req),
+                ..a
+            };
+            let shown = TransferShown {
+                payee: terms(&req),
+                amount: CHANGE,
+            };
+            let x = h.withdraw(keys(), &a, Some(&shown)).unwrap();
+            let p0 = match a.opening {
+                NoteOpening::Deposit { label, .. } => label,
+                _ => unreachable!(),
+            };
+            let leaves = [a.pages[0][..32].try_into().unwrap(), x.out.change_leaf];
+            let pages = PoolPages {
+                start: 0,
+                leaves: &leaves,
+                next_index: 2,
+                deliveries: &[] as &[DeliveryRecord<'_>],
+            };
+            let again = spend(w, 0);
+            let change = |v| ResendFrom::Change {
+                v,
+                label: p0,
+                nf: x.out.nf,
+            };
+            let r = again
+                .pool_resend(f, &change(CHANGE), 1, &pages, true)
+                .unwrap();
+            let got = spend(w, 1)
+                .pool_import(&r.resend, true, &pages, &[])
+                .unwrap();
+            assert_eq!(
+                (got.note.position, got.note.v, got.note.passed, got.note.k),
+                (1, CHANGE, true, 1),
+                "hidden {hidden}"
+            );
+            assert_eq!(
+                again
+                    .pool_resend(f, &change(V - AMOUNT - 2), 1, &pages, true)
+                    .err(),
+                Some(Error::Argument),
+                "hidden {hidden}: the losing attempt's opening"
+            );
+        });
+    }
+}

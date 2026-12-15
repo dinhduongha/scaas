@@ -1009,3 +1009,120 @@ fn zether_pool_refuses_shaped_inputs_before_the_key() {
     #[cfg(feature = "vectors")]
     assert_eq!(pool_key_uses(), before + 1, "the control used the key");
 }
+
+// zether-pool L3 Task 21: `poolScan` and `poolImport` refuse every input the caller shapes with one code before the key; a
+// delivery record that does not open is no refusal of the scan (it is skipped, nothing returned from it).
+#[test]
+fn zether_pool_scan_and_import_refuse_shaped_inputs_before_the_key() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages, POOL_KNOWN_VERSIONS_MAX};
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let (c, t) = ([0x24; 32], [0x5f; 20]);
+    let h = w.zether_pool_spend([0xA1; 32], c, t).unwrap();
+    let leaves = [[0x22u8; 32]];
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let code = [&[0u8, 1][..], &ct, &[0u8; 93]].concat();
+    let long = [code.clone(), vec![0; 50]].concat();
+    let d_ok = [DeliveryRecord {
+        leaf_index: 0,
+        code: &code,
+    }];
+    let d_long = [DeliveryRecord {
+        leaf_index: 0,
+        code: &long,
+    }];
+    let big = [[0xffu8; 32]];
+    let mk =
+        |l: &[[u8; 32]], d: &[DeliveryRecord<'_>], next: u64, f: &mut dyn FnMut(&PoolPages<'_>)| {
+            f(&PoolPages {
+                start: 0,
+                leaves: l,
+                next_index: next,
+                deliveries: d,
+            })
+        };
+    let entry = "x".repeat(scaas_ua::wallet::POOL_ENTRY_LEN);
+    let before = pool_key_uses();
+    let versions = vec![1u64; POOL_KNOWN_VERSIONS_MAX + 1];
+    /// (name, versions, leaves, records, leaf count, entries)
+    type Case<'a> = (
+        &'a str,
+        &'a [u64],
+        &'a [[u8; 32]],
+        &'a [DeliveryRecord<'a>],
+        u64,
+        Vec<String>,
+    );
+    let cases: [Case<'_>; 5] = [
+        (
+            "versions over the bound",
+            &versions,
+            &leaves,
+            &d_ok,
+            1,
+            vec![],
+        ),
+        (
+            "a record's code over its bound",
+            &[1],
+            &leaves,
+            &d_long,
+            1,
+            vec![],
+        ),
+        ("leaf >= r", &[1], &big, &d_ok, 1, vec![]),
+        ("pages past the leaf count", &[1], &leaves, &d_ok, 0, vec![]),
+        (
+            "entry long",
+            &[1],
+            &leaves,
+            &d_ok,
+            1,
+            vec![format!("{entry} ")],
+        ),
+    ];
+    for (name, v, l, d, next, kept) in cases {
+        mk(l, d, next, &mut |pp| {
+            assert_eq!(
+                h.pool_scan(v, false, pp, &kept).unwrap_err(),
+                Error::Argument,
+                "{name}"
+            );
+        });
+    }
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let resend = json!({"chainUid": hx(&c), "token": hx(&t), "leafIndex": hx(&0u64.to_be_bytes()),
+        "kemVersion": hx(&1u64.to_be_bytes()), "kemCt": hx(&ct), "sealedNote": hx(&[0u8; 93])});
+    let mut short = resend.clone();
+    short["sealedNote"] = json!(hx(&[0u8; 92]));
+    let mut foreign = resend.clone();
+    foreign["chainUid"] = json!(hx(&[0x25; 32]));
+    let mut outside = resend.clone();
+    outside["leafIndex"] = json!(hx(&1u64.to_be_bytes()));
+    for (name, r) in [
+        ("sealedNote short", &short),
+        ("another pool", &foreign),
+        ("outside the pages", &outside),
+    ] {
+        mk(&leaves, &[], 1, &mut |pp| {
+            assert_eq!(
+                h.pool_import(r, false, pp, &[]).unwrap_err(),
+                Error::Argument,
+                "{name}"
+            );
+        });
+    }
+    assert_eq!(pool_key_uses(), before, "the key unused");
+    // controls: a well-shaped record that does not open is skipped (the key used once), a well-shaped resend that does
+    // not open is one refusal after the key
+    mk(&leaves, &d_ok, 1, &mut |pp| {
+        assert!(h.pool_scan(&[1], false, pp, &[]).unwrap().notes.is_empty());
+        assert_eq!(
+            h.pool_import(&resend, false, pp, &[]).unwrap_err(),
+            Error::Aead
+        );
+    });
+    #[cfg(feature = "vectors")]
+    assert_eq!(pool_key_uses(), before + 2, "the controls used the key");
+}

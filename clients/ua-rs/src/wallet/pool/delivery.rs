@@ -368,18 +368,7 @@ impl ZetherPoolSpend {
         kem_ct: &[u8],
         sealed_note: &[u8],
     ) -> Result<Opened> {
-        opening_inputs(kem_ct, sealed_note, leaf)?;
-        let key = payment_kem_key_of(&self.secret, self.ua, 1, version)?;
-        key_used();
-        let (note, owner) = open_note(
-            |c, e| key.decaps(c, e),
-            kem_ct,
-            sealed_note,
-            &self.chain_uid,
-            &self.token,
-            leaf,
-            |k| self.address(version, k),
-        )?;
+        let (note, owner) = self.open_raw(version, leaf, kem_ct, sealed_note)?;
         let entry = self.keep(super::kept::POOL_MARK_REOPENABLE, leaf_index, &note, &owner)?;
         Ok(Opened {
             position: leaf_index,
@@ -389,6 +378,28 @@ impl ZetherPoolSpend {
             k: note.k,
             entry,
         })
+    }
+
+    /// [`ZetherPoolSpend::open_delivery`]'s open: the note and its owner, nothing kept.
+    pub(super) fn open_raw(
+        &self,
+        version: u64,
+        leaf: &Word,
+        kem_ct: &[u8],
+        sealed_note: &[u8],
+    ) -> Result<(Note, Word)> {
+        opening_inputs(kem_ct, sealed_note, leaf)?;
+        let key = payment_kem_key_of(&self.secret, self.ua, 1, version)?;
+        key_used();
+        open_note(
+            |c, e| key.decaps(c, e),
+            kem_ct,
+            sealed_note,
+            &self.chain_uid,
+            &self.token,
+            leaf,
+            |k| self.address(version, k),
+        )
     }
 
     /// A self-deposit's dummy delivery record for `leaf` (ZAP-0074): sealed to a scheme-1 key pair drawn from the OS

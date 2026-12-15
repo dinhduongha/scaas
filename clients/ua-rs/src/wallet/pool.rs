@@ -44,6 +44,7 @@ mod hidden;
 mod issue;
 mod kept;
 mod ragequit;
+mod scan;
 mod signed;
 mod view;
 mod withdraw;
@@ -75,6 +76,7 @@ pub use kept::{
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
+pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
 pub use signed::{
     sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
     ExcludeShown, RecordSigner,

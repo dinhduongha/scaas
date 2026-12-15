@@ -499,6 +499,12 @@ required-features = ["zether", "vectors", "fam-evm"]
 name = "zether_pool_display"
 required-features = ["zether", "fam-evm"]
 
+# zether-pool L3 Task 21: poolScan, poolImport and the payer's resend over state.json (the seal of a note for another
+# owner word and the resend's fixed draws under `vectors`)
+[[test]]
+name = "zether_pool_scan"
+required-features = ["zether"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

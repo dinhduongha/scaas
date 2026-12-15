@@ -203,6 +203,8 @@ pub use pool::{
     WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
 };
 #[cfg(feature = "zether")]
+pub use pool::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
+#[cfg(feature = "zether")]
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
