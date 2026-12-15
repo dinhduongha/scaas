@@ -9,7 +9,8 @@ than the active chain profile's: `ChainProfileMismatch`; a `signed-op` on an unl
 token in a `receive` or `pay-request`: a Caution; a `pay-request` naming another payer (when it names one): `QrPayerMismatch`. `valid_until` is shown when present.
 A public `pay-request` less than 120 s ahead is `QrExpired`, a `signed-op` the import's `ImportExpired`; the payer's own `validUntil` is
 the smaller of the request's and the client's cap (10 minutes by default). A signature runs at most once; a consumed `signed-op`
-is `ImportConsumed`; a public `pay-request` is paid on `payLane(entryRef)` at that lane's current nonce, once per confirmation. Nothing in a scanned payload or its
+is `ImportConsumed`; a public `pay-request` may be paid several times, each payment on its own per-payment lane at nonce 0, one signed
+payment per confirmation (CTR-MTX-0010; owner 2026-12-16). Nothing in a scanned payload or its
 bulk is decrypted, trial-decrypted or opened (ARCH-POS-0013); a confidential `signed-op` review shows the fixed line "amount hidden: you pay
 <quote>, and this client cannot tell whether you receive anything" (owner Q7) and the operation's public signed fields by name. For
 requests, including the suggestion and the source of each path's public keys, see
@@ -30,3 +31,9 @@ replay rules, no decryption oracle, what a confidential QR may carry).
 Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 6, PR-19). "At nonce 0 by default" becomes "at that
 lane's current nonce, once per confirmation": a public `pay-request` may be paid several times, and a later scan shows
 "paid N times, last on <date>" with no Caution ([CLI-QR-0002](CLI-QR-0002.md), [CLI-SGN-0005](CLI-SGN-0005.md)).
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 7, PR-21, PR-22). This replaces the re-review 6
+Change above. Each deliberate payment of a public `pay-request` takes its own per-payment lane at nonce 0
+([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), controller call), and a resend of one confirmation reuses its bytes. "Paid N times" counts the
+payer's settlements of that `entryRef` over the allowed tokens, never a lane nonce. A payment still pending is shown as
+pending, and a new confirmation lands beside it ([CLI-QR-0002](CLI-QR-0002.md), [QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).

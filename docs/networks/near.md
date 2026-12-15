@@ -167,6 +167,8 @@ on `meta`: the largest that settles is 7,530 B with a 64-character (implicit) re
 above it NEAR's 16,384 B log limit fails the call whole; the node's `max_pay_meta_bytes` (2,048 B) is the operative
 cap. BUILT.
 
+**Repeat payments of one `pay_ref`** (PLANNED, round `ua-near`; owner 2026-12-16, re-review 7, PR-25). `mtx_pay_meta` accepts, in place of `lane == payLane(pay_ref)`, the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused by the contract, the node's NEAR adapter and `clientkeys`. The change covers the contract, the node's NEAR adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
+
 <a id="NET-NEAR-0024"></a>**NET-NEAR-0024** — **A relayer lane is an implicit ed25519 account at `m/44'/397'/0'/0'/i'`, one
 access key, one transaction in flight, registered on every token.** SLIP-10, every level hardened (ed25519 SLIP-10 has
 no non-hardened derivation); lane id = the 64-hex public key. Every lane is `storage_deposit`ed on every token at

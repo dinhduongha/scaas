@@ -454,6 +454,7 @@ form below. Status BUILT.
 
 - **Pay-meta.** ABI `mtx_pay_meta(op, auth, salt: byte[32], meta: byte[])`, `meta` ≤ 507 B; once per `(payer, payId)`,
   for good.
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-algorand`; owner 2026-12-16, re-review 7, PR-25). `mtx_pay_meta` accepts, in place of `payLane(pay_ref)`, the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused on chain. The change covers the contract, the node's Algorand adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
 
 <a id="NET-ALG-0012"></a>**NET-ALG-0012** — **One atomic group, no escrow; the target is sent by a keyless executor
 LogicSig, never the lane.** Group: [MBR → router]? … [MBR → target]? [target app call, sender = executor, fee 0]

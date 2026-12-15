@@ -371,6 +371,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** Token `ExecuteMsg::RelayPayMeta { payload, auth, salt, meta }`: verify, `op == "pay"`, `pay_ref == metaPayId`,
   `lane == payLane(pay_ref)`, `nonce == 0`, then `relay`'s pay arm; event `payment_meta` before `payment_settled`. Lanes are
   per payer already (`NONCES[(from, lane)]`).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-cosmos`; owner 2026-12-16, re-review 7, PR-25). `RelayPayMeta` accepts, in place of `lane == payLane(pay_ref)`, the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused on chain. The change covers the contract, the node's Cosmos adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
 - **Relay fee.** Contracts `relayfee` (router) and `relayexec` (executor). `Relay { target, msg, token, payload, auth }`:
   `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target ‖ keccak256(msg))`, no salt (the signature and nonce of a SCaaS
   fee-less entry live inside `msg`). Messages in order: executor `Exec`, token `Relay`, in open mode token `Transfer` to the
