@@ -126,6 +126,13 @@ CORPUS_K10 = (
     "FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact "
     "the_corpus_holds_valid_independent_inputs_and_a_long_one'"
 )
+# a whole default corpus (k = 3 to 10) generated, then the corpus test by name (~40 min)
+CORPUS_ALL = (
+    "scripts/capped bash -c 'cd pqz-core/fndsa-multi && T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && "
+    "CARGO_BUILD_JOBS=2 cargo run --locked --release -q --features prove --bin fndsa-multi-vectors -- --corpus $T && "
+    "FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact "
+    "the_corpus_holds_valid_independent_inputs_and_a_long_one'"
+)
 MAX_BODY_TEST = "scripts/capped bash -c 'cd pqz-core/fndsa-multi && CARGO_BUILD_JOBS=2 cargo test --locked --release --test max_body'"
 MAX_BODY_RS = "pqz-core/fndsa-multi/tests/max_body.rs"
 
@@ -156,6 +163,9 @@ PLUGIN_CS = NETH + "PqzPlugin.cs"
 CAL_MULTI = "pqz-core/nethermind/Calibrate/FnDsaMulti.cs"
 ADD_SCHED = "pqz-core/nethermind/chain/add-schedule.py"
 INSTALLED = "pqz-core/nethermind/chain/engine-pqz.json"
+PATCH_CS = "pqz-core/nethermind/chain/patch-chainspec.py"
+COPY_GENESIS = "pqz-core/nethermind/chain/copy-genesis.py"
+COPYGEN = "smartcontracts/evm/script/onchain/copygen.py"
 
 
 def plugin_test(name):
@@ -945,6 +955,239 @@ TASKS = {
               '        let _ = long;\n        fs::write(dir.join("long.bin"), inputs.iter().max_by_key(|v| body(v)).unwrap()).unwrap();')],
             CORPUS_K10,
             "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
+        ),
+    ],
+    # Part C, Task 20 (spec §9 items 16, 20, 21): the export, the plugin, the schedule and the tools at k = 10; the
+    # placeholder refusal in each tool and at start-up. A mutant in the plugin and, where the tool holds the same rule, in
+    # the tool. The cap's plugin mutants of Tasks 11 and 13 that sat on the old boundary are rerun at the new one.
+    "t20": [
+        (
+            "the plugin's cap left at 512",
+            [(MULTI_CS, "    public const int MaxCount = 1_024, MinK = 3, MaxK = 10;", "    public const int MaxCount = 512, MinK = 3, MaxK = 10;")],
+            plugin_test("FnDsaMulti_vectors_and_negatives_through_plugin"),
+            "  Failed FnDsaMulti_vectors_and_negatives_through_plugin",
+        ),
+        (
+            "the plugin's largest k left at 9",
+            [(MULTI_CS, "    public const int MaxCount = 1_024, MinK = 3, MaxK = 10;", "    public const int MaxCount = 1_024, MinK = 3, MaxK = 9;")],
+            plugin_test("FnDsaMulti_schedule_parsed_strictly"),
+            "  Failed FnDsaMulti_schedule_parsed_strictly",
+        ),
+        (
+            "add-schedule.py's largest k left at 9",
+            [(ADD_SCHED, "MULTI_K = range(3, 11)", "MULTI_K = range(3, 10)")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "not eight rows k 3 .. 10 each once",
+        ),
+        (
+            "the plugin accepting a seven-row schedule (k 3 .. 9, no k = 10)",
+            [(SCHED_CS, "            if (FnDsaMulti.Count != n) throw", "            if (FnDsaMulti.Count < n - 1) throw")],
+            plugin_test("FnDsaMulti_schedule_parsed_strictly"),
+            "  Failed FnDsaMulti_schedule_parsed_strictly",
+        ),
+        (
+            "add-schedule.py accepting a seven-row schedule",
+            [(ADD_SCHED, "        or len(m) != len(MULTI_K)\n", "        or len(m) < len(MULTI_K) - 1\n"),
+             (ADD_SCHED, "!= list(MULTI_K)", "not in (list(MULTI_K), list(MULTI_K)[:-1])")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: --fndsa-multi a missing row",
+        ),
+        (
+            "add-schedule.py accepting eight rows without k = 10 (k 11 beside k 9)",
+            [(ADD_SCHED, 'sorted(r["k"] for r in m) != list(MULTI_K)', 'sorted(r["k"] for r in m)[:7] != list(MULTI_K)[:7]')],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: --fndsa-multi k 11",
+        ),
+        (
+            "k computed so that 513 to 1,024 fall on row[9]",
+            [(MULTI_CS, "    public static int K(int count) => Math.Max(MinK,", "    public static int K(int count) => count > 512 ? 9 : Math.Max(MinK,")],
+            plugin_test("FnDsaMulti_gas_formula_at_each_k"),
+            "  Failed FnDsaMulti_gas_formula_at_each_k",
+        ),
+        (
+            "the miss rule applied before the limit (at hi(1,024) + 1)",
+            [(MULTI_CS, '        if (input.Length > PqzNative.FnDsaMultiMaxInput) return Result<byte[]>.Fail("FNDSA_MULTI: input over FNDSA_MULTI_MAX_INPUT");\n'
+              "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n",
+              "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n"
+              '        if (input.Length > PqzNative.FnDsaMultiMaxInput) return Result<byte[]>.Fail("FNDSA_MULTI: input over FNDSA_MULTI_MAX_INPUT");\n')],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+        (
+            "hi computed from 512",
+            [(MULTI_CS, "(long)PerRecord * (MaxCount - count);", "(long)PerRecord * (512 - count);")],
+            plugin_test("FnDsaMulti_lengths_that_were_the_failed_call"),
+            "  Failed FnDsaMulti_lengths_that_were_the_failed_call",
+        ),
+        (
+            "Calibrate accepting a corpus without k = 10",
+            [(CAL_MULTI, "        for (int k = FnDsaMultiPrecompile.MinK; k <= FnDsaMultiPrecompile.MaxK; k++)",
+              "        for (int k = FnDsaMultiPrecompile.MinK; k < FnDsaMultiPrecompile.MaxK; k++)")],
+            plugin_test("FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k"),
+            "  Failed FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k",
+        ),
+        (
+            "CheckKeys: no rise skipped for k = 10",
+            [(SCHED_CS, "                if (price > old)\n", '                if (price > old && was[k].Name != "fndsaMulti[k=10]")\n')],
+            plugin_test("FnDsaMulti_raised_refused"),
+            "  Failed FnDsaMulti_raised_refused",
+        ),
+        (
+            "schedule_rules: no rise skipped for k = 10",
+            [(ADD_SCHED, "            if new > old:\n", '            if new > old and name != "fndsaMulti[k=10]":\n')],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: ('row 10 raised', None)",
+        ),
+        (
+            "the count check dropped and nothing else (the 1,028,154 B input with count 1,025)",
+            [(MULTI_CS, "        if (count is < 1 or > MaxCount || input.Length", "        if (count is < 1 || input.Length")],
+            plugin_test("FnDsaMulti_count_1025_within_the_limit_is_a_miss"),
+            "  Failed FnDsaMulti_count_1025_within_the_limit_is_a_miss",
+        ),
+        (
+            "the count check dropped, against the vector rows only: SURVIVES by design (neg-count-1025 is 67,734 B, below "
+            "lo(1,025), a miss on its length; plan Task 20)",
+            [(MULTI_CS, "        if (count is < 1 or > MaxCount || input.Length", "        if (count is < 1 || input.Length")],
+            plugin_test("FnDsaMulti_vectors_and_negatives_through_plugin"),
+            "  Failed FnDsaMulti_vectors_and_negatives_through_plugin",
+        ),
+        (
+            "the limit left at 548,244 for the miss rule",
+            [(MULTI_CS, "    public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - ", "    public static long Hi(int count) => 548_244L - ")],
+            plugin_test("FnDsaMulti_lengths_that_were_the_failed_call"),
+            "  Failed FnDsaMulti_lengths_that_were_the_failed_call",
+        ),
+        (
+            "the op read dropped from the row",
+            [(MULTI_CS, "        if (input.Length < 3 || input[0] != OpVerify512) return null;", "        if (input.Length < 3) return null;")],
+            plugin_test("FnDsaMulti_lengths_that_were_the_failed_call"),
+            "  Failed FnDsaMulti_lengths_that_were_the_failed_call",
+        ),
+        (
+            "the placeholder refusal dropped at start-up (CheckKeys)",
+            [(SCHED_CS, "            if (s.FnDsaMulti is not null && s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK) == PlaceholderRow)\n",
+              "            if (false)\n")],
+            plugin_test("FnDsaMulti_placeholder_row_refused_at_start"),
+            "  Failed FnDsaMulti_placeholder_row_refused_at_start",
+        ),
+        (
+            "the start-up refusal reading the last schedule only",
+            [(SCHED_CS, "        foreach (PqzSchedule s in Schedules)\n            if (s.FnDsaMulti is not null",
+              "        foreach (PqzSchedule s in Schedules.TakeLast(1))\n            if (s.FnDsaMulti is not null")],
+            plugin_test("FnDsaMulti_placeholder_row_refused_at_start"),
+            "  Failed FnDsaMulti_placeholder_row_refused_at_start",
+        ),
+        (
+            "the placeholder refusal dropped in add-schedule.py",
+            [(ADD_SCHED, '    if why := _pcm.placeholder("chainspec", sch):\n        sys.exit(why)\n', ""),
+             (ADD_SCHED, "    if why := _pcm.placeholder(cal, css):\n        sys.exit(why)\n", ""),
+             (ADD_SCHED, ' or _pcm.placeholder(\n        "result", g2["engine"]["Pqz"]["schedules"]\n    )', "")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: placeholder written: an append to a 22779 chainspec holding the mark",
+        ),
+        (
+            "the placeholder refusal dropped in patch-chainspec.py",
+            [(PATCH_CS, "        if why := placeholder(where, sch):\n            sys.exit(why)\n", "        pass\n")],
+            "python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check",
+            "AssertionError: placeholder accepted: a first activation on chain id 1337",
+        ),
+        (
+            "the placeholder refusal dropped in copygen.py",
+            [(COPYGEN, "    if why := pc.placeholder(p, sch(g)):\n        sys.exit(why)\n", ""),
+             (COPYGEN, '    if why := pc.placeholder("result", sch(g)):\n        sys.exit(why)\n', "")],
+            "python3 -I smartcontracts/evm/script/onchain/copygen.py --check",
+            "AssertionError: ('placeholder written', ())",
+        ),
+        (
+            "the placeholder refusal dropped in copy.sh init's genesis step (copy-genesis.py)",
+            [(COPY_GENESIS, '    if why := pc.placeholder(src, g.get("engine", {}).get("Pqz", {}).get("schedules")):\n        sys.exit(why)\n', "")],
+            "python3 -I pqz-core/nethermind/chain/copy-genesis.py --check",
+            "AssertionError: placeholder written",
+        ),
+        (
+            "the tools' refusal reading the last schedule only (patch-chainspec.py's rule)",
+            [(PATCH_CS, "    for s in schedules or []:\n", "    for s in (schedules or [])[-1:]:\n")],
+            "python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check",
+            "AssertionError: placeholder accepted: the mark in a schedule that is not the last",
+        ),
+        (
+            "the tools' refusal reading the last schedule only, seen by add-schedule.py",
+            [(PATCH_CS, "    for s in schedules or []:\n", "    for s in (schedules or [])[-1:]:\n")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: placeholder written: the mark in a schedule that is not the last",
+        ),
+        (
+            "patch-chainspec.py's refusal reading the result but not the chainspec given",
+            [(PATCH_CS, '    for where, sch in (("chainspec", g.get("engine", {}).get("Pqz", {}).get("schedules")), (eng, e.get("schedules"))):\n',
+              '    for where, sch in ((eng, e.get("schedules")),):\n')],
+            "python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check",
+            "AssertionError: a marked chainspec given to --testnet-reset accepted",
+        ),
+        (
+            "patch-chainspec.py's refusal skipped under --testnet-reset",
+            [(PATCH_CS, '    for where, sch in (("chainspec"', '    for where, sch in () if reset else (("chainspec"')],
+            "python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check",
+            "AssertionError: placeholder accepted: --testnet-reset on 22779",
+        ),
+        (
+            "patch-chainspec.py's refusal kept for chain id 22779 only",
+            [(PATCH_CS, "        if why := placeholder(where, sch):\n",
+              '        if (why := placeholder(where, sch)) and int(g["params"]["chainId"], 16) == TESTNET:\n')],
+            "python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check",
+            "AssertionError: placeholder accepted: a first activation on chain id 1337",
+        ),
+        (
+            "the installed file holding a fndsaMulti key (the self-test price in schedule 1)",
+            [(INSTALLED, '      "poolSelftestGas": 2439000,', '      "poolSelftestGas": 2439000,\n      "fndsaMultiSelftestGas": 2347000,')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        (
+            "Calibrate's stop at 'above' where the rule says 'at or above'",
+            [(CAL_MULTI, "        if (row10 >= PqzChainSpecEngineParameters.PlaceholderRow)\n", "        if (row10 > PqzChainSpecEngineParameters.PlaceholderRow)\n"),
+             (CAL_MULTI, "|| row10 >= PqzChainSpecEngineParameters.PlaceholderRow)", "|| row10 > PqzChainSpecEngineParameters.PlaceholderRow)")],
+            plugin_test("FnDsaMulti_row_10_at_the_placeholder_writes_no_schedule"),
+            "  Failed FnDsaMulti_row_10_at_the_placeholder_writes_no_schedule",
+        ),
+        (
+            "copygen taken out of the change selector",
+            [(CI_CHANGES, '        "smartcontracts/evm/script/onchain/copygen.py",\n', "")],
+            "python3 -I .github/ci_changes.py",
+            "AssertionError",
+        ),
+        (
+            "Task 17's combined file taken out of the change selector",
+            [(CI_CHANGES, '    "pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json": ["nethermind-plugin"],\n', "")],
+            "python3 -I .github/ci_changes.py",
+            "AssertionError",
+        ),
+        # the corpus generator stopping at k = 9 (Task 19's mark, closed here): a whole default corpus generated, then the
+        # corpus test by name, which reads k = 10 (Calibrate's own refusal of such a corpus is the mutant above)
+        (
+            "the corpus generator stopping at k = 9",
+            [(GEN, "            None => 3..=10,", "            None => 3..=9,")],
+            CORPUS_ALL,
+            "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
+        ),
+        # Tasks 11 and 13 at the new boundary
+        (
+            "t11 at hi(1,024): the limit check `>` made `>=`",
+            [(FFI_LIB, "    if len > multi::MAX_INPUT {\n", "    if len >= multi::MAX_INPUT {\n")],
+            ffi_test("over_the_limit_is_status_1_with_the_word_zeroed"),
+            "over_the_limit_is_status_1_with_the_word_zeroed ... FAILED",
+        ),
+        (
+            "t13 at hi(1,024): the upper length bound without the keys",
+            [(MULTI_CS, "    public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - (long)PerRecord * (MaxCount - count);\n",
+              "    public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - 40L * (MaxCount - count);\n")],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+        (
+            "t13 at hi(1,024): the miss reaching the library",
+            [(MULTI_CS, "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n", "")],
+            plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
+            "  Failed FnDsaMulti_length_bounds_and_the_limit",
         ),
     ],
 }

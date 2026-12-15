@@ -119,10 +119,16 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
     /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed. The same two
     /// rules for <c>fndsaMulti</c> (CTR-PQZ-0052, 0053, review B-1): dropped, <c>PQ_KEY_DROPPED fndsaMulti</c>; a row
     /// raised, <c>PQ_PRICE_RAISED fndsaMulti[k=&lt;k&gt;]</c>; the self-test price raised,
-    /// <c>PQ_PRICE_RAISED fndsaMultiSelftestGas</c> (<see cref="PqzSchedule.KeptPrices"/>).</summary>
+    /// <c>PQ_PRICE_RAISED fndsaMultiSelftestGas</c> (<see cref="PqzSchedule.KeptPrices"/>). The placeholder (spec §9
+    /// item 21): <c>fndsaMulti[k=10]</c> at exactly <see cref="PlaceholderRow"/>, in any schedule of the list, is
+    /// <c>PQ_PLACEHOLDER_ROW fndsaMulti[k=10]</c>, as <c>chain/patch-chainspec.py</c> refuses it; parsing does not refuse
+    /// it, so a test can load a fixture that holds it.</summary>
     public void CheckKeys()
     {
         Validate();
+        foreach (PqzSchedule s in Schedules)
+            if (s.FnDsaMulti is not null && s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK) == PlaceholderRow)
+                throw new ArgumentException($"PQ_PLACEHOLDER_ROW fndsaMulti[k=10] 0x{s.Timestamp:x}: {PlaceholderRow} is the test fixtures' placeholder, never a price (spec §9 item 21)");
         for (int i = 1; i < Schedules.Count; i++)
         {
             var was = Schedules[i - 1].KeptPrices;
@@ -138,6 +144,9 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
             }
         }
     }
+
+    /// <summary>The test fixtures' <c>fndsaMulti[k=10]</c> (spec §9 item 21): no chainspec starts with it.</summary>
+    public const long PlaceholderRow = 8_000_000;
 
     /// <summary>The schedule in force at <paramref name="timestamp"/>: the last one whose timestamp is ≤ it; null before
     /// the first.</summary>
@@ -198,7 +207,7 @@ public class PqzSchedule
     public long? PoolAppendP2Gas { get; init; }
     public long? PoolPathMdsGas { get; init; }
     public long? PoolPathP2Gas { get; init; }
-    /// <summary>Optional (CTR-PQZ-0053): the <c>FNDSA_MULTI</c> rows <c>[{k, gas}]</c>, <c>k</c> = 3 .. 9 each once, with
+    /// <summary>Optional (CTR-PQZ-0053): the <c>FNDSA_MULTI</c> rows <c>[{k, gas}]</c>, <c>k</c> = 3 .. 10 each once, with
     /// <see cref="FnDsaMultiSelftestGas"/>; both or neither (<see cref="Validate"/>). Absent ⇒ the address is inactive.</summary>
     public List<FnDsaMultiRow>? FnDsaMulti { get; init; }
     public long? FnDsaMultiSelftestGas { get; init; }
@@ -218,7 +227,7 @@ public class PqzSchedule
     [JsonIgnore] public long?[] VerifyPrices => [MlDsa44Gas, MlDsa65Gas, MlDsa87Gas, FnDsa512Gas, FnDsa1024Gas];
 
     /// <summary>Every price under keep and no rise (<see cref="PqzChainSpecEngineParameters.CheckKeys"/>), in a fixed
-    /// order: the five <see cref="VerifyFields"/>, then the seven <c>fndsaMulti</c> rows and
+    /// order: the five <see cref="VerifyFields"/>, then the eight <c>fndsaMulti</c> rows and
     /// <c>fndsaMultiSelftestGas</c> (CTR-PQZ-0053). <c>Key</c> is the key a drop names, <c>Name</c> the figure a rise
     /// names; null where the schedule does not carry it. Only after <see cref="Validate"/>.</summary>
     [JsonIgnore]
@@ -301,10 +310,10 @@ public class PqzSchedule
             foreach (FnDsaMultiRow r in FnDsaMulti)
             {
                 if (r is null || r.K is < FnDsaMultiPrecompile.MinK or > FnDsaMultiPrecompile.MaxK || r.Gas <= 0 || m[r.K - FnDsaMultiPrecompile.MinK] != 0)
-                    throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti row {(r is null ? "null" : $"k {r.K} gas {r.Gas}")} (k 3 .. 9 each once, gas positive)");
+                    throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti row {(r is null ? "null" : $"k {r.K} gas {r.Gas}")} (k 3 .. 10 each once, gas positive)");
                 m[r.K - FnDsaMultiPrecompile.MinK] = r.Gas;
             }
-            if (FnDsaMulti.Count != n) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 9");
+            if (FnDsaMulti.Count != n) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 10");
             if (FnDsaMultiSelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMultiSelftestGas {FnDsaMultiSelftestGas} (positive)");
             FnDsaMultiMinGas = m.Min();
             _multi = m;

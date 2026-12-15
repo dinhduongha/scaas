@@ -21,12 +21,12 @@ public class FnDsaMultiTests
 
     /// <summary>Fixture values (no price exists before the owner's run): pairwise distinct, the smallest at k = 6, so
     /// a miss priced at the first or the last row shows.</summary>
-    private static readonly Dictionary<int, long> RowGas = new() { [3] = 1_007_000, [4] = 1_005_000, [5] = 1_003_000, [6] = 1_000_000, [7] = 1_002_000, [8] = 1_004_000, [9] = 1_006_000 };
+    private static readonly Dictionary<int, long> RowGas = new() { [3] = 1_007_000, [4] = 1_005_000, [5] = 1_003_000, [6] = 1_000_000, [7] = 1_002_000, [8] = 1_004_000, [9] = 1_006_000, [10] = 1_008_000 };
     private const long SelftestGas = 4_321, MinRow = 1_000_000;
 
     /// <summary>The spec's bounds, written out: the prefix, 897 per key, the frame's 27 + 40 per record, then 1 to
-    /// MAX_BODY = 68,438 body bytes.</summary>
-    private const int MaxBody = 68_438, MaxInput = 548_244;
+    /// MAX_BODY = 68,604 body bytes (at most 1,024 records, Task 18; was 68,438 and a limit of 548,244 at 512).</summary>
+    private const int MaxBody = 68_604, MaxInput = 1_028_154;
     private static long Lo(int c) => 35 + 897L * c + 27 + 40L * c + 1;
     private static long Hi(int c) => 35 + 897L * c + 27 + 40L * c + MaxBody;
 
@@ -46,7 +46,7 @@ public class FnDsaMultiTests
         if (i.Length >= 3 && i[0] == 1)
         {
             int c = i[1] << 8 | i[2];
-            if (c is >= 1 and <= 512 && i.Length >= Lo(c) && i.Length <= Hi(c)) return (ulong)(RowGas[KOf(c)] + Words(i.Length));
+            if (c is >= 1 and <= 1_024 && i.Length >= Lo(c) && i.Length <= Hi(c)) return (ulong)(RowGas[KOf(c)] + Words(i.Length));
         }
         return (ulong)(MinRow + Words(i.Length));
     }
@@ -97,7 +97,7 @@ public class FnDsaMultiTests
 
     /// <summary>Every known answer is <c>…01</c>, every negative row its word, each through the library; the
     /// <c>BAD_COUNT</c> rows (count 0, 1,025) are misses and do not reach it. Plan Task 19 wrote the N = 513 row and the
-    /// count 1,025 negative here, red until Task 20 raises the plugin's cap (kat-513 a miss at a cap of 512).</summary>
+    /// count 1,025 negative here; Task 20 raised the plugin's cap to 1,024.</summary>
     [Test]
     public void FnDsaMulti_vectors_and_negatives_through_plugin()
     {
@@ -144,7 +144,7 @@ public class FnDsaMultiTests
     public void FnDsaMulti_gas_formula_at_each_k()
     {
         PqzSchedule s = Schedule();
-        foreach (var (c, k) in new[] { (1, 3), (2, 3), (8, 3), (9, 4), (16, 4), (17, 5), (32, 5), (33, 6), (64, 6), (65, 7), (128, 7), (129, 8), (256, 8), (257, 9), (512, 9) })
+        foreach (var (c, k) in new[] { (1, 3), (2, 3), (8, 3), (9, 4), (16, 4), (17, 5), (32, 5), (33, 6), (64, 6), (65, 7), (128, 7), (129, 8), (256, 8), (257, 9), (512, 9), (513, 10), (1_023, 10), (1_024, 10) })
         {
             Assert.That(KOf(c), Is.EqualTo(k), $"count {c}: the table");
             byte[] i = Header(checked((int)Lo(c)), c);
@@ -154,14 +154,15 @@ public class FnDsaMultiTests
         }
     }
 
-    /// <summary>Both sides of both length bounds; the limit before the miss rule: at count 512 the limit itself is
-    /// priced at row[9] and reaches the library, one byte more is a failed call; at count 511 one byte over hi is a miss.</summary>
+    /// <summary>Both sides of both length bounds; the limit before the miss rule: at count 1,024 the limit itself is
+    /// priced at row[10] and reaches the library, one byte more is a failed call whatever <c>op</c> and <c>count</c> say;
+    /// at count 1,023 one byte over hi is a miss with <c>…00</c>.</summary>
     [Test]
     public void FnDsaMulti_length_bounds_and_the_limit()
     {
         PqzSchedule s = Schedule();
-        Assert.That(PqzNative.FnDsaMultiMaxInput, Is.EqualTo(MaxInput).And.EqualTo(Hi(512)), "the library's limit is hi(512)");
-        foreach (int c in new[] { 1, 8, 300, 511, 512 })
+        Assert.That(PqzNative.FnDsaMultiMaxInput, Is.EqualTo(MaxInput).And.EqualTo(Hi(1_024)), "the library's limit is hi(1,024)");
+        foreach (int c in new[] { 1, 8, 300, 511, 512, 513, 1_023, 1_024 })
             foreach (var (len, priced) in new[] { (Lo(c) - 1, false), (Lo(c), true), (Hi(c), true), (Hi(c) + 1, false) })
             {
                 byte[] i = Header(checked((int)len), c);
@@ -169,16 +170,56 @@ public class FnDsaMultiTests
                 Assert.That(FnDsaMultiPrecompile.Gas(i, s), Is.EqualTo(priced ? (ulong)(RowGas[KOf(c)] + Words(i.Length)) : (ulong)(MinRow + Words(i.Length))), $"count {c} len {len}");
                 Assert.That(Run(s, i), Is.EqualTo((Word(0), priced)), $"count {c} len {len}: reaches the library iff priced");
             }
-        Assert.That(Run(s, Header(MaxInput, 512)), Is.EqualTo((Word(0), true)), "count 512, hi(512): priced (control)");
-        Assert.That(FnDsaMultiPrecompile.Gas(Header(MaxInput, 512), s), Is.EqualTo((ulong)(RowGas[9] + Words(MaxInput))));
-        Assert.That(Run(s, Header(checked((int)Hi(511)) + 1, 511)), Is.EqualTo((Word(0), false)), "count 511, hi(511) + 1: a miss");
-        foreach (var (op, c) in new[] { ((byte)1, 512), ((byte)1, 511), ((byte)1, 0), ((byte)3, 8), ((byte)2, 0) })
+        Assert.That(Run(s, Header(MaxInput, 1_024)), Is.EqualTo((Word(0), true)), "count 1,024, hi(1,024): priced (control)");
+        Assert.That(FnDsaMultiPrecompile.Gas(Header(MaxInput, 1_024), s), Is.EqualTo((ulong)(RowGas[10] + Words(MaxInput))));
+        Assert.That(Run(s, Header(checked((int)Hi(1_023)) + 1, 1_023)), Is.EqualTo((Word(0), false)), "count 1,023, hi(1,023) + 1: a miss");
+        foreach (var (op, c) in new[] { ((byte)1, 1_024), ((byte)1, 1_023), ((byte)1, 512), ((byte)1, 0), ((byte)1, 1_025), ((byte)3, 8), ((byte)2, 0) })
         {
             long before = PqzPrecompile.FfiCalls;
             Result<byte[]> r = FnDsaMultiPrecompile.Run(Header(MaxInput + 1, c, op), s);
             Assert.That(r.IsSuccess, Is.False, $"op {op} count {c}, MAX_INPUT + 1: a failed call");
             Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), $"op {op} count {c}: no library call");
         }
+    }
+
+    /// <summary>Spec §9 item 20 (plan Task 20): the <c>count</c> check alone. The count = 1,024 input of 1,028,154 B with
+    /// only <c>count</c> changed to 1,025: its length is inside the limit and inside the bounds the formulas give count
+    /// 1,025, so only the <c>count</c> check refuses it, a miss at the smallest row and the length term with no library
+    /// call. Control: the unchanged input reaches the library. (The crate's 67,734 B negative is below <c>lo(1,025)</c>,
+    /// so a plugin without the <c>count</c> check still answers it with a miss, on the length.)</summary>
+    [Test]
+    public void FnDsaMulti_count_1025_within_the_limit_is_a_miss()
+    {
+        PqzSchedule s = Schedule();
+        Assert.That((Lo(1_025) <= MaxInput, MaxInput <= Hi(1_025)), Is.EqualTo((true, true)), "1,028,154 B is inside count 1,025's bounds");
+        Assert.That(Run(s, Header(MaxInput, 1_024)), Is.EqualTo((Word(0), true)), "count 1,024 (control): reaches the library");
+        byte[] i = Header(MaxInput, 1_025);
+        Assert.That(FnDsaMultiPrecompile.Gas(i, s), Is.EqualTo((ulong)(MinRow + Words(MaxInput))), "count 1,025: the smallest row and the length term");
+        Assert.That(Run(s, i), Is.EqualTo((Word(0), false)), "count 1,025: a miss, no library call");
+    }
+
+    /// <summary>Spec §8 item 6 (plan Task 20): the lengths that were the failed call before the cap rose, each with
+    /// <c>op</c> = 1 and <c>count</c> = 512: 548,244 B, 548,245 B (the first byte the old limit refused) and 548,410 B =
+    /// <c>hi(512)</c> are priced at row[9] and reach the library; 548,411 B and 1,028,154 B are misses with no library
+    /// call; 1,028,155 B is the failed call. Control on <c>op</c>: 548,245 B with only <c>op</c> changed to 3 is a miss at
+    /// the smallest row, with no library call.</summary>
+    [Test]
+    public void FnDsaMulti_lengths_that_were_the_failed_call()
+    {
+        PqzSchedule s = Schedule();
+        Assert.That(Hi(512), Is.EqualTo(548_410));
+        foreach (var (len, priced) in new[] { (548_244, true), (548_245, true), (548_410, true), (548_411, false), (MaxInput, false) })
+        {
+            byte[] i = Header(len, 512);
+            Assert.That(FnDsaMultiPrecompile.Gas(i, s), Is.EqualTo((ulong)((priced ? RowGas[9] : MinRow) + Words(len))), $"len {len}: the price");
+            Assert.That(Run(s, i), Is.EqualTo((Word(0), priced)), $"len {len}: reaches the library iff priced");
+        }
+        long before = PqzPrecompile.FfiCalls;
+        Assert.That(FnDsaMultiPrecompile.Run(Header(MaxInput + 1, 512), s).IsSuccess, Is.False, "1,028,155 B: a failed call");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "1,028,155 B: no library call");
+        byte[] op3 = Header(548_245, 512, 3);
+        Assert.That(FnDsaMultiPrecompile.Gas(op3, s), Is.EqualTo((ulong)(MinRow + Words(548_245))), "op 3: the smallest row");
+        Assert.That(Run(s, op3), Is.EqualTo((Word(0), false)), "op 3: a miss, no library call");
     }
 
     /// <summary>A bad <c>op</c> (0, the reserved 3, 255) or a bad <c>count</c> within the limit: a miss.</summary>
@@ -241,19 +282,21 @@ public class FnDsaMultiTests
         Assert.That(PqzAddresses.Reserved, Does.Contain(PqzAddresses.FnDsaMulti));
     }
 
-    /// <summary>Strict: the seven rows and the self-test price, or none.</summary>
+    /// <summary>Strict: the eight rows (k 3 to 10) and the self-test price, or none.</summary>
     [Test]
     public void FnDsaMulti_schedule_parsed_strictly()
     {
-        Assert.DoesNotThrow(() => Spec(WithMulti(SpecTests.Schedule(T1))), "seven rows and the self-test price (control)");
+        Assert.DoesNotThrow(() => Spec(WithMulti(SpecTests.Schedule(T1))), "eight rows and the self-test price (control)");
         Assert.DoesNotThrow(() => Spec(SpecTests.Schedule(T1)), "none (control)");
         var cases = new (string Name, Func<JsonObject> Make)[]
         {
             ("a missing row (k 9)", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Where(r => r.Key != 9)))),
             ("a duplicate k", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Select(r => r.Key == 9 ? new KeyValuePair<int, long>(3, r.Value) : r)))),
-            ("an eighth row", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Append(new(3, 1))))),
+            ("the seven rows k 3 .. 9", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Where(r => r.Key != 10)))),
+            ("a ninth row", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Append(new(3, 1))))),
             ("k 2", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Select(r => r.Key == 9 ? new KeyValuePair<int, long>(2, r.Value) : r)))),
-            ("k 10", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Select(r => r.Key == 9 ? new KeyValuePair<int, long>(10, r.Value) : r)))),
+            ("k 11 for k 10", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Select(r => r.Key == 10 ? new KeyValuePair<int, long>(11, r.Value) : r)))),
+            ("k 11 beside the eight", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Append(new(11, 1_009_000))))),
             ("gas 0", () => WithMulti(SpecTests.Schedule(T1), Rows(RowGas.Select(r => r.Key == 5 ? new KeyValuePair<int, long>(5, 0) : r)))),
             ("rows without the self-test price", () => WithMulti(SpecTests.Schedule(T1), selftest: null)),
             ("the self-test price without rows", () => { JsonObject o = SpecTests.Schedule(T1); o["fndsaMultiSelftestGas"] = SelftestGas; return o; }),

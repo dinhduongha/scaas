@@ -67,6 +67,21 @@ TESTNET = 22779  # the only chain --testnet-reset may touch (owner 2026-10-15; 2
 RESET_GAS_LIMIT = "0xbebc200"  # 200,000,000 = config.json Blocks.TargetBlockGasLimit: no ramp after the reset
 # The Amsterdam keys of the SCaaS testnet (runs/2026-10-21-testnet-reset-2.2.0.sh); the self-check's chainspec carries them
 AMSTERDAM = [2780, 7708, 7778, 7928, 7954, 7976, 7981, 8024, 8037, 8038, 8246]
+# spec §9 item 21: fndsaMulti[k=10] at exactly this figure is the placeholder of the test fixtures (no calibrated row
+# equals it: Calibrate writes no schedule at or above it); defined below with its refusal
+PLACEHOLDER = 8_000_000
+PLACEHOLDER_NAME = "PQ_PLACEHOLDER_ROW fndsaMulti[k=10]"
+
+
+def placeholder(where, schedules):
+    """the refusal of the first schedule holding fndsaMulti[k=10] at PLACEHOLDER, or None"""
+    for s in schedules or []:
+        for r in s.get("fndsaMulti") or [] if isinstance(s, dict) else []:
+            if isinstance(r, dict) and r.get("k") == 10 and r.get("gas") == PLACEHOLDER:
+                return f"{PLACEHOLDER_NAME} {where} schedule {s.get('timestamp')}: {PLACEHOLDER} is the test fixtures' placeholder, never a price"
+    return None
+
+
 MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-0014)
 RESCUE_VAULT = "ea6267e8e26fee29babcd5da1aeedaa02168d099"  # RescueLib.SCAAS_DEV_RESCUE
 RESCUE_ALLOC = os.path.join(
@@ -102,6 +117,9 @@ def main(src, eng, ts, out, *flags):
     if "--rescue-vault-alloc" in flags:
         vault = rescue_alloc(g, flags[flags.index("--rescue-vault-alloc") + 1], reset)
     e = json.load(open(eng))
+    for where, sch in (("chainspec", g.get("engine", {}).get("Pqz", {}).get("schedules")), (eng, e.get("schedules"))):
+        if why := placeholder(where, sch):
+            sys.exit(why)
     if "Pqz" in g.get("engine", {}) and not reset:
         sys.exit("engine.Pqz already present")
     alloc = {k.lower().removeprefix("0x") for k in g.get("accounts", {})}
@@ -288,6 +306,62 @@ def check():
             except SystemExit as e:
                 assert isinstance(e.code, str) and why in e.code, (bad, e.code)
                 print(f"  refused ({' '.join(bad)}): {e.code}")
+        # spec §9 item 21 (plan Task 20): fndsaMulti[k=10] at 8,000,000 is the placeholder of the test fixtures; no
+        # chainspec holds it. Refused by name in the chainspec read and in the result, whatever the chain id or the reset
+        # mode, before anything is written; each case beside its control at 7,999,999, which passes
+        multi = lambda g10: [{"k": k, "gas": 3_000_000 + k} for k in range(3, 10)] + [{"k": 10, "gas": g10}]
+        menv = lambda g10, g10b=None: {
+            "schedules": [{"timestamp": "0x0", "pqz": [], "fndsaMulti": multi(g10), "fndsaMultiSelftestGas": 3_000_003}]
+            + (
+                []
+                if g10b is None
+                else [
+                    {
+                        "timestamp": hex(now + 7200),
+                        "pqz": [],
+                        "fndsaMulti": multi(g10b),
+                        "fndsaMultiSelftestGas": 3_000_003,
+                    }
+                ]
+            )
+        }
+        neither = os.path.join(d, "g1337.json")
+        g = json.load(open(src))
+        g["params"]["chainId"] = hex(1337)
+        json.dump(g, open(neither, "w"))
+        marked_live = os.path.join(d, "marked-live.json")
+        g = json.load(open(src))
+        g["engine"]["Pqz"] = menv(PLACEHOLDER)
+        json.dump(g, open(marked_live, "w"))
+        cases = (
+            ("a first activation on chain id 1337", neither, [str(now + 900)], menv),
+            ("--testnet-reset on 22779", src, ["0", "--testnet-reset"], menv),
+            ("the mark in a schedule that is not the last", neither, [str(now + 900)], lambda g10: menv(g10, g10 - 1)),
+        )
+        for name, gs, args, env in cases:
+            for g10, refused in ((PLACEHOLDER - 1, False), (PLACEHOLDER, True)):
+                json.dump(env(g10), open(eng, "w"))
+                open(out, "w").write("before")
+                try:
+                    main(gs, eng, args[0], out, *args[1:])
+                    assert not refused, f"placeholder accepted: {name}"
+                    assert json.load(open(out))["engine"]["Pqz"]["schedules"][0]["fndsaMulti"][-1]["gas"] == g10, name
+                except SystemExit as e:
+                    assert refused, (name, e.code)
+                    assert isinstance(e.code, str) and e.code.startswith(PLACEHOLDER_NAME), (name, e.code)
+                    assert open(out).read() == "before", f"{name}: the output written"
+                    print(f"  refused ({name}): {e.code[:72]}")
+        # the chainspec given holds the mark and the result would not (a reset replaces engine.Pqz)
+        json.dump(menv(PLACEHOLDER - 1), open(eng, "w"))
+        open(out, "w").write("before")
+        try:
+            main(marked_live, eng, "0", out, "--testnet-reset")
+            raise AssertionError("a marked chainspec given to --testnet-reset accepted")
+        except SystemExit as e:
+            assert isinstance(e.code, str) and e.code.startswith(PLACEHOLDER_NAME) and open(out).read() == "before", (
+                e.code
+            )
+            print(f"  refused (the chainspec given holds the mark, --testnet-reset): {e.code[:60]}")
     print("patch-chainspec --check: ok")
 
 

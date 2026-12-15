@@ -11,7 +11,7 @@ namespace Nethermind.Pqz;
 /// <c>FNDSA_MULTI</c> (CTR-PQZ-0052, 0053) at <see cref="PqzAddresses.FnDsaMulti"/>: a Falcon-512 aggregate through
 /// <c>pqz_fndsa_multi</c>. Input <c>op ‖ be16 count ‖ message(32) ‖ keys 897·count ‖ proof</c>. The plugin reads
 /// <c>op</c>, <c>count</c> and the length, no other byte: an input over <c>FNDSA_MULTI_MAX_INPUT</c> is a failed call
-/// first, with no library call; <c>op = 1</c> with <c>1 ≤ count ≤ 512</c> and <c>lo(count) ≤ len ≤ hi(count)</c> pays
+/// first, with no library call; <c>op = 1</c> with <c>1 ≤ count ≤ 1,024</c> and <c>lo(count) ≤ len ≤ hi(count)</c> pays
 /// <c>row[k] + 3·⌈len/32⌉</c>, <c>k = max(3, ⌈log2 count⌉)</c>, and reaches the library; exactly the byte <c>0x02</c>
 /// (<c>OP_SELFTEST</c>) pays <c>fndsaMultiSelftestGas</c> and reaches it; any other input is a miss, the smallest row
 /// plus the length term and <c>…00</c> without a library call. Statuses, faults and the exit watchdog are
@@ -24,7 +24,8 @@ public sealed class FnDsaMultiPrecompile : IPrecompile<FnDsaMultiPrecompile>
     public static string Name => "FNDSA_MULTI";
 
     public const byte OpVerify512 = 1, OpSelftest = 2;
-    public const int MaxCount = 512, MinK = 3, MaxK = 9;
+    /// <summary>At most 1,024 records, <c>k</c> 3 to 10 (CTR-PQZ-0045, 0053; owner 2026-12-15: 1,024, was 512).</summary>
+    public const int MaxCount = 1_024, MinK = 3, MaxK = 10;
 
     /// <summary>The bytes before the keys (<c>op ‖ count ‖ message</c>) and the per-record bytes (a key, 897, plus the
     /// frame's 40 per record); the frame's fixed part below the smallest body is 27 + 1.</summary>
@@ -35,7 +36,7 @@ public sealed class FnDsaMultiPrecompile : IPrecompile<FnDsaMultiPrecompile>
 
     public static long Lo(int count) => Prefix + (long)PerRecord * count + FrameMin;
 
-    /// <summary><c>FNDSA_MULTI_MAX_INPUT − 937·(512 − count)</c>: the one exported limit.</summary>
+    /// <summary><c>FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)</c>: the one exported limit.</summary>
     public static long Hi(int count) => PqzNative.FnDsaMultiMaxInput - (long)PerRecord * (MaxCount - count);
 
     public static int K(int count) => Math.Max(MinK, count <= 1 ? 0 : 32 - BitOperations.LeadingZeroCount((uint)(count - 1)));

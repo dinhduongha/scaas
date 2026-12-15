@@ -40,9 +40,10 @@ using Nethermind.Pqz;
 //   --pq-falcon <verify.json> --pq-mldsa <mldsa-rows.json>   default: beside the corpus
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
 // FNDSA_MULTI (plan 2026-12-13-fndsa-multi-l01 Task 14; FnDsaMulti.cs): --fndsa-multi, a selection of its own (no --ops,
-// no --pq): the seven rows k = 3 .. 9 and fndsaMultiSelftestGas from the calibration corpus (--fndsa-multi-corpus DIR,
+// no --pq): the eight rows k = 3 .. 10 and fndsaMultiSelftestGas from the calibration corpus (--fndsa-multi-corpus DIR,
 // default beside the corpus: fndsa-multi/), refused whole before any clock read when a k lacks its 33 inputs; with --dry
-// every input answered once; else <label>-engine-pqz.json holds one schedule with exactly those keys (live rows untouched).
+// every input answered once; else <label>-engine-pqz.json holds one schedule with exactly those keys (live rows untouched),
+// none when a t_k is over 60 ms or row[10] is at or above 8,000,000 (the test fixtures' placeholder, spec §9 item 21).
 // --multi-cold n: fresh processes per k for the cold first call (default 20).
 //   Calibrate fndsa-multi-cold <input>     (child: one first FNDSA_MULTI call in a fresh process, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,

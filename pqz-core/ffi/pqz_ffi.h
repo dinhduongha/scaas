@@ -88,7 +88,7 @@ int pqz_fndsa_verify (uint32_t logn, const uint8_t *input, size_t len);
    block processing). Thread-safe; never unwinds. */
 int pqz_fndsa_multi (const uint8_t *input, size_t len, uint8_t *out, size_t out_len);
 
-/* the fndsa512-multi input limit, FNDSA_MULTI_MAX_INPUT (548,244 bytes): the node takes it from here */
+/* the fndsa512-multi input limit, FNDSA_MULTI_MAX_INPUT (1,028,154 bytes, hi(1,024)): the node takes it from here */
 size_t pqz_fndsa_multi_max_input (void);
 
 #ifdef __cplusplus

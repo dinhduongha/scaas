@@ -71,19 +71,20 @@ fn every_row_gives_its_word() {
 #[test]
 fn over_the_limit_is_status_1_with_the_word_zeroed() {
     let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
-    let max = fndsa_multi::hi(512);
+    // plan Task 20: the limit is hi(1,024) (548,244 = hi(512) before the cap rose to 1,024)
+    let max = fndsa_multi::hi(1_024);
     assert_eq!(pqz_fndsa_multi_max_input(), max);
     assert_eq!(max, fndsa_multi::MAX_INPUT);
-    assert_eq!(max, 548_244);
-    assert_eq!(call(&input(512, max + 1)), (PQZ_FFI_REVERT, [0; 32]));
-    // control: the limit itself decodes (a zero proof of 512 zero keys: a refusal, the word …00, status 0)
-    assert_eq!(call(&input(512, max)), (PQZ_FFI_OK, word(0)));
+    assert_eq!(max, 1_028_154);
+    assert_eq!(call(&input(1_024, max + 1)), (PQZ_FFI_REVERT, [0; 32]));
+    // control: the limit itself decodes (a zero proof of 1,024 zero keys: a refusal, the word …00, status 0)
+    assert_eq!(call(&input(1_024, max)), (PQZ_FFI_OK, word(0)));
 }
 
 #[test]
 fn bad_arguments_are_status_2_and_write_nothing() {
     let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
-    let big = input(512, fndsa_multi::MAX_INPUT + 1);
+    let big = input(1_024, fndsa_multi::MAX_INPUT + 1);
     let mut out = [0xEE; 32];
     // SAFETY: every pointer is valid for its length or null
     unsafe {

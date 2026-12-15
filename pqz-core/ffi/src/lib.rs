@@ -364,7 +364,7 @@ pub unsafe extern "C" fn pqz_fndsa_multi(
 }
 
 /// C ABI for the node (spec CTR-PQZ-0051), feature `fndsa-multi`: the fndsa512-multi input limit,
-/// `FNDSA_MULTI_MAX_INPUT` = 548,244 bytes; the node reads it from the library (no second literal).
+/// `FNDSA_MULTI_MAX_INPUT` = `hi(1,024)` = 1,028,154 bytes; the node reads it from the library.
 #[cfg(feature = "fndsa-multi")]
 #[no_mangle]
 pub extern "C" fn pqz_fndsa_multi_max_input() -> usize {

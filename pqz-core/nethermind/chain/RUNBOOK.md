@@ -908,6 +908,17 @@ the head: a later schedule without an optional key an earlier one carries (`PQ_K
 (`PQ_ALLOC_RESERVED <address>`, `0x…5caa0f01` and `0x…5caa0012` to `0x…5caa0016`). `patch-chainspec.py` and
 `add-schedule.py` refuse to write any of them.
 
+**`FNDSA_MULTI`: eight rows or none, and the placeholder** (CTR-PQZ-0053, spec 2026-12-13-fndsa-multi-l01 §9 items 16
+and 21; plan Task 20). A schedule's `fndsaMulti` holds exactly the eight rows `k` = 3 to 10, each once; seven rows, a
+missing or duplicate `k` or `k` = 11 refuses the start and `add-schedule.py --fndsa-multi`. `fndsaMulti[k=10]` at exactly
+8,000,000 is the test fixtures' placeholder, never a price: in any schedule of the list it is
+`PQ_PLACEHOLDER_ROW fndsaMulti[k=10] <timestamp>` at start-up (`PQZ-REFUSE`), and `add-schedule.py`,
+`patch-chainspec.py`, `smartcontracts/evm/script/onchain/copygen.py` and `copy.sh init` (its genesis step,
+`copy-genesis.py`) refuse to write it, from the chainspec they read or the result, whatever the chain id or
+`--testnet-reset`. No flag lifts it. **No installed schedule holds `FNDSA_MULTI` until Task 23** calibrates `row[10]`:
+`engine-pqz.json` is back to its two schedules (genesis and the pool schedule at `0x6b1e8d70`); Task 17's seven
+calibrated rows and self-test price stay in `runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`.
+
 **The live testnet keeps its image.** Its chainspec ([`scaas-testnet/genesis.json`](scaas-testnet/genesis.json), reset 5's
 schedules) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin
 refuses it (`PQ_PRICE_RAISED mldsa44Gas 0x6afa7f2a 49000 59000`). Its image is deployed only with a testnet reset the owner

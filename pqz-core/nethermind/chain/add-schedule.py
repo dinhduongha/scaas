@@ -28,9 +28,11 @@ chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVE
 four prices, each as the calibration file's first schedule holds it (a positive integer, else refused), as --selftest sets
 selftestGas; poolSelftestGas must be the new schedule's smallest pool proof row (ops 8 .. 12, 14; controller call 39).
 --fndsa-multi (plan 2026-12-13-fndsa-multi-l01 Task 14; CTR-PQZ-0053) sets fndsaMulti and fndsaMultiSelftestGas from the
-calibration file's first schedule (Calibrate --fndsa-multi's output): exactly seven rows k 3 .. 9 each once, each gas and
-the self-test price a positive integer, else refused; without --ops it imports no PQZ row (every row and price of the
-last schedule kept).
+calibration file's first schedule (Calibrate --fndsa-multi's output): exactly eight rows k 3 .. 10 each once, each gas
+and the self-test price a positive integer, else refused; without --ops it imports no PQZ row (every row and price of the
+last schedule kept). fndsaMulti[k=10] at 8,000,000, the test fixtures' placeholder (spec §9 item 21), is refused by name
+(PQ_PLACEHOLDER_ROW, patch-chainspec.py's rule) in the chainspec read, the calibration file and the result, before
+anything is written.
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
 import copy
@@ -63,7 +65,7 @@ VERIFY = ("mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas
 POOL = ("poolSelftestGas", "poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas")
 POOL_OPS = (8, 9, 10, 11, 12, 14)
 # FNDSA_MULTI's rows (CTR-PQZ-0053, the plugin's FnDsaMultiPrecompile.MinK .. MaxK)
-MULTI_K = range(3, 10)
+MULTI_K = range(3, 11)
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _pc = importlib.util.spec_from_file_location("patch_chainspec", os.path.join(_HERE, "patch-chainspec.py"))
 _pcm = importlib.util.module_from_spec(_pc)
@@ -73,7 +75,7 @@ RESERVED = _pcm.ADDR  # one list: patch-chainspec.py's, the plugin's PqzAddresse
 
 def multi_refusal(m, mst):
     """review B-3: fndsaMulti / fndsaMultiSelftestGas as the plugin's Validate takes them, the shape first (a list of
-    seven objects of exactly k and gas, each an int, never a bool or a float), then the values (k 3 .. 9 each once, gas
+    eight objects of exactly k and gas, each an int, never a bool or a float), then the values (k 3 .. 10 each once, gas
     positive, the self-test price a positive int): the refusal's text, or None"""
     if (
         type(m) is not list
@@ -87,13 +89,13 @@ def multi_refusal(m, mst):
         or type(mst) is not int
         or mst <= 0
     ):
-        return f"fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not seven rows k 3 .. 9 each once with a positive gas and a positive self-test price"
+        return f"fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not eight rows k 3 .. 10 each once with a positive gas and a positive self-test price"
     return None
 
 
 def kept_prices(s):
     """every price under keep and no rise, in the plugin's PqzSchedule.KeptPrices order: (the key a drop names, the figure
-    a rise names, the price or None) for the five VERIFY keys, then fndsaMulti's seven rows and fndsaMultiSelftestGas
+    a rise names, the price or None) for the five VERIFY keys, then fndsaMulti's eight rows and fndsaMultiSelftestGas
     (CTR-PQZ-0053, review B-1)"""
     rows = {r["k"]: r["gas"] for r in s.get("fndsaMulti") or []}
     return (
@@ -160,6 +162,8 @@ def main(src, cal, ts, out, *flags):
         sys.exit("no engine.Pqz in the chainspec (a first activation is patch-chainspec.py's)")
     for a in sorted({k.lower().removeprefix("0x") for k in g.get("accounts", {})} & set(RESERVED)):
         sys.exit(f"PQ_ALLOC_RESERVED 0x{a}: a genesis allocation at a PQ precompile address")
+    if why := _pcm.placeholder("chainspec", sch):
+        sys.exit(why)
     t = int(ts, 0)
     if t < time.time() + 300:
         sys.exit(f"timestamp {t} is not at least 5 minutes in the future (now {int(time.time())})")
@@ -169,6 +173,8 @@ def main(src, cal, ts, out, *flags):
     if len(css) != 1:
         sys.exit(f"{cal} has {len(css)} schedules, not 1 (a calibration output)")
     cs = css[0]
+    if why := _pcm.placeholder(cal, css):
+        sys.exit(why)
     multi = "--fndsa-multi" in flags
     if multi:
         m, mst = cs.get("fndsaMulti"), cs.get("fndsaMultiSelftestGas")
@@ -221,7 +227,9 @@ def main(src, cal, ts, out, *flags):
             s[f"{kind}Gas"] = fndsa_price(flags[flags.index(f"--{kind}") + 1], kind)
     g2 = copy.deepcopy(g)
     g2["engine"]["Pqz"]["schedules"].append(s)
-    broken = schedule_rules(g2["engine"]["Pqz"]["schedules"])
+    broken = schedule_rules(g2["engine"]["Pqz"]["schedules"]) or _pcm.placeholder(
+        "result", g2["engine"]["Pqz"]["schedules"]
+    )
     if broken:
         sys.exit(broken)
     rest = lambda x: (
@@ -407,7 +415,7 @@ def check():
         # --fndsa-multi (plan 2026-12-13-fndsa-multi-l01 Task 14): Calibrate --fndsa-multi's output (one schedule holding
         # exactly fndsaMulti and fndsaMultiSelftestGas; fixture values, not prices) goes into a new last schedule; every
         # earlier schedule and every price it inherits byte-identical; the new schedule's other keys are the last one's
-        mrows = [{"k": k, "gas": 1000 + k} for k in range(3, 10)]
+        mrows = [{"k": k, "gas": 1000 + k} for k in range(3, 11)]
         mcal = lambda **k: json.dump(
             {"schedules": [{"timestamp": "0x0", "fndsaMulti": mrows, "fndsaMultiSelftestGas": 1003} | k]},
             open(cal, "w"),
@@ -428,12 +436,15 @@ def check():
         for name, bad in (
             ("a missing row", dict(fndsaMulti=mrows[:-1])),
             ("a duplicate k", dict(fndsaMulti=mrows[:-1] + [mrows[0]])),
-            ("k 10", dict(fndsaMulti=mrows[:-1] + [{"k": 10, "gas": 1}])),
+            ("k 11", dict(fndsaMulti=mrows[:-1] + [{"k": 11, "gas": 1}])),
+            # spec §9 item 16 (k = 10, owner 2026-12-15): eight rows or none
+            ("the seven rows k 3 .. 9", dict(fndsaMulti=mrows[:-1])),
+            ("k 10 absent, k 11 beside k 9", dict(fndsaMulti=mrows[:-1] + [{"k": 11, "gas": 1011}])),
             ("gas 0", dict(fndsaMulti=[dict(mrows[0], gas=0)] + mrows[1:])),
             ("no self-test price", dict(fndsaMultiSelftestGas=None)),
             ("self-test price 0", dict(fndsaMultiSelftestGas=0)),
             # review B-3: the rows' shape checked before any row is read further
-            ("an eighth row 'x'", dict(fndsaMulti=mrows + ["x"])),
+            ("a ninth row 'x'", dict(fndsaMulti=mrows + ["x"])),
             ("k 3.0", dict(fndsaMulti=[dict(mrows[0], k=3.0)] + mrows[1:])),
             ("k true", dict(fndsaMulti=[dict(mrows[0], k=True)] + mrows[1:])),
             ("gas 1.0", dict(fndsaMulti=[dict(mrows[0], gas=1.0)] + mrows[1:])),
@@ -451,6 +462,45 @@ def check():
                 print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
         mcal()
         main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)
+        # spec §9 item 21 (plan Task 20): fndsaMulti[k=10] at 8,000,000 refused in the chainspec read and in the
+        # calibration file, before anything is written (the output byte-identical); each beside its control at 7,999,999
+        mk = lambda g10, d=0: [{"k": k, "gas": 1000 + k - d} for k in range(3, 10)] + [{"k": 10, "gas": g10 - d}]
+        ms10 = lambda ts, g10, d=0: dict(sched, timestamp=ts, fndsaMulti=mk(g10, d), fndsaMultiSelftestGas=1003 - d)
+        mark = _pcm.PLACEHOLDER
+        cases = (
+            # an append without a reset to a chainspec of chain id 22779 that already holds the mark
+            ("an append to a 22779 chainspec holding the mark", lambda g10: ([ms10("0x0", g10)], mk(g10, 1))),
+            # a calibration file whose k = 10 row is the mark
+            ("a calibration file whose k = 10 row is the mark", lambda g10: ([sched], mk(g10))),
+            # the mark in a schedule that is not the last
+            (
+                "the mark in a schedule that is not the last",
+                lambda g10: ([ms10("0x0", g10), ms10("0x1", g10, 1)], mk(g10, 2)),
+            ),
+        )
+        for name, case in cases:
+            for g10, marked in ((mark - 1, False), (mark, True)):
+                lst, rows = case(g10)
+                json.dump(
+                    {"params": {"chainId": hex(22779)}, "engine": {"Pqz": {"schedules": lst}}, "accounts": {}},
+                    open(src, "w"),
+                )
+                mcal(fndsaMulti=rows, fndsaMultiSelftestGas=min(r["gas"] for r in rows))
+                open(out, "w").write("before")
+                try:
+                    main(src, cal, later(), out, "--fndsa-multi")
+                    assert not marked, f"placeholder written: {name}"
+                    assert json.load(open(out))["engine"]["Pqz"]["schedules"][-1]["fndsaMulti"] == rows, name
+                except SystemExit as e:
+                    assert marked, (name, e.code)
+                    assert isinstance(e.code, str) and e.code.startswith("PQ_PLACEHOLDER_ROW fndsaMulti[k=10] "), (
+                        name,
+                        e.code,
+                    )
+                    assert open(out).read() == "before", f"{name}: the output written"
+                    print(f"  refused ({name}): {e.code[:72]}")
+        chainspec([sched])
+        mcal()
         # review B-1 (CTR-PQZ-0052, 0053): keep and no rise for fndsaMulti, on a hand-edited list (each schedule against
         # the one before it) and on a calibration output above the last schedule's rows
         ms = lambda ts, k=0, d=0, sd=0: dict(

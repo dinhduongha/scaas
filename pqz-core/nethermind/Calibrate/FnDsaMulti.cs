@@ -10,7 +10,7 @@ using Nethermind.Pqz;
 
 /// <summary>Plan 2026-12-13-fndsa-multi-l01 Task 14 (CTR-PQZ-0053, 0054): the <c>FNDSA_MULTI</c> rows, selected by
 /// <c>--fndsa-multi</c> alone. The calibration corpus (the crate's <c>fndsa-multi-vectors --corpus</c>: <c>k&lt;k&gt;/*.bin</c>,
-/// 33 valid inputs at N = 2^k for each k = 3 to 9) is checked whole before any clock read: a missing k, fewer than 33
+/// 33 valid inputs at N = 2^k for each k = 3 to 10) is checked whole before any clock read: a missing k, fewer than 33
 /// inputs, or an input whose header is not <c>op 1, count 2^k</c> refuses the run. Every input is answered once against
 /// <c>…01</c> through <see cref="FnDsaMultiPrecompile.Run(ReadOnlySpan{byte}, PqzSchedule?)"/>; then per k
 /// <c>t_k</c> = the p99 over n calls cycling over its 33 inputs (valid inputs only, no adversarial set, spec §9 item 12),
@@ -56,7 +56,7 @@ static class FnDsaMultiCal
         return wrong;
     }
 
-    /// <summary>The schedule form of the seven rows and the self-test price (the smallest row).</summary>
+    /// <summary>The schedule form of the eight rows and the self-test price (the smallest row).</summary>
     internal static JsonObject Schedule(IReadOnlyDictionary<int, long> gas) => new()
     {
         ["timestamp"] = "0x0", // filled in by add-schedule.py
@@ -100,15 +100,20 @@ static class FnDsaMultiCal
 
     /// <summary>The end of a timed run (CTR-PQZ-0053, review B-2): a <c>t_k</c> above <see cref="RowLimitMs"/> stops the
     /// build, return 3 and no schedule file (the table above stays in the text output, the numbers go to the owner);
-    /// else the schedule file <c>&lt;label&gt;-engine-pqz.json</c> and 0.</summary>
+    /// else the schedule file <c>&lt;label&gt;-engine-pqz.json</c> and 0. The same stop for a <c>row[10]</c> at or above
+    /// <see cref="PqzChainSpecEngineParameters.PlaceholderRow"/> (spec §9 item 21): no calibrated row equals the test
+    /// fixtures' placeholder, which every chainspec writer and the start-up refuse.</summary>
     internal static int Write(IReadOnlyDictionary<int, double> tk, JsonObject sched, string outDir, string label, Action<string> w)
     {
         int[] over = [.. tk.Where(kv => kv.Value > RowLimitMs).Select(kv => kv.Key)];
         foreach (int k in over)
             w($"STOP k = {k}: t_k {Cal.F(tk[k])} ms > {RowLimitMs} ms (CTR-PQZ-0053): the build stops, the numbers go to the owner");
-        if (over.Length > 0)
+        long row10 = (long)sched["fndsaMulti"]!.AsArray().Single(r => (int)r!["k"]! == FnDsaMultiPrecompile.MaxK)!["gas"]!;
+        if (row10 >= PqzChainSpecEngineParameters.PlaceholderRow)
+            w($"STOP k = {FnDsaMultiPrecompile.MaxK}: row {row10:N0} >= {PqzChainSpecEngineParameters.PlaceholderRow:N0}, the test fixtures' placeholder (spec §9 item 21): the numbers go to the owner");
+        if (over.Length > 0 || row10 >= PqzChainSpecEngineParameters.PlaceholderRow)
         {
-            w("FNDSA_MULTI: a t_k over the row limit; no schedule written");
+            w("FNDSA_MULTI: a t_k over the row limit or a row[10] at the placeholder; no schedule written");
             return 3;
         }
         JsonObject engine = new() { ["schedules"] = new JsonArray(sched) };

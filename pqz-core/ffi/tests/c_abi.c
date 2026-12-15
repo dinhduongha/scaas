@@ -74,14 +74,15 @@ int main(void) {
     }
     fails += pqz_fndsa_verify(9, NULL, 1) != PQZ_FNDSA_FAULT;
     /* the fndsa512-multi export (spec CTR-PQZ-0051): its limit, bad arguments, the limit + 1 (status 1, the word
-       zeroed) and the limit itself (a verdict: zero keys and proof, ...00) at count 512 */
+       zeroed) and the limit itself (a verdict: zero keys and proof, ...00) at count 1,024 (plan Task 20: hi(1,024); was
+       548,244 = hi(512) at count 512) */
     const size_t mmax = pqz_fndsa_multi_max_input();
-    fails += mmax != 548244;
+    fails += mmax != 1028154;
     fails += pqz_fndsa_multi(NULL, 5, out, sizeof out) != PQZ_FFI_BAD_ARGS;
     uint8_t *mi = calloc(mmax + 1, 1);
     fails += mi == NULL;
     if (mi != NULL) {
-        mi[0] = PQZ_FNDSA_MULTI_OP_VERIFY_512, mi[1] = 2, mi[2] = 0;
+        mi[0] = PQZ_FNDSA_MULTI_OP_VERIFY_512, mi[1] = 4, mi[2] = 0;
         fails += pqz_fndsa_multi(mi, mmax + 1, out, 31) != PQZ_FFI_BAD_ARGS;
         memset(out, 0xEE, sizeof out);
         fails += pqz_fndsa_multi(mi, mmax + 1, out, sizeof out) != PQZ_FFI_REVERT || out[0] != 0 || out[31] != 0;
