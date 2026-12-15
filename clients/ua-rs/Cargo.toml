@@ -519,6 +519,11 @@ required-features = ["zether", "vectors"]
 name = "zether_pool_no_io"
 required-features = ["zether"]
 
+# zether-pool L3 Task 24: the pool's command door
+[[test]]
+name = "zether_pool_cmd"
+required-features = ["zether"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

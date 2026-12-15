@@ -295,7 +295,7 @@ fn hxs(l: &[Vec<u8>]) -> Vec<String> {
 fn kem_json(k: &KemKey) -> Value {
     json!({ "scheme": k.scheme, "mlkemEk": hx(&k.mlkem_ek), "x25519": hx(&k.x25519) })
 }
-fn members_json(m: &[MemberSig]) -> Value {
+pub(crate) fn members_json(m: &[MemberSig]) -> Value {
     let inner = |l: &[InnerSig]| {
         l.iter()
             .map(|x| json!({ "index": x.index, "sig": hx(&x.sig) }))
@@ -412,7 +412,7 @@ fn args_json(r: &RegisterArgs) -> Value {
         .extend(extra.as_object().unwrap().clone());
     o
 }
-fn sig_json(s: &UASig) -> Value {
+pub(crate) fn sig_json(s: &UASig) -> Value {
     json!({ "keyData": hx(&s.key_data), "signature": hx(&s.signature), "members": members_json(&s.members) })
 }
 /// A `UASig` as the `sig` the `_args` calls take, `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}` (the
