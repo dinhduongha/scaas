@@ -271,29 +271,22 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// UA's) built unsigned by seed `i`'s member handle of it (`extra`: a payee, `creator`); its public fields.
     function _depositPublicAs(address t, uint256 i, bytes32 dep, string memory extra) internal returns (Own memory o) {
         o.nonce = IZetherPool(t).poolNonce(dep);
-        if (dep != _nid(i)) extra = string.concat(",", _s("ua", vm.toString(dep)), extra);
-        string memory r = _ffi(
-            string.concat(
-                "{",
-                _s("cmd", "depositPublic"),
-                ",",
-                _seedReq(i),
-                ",",
-                _loc(t),
-                ",",
-                _n("amount", V),
-                ",",
-                _n("nonce", o.nonce),
-                extra,
-                "}"
-            )
-        );
+        string memory r = _ffi(_publicReq(t, i, dep, extra));
         (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
         _ok(ok, ret, "mtxPoolDepositPublic");
         o.label = vm.parseJsonBytes32(r, ".label");
         assertEq(IZetherPool(t).poolDeposit(o.label).depositor, dep, "the label is ua-rs's");
         o.salt = bytes16(vm.parseJsonBytes(r, ".salt"));
         o.v = V;
+    }
+
+    /// The prover's request of `dep`'s public deposit of `V` on `t` at its current nonce (as [`_depositPublicAs`]).
+    function _publicReq(address t, uint256 i, bytes32 dep, string memory extra) internal returns (string memory) {
+        if (dep != _nid(i)) extra = string.concat(",", _s("ua", vm.toString(dep)), extra);
+        extra = string.concat(",", _n("nonce", IZetherPool(t).poolNonce(dep)), extra);
+        return string.concat(
+            "{", _s("cmd", "depositPublic"), ",", _seedReq(i), ",", _loc(t), ",", _n("amount", V), extra, "}"
+        );
     }
 
     // ------------------------------------------------------------------ the openings
@@ -877,6 +870,88 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
     }
 
+    /// Fix rounds 3-4 (R3-1, R3-3, R4-2, R4-4, R4-5) on a `LINEAGE` token at `boundBits` 20: `a`'s native id's public
+    /// deposit for `b` on `b`'s request (Task 5's family-1 key), its label built twice and the second build landed (the
+    /// first's request named in `unlanded`); `a`'s hidden deposit for `b` beside it; `a`'s hidden full-record
+    /// self-deposit of `2^20 + 1` (above the bound). Lines: the hidden deposit's received note and three zero-value
+    /// withdraws (ZAP-0021); the public deposit's note (the one whose resend is imported) spent twice; the above-bound
+    /// note spent twice. Page sets: `unspent` (the deposits), `full` (every spend), `lastAbsent` (the last spend of each
+    /// line absent), `importedAbsent` (both spends of the imported line and the zero-value line's last absent).
+    function _imports(string memory name) internal {
+        vm.record();
+        address t = _token(false, false);
+        _fundSeedOf(t, 0, 1 << 22);
+        _public(NormalZetherToken(t), seeds[0].native, 10 * V * SCALE);
+        string memory unlanded = _publicReq(t, 0, _nid(0), string.concat(",", _payee(1, 1)));
+        Own memory p = _depositPublic(t, 0, string.concat(",", _payee(1, 1)));
+        assertEq(p.label, vm.parseJsonBytes32(_ffi(unlanded), ".label"), "one label built twice");
+        Own memory h = _depositHidden(t, 0, string.concat(",", _payee(1, 2)));
+        Own memory x = _depositHiddenOf(t, 0, (1 << 20) + 1, "");
+        string memory sets = _set("unspent", t);
+        sets = _importSpends(t, p, h, x, sets);
+        _push(name, t, sets, string.concat(',"boundBits":20,"unlanded":[', unlanded, "]"));
+    }
+
+    /// The leaf index of `o`'s deposit, and the last leaf's.
+    function _leafOf(address t, Own memory o) internal view returns (uint32) {
+        return IZetherPool(t).poolDeposit(o.label).leafIndex;
+    }
+
+    function _last(address t) internal view returns (uint32) {
+        return uint32(IZetherPool(t).poolNextIndex() - 1);
+    }
+
+    /// The nullifiers of [`_imports`]'s lines, their changes' positions and the two state snapshots.
+    struct Lines {
+        bytes32 nx;
+        bytes32 nh;
+        bytes32 np;
+        uint32 cx;
+        uint32 ch;
+        uint32 cp;
+        uint256 s1;
+        uint256 s2;
+    }
+
+    /// [`_imports`]'s spends and page sets after `sets` (seeds `a` 0, `b` 1).
+    function _importSpends(address t, Own memory p, Own memory h, Own memory x, string memory sets)
+        internal
+        returns (string memory)
+    {
+        Lines memory l;
+        string memory q = _ownOpening(t, x);
+        q = _spendReq(t, "withdraw", 0, _ua(0), _leafOf(t, x), q);
+        l.nx = _withdraw(t, q, _ua(0), 5, false);
+        l.cx = _last(t);
+        q = _deliveryOpening(t, _leafOf(t, h));
+        q = _spendReq(t, "withdraw", 1, _ua(1), _leafOf(t, h), q);
+        l.nh = _withdraw(t, q, _ua(1), 0, false);
+        q = _changeOpening(l.nh, V, h.label, 2, 1, false);
+        q = _spendReq(t, "withdraw", 1, _ua(1), _last(t), q);
+        l.nh = _withdraw(t, q, _ua(1), 0, false);
+        l.ch = _last(t);
+        l.s1 = vm.snapshotState();
+        q = _deliveryOpening(t, _leafOf(t, p));
+        q = _spendReq(t, "withdraw", 1, _ua(1), _leafOf(t, p), q);
+        l.np = _withdraw(t, q, _ua(1), 100, false);
+        l.cp = _last(t);
+        l.s2 = vm.snapshotState();
+        q = _changeOpening(l.nh, V, h.label, 2, 1, false);
+        q = _spendReq(t, "withdraw", 1, _ua(1), l.ch, q);
+        _withdraw(t, q, _ua(1), 0, false);
+        q = _changeOpening(l.np, V - 100, p.label, 1, 1, false);
+        q = _spendReq(t, "withdraw", 1, _ua(1), l.cp, q);
+        _withdraw(t, q, _ua(1), 100, false);
+        q = _changeOpening(l.nx, (1 << 20) - 4, x.label, 0, 0, false);
+        q = _spendReq(t, "withdraw", 0, _ua(0), l.cx, q);
+        _withdraw(t, q, _ua(0), 5, false);
+        sets = string.concat(sets, ",", _set("full", t));
+        vm.revertToState(l.s2);
+        sets = string.concat(sets, ",", _set("lastAbsent", t));
+        vm.revertToState(l.s1);
+        return string.concat(sets, ",", _set("importedAbsent", t));
+    }
+
     function test_poolStateVectors() public {
         uint256 a = _seed("pq_kat", 0, address(0x5EED01));
         uint256 b = _seed("bip39_test", 0, address(0x5EED02));
@@ -888,6 +963,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _dummy("dummy_lineage");
         _replaced("replaced_leaf");
         _groups("group_uas");
+        _imports("import_lines");
         string memory out = string.concat(
             '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),
