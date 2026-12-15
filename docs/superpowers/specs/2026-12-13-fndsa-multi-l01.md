@@ -147,31 +147,32 @@ not Amsterdam's.)
   blobs straight into the precompile's `keys`, in the frame that calls the precompile. The library that does this
   is built in this branch (the plan's Task 21) and is linked into the registry by L2.
 
-**One use, all N members signing, a body of `MAX_BODY`** [estimate, but the row at 512]:
+**One use, all N members signing, a body of `MAX_BODY`** [estimate, but the row at 512 and the list's part, measured by
+Task 21]:
 
 | Part | N = 512 | N = 1,024 |
 |---|---|---|
 | the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; calibrated by Task 23, and a calibrated row at or above 8,000,000 goes to the owner (§9 item 21) |
 | its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
-| memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 | 2,112,673 |
-| the key blobs: per signer a cold account 3,000, the read 100, the copy of 29 words 87, the loop about 150 (3,337 a signer) | 1,708,544 | 3,417,088 |
-| the list: 4 / 8 pages, each a cold slot 2,100, a cold account 3,000, the read 100 and the copy of 80 words 240 (5,440 a page) | 21,760 | 43,520 |
+| memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 (the harness's span: 625,756) | 2,112,673 (2,113,887) |
+| the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,119 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,599 (estimate 3,417,088 + 43,520 = 3,460,608) |
 | calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
 | the transaction's base and the call | 50,000 | 50,000 |
-| **total** | **8,435,562 (≈ 8.44 M)** | 7,473,127 and the row: **12.07 to 13.67 M**; 15,473,127 with the row at 8,000,000 |
-| left under 2^24 = 16,777,216 | 8.34 M | 3.10 to 4.70 M; 1,304,089 with the row at 8,000,000 |
+| **total** | **8,479,065 (≈ 8.48 M)** (estimate 8,435,562) | 7,556,332 and the row: **12.16 to 13.76 M**; 15,556,332 with the row at 8,000,000 (estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
+| left under 2^24 = 16,777,216 | 8.30 M (estimate 8.34 M) | 3.02 to 4.62 M; 1,220,884 with the row at 8,000,000 (estimate 3.10 to 4.70 M, 1,304,089) |
 
 - **1,024 signers fit one transaction by this estimate; the measurement decides.** Task 21 pins the list's part
   (the copy of the keys, the pages and the memory) and Task 23 the row; the table then holds the measured figures,
   and the base and the call stay the guess. What is left pays L2's own work (the meta-transaction, the digest, the
-  threshold, the events), which L2 measures. With the row at its ceiling 8,000,000 that is 1.30 M: if L2's work
+  threshold, the events), which L2 measures. With the row at its ceiling 8,000,000 that is 1.22 M (1,220,884 with the
+  list's part measured; 1.30 M by the estimate): if L2's work
   does not fit beside the calibrated row, the numbers go to the owner.
 - **The calldata floor does not set the charge.** EIP-7976's floor for these bytes is 15,000 + 64 · 109,591 =
   7,028,824 at 1,024 signers (15,000 + 64 · 89,111 = 5,718,104 at 512), below the total at both sizes. L2's own
   calldata raises it by 64 a byte; L2 checks its whole transaction against it.
 - **No key crosses a call.** The copy runs in the frame that calls the precompile (CTR-UA-0077 items 5 and 7), so
   the memory row is paid once. Keys returned from another frame would pay a second region of 918,528 B, 1,695,330
-  gas, more than the 1.30 M left at the ceiling; the rule excludes that form.
+  gas, more than the 1.22 M left at the ceiling; the rule excludes that form.
 - **As it was before this revision:** each key read through the registry, about 21,000 gas a member: 10.75 M at
   512 (17.1 M in all, over the cap) and 21.5 M at 1,024. That estimate was the reason for the cap of 512.
 - **A membership change: its state gas** [estimate, EIP-8037]. It writes one page blob per 128 entries it touches,
@@ -188,7 +189,7 @@ not Amsterdam's.)
   fresh slots. 128 joins into one page are one blob, 4,101,930, and need its 128 entries vacant (an occupied index
   refuses a join). In a full list three replacements inside one page are one blob, 4,101,930; three at the indexes
   0, 128 and 256 are three blobs, 12,305,790; eight, one in each page, are 32,815,440.
-- **A membership change: its regular gas** [estimate; nothing here is measured]. Per joined or replacing member the
+- **A membership change: its regular gas** [estimate; the measured figures follow below]. Per joined or replacing member the
   read of its registry record, and the scan for a key already in the list: 523,776 comparisons over the eight
   calls of a full build and 122,816 in the last one, about 24.1 M and 5.65 M at the 46 gas a comparison the
   earlier estimates imply.
@@ -223,6 +224,48 @@ not Amsterdam's.)
   scattered, with the records local and at the deepest line, and reports for each layout the largest call that
   fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
   The calls are independent: no creation protocol is needed; when a group may be used is L2's.
+- **A membership change, measured** (Task 21, `smartcontracts/evm/test/ua/UAMemberKeysGas.t.sol`, pinned there;
+  Foundry 1.9.0, Amsterdam, each call its own transaction). Regular gas includes the transaction's 21,000 and its
+  calldata. The state gas equals the formula above in every layout. *Need* is the least gas limit with which the
+  call succeeds, found by bisection; it is not regular + state, because the 63/64 rule and the state gas held
+  before a write move it either way. The test also checks that a limit one below *need* writes nothing.
+
+  | Layout | State | Regular, local | Need, local | Regular, deepest line (16) | Need, deepest line |
+  |---|---|---|---|---|---|
+  | join 1 into a list of 8 | 429,930 | 73,782 | 494,528 | 216,152 | 639,158 |
+  | join 128, the page's pointer and the length fresh | 4,297,770 | 694,229 | 4,969,850 | 12,930,831 | 17,400,684 |
+  | join 128, the pointer fresh | 4,199,850 | 765,457 | 4,942,710 | 13,002,546 | 17,374,038 |
+  | join 128, no slot fresh | 4,101,930 | 661,579 | 4,789,511 | 12,898,181 | 17,220,345 |
+  | a full build, calls 1 to 8 (each 128 joins) | 4,297,770, then 4,199,850 | 694,229 to 1,189,417 | 4,969,850 to 5,371,863 | 12,930,831 to 13,426,506 | 17,400,684 to 17,803,192 |
+  | leave 2 in one page | 4,101,930 | 57,790 | 4,261,015 | 57,790 | 4,261,015 |
+  | replace 1 (the one-page floor) | 4,101,930 | 619,266 | 4,830,734 | 761,643 | 4,975,370 |
+  | replace 3 in one page | 4,101,930 | 627,672 | 4,837,943 | 960,400 | 5,175,953 |
+  | replace 3 at 0, 128 and 256 | 12,305,790 | 679,139 | 13,224,535 | 1,011,914 | 13,562,592 |
+  | replace 8, one a page | 32,815,440 | 829,789 | 34,209,941 | 1,638,810 | 35,031,804 |
+  | replace 2 across a page boundary | 8,203,860 | 649,152 | 9,027,577 | 886,720 | 9,268,916 |
+
+  The scan costs far less than the estimate: the last call of a full build is 1,189,417 regular in all with the
+  records local (estimated 5.65 M + 0.27 M). The walk costs more than its slots: 142,370 a member cold and 95,166
+  warm from generation 16 to 1, so a page of 128 joins at the deepest line is 12.90 to 13.43 M regular (estimated
+  4.30 M before the walk's calls). No call of one page reaches 2^24 of regular gas; at the deepest line a full page
+  of joins does not fit a 12 M block. The largest call that fits, by bisection over the count (the opt-in
+  `test_fit_local` / `test_fit_deepest`, `MEMBER_KEYS_FIT=1`):
+
+  | Layout | Depth | Regular ≤ 2^24 | Regular + state ≤ 12 M |
+  |---|---|---|---|
+  | contiguous joins into an empty list | local | 1,024, 8 pages (regular 5,370,219) | 307, 3 pages (11,976,293) |
+  | contiguous joins into an empty list | 16 | 166, 2 pages (regular 16,767,644) | 88, 1 page (11,995,788) |
+  | joins one a page into an empty list | local | 8 (3,120,812 in all) | 8 |
+  | joins one a page into an empty list | 16 | 8 (3,929,593 in all) | 8 |
+  | contiguous replacements in a full list | local | 1,024, 8 pages (regular 5,165,537) | 256, 2 pages (9,923,391) |
+  | contiguous replacements in a full list | 16 | 161, 2 pages (regular 16,702,100) | 72, 1 page (11,921,795) |
+  | replacements one a page in a full list | local | 8 | 2 (8,852,988) |
+  | replacements one a page in a full list | 16 | 8 | 2 (9,090,556) |
+  | contiguous leaves in a full list | local | 1,024 (regular 2,118,552) | 256, 2 pages (8,749,548) |
+  | leaves one a page in a full list | local | 8 | 2 (8,292,823) |
+
+  A leave reads no record, so its figures do not depend on the depth. The counts are those of these layouts at
+  these test keys; they are no promise, and the library still holds no limit.
 - **The transaction's size** at 1,024 signers is about 110 KB of calldata. L2 checks it against the size a node's
   transaction pool accepts.
 - **The list does not depend on the precompile.** Any verifier reads the same blobs and pages. Whether a software
@@ -398,7 +441,8 @@ does not change in the revision. If the build has to touch it, that part runs it
       below the mark. After Task 23 it reads the installed file again: the rows `k` = 3 to 9 and the self-test
       price equal Task 17's combined file and `row[10]` the highest gas of Task 23's three committed pass files.
       No row of `chain/engine-pqz.json` passes it without a committed calibration file that holds it.
-    The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,304,089 under 2^24 (§7)
+    The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,220,884 under 2^24 (§7; 1,304,089 by the
+    estimate before Task 21 measured the list's part)
     for L2's own work.
 
 ## 10. Owner items
@@ -542,3 +586,10 @@ copygen's write). §7: joins need vacant entries; three replacements in one page
 helps only while a call of one page fits. §8 item 6: `op` = 1, and 548,245 B. The revision table's `hi(count)` and
 build-stop rows and CTR-PQZ-0053: the stop below 2,347,000. CTR-UA-0077's gas paragraph. The plan's Tasks 20, 21
 and 23 (the reds that can be shown, the CI change selector). The owner's and the controller's rulings are untouched.
+
+**Task 21, 2026-12-15** (the library `UAMemberKeysLib` and its tests built; measured figures, no rule changed). §7:
+the list's part of a use measured (1,773,119 at 512 and 3,542,599 at 1,024, was the estimates 1,730,304 and
+3,460,608; the memory row in the harness's span 625,756 and 2,113,887), so the totals are 8,479,065 at 512 (was
+8,435,562) and 12.16 to 13.76 M at 1,024 (was 12.07 to 13.67 M), with 1,220,884 left at the row's ceiling (was
+1,304,089); the measured gas of a membership change by layout and the largest call that fits. §9 item 21's figure
+follows.
