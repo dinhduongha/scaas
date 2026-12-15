@@ -322,6 +322,7 @@ test("the view-key wire form: fields, check, big-endian integers (ZAP-0087)", ()
 
 test("the malformed wire forms and their accept twins (ZAP-0087)", () => {
   const rows = file.viewKeyMalformed;
+  assert.equal(rows.length, 56, "viewKeyMalformed: every row run (RFP-0004)");
   const by = Object.fromEntries(rows.map((r) => [r.name, r]));
   for (const r of rows) {
     let got;
@@ -374,6 +375,7 @@ test("the malformed wire forms and their accept twins (ZAP-0087)", () => {
 
 test("the import's rows (ZAP-0087; U-3, U-18)", () => {
   const rows = file.viewKeyImport;
+  assert.equal(rows.length, 16, "viewKeyImport: every row run (RFP-0004)");
   const by = Object.fromEntries(rows.map((r) => [r.name, r]));
   for (const r of rows) {
     const n = r.named;
