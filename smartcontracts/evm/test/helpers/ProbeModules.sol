@@ -60,8 +60,14 @@ function _probeRelease(
 ) returns (address) {
     uint16 v = Catalogue.env(f, kind, e);
     bytes32 u = EnvKit.uidOf(address(f));
+    // PWR-0016 (pqz-pool L2 Task 24b): a kind 4 / 5 release deploys under the complete schedule, as `Catalogue.release`
+    bool pool = kind == IOpenFactory.TokenKind.NORMAL_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
+    Catalogue.PoolSchedule memory was;
+    if (pool) was = Catalogue.poolScheduleOn();
     Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).prank(address(uint160(uint256(f.admin()))));
-    return f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+    address at = f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+    if (pool) Catalogue.poolScheduleOff(was);
+    return at;
 }
 
 /// @dev The group suffix of a module artifact name ("…:WrappedPqzTokenS" -> "S", "…:NormalTokenP" -> "P"; a two-character group such as P2 ends in a digit).

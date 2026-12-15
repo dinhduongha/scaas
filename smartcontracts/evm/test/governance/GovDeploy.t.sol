@@ -35,7 +35,7 @@ import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {RelayFeeRouter} from "../../src/metatx/RelayFeeRouter.sol";
-import {plainEnv, pinned, withModules, closureLibs, regArgs} from "../helpers/Catalogue.sol";
+import {Catalogue, plainEnv, pinned, withModules, closureLibs, regArgs} from "../helpers/Catalogue.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IComplianceRegistry} from "../../src/regulated/IComplianceRegistry.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
@@ -361,7 +361,12 @@ contract GovDeployTest is Test {
         address pqv = address(new PqzKeyVerifierStandIn());
         h.setPqz(true, pqv);
         h.forcePq(true);
+        // PWR-0016 (pqz-pool L2 Task 24b): the kind 4 / 5 releases publish only where the precompile answers op 6 and the
+        // complete schedule's op 15; the stand-in verifier's chain answers both for the deploy
+        vm.mockCall(PqzSafety.PQZ, hex"0600000000", abi.encode(PqzSafety.SELFTEST));
+        Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
         (OpenFactory f, string memory json) = h.deploy(ZUID, true, ska);
+        Catalogue.poolScheduleOff(was);
         uint8[12] memory ks = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
         for (uint256 i; i < 12; ++i) {
             IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
