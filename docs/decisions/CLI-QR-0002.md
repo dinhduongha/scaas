@@ -82,3 +82,10 @@ public `receive` with `pay_no`. §3.2 applies [CLI-SGN-0033](CLI-SGN-0033.md) to
 domain independently of the payment metadata.
 [QR §4.4](../superpowers/specs/2026-11-28-qr-payloads.md#request-parts) fixes the request maps, signature
 slot and bulk encoding for every channel. Delivery remains subject to the channel's limits.
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 4, Z-16, P4-24). A request paid through passed change
+keeps the payer's chosen change `q` as an input of its own through every build of the withdraw, retries for another
+relayer and re-proofs on a stale root included, and the proving call receives `q`, never the residual of a new fee.
+A fee whose residual differs from `q` builds nothing until the payer explicitly revises the amount or the payout
+([ZAP-0059](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0059),
+[PQP-0093](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0093)).

@@ -676,14 +676,17 @@ with default features and once each with `test-hooks`.
   each retry twice from separate fixtures, once after reopen and once in the same SDK session.
   Count checkpoint publications across failure and retry. Require exactly one for the range, before
   the error if the new revision survived and on retry otherwise. Match the successful scan's results
-  with no duplicates and zero sends.
+  with no duplicates and zero sends. After the same-session retry of the anchor write failure, before
+  any reopen or other write, assert that the file anchor and the configured keychain anchor match the
+  surviving manifest (CLI-UPR-0028; re-review 4, Z-17, Z4-31).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=8`): `cache-survives-reorg` killed by `reorged_pointer_bytes_fetched_again`,
   `trust-opening-before-replay` by `replay_withholds_openings_until_rechecked`,
   `completion-log-skipped` killed by its test; `assoc-root-not-compared` killed by
   `inconsistent_pages_discarded_and_failed_over`; `key-cache-ignores-scope` killed by its test.
   The failed-write cases kill early checkpoint publication, exposing an uncommitted entry and retrying
-  from the old cursor after the new checkpoint survives.
+  from the old cursor after the new checkpoint survives. The same-session anchor assertion kills
+  `retry-skips-anchor-reconcile` (the checkpoint reloaded without applying the anchor rule).
 - [ ] **Step 6: Commit** `pqz-pool L4 T8: checkpoints, completion log, cache (PQP-0092)`.
 
 ### Task 9: The key reads are a function of the pages (PQP-0092 "Which keys")
