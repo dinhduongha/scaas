@@ -47,7 +47,10 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
     }
 
     /// The fixture's stack (the sink key of `PQZ_UID` stored first, op 15 answering the set's self-test); no token yet.
+    /// Every suite on this fixture makes pool tokens: skipped whole at a set without a pool (`HAS_POOL` false,
+    /// `n2816-kmax65536`; no pool vectors there), as PqzPoolTyped / PqzPoolVerify do.
     function setUp() public virtual override {
+        vm.skip(!PqzSet.HAS_POOL);
         poolSink = PoolSinkKey.write(PQZ_UID);
         super.setUp();
         _mockPoolSelftest(PqzSet.POOL_SELFTEST);
