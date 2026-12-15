@@ -9,7 +9,7 @@ than the active chain profile's: `ChainProfileMismatch`; a `signed-op` on an unl
 token in a `receive` or `pay-request`: a Caution; a `pay-request` naming another payer (when it names one): `QrPayerMismatch`. `valid_until` is shown when present.
 A public `pay-request` less than 120 s ahead is `QrExpired`, a `signed-op` the import's `ImportExpired`; the payer's own `validUntil` is
 the smaller of the request's and the client's cap (10 minutes by default). A signature runs at most once; a consumed `signed-op`
-is `ImportConsumed`; a public `pay-request` is paid on `payLane(entryRef)` at nonce 0 by default. Nothing in a scanned payload or its
+is `ImportConsumed`; a public `pay-request` is paid on `payLane(entryRef)` at nonce 0 only, and once paid offers no second payment. Nothing in a scanned payload or its
 bulk is decrypted, trial-decrypted or opened (ARCH-POS-0013); a confidential `signed-op` review shows the fixed line "amount hidden: you pay
 <quote>, and this client cannot tell whether you receive anything" (owner Q7) and the operation's public signed fields by name. For
 requests, including the suggestion and the source of each path's public keys, see
@@ -26,3 +26,8 @@ shown on someone else's screen.
 2026-11-28 (E-1, F-5, E-9 to E-12, B-6), owner may override; the owner's ruling of 2026-11-28 lists the safety points (untrusted
 data, bounded decode, the full review before signing, never sign on scan, chain and contract mismatch, expiry, the contracts'
 replay rules, no decryption oracle, what a confidential QR may carry).
+
+Change (2026-12-16, owner: no, controller call, status: SPECIFIED; re-review 6, PR-19). "At nonce 0 by default" becomes
+"at nonce 0 only": the client no longer offers a repeat payment at the lane's next nonce, which the payment signers
+refuse ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)); a further payment needs a new request from the
+payee ([CLI-QR-0002](CLI-QR-0002.md)).

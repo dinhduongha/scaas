@@ -214,13 +214,21 @@ transaction with its signed `entryRef`, payer, payee and amount. It treats the n
 ([job-api](../../node/job-api.md#paymeta-relayfee-jobs), *Indexer*): emitted by the same token contract, the
 settlement being the first later one of the same `entryRef` (and the same `from` where the event carries one), each
 settlement taken by one `PaymentMeta` in log order (re-review 5, PR-14). A `PaymentMeta` of another contract, or
-one that the rule joins to another settlement of the same `entryRef`, delivers nothing. When the number is
-delivered the client may drop the preimage; otherwise it keeps the preimage as long as it keeps the payment's
-record, restarts included, and the hand-off stays offered (re-review 5, Opus PR-14). Without a delivered number,
-the client shows the payment as settled without its number and offers to hand the preimage to the receiver over
-any channel. While the client holds such a record, it builds no second payment to that payee with that `pay_no`:
-a rescan of the same `receive`, before or after a restart, opens this recovery view in place of §9's new-payment
-Caution (re-review 5, PR-15). A further payment needs a new `pay_no` from the receiver. The receiver lists a
+one that the rule joins to another settlement of the same `entryRef`, delivers nothing. The client keeps the
+preimage (a few words) as long as it keeps the payment's record, restarts included, whether or not the number reads
+as delivered, since a read from one node may forge the join ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), and
+the payment's view can always hand it over (re-review 5, Opus PR-14; re-review 6, Opus PR-17). Without a delivered
+number, the client shows the payment as settled without its number and offers to hand the preimage to the receiver
+over any channel.
+<a id="receive-no-second-payment"></a>**No second payment for one `pay_no`** (re-review 5, PR-15; re-review 6,
+PR-18). The client builds no second payment to the same payee with the same `pay_no` while it holds a payment of
+that `receive` still pending before its `validUntil` (one bound to a relayer included) or one settled without its
+number. A rescan of the same `receive`, before or after a restart, opens that payment's view in place of §9's
+new-payment Caution: for a pending payment, whose only further send is §3.2's fallback after a silent bound relayer
+(the same `PayMeta`, lane and nonce, unbound, so at most one lands); for one settled without its number, the
+recovery view above. Once a pending payment's `validUntil` has passed with nothing landed, or once the payment is
+matched, a rescan is §9's new payment under its Caution. After a recovery, a further payment needs a new `pay_no`
+from the receiver. The receiver lists a
 `UAPaymentSettled` to it with a nonzero `entryRef` and no `PaymentMeta` joined to it by that rule as unmatched, and never
 matches it by amount, payer or time. Given a preimage, the receiver requires `metaPayId(preimage) = entryRef` under
 its family's `metaPayId` and the preimage's `payNo` equal to a number it issued, then matches by that `payNo`.
@@ -262,7 +270,7 @@ set and `relayer` the hint. The review's relayer row is derived from the mode bi
 The path follows: unbound, the payer's own submit path (`SubmitPath::Auto`: its gateway, or its own self-relay) or a hand-off any
 relayer may land; bound, a hand-off for that relayer (§8.6). A bound relayer that stays silent: the payer's fallback re-signs the
 same `PayMeta` on the same lane and nonce, unbound, so at most one of the two lands; never a new payment (another lane or `salt`)
-before the first one's `validUntil` has passed. A hint read from an unsigned request or a readable text is the text's, not
+before the first one's `validUntil` has passed (for a `receive` with `pay_no`, [§3.1's rule](#receive-no-second-payment)). A hint read from an unsigned request or a readable text is the text's, not
 necessarily the payee's: bound to a relayer a man in the middle chose, a payment can be delayed until its `validUntil`, never
 redirected, since every other field is signed.
 
@@ -917,14 +925,17 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   Caution, not a copied expiry. A `signed-op` whose `valid_until` exceeds the lane horizon on a family that prunes lane state
   is refused as clientkeys refuses it ([CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004)).
 - **Replay.** The contracts' rules hold: a signature runs at most once (its lane nonce), and a scanned `signed-op` already
-  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at nonce 0 by default
-  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)): for the same payer account, the same `PayMeta` and a family that keeps
-  its lane state, a second scan finds the lane spent (or the first payment still pending) and the review says "you paid this
-  request on <date>" (or "pending"); paying again is offered only under a Caution, at the lane's next nonce, and the review never
+  consumed is `ImportConsumed`. A public `pay-request` is paid on `payLane(entryRef)` at nonce 0
+  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)), the only payment nonce the signers accept
+  ([CLI-SGN-0005](../../clients/signers-clientkeys.md#CLI-SGN-0005)): for the same payer account, the same `PayMeta` and a
+  family that keeps its lane state, a second scan finds the lane spent (or the first payment still pending) and the review
+  says "you paid this request on <date>" (or "pending"); the client offers no second payment of that request, a further
+  payment needs a new request from the payee (re-review 6, PR-19, controller call), and the review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
   re-shown with another `salt`, or a `receive` with `pay_no`, is a new payment, and the client's own history of a payment to
-  the same payee with the same `pay_no` raises a Caution, except for a payment settled without its number, which opens
-  §3.1's recovery view and offers no new payment. A `receive` carries no signature and replays nothing.
+  the same payee with the same `pay_no` raises a Caution, except while [§3.1's rule](#receive-no-second-payment) holds (a
+  payment still pending before its `validUntil`, or one settled without its number), which opens that payment's view
+  and offers no new payment. A `receive` carries no signature and replays nothing.
 - **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). Nothing in a scanned payload, or in a bulk its
   pins admitted, is ever decrypted, trial-decrypted or opened by the scanner: not a PQZ or Zether ciphertext, not a sealed
   opening, not an encrypted `PayMeta` body (which a QR cannot carry, §3.2). The review of a scanned confidential `signed-op` shows the
@@ -981,9 +992,20 @@ must stay unmatched, beside the same fixture with an issued number as the contro
 In one transaction, land a third party's `mtxPay` with the same `PayMeta` before the payer's generic landing, and
 separately a foreign contract emitting `PaymentMeta` of that `payId`. In both the payer's client must report its
 payment settled without its number and offer the preimage; the `mtxPay` landing alone stays the matched control
-(re-review 5, PR-14). After a generic landing, rescan the same `receive`, then restart the client and rescan it
+(re-review 5, PR-14). In both the receiver must list the payer's settlement as unmatched (and the third party's
+`mtxPay` settlement as matched by `payNo`), then match the unmatched row by `payNo` once given the payer's preimage
+(re-review 6, PR-20). Answer the payer's landing receipt from one node with a forged `PaymentMeta` joined to its
+generic settlement: the number reads as delivered, and after a restart the preimage is still in the payment's record
+and handed over on request (re-review 6, Opus PR-17). After a generic landing, rescan the same `receive`, then restart the client and rescan it
 again. Each time require the recovery view with the preimage offered, zero new signatures and zero sends, while the
 same `receive` after a matched payment still offers a new payment under the Caution (re-review 5, PR-15).
+Sign a payment of a numbered `receive` bound to a relayer that stays silent. Before its `validUntil`, rescan the same
+`receive`, then restart and rescan it again: each time the pending view, zero new signatures and no new `salt`. The
+fallback re-signs the same `PayMeta`, lane and nonce unbound; with both submitted, at most one lands. Once
+`validUntil` has passed with nothing landed, the rescan offers a new payment under the Caution, the control
+(re-review 6, PR-18). Rescan a public `pay-request` already paid by the same account: "you paid this request on
+<date>", no payment offered and zero signatures; a payment at nonce 1 of `payLane(entryRef)` handed to either payment
+signer is refused, nonce 0 the control (re-review 6, PR-19).
 Add otherwise equal EVM v3 token fixtures with `PAYABLE` ([CTR-TOK-0022](../../contracts/token-wrappers.md#CTR-TOK-0022))
 enabled and disabled. With `pay_no` the disabled fixture must give `QrPayMetaRefused` on export and import, as bytes
 and in both URI forms, while its ordinary transfer without `pay_no` passes as the control (re-review 4, PR-13).
