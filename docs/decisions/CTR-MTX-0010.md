@@ -24,3 +24,24 @@ payment and no nonce gap can strand one. This replaces the re-review 6 Change ab
 ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)). (3) One rule on every chain: Soroban, Solana, TON and Cosmos, whose pay-meta entries also fix
 `payLane(pay_ref)` at nonce 0, change with the four families above, each PLANNED in its own pay-meta row under its
 family round with a second-payment fixture. The EVM contract is unchanged.
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 8, O:PR-28, C:PR-29, Opus PR-29, Opus PR-32).
+**Nothing forces a lane**, on every chain. This replaces controller call (1) of the re-review 7 Change above (the
+per-payment lane, required by the signer) and records its extension to all eight families as the owner's. Neither a
+contract nor a signer checks a lane derivation or requires a particular lane. A payment signed on a lane whose nonce is
+already used fails on chain; the payer's client, if it wants another payment, switches to another lane. By default the
+first payment of a `pay-request` goes on `payLane(entryRef)` at nonce 0, as today (the signers, `bls12381-multi` group
+members, the Soroban host nonce, the cancel and the relay-fee paths unchanged for it). A further payment (a top-up)
+goes on another lane the client chooses at prepare, where the token's pay-meta entry accepts it: the EVM now, NEAR,
+Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos each from its PLANNED `ua-<family>` round. The salt derivation
+stays only as an optional client convention for a further payment's lane
+([metatx.md](../contracts/metatx.md#per-payment-lane)).
+Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
+on the same lane) and that the node reads `consumed` with no `UAPaymentSettled` on its own lane is shown as not paid;
+only a new explicit confirmation pays again, on another lane, never an automatic re-sign. (2) The client reads whether
+a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
+(true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
+it is false, the review saying why. (3) The client itself chooses the lane and nonce when it prepares the payment
+(by default nonce 0 on the chosen lane), shows them in the review and signs exactly them; a lane or nonce supplied by a
+server is never taken. This is the client's choice, not a forced lane. (4) A `bls12381-multi` group's further payment
+takes its lane as a named input of the prepared request that the coordinator gives every member.

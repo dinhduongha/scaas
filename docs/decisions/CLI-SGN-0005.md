@@ -24,3 +24,13 @@ air-gapped signer checks it as well. The server supplies only `validUntil` and t
 signed payment, and a resend reuses its bytes. Under `listed` the bound token and amount are those of the row the payer
 picked in the review. The built `checkPayment`, `ua-rs` policy and SDK `prepare_pay` still require `payLane(entryRef)` at
 nonce 0 and an exact token and amount; their change is a later code task.
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 8, O:PR-28, C:PR-28, C:PR-29, C:PR-30,
+C:PR-40, Opus PR-33). **Nothing forces a lane.** This replaces the re-review 7 Change above: `checkPayment` checks no
+lane derivation and requires no particular lane. For a QR or chat `pay-request` the lane and nonce are the client's
+own, chosen when it prepares the payment and shown in the review (controller call): by default the first payment on
+`payLane(entryRef)` at nonce 0, as built, and a further payment on another lane at nonce 0 where the token's pay-meta
+entry accepts it ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)). A lane or nonce supplied by the server is
+never taken; for such a payment the server supplies only `validUntil` and the fee. A payment on a lane whose nonce is
+used fails on chain, and the client switches lanes for another payment. The SDK's freshness read of the prepared lane's
+nonce ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008), `PreparedStale`) stays and changes nothing signed.
