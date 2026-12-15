@@ -22,3 +22,7 @@ instances and an automated check for aliases to secret memory in the production 
 Change (2026-12-16, owner: no, status: SPECIFIED; re-review 5, Opus L6-12). The receiver's length checks of the
 [browser custody rule](../clients/scaas-sdk.md#pool-web-custody) precede every copy of a field into wasm memory,
 including the copy the generated binding glue makes before the Rust body runs.
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 6, Codex and Opus L6-14). Each field of the receive crosses
+into wasm as a byte-slice parameter the generated glue copies, never as a JS value the Rust code copies inside wasm, so
+the [browser custody rule](../clients/scaas-sdk.md#pool-web-custody)'s check of copies sees every copy into wasm memory.
