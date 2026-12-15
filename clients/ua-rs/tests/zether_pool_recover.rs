@@ -193,6 +193,7 @@ impl Set {
 
 /// Owned pages for [`PoolPages`].
 struct Pages {
+    start: u64,
     leaves: Vec<Word>,
     next: u64,
     records: Vec<(u64, Vec<u8>)>,
@@ -201,6 +202,7 @@ struct Pages {
 impl Pages {
     fn of(s: &Set) -> Pages {
         Pages {
+            start: 0,
             leaves: s.leaves(),
             next: s.next,
             records: s.deliveries(),
@@ -216,7 +218,7 @@ impl Pages {
             })
             .collect();
         f(&PoolPages {
-            start: 0,
+            start: self.start,
             leaves: &self.leaves,
             next_index: self.next,
             deliveries: &d,
@@ -370,9 +372,51 @@ fn recover(
     zether: bool,
     entries: &[String],
 ) -> RecoverOut {
+    run_over(
+        w,
+        sp,
+        h,
+        s,
+        creator,
+        group,
+        zether,
+        entries,
+        &Opt::default(),
+    )
+}
+
+/// A run's changes from the whole page set: the spend records given (else the set's), one leaf word replaced, the
+/// leaf pages starting at `from`.
+#[derive(Default)]
+struct Opt {
+    spends: Option<Vec<PoolSpendRecord>>,
+    edit: Option<(u64, Word)>,
+    from: u64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_over(
+    w: &Wallet,
+    sp: &ZetherPoolSpend,
+    h: &Value,
+    s: &Set,
+    creator: bool,
+    group: bool,
+    zether: bool,
+    entries: &[String],
+    o: &Opt,
+) -> RecoverOut {
     let ua = sp.ua();
-    let p = Pages::of(s);
-    let r = s.records();
+    let mut p = Pages::of(s);
+    if let Some((i, x)) = o.edit {
+        p.leaves[i as usize] = x;
+    }
+    p.leaves.drain(..o.from as usize);
+    p.start = o.from;
+    let mut r = s.records();
+    if let Some(x) = &o.spends {
+        r.spends = x.clone();
+    }
     let transfers = s.transfers(h, &ua, &r);
     let key = w.zether_key(60, 0, 7).unwrap();
     let y = key.y();
@@ -793,6 +837,153 @@ fn dummy_delivery_shows_the_note_once() {
                 .count(),
             1,
             "{name}"
+        );
+    }
+}
+
+/// The kept entries of a run, as the next run's box.
+fn box_of(out: &RecoverOut) -> Vec<String> {
+    out.kept.iter().map(|k| k.entry.clone()).collect()
+}
+
+fn is_head(mark: u8) -> bool {
+    mark == POOL_MARK_HEAD || mark == POOL_MARK_HEAD_UNKNOWN
+}
+
+/// R3-2, R4-4 (the runs): each line of `import_lines` with more than one spend (b's three zero-value withdraws and its
+/// imported note spent twice; a's above-bound self-deposit spent twice, a line of unknown value) followed in runs of one
+/// spend record each, every run given the box the run before returned, its one record and the whole pages, and none of
+/// the line's earlier records: the spends together, the end and the live value equal the whole run's, and every run
+/// returns one head of the fixed length for the line (red while a run needs the line's past: the second run fails).
+#[test]
+fn lines_across_one_record_runs() {
+    let h = history("import_lines");
+    let s = set(&h, "full");
+    let all = s.records().spends;
+    for (id, zether, n) in [(B, false, 2), (A, true, 1)] {
+        let w = wallet(id);
+        let sp = spend(w, &h);
+        let whole = recover(w, &sp, &h, &s, false, false, zether, &[]);
+        let lines: Vec<&RecoveredLine> =
+            whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
+        assert_eq!(lines.len(), n, "{id}: {whole:?}");
+        for l in lines {
+            let (mut b, mut got, mut last) = (Vec::new(), Vec::new(), None);
+            for x in &l.spends {
+                let o = Opt {
+                    spends: Some(all.iter().filter(|r| r.nf == x.nf).copied().collect()),
+                    ..Opt::default()
+                };
+                let out = run_over(w, &sp, &h, &s, false, false, zether, &b, &o);
+                let ll = out
+                    .lines
+                    .iter()
+                    .find(|y| y.root == l.root)
+                    .unwrap_or_else(|| panic!("{id}: the line at {}: {out:?}", l.root));
+                got.extend(ll.spends.iter().copied());
+                let heads: Vec<_> = out
+                    .kept
+                    .iter()
+                    .filter(|k| k.root == l.root && is_head(k.mark))
+                    .collect();
+                assert_eq!(heads.len(), 1, "{id}: one head per run: {out:?}");
+                assert_eq!(heads[0].entry.len(), scaas_ua::wallet::POOL_ENTRY_LEN);
+                b = box_of(&out);
+                last = Some(ll.clone());
+            }
+            let last = last.unwrap();
+            assert_eq!(got, l.spends, "{id}: the line at {}", l.root);
+            assert_eq!(
+                (last.end, last.live_v, last.outcome),
+                (l.end, l.live_v, l.outcome),
+                "{id}"
+            );
+        }
+    }
+}
+
+/// R5-3, R4-5, R2-2 (the discarded checkpoints): the box of a whole run over `full` handed to a run over `lastAbsent`
+/// (each line's last spend gone) and over `importedAbsent` (both spends of the imported line gone): every head of an
+/// absent spend stale (its index at or above the leaf count), nothing derived from it, the lines equal to a run with no
+/// box over the pages now given. On the imported line the first spend is still canonical in `lastAbsent`, so its root
+/// stays spent; in `importedAbsent` it is live again.
+#[test]
+fn heads_over_a_discarded_checkpoint_are_stale() {
+    let h = history("import_lines");
+    let full = set(&h, "full");
+    for (id, zether) in [(B, false), (A, true)] {
+        let w = wallet(id);
+        let sp = spend(w, &h);
+        let whole = recover(w, &sp, &h, &full, false, false, zether, &[]);
+        let b = box_of(&whole);
+        assert!(!b.is_empty(), "{id}: heads kept");
+        for name in ["lastAbsent", "importedAbsent"] {
+            let s = set(&h, name);
+            let fresh = recover(w, &sp, &h, &s, false, false, zether, &[]);
+            let boxed = recover(w, &sp, &h, &s, false, false, zether, &b);
+            assert_eq!(
+                boxed.stale.len(),
+                b.len(),
+                "{id} {name}: every head stale: {boxed:?}"
+            );
+            assert_eq!(boxed.lines, fresh.lines, "{id} {name}");
+            assert!(
+                boxed.kept.iter().all(|k| !b.contains(&k.entry)),
+                "{id} {name}: none returned"
+            );
+        }
+    }
+    // b's imported line (its note spent twice in `full`): once in `lastAbsent`, unspent in `importedAbsent`
+    let b = wallet(B);
+    let sp = spend(b, &h);
+    let whole = recover(b, &sp, &h, &full, false, false, false, &[]);
+    let imported = whole
+        .lines
+        .iter()
+        .find(|l| l.spends.len() == 2)
+        .unwrap()
+        .root;
+    for (name, n) in [("lastAbsent", 1), ("importedAbsent", 0)] {
+        let out = recover(b, &sp, &h, &set(&h, name), false, false, false, &[]);
+        let l = out.lines.iter().find(|l| l.root == imported).unwrap();
+        assert_eq!(l.spends.len(), n, "{name}: {l:?}");
+    }
+}
+
+/// A head whose position now holds another leaf word (b's head, a's head of unknown value): dropped (`stale`), nothing
+/// derived from it, the result that of a run with no box; a head whose word the run was not given (the pages start past
+/// it): returned as it was, not advanced, not stale.
+#[test]
+fn head_leaf_word_checked() {
+    let h = history("import_lines");
+    let s = set(&h, "full");
+    for (id, zether, mark) in [
+        (B, false, POOL_MARK_HEAD),
+        (A, true, POOL_MARK_HEAD_UNKNOWN),
+    ] {
+        let w = wallet(id);
+        let sp = spend(w, &h);
+        let whole = recover(w, &sp, &h, &s, false, false, zether, &[]);
+        let head = whole.kept.iter().find(|k| k.mark == mark).unwrap();
+        let o = Opt {
+            edit: Some((head.position, s.leaves()[0])),
+            ..Opt::default()
+        };
+        let e = [head.entry.clone()];
+        let boxed = run_over(w, &sp, &h, &s, false, false, zether, &e, &o);
+        let fresh = run_over(w, &sp, &h, &s, false, false, zether, &[], &o);
+        assert_eq!(boxed.stale, vec![head.position], "{id}: {boxed:?}");
+        assert_eq!(boxed.lines, fresh.lines, "{id}");
+        let o = Opt {
+            from: s.next,
+            ..Opt::default()
+        };
+        let out = run_over(w, &sp, &h, &s, false, false, zether, &e, &o);
+        assert!(out.stale.is_empty(), "{id}: {out:?}");
+        assert_eq!(out.kept.len(), 1, "{id}");
+        assert_eq!(
+            (out.kept[0].position, &out.kept[0].entry),
+            (head.position, &head.entry)
         );
     }
 }

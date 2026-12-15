@@ -87,7 +87,7 @@ TASKS["22"] += [
     ),
     (
         "rec-head-not-written",
-        [(_R, "                if !line.spends.is_empty() {\n                    let entry = if n.known {", "                if false {\n                    let entry = if n.known {")],
+        [(_R, "                } else {\n                    let entry = if n.known {", "                } else if false {\n                    let entry = if n.known {")],
         _T22,
         "lineage_lines_on_bundle_and_compact",
     ),
@@ -124,5 +124,42 @@ TASKS["22"] += [
         ],
         _T22,
         "caller_ciphertext_not_from_the_slots_tells_nothing",
+    ),
+]
+
+# part 4 (the runs: heads in the box, rechecked; roots from the box)
+_T22R = ua_test("--features vectors --test zether_pool_recover across_one_record_runs discarded_checkpoint head_leaf_word")
+TASKS["22"] += [
+    (
+        "rec-head-leaf-unchecked",
+        [(_R, "                Some(w) if e.mark == POOL_MARK_HEAD && e.note.leaf(&e.owner)? == *w => true,", "                Some(_) if e.mark == POOL_MARK_HEAD => true,")],
+        _T22R,
+        "head_leaf_word_checked",
+    ),
+    (
+        "rec-unknown-head-leaf-unchecked",
+        [(_R, "                Some(w) if e.mark == POOL_MARK_HEAD_UNKNOWN && e.note.label == *w => true,", "                Some(_) if e.mark == POOL_MARK_HEAD_UNKNOWN => true,")],
+        _T22R,
+        "head_leaf_word_checked",
+    ),
+    ("rec-head-past-tree-end-kept", [(_R, "            if e.position >= input.pages.next_index {", "            if false {")], _T22R, "heads_over_a_discarded_checkpoint_are_stale"),
+    (
+        # a run that goes on from no head: the line's past needed again
+        "rec-head-not-followed",
+        [(_R, "            h.used = true;\n", "            h.used = true;\n            if h.live {\n                return Ok(());\n            }\n")],
+        _T22R,
+        "lines_across_one_record_runs",
+    ),
+    (
+        "rec-unknown-head-not-own",
+        [(_R, "                if headed || input.spends.iter().any(|s| Some(s.nf) == nf) {", "                if input.spends.iter().any(|s| Some(s.nf) == nf) {")],
+        _T22R,
+        "lines_across_one_record_runs",
+    ),
+    (
+        "rec-head-as-was-dropped",
+        [(_R, "        for h in heads.iter().filter(|h| !h.used) {", "        for h in heads.iter().filter(|_| false) {")],
+        _T22R,
+        "head_leaf_word_checked",
     ),
 ]

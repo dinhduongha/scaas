@@ -14,7 +14,10 @@
 //! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad. A line followed past its
 //! first spend returns its head as a kept entry (mark head), named by its root's and its own position. UNAUDITED.
 use super::delivery::{memo_open, Note};
-use super::kept::{Pocket, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING};
+use super::kept::{
+    Entry, Pocket, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
+    POOL_MARK_REOPENABLE,
+};
 use super::scan::{pages_ok, sealed, word_at, PoolPages, Reader};
 use super::{h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
@@ -186,6 +189,38 @@ fn hidden_value(k: &ZetherKey, p: &state::Prepared) -> Result<PoolAmount> {
     })
 }
 
+/// A head handed in the box, rechecked: `live` (its word given and equal), `used` once a line went on from it.
+struct Head<'a> {
+    e: &'a Entry,
+    s: &'a String,
+    live: bool,
+    used: bool,
+}
+
+impl Head<'_> {
+    /// The position of its line's root: a head of unknown value holds it; a known head's is its label's record's.
+    fn root(&self, input: &RecoverInput<'_>) -> u64 {
+        if self.e.mark == POOL_MARK_HEAD_UNKNOWN {
+            return self.e.note.v;
+        }
+        input
+            .deposits
+            .iter()
+            .find(|d| d.label == self.e.note.label)
+            .map_or(self.e.position, |d| d.leaf_index)
+    }
+}
+
+fn copy(n: &Note) -> Note {
+    Note {
+        v: n.v,
+        label: n.label,
+        rho: n.rho.clone(),
+        passed: n.passed,
+        k: n.k,
+    }
+}
+
 /// A note at `at` with its owner, and whether that owner is one of this seed's addresses.
 struct At {
     note: Note,
@@ -229,13 +264,38 @@ impl ZetherPoolSpend {
         };
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
-        // the box handed is returned as handed (the heads and roots a later run follows are named by position)
+        // the box handed: roots and outgoing entries returned as handed (never replaced); each head rechecked against
+        // the pages' word at its position (R3-2, R4-4, R5-3): at or above the leaf count, or another word there, it is
+        // stale (dropped, its line again from its root); its word not given, it is returned as it was, not advanced
+        let mut heads = Vec::new();
         for (e, s) in outgoing.iter().zip(input.entries) {
-            out.kept.push(KeptEntry {
-                root: e.position,
-                position: e.position,
-                mark: e.mark,
-                entry: s.clone(),
+            if e.mark != POOL_MARK_HEAD && e.mark != POOL_MARK_HEAD_UNKNOWN {
+                out.kept.push(KeptEntry {
+                    root: e.position,
+                    position: e.position,
+                    mark: e.mark,
+                    entry: s.clone(),
+                });
+                continue;
+            }
+            if e.position >= input.pages.next_index {
+                out.stale.push(e.position);
+                continue;
+            }
+            let live = match word_at(&input.pages, e.position) {
+                None => false,
+                Some(w) if e.mark == POOL_MARK_HEAD && e.note.leaf(&e.owner)? == *w => true,
+                Some(w) if e.mark == POOL_MARK_HEAD_UNKNOWN && e.note.label == *w => true,
+                Some(_) => {
+                    out.stale.push(e.position);
+                    continue;
+                }
+            };
+            heads.push(Head {
+                e,
+                s,
+                live,
+                used: false,
             });
         }
         let a0 = self.address(0, 0)?;
@@ -309,10 +369,42 @@ impl ZetherPoolSpend {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out)?;
+                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
                 break;
             }
+        }
+        // the roots the box holds (a reopenable or imported opening), each where no line starts at its position
+        for e in &outgoing {
+            if (e.mark != POOL_MARK_REOPENABLE && e.mark != POOL_MARK_IMPORTED)
+                || out.lines.iter().any(|l| l.root == e.position)
+                || word_at(&input.pages, e.position) != Some(&e.note.leaf(&e.owner)?)
+            {
+                continue;
+            }
+            let v = PoolAmount::Value(e.note.v);
+            let mut l = RecoveredLine {
+                root: e.position,
+                label: e.note.label,
+                v,
+                passed: e.note.passed,
+                k: e.note.k,
+                outcome: LineRoot::Received {
+                    kem_version: self.version_of(&e.owner, e.note.k, input.versions)?,
+                },
+                spends: Vec::new(),
+                end: LineEnd::Untraversed,
+                live_v: v,
+            };
+            let start = At {
+                note: copy(&e.note),
+                owner: e.owner,
+                at: e.position,
+                ours: true,
+                known: true,
+            };
+            self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+            out.lines.push(l);
         }
         for (src, nonce, salt, v) in own {
             let lb = label(&c, &t, &self.ua, src, nonce);
@@ -355,9 +447,12 @@ impl ZetherPoolSpend {
                 };
                 let nf = Reader::nullifier(self, &start.note, r.leaf_index, input.creator)?;
                 let mut l = line(v, false, LineRoot::Undetermined);
-                if input.spends.iter().any(|s| Some(s.nf) == nf) {
+                let headed = heads
+                    .iter()
+                    .any(|h| h.e.mark == POOL_MARK_HEAD_UNKNOWN && h.e.note.v == r.leaf_index);
+                if headed || input.spends.iter().any(|s| Some(s.nf) == nf) {
                     l.outcome = LineRoot::Own;
-                    self.follow(input, &fvk, start, &mut l, &mut out)?;
+                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
                 }
                 out.lines.push(l);
                 continue;
@@ -378,7 +473,7 @@ impl ZetherPoolSpend {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out)?;
+                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
                 continue;
             }
@@ -404,7 +499,7 @@ impl ZetherPoolSpend {
                         ours: false,
                         known: true,
                     };
-                    self.follow(input, &fvk, start, &mut l, &mut out)?;
+                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -420,6 +515,15 @@ impl ZetherPoolSpend {
                 LineRoot::Unattributed
             };
             out.lines.push(line(v, false, outcome));
+        }
+        // the heads no line reached this run: returned as handed
+        for h in heads.iter().filter(|h| !h.used) {
+            out.kept.push(KeptEntry {
+                root: h.root(input),
+                position: h.e.position,
+                mark: h.e.mark,
+                entry: h.s.clone(),
+            });
         }
         Ok(out)
     }
@@ -452,8 +556,49 @@ impl ZetherPoolSpend {
         mut n: At,
         line: &mut RecoveredLine,
         out: &mut RecoverOut,
+        heads: &mut [Head<'_>],
     ) -> Result<()> {
         let creator = input.creator;
+        // a head handed for this line (a known one by its label, one of unknown value by its root's position): the
+        // run goes on from it, never replays the line's past
+        let mut handed = None;
+        if let Some(h) = heads.iter_mut().find(|h| {
+            !h.used
+                && if h.e.mark == POOL_MARK_HEAD {
+                    h.e.note.label == line.label
+                } else {
+                    h.e.note.v == line.root
+                }
+        }) {
+            h.used = true;
+            let known = h.e.mark == POOL_MARK_HEAD;
+            if !h.live {
+                line.end = LineEnd::Live(h.e.position);
+                out.kept.push(KeptEntry {
+                    root: line.root,
+                    position: h.e.position,
+                    mark: h.e.mark,
+                    entry: h.s.clone(),
+                });
+                return Ok(());
+            }
+            n = At {
+                note: Note {
+                    v: if known { h.e.note.v } else { 0 },
+                    label: line.label,
+                    rho: h.e.note.rho.clone(),
+                    passed: h.e.note.passed,
+                    k: h.e.note.k,
+                },
+                owner: h.e.owner,
+                at: h.e.position,
+                ours: self
+                    .version_of(&h.e.owner, h.e.note.k, input.versions)
+                    .is_ok(),
+                known,
+            };
+            handed = Some((h.s, h.e.mark));
+        }
         let nk = Reader::nk(self)?.ok_or(Error::Argument)?;
         let (c, t) = (self.chain_uid, self.token);
         loop {
@@ -463,7 +608,16 @@ impl ZetherPoolSpend {
                 if n.known {
                     line.live_v = PoolAmount::Value(n.note.v);
                 }
-                if !line.spends.is_empty() {
+                if line.spends.is_empty() {
+                    if let Some((s, mark)) = handed {
+                        out.kept.push(KeptEntry {
+                            root: line.root,
+                            position: n.at,
+                            mark,
+                            entry: s.clone(),
+                        });
+                    }
+                } else {
                     let entry = if n.known {
                         self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?
                     } else {
@@ -611,6 +765,22 @@ impl ZetherPoolSpend {
                 }
             }
         }
+    }
+
+    /// The payment KEM version whose address at `k` is `owner` (`k` 0: version 0, the seed's `a_0`); `Argument` when
+    /// none of `versions` gives it.
+    fn version_of(&self, owner: &Word, k: u32, versions: &[u64]) -> Result<u64> {
+        if k == 0 {
+            return (self.address(0, 0)? == *owner)
+                .then_some(0)
+                .ok_or(Error::Argument);
+        }
+        for &v in versions {
+            if self.address(v, k)? == *owner {
+                return Ok(v);
+            }
+        }
+        Err(Error::Argument)
     }
 
     /// A head of unknown value (R4-4, R5-2): no value; `v` holds the line's root position, `label` the leaf word read at
