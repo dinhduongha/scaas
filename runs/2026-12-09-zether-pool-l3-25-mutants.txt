@@ -1,4 +1,4 @@
-# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628, ua-cxx at ba1baf585, ua-qt at 74bca619f
+# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628, ua-cxx at ba1baf585, ua-qt at 74bca619f, ua-dart-frb at 384dde35f
 uac-request-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
@@ -26,4 +26,8 @@ uaqt-request-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -inp
 uaqt-custody-check-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows
 uaqt-published-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_payment_rows
 uaqt-command-dropped | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_commands_are_the_facade_list
-27 mutants, 27 killed, 0 survived (0 killed elsewhere), 0 not loaded
+uafrb-request-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'delivery_rows'
+uafrb-opening-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'delivery_secret_rows'
+uafrb-published-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'payment_rows'
+uafrb-command-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'commands_are_the_facade_list'
+31 mutants, 31 killed, 0 survived (0 killed elsewhere), 0 not loaded

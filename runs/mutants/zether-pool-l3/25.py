@@ -311,3 +311,49 @@ TASKS["25"] += [
         "the list: got",
     ),
 ]
+
+
+# ua-dart-frb (Task 25): the frb bridge over ua-rs (test/pool_test.dart; dart on PATH, the package's dependencies fetched)
+_FRB = "clients/ua-dart-frb"
+
+
+def uafrb_test(name):
+    """ua-c's test-only library built, the bridge's library built, then one pool_test.dart test."""
+    return (f"cd {_UC} && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+            " --target-dir target/vectors && cd ../ua-dart-frb"
+            " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --manifest-path rust/Cargo.toml"
+            f" && ../../scripts/capped dart test test/pool_test.dart --plain-name '{name}'")
+
+
+TASKS["25"] += [
+    (
+        "uafrb-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uafrb_test("delivery_rows"),
+        'got "KemHashMismatch", want "AnonRequestForeign"',
+    ),
+    (
+        # a row read through ua-c's test-only library
+        "uafrb-opening-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        uafrb_test("delivery_secret_rows"),
+        'got "LeafMismatch", want "Aead"',
+    ),
+    (
+        "uafrb-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uafrb_test("payment_rows"),
+        'got "AnonRequestUnverified", want "KemHashMismatch"',
+    ),
+    (
+        # one pool command dropped from the bridge's list (renamed in its JSON: the list no longer names it)
+        "uafrb-command-dropped",
+        [(f"{_FRB}/rust/src/api/wallet.rs",
+          '    format!("[{}]", list.join(","))',
+          '    format!("[{}]", list.join(",")).replace("{\\"name\\":\\"poolScan\\",", "{\\"name\\":\\"poolScanDropped\\",")')],
+        uafrb_test("commands_are_the_facade_list"),
+        "the list: got",
+    ),
+]

@@ -120,7 +120,7 @@ jobs:
       - id: wrap
         name: wrappers the runner names
         run: |
-          for w in ua-py ua-go ua-cs ua-cxx ua-qt; do
+          for w in ua-py ua-go ua-cs ua-cxx ua-qt ua-dart-frb; do
             if grep -rqF -- "clients/$w" "$RUNNER" runs/mutants/; then echo "${w//-/_}=true" >>"$GITHUB_OUTPUT"; fi
           done
       - name: ua-py dependencies
@@ -148,6 +148,15 @@ jobs:
       - name: ua-qt packages
         if: steps.wrap.outputs.ua_qt == 'true'
         run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+      # ua-dart-frb: Dart as its job pins it, the package's dependencies at its lockfile
+      - uses: dart-lang/setup-dart@v1
+        if: steps.wrap.outputs.ua_dart_frb == 'true'
+        with:
+          sdk: 3.14.1
+      - name: ua-dart-frb dependencies
+        if: steps.wrap.outputs.ua_dart_frb == 'true'
+        working-directory: clients/ua-dart-frb
+        run: dart pub get --enforce-lockfile
       # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
       - name: cargo fetch (locked)
         run: |
