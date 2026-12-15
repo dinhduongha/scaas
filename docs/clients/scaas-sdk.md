@@ -88,8 +88,9 @@ through initialization results, and a transfer test between two fresh instances 
    (`version`, `scheme`, `mlkemCt`, `x25519Eph`, `ciphertext`) to the watcher, never to a node or log.
    The transfer preserves the pool's view-key format and requires neither a wallet seed nor a signature.
 3. The receiver consumes the session on the first open attempt, including a failed attempt. Before copying
-   any field, check the fixed field lengths and bound `ciphertext` by the pool's maximum export length plus
-   the 16-byte tag. Open in `ua-rs` under the session's purpose and place
+   any field into wasm memory, the generated binding glue's copy included, check the fixed field lengths and
+   bound `ciphertext` by the pool's maximum export length plus the 16-byte tag. Open in `ua-rs` under the
+   session's purpose and place
    the plaintext in a fresh local pool key handle usable only for import. A failed transfer yields no handle
    and makes no registry read. A spent session or oversized input fails with `Argument`. Seal errors retain
    their [original codes](#CLI-SDK-0013). Wipe the session secret and temporary plaintext on every exit.
