@@ -1462,8 +1462,13 @@ fields: at the prepare the terms proposed for the review, at a later build the a
   Under `CHAIN_DERIVED` put more than 30 deposits between finality and the first proof. Land with the
   head's paths. Change `assocEpoch` behind the cursor and verify the full reread, then exclude the
   selected label and assert zero proofs and posts. Repeat both modes in Task 23.
+  `chosen_change_mismatch_at_the_first_build_refused` (re-review 5, Z4-32, Codex and Opus): a `CREATOR` pass from a
+  note of 100 with `q = 7`, `w = 90` and fee 2 (residual 8): `Argument`, zero proofs and zero sends, and L3 never
+  receives 8; `w = 91` at fee 2 the control. Repeat it in Task 23. The stale-root half of Codex Z4-32 is Task 28's
+  `chosen_change_kept_on_a_stale_root_rebuild`.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
-- [ ] **Step 5: Mutants** (`ZPL4_TASK=22`) include `wd-old-root` (stale note root),
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=22`) include `first-build-hands-the-residual` (killed by the first-build
+  mismatch test, in both tasks), `wd-old-root` (stale note root),
   `wd-final-association-path`, `wd-proves-without-witness`, `wd-free-expiry`,
   `wd-self-relay-without-confirmation`; `wd-full-withdraw-warning-dropped`; `wd-amount-rounded-by-sdk`;
   `wd-offsets-constant-in-code` (the set read from a constant, not `Limits`); `wd-path-from-keyed-read`; each killed
@@ -1745,6 +1750,10 @@ holding both attempts, the earlier shown live beside the revised one. Then, each
 fee-2 attempt: the result reports `w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4,
 or `w = 88`, fee 5, change 7. Mutants `revision-starts-a-new-operation` (killed by the operation count) and
 `landed-report-uses-the-latest-choice` (killed by the `q = 4` case whose fee-2 attempt lands).
+**Added (re-review 5, Opus Z4-33).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, for both
+withdraws, restart between the refused attempt and the next relayer (a fresh `Sdk` over the same store, then
+`resume`): the same `Argument`, zero proofs and zero sends. Mutant `chosen-change-not-persisted` (`q` held in memory
+only), killed by it.
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
