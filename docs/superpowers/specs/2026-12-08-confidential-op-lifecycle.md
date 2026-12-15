@@ -204,6 +204,7 @@ in code font is the error answered, with nothing written or sent.
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed (BUILT); a call that held it in memory does not write or send it afterwards (OPL-0005 (a), SPECIFIED: not built, a `resume`, `resend` or `submit` in flight can today write it again and send it) | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
+| `revise` (SPECIFIED; a pool withdraw that carries a chosen change, [PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093), [ZAP-0059](2026-11-30-zether-anonymity-sdk.md#ZAP-0059); re-review 7, L6-15) | — | no job of the operation read `dead` and no attempt landed: the next attempt with the caller's revised change or payout, an operation object quoted, confirmed and submitted in the same group; else `Argument` | as Pending | as Pending | as Pending | `Argument` |
 
 Tests: `pending_verdict_path_change_refused`, `path_change_persists_the_quote`,
 `hand_off_of_a_confidential_debit_refused`, `pending_verdict_expiry_by_the_chain_head`,

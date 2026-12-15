@@ -191,7 +191,7 @@ the plan does not start.
 Use the SDK's [interim coverage procedure](2026-12-09-pqz-anonymity-l4.md#coverage-until-l6) for the
 ZAP-0077 calls. Check the two source inventories against the Zether calls as each lands, including Task 26's
 typed router entry even with `zether-anon` off in the source scans. Use only Zether's own named exceptions
-and the single shared `Op::end_preview` entry. Task 10's registration has no exception. In Task 32 verify
+and the shared `Op::end_preview` and `Op::revise` entries (the latter Task 28's; re-review 7, Codex L6-15). Task 10's registration has no exception. In Task 32 verify
 that removing a deferred method from either inventory fails by name and an unrelated method stays covered.
 [L6 Tasks 2 and 13](2026-12-09-zether-anonymity-l6.md) replace these exceptions.
 
@@ -1769,6 +1769,23 @@ killed by it.
 withdraws, restart between the refused attempt and the next relayer (a fresh `Sdk` over the same store, then
 `resume`): the same `Argument`, zero proofs and zero sends. Mutant `chosen-change-not-persisted` (`q` held in memory
 only), killed by it.
+
+**Added (re-review 7, Codex L6-15 = Opus L6-17; the twin of the PQZ plan's Task 31).** The revision is the shared public call
+`Op::revise` on `Op`, one call for both pools, for both withdraws, built once by whichever pool's round comes first (the
+other adds its own cases). It is recorded in the coverage inventories (Coverage until L6) and in OPL §5's row.
+Required properties: it takes the operation id and the caller's revised `change`, revised `payout` or both. It
+acts only on a pool withdraw operation that carries a chosen change, none of whose jobs has read `dead` (ZAP-0060)
+and none of whose attempts has landed. There it returns the next attempt with the revised values as an operation
+object: quoted, its review showing both outputs, the fee and the live earlier attempt, and confirmed
+and submitted as CLI-SDK-0009's re-confirmation of a new fee. Only that submit replaces the kept `q` or `w`
+(sealed, as the chosen change is kept) and adds the attempt to the same operation group. Declined, nothing is kept
+or sent. Anywhere else (a job read `dead`, a landed or ended operation, another class, a revision whose
+`v − w − fee` at the quoted fee differs from the revised `q`) it is `Argument` with zero proofs and posts. It
+never calls the withdraw. Red first: the binding check and `one_command_per_sdk_call_both_ways` fail by name until
+the shared exception is recorded. The revisions of `chosen_change_revised_after_a_timeout` and
+`chosen_change_kept_after_a_revision` go through this call. Test `revise_refused_outside_a_live_withdraw`
+(`Argument`, zero proofs and posts, on an operation with a job read `dead`, on a landed one and on a deposit), beside the live
+revision as the control. Mutant `revise-builds-after-dead`, killed by it.
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
