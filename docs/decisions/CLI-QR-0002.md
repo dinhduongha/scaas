@@ -95,3 +95,10 @@ through the generic transfer entry carries no `PaymentMeta`. The payer keeps the
 is matched and offers it to the receiver. The receiver lists the settlement as unmatched until a preimage that
 hashes to its `entryRef` names an issued `payNo`, and then matches by that `payNo`
 ([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)). Matching by `payNo` alone is unchanged.
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 5, PR-14, PR-15, Opus PR-14). This replaces the retention
+clause above. A payer's client counts the number as delivered only when the token's `PaymentMeta` joins the payer's
+own settlement under the node's indexer join (same contract, first later settlement of the same `entryRef`, each
+settlement taken once). Otherwise it keeps the preimage with the payment's record and offers it. While it holds such
+a record, a rescan of the same `receive` opens the recovery view and builds no second payment with that `pay_no`
+([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)).

@@ -207,11 +207,21 @@ is the payer's, so the receiver matches it by `payNo` alone, through the `Paymen
 `UAMetaTransfer` through the generic `mtxExecuteTransfer` or `mtxBatchTransfer`, which emit no `PaymentMeta`
 ([CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026), [CTR-MTX-0031](../../contracts/metatx.md#CTR-MTX-0031)).
 The transfer settles and its nonce is spent, so the payment is made once and the receiver lacks only its number.
-The payer's client keeps the `PayMeta` preimage with the signed payment until the payment is matched. Once the
-payment lands, the client looks for `PaymentMeta` with `payId = entryRef` in the same transaction. If it is
-missing, the client shows the payment as settled without its number, never offers a second payment for the
-request, and offers to hand the preimage to the receiver over any channel. The receiver lists a
-`UAPaymentSettled` to it with a nonzero `entryRef` and no `PaymentMeta` of that `payId` as unmatched, and never
+The payer's client keeps the `PayMeta` preimage in the payment's record, beside the signed payment. Once the
+payment lands, the client finds its own settlement: the `UAPaymentSettled` of the paid token in the landing
+transaction with its signed `entryRef`, payer, payee and amount. It treats the number as delivered only when a
+`PaymentMeta` with `payId = entryRef` joins that settlement under the node's indexer rule
+([job-api](../../node/job-api.md#paymeta-relayfee-jobs), *Indexer*): emitted by the same token contract, the
+settlement being the first later one of the same `entryRef` (and the same `from` where the event carries one), each
+settlement taken by one `PaymentMeta` in log order (re-review 5, PR-14). A `PaymentMeta` of another contract, or
+one that the rule joins to another settlement of the same `entryRef`, delivers nothing. When the number is
+delivered the client may drop the preimage; otherwise it keeps the preimage as long as it keeps the payment's
+record, restarts included, and the hand-off stays offered (re-review 5, Opus PR-14). Without a delivered number,
+the client shows the payment as settled without its number and offers to hand the preimage to the receiver over
+any channel. While the client holds such a record, it builds no second payment to that payee with that `pay_no`:
+a rescan of the same `receive`, before or after a restart, opens this recovery view in place of §9's new-payment
+Caution (re-review 5, PR-15). A further payment needs a new `pay_no` from the receiver. The receiver lists a
+`UAPaymentSettled` to it with a nonzero `entryRef` and no `PaymentMeta` joined to it by that rule as unmatched, and never
 matches it by amount, payer or time. Given a preimage, the receiver requires `metaPayId(preimage) = entryRef` under
 its family's `metaPayId` and the preimage's `payNo` equal to a number it issued, then matches by that `payNo`.
 Matching stays by `payNo` alone, read from `PaymentMeta` or from a verified preimage.
@@ -913,7 +923,8 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   request on <date>" (or "pending"); paying again is offered only under a Caution, at the lane's next nonce, and the review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
   re-shown with another `salt`, or a `receive` with `pay_no`, is a new payment, and the client's own history of a payment to
-  the same payee with the same `pay_no` raises a Caution. A `receive` carries no signature and replays nothing.
+  the same payee with the same `pay_no` raises a Caution, except for a payment settled without its number, which opens
+  §3.1's recovery view and offers no new payment. A `receive` carries no signature and replays nothing.
 - **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). Nothing in a scanned payload, or in a bulk its
   pins admitted, is ever decrypted, trial-decrypted or opened by the scanner: not a PQZ or Zether ciphertext, not a sealed
   opening, not an encrypted `PayMeta` body (which a QR cannot carry, §3.2). The review of a scanned confidential `signed-op` shows the
@@ -965,6 +976,14 @@ Land the same signed v3 payment through `mtxPay` and, from a separate fixture, t
 The generic landing must leave the payment unmatched, with no match by amount, payer or time. The payer's client
 must report it settled without its number and offer no second payment. The receiver must match it by `payNo`
 once given the preimage and refuse a preimage with a changed `salt` or `payNo` (re-review 4, PR-12).
+A generic settlement whose valid preimage (hashing to its `entryRef`) commits to a `payNo` the receiver never issued
+must stay unmatched, beside the same fixture with an issued number as the control (re-review 5, PR-16).
+In one transaction, land a third party's `mtxPay` with the same `PayMeta` before the payer's generic landing, and
+separately a foreign contract emitting `PaymentMeta` of that `payId`. In both the payer's client must report its
+payment settled without its number and offer the preimage; the `mtxPay` landing alone stays the matched control
+(re-review 5, PR-14). After a generic landing, rescan the same `receive`, then restart the client and rescan it
+again. Each time require the recovery view with the preimage offered, zero new signatures and zero sends, while the
+same `receive` after a matched payment still offers a new payment under the Caution (re-review 5, PR-15).
 Add otherwise equal EVM v3 token fixtures with `PAYABLE` ([CTR-TOK-0022](../../contracts/token-wrappers.md#CTR-TOK-0022))
 enabled and disabled. With `pay_no` the disabled fixture must give `QrPayMetaRefused` on export and import, as bytes
 and in both URI forms, while its ordinary transfer without `pay_no` passes as the control (re-review 4, PR-13).
