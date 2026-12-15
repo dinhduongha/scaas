@@ -1,4 +1,4 @@
-# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6
+# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628
 uac-request-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
@@ -14,4 +14,8 @@ uago-request-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC .
 uago-opening-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolDeliverySecretRows$' ./wallet/
 uago-published-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolPaymentRows$' ./wallet/
 uago-command-dropped | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolCommandsAreTheFacadeList$' ./wallet/
-15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded
+uacs-request-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliveryRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliverySecretRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-published-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.PaymentRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-command-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.CommandsAreTheFacadeList; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+19 mutants, 19 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -120,7 +120,7 @@ jobs:
       - id: wrap
         name: wrappers the runner names
         run: |
-          for w in ua-py ua-go; do
+          for w in ua-py ua-go ua-cs; do
             if grep -rqF -- "clients/$w" "$RUNNER" runs/mutants/; then echo "${w//-/_}=true" >>"$GITHUB_OUTPUT"; fi
           done
       - name: ua-py dependencies
@@ -131,6 +131,10 @@ jobs:
         with:
           go-version: "1.27.4"
           cache-dependency-path: clients/ua-go/go.sum
+      - uses: actions/setup-dotnet@v6
+        if: steps.wrap.outputs.ua_cs == 'true'
+        with:
+          dotnet-version: "10.0.x"
       # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
       - name: cargo fetch (locked)
         run: |

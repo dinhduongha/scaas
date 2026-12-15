@@ -167,3 +167,50 @@ TASKS["25"] += [
         "the list: got",
     ),
 ]
+
+# --- ua-cs (P/Invoke over libscaas_ua_c; the secret rows through ua-c's test-only library, PoolTests' TestDoor) ---
+_CS = "clients/ua-cs"
+
+
+def uacs_test(name):
+    """ua-c's product (debug) and test-only libraries built, then ua-cs's PoolTests.`name`."""
+    return (f"cd {_UC} && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+            " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+            " --target-dir target/vectors && cd ../ua-cs && SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so"
+            f" ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.{name};"
+            " rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc")
+
+
+TASKS["25"] += [
+    (
+        "uacs-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uacs_test("DeliveryRows"),
+        "got KemHashMismatch, want AnonRequestForeign",
+    ),
+    (
+        # a row read through ua-c's test-only library
+        "uacs-opening-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        uacs_test("DeliverySecretRows"),
+        "got LeafMismatch, want Aead",
+    ),
+    (
+        "uacs-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uacs_test("PaymentRows"),
+        "got AnonRequestUnverified, want KemHashMismatch",
+    ),
+    (
+        # one pool command dropped from the binding's list (renamed in its JSON: the list no longer names it)
+        "uacs-command-dropped",
+        [(f"{_CS}/Scaas.Ua/Wallet.cs",
+          "        return UaLib.OutStr(1 << 16, (o, ref n) => Native.scaas_ua_pool_commands(o, ref n));",
+          "        return UaLib.OutStr(1 << 16, (o, ref n) => Native.scaas_ua_pool_commands(o, ref n))"
+          ".Replace(\"{\\\"name\\\":\\\"poolScan\\\",\", \"{\\\"name\\\":\\\"poolScanDropped\\\",\");")],
+        uacs_test("CommandsAreTheFacadeList"),
+        "Collections differ",
+    ),
+]
