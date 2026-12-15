@@ -214,3 +214,48 @@ TASKS["25"] += [
         "Collections differ",
     ),
 ]
+
+# --- ua-cxx (cxx bridge over ua-rs; the secret rows through ua-c's test-only library, dlopen in tests/pool_test.cpp) ---
+_CXX = "clients/ua-cxx"
+
+
+def uacxx_test(name):
+    """ua-c's test-only library built, ua-cxx configured and built (CMake, Ninja), then one pool_test case."""
+    return (f"cd {_UC} && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+            " --target-dir target/vectors && cd ../ua-cxx"
+            " && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSCAAS_UA_CARGO_TARGET_DIR=$PWD/target >/dev/null"
+            f" && ../../scripts/capped cmake --build build && ./build/pool_test {name}")
+
+
+TASKS["25"] += [
+    (
+        "uacxx-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uacxx_test("delivery_rows"),
+        'got "KemHashMismatch", want "AnonRequestForeign"',
+    ),
+    (
+        # a row read through ua-c's test-only library
+        "uacxx-opening-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        uacxx_test("delivery_secret_rows"),
+        'got "LeafMismatch", want "Aead"',
+    ),
+    (
+        "uacxx-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uacxx_test("payment_rows"),
+        'got "AnonRequestUnverified", want "KemHashMismatch"',
+    ),
+    (
+        # one pool command dropped from the bridge's list (renamed in its JSON: the list no longer names it)
+        "uacxx-command-dropped",
+        [(f"{_CXX}/src/wallet.rs",
+          '    format!("[{}]", list.join(","))',
+          '    format!("[{}]", list.join(",")).replace("{\\"name\\":\\"poolScan\\",", "{\\"name\\":\\"poolScanDropped\\",")')],
+        uacxx_test("commands_are_the_facade_list"),
+        "the list: got",
+    ),
+]

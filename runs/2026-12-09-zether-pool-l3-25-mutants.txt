@@ -1,4 +1,4 @@
-# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628
+# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628, ua-cxx at ba1baf585
 uac-request-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
 uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
@@ -18,4 +18,8 @@ uacs-request-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debu
 uacs-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliverySecretRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
 uacs-published-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.PaymentRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
 uacs-command-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.CommandsAreTheFacadeList; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
-19 mutants, 19 killed, 0 survived (0 killed elsewhere), 0 not loaded
+uacxx-request-outcome-replaced | killed | ./build/pool_test delivery_rows
+uacxx-opening-outcome-replaced | killed | ./build/pool_test delivery_secret_rows
+uacxx-published-outcome-replaced | killed | ./build/pool_test payment_rows
+uacxx-command-dropped | killed | ./build/pool_test commands_are_the_facade_list
+23 mutants, 23 killed, 0 survived (0 killed elsewhere), 0 not loaded
