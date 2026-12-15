@@ -67,7 +67,7 @@ TASKS["22"] += [
     ),
     (
         "rec-output-includes-rho",
-        [(_R, "            line.spends.push(RecoveredSpend {\n                nf,\n                kind,\n                change_index: ci,", "            line.spends.push(RecoveredSpend {\n                nf: *n.note.rho,\n                kind,\n                change_index: ci,")],
+        [(_R, "            let spend = RecoveredSpend {\n                nf,\n                kind,\n                change_index: ci,", "            let spend = RecoveredSpend {\n                nf: *n.note.rho,\n                kind,\n                change_index: ci,")],
         _T22,
         "recover_returns_no_secret",
     ),
@@ -87,7 +87,7 @@ TASKS["22"] += [
     ),
     (
         "rec-head-not-written",
-        [(_R, "                } else {\n                    let entry = if n.known {", "                } else if false {\n                    let entry = if n.known {")],
+        [(_R, "        } else {\n            let entry = if n.known {", "        } else if false {\n            let entry = if n.known {")],
         _T22,
         "lineage_lines_on_bundle_and_compact",
     ),
@@ -162,4 +162,47 @@ TASKS["22"] += [
         _T22R,
         "head_leaf_word_checked",
     ),
+]
+
+# part 5a (CREATOR continuation and delivery settlement: R5-2, R6-1, R7-1..3, R8-1..3, R3-3's CREATOR root)
+_W = "creator_lines_whole_run"
+_CW = "            let Some(cl) = word_at(&input.pages, ci) else {\n                line.end = LineEnd::Waiting(ci);\n                return self.stop(line, out, handed, &n, input);\n"
+TASKS["22"] += [
+    (
+        "rec-unknown-head-always-chained",
+        [(_R, "            (true, false) if n.ours => note(rho_change_of(fvk, &c, &t, nf, Some(&n.owner))?, false),", "            (true, false) if n.ours => note(Zeroizing::new(h2(tag::RHO, &n.note.rho, &[0; 32])?), false),")],
+        _T22,
+        _W,
+    ),
+    (
+        "rec-unknown-head-always-free",
+        [(_R, "            (true, true) => note(Zeroizing::new(h2(tag::RHO, &n.note.rho, &[0; 32])?), true),", "            (true, true) => note(rho_change_of(fvk, &c, &t, nf, Some(&n.owner))?, true),")],
+        _T22,
+        _W,
+    ),
+    (
+        "rec-transfer-keeps-old-owner",
+        [(_R, "                Some((a, passed)) => {\n", "                Some(_) => {\n                    let (a, passed) = (n.owner, n.note.passed);\n")],
+        _T22,
+        _W,
+    ),
+    ("rec-delivery-unsettled-as-own", [(_R, "            Settled::Open => Next::Wait,", "            Settled::Open => go(own, n.owner, n.ours),")], _T22, "withheld_inputs_wait"),
+    ("rec-delivery-open-run-as-absent", [(_R, "    let below = first == 0 || d.iter().any(|r| r.leaf_index < at);", "    let below = true;")], _T22, "control"),
+    (
+        "rec-delivery-absence-needs-record-below",
+        [(_R, "    let below = first == 0 || d.iter().any(|r| r.leaf_index < at);", "    let below = d.iter().any(|r| r.leaf_index < at);")],
+        _T22,
+        "canonical_absence_settles",
+    ),
+    ("rec-unopened-memo-as-own", [(_R, "                None => Next::NotFollowed,", "                None => go(own, n.owner, n.ours),")], _T22, "memo_that_does_not_open"),
+    (
+        "rec-missing-change-word-as-not-followed",
+        [(_R, _CW, "            let Some(cl) = word_at(&input.pages, ci) else {\n                line.end = LineEnd::NotFollowed;\n                return Ok(());\n")],
+        _T22,
+        "the change's word",
+    ),
+    ("rec-creator-foreign-successor-fault", [(_R, "            (true, false) => return Ok(Next::NotFollowed),", "            (true, false) => return Err(Error::Argument),")], _T22, _W),
+    ("rec-creator-unknown-root-memo-unread", [(_R, "                    .filter(|(a, _)| *a != a0)", "                    .filter(|_| false)")], _T22, _W),
+    ("rec-delivery-past-count-unchecked", [(_R, "f.checked_add(d.len() as u64).is_none_or(|e| e > n)", "false")], _T22, "past the count"),
+    ("rec-delivery-order-unchecked", [(_R, ".any(|(x, y)| x.leaf_index >= y.leaf_index)", ".any(|_| false)")], _T22, "out of order"),
 ]

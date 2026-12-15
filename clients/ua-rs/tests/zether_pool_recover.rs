@@ -81,6 +81,7 @@ struct Set {
     next: u64,
     first: u64,
     end: u64,
+    count: u64,
 }
 
 fn set(h: &Value, name: &str) -> Set {
@@ -109,6 +110,7 @@ fn set(h: &Value, name: &str) -> Set {
         next: s["nextIndex"].as_u64().unwrap(),
         first: s["deliveryFirst"].as_u64().unwrap(),
         end: s["deliveryEnd"].as_u64().unwrap(),
+        count: s["deliveryCount"].as_u64().unwrap(),
     }
 }
 
@@ -386,13 +388,18 @@ fn recover(
 }
 
 /// A run's changes from the whole page set: the spend records given (else the set's), one leaf word replaced, the
-/// leaf pages starting at `from`.
+/// leaf pages starting at `from` and ending below `upto`, the delivery input (first ordinal, count, records; else the
+/// set's).
 #[derive(Default)]
 struct Opt {
     spends: Option<Vec<PoolSpendRecord>>,
     edit: Option<(u64, Word)>,
     from: u64,
+    upto: Option<u64>,
+    delivery: Option<Delivery>,
 }
+
+type Delivery = (Option<u64>, Option<u64>, Vec<(u64, Vec<u8>)>);
 
 #[allow(clippy::too_many_arguments)]
 fn run_over(
@@ -406,13 +413,38 @@ fn run_over(
     entries: &[String],
     o: &Opt,
 ) -> RecoverOut {
+    try_run_over(w, sp, h, s, creator, group, zether, entries, o).unwrap()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_run_over(
+    w: &Wallet,
+    sp: &ZetherPoolSpend,
+    h: &Value,
+    s: &Set,
+    creator: bool,
+    group: bool,
+    zether: bool,
+    entries: &[String],
+    o: &Opt,
+) -> scaas_ua::wallet::Result<RecoverOut> {
     let ua = sp.ua();
     let mut p = Pages::of(s);
     if let Some((i, x)) = o.edit {
         p.leaves[i as usize] = x;
     }
+    if let Some(u) = o.upto {
+        p.leaves.truncate(u as usize);
+    }
     p.leaves.drain(..o.from as usize);
     p.start = o.from;
+    let (first, count) = match &o.delivery {
+        Some((f, c, d)) => {
+            p.records = d.clone();
+            (*f, *c)
+        }
+        None => (Some(s.first), Some(s.count)),
+    };
     let mut r = s.records();
     if let Some(x) = &o.spends {
         r.spends = x.clone();
@@ -426,6 +458,8 @@ fn run_over(
                 creator,
                 group,
                 pages: *pp,
+                delivery_first: first,
+                delivery_count: count,
                 deposits: &r.deposits,
                 spends: &r.spends,
                 public_nonces: s.pool_nonce(&ua),
@@ -437,7 +471,6 @@ fn run_over(
             zether.then_some(&key),
         )
     })
-    .unwrap()
 }
 
 fn ws(l: &RecoveredLine) -> Vec<(u8, PoolAmount)> {
@@ -651,7 +684,11 @@ fn recover_returns_no_secret() {
             | LineRoot::Undetermined => {}
         }
         match end {
-            LineEnd::Live(_) | LineEnd::Ragequit | LineEnd::NotFollowed | LineEnd::Untraversed => {}
+            LineEnd::Live(_)
+            | LineEnd::Ragequit
+            | LineEnd::NotFollowed
+            | LineEnd::Untraversed
+            | LineEnd::Waiting(_) => {}
         }
         for RecoveredSpend {
             nf,
@@ -770,6 +807,8 @@ fn caller_ciphertext_not_from_the_slots_tells_nothing() {
                     creator: false,
                     group: false,
                     pages: *pp,
+                    delivery_first: None,
+                    delivery_count: None,
                     deposits: &r.deposits,
                     spends: &r.spends,
                     public_nonces: 0,
@@ -859,7 +898,6 @@ fn is_head(mark: u8) -> bool {
 fn lines_across_one_record_runs() {
     let h = history("import_lines");
     let s = set(&h, "full");
-    let all = s.records().spends;
     for (id, zether, n) in [(B, false, 2), (A, true, 1)] {
         let w = wallet(id);
         let sp = spend(w, &h);
@@ -868,38 +906,53 @@ fn lines_across_one_record_runs() {
             whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
         assert_eq!(lines.len(), n, "{id}: {whole:?}");
         for l in lines {
-            let (mut b, mut got, mut last) = (Vec::new(), Vec::new(), None);
-            for x in &l.spends {
-                let o = Opt {
-                    spends: Some(all.iter().filter(|r| r.nf == x.nf).copied().collect()),
-                    ..Opt::default()
-                };
-                let out = run_over(w, &sp, &h, &s, false, false, zether, &b, &o);
-                let ll = out
-                    .lines
-                    .iter()
-                    .find(|y| y.root == l.root)
-                    .unwrap_or_else(|| panic!("{id}: the line at {}: {out:?}", l.root));
-                got.extend(ll.spends.iter().copied());
-                let heads: Vec<_> = out
-                    .kept
-                    .iter()
-                    .filter(|k| k.root == l.root && is_head(k.mark))
-                    .collect();
-                assert_eq!(heads.len(), 1, "{id}: one head per run: {out:?}");
-                assert_eq!(heads[0].entry.len(), scaas_ua::wallet::POOL_ENTRY_LEN);
-                b = box_of(&out);
-                last = Some(ll.clone());
-            }
-            let last = last.unwrap();
-            assert_eq!(got, l.spends, "{id}: the line at {}", l.root);
-            assert_eq!(
-                (last.end, last.live_v, last.outcome),
-                (l.end, l.live_v, l.outcome),
-                "{id}"
-            );
+            one_record_runs(w, &sp, &h, &s, false, zether, l);
         }
     }
+}
+
+/// `l`'s spends followed in runs of one spend record each, every run given the box the run before returned, its one
+/// record and the whole pages, and none of the line's earlier records: the spends together, the end, the live value
+/// and the outcome equal `l`'s, and every run returns one head of the fixed length for the line.
+fn one_record_runs(
+    w: &Wallet,
+    sp: &ZetherPoolSpend,
+    h: &Value,
+    s: &Set,
+    creator: bool,
+    zether: bool,
+    l: &RecoveredLine,
+) {
+    let all = s.records().spends;
+    let (mut b, mut got, mut last) = (Vec::new(), Vec::new(), None);
+    for x in &l.spends {
+        let o = Opt {
+            spends: Some(all.iter().filter(|r| r.nf == x.nf).copied().collect()),
+            ..Opt::default()
+        };
+        let out = run_over(w, sp, h, s, creator, false, zether, &b, &o);
+        let ll = out
+            .lines
+            .iter()
+            .find(|y| y.root == l.root)
+            .unwrap_or_else(|| panic!("the line at {}: {out:?}", l.root));
+        got.extend(ll.spends.iter().copied());
+        let heads: Vec<_> = out
+            .kept
+            .iter()
+            .filter(|k| k.root == l.root && is_head(k.mark))
+            .collect();
+        assert_eq!(heads.len(), 1, "one head per run: {out:?}");
+        assert_eq!(heads[0].entry.len(), scaas_ua::wallet::POOL_ENTRY_LEN);
+        b = box_of(&out);
+        last = Some(ll.clone());
+    }
+    let last = last.unwrap();
+    assert_eq!(got, l.spends, "the line at {}", l.root);
+    assert_eq!(
+        (last.end, last.live_v, last.outcome),
+        (l.end, l.live_v, l.outcome)
+    );
 }
 
 /// R5-3, R4-5, R2-2 (the discarded checkpoints): the box of a whole run over `full` handed to a run over `lastAbsent`
@@ -986,4 +1039,323 @@ fn head_leaf_word_checked() {
             (head.position, &head.entry)
         );
     }
+}
+
+/// A history's `lines`: each line's leaf indices (its root, then each change).
+fn positions(h: &Value) -> HashMap<String, Vec<u64>> {
+    h["lines"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| {
+            let p = v.as_array().unwrap().iter().map(|x| x.as_u64().unwrap());
+            (k.clone(), p.collect())
+        })
+        .collect()
+}
+
+fn line_at(out: &RecoverOut, root: u64) -> &RecoveredLine {
+    out.lines
+        .iter()
+        .find(|l| l.root == root)
+        .unwrap_or_else(|| panic!("no line at {root}: {out:?}"))
+}
+
+fn changes(l: &RecoveredLine) -> Vec<u64> {
+    l.spends.iter().map(|s| s.change_index).collect()
+}
+
+fn kept_of(out: &RecoverOut, root: u64) -> Vec<String> {
+    out.kept
+        .iter()
+        .filter(|k| k.root == root)
+        .map(|k| k.entry.clone())
+        .collect()
+}
+
+/// R5-2, R6-1, R7-1 (`creator_lines`, the whole run over `full`): a's own lines above the bound (`unpassed`, `transfer`)
+/// followed by their nullifiers, each change settled by the delivery input: own change where no record names it (a
+/// record below and above, or the run ending at the count), the transfer's change the payee's by its memo, and the
+/// payee's spend of that passed note found (chained); `transferUnder` (a known value) through its transfer. a's deposit
+/// for b above the bound: outgoing by its creator memo (R3-3), its first spend b's: successor `not followed`, no head,
+/// no fault. b: its received note followed through three spends, the transferred notes received.
+#[test]
+fn creator_lines_whole_run() {
+    let h = history("creator_lines");
+    let s = set(&h, "full");
+    let p = positions(&h);
+    let a = wallet(A);
+    let out = recover(a, &spend(a, &h), &h, &s, true, false, true, &[]);
+    for name in ["unpassed", "transfer", "transferUnder"] {
+        let ps = &p[name];
+        let l = line_at(&out, ps[0]);
+        assert_eq!(
+            (l.outcome, changes(l), l.end),
+            (
+                LineRoot::Own,
+                ps[1..].to_vec(),
+                LineEnd::Live(*ps.last().unwrap())
+            ),
+            "{name}"
+        );
+        assert!(kept_of(&out, ps[0]).len() == 1, "{name}: its head");
+    }
+    let l = line_at(&out, p["passed"][0]);
+    assert_eq!(
+        (l.outcome, l.v, l.spends.len(), l.end),
+        (
+            LineRoot::Outgoing,
+            PoolAmount::AboveBound,
+            1,
+            LineEnd::NotFollowed
+        )
+    );
+    assert!(kept_of(&out, l.root).is_empty(), "no head past b's spend");
+    let b = wallet(B);
+    let out = recover(b, &spend(b, &h), &h, &s, true, false, false, &[]);
+    for (root, ch) in [
+        (p["passed"][0], p["passed"][1..].to_vec()),
+        (p["transfer"][2], vec![p["transfer"][3]]),
+        (p["transferUnder"][2], vec![]),
+    ] {
+        let l = line_at(&out, root);
+        assert!(matches!(l.outcome, LineRoot::Received { .. }), "{l:?}");
+        assert_eq!(changes(l), ch, "{root}");
+        assert_eq!(l.end, LineEnd::Live(*ch.last().unwrap_or(&root)));
+    }
+}
+
+/// R5-2, R6-1 (the runs) and R5-3 (`creator_lines`): every line of more than one spend followed in runs of one spend
+/// record each, on a's seed (the lines of unknown value, the transfer line through the payee's spend) and b's (the
+/// received unpassed note): equal to the whole run (red while a head holds `ρ′` alone, or a run takes only the entry,
+/// the record and the leaf word). a's box of the whole run handed to `shortened` (the tree ends at the unpassed line's
+/// last change) and to `replaced` (that position holds another leaf): that head stale, the line equal to a run with no
+/// box over the pages now given.
+#[test]
+fn creator_runs_one_record_each() {
+    let h = history("creator_lines");
+    let s = set(&h, "full");
+    for (id, zether, n) in [(A, true, 3), (B, false, 1)] {
+        let w = wallet(id);
+        let sp = spend(w, &h);
+        let whole = recover(w, &sp, &h, &s, true, false, zether, &[]);
+        let lines: Vec<&RecoveredLine> =
+            whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
+        assert_eq!(lines.len(), n, "{id}: {whole:?}");
+        for l in lines {
+            one_record_runs(w, &sp, &h, &s, true, zether, l);
+        }
+    }
+    let a = wallet(A);
+    let sp = spend(a, &h);
+    let b = box_of(&recover(a, &sp, &h, &s, true, false, true, &[]));
+    let p = positions(&h);
+    let (root, last) = (p["unpassed"][0], p["unpassed"][3]);
+    for name in ["shortened", "replaced"] {
+        let s = set(&h, name);
+        let boxed = recover(a, &sp, &h, &s, true, false, true, &b);
+        let fresh = recover(a, &sp, &h, &s, true, false, true, &[]);
+        assert_eq!(boxed.stale, vec![last], "{name}: {boxed:?}");
+        assert_eq!(line_at(&boxed, root), line_at(&fresh, root), "{name}");
+        assert_eq!(line_at(&fresh, root).end, LineEnd::Live(p["unpassed"][2]));
+    }
+}
+
+/// R6-1, R7-3 (`creator_lines`, a's `transfer` line of unknown value and `transferUnder` under the bound): the first
+/// spend's own change with the delivery input withheld: advanced where the leaf decides (a known value), waiting where
+/// only the records can. The transfer (the second spend) from the head the first run returned, each input withheld by
+/// itself: the first ordinal, the count, the records (the `withheld` set: they stop below the change short of the
+/// count), the change's leaf word: waiting at the change, the head as it was, no entry written, no fault; the head's
+/// own word: the head returned as it was; then the whole input: the transfer followed.
+#[test]
+fn withheld_inputs_wait() {
+    let h = history("creator_lines");
+    let s = set(&h, "full");
+    let p = positions(&h);
+    let a = wallet(A);
+    let sp = spend(a, &h);
+    let whole = recover(a, &sp, &h, &s, true, false, true, &[]);
+    let all = s.records().spends;
+    let only = |nf: Word| Some(all.iter().filter(|r| r.nf == nf).copied().collect());
+    let records = Pages::of(&s).records;
+    for (name, known) in [("transfer", false), ("transferUnder", true)] {
+        let ps = &p[name];
+        let l = line_at(&whole, ps[0]);
+        let o = Opt {
+            spends: only(l.spends[0].nf),
+            delivery: Some((None, None, vec![])),
+            ..Opt::default()
+        };
+        let x = run_over(a, &sp, &h, &s, true, false, true, &[], &o);
+        let first = line_at(&x, ps[0]);
+        if known {
+            assert_eq!(first.spends, l.spends[..1], "{name}: the leaf decides");
+        } else {
+            assert_eq!(
+                (first.end, first.spends.len()),
+                (LineEnd::Waiting(ps[1]), 0),
+                "{name}"
+            );
+        }
+        let o = Opt {
+            spends: only(l.spends[0].nf),
+            ..Opt::default()
+        };
+        let x = run_over(a, &sp, &h, &s, true, false, true, &[], &o);
+        let e = kept_of(&x, ps[0]);
+        assert_eq!(e.len(), 1, "{name}: the head after the first spend");
+        let second = || Opt {
+            spends: only(l.spends[1].nf),
+            ..Opt::default()
+        };
+        let withheld = set(&h, "withheld");
+        let rows: [(&str, &Set, Opt); 4] = [
+            (
+                "first ordinal",
+                &s,
+                Opt {
+                    delivery: Some((None, Some(s.count), records.clone())),
+                    ..second()
+                },
+            ),
+            (
+                "count",
+                &s,
+                Opt {
+                    delivery: Some((Some(s.first), None, records.clone())),
+                    ..second()
+                },
+            ),
+            ("records below the change", &withheld, second()),
+            (
+                "the change's word",
+                &s,
+                Opt {
+                    upto: Some(ps[2]),
+                    ..second()
+                },
+            ),
+        ];
+        for (what, ss, o) in rows {
+            let x = run_over(a, &sp, &h, ss, true, false, true, &e, &o);
+            let y = line_at(&x, ps[0]);
+            assert_eq!(
+                (y.end, y.spends.len()),
+                (LineEnd::Waiting(ps[2]), 0),
+                "{name}, {what}: {x:?}"
+            );
+            assert_eq!(kept_of(&x, ps[0]), e, "{name}, {what}: the head as it was");
+            assert!(x.stale.is_empty(), "{name}, {what}");
+        }
+        let x = run_over(
+            a,
+            &sp,
+            &h,
+            &s,
+            true,
+            false,
+            true,
+            &e,
+            &Opt {
+                from: ps[1] + 1,
+                ..second()
+            },
+        );
+        assert_eq!(kept_of(&x, ps[0]), e, "{name}: its word not given");
+        assert!(x.stale.is_empty());
+        let x = run_over(a, &sp, &h, &s, true, false, true, &e, &second());
+        assert_eq!(
+            line_at(&x, ps[0]).spends,
+            l.spends[1..2],
+            "{name}: the whole input"
+        );
+    }
+}
+
+/// R7-1 (canonical absence): a's own line above the bound, its change advanced as own change where the run is closed on
+/// both sides: the pool whose delivery count is 0 (`no_deliveries`), a run from the list's first record whose first
+/// leaf lies above the change (`delivery_above_change`; the record below and above, and the run ending at the count,
+/// are `creator_lines_whole_run`'s). The control: that last run handed from ordinal 1 (no record, the count 1): not
+/// closed below, waiting, not own change.
+#[test]
+fn canonical_absence_settles() {
+    let a = wallet(A);
+    for name in ["no_deliveries", "delivery_above_change"] {
+        let h = history(name);
+        let s = set(&h, "final");
+        let ps = &positions(&h)["unpassed"];
+        let out = recover(a, &spend(a, &h), &h, &s, true, false, true, &[]);
+        let l = line_at(&out, ps[0]);
+        assert_eq!(
+            (l.outcome, changes(l), l.end),
+            (LineRoot::Own, vec![ps[1]], LineEnd::Live(ps[1])),
+            "{name}"
+        );
+        if name == "delivery_above_change" {
+            let o = Opt {
+                delivery: Some((Some(1), Some(1), vec![])),
+                ..Opt::default()
+            };
+            let out = run_over(a, &spend(a, &h), &h, &s, true, false, true, &[], &o);
+            let l = line_at(&out, ps[0]);
+            assert_eq!(
+                (l.end, l.spends.len()),
+                (LineEnd::Waiting(ps[1]), 0),
+                "control"
+            );
+            // the delivery input whole or refused: a run past the count, records out of leaf order
+            let d = Pages::of(&s).records;
+            let mut two = [d.clone(), d.clone()].concat();
+            two[1].0 = 0;
+            for (what, x) in [
+                ("past the count", (Some(1), Some(1), d)),
+                ("out of order", (Some(0), Some(2), two)),
+            ] {
+                let o = Opt {
+                    delivery: Some(x),
+                    ..Opt::default()
+                };
+                let r = try_run_over(a, &spend(a, &h), &h, &s, true, false, true, &[], &o);
+                assert_eq!(r, Err(scaas_ua::wallet::Error::Argument), "{what}");
+            }
+        }
+    }
+}
+
+/// R7-2, R8-1 (a memo that does not open): `memo_unopened`'s transfers, valid lengths and a creator memo sealed under
+/// another key, on a's line of unknown value and under the bound: the spend by its record's public values, successor
+/// `not followed`, no head for the line, no fault (red while a memo that does not open reads as own change). The same
+/// on `creator_lines` with the leaf word at the transfer's change replaced (a record of a discarded checkpoint: the memo
+/// key takes the leaf word); its control, the genuine word, is `creator_lines_whole_run`'s.
+#[test]
+fn memo_that_does_not_open() {
+    let a = wallet(A);
+    let h = history("memo_unopened");
+    let p = positions(&h);
+    let out = recover(
+        a,
+        &spend(a, &h),
+        &h,
+        &set(&h, "final"),
+        true,
+        false,
+        true,
+        &[],
+    );
+    for name in ["transfer", "transferUnder"] {
+        let l = line_at(&out, p[name][0]);
+        assert_eq!((l.spends.len(), l.end), (2, LineEnd::NotFollowed), "{name}");
+        assert!(kept_of(&out, l.root).is_empty(), "{name}: no head");
+    }
+    let h = history("creator_lines");
+    let s = set(&h, "full");
+    let ps = &positions(&h)["transfer"];
+    let o = Opt {
+        edit: Some((ps[2], s.leaves()[0])),
+        ..Opt::default()
+    };
+    let out = run_over(a, &spend(a, &h), &h, &s, true, false, true, &[], &o);
+    let l = line_at(&out, ps[0]);
+    assert_eq!((l.spends.len(), l.end), (2, LineEnd::NotFollowed));
+    assert!(kept_of(&out, l.root).is_empty());
 }

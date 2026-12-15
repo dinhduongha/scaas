@@ -18,7 +18,7 @@ use super::kept::{
     Entry, Pocket, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
     POOL_MARK_REOPENABLE,
 };
-use super::scan::{pages_ok, sealed, word_at, PoolPages, Reader};
+use super::scan::{pages_ok, sealed, word_at, DeliveryRecord, PoolPages, Reader};
 use super::{h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
@@ -67,6 +67,10 @@ pub struct RecoverInput<'a> {
     pub creator: bool,
     pub group: bool,
     pub pages: PoolPages<'a>,
+    /// The delivery input's other two parts (R6-1, R7-1): the ordinal of `pages.deliveries`' first record and the
+    /// delivery count of the same read. Without either, no change position is settled by the records.
+    pub delivery_first: Option<u64>,
+    pub delivery_count: Option<u64>,
     pub deposits: &'a [PoolDepositRecord],
     pub spends: &'a [PoolSpendRecord],
     pub public_nonces: u64,
@@ -106,6 +110,44 @@ pub enum LineEnd {
     NotFollowed,
     /// Not followed by this handle (an outgoing or unattributed deposit, an undetermined one): no traversal.
     Untraversed,
+    /// Deferred (R6-1, R7-3): the spend at the line's head is not followed until a run is handed the evidence that
+    /// settles its change at this position (the change's leaf word, the delivery records closed around it); the head is
+    /// returned as it was. Neither `NotFollowed` nor a fault.
+    Waiting(u64),
+}
+
+/// A change position as the delivery input settles it (R6-1, R7-1).
+enum Settled<'a> {
+    Present(&'a DeliveryRecord<'a>),
+    Absent,
+    Open,
+}
+
+/// The contract keeps at most one delivery record per leaf, in rising leaf order, none for an empty delivery: `at` has
+/// no record exactly when none of the run names it and the run is closed on both sides of it, below by a record under
+/// it or by starting at ordinal 0, above by a record over it or by ending at the count.
+fn settle<'a>(input: &RecoverInput<'a>, at: u64) -> Settled<'a> {
+    let (Some(first), Some(count)) = (input.delivery_first, input.delivery_count) else {
+        return Settled::Open;
+    };
+    let d = input.pages.deliveries;
+    if let Some(r) = d.iter().find(|r| r.leaf_index == at) {
+        return Settled::Present(r);
+    }
+    let below = first == 0 || d.iter().any(|r| r.leaf_index < at);
+    let above = first + d.len() as u64 == count || d.iter().any(|r| r.leaf_index > at);
+    if below && above {
+        Settled::Absent
+    } else {
+        Settled::Open
+    }
+}
+
+/// Where a spend's change leads.
+enum Next {
+    Go(At),
+    NotFollowed,
+    Wait,
 }
 
 /// A spend found on a line, by its record's public values (`w` recovered from `wMemo` on a hidden-amount withdraw).
@@ -242,6 +284,17 @@ impl ZetherPoolSpend {
         hidden: Option<&ZetherKey>,
     ) -> Result<RecoverOut> {
         pages_ok(&input.pages)?;
+        // the delivery input whole: the run inside the count, its records in rising leaf order
+        if let (Some(f), Some(n)) = (input.delivery_first, input.delivery_count) {
+            let d = input.pages.deliveries;
+            if f.checked_add(d.len() as u64).is_none_or(|e| e > n)
+                || d.iter()
+                    .zip(d.iter().skip(1))
+                    .any(|(x, y)| x.leaf_index >= y.leaf_index)
+            {
+                return Err(Error::Argument);
+            }
+        }
         if hidden.is_some_and(|k| k.ua() != self.ua) {
             return Err(Error::Argument);
         }
@@ -430,8 +483,33 @@ impl ZetherPoolSpend {
                 live_v: v,
             };
             let PoolAmount::Value(value) = v else {
-                // no rebuild ran: nothing is inferred from it (R3-3); own once its nullifier is spent (D-5), then followed
-                // as a line of unknown value (R4-4)
+                // no rebuild ran: nothing is inferred from it (R3-3). Under CREATOR the creator memo names the owner (its
+                // key is this seed's and takes the leaf word), the amount stays as found
+                if let Some((a, passed)) = input
+                    .creator
+                    .then(|| self.creator_memo(&fvk, input, r.leaf_index, word))
+                    .flatten()
+                    .filter(|(a, _)| *a != a0)
+                {
+                    let mut l = line(v, passed, LineRoot::Outgoing);
+                    let start = At {
+                        note: Note {
+                            v: 0,
+                            label: lb,
+                            rho: rho(&a)?,
+                            passed,
+                            k: 0,
+                        },
+                        owner: a,
+                        at: r.leaf_index,
+                        ours: false,
+                        known: false,
+                    };
+                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    out.lines.push(l);
+                    continue;
+                }
+                // else own once its nullifier is spent (D-5), then followed as a line of unknown value (R4-4)
                 let start = At {
                     note: Note {
                         v: 0,
@@ -537,6 +615,12 @@ impl ZetherPoolSpend {
         leaf: &Word,
     ) -> Option<(Word, bool)> {
         let d = input.pages.deliveries.iter().find(|d| d.leaf_index == at)?;
+        self.memo_of(fvk, d, leaf)
+    }
+
+    /// The owner and the flag of `d`'s creator memo, opened under this seed's creator memo key of `leaf` (`None`: no
+    /// memo of this seed for that leaf word).
+    fn memo_of(&self, fvk: &[u8], d: &DeliveryRecord<'_>, leaf: &Word) -> Option<(Word, bool)> {
         sealed(d.code)?;
         let memo = d.code.get(2 + KEM_CT + SEALED_NOTE..)?;
         let key = memo_key(fvk, &self.chain_uid, &self.token, leaf).ok()?;
@@ -546,9 +630,8 @@ impl ZetherPoolSpend {
     /// Follows a line from `n` through the spend records (ZAP-0053 (2)): the nullifier under `nk` (`LINEAGE`) or the
     /// line's `ρ` (`CREATOR`); a zero change is a note like any other. A known value's change is rebuilt against the
     /// pages' word at its index; a line of unknown value (R4-4) goes on by its nullifiers without a rebuild, its `wMemo`
-    /// amounts `unverified`, and under `CREATOR` the change's owner and flag from the delivery record at its index
-    /// (a memo that opens: a transfer; no record in the run: own change; a memo that does not open: not followed). Past
-    /// its first spend the live note's head is kept (a head, or a head of unknown value).
+    /// amounts `unverified`; under `CREATOR` an unpassed own note's change is settled by the delivery input
+    /// ([`Self::change`]). Past its first spend the live note's head is kept (a head, or a head of unknown value).
     fn follow(
         &self,
         input: &RecoverInput<'_>,
@@ -600,41 +683,11 @@ impl ZetherPoolSpend {
             handed = Some((h.s, h.e.mark));
         }
         let nk = Reader::nk(self)?.ok_or(Error::Argument)?;
-        let (c, t) = (self.chain_uid, self.token);
         loop {
             let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;
             let Some(s) = input.spends.iter().find(|s| s.nf == nf) else {
                 line.end = LineEnd::Live(n.at);
-                if n.known {
-                    line.live_v = PoolAmount::Value(n.note.v);
-                }
-                if line.spends.is_empty() {
-                    if let Some((s, mark)) = handed {
-                        out.kept.push(KeptEntry {
-                            root: line.root,
-                            position: n.at,
-                            mark,
-                            entry: s.clone(),
-                        });
-                    }
-                } else {
-                    let entry = if n.known {
-                        self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?
-                    } else {
-                        self.keep_unknown(line.root, &n, input)?
-                    };
-                    out.kept.push(KeptEntry {
-                        root: line.root,
-                        position: n.at,
-                        mark: if n.known {
-                            POOL_MARK_HEAD
-                        } else {
-                            POOL_MARK_HEAD_UNKNOWN
-                        },
-                        entry,
-                    });
-                }
-                return Ok(());
+                return self.stop(line, out, handed, &n, input);
             };
             let (kind, ci, w, fee) = unpack(&s.record);
             if kind == 2 {
@@ -655,9 +708,10 @@ impl ZetherPoolSpend {
             if kind != 1 && kind != 3 {
                 return Err(Error::Argument);
             }
+            // the change's leaf word not given: deferred, the spend not followed (R7-3, R8-3)
             let Some(cl) = word_at(&input.pages, ci) else {
-                line.end = LineEnd::Live(n.at);
-                return Ok(());
+                line.end = LineEnd::Waiting(ci);
+                return self.stop(line, out, handed, &n, input);
             };
             let nsec = if creator { *n.note.rho } else { nk };
             let w = if kind == 3 {
@@ -666,7 +720,7 @@ impl ZetherPoolSpend {
                 Some(w)
             };
             let v2 = w.and_then(|w| n.note.v.checked_sub(w)?.checked_sub(fee));
-            line.spends.push(RecoveredSpend {
+            let spend = RecoveredSpend {
                 nf,
                 kind,
                 change_index: ci,
@@ -676,95 +730,145 @@ impl ZetherPoolSpend {
                     (None, _) => PoolAmount::Unknown,
                 },
                 fee,
-            });
+            };
             let v2 = match (n.known, v2) {
                 (true, Some(v2)) => v2,
                 (true, None) => {
+                    line.spends.push(spend);
                     line.end = LineEnd::NotFollowed;
                     return Ok(());
                 }
                 (false, _) => 0,
             };
-            // the change: under LINEAGE ρ′ over nf; under CREATOR chained for a passed note, else ρ′_free over (nf,
-            // owner2) where owner2 is this seed's own address (own change) or the creator memo's (an in-pool transfer)
-            let own_change = match (creator, n.note.passed) {
-                (false, _) => Some((
-                    rho_change_of(fvk, &c, &t, &nf, None)?,
-                    n.owner,
-                    n.note.passed,
-                )),
-                (true, true) => Some((
-                    Zeroizing::new(h2(tag::RHO, &n.note.rho, &[0; 32])?),
-                    n.owner,
-                    true,
-                )),
-                (true, false) if n.ours => Some((
-                    rho_change_of(fvk, &c, &t, &nf, Some(&n.owner))?,
-                    n.owner,
-                    false,
-                )),
-                (true, false) => None,
-            };
-            let transfer = creator && !n.note.passed && n.ours;
-            let memo = if transfer {
-                self.creator_memo(fvk, input, ci, cl)
-            } else {
-                None
-            };
-            let record_at = input.pages.deliveries.iter().any(|d| d.leaf_index == ci);
-            let mut next = None;
-            if let Some((rho, owner, passed)) = own_change {
-                let note = Note {
-                    v: v2,
-                    label: n.note.label,
-                    rho,
-                    passed,
-                    k: n.note.k,
-                };
-                // a known value: the leaf decides; an unknown one: own change only where no record names the change
-                let own = if n.known {
-                    note.leaf(&owner)? == *cl
-                } else {
-                    !transfer || !record_at
-                };
-                if own {
-                    next = Some(At {
-                        note,
-                        owner,
-                        at: ci,
-                        ours: n.ours,
-                        known: n.known,
-                    });
+            match self.change(input, fvk, &n, &nf, ci, cl, v2)? {
+                Next::Go(x) => {
+                    line.spends.push(spend);
+                    n = x;
                 }
-            }
-            if next.is_none() {
-                if let Some((a, passed)) = memo {
-                    let note = Note {
-                        v: v2,
-                        label: n.note.label,
-                        rho: rho_change_of(fvk, &c, &t, &nf, Some(&a))?,
-                        passed,
-                        k: n.note.k,
-                    };
-                    if !n.known || note.leaf(&a)? == *cl {
-                        next = Some(At {
-                            note,
-                            owner: a,
-                            at: ci,
-                            ours: false,
-                            known: n.known,
-                        });
-                    }
-                }
-            }
-            match next {
-                Some(x) => n = x,
-                None => {
+                Next::NotFollowed => {
+                    line.spends.push(spend);
                     line.end = LineEnd::NotFollowed;
                     return Ok(());
                 }
+                Next::Wait => {
+                    line.end = LineEnd::Waiting(ci);
+                    return self.stop(line, out, handed, &n, input);
+                }
             }
         }
+    }
+
+    /// A line stops at `n` (live, or waiting): its head kept, the entry handed as it was when the run did not move past
+    /// it, else a new head (of unknown value when `v` is not known).
+    fn stop(
+        &self,
+        line: &mut RecoveredLine,
+        out: &mut RecoverOut,
+        handed: Option<(&String, u8)>,
+        n: &At,
+        input: &RecoverInput<'_>,
+    ) -> Result<()> {
+        if n.known {
+            line.live_v = PoolAmount::Value(n.note.v);
+        }
+        if line.spends.is_empty() {
+            if let Some((s, mark)) = handed {
+                out.kept.push(KeptEntry {
+                    root: line.root,
+                    position: n.at,
+                    mark,
+                    entry: s.clone(),
+                });
+            }
+        } else {
+            let entry = if n.known {
+                self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?
+            } else {
+                self.keep_unknown(line.root, n, input)?
+            };
+            out.kept.push(KeptEntry {
+                root: line.root,
+                position: n.at,
+                mark: if n.known {
+                    POOL_MARK_HEAD
+                } else {
+                    POOL_MARK_HEAD_UNKNOWN
+                },
+                entry,
+            });
+        }
+        Ok(())
+    }
+
+    /// The change of `n`'s spend `nf` at `ci` (leaf word `cl`; `v2` its value when `n`'s is known): under `LINEAGE`
+    /// `ρ′` over `nf`; under `CREATOR` chained for a passed note, not followed for another owner's unpassed note (its
+    /// holder's `ρ′_free`, no delivery record read), else own change where its rebuilt leaf is the word (a known value),
+    /// otherwise settled by the delivery input (R6-1, R7-1, R7-2): a record whose memo opens under this seed's key of
+    /// `cl` gives the owner and the flag (a transfer); no record (canonical absence) is own change for a line of unknown
+    /// value; an unsettled position waits; anything else is not followed.
+    #[allow(clippy::too_many_arguments)]
+    fn change(
+        &self,
+        input: &RecoverInput<'_>,
+        fvk: &[u8],
+        n: &At,
+        nf: &Word,
+        ci: u64,
+        cl: &Word,
+        v2: u64,
+    ) -> Result<Next> {
+        let (c, t) = (self.chain_uid, self.token);
+        let note = |rho, passed| Note {
+            v: v2,
+            label: n.note.label,
+            rho,
+            passed,
+            k: n.note.k,
+        };
+        let go = |note: Note, owner: Word, ours: bool| {
+            Next::Go(At {
+                note,
+                owner,
+                at: ci,
+                ours,
+                known: n.known,
+            })
+        };
+        // a known value's change must be the leaf word's; one of unknown value goes on by its nullifiers alone
+        let fits =
+            |x: &Note, owner: &Word| -> Result<bool> { Ok(!n.known || x.leaf(owner)? == *cl) };
+        let own = match (input.creator, n.note.passed) {
+            (false, _) => note(rho_change_of(fvk, &c, &t, nf, None)?, n.note.passed),
+            (true, true) => note(Zeroizing::new(h2(tag::RHO, &n.note.rho, &[0; 32])?), true),
+            (true, false) if n.ours => note(rho_change_of(fvk, &c, &t, nf, Some(&n.owner))?, false),
+            (true, false) => return Ok(Next::NotFollowed),
+        };
+        if !input.creator || n.note.passed {
+            return Ok(if fits(&own, &n.owner)? {
+                go(own, n.owner, n.ours)
+            } else {
+                Next::NotFollowed
+            });
+        }
+        if n.known && own.leaf(&n.owner)? == *cl {
+            return Ok(go(own, n.owner, n.ours));
+        }
+        Ok(match settle(input, ci) {
+            Settled::Open => Next::Wait,
+            Settled::Absent if !n.known => go(own, n.owner, n.ours),
+            Settled::Absent => Next::NotFollowed,
+            Settled::Present(d) => match self.memo_of(fvk, d, cl) {
+                Some((a, passed)) => {
+                    let x = note(rho_change_of(fvk, &c, &t, nf, Some(&a))?, passed);
+                    if fits(&x, &a)? {
+                        go(x, a, false)
+                    } else {
+                        Next::NotFollowed
+                    }
+                }
+                None => Next::NotFollowed,
+            },
+        })
     }
 
     /// The payment KEM version whose address at `k` is `owner` (`k` 0: version 0, the seed's `a_0`); `Argument` when
