@@ -1291,7 +1291,9 @@ terms unchanged), `withdraw_refused_on_replaced_k`, `withdraw_refused_on_another
   count asserted against the count on `dev` (8, 3, 7, 1, 2, 2; a loop over an empty list is a failure), a row made
   with a forgery (`forge`) giving the refusal the row carries; a product
   proof per variant bit accepted by the pool crate's verifier; two hidden withdraws of one note with different `w`
-  give different masks (R-1); the auditor link built exactly when the token has one, and the hidden withdraw's copy
+  at one fixed fee give different masks (R-1); the equal-change retry as its control (a note of 100, `w = 91` at fee 2
+  and `w = 88` at fee 5, change 7 both, the same payee): equal change leaves and equal masks, `wMemo₁ − wMemo₂`
+  equal to the public fee difference, as ZAP-0064 allows (re-review 5, Z-18); the auditor link built exactly when the token has one, and the hidden withdraw's copy
   following the caller's `auditorCopy` under `OPTIONAL`; a withdraw asked of a view handle does not compile; the
   nonces of the credit's and the auditor link's Σ proofs (plan review U-23; ZAP-0068): two proofs of one statement
   share no nonce in any coordinate, checked by the core's draw log as for the deposit's; a received note whose
@@ -1511,8 +1513,13 @@ either form with an in-pool transfer: the request the payer kept for that operat
 a change's (the owner the request's `a_k`, `v′` by the landed record's `fee`, `ρ′` by its rule), the leaf required
 equal to the leaf at the landed spend record's `changeIndex` in the pages of the call before anything is sealed; an
 attempt that did not land gives `Argument`, nothing sealed. Tests: `resend_of_an_in_pool_change_imports` (a
-public-amount and a hidden-amount withdraw, after a restart); `resend_of_a_losing_attempt_refused` (fees 2 and 5,
-the second landed: the fee-5 opening resent, the fee-2 one `Argument`); the deposit's resend as the control. Mutant:
+public-amount and a hidden-amount withdraw, after a restart); `resend_of_a_losing_attempt_refused` (fees 2 and 5
+at one payout, so the changes differ, the second landed: the fee-5 opening resent, the fee-2 one `Argument`);
+`resend_after_an_equal_change_retry` (re-review 5, Z-18: `w = 91` at fee 2 and `w = 88` at fee 5, change 7 both, the
+second landed: the two attempts' openings are one opening, which the landed leaf accepts and the payee imports; which
+attempt landed is read from the landed spend record compared field by field with each attempt's kept build,
+`relayer` and `fee` and, on the public form, `w`, never from the change leaf, ZAP-0077); the deposit's resend as the
+control. Mutant:
 `resend-change-leaf-unchecked`, killed by the fee-2 case.
 
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;

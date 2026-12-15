@@ -1733,6 +1733,18 @@ outputs and the fee, and the build hands the confirmed `q` and is sent; declinin
 the next relayer at fee 2 builds with 7 and sends. Without a chosen change
 `second_build_at_another_fee_hands_the_new_payee_amount` stays as above. Mutant
 `retry-hands-the-residual-for-a-chosen-change`, killed by the first case.
+**Added (re-review 5, Z-19, Opus Z-18, Z4-33).** From the same pass, for both withdraws:
+`chosen_change_kept_on_a_stale_root_rebuild` (Z-19): the fee-2 attempt's admitted job held at the first relayer
+with its note root gone from the ring, a free second relayer quoting fee 5: `Argument`, zero new proofs and zero
+posts, the earlier attempt still shown live; the free second relayer at fee 2 builds with 7 and sends, the control.
+Mutant `stale-root-rebuild-hands-the-residual` (`q` kept on ordinary failover, the residual handed on the stale-root
+rebuild alone), killed by it. `chosen_change_revised_after_a_timeout` (Opus Z-18): the first relayer times out, its
+attempt live, and the next quotes fee 5: `Argument`. As two separate cases the payer revises to `q = 4`, or to
+`w = 88` keeping `q = 7`, through the kept operation's re-confirmation, never a new withdraw call: one operation
+holding both attempts, the earlier shown live beside the revised one. Then, each in its own run (Z4-33), land the
+fee-2 attempt: the result reports `w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4,
+or `w = 88`, fee 5, change 7. Mutants `revision-starts-a-new-operation` (killed by the operation count) and
+`landed-report-uses-the-latest-choice` (killed by the `q = 4` case whose fee-2 attempt lands).
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
