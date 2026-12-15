@@ -15,7 +15,7 @@
 //! first spend returns its head as a kept entry (mark head), named by its root's and its own position. UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
-    Entry, Pocket, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
+    Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
     POOL_MARK_REOPENABLE,
 };
 use super::scan::{pages_ok, sealed, word_at, DeliveryRecord, PoolPages, Reader};
@@ -144,7 +144,7 @@ fn settle<'a>(input: &RecoverInput<'a>, at: u64) -> Settled<'a> {
 }
 
 /// Where a spend's change leads.
-enum Next {
+pub(super) enum Next {
     Go(At),
     NotFollowed,
     Wait,
@@ -232,7 +232,7 @@ fn hidden_value(k: &ZetherKey, p: &state::Prepared) -> Result<PoolAmount> {
 }
 
 /// A head handed in the box, rechecked: `live` (its word given and equal), `used` once a line went on from it.
-struct Head<'a> {
+pub(super) struct Head<'a> {
     e: &'a Entry,
     s: &'a String,
     live: bool,
@@ -264,7 +264,7 @@ fn copy(n: &Note) -> Note {
 }
 
 /// A note at `at` with its owner, and whether that owner is one of this seed's addresses.
-struct At {
+pub(super) struct At {
     note: Note,
     owner: Word,
     at: u64,
@@ -275,14 +275,39 @@ struct At {
 
 impl ZetherPoolSpend {
     /// `poolRecover` on the spend handle (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
-    /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
-    /// pages past their bound or the leaf count, a word `≥ r`, the kept entries' bounds, a Zether key of another UA,
-    /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
+    /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`).
     pub fn pool_recover(
         &self,
         input: &RecoverInput<'_>,
         hidden: Option<&ZetherKey>,
     ) -> Result<RecoverOut> {
+        Recover::recover(self, input, hidden)
+    }
+}
+
+impl Recover for ZetherPoolSpend {
+    fn holder(&self) -> Word {
+        self.ua
+    }
+    fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
+        self.with_seed(|ps| self.fvk(ps))
+    }
+}
+
+/// The recovery of a handle that holds `fvkSeed`: the spend handle and a full view handle (ZAP-0087). Generic so that
+/// both run one computation; a full handle is never given the Zether key, so an own hidden deposit's `v` is `unknown`
+/// there and its rebuild never runs.
+pub(super) trait Recover: Reader {
+    /// The wallet's own UA.
+    fn holder(&self) -> Word;
+    /// `fvkSeed`.
+    fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>>;
+
+    /// `poolRecover` (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
+    /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
+    /// pages past their bound or the leaf count, a word `≥ r`, the kept entries' bounds, a Zether key of another UA,
+    /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
+    fn recover(&self, input: &RecoverInput<'_>, hidden: Option<&ZetherKey>) -> Result<RecoverOut> {
         pages_ok(&input.pages)?;
         // the delivery input whole: the run inside the count, its records in rising leaf order
         if let (Some(f), Some(n)) = (input.delivery_first, input.delivery_count) {
@@ -295,7 +320,7 @@ impl ZetherPoolSpend {
                 return Err(Error::Argument);
             }
         }
-        if hidden.is_some_and(|k| k.ua() != self.ua) {
+        if hidden.is_some_and(|k| k.ua() != self.holder()) {
             return Err(Error::Argument);
         }
         // the transfers' words parsed, checked and rebuilt before any key (controller call 22g: `Y` is the key's, else
@@ -351,16 +376,16 @@ impl ZetherPoolSpend {
                 used: false,
             });
         }
-        let a0 = self.address(0, 0)?;
-        let (c, t) = (self.chain_uid, self.token);
-        let fvk = self.with_seed(|ps| self.fvk(ps))?;
+        let a0 = Reader::owner(self, 0, 0)?;
+        let (c, t) = Reader::pool(self);
+        let fvk = self.fvk_seed()?;
         // (1) the own deposits: public by nonce, hidden by the own transfers to the sink
         let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (0..input.public_nonces)
             .filter_map(|n| {
                 let r = input
                     .deposits
                     .iter()
-                    .find(|d| d.label == label(&c, &t, &self.ua, DepositSource::Public, n))?;
+                    .find(|d| d.label == label(&c, &t, &self.holder(), DepositSource::Public, n))?;
                 let v = u64::from_be_bytes(r.reference[..8].try_into().ok()?);
                 let salt = r.reference[8..24].try_into().ok()?;
                 Some((DepositSource::Public, n, salt, PoolAmount::Value(v)))
@@ -369,7 +394,7 @@ impl ZetherPoolSpend {
         let sink = h_pool_bytes(&c, &t);
         for p in &prepared {
             let e = p.entry().ok_or(Error::Argument)?;
-            if e.from != self.ua {
+            if e.from != self.holder() {
                 return Err(Error::Argument);
             }
             if e.record.get(16..16 + sink.len()) != Some(&sink[..]) {
@@ -460,7 +485,7 @@ impl ZetherPoolSpend {
             out.lines.push(l);
         }
         for (src, nonce, salt, v) in own {
-            let lb = label(&c, &t, &self.ua, src, nonce);
+            let lb = label(&c, &t, &self.holder(), src, nonce);
             let Some(r) = input.deposits.iter().find(|d| d.label == lb) else {
                 continue;
             };
@@ -623,8 +648,9 @@ impl ZetherPoolSpend {
     fn memo_of(&self, fvk: &[u8], d: &DeliveryRecord<'_>, leaf: &Word) -> Option<(Word, bool)> {
         sealed(d.code)?;
         let memo = d.code.get(2 + KEM_CT + SEALED_NOTE..)?;
-        let key = memo_key(fvk, &self.chain_uid, &self.token, leaf).ok()?;
-        memo_open(&key, &self.chain_uid, &self.token, leaf, memo).ok()
+        let (c, t) = Reader::pool(self);
+        let key = memo_key(fvk, &c, &t, leaf).ok()?;
+        memo_open(&key, &c, &t, leaf, memo).ok()
     }
 
     /// Follows a line from `n` through the spend records (ZAP-0053 (2)): the nullifier under `nk` (`LINEAGE`) or the
@@ -817,7 +843,7 @@ impl ZetherPoolSpend {
         cl: &Word,
         v2: u64,
     ) -> Result<Next> {
-        let (c, t) = (self.chain_uid, self.token);
+        let (c, t) = Reader::pool(self);
         let note = |rho, passed| Note {
             v: v2,
             label: n.note.label,
@@ -875,12 +901,12 @@ impl ZetherPoolSpend {
     /// none of `versions` gives it.
     fn version_of(&self, owner: &Word, k: u32, versions: &[u64]) -> Result<u64> {
         if k == 0 {
-            return (self.address(0, 0)? == *owner)
+            return (Reader::owner(self, 0, 0)? == *owner)
                 .then_some(0)
                 .ok_or(Error::Argument);
         }
         for &v in versions {
-            if self.address(v, k)? == *owner {
+            if Reader::owner(self, v, k)? == *owner {
                 return Ok(v);
             }
         }

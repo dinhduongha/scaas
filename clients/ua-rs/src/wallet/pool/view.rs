@@ -27,6 +27,7 @@ use super::issue::Issuer;
 use super::kept::{
     aad_of, key_of, record_aad_of, KeptRead, Pocket, BOX, POOL_MARK_REOPENABLE, RECORD,
 };
+use super::recover::{Recover, RecoverInput, RecoverOut};
 use super::scan::{ImportOut, PoolPages, Reader, ScanOut};
 use super::{
     canonical, diversifier_of, h2, ivk_of, ivk_v_of, key_used, nk_of, o_of, Word, ZetherPoolSpend,
@@ -829,6 +830,50 @@ impl<T> ZetherPoolView<T> {
         entries: &[String],
     ) -> Result<ImportOut> {
         Reader::import(self, resend, creator, pages, entries)
+    }
+}
+
+impl ZetherPoolView<ViewFull> {
+    /// `poolRecover` on a full view handle ([`ZetherPoolSpend::pool_recover`]'s computation) with no Zether key: ZAP-0087
+    /// gives a full handle no own hidden deposit's `v`, so each is `unknown` (under `LINEAGE` its deposit `Undetermined`
+    /// until its nullifier is in the spend pages), a `wMemo` amount on that line `unverified`; the transfers parse with
+    /// `input.zether_y`. It takes no Zether key:
+    /// ```compile_fail,E0061
+    /// fn f(
+    ///     v: &scaas_ua::wallet::ZetherPoolView<scaas_ua::wallet::ViewFull>,
+    ///     i: &scaas_ua::wallet::RecoverInput<'_>,
+    ///     k: &scaas_ua::facade::zether::ZetherKey,
+    /// ) {
+    ///     let _ = v.pool_recover(i, Some(k));
+    /// }
+    /// ```
+    /// An incoming handle has none (it holds no `nk`):
+    /// ```compile_fail,E0599
+    /// fn f(v: &scaas_ua::wallet::ZetherPoolView<scaas_ua::wallet::ViewIncoming>, i: &scaas_ua::wallet::RecoverInput<'_>) {
+    ///     let _ = v.pool_recover(i);
+    /// }
+    /// ```
+    /// The spend handle takes one (the positive control):
+    /// ```no_run
+    /// fn f(
+    ///     h: &scaas_ua::wallet::ZetherPoolSpend,
+    ///     i: &scaas_ua::wallet::RecoverInput<'_>,
+    ///     k: &scaas_ua::facade::zether::ZetherKey,
+    /// ) {
+    ///     let _ = h.pool_recover(i, Some(k));
+    /// }
+    /// ```
+    pub fn pool_recover(&self, input: &RecoverInput<'_>) -> Result<RecoverOut> {
+        Recover::recover(self, input, None)
+    }
+}
+
+impl Recover for ZetherPoolView<ViewFull> {
+    fn holder(&self) -> Word {
+        self.ua
+    }
+    fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
+        self.with_secret(|s| Ok(Zeroizing::new(s.get(..32).ok_or(Error::Argument)?.to_vec())))
     }
 }
 

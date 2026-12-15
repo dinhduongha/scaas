@@ -206,3 +206,13 @@ TASKS["22"] += [
     ("rec-delivery-past-count-unchecked", [(_R, "f.checked_add(d.len() as u64).is_none_or(|e| e > n)", "false")], _T22, "past the count"),
     ("rec-delivery-order-unchecked", [(_R, ".any(|(x, y)| x.leaf_index >= y.leaf_index)", ".any(|_| false)")], _T22, "out of order"),
 ]
+
+# part 5b (the full view handle: one computation over `Recover`, no Zether key; ZAP-0087)
+TASKS["22"] += [
+    (
+        "rec-full-handle-hidden-as-own",
+        [(_R, "                let mut l = line(v, false, LineRoot::Undetermined);", "                let mut l = line(v, false, LineRoot::Own);")],
+        _T22,
+        "full_handle_trace",
+    ),
+]

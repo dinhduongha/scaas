@@ -6,9 +6,10 @@
 //! of account 0. The page-set reader is Task 21's (`zether_pool_scan.rs`), copied. UNAUDITED.
 
 use scaas_ua::wallet::{
-    DeliveryRecord, LineEnd, LineRoot, Network, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend, Wallet,
-    ZetherPoolSpend, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+    zether_pool_view_import, DeliveryRecord, KemRecordPair, LineEnd, LineRoot, Network, PoolAmount,
+    PoolDepositRecord, PoolPages, PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine,
+    RecoveredSpend, ViewFull, ViewKeyNamed, Wallet, ZetherPoolSpend, ZetherPoolView,
+    ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -391,7 +392,9 @@ fn recover(
 /// leaf pages starting at `from` and ending below `upto`, the delivery input (first ordinal, count, records; else the
 /// set's).
 #[derive(Default)]
-struct Opt {
+struct Opt<'f> {
+    /// The run on this full view handle (else on the spend handle).
+    full: Option<&'f ZetherPoolView<ViewFull>>,
     spends: Option<Vec<PoolSpendRecord>>,
     edit: Option<(u64, Word)>,
     from: u64,
@@ -411,7 +414,7 @@ fn run_over(
     group: bool,
     zether: bool,
     entries: &[String],
-    o: &Opt,
+    o: &Opt<'_>,
 ) -> RecoverOut {
     try_run_over(w, sp, h, s, creator, group, zether, entries, o).unwrap()
 }
@@ -426,7 +429,7 @@ fn try_run_over(
     group: bool,
     zether: bool,
     entries: &[String],
-    o: &Opt,
+    o: &Opt<'_>,
 ) -> scaas_ua::wallet::Result<RecoverOut> {
     let ua = sp.ua();
     let mut p = Pages::of(s);
@@ -453,23 +456,24 @@ fn try_run_over(
     let key = w.zether_key(60, 0, 7).unwrap();
     let y = key.y();
     p.with(|pp| {
-        sp.pool_recover(
-            &RecoverInput {
-                creator,
-                group,
-                pages: *pp,
-                delivery_first: first,
-                delivery_count: count,
-                deposits: &r.deposits,
-                spends: &r.spends,
-                public_nonces: s.pool_nonce(&ua),
-                transfers: &transfers,
-                zether_y: Some(&y),
-                versions: &[1],
-                entries,
-            },
-            zether.then_some(&key),
-        )
+        let input = RecoverInput {
+            creator,
+            group,
+            pages: *pp,
+            delivery_first: first,
+            delivery_count: count,
+            deposits: &r.deposits,
+            spends: &r.spends,
+            public_nonces: s.pool_nonce(&ua),
+            transfers: &transfers,
+            zether_y: Some(&y),
+            versions: &[1],
+            entries,
+        };
+        match o.full {
+            Some(f) => f.pool_recover(&input),
+            None => sp.pool_recover(&input, zether.then_some(&key)),
+        }
     })
 }
 
@@ -906,14 +910,29 @@ fn lines_across_one_record_runs() {
             whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
         assert_eq!(lines.len(), n, "{id}: {whole:?}");
         for l in lines {
-            one_record_runs(w, &sp, &h, &s, false, zether, l);
+            one_record_runs(w, &sp, &h, &s, false, zether, l, None);
         }
+    }
+    // R4-4 on a full handle: a's above-bound self-deposit (a line of unknown value there too) in runs of one record
+    let a = wallet(A);
+    let sp = spend(a, &h);
+    let f = full_of(a, &sp);
+    let o = Opt {
+        full: Some(&f),
+        ..Opt::default()
+    };
+    let whole = run_over(a, &sp, &h, &s, false, false, false, &[], &o);
+    let lines: Vec<&RecoveredLine> = whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
+    assert!(!lines.is_empty(), "{whole:?}");
+    for l in lines {
+        one_record_runs(a, &sp, &h, &s, false, false, l, Some(&f));
     }
 }
 
 /// `l`'s spends followed in runs of one spend record each, every run given the box the run before returned, its one
 /// record and the whole pages, and none of the line's earlier records: the spends together, the end, the live value
 /// and the outcome equal `l`'s, and every run returns one head of the fixed length for the line.
+#[allow(clippy::too_many_arguments)]
 fn one_record_runs(
     w: &Wallet,
     sp: &ZetherPoolSpend,
@@ -922,12 +941,14 @@ fn one_record_runs(
     creator: bool,
     zether: bool,
     l: &RecoveredLine,
+    full: Option<&ZetherPoolView<ViewFull>>,
 ) {
     let all = s.records().spends;
     let (mut b, mut got, mut last) = (Vec::new(), Vec::new(), None);
     for x in &l.spends {
         let o = Opt {
             spends: Some(all.iter().filter(|r| r.nf == x.nf).copied().collect()),
+            full,
             ..Opt::default()
         };
         let out = run_over(w, sp, h, s, creator, false, zether, &b, &o);
@@ -1143,7 +1164,7 @@ fn creator_runs_one_record_each() {
             whole.lines.iter().filter(|l| l.spends.len() > 1).collect();
         assert_eq!(lines.len(), n, "{id}: {whole:?}");
         for l in lines {
-            one_record_runs(w, &sp, &h, &s, true, zether, l);
+            one_record_runs(w, &sp, &h, &s, true, zether, l, None);
         }
     }
     let a = wallet(A);
@@ -1358,4 +1379,111 @@ fn memo_that_does_not_open() {
     let l = line_at(&out, ps[0]);
     assert_eq!((l.spends.len(), l.end), (2, LineEnd::NotFollowed));
     assert!(kept_of(&out, l.root).is_empty());
+}
+
+/// A full view handle of `h`'s UA (ZAP-0087: exported at tier 2, imported), Task 21's form.
+fn full_of(w: &Wallet, h: &ZetherPoolSpend) -> ZetherPoolView<ViewFull> {
+    let rec = KemRecordPair {
+        version: 1,
+        kem_pk_hash: w.payment_kem_key(h.ua(), 1, 1).unwrap().kem_pk_hash(),
+    };
+    let shown = h.view_key_export(2, None, &[], Some(&[1]), None).unwrap();
+    let b = h
+        .view_key_export(2, None, &[], Some(&[1]), Some(&shown.terms.check))
+        .unwrap()
+        .bytes
+        .unwrap()
+        .to_vec();
+    let named = ViewKeyNamed {
+        ua: h.ua(),
+        chain_uid: h.chain_uid(),
+        token: h.token(),
+        tier: 2,
+        scope: 0,
+        version: None,
+    };
+    match zether_pool_view_import(&b, &named, &[rec]).unwrap().handle {
+        ZetherPoolViewHandle::Full(f) => f,
+        ZetherPoolViewHandle::Incoming(_) => panic!("a full handle"),
+    }
+}
+
+/// The spend handle's line as a full handle sees it when the deposit is hidden (ZAP-0087): `v` and the live value
+/// `unknown`, a `wMemo` amount `unverified`, a public withdraw by its record's amount; an outgoing deposit
+/// `Undetermined` (the rebuild never ran).
+fn withheld(l: &RecoveredLine) -> RecoveredLine {
+    let mut x = l.clone();
+    x.v = PoolAmount::Unknown;
+    x.live_v = PoolAmount::Unknown;
+    if x.outcome == LineRoot::Outgoing {
+        x.outcome = LineRoot::Undetermined;
+        x.end = LineEnd::Untraversed;
+    }
+    for s in &mut x.spends {
+        if let (3, PoolAmount::Value(w)) = (s.kind, s.w) {
+            s.w = PoolAmount::Unverified(w);
+        }
+    }
+    x
+}
+
+/// ZAP-0087 (the full handle's trace, R3-3, D-5): over `lineage_bundle` / `lineage_compact` (`final`) and
+/// `dummy_lineage` (`unspent`, `spent`), a's full handle answers as its spend handle except the values the spec
+/// withholds: its hidden self-deposit `unknown` (own once its nullifier is in the spend pages, `Undetermined` while
+/// not: the dummy history's `unspent`), the hidden deposit for b `Undetermined` (never outgoing), a `wMemo` amount on the
+/// line `unverified`, a public withdraw by its record's amount; every other line equal. Its heads are heads of unknown
+/// value where the spend handle's are not.
+#[test]
+fn full_handle_trace() {
+    let a = wallet(A);
+    for (name, set_name) in [
+        ("lineage_bundle", "final"),
+        ("lineage_compact", "final"),
+        ("dummy_lineage", "unspent"),
+        ("dummy_lineage", "spent"),
+    ] {
+        let h = history(name);
+        let s = set(&h, set_name);
+        let sp = spend(a, &h);
+        let f = full_of(a, &sp);
+        let by_spend = recover(a, &sp, &h, &s, false, false, true, &[]);
+        let o = Opt {
+            full: Some(&f),
+            ..Opt::default()
+        };
+        let by_full = run_over(a, &sp, &h, &s, false, false, false, &[], &o);
+        assert_eq!(
+            by_spend.lines.len(),
+            by_full.lines.len(),
+            "{name} {set_name}"
+        );
+        let mut hidden = Vec::new();
+        for x in &by_spend.lines {
+            let y = line_at(&by_full, x.root);
+            if y.v == PoolAmount::Unknown && x.v != PoolAmount::Unknown {
+                let mut want = withheld(x);
+                if set_name == "unspent" {
+                    want.outcome = LineRoot::Undetermined;
+                    want.end = LineEnd::Untraversed;
+                }
+                assert_eq!(*y, want, "{name} {set_name}");
+                hidden.push(y.outcome);
+            } else {
+                assert_eq!(y, x, "{name} {set_name}");
+            }
+        }
+        // the own hidden self-deposit (own once spent) and, on the lineage histories, the hidden deposit for b
+        let own = if set_name == "unspent" {
+            LineRoot::Undetermined
+        } else {
+            LineRoot::Own
+        };
+        assert!(hidden.contains(&own), "{name} {set_name}: {hidden:?}");
+        if name != "dummy_lineage" {
+            assert!(
+                hidden.contains(&LineRoot::Undetermined),
+                "{name}: {hidden:?}"
+            );
+        }
+    }
 }
