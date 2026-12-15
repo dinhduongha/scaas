@@ -661,10 +661,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     export in separate runs. Also try to seal twice with the same approval, recipient and export.
     Require `Argument` and no seal for each substitution and the second use. On receipt, change the
     tag, use another receiver or seal under the other pool's purpose, one change per run (`SealOpen`).
-    Exceed the ciphertext bound by one byte (`Argument`). In separate runs, retry with the original valid
-    seal on the same session after a successful open and after a bad tag. Require `Argument` on both retries.
-    Each failed receive must yield no key handle and zero registry reads. Use a fresh valid transfer at the
-    bound as the control.
+    Use a fresh valid transfer at the ciphertext bound as the control. In a separate run, append one byte
+    to the ciphertext and require `Argument`. After a successful open, a bad tag and the oversized-input
+    refusal, each in its own run, retry the original valid seal on the same session. Require `Argument`
+    on every retry. Each failed receive, including each retry, must yield no key handle and zero registry reads.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
     Try `secret_read` and `secret_write` separately with correctly sized buffers on the export handle, the
     live receive-session handle, the receiving key handle and the imported view handle. Require `Argument`,
@@ -693,8 +693,9 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   seal) and `pool-recipient-unchecked` (seal to a substituted recipient), one change per run.
   The live-session copy tests must kill `pool-session-copyable` (allow a generic read or write on the
   session handle, one call per run). The second seal attempt must kill `pool-approval-reuse` (keep the
-  approval valid after sealing). Each retry test must kill its own mutant, `pool-session-reuse-success`
-  (retain the session after a successful open) or `pool-session-reuse-failure` (retain it after a failed open).
+  approval valid after sealing). Each retry test must kill its own mutant. Use `pool-session-reuse-success`
+  (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
+  and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
   Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
   production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `zether-pool L6 T13: the pool's calls in the bindings' list`.
