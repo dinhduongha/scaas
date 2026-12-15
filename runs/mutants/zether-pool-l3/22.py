@@ -216,3 +216,14 @@ TASKS["22"] += [
         "full_handle_trace",
     ),
 ]
+
+# part 5c (Task 17's call on the heads a run leaves: R3-2, R4-4; listed here by R5-6)
+_WD = f"{UA}/src/wallet/pool/withdraw.rs"
+TASKS["22"] += [
+    (
+        "wd-takes-unknown-value-head",
+        [(_WD, "                if e.mark == POOL_MARK_HEAD_UNKNOWN\n                    || e.mark == POOL_MARK_OUTGOING", "                if e.mark == POOL_MARK_OUTGOING")],
+        ua_test("--features vectors --test zether_pool_withdraw change_spent_from_its_head"),
+        "a head of unknown value",
+    ),
+]

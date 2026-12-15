@@ -19,7 +19,7 @@ use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
 use scaas_ua::wallet::{
     vectors_withdraw_row, DepositShown, Error, NoteOpening, PublicDepositArgs, RowProver,
     TransferShown, Wallet, WithdrawArgs, WithdrawAuditor, WithdrawBytes, WithdrawPayout,
-    WithdrawRow, Withdrawal, ZetherPoolSpend,
+    WithdrawRow, Withdrawal, ZetherPoolSpend, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -454,6 +454,49 @@ fn own_deposit_withdrawn_change_from_the_derived_rho() {
         Some(Error::Argument),
         "a change note without its head entry"
     );
+}
+
+/// Task 22's rows on this call (R3-2, R4-4): the change note spent from its head entry (the form a `poolRecover` run
+/// leaves, `Pocket::keep`): proved; the same opening sealed as a head of unknown value: `Argument`, no proof (its mark is
+/// read before the leaf, which these fields would rebuild; a run's own unknown-value entry holds no value at all).
+#[test]
+fn change_spent_from_its_head_never_from_an_unknown_value_head() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let x = h
+        .withdraw(keys(), &args(&d, &from, &pages, 0, own(&l), false), None)
+        .unwrap();
+    let rho2 = h.vectors_rho_change(&x.out.nf, None).unwrap();
+    let a0 = h.address(0, 0).unwrap();
+    let page2 = [l.leaf, x.out.change_leaf].concat();
+    let pages2 = [&page2[..]];
+    for (mark, proved) in [(POOL_MARK_HEAD, true), (POOL_MARK_HEAD_UNKNOWN, false)] {
+        let (e, _) = h
+            .vectors_keep(mark, 1, CHANGE, &l.label, &rho2, false, 0, &a0)
+            .unwrap();
+        let mut a = args(
+            &d,
+            &from,
+            &pages2,
+            1,
+            NoteOpening::Kept {
+                version: 0,
+                entry: &e,
+            },
+            false,
+        );
+        a.amount = 100;
+        let r = h.withdraw(keys(), &a, None);
+        if proved {
+            verified(&r.unwrap());
+        } else {
+            assert_eq!(r.err(), Some(Error::Argument), "a head of unknown value");
+        }
+    }
 }
 
 /// A received note whose `ρ` is in no entry withdrawn from its delivery record; then from the kept entry its open gave;
