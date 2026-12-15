@@ -57,7 +57,7 @@ hook rewrites), `git diff --cached --name-only` read before each commit, the ses
 | the client side of the verifier service: paths, requests, results, lifetime, renewal by class (PQP-0096 … PQP-0105) | the service and its wire (the verifier-service round); `PqzVerifyRequest`'s signature and PQP-0099's assembly function (L3 Task 21) |
 | one call per step of PQP-0116, each an operation of `src/op/`; its terminal facts; its events | the entries (L2); proving and signing (L3 Tasks 11 … 15, 20); the node's door, jobs and waiting reasons (the node's round) |
 | the SDK's part of S3 (OPL-0002 … OPL-0009), S4's two rulings, S5's readers (VWF-0006 … VWF-0008) | S5's file and generator (the service); S6's script and table (S6's round); BCF-0004's tests of the layers above (L5 … L7) |
-| the SDK's readers of PQP-0119's rows | any vector row (this plan writes none: Global Constraints) |
+| the SDK's readers of PQP-0119's rows | generation of pool vectors (see Global Constraints) |
 | the account module's registration: its list row, twin, two commands and regenerated surfaces (Task 15's one exception) | the pool's generated bindings and the CLI's pool commands (L6, PQP-0122, PQP-0125); app cores (L5, PQP-0121); clients (L7) |
 
 ## Prerequisites
@@ -144,10 +144,10 @@ steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which an
   signature stay bytes. No figure of gas in SDK code (CLI-SDK-0009): rows or the estimate rule.
 - **Interfaces are stated as properties and their tests.** No task fixes a function signature; the call names are
   PQP-0116's.
-- **Every RPC consumer takes a list** (ARCH-POS-0015): failover by default and never mixing nodes within one read;
-  the strict-majority option where the client sets it; discovered nodes feed a decryption only under the majority
-  option with at least three.
-- **Vectors:** this plan writes no vector row. Its figures (§10's floors, the result sizes) are pins of SDK tests,
+- **Every RPC consumer takes a list** (ARCH-POS-0015). Fail over by default without mixing nodes within a read.
+  Require a strict majority when the client selects it or the spec requires it, including Task 14's payments
+  by UA. Discovered nodes feed a decryption only under the majority option with at least three nodes.
+- **Vectors:** the SDK writes no pool vector row. Its figures (§10's floors, the result sizes) are pins of SDK tests,
   computed by the SDK's own pricing code from L0's and L2's rows and compared with the spec's numbers. A figure that
   differs from the spec is a finding: stop and report it with both numbers; never edit the pin to go green. If a
   task shows a row is needed after all, it is added by its layer's generator (`clientkeys`'
@@ -229,6 +229,8 @@ mutant sweep run on CI at Task 38.
   In this build without `zether`, run `--test pqz_pool_registration registration_with_a_family_without_its_signer_refused`
   red then green and use the same features and filter for `missing-signer-family-dropped`. Assert the test ran.
   Keep `default_registration_carries_both_families` in the build with both signers.
+- For changes to the shared profile backend follow the [profile storage tests](#profile-pool-tests)
+  and their group-end checks.
 - **G-sets** runs only at group ends. Run all built pool tests at `n2048-kmax1024` and `n2560-kmax16384`
   with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`. Apply G-sdk's
   additional profile features only to the profile tests at each set.
@@ -514,12 +516,20 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 The first record task (PQZ Task 6 or Zether Task 5) implements
 [CLI-UPR-0019's paged index](../../clients/scaas-sdk.md#pool-manifests) in `clients/scaas-profile`
-(store, re-seal and tests). The other reuses it. Each runs the following cases with its own records
-and profile feature cell. Keep the ordinary store control without `user-profile`.
+(store, re-seal and tests). The other reuses it. When changing the backend, pin page and root
+formats with the `clientkeys` profile generator and the existing profile readers. The manifest
+without roots must stay byte-identical.
 
-- Pin page and root formats with the `clientkeys` profile generator and the existing profile readers.
-  The manifest without roots must stay byte-identical. Run the profile vector checks and CI's
-  `scaas-profile` tests and Clippy with and without `test-hooks` when changing the backend.
+In the task that builds the backend, add `pool_roots_survive_split_and_reseal` in `scaas-profile`.
+Seed one sealed `sdk` manifest with separate PQZ and Zether roots using distinct fixture values
+under each root. This backend test needs neither pool SDK. Read both sets as a control. Force a
+split in just one tree, reopen and retrieve both sets. Re-seal, reopen and retrieve both again.
+Check every name and value after each reopen. Repeat from the initial fixture with the other tree
+splitting. Kill omission of the untouched root at split publication and at re-seal separately.
+
+Each record task runs the following cases with its own records and profile feature cell. Keep the
+ordinary store control without `user-profile`.
+
 - In `pool_records_cross_manifest_limit` seed a valid sealed profile with 65,535 ordinary names
   including a tombstone. Add one ordinary name. A further new ordinary name must fail
   `ProfilePartFull`. With this list full, store 65,537 distinct live pool entries. Use a bulk
@@ -533,6 +543,11 @@ and profile feature cell. Keep the ordinary store control without `user-profile`
   authenticated page with the same identity and revision from a divergent copy of the profile.
   Require `ProfileRollback`. Kill indexing pool names in the flat list, eviction on split and
   skipping the child hash check with the boundary, reopen and substitution tests respectively.
+
+For a backend change, run only the task's focused tests red then green, its mutants, the build
+and the applicable size gate during the task. At the close of the group containing that change,
+run the full profile vector checks once and CI's full `scaas-profile` tests and Clippy once each
+with default features and once each with `test-hooks`.
 
 ### Task 6: The records (PQP-0117 "Kept")
 
@@ -579,7 +594,7 @@ and profile feature cell. Keep the ordinary store control without `user-profile`
   check the lock listing and empty reopened session. Ordinary records persist as the control.
   Include the [profile storage tests](#profile-pool-tests) above. Task 8 tests checkpoint publication.
 - [ ] **Steps 2–4:** red first, implement the profile changes above where needed, then the SDK records.
-  Run G-sdk and the affected profile gates.
+  Run G-sdk's task checks and the focused profile checks above. Leave the full sweeps to group close.
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`): the profile storage mutants above, `records-written-plain` killed by the byte scan;
   `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`,
@@ -883,11 +898,13 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   sent only once the version's record has landed (final; ruling 6, ZAP-0077's Change of 2026-12-09: no signed
   republication is held, and it is a row of its own in the same group), shown pending until it lands. Follow
   PQP-0116's [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice) even on refusal or failure.
-  The read: the payee's published request and key read
-  as storage words and SSTORE2 code under the decryption-read rule, the pointer list's length word bounded before
-  any piece is read, both records verified by L3's check, an `msig` payee only under the majority option with at
-  least three nodes; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign`, each with
-  zero sends. The request is note-only. Under ZAP-0054 sign the issuing wallet's family-2 key hash by default,
+- Read the payee's published request and key as storage words and SSTORE2 code under the decryption-read rule.
+  Bound the pointer list's length word before reading any piece. Under [PQP-0092](../specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092)
+  every payment by UA with three or more nodes requires a strict majority on the whole read at the same
+  block hash, including for a single-signature payee. An `msig` payee at any version or a quorum using an
+  `msig` member requires at least three nodes. Verify both records with L3's check. Send nothing on
+  `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch` or `AnonRequestForeign`.
+  The request is note-only. Under ZAP-0054 sign the issuing wallet's family-2 key hash by default,
   zero only by explicit option. Verify the stored key hash and any nonzero signed request hash.
 
 Apply PQP-0116's payment KEM check before publication or reuse. Test `pqz_anon_publish_kem` with a
@@ -896,10 +913,12 @@ and require `KemVersionDedicated` with zero sends, even with explicit confirmati
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control. Test `AnonRequestNone` on the read and a published request for token A
-  refused for token B. Verify an older genuine request's signed address. Run PQP-0118's
-  signed but unlanded request served as latest beside the accurate count-zero read. Change only
-  its signature and require `AnonRequestUnverified` with zero sends. Test
-  the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
+  refused for token B. Verify an older genuine request's signed address. For a single-signature payee,
+  have named node A serve PQP-0118's genuine unlanded request as latest with matching count and registered key.
+  A alone returns the verified request. Change only its signature and require `AnonRequestUnverified` with
+  zero sends. Restore A's answer and add named nodes B and C after A. Both report count zero at the
+  same block hash as A. Leave the client's read settings at their defaults and require `AnonRequestNone`.
+  Test the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
   landed, no signature for it in the store before). Run PQP-0118's notice cases with version 1 published and
   with only its signature pending, including refusal, failure and each landing order. Assert the notice, pending
   warning, verified read and send count. Keep `pending_request_survives_restart`. Inspect both hash
@@ -911,7 +930,8 @@ and require `KemVersionDedicated` with zero sends, even with explicit confirmati
   `republication-sent-before-the-record-landed`, `republication-signed-at-confirm`, `published-request-token-not-compared` each killed by its test.
   `pending-shown-as-published` is killed by the count-zero notice. Kill defaulting to zero, ignoring
   the option and skipping the signed hash with the two-record cases.
-  The cross-chain case kills `dedication-compares-token-only`.
+  The cross-chain case kills `dedication-compares-token-only`. The single-signature disagreement kills
+  `pay-by-ua-first-node`, which takes A's request without waiting for agreement.
 - [ ] **Step 6: Commit** `pqz-pool L4 T14: KEM and request publication, paying by UA (PQP-0092, PQP-0116)`.
 
 ### Task 15: The payment KEM at registration; first receive (PQP-0116's two rows; ZAP-0077's row)
@@ -1528,8 +1548,9 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   `proof_hash_recorded_before_step2_is_sent`, `creator_deposit_for_another_owner_sets_beta_1`,
   `lineage_named_asp_deposit_warns_first`; `self_deposit_and_deposit_to_another_owner_land` (the controls);
   `request_for_another_token_or_chain_refused`. Run Task 14's pay-by-UA cases including no request,
-  the older genuine request and the A/B matrix. Assert zero step-1 sends on refusal and payment to
-  the signed address on success. **(door)** `step2_through_the_gateways_door_lands`.
+  the older genuine request and the A/B key matrix. With node A alone pay the single-signature payee's
+  signed address. With A, B and C require `AnonRequestNone`. Assert zero gateway posts and RPC writes
+  on every refusal and payment to the signed address on success. **(door)** `step2_through_the_gateways_door_lands`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=27`): `step1-before-the-step2-price`, `path-check-after-step1`,
   `deposit-no-taken-as-the-last-index`, `delivery-deferred-to-step2`, `skip-delivery-check-on-restart`,
@@ -1595,7 +1616,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   In `asp_root_posted` vary only the token on one chain with the same ASP and root from the same
   starting state. Check the displayed token, distinct signed digests and each `mtxPoolPostAspRoot`
   target. Only that token's ring advances. Check the displayed next sequence and the signed `batch`
-  and `nonce` (PQP-0038). Repeat Task 27's pay-by-UA cases through public deposit. Check FROST
+  and `nonce` (PQP-0038). Repeat Task 27's pay-by-UA cases through public deposit. With A alone pay the
+  signed address. With A, B and C require `AnonRequestNone`, zero gateway posts and zero RPC writes. Check FROST
   custody display before the first share without a member attestation. For fee mode `NONE` the router digest with nonzero unbound
   `relayer` and `feeRecipient` must equal the zeroed vector. Changing `ref` alone changes the digest.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
