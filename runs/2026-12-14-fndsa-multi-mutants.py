@@ -112,6 +112,15 @@ def neg_removed(id_, old, new="{}"):
     )
 
 
+# the cap's negative (Task 18 moved it from count 513 to 1,025 with the cap)
+NEG_COUNT_1025 = neg_removed(
+    "neg-count-1025", "        v[1..3].copy_from_slice(&1_025u16.to_be_bytes())\n", "        let _ = v;\n"
+)
+
+MAX_BODY_TEST = "scripts/capped bash -c 'cd pqz-core/fndsa-multi && CARGO_BUILD_JOBS=2 cargo test --locked --release --test max_body'"
+MAX_BODY_RS = "pqz-core/fndsa-multi/tests/max_body.rs"
+
+
 def prove_removed(id_, old, new):
     return (
         f"{id_}: the change removed (the row is its control)",
@@ -485,7 +494,7 @@ TASKS = {
         neg_removed("neg-trailing-byte", "        &|v| v.push(0),\n", "        &|_| {},\n"),
         neg_removed("neg-body-cut", "        v.pop();\n", ""),
         neg_removed("neg-count-0", "        v[1..3].copy_from_slice(&0u16.to_be_bytes())\n", "        let _ = v;\n"),
-        neg_removed("neg-count-513", "        v[1..3].copy_from_slice(&513u16.to_be_bytes())\n", "        let _ = v;\n"),
+        NEG_COUNT_1025,
         neg_removed("neg-unpatched-pin", "            v.extend_from_slice(unpatched);\n        },\n    );\n    edit(\n",
                     "            v.extend_from_slice(&k.proof);\n        },\n    );\n    edit(\n"),
         neg_removed("neg-unpatched-pin-our-magic",
@@ -854,6 +863,46 @@ TASKS = {
             plugin_test("Installed_schedule_activates_fndsa_multi"),
             "  Failed Installed_schedule_activates_fndsa_multi",
         ),
+    ],
+    # Part C, Task 18 (revision 2026-12-15): the cap of 1,024 in the core
+    "t18": [
+        (
+            "the cap left at 512",
+            [(FLIB, "pub const MAX_COUNT: usize = 1_024;", "pub const MAX_COUNT: usize = 512;")],
+            crate(VERIFY, "count_out_of_range_is_bad_count"),
+            "count_out_of_range_is_bad_count ... FAILED",
+        ),
+        (
+            "the cap at 1,023",
+            [(FLIB, "pub const MAX_COUNT: usize = 1_024;", "pub const MAX_COUNT: usize = 1_023;")],
+            crate(VERIFY, "count_out_of_range_is_bad_count"),
+            "count_out_of_range_is_bad_count ... FAILED",
+        ),
+        (
+            "the cap at 1,025",
+            [(FLIB, "pub const MAX_COUNT: usize = 1_024;", "pub const MAX_COUNT: usize = 1_025;")],
+            crate(VERIFY, "count_out_of_range_is_bad_count"),
+            "count_out_of_range_is_bad_count ... FAILED",
+        ),
+        (
+            "MAX_BODY left at 68,438",
+            [(FLIB, "pub const MAX_BODY: usize = 68_604;", "pub const MAX_BODY: usize = 68_438;")],
+            MAX_BODY_TEST,
+            "max_body_is_the_largest_decodable_body ... FAILED",
+        ),
+        (
+            "the derivation's range left at k <= 9",
+            [(MAX_BODY_RS, "    for k in 3..=10 {", "    for k in 3..=9 {")],
+            MAX_BODY_TEST,
+            "max_body_is_the_largest_decodable_body ... FAILED",
+        ),
+        (
+            "the limit computed from 512",
+            [(FLIB, "pub const MAX_INPUT: usize = hi(MAX_COUNT);", "pub const MAX_INPUT: usize = hi(512);")],
+            crate(VERIFY, "length_bounds_at_1024_and_the_166_byte_band_at_512"),
+            "length_bounds_at_1024_and_the_166_byte_band_at_512 ... FAILED",
+        ),
+        NEG_COUNT_1025,
     ],
 }
 

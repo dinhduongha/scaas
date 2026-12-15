@@ -45,10 +45,18 @@ fn op_other_than_verify_512_is_bad_op() {
 #[test]
 fn count_out_of_range_is_bad_count() {
     let f = eight();
-    for count in [0u16, 513, u16::MAX] {
+    for count in [0u16, 1_025, u16::MAX] {
         assert_eq!(
             edited(f, |v| v[1..3].copy_from_slice(&count.to_be_bytes())),
             Err(Refusal::BadCount),
+            "count {count}"
+        );
+    }
+    // controls: 513 and 1,024 are counts (kat-8's length is then outside their bounds)
+    for count in [513u16, 1_024] {
+        assert_eq!(
+            edited(f, |v| v[1..3].copy_from_slice(&count.to_be_bytes())),
+            Err(Refusal::BadLength),
             "count {count}"
         );
     }
@@ -80,8 +88,9 @@ fn length_bounds_are_the_specs() {
     );
     assert_ne!(with_len(lo(8)), Err(Refusal::BadLength));
     assert_ne!(with_len(hi(8)), Err(Refusal::BadLength));
-    // hi(count) = MAX_INPUT - 937 (512 - count): the one exported limit
-    for count in [1, 8, 511, 512] {
+    // hi(count) = MAX_INPUT - 937 (1,024 - count): the one exported limit
+    assert_eq!((MAX_COUNT, MAX_INPUT), (1_024, 1_028_154));
+    for count in [1, 8, 511, 512, 513, 1_023, 1_024] {
         assert_eq!(hi(count), MAX_INPUT - 937 * (MAX_COUNT - count));
     }
     // over the limit: refused for every op and count, from the length alone
@@ -92,6 +101,49 @@ fn length_bounds_are_the_specs() {
     assert_eq!(verify(&over), Err(Refusal::ProofTooLong));
     over.truncate(MAX_INPUT);
     assert_eq!(verify(&over), Err(Refusal::BadOp));
+}
+
+/// `count` pool keys, then zeros to `len` bytes.
+fn zeros_after_keys(count: usize, len: usize) -> Vec<u8> {
+    let keys: Vec<Vec<u8>> = common::pool()[..count]
+        .iter()
+        .map(|kp| kp.pk.clone())
+        .collect();
+    let mut v = common::input(1, count as u16, &[0; 32], &keys, &[]);
+    v.resize(len, 0);
+    v
+}
+
+/// The bounds at 1,024 (revision 2026-12-15, CTR-PQZ-0052): `lo(1,024)` and `hi(1,024)` are accepted lengths (then
+/// refused by their content), one byte outside each is refused by its length. At `count` = 512 the old `hi(512)`
+/// (548,244) + 166 is an accepted length and + 167 is not: `MAX_BODY` is one figure for every `k`.
+#[test]
+fn length_bounds_at_1024_and_the_166_byte_band_at_512() {
+    let by_content = |r: Result<(), Refusal>| {
+        matches!(
+            r,
+            Err(Refusal::BadKey { .. } | Refusal::BadFrame | Refusal::Rejected)
+        )
+    };
+    for len in [lo(1_024), hi(1_024)] {
+        let r = verify(&zeros_after_keys(1_024, len));
+        assert!(by_content(r), "count 1,024, {len} B: {r:?}");
+    }
+    assert_eq!(
+        verify(&zeros_after_keys(1_024, lo(1_024) - 1)),
+        Err(Refusal::BadLength)
+    );
+    assert_eq!(
+        verify(&zeros_after_keys(1_024, hi(1_024) + 1)),
+        Err(Refusal::ProofTooLong)
+    );
+    let old_hi_512 = 548_244;
+    let r = verify(&zeros_after_keys(512, old_hi_512 + 166));
+    assert!(by_content(r), "count 512, old hi(512) + 166: {r:?}");
+    assert_eq!(
+        verify(&zeros_after_keys(512, old_hi_512 + 167)),
+        Err(Refusal::BadLength)
+    );
 }
 
 #[test]
@@ -229,7 +281,7 @@ fn the_n64_answer_longer_than_the_proof_bound_is_accepted() {
 #[test]
 fn the_setup_of_2_pow_k_serves_every_count() {
     let mut counts: Vec<usize> = (1..=8).collect();
-    for k in 4..=9 {
+    for k in 4..=10 {
         let (lo_n, hi_n) = ((1usize << (k - 1)) + 1, 1usize << k);
         counts.extend([lo_n, (lo_n + hi_n) / 2, hi_n]);
     }

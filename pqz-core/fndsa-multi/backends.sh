@@ -12,7 +12,8 @@
 #   backends.sh wasm32    wasm32-unknown-unknown under Node (wasm-bindgen 0.2.130 CLI, nodejs glue), with simd128 and
 #                         without (the scalar path of every run-time detection site): the report of each row equals the
 #                         native one; kat-8 proved in wasm32 is kat-8's bytes and verifies natively.
-#   backends.sh peak      peak resident memory of one verify and one prove at N = 1, 64, 512 (/usr/bin/time; not a timing).
+#   backends.sh peak      peak resident memory of one verify and one prove at N = 1, 64, 512, 1,024 (/usr/bin/time; not a
+#                         timing).
 #   backends.sh red       wasm32 without the clock patch of Task 4 (a copy of the tree whose wasm32 clock panics, as
 #                         std's does there, naming its caller): verify, then prove, must panic; prints each first read.
 #   backends.sh locks     spec CTR-PQZ-0049 on every workspace that builds the vendored Aerie (this crate, wasm32/,
@@ -141,7 +142,7 @@ peak() {
     mkdir -p "$t"
     step "peak: build"
     run "$log" cargo build --locked --release --features prove --bin fndsa-multi-vectors
-    for n in 1 64 512; do
+    for n in 1 64 512 1024; do
         run "$log" target/release/fndsa-multi-vectors --peak-input "$n" "$t/n$n"
         for op in verify prove; do
             /usr/bin/time -f "%M" -o "$t/kb" target/release/fndsa-multi-vectors --peak "$op" "$t/n$n" >>"$log" 2>&1 ||

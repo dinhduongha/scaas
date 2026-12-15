@@ -22,8 +22,8 @@ use aerie_falcon::{
 
 /// `op` of a Falcon-512 aggregate check.
 pub const OP_VERIFY_512: u8 = 1;
-/// The most records in one proof (CTR-PQZ-0045).
-pub const MAX_COUNT: usize = 512;
+/// The most records in one proof (CTR-PQZ-0045; owner 2026-12-15: 1,024, was 512).
+pub const MAX_COUNT: usize = 1_024;
 /// A `fndsa512` key: `0x09 ‖ h`, 512 coefficients of 14 bits.
 pub const KEY_BYTES: usize = 897;
 pub const MESSAGE_BYTES: usize = 32;
@@ -32,9 +32,9 @@ pub const PREFIX_BYTES: usize = 3 + MESSAGE_BYTES;
 /// The frame header: magic, `LE16` version, degree byte, `LE64` record count.
 pub const FRAME_HEADER_BYTES: usize = 27;
 pub const SALT_BYTES: usize = 40;
-/// The largest proof body (after the header and the salts) the decoder accepts for `k` = 3 to 9, derived from the
-/// wire grammar (`tests/max_body.rs`; the largest is at `k = 9`).
-pub const MAX_BODY: usize = 68_438;
+/// The largest proof body (after the header and the salts) the decoder accepts for `k` = 3 to 10, derived from the
+/// wire grammar (`tests/max_body.rs`; the largest is at `k = 10`).
+pub const MAX_BODY: usize = 68_604;
 /// The input limit: `hi(MAX_COUNT)`.
 pub const MAX_INPUT: usize = hi(MAX_COUNT);
 
@@ -57,7 +57,7 @@ pub enum Refusal {
     BadOp,
     /// The input is outside `lo(count) ..= hi(count)`.
     BadLength,
-    /// `count` is not 1 to 512.
+    /// `count` is not 1 to [`MAX_COUNT`].
     BadCount,
     /// Key `index` is not a canonical `fndsa512` key (header `0x09`, every coefficient `< q`).
     BadKey { index: usize },
@@ -130,9 +130,9 @@ fn check_frame(proof: &[u8], count: usize) -> Result<(), Refusal> {
     }
 }
 
-/// The Akita setups of `2^k`, `k` = 3 to 9, each built at its first use.
-static SETUPS: [OnceLock<Option<FalconVerifierSetup<Falcon512>>>; 7] =
-    [const { OnceLock::new() }; 7];
+/// The Akita setups of `2^k`, `k` = 3 to 10, each built at its first use.
+static SETUPS: [OnceLock<Option<FalconVerifierSetup<Falcon512>>>; 8] =
+    [const { OnceLock::new() }; 8];
 
 /// Whether this process has built the setup of `2^k` (the tests of the check order only).
 #[cfg(feature = "test-hooks")]

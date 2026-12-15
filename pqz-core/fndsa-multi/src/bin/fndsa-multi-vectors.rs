@@ -370,8 +370,8 @@ fn negatives(
     edit("neg-count-0", "count 0", Refusal::BadCount, &|v| {
         v[1..3].copy_from_slice(&0u16.to_be_bytes())
     });
-    edit("neg-count-513", "count 513", Refusal::BadCount, &|v| {
-        v[1..3].copy_from_slice(&513u16.to_be_bytes())
+    edit("neg-count-1025", "count 1025", Refusal::BadCount, &|v| {
+        v[1..3].copy_from_slice(&1_025u16.to_be_bytes())
     });
     edit(
         "neg-unpatched-pin",

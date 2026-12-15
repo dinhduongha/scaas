@@ -117,7 +117,7 @@ const NEGATIVES: [&str; 16] = [
     "neg-trailing-byte",
     "neg-body-cut",
     "neg-count-0",
-    "neg-count-513",
+    "neg-count-1025",
     "neg-unpatched-pin",
     "neg-unpatched-pin-our-magic",
 ];

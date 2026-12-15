@@ -21,7 +21,7 @@ const LOGN: u32 = 9;
 pub enum ProveRefusal {
     /// The message is not 32 bytes (CTR-PQZ-0045).
     MessageLength,
-    /// No record, more than 512, or not one signature per key.
+    /// No record, more than [`crate::MAX_COUNT`], or not one signature per key.
     BadCount,
     /// Key `index` is not a canonical `fndsa512` key.
     BadKey { index: usize },

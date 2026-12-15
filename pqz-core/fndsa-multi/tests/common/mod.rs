@@ -14,8 +14,8 @@ use aerie_prover::{prove_aggregate_with_mode, AggregationWitness, FalconAggregat
 use falcon::round3::{falcon as r3, shake::InnerShake256Context};
 
 pub const LOGN: u32 = 9;
-/// Keys in the pool: every count up to 512, and spares that sign nothing in a proof.
-pub const POOL: usize = 520;
+/// Keys in the pool: every count up to 1,024, and spares that sign nothing in a proof.
+pub const POOL: usize = 1_032;
 
 /// A SHAKE256 stream of a label.
 pub struct Stream(InnerShake256Context);

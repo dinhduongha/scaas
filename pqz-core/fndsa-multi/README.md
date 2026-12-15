@@ -10,9 +10,9 @@
 |---|---|
 | `upstream-suite.sh` | Aerie's own suite on the vendored tree (Tasks 3 and 5), through `scripts/capped` |
 | `src/lib.rs` | `verify(input)`: the precompile input of CTR-PQZ-0052 to valid or one named `Refusal` (CTR-PQZ-0051); `lo`, `hi`, `MAX_BODY`, `MAX_INPUT` (Task 6) |
-| `tests/verify.rs`, `tests/sequence_*.rs` | each refusal with its control, the length bounds, the setup of `2^k` for 26 counts with proofs, the verdict independent of earlier calls |
+| `tests/verify.rs`, `tests/sequence_*.rs` | each refusal with its control, the length bounds, the setup of `2^k` for 29 counts with proofs (`k` = 3 to 10), the verdict independent of earlier calls (across `k` = 3, 9 and 10) |
 | `tests/frame_first.rs` | feature `test-hooks`, its own process: a frame with a wrong version, degree byte or record count is `BadFrame` before the setup of its `2^k` is built (review A-1) |
-| `tests/shapes.rs` | all 512 counts: the statement, the wrapper over the setup of `2^k`, Aerie's wire shape and commitment coefficient counts build, the group count is the manifest's; a zero body of each count a named refusal, never `Fault` (review E-1 / D-C4) |
+| `tests/shapes.rs` | all 1,024 counts: the statement, the wrapper over the setup of `2^k`, Aerie's wire shape and commitment coefficient counts build, the group count is the manifest's; a zero body of each count a named refusal, never `Fault` (review E-1 / D-C4) |
 | `tests/max_body.rs` | `MAX_BODY` derived from the wire grammar |
 | `src/prove.rs` | `prove` (feature `prove`, off in the node's build): each signature checked first as `FnDsa.sol`'s `Falcon.verify` does (`falcon-rs` round-3, padded format), the first bad one refused by index; the proof returned only if `verify` accepts it (Task 7) |
 | `src/bin/fndsa-multi-vectors.rs` | the one generator of `smartcontracts/vectors/fndsa-multi/vectors.json` (`--check`) and of the calibration corpus (`--corpus DIR`, never committed) (Task 8) |
@@ -21,34 +21,34 @@
 | `tests/prove.rs` | feature `test-hooks`: valid records, the message length, counts and keys, a signature valid only under FN-DSA framing, the non-canonical bodies (−0, 2,048, a non-zero tail), the self-verify; the two signature decoders (`falcon-rs` round-3 and Aerie's canonical parse) compared on the vectors' signatures, the edge encodings at several indices, 665 and 667 bytes and wrong header bytes, every body bit flipped and 5,000 random bodies (review D-C1, D-R1; round-3's side is `falcon_verify` itself, R1-6) |
 | `tests/entropy_check.rs` | the integer min-entropy check of Akita patch `0001` against the float oracle |
 | `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`); the vector reports and kat-8 proved in wasm32 (`vectors.mjs`, for `backends.sh`) |
-| `backends.sh` | Task 9: every vector row and proof per back-end of the CPU (`native`: scalar, AVX2; scalar and NEON on CI's arm64 job; AVX-512 path: upstream selection kept, not tested (owner 2026-12-14)), in wasm32 with and without `simd128` (`wasm32`), peak memory at N = 1, 64, 512 (`peak`), the panics before the clock patch (`red`); Task 10: the lock and source checks of CTR-PQZ-0049 on this crate, `wasm32/` and `../fuzz` (`locks`), the crate's tests (`tests`), the entropy grid (`grid`), and `gate` = locks, tests, native, grid, wasm32 (`pqz-core/gate.sh`'s step `fndsa-multi`, CI's `pqz` job); through `scripts/capped` |
+| `backends.sh` | Task 9: every vector row and proof per back-end of the CPU (`native`: scalar, AVX2; scalar and NEON on CI's arm64 job; AVX-512 path: upstream selection kept, not tested (owner 2026-12-14)), in wasm32 with and without `simd128` (`wasm32`), peak memory at N = 1, 64, 512, 1,024 (`peak`), the panics before the clock patch (`red`); Task 10: the lock and source checks of CTR-PQZ-0049 on this crate, `wasm32/` and `../fuzz` (`locks`), the crate's tests (`tests`), the entropy grid (`grid`), and `gate` = locks, tests, native, grid, wasm32 (`pqz-core/gate.sh`'s step `fndsa-multi`, CI's `pqz` job); through `scripts/capped` |
 
 ## Faults: why no input reaches one
 
 Review E-1 / D-C4 (2026-12-14; CTR-PQZ-0051: status 4 is a fault of this node, never a verdict; CTR-PQZ-0052: never a
 failed call on a cryptographic or format failure). No input byte reaches `UnsupportedBatch`, `Backend` or
-`InvalidStatement`: every producer depends on `count` (validated 1 to 512 before Aerie is called) and on compiled-in
+`InvalidStatement`: every producer depends on `count` (validated 1 to 1,024 before Aerie is called) and on compiled-in
 tables. The layout producers (`Shape`, the commitment profiles, the schedule row) read the padded count `2^k` only, and
-the seven `k` are each exercised by a verified proof; the live-count producers (`SetupSize`, the record-count checks,
+the eight `k` are each exercised by a verified proof; the live-count producers (`SetupSize`, the record-count checks,
 the binding's `InvalidStatement`) read `count` itself, which the wrapper is built for on every call and the header's
-record count is compared with first; `tests/shapes.rs` builds the shapes of all 512 counts. The catch-all
+record count is compared with first; `tests/shapes.rs` builds the shapes of all 1,024 counts. The catch-all
 `_ => Refusal::Fault` stays (`src/lib.rs:108`): a real node fault must not become a verdict. Paths relative to
 `vendor/aerie-49b6c21/crates/aerie-falcon/src/`:
 
 | Producer | Error | Why no input byte reaches it |
 |---|---|---|
-| `protocol.rs:92-98`, `protocol/public_records_binding.rs:158` | `UnsupportedBatch::RecordCount` | `count` is 1 to 512 before Aerie is called; the header's record count is compared with the key count first (`protocol/transport.rs:155-161`, `StatementMismatch`) |
+| `protocol.rs:92-98`, `protocol/public_records_binding.rs:158` | `UnsupportedBatch::RecordCount` | `count` is 1 to 1,024 before Aerie is called; the header's record count is compared with the key count first (`protocol/transport.rs:155-161`, `StatementMismatch`) |
 | `protocol.rs:151,167` | `UnsupportedBatch::Degree`, `ParameterSet` | an unknown header byte becomes `MalformedProof` in `read_header` (`protocol/wire.rs`), the degree byte 10 `StatementMismatch` |
 | `protocol/transport.rs:163-167`, `protocol/pcs/verifier.rs:55-59` | `UnsupportedBatch::SetupSize` | the wrapper is built for the call's `count` on every call (`lib.rs:148-156`); a header that names another count is refused one check earlier |
 | `protocol/wire.rs:85,385` | `UnsupportedBatch::SaltMode` | the common-salt frame only; refused by its magic before Aerie (`lib.rs` `check_frame`); the second site is the encoder |
-| `protocol/wire.rs:164-170`, `protocol/grinding.rs:42-64`, `protocol/projection/profile.rs:214-229`, `protocol/projection/mod.rs:71` | `UnsupportedBatch::Shape` | a function of the degree and the padded count `2^k`, `k` = 3 to 9 (`protocol.rs:251-264`: every cell count is of the padded count) |
+| `protocol/wire.rs:164-170`, `protocol/grinding.rs:42-64`, `protocol/projection/profile.rs:214-229`, `protocol/projection/mod.rs:71` | `UnsupportedBatch::Shape` | a function of the degree and the padded count `2^k`, `k` = 3 to 10 (`protocol.rs:251-264`: every cell count is of the padded count) |
 | `protocol/pcs/setup.rs:246,252,260,270,279` | `Shape`, `Backend` (internal) | the commitment profiles and the schedule row of the padded layout, from the compiled-in catalog |
 | `protocol/pcs/setup.rs:150-158`, `lib.rs:150-155` | `Backend` | the Akita setup and the catalog: compiled-in data and `k` |
 | `protocol/pcs.rs:55-66` | `Backend` | a commitment decoded with 16 fixed-width coefficients, serialized into a `Vec`; another coefficient count is `MalformedProof` first |
 | `protocol/pcs/verifier.rs:116-125` | `Backend` | the setup seed digest and the catalog digest: local data |
 | `protocol/stage2.rs:96`, `protocol/projection/reverse.rs:517` | `Backend` (internal) | lengths of verifier-derived vectors: the relation and gamma counts are constants of Falcon-512; the point lengths follow from the round count, which the decoder fixes from `2^k` (`protocol/wire/piop.rs` `read_piop_frames`) and each stage checks first (`MalformedProof::StageShape`) |
 | `error.rs:349-362` from `protocol/transcript.rs` | `Backend` for `InstanceShape`, `EventOrder`, `EventShape`, `WorkSchedule`, `Incomplete`, `WorkReplay` | the event list is built from the manifest and the instance the verifier computes; every absorbed payload has a width fixed by a Rust array type or by the decoder's shape; the Rice section always holds its two parameter bytes (`protocol/projection/codec.rs`); the verifier keeps no work preview. A bad nonce, invalid work and trailing bytes have their own mappings to `MalformedProof` / `ProofRejected` |
-| `error.rs:317-320`, `protocol/public_records_binding.rs:171-186`; `lib.rs:100-101` | `InvalidStatement`; the two direct `Fault` mappings | the message is 32 bytes and `count` at most 512: no length overflows |
+| `error.rs:317-320`, `protocol/public_records_binding.rs:171-186`; `lib.rs:100-101` | `InvalidStatement`; the two direct `Fault` mappings | the message is 32 bytes and `count` at most 1,024: no length overflows |
 | Akita `batched_verify` | any error | mapped to `ProofRejected` at `protocol/pcs/verifier.rs:91-102`; a panic below is status 3, the word `…00` |
 
 The `lib.rs` lines are `pqz-core/fndsa-multi/src/lib.rs`.
@@ -82,7 +82,7 @@ all `serde_json`.
 | Where | Verdict path? |
 |---|---|
 | `akita-challenges/src/config.rs:246, 253` (`log2_support_bits`, libm `log2`) | **On it, before the owner's ruling.** Every verifier and prover setup validates Aerie's compiled-in catalog (`FalconVerifierSetup::new` → `verifier_group_profiles_of` → `ValidatedScheduleCatalog::from_artifact_bytes` → `audit_committed_params` → `validate_for_ring_dim`). Its nine challenge families are off Akita's production ladder (the integer fast path), so `log2_support_bits::<D>() < 128` ran in f64: 154.82 to 315.37 bits, the smallest margin 26.8 bits (D = 512, (23, 0)); input bytes never reach it. A refusal there refuses every verify. **Owner ruling 2026-12-14 (option b):** Akita patch `0001-integer-min-entropy` replaces that check with exact integers (`support_bit_length`, the bit length of C(D, w)·C(w, pm1)·2^w) with the same accept / refuse result on the dispatched dimensions (64 to 2,048; not claimed for other dimensions); `tests/entropy_check.rs` and `wasm32/run.sh` hold it. After the patch the path holds no float instruction: `validate_for_ring_dim` and libm `log2` are gone from the scan. |
-| `akita-params/src/sis/honest_fold_policy.rs:210, 222, 223` (`exact_threshold`) | Not on it: reached only through `HonestFoldPolicy::num_digits_fold`, whose callers are in `akita-planner` (offline catalog generation, in neither build). A panic placed there never fired in prove and verify at N = 1, 8, 9, 16, 17, 32, 33, 64, 65, 128, 129, 256, 257, 512. |
+| `akita-params/src/sis/honest_fold_policy.rs:210, 222, 223` (`exact_threshold`) | Not on it: reached only through `HonestFoldPolicy::num_digits_fold`, whose callers are in `akita-planner` (offline catalog generation, in neither build). A panic placed there never fired in prove and verify at N = 1, 8, 9, 16, 17, 32, 33, 64, 65, 128, 129, 256, 257, 512 (Task 2), 513 and 1,024 (Task 18). |
 | `akita-params/src/sis/onehot_source.rs:92-97, 157-158, 166, 171-179, 199-218, 244` (28) | Not on it: called only by `exact_threshold` (above). |
 | `serde_json` number parsing (11 functions in the wasm32 scan before the patch, 9 after: inlining moves), under `aerie-pcs-config`'s catalog decode | Not on it: the two compiled-in catalogs (`aerie-pcs-config/src/schedules/*.aks`) hold no non-integer number and no integer at or above 2^63, so the float branches never run. |
 | `jolt-*`, `spongefish` | No float instruction of theirs in the wasm32 artefact. |
@@ -229,5 +229,7 @@ variable part for its cap and checks both ends of every `k` give the same figure
 | 7 | 65 / 128 | 61,117 / 61,110 | 66,371 |
 | 8 | 129 / 256 | 62,841 / 62,834 | 68,194 |
 | 9 | 257 / 512 | 63,090 / 63,130 | 68,438 |
+| 10 | 513 / 1,024 | 63,230 / 63,307 | 68,604 |
 
-So `MAX_BODY` = 68,438 (the spec's estimate was 65,536) and `MAX_INPUT` = `hi(512)` = 548,244 B.
+So `MAX_BODY` = 68,604 and `MAX_INPUT` = `hi(1,024)` = 1,028,154 B (Task 18, owner 2026-12-15: at most 1,024
+signers; at `k` ≤ 9 they were 68,438 and `hi(512)` = 548,244 B; the spec's first estimate was 65,536).

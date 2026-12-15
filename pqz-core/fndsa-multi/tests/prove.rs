@@ -139,6 +139,22 @@ fn counts_and_keys_are_checked() {
     );
 }
 
+/// The cap (revision 2026-12-15, CTR-PQZ-0045): 1,025 records are `BadCount`; the control, 1,024, proves and the proof
+/// verifies.
+#[test]
+fn at_most_1024_records() {
+    let (message, keys, signatures) = records(b"fndsa-multi/test/prove/1024", 1_024);
+    let proof = prove(&message, &refs(&keys), &refs(&signatures)).expect("1,024 records prove");
+    assert_eq!(verify(&input(&message, &keys, &proof)), Ok(()));
+    let (mut keys, mut signatures) = (keys, signatures);
+    keys.push(pool()[1_024].pk.clone());
+    signatures.push(signatures[0].clone());
+    assert_eq!(
+        prove(&message, &refs(&keys), &refs(&signatures)),
+        Err(ProveRefusal::BadCount)
+    );
+}
+
 /// Record 2's signature, by the same round-3 signer and key over the same message, under FN-DSA's framing
 /// (`SHAKE256(salt ‖ hpk ‖ 0 ‖ 0 ‖ msg)`, `hpk = SHAKE256(pk)`, 64 bytes): valid under that framing, refused here and
 /// by round-3.

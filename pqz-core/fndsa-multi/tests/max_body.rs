@@ -6,7 +6,7 @@
 //! selected row (`expanded_schedule_proof_bound`: fixed messages, every nonce at its maximum width, the terminal
 //! response at its cap). So for an honest proof of count `n`:
 //! `max(n) = body − rice − nonces − akita + MAX_ENCODED_BYTES + Σ nonce maxima + akita bound`,
-//! and `MAX_BODY` is the largest `max(n)` over `k` = 3 to 9.
+//! and `MAX_BODY` is the largest `max(n)` over `k` = 3 to 10.
 mod common;
 
 use aerie_falcon::protocol::manifest::{CommitmentManifest, PcsFamily};
@@ -99,7 +99,7 @@ fn body_max(n: usize) -> (usize, usize) {
 #[test]
 fn max_body_is_the_largest_decodable_body() {
     let mut largest = 0;
-    for k in 3..=9 {
+    for k in 3..=10 {
         // both ends of each k: the padded shape, so the figure, is the same
         let low = if k == 3 { 1 } else { (1 << (k - 1)) + 1 };
         let (at_top, at_low) = (body_max(1 << k).1, body_max(low).1);

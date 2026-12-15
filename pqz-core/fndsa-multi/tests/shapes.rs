@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Review E-1 / D-C4 (CTR-PQZ-0051, 0052): every count from 1 to 512 builds its shapes, and an input of that count
+//! Review E-1 / D-C4 (CTR-PQZ-0051, 0052): every count from 1 to 1,024 builds its shapes, and an input of that count
 //! with valid keys, the right header and a zero body is a named refusal, never `Fault`. One proof is made, of count 1,
-//! only for its frame header; no count's proof is verified here: the 26 counts of `tests/verify.rs` prove; this covers
-//! the other 486 counts' shapes. README "Faults: why no input reaches one".
+//! only for its frame header; no count's proof is verified here: the 29 counts of `tests/verify.rs` prove; this covers
+//! the other 995 counts' shapes. README "Faults: why no input reaches one".
 mod common;
 
 use aerie_falcon::protocol::manifest::CommitmentManifest;
@@ -27,7 +27,7 @@ fn every_count_builds_its_shapes_and_a_zero_body_is_a_named_refusal() {
     // the per-record header of a real proof (magic, version, degree byte), its record count set per count below
     let header =
         common::fixture(b"fndsa-multi/test/shapes", 1, false).proof[..FRAME_HEADER_BYTES].to_vec();
-    let bases: Vec<FalconVerifierSetup<Falcon512>> = (3..=9)
+    let bases: Vec<FalconVerifierSetup<Falcon512>> = (3..=10)
         .map(|k| FalconVerifierSetup::<Falcon512>::new(1 << k).unwrap())
         .collect();
     for n in 1..=MAX_COUNT {
