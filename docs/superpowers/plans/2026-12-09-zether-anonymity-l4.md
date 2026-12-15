@@ -162,7 +162,7 @@ the plan does not start.
   store, restart and export step in this plan. No secret crosses from `ua-rs`.
 - **No gas figure in SDK code** (CLI-SDK-0009). A pool quote names its source and follows Task 17 when a row
   is missing. It makes no estimate request.
-- **Byte formats move everywhere at once:** this layer generates no vector file. If a task finds it needs a row no
+- **Byte formats move everywhere at once:** the SDK generates no pool vector file. If a task finds it needs a row no
   list holds, the row is added by that list's generator (`clientkeys`, `zether-pool-vectors`, L3's forge state
   writer) with every reader of ZAP-0079's table in one commit; no vector file is edited by hand.
 - **Refusal rows** (S6): where the SDK reads a refusal list it runs every row, asserts the count and the exact code
@@ -212,6 +212,8 @@ broad Clippy, G-deps and G-fmt. Commit the group's moved pins (including gas and
 old → new figures. Fix each failure in its own commit citing the responsible task's SHA. No PQZ set or gate
 applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
 
+- For changes to the shared profile backend follow the [profile storage tests](2026-12-09-pqz-anonymity-l4.md#profile-pool-tests)
+  and their group-end checks.
 - **G-sdk** runs in `clients/scaas-sdk`. Per task use CI's `scaas-sdk` features with `zether-anon` added
   (the pool cell). Run `../../scripts/capped cargo test --locked --features <cell>` with the task's test
   files or filtered library tests and build with those features. Keep the pool cell without `user-profile`
@@ -303,7 +305,7 @@ Roles are the spec's; names and homes are controller call 1.
 4. **The fake chain is extended, not replaced.** The pool token of the tests is `tests/common/fake_chain.rs` loaded
    with the words of L3's `state.json`, with a record of every request (method, parameters, endpoint) and the lying
    modes of ZAP-0077's tests. A real token runs only in the local e2e (Task 34).
-5. **This layer generates no vector row.** The SDK is a reader in ZAP-0079's table. Its own refusals (ZAP-0077's last
+5. **The SDK generates no pool vector row.** The SDK is a reader in ZAP-0079's table. Its own refusals (ZAP-0077's last
    column) are pinned by its tests and mutants, as ZAP-0077's "Tests" paragraph asks, not by a new list.
 6. **The rules of S3 that exist only for a verdict are not built here** (OPL-0003's verdict clock, OPL-0004's and
    OPL-0006's attach rows, OPL-0005, OPL-0008's Pending and expired-verdict sentences, OPL-0009): no Zether class
@@ -510,9 +512,11 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
   keys and `sdk.state`, and assert zero throughout, including lock. Check the in-flight list and empty
   reopened session. An ordinary account writes and reopens its records. Task 31 repeats with live calls.
   Include the [profile storage tests](2026-12-09-pqz-anonymity-l4.md#profile-pool-tests) with
-  Zether entries. Task 6 tests checkpoint publication.
+  Zether entries. If building the backend first, include its two-root split and re-seal test and mutants.
+  Task 6 tests checkpoint publication.
 - [ ] **Steps 2–4:** red first, implement the shared `clients/scaas-profile` changes if first (controller
-  call 2), then the SDK records over the existing store interfaces. Run G-sdk and the affected profile gates.
+  call 2), then the SDK records over the existing store interfaces. Run G-sdk's task checks and the
+  linked focused profile checks. Leave the full sweeps to group close.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=5`): the linked profile storage mutants, `store-key-without-chain-uid`,
   `store-record-in-sdk-state`;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`, `pass-whole-store` by `only_requested_entries_per_call`,
@@ -1026,8 +1030,10 @@ SSTORE2 code at the pinned layout, under the decryption-read rule, the pointer l
 any piece is read; `AnonRequestNone` with none published; both records verified by `ua-rs`'s check (both digests
 rebuilt from the words read, both signatures under the registration's whole key data whose hash is the payee's UA,
 a quorum needing an ERC-1271 member refused; an `msig` payee, and a payee whose quorum uses an `msig` member, only
-under the majority option with at least three nodes; with three or more nodes every such read under the majority
-option). A verification failure is `AnonRequestUnverified`. Then apply the off-chain request's checks
+under the majority option with at least three nodes). Under [ZAP-0056](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)
+every payment by UA with three or more nodes requires a strict majority on the whole read at the same
+block hash, including for a single-signature payee. A verification failure is `AnonRequestUnverified`.
+Then apply the off-chain request's checks
 (`KemHashMismatch`, `AnonRequestForeign`). Require the key to match its own stored hash in every case and
 also the signed request hash when nonzero (ZAP-0054). Zero sends on every refusal. No read of a secret of
 the destination.
@@ -1043,8 +1049,11 @@ through finality, refusal or failure. Keep the new publication pending until it 
   an ERC-1271 member; a pointer-list length word above the kind's bound, refused with no piece read (the request
   count pins it); a genuine version-0 record that landed before an `updateMsig`, read with three agreeing nodes,
   verified. Check retired slots outvoted and an older genuine request returned with its signed address.
-  Verify the signed but unlanded request served as latest beside an accurate count-zero read
-  (`AnonRequestNone`). Change only its signature and require `AnonRequestUnverified` with zero sends.
+  For a single-signature payee, have named node A serve the genuine unlanded request as latest with
+  matching count and registered key. A alone returns the verified request. Change only its signature
+  and require `AnonRequestUnverified` with zero sends. Restore A's answer and add named nodes B and C
+  after A. Both report count zero at the same block hash as A. Leave the client's read settings at their defaults
+  and require `AnonRequestNone`.
   Refuse token A's request for B and a stored key one byte off its hash. Check the
   matching record and both ends of a pending signature's life.
   Inspect the default and explicit-zero signed fields. With genuine family-1 records A and B for one
@@ -1059,7 +1068,8 @@ through finality, refusal or failure. Keep the new publication pending until it 
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=14`): `pub-signature-unchecked`; `pub-msig-single-node-accepted`;
   `pub-pointer-length-unbounded`; `pub-token-word-unchecked`; `pub-read-plain-purpose`;
-  `pub-pending-never-dead`. Also kill signing zero by default, ignoring the option or the signed hash,
+  `pub-pending-never-dead`. The single-signature disagreement kills `pub-first-node`, which takes A's
+  request without waiting for agreement. Also kill signing zero by default, ignoring the option or the signed hash,
   bypassing the gap or dedication checks, signing or sending before KEM finality, repeating version 7
   and omitting the pending warning with the corresponding tests.
 - [ ] **Step 6: Commit** `zether-pool L4 T14: published requests`.
@@ -1331,9 +1341,10 @@ L3 Task 16's refusal).
   present on the fake chain with a payment's lengths, the own scan still finding the note once, the quote above
   the unset one by the row's state gas; unset: no record, the control); the input set with a payee refused, zero
   sends. Run Task 14's payer cases through the public deposit, including the older genuine request,
-  majority reads and the A/B and zero-hash matrix. Assert actual payments
-  and zero sends on mismatch. Run the late-dedication cases through payment by UA, including the accurate
-  count-zero refusal and the genuine unlanded request served as latest. Check which version the payer
+  majority reads and the A/B and zero-hash matrix. With node A alone pay the single-signature payee's
+  signed address. With A, B and C require `AnonRequestNone` with zero gateway posts and RPC writes.
+  Assert actual payments and zero sends on mismatch. Run the late-dedication cases through payment by UA,
+  including the accurate count-zero refusal and the genuine unlanded request served as latest. Check which version the payer
   uses and ZAP-0077's old-request and new-key recovery outcomes.
   For a FROST self-deposit assert the disclosure on each device before the first signature share, with
   no member check. Use an attested `msig` as control. After setup reset the counters. For each view
@@ -1379,7 +1390,8 @@ L3 Task 16's refusal).
   Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
   (`AnonRequestForeign`), alter one key byte (`KemHashMismatch`), use a UA with no published request
   (`AnonRequestNone`) or corrupt the published signature (`AnonRequestUnverified`). Assert zero sends
-  on the gateway and RPC list for each. Repeat Task 14's A/B and explicit-zero payment cases.
+  on the gateway and RPC list for each. Repeat Task 14's A/B and explicit-zero payment cases. As in
+  Task 20, pay the signed address with A alone. With A, B and C require `AnonRequestNone` and zero sends.
   On a hidden self-deposit set the dummy input and check a payment-sized delivery, one own note
   on scan and the extra state gas in the quote. Leave it unset and check no delivery, one own note
   and the lower quote. Set it with a payee and require `Argument` with zero sends.
