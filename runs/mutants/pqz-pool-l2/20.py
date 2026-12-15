@@ -15,13 +15,16 @@ TF = "test/pqz/pool/PqzPoolFeeRedirect.t.sol"
 CALL = (
     "        uint256 w =\n"
     "            _regCall(reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32)[0];\n"
+    "        if (w > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);\n"
+    "        return w == 1;\n"
 )
 SOFT = (
     "        (bool ok, bytes memory ret) =\n"
     "            reg.staticcall(abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)));\n"
     "        uint256 w = ok && ret.length == 32 ? abi.decode(ret, (uint256)) : 0;\n"
+    "        return w == 1;\n"
 )
-REG = "        address reg = r.complianceRegistry;\n        uint256 w =\n"
+REG = "return true;\n        address reg = r.complianceRegistry;\n"
 STARVED = "        if (gasleft() < COMPLIANCE_REGISTRY_GAS * 64 / 63 + COMPLIANCE_REGISTRY_GAS_MARGIN) return false;\n"
 
 
@@ -55,7 +58,7 @@ MUTANTS = [
     m("reg-outage-read-as-decision", (RB, CALL, SOFT), "test_registryUnavailable_reverts_nothingConsumed", TF),
     m(
         "reg-starved-read-as-decision",
-        (RB, REG, STARVED + REG),
+        (RB, REG, "return true;\n" + STARVED + REG[len("return true;\n") :]),
         "test_hookGasStarved_reverts_nothingConsumed",
         TF,
     ),

@@ -202,29 +202,35 @@ contract PqzPoolFeeRedirectTest is PqzPoolLinkBase {
 
     // ------------------------------------------------------------------ the payout's recipient (ruling 16)
 
-    /// The redirect needs the payout's recipient to pass: a linked withdraw paying only `fee` (`amount` 0, so no receiver
-    /// check at the withdraw nor for a payout), `fee`'s recipient frozen and the payee denied: the link is
-    /// `PoolRecipientRefused(payee)` with nothing consumed; the payee frozen instead, the link lands and pays it the fee.
+    /// The redirect needs the payout's recipient to pass: a linked withdraw paying only one deferred fee (`amount` 0, so no
+    /// receiver check at the withdraw nor for a payout), first `fee` then `feeL`, its recipient frozen and the payee
+    /// denied: the link is `PoolRecipientRefused(payee)` with nothing consumed; the payee frozen instead, the link lands
+    /// and pays it the fee.
     function test_redirect_needsPayoutRecipientAllowed() public {
         address t = _rl();
-        PqzPoolWithdraw memory w = _wl(t, 3700);
-        (w.amount, w.feeL) = (0, 0);
-        PqzPoolRegKit.deny(t, _payee());
-        _withdraw(t, w);
-        _decide(t, _feeTo(), 0);
-        Lk memory k = _lk(3710);
-        PqzPoolLinkOpen memory o = _lo(t, w.nullifier, k.k);
-        uint256 s = vm.snapshotState();
-        IPqzToken.PqzSignedVerdict memory v = _proveL(t, o, k.k);
-        vm.expectRevert(abi.encodeWithSelector(IPqzPool.PoolRecipientRefused.selector, _payee()));
-        IPqzPool(t).mtxPoolLink(o, k.k, P, v);
-        assertFalse(_linked(t, w.nullifier), "nothing consumed");
-        vm.revertToState(s);
-        vm.prank(issuer);
-        IRegulatedToken(t).freeze(_payee(), REF, 0, EnvKit.codeUidOf(t));
-        _link(t, o, k.k);
-        assertEq(_bal(t, _payee()), WFEE * SCALE, "the frozen payee receives the fee");
-        assertEq(_bal(t, _feeTo()), 0, "the refused recipient gets nothing");
+        for (uint256 i; i < 2; ++i) {
+            uint256 s0 = vm.snapshotState();
+            PqzPoolWithdraw memory w = _wl(t, 3700 + 20 * i);
+            (w.amount, w.fee, w.feeL) = i == 0 ? (uint64(0), WFEE, uint64(0)) : (uint64(0), uint64(0), FEEL);
+            bytes32 refused = i == 0 ? _feeTo() : _feeLTo();
+            PqzPoolRegKit.deny(t, _payee());
+            _withdraw(t, w);
+            _decide(t, refused, 0);
+            Lk memory k = _lk(3710 + 20 * i);
+            PqzPoolLinkOpen memory o = _lo(t, w.nullifier, k.k);
+            uint256 s = vm.snapshotState();
+            IPqzToken.PqzSignedVerdict memory v = _proveL(t, o, k.k);
+            vm.expectRevert(abi.encodeWithSelector(IPqzPool.PoolRecipientRefused.selector, _payee()));
+            IPqzPool(t).mtxPoolLink(o, k.k, P, v);
+            assertFalse(_linked(t, w.nullifier), "nothing consumed");
+            vm.revertToState(s);
+            vm.prank(issuer);
+            IRegulatedToken(t).freeze(_payee(), REF, 0, EnvKit.codeUidOf(t));
+            _link(t, o, k.k);
+            assertEq(_bal(t, _payee()), (w.fee + w.feeL) * SCALE, "the frozen payee receives the fee");
+            assertEq(_bal(t, refused), 0, "the refused recipient gets nothing");
+            vm.revertToState(s0);
+        }
     }
 
     /// Step B's recipient denied, not allowed or not eligible after step A: `PoolRecipientRefused(bob)`, the record
