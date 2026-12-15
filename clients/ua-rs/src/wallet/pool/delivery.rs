@@ -248,8 +248,7 @@ fn memo_seal(
 }
 
 /// The creator memo of `leaf`: `(a, passed)`; one refusal (`Aead`) for every memo that is not this leaf's.
-#[cfg_attr(not(feature = "vectors"), allow(dead_code))] // Task 22's recovery
-fn memo_open(
+pub(super) fn memo_open(
     key: &[u8],
     chain_uid: &Word,
     token: &[u8; 20],

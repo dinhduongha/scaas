@@ -38,3 +38,64 @@ TASKS["22"] = [
         "an ordinary receiver with toUA 0",
     ),
 ]
+
+# part 2: ua-rs's poolRecover, the first run (tests/zether_pool_recover.rs over state.json)
+_R = f"{UA}/src/wallet/pool/recover.rs"
+_T22 = ua_test("--features vectors --test zether_pool_recover")
+TASKS["22"] += [
+    (
+        "rec-change-index-from-deposit-record",
+        [(_R, "            let Some(cl) = word_at(&input.pages, ci) else {", "            let Some(cl) = word_at(&input.pages, n.at) else {")],
+        _T22,
+        "lineage_lines_on_bundle_and_compact",
+    ),
+    (
+        # an outgoing deposit traversed with this seed's nk (as if it were the payee's)
+        "rec-lineage-follows-payee-note",
+        [
+            (
+                _R,
+                "            out.lines.push(line(v, false, outcome));\n",
+                "            let mut l = line(v, false, outcome);\n"
+                "            let start = At { note: mine, owner: a0, at: r.leaf_index, ours: true, known: true };\n"
+                "            self.follow(input, &fvk, start, &mut l, &mut out)?;\n"
+                "            out.lines.push(l);\n",
+            )
+        ],
+        _T22,
+        "lineage_lines_on_bundle_and_compact",
+    ),
+    (
+        "rec-output-includes-rho",
+        [(_R, "            line.spends.push(RecoveredSpend {\n                nf,\n                kind,\n                change_index: ci,", "            line.spends.push(RecoveredSpend {\n                nf: *n.note.rho,\n                kind,\n                change_index: ci,")],
+        _T22,
+        "recover_returns_no_secret",
+    ),
+    ("rec-group-unrebuilt-as-outgoing", [(_R, "            let outcome = if boxed || !input.group {", "            let outcome = if true {")], _T22, "group_ua_deposits_unattributed"),
+    ("rec-single-seed-unrebuilt-as-unattributed", [(_R, "            let outcome = if boxed || !input.group {", "            let outcome = if boxed {")], _T22, "lineage_lines_on_bundle_and_compact"),
+    (
+        "rec-above-bound-as-unknown",
+        [(_R, "            Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => {\n                PoolAmount::AboveBound", "            Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => {\n                PoolAmount::Unknown")],
+        _T22,
+        "amount_at_and_above_the_bound",
+    ),
+    (
+        "rec-above-bound-unrebuilt-as-outgoing",
+        [(_R, "                let mut l = line(v, false, LineRoot::Undetermined);", "                let mut l = line(v, false, LineRoot::Outgoing);")],
+        _T22,
+        "amount_at_and_above_the_bound",
+    ),
+    (
+        "rec-head-not-written",
+        [(_R, "                if !line.spends.is_empty() {\n                    let entry = if n.known {", "                if false {\n                    let entry = if n.known {")],
+        _T22,
+        "lineage_lines_on_bundle_and_compact",
+    ),
+    (
+        # no continuation of a line of unknown value past its first spend
+        "rec-unknown-value-line-ends",
+        [(_R, "                (false, _) => 0,\n", "                (false, _) => {\n                    line.end = LineEnd::NotFollowed;\n                    return Ok(());\n                }\n")],
+        _T22,
+        "amount_at_and_above_the_bound",
+    ),
+]

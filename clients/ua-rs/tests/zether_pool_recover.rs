@@ -1,0 +1,689 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether pool L3 Task 22: `poolRecover` (ZAP-0053 "Recovery from the seed and state alone", ZAP-0074) over
+//! `smartcontracts/vectors/zether-pool/state.json`'s raw words, read at the pinned layout
+//! (`smartcontracts/evm/test/v2/layout/namespaces.json`, `zetherPool` and `zether`). The seeds are `derivations.json`'s
+//! (`ua/keys.json` `pq_kat` = a, `bip39_test` = b), each wallet's Zether UA `m/12381/60/0/7`, its native id the EVM key
+//! of account 0. The page-set reader is Task 21's (`zether_pool_scan.rs`), copied. UNAUDITED.
+
+use scaas_ua::wallet::{
+    DeliveryRecord, HiddenReader, LineEnd, LineRoot, Network, OwnTransfer, PoolAmount,
+    PoolDepositRecord, PoolPages, PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine,
+    RecoveredSpend, Wallet, ZetherPoolSpend, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+};
+use serde_json::Value;
+use std::collections::HashMap;
+
+type Word = [u8; 32];
+
+fn read(path: &str) -> Value {
+    let p = format!("{}/../../smartcontracts/{path}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{p}"))).unwrap()
+}
+
+fn hx(s: &Value) -> Vec<u8> {
+    hex::decode(s.as_str().unwrap().trim_start_matches("0x")).unwrap()
+}
+
+fn w32(s: &Value) -> Word {
+    hx(s).try_into().unwrap()
+}
+
+/// The seed `id`'s wallet, kept for the test's life (a handle of a dropped wallet is revoked).
+fn wallet(id: &str) -> &'static Wallet {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let k = read("vectors/ua/keys.json");
+    let m = k["mnemonics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == id)
+        .unwrap();
+    Box::leak(Box::new(
+        Wallet::from_mnemonic(
+            m["words"].as_str().unwrap(),
+            m["passphrase"].as_str().unwrap_or_default(),
+        )
+        .unwrap(),
+    ))
+}
+
+const A: &str = "pq_kat";
+const B: &str = "bip39_test";
+
+fn zua(w: &Wallet) -> Word {
+    w.zether_key(60, 0, 7).unwrap().ua()
+}
+
+fn history(name: &str) -> Value {
+    read("vectors/zether-pool/state.json")["histories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["name"] == name)
+        .unwrap_or_else(|| panic!("no history {name}"))
+        .clone()
+}
+
+fn pool(h: &Value) -> (Word, [u8; 20]) {
+    (w32(&h["chainUid"]), hx(&h["token"]).try_into().unwrap())
+}
+
+fn spend(w: &Wallet, h: &Value) -> ZetherPoolSpend {
+    let (c, t) = pool(h);
+    w.zether_pool_spend(zua(w), c, t).unwrap()
+}
+
+/// A page set's words and created code, read at the pinned layout.
+struct Set {
+    words: HashMap<Word, Word>,
+    code: HashMap<Vec<u8>, Vec<u8>>,
+    next: u64,
+    first: u64,
+    end: u64,
+}
+
+fn set(h: &Value, name: &str) -> Set {
+    let s = h["pageSets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == name)
+        .unwrap_or_else(|| panic!("no page set {name}"));
+    let pair = |p: &Value| (p[0].clone(), p[1].clone());
+    Set {
+        words: s["words"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(pair)
+            .map(|(k, v)| (w32(&k), w32(&v)))
+            .collect(),
+        code: s["code"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(pair)
+            .map(|(k, v)| (hx(&k), hx(&v)))
+            .collect(),
+        next: s["nextIndex"].as_u64().unwrap(),
+        first: s["deliveryFirst"].as_u64().unwrap(),
+        end: s["deliveryEnd"].as_u64().unwrap(),
+    }
+}
+
+/// `scaas.zether.pool`'s field `n` (its namespace slot).
+fn field(n: u8) -> Word {
+    field_of("zetherPool", n)
+}
+
+/// The namespace `ns`'s field `n`.
+fn field_of(ns: &str, n: u8) -> Word {
+    let j = read("evm/test/v2/layout/namespaces.json");
+    let mut root = w32(&j[ns]["root"]);
+    assert_eq!(root[31], 0, "an ERC-7201 root");
+    root[31] = n;
+    root
+}
+
+/// `slot + n` (a struct's later slots).
+fn plus(slot: &Word, n: u8) -> Word {
+    let mut w = *slot;
+    let (mut carry, mut i) = (u16::from(n), 32);
+    while carry != 0 && i > 0 {
+        i -= 1;
+        let x = u16::from(w[i]) + carry;
+        (w[i], carry) = ((x & 0xff) as u8, x >> 8);
+    }
+    w
+}
+
+/// `keccak256(key ‖ slot)`: a mapping's value at `key`.
+fn at(key: &Word, slot: &Word) -> Word {
+    scaas_ua::keccak256(&[&key[..], slot].concat())
+}
+
+fn idx(i: u64) -> Word {
+    let mut k = [0u8; 32];
+    k[24..].copy_from_slice(&i.to_be_bytes());
+    k
+}
+
+impl Set {
+    fn word(&self, slot: &Word) -> Word {
+        *self.words.get(slot).unwrap_or(&[0; 32])
+    }
+    fn leaves(&self) -> Vec<Word> {
+        let base = field(68);
+        (0..self.next)
+            .map(|i| self.word(&at(&idx(i), &base)))
+            .collect()
+    }
+    /// The delivery records of ordinals `first..end`: leaf index (bytes 0-3) and pointer (bytes 4-23) of each word.
+    fn deliveries(&self) -> Vec<(u64, Vec<u8>)> {
+        let base = field(75);
+        (self.first..self.end)
+            .map(|i| {
+                let w = self.word(&at(&idx(i), &base));
+                let leaf = u32::from_be_bytes(w[28..].try_into().unwrap());
+                (u64::from(leaf), self.code[&w[8..28].to_vec()].clone())
+            })
+            .collect()
+    }
+    /// `deposits[label]` (ZAP-0010): `depositor`, `ref`, `leafIndex`, `source`.
+    fn record(&self, label: &Word) -> (Word, Word, u64, u8) {
+        let b = at(label, &field(72));
+        let w2 = self.word(&plus(&b, 2));
+        let leaf = u32::from_be_bytes(w2[28..].try_into().unwrap());
+        (
+            self.word(&b),
+            self.word(&plus(&b, 1)),
+            u64::from(leaf),
+            w2[23],
+        )
+    }
+    /// `spends[0..spendCount)` (the counters word's bytes 16-23).
+    fn spends(&self) -> Vec<Word> {
+        let c = self.word(&field(5));
+        let n = u64::from_be_bytes(c[8..16].try_into().unwrap());
+        let base = field(71);
+        (0..n).map(|i| self.word(&at(&idx(i), &base))).collect()
+    }
+}
+
+/// Owned pages for [`PoolPages`].
+struct Pages {
+    leaves: Vec<Word>,
+    next: u64,
+    records: Vec<(u64, Vec<u8>)>,
+}
+
+impl Pages {
+    fn of(s: &Set) -> Pages {
+        Pages {
+            leaves: s.leaves(),
+            next: s.next,
+            records: s.deliveries(),
+        }
+    }
+    fn with<T>(&self, f: impl FnOnce(&PoolPages<'_>) -> T) -> T {
+        let d: Vec<DeliveryRecord<'_>> = self
+            .records
+            .iter()
+            .map(|(i, c)| DeliveryRecord {
+                leaf_index: *i,
+                code: c,
+            })
+            .collect();
+        f(&PoolPages {
+            start: 0,
+            leaves: &self.leaves,
+            next_index: self.next,
+            deliveries: &d,
+        })
+    }
+}
+
+/// The pool's records of a page set, read at the pinned layout: every `depositLabels` record, every spend record,
+/// `poolNonce(ua)`, and the UA's own transfers to the sink (`R` and, on commit-reveal, the memo, by each hidden
+/// deposit's `entryRef`, its counter found by its label).
+struct Records {
+    deposits: Vec<PoolDepositRecord>,
+    spends: Vec<PoolSpendRecord>,
+}
+
+impl Set {
+    fn bytes_at(&self, slot: &Word) -> Vec<u8> {
+        let w = self.word(slot);
+        if w[31] & 1 == 0 {
+            return w[..usize::from(w[31] / 2)].to_vec();
+        }
+        let n = (u64::from_be_bytes(w[24..].try_into().unwrap()) / 2) as usize;
+        let base = scaas_ua::keccak256(slot);
+        (0..n.div_ceil(32))
+            .flat_map(|i| self.word(&plus_n(&base, i as u64)))
+            .take(n)
+            .collect()
+    }
+    fn records(&self) -> Records {
+        let labels = field(73);
+        let n = u64::from_be_bytes(self.word(&labels)[24..].try_into().unwrap());
+        let base = scaas_ua::keccak256(&labels);
+        let deposits = (0..n)
+            .map(|i| {
+                let label = self.word(&plus_n(&base, i));
+                let (depositor, reference, leaf_index, source) = self.record(&label);
+                PoolDepositRecord {
+                    label,
+                    depositor,
+                    reference,
+                    leaf_index,
+                    source,
+                }
+            })
+            .collect();
+        let spends = self
+            .spends()
+            .into_iter()
+            .map(|nf| PoolSpendRecord {
+                nf,
+                record: self.word(&at(&nf, &field(69))),
+                w_memo: self.word(&at(&nf, &field(70))),
+            })
+            .collect();
+        Records { deposits, spends }
+    }
+    fn pool_nonce(&self, ua: &Word) -> u64 {
+        u64::from_be_bytes(self.word(&at(ua, &field(74)))[24..].try_into().unwrap())
+    }
+    /// The UA's own transfers behind its hidden deposits: `(nonce, R, memo)`.
+    fn transfers(&self, h: &Value, ua: &Word, r: &Records) -> Vec<(u64, Vec<u8>, Option<Vec<u8>>)> {
+        let (c, t) = pool(h);
+        r.deposits
+            .iter()
+            .filter(|d| d.source == 1 && d.depositor == *ua)
+            .map(|d| {
+                let nonce = (0..64)
+                    .find(|n| {
+                        zether_prover::pool::label(
+                            &c,
+                            &t,
+                            ua,
+                            zether_prover::pool::DepositSource::Hidden,
+                            *n,
+                        ) == d.label
+                    })
+                    .expect("the deposit's counter");
+                let rec = {
+                    let s = at(&d.reference, &field_of("zether", 9));
+                    if self.word(&s) != [0; 32] {
+                        self.bytes_at(&s)
+                    } else {
+                        let p = self.word(&at(&d.reference, &field_of("zether", 10)));
+                        self.code[&p[12..].to_vec()][1..].to_vec()
+                    }
+                };
+                let memo = self.bytes_at(&at(&d.reference, &field_of("zether", 11)));
+                (nonce, rec, (!memo.is_empty()).then_some(memo))
+            })
+            .collect()
+    }
+}
+
+fn plus_n(slot: &Word, n: u64) -> Word {
+    let mut w = *slot;
+    let mut carry = u128::from(n);
+    for i in (0..32).rev() {
+        if carry == 0 {
+            break;
+        }
+        let x = u128::from(w[i]) + carry;
+        w[i] = (x & 0xff) as u8;
+        carry = x >> 8;
+    }
+    w
+}
+
+#[allow(clippy::too_many_arguments)]
+/// A run over a whole page set for `ua` on the spend handle `sp`; `hidden` the UA's Zether key reads its deposits.
+fn recover(
+    w: &Wallet,
+    sp: &ZetherPoolSpend,
+    h: &Value,
+    s: &Set,
+    creator: bool,
+    group: bool,
+    zether: bool,
+    entries: &[String],
+) -> RecoverOut {
+    let ua = sp.ua();
+    let p = Pages::of(s);
+    let r = s.records();
+    let tr = s.transfers(h, &ua, &r);
+    let transfers: Vec<OwnTransfer<'_>> = tr
+        .iter()
+        .map(|(n, rec, memo)| OwnTransfer {
+            nonce: *n,
+            record: rec,
+            memo: memo.as_deref(),
+        })
+        .collect();
+    let key = w.zether_key(60, 0, 7).unwrap();
+    let bound = h["boundBits"].as_u64().map_or(20, |b| b as u32);
+    let reader = HiddenReader {
+        key: &key,
+        chain_id: 31337,
+        y_aud: None,
+        table_bits: 18,
+        bound_bits: bound,
+    };
+    p.with(|pp| {
+        sp.pool_recover(
+            &RecoverInput {
+                creator,
+                group,
+                pages: *pp,
+                deposits: &r.deposits,
+                spends: &r.spends,
+                public_nonces: s.pool_nonce(&ua),
+                transfers: &transfers,
+                versions: &[1],
+                entries,
+            },
+            zether.then_some(&reader),
+        )
+    })
+    .unwrap()
+}
+
+fn ws(l: &RecoveredLine) -> Vec<(u8, PoolAmount)> {
+    l.spends.iter().map(|s| (s.kind, s.w)).collect()
+}
+
+const V: u64 = 1_000;
+
+/// ZAP-0053 (1)-(2) on a `LINEAGE` token, BUNDLE and COMPACT (the commit-reveal deposit's `v` by the prover's pool
+/// branch): seed a's own line (a hidden self-deposit, two partial withdraws) followed to its live note with its head
+/// kept; the hidden-amount withdraw's `w` from `wMemo`; a's hidden deposit for b `Outgoing` from the seed alone (the
+/// rebuild ran and gave another leaf; a single-seed UA: never `Unattributed`).
+#[test]
+fn lineage_lines_on_bundle_and_compact() {
+    let a = wallet(A);
+    for name in ["lineage_bundle", "lineage_compact"] {
+        let h = history(name);
+        let s = set(&h, "final");
+        let out = recover(a, &spend(a, &h), &h, &s, false, false, true, &[]);
+        let own: Vec<&RecoveredLine> = out
+            .lines
+            .iter()
+            .filter(|l| l.outcome == LineRoot::Own)
+            .collect();
+        assert_eq!(
+            own.len(),
+            2,
+            "{name}: the own line and the credit's line: {out:?}"
+        );
+        let l = own[0];
+        assert_eq!(l.v, PoolAmount::Value(V), "{name}: the hidden deposit's v");
+        assert_eq!(
+            ws(l),
+            vec![(1, PoolAmount::Value(300)), (1, PoolAmount::Value(200))],
+            "{name}"
+        );
+        assert_eq!(
+            l.live_v,
+            PoolAmount::Value(V - 500),
+            "{name}: the live note"
+        );
+        let LineEnd::Live(head) = l.end else {
+            panic!("{name}: {l:?}")
+        };
+        assert_eq!(head, l.spends[1].change_index);
+        let kept: Vec<_> = out.kept.iter().filter(|k| k.root == l.root).collect();
+        assert_eq!(
+            kept.len(),
+            1,
+            "{name}: one head per line followed past a spend"
+        );
+        assert_eq!((kept[0].position, kept[0].mark), (head, POOL_MARK_HEAD));
+        let c = own[1];
+        assert_eq!(
+            ws(c),
+            vec![(3, PoolAmount::Value(250))],
+            "{name}: w from wMemo"
+        );
+        assert_eq!(c.live_v, PoolAmount::Value(V - 250), "{name}");
+        let o: Vec<&RecoveredLine> = out
+            .lines
+            .iter()
+            .filter(|l| l.outcome == LineRoot::Outgoing)
+            .collect();
+        assert_eq!(o.len(), 1, "{name}: a's hidden deposit for b: {out:?}");
+        assert_eq!(
+            (o[0].v, o[0].end),
+            (PoolAmount::Value(V), LineEnd::Untraversed),
+            "{name}"
+        );
+        assert!(
+            out.lines
+                .iter()
+                .all(|l| l.outcome != LineRoot::Unattributed),
+            "{name}: a single-seed UA"
+        );
+    }
+}
+
+/// The payee's side (ZAP-0053 (3)): b's received note found by its delivery and its line live; b's own hidden
+/// self-deposit spent by a hidden-amount withdraw (a credit to a), followed.
+#[test]
+fn received_note_and_own_line_of_the_payee() {
+    let b = wallet(B);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let out = recover(b, &spend(b, &h), &h, &s, false, false, true, &[]);
+    let r: Vec<&RecoveredLine> = out
+        .lines
+        .iter()
+        .filter(|l| matches!(l.outcome, LineRoot::Received { kem_version: 1 }))
+        .collect();
+    assert_eq!(r.len(), 1, "{out:?}");
+    assert_eq!(
+        (r[0].v, r[0].k, r[0].end),
+        (PoolAmount::Value(V), 1, LineEnd::Live(r[0].root))
+    );
+    let own = out
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Own)
+        .expect("b's own line");
+    assert_eq!(ws(own), vec![(3, PoolAmount::Value(150))]);
+}
+
+/// A native id's public deposit restored by the same wallet's handle of that id, and its ragequit (ZAP-0053; Codex
+/// L3L4 A-1): the line ends at the ragequit with the note's value.
+#[test]
+fn native_id_public_deposit_and_its_ragequit() {
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let nat = a.native_key(Network::Evm, 0, None).unwrap();
+    let mut id = [0u8; 32];
+    id[12..]
+        .copy_from_slice(&hex::decode(nat.address().unwrap().trim_start_matches("0x")).unwrap());
+    let (c, t) = pool(&h);
+    let sp = a.zether_pool_spend(id, c, t).unwrap();
+    let out = recover(a, &sp, &h, &s, false, false, false, &[]);
+    assert_eq!(out.lines.len(), 1, "{out:?}");
+    let l = &out.lines[0];
+    assert_eq!(
+        (l.outcome, l.v, l.end),
+        (LineRoot::Own, PoolAmount::Value(V), LineEnd::Ragequit)
+    );
+    assert_eq!(ws(l), vec![(2, PoolAmount::Value(V))]);
+}
+
+/// The full-record amount held to the device's bound (CTR-ZTH-0019, D-10; `boundBits` 20): a's hidden self-deposit of
+/// 2^20 recovered and followed as own; the one of 2^20 + 1 `above bound`, `Undetermined` (no rebuild ran: never
+/// `Outgoing`, R3-3), its record kept in the output.
+#[test]
+fn amount_at_and_above_the_bound() {
+    let a = wallet(A);
+    let h = history("bound_bundle");
+    let s = set(&h, "final");
+    let out = recover(a, &spend(a, &h), &h, &s, false, false, true, &[]);
+    assert!(
+        out.lines
+            .iter()
+            .any(|l| l.outcome == LineRoot::Own && l.v == PoolAmount::Value(1 << 20)),
+        "{out:?}"
+    );
+    let above: Vec<_> = out
+        .lines
+        .iter()
+        .filter(|l| l.v == PoolAmount::AboveBound)
+        .collect();
+    let unspent: Vec<_> = above.iter().filter(|l| l.spends.is_empty()).collect();
+    assert_eq!(unspent.len(), 1, "2^20 + 1, unspent: {out:?}");
+    assert_eq!(
+        unspent[0].outcome,
+        LineRoot::Undetermined,
+        "an unrun rebuild is no mismatch"
+    );
+    assert_eq!(unspent[0].end, LineEnd::Untraversed);
+    // the two deposits of 2^21, each spent by a hidden-amount withdraw: own once their nullifiers are in the spend
+    // pages, followed as lines of unknown value (`w` unverified), a head of unknown value kept for each
+    for l in above.iter().filter(|l| !l.spends.is_empty()) {
+        assert_eq!(l.outcome, LineRoot::Own, "{l:?}");
+        assert!(matches!(l.spends[0].w, PoolAmount::Unverified(_)), "{l:?}");
+        assert_eq!(l.live_v, PoolAmount::AboveBound);
+        let k = out
+            .kept
+            .iter()
+            .find(|k| k.root == l.root)
+            .expect("its head");
+        assert_eq!(k.mark, POOL_MARK_HEAD_UNKNOWN);
+    }
+}
+
+/// `recover_returns_no_secret`: the output's field set is closed and listed (every struct destructured with no rest
+/// pattern, every outcome value matched); a value the run returns is never the note's `ρ`, the handle's `nk` or an
+/// owner address.
+#[test]
+fn recover_returns_no_secret() {
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let sp = spend(a, &h);
+    let out = recover(a, &sp, &h, &s, false, false, true, &[]);
+    let RecoverOut { lines, kept, stale } = &out;
+    assert!(stale.is_empty());
+    let mut words: Vec<Word> = Vec::new();
+    for l in lines {
+        let RecoveredLine {
+            root: _,
+            label,
+            v,
+            passed: _,
+            k: _,
+            outcome,
+            spends,
+            end,
+            live_v,
+        } = l;
+        words.push(*label);
+        for x in [v, live_v] {
+            match x {
+                PoolAmount::Value(_)
+                | PoolAmount::Unknown
+                | PoolAmount::AboveBound
+                | PoolAmount::Unverified(_) => {}
+            }
+        }
+        match outcome {
+            LineRoot::Own
+            | LineRoot::Received { .. }
+            | LineRoot::Outgoing
+            | LineRoot::Unattributed
+            | LineRoot::Undetermined => {}
+        }
+        match end {
+            LineEnd::Live(_) | LineEnd::Ragequit | LineEnd::NotFollowed | LineEnd::Untraversed => {}
+        }
+        for RecoveredSpend {
+            nf,
+            kind: _,
+            change_index: _,
+            w: _,
+            fee: _,
+        } in spends
+        {
+            words.push(*nf);
+        }
+    }
+    for k in kept {
+        assert_eq!(
+            k.entry.len(),
+            scaas_ua::wallet::POOL_ENTRY_LEN,
+            "a sealed entry of the fixed length"
+        );
+    }
+    let a0 = sp.address(0, 0).unwrap();
+    assert!(!words.contains(&a0), "no owner address");
+    // the labels are public and the nullifiers the spend records'; nothing else is a word of the output
+    let r = s.records();
+    for x in &words {
+        assert!(r.deposits.iter().any(|d| d.label == *x) || r.spends.iter().any(|s| s.nf == *x));
+    }
+}
+
+fn outcomes(out: &RecoverOut) -> Vec<LineRoot> {
+    let mut o: Vec<LineRoot> = out.lines.iter().map(|l| l.outcome).collect();
+    o.sort_by_key(|x| format!("{x:?}"));
+    o
+}
+
+/// A group UA's deposits (ZAP-0053; Codex L3L4 A-2, R2-3): its counters are shared, so a deposit this seed cannot
+/// rebuild and its box does not attribute is `Unattributed`, never outgoing. On the msig M: member A's restore finds its
+/// own self-deposit, member B's deposit on A's request received, B's self-deposit and B's deposit for a's Zether UA
+/// unattributed; member B's restore the mirror (A's request paid by B: unattributed from B's seed alone). The group-key
+/// UA G's self-deposit is own for the seed that built it.
+#[test]
+fn group_ua_deposits_unattributed() {
+    let (a, b) = (wallet(A), wallet(B));
+    let h = history("group_uas");
+    let s = set(&h, "final");
+    let (c, t) = pool(&h);
+    let m = w32(&h["msig"]);
+    let run = |w: &Wallet, ua: Word| {
+        let sp = w.zether_pool_spend(ua, c, t).unwrap();
+        recover(w, &sp, &h, &s, false, true, false, &[])
+    };
+    let rec = LineRoot::Received { kem_version: 1 };
+    let (u, own) = (LineRoot::Unattributed, LineRoot::Own);
+    let sorted = |mut v: Vec<LineRoot>| {
+        v.sort_by_key(|x| format!("{x:?}"));
+        v
+    };
+    assert_eq!(
+        outcomes(&run(a, m)),
+        sorted(vec![own, rec, u, u]),
+        "member A"
+    );
+    assert_eq!(outcomes(&run(b, m)), sorted(vec![own, u, u, u]), "member B");
+    let g = run(a, w32(&h["group"]));
+    assert_eq!(outcomes(&g), vec![own], "G's self-deposit");
+}
+
+/// R2-4: on `dummy_lineage` (a hidden self-deposit with a dummy delivery), scan plus recovery show the note once: the
+/// dummy record opens for no version, and the recovery's own line is the only one at that position.
+#[test]
+fn dummy_delivery_shows_the_note_once() {
+    let a = wallet(A);
+    let h = history("dummy_lineage");
+    for name in ["unspent", "spent"] {
+        let s = set(&h, name);
+        let sp = spend(a, &h);
+        let out = recover(a, &sp, &h, &s, false, false, true, &[]);
+        let scanned = Pages::of(&s)
+            .with(|pp| sp.pool_scan(&[1], false, pp, &[]))
+            .unwrap();
+        let mut at: Vec<u64> = out.lines.iter().map(|l| l.root).collect();
+        at.extend(scanned.notes.iter().map(|n| n.position));
+        let mut u = at.clone();
+        u.sort_unstable();
+        u.dedup();
+        assert_eq!(
+            u.len(),
+            at.len(),
+            "{name}: one note per position: {out:?} {scanned:?}"
+        );
+        assert_eq!(
+            out.lines
+                .iter()
+                .filter(|l| l.outcome == LineRoot::Own)
+                .count(),
+            1,
+            "{name}"
+        );
+    }
+}

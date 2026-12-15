@@ -44,6 +44,7 @@ mod hidden;
 mod issue;
 mod kept;
 mod ragequit;
+mod recover;
 mod scan;
 mod signed;
 mod view;
@@ -76,6 +77,10 @@ pub use kept::{
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
+pub use recover::{
+    HiddenReader, KeptEntry, LineEnd, LineRoot, OwnTransfer, PoolAmount, PoolDepositRecord,
+    PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+};
 pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
 pub use signed::{
     sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
@@ -315,18 +320,14 @@ impl ZetherPoolSpend {
         salt: &[u8; 16],
         owner: &Word,
     ) -> Result<Zeroizing<Word>> {
-        canonical(owner)?;
-        fs(
+        rho_of(
             &self.fvk(ps)?,
-            &[
-                b"SCAAS-ZAP-RHO-V1",
-                &self.chain_uid,
-                &self.token,
-                &[source],
-                &nonce.to_be_bytes(),
-                salt,
-                owner,
-            ],
+            &self.chain_uid,
+            &self.token,
+            source,
+            nonce,
+            salt,
+            owner,
         )
     }
 
@@ -345,19 +346,52 @@ impl ZetherPoolSpend {
 
     /// `ρ′` under `LINEAGE` (`owner2` none), `ρ′_free` under `CREATOR` (`owner2` the change leaf's owner).
     fn rho_change(&self, ps: &[u8], nf: &Word, owner2: Option<&Word>) -> Result<Zeroizing<Word>> {
-        canonical(nf)?;
-        owner2.map_or(Ok(()), canonical)?;
-        let o2: &[u8] = owner2.map_or(&[], |o| o);
-        fs(
-            &self.fvk(ps)?,
-            &[b"SCAAS-ZAP-CHANGE-V1", &self.chain_uid, &self.token, nf, o2],
-        )
+        rho_change_of(&self.fvk(ps)?, &self.chain_uid, &self.token, nf, owner2)
     }
 
     /// The creator memo key of `leaf` (ZAP-0055).
     fn creator_memo_key(&self, ps: &[u8], leaf: &Word) -> Result<Zeroizing<Vec<u8>>> {
         memo_key(&self.fvk(ps)?, &self.chain_uid, &self.token, leaf)
     }
+}
+
+/// A deposit's `ρ` under `fvkSeed` (ZAP-0053 "A deposit's `ρ`"; `owner < r`).
+fn rho_of(
+    fvk: &[u8],
+    chain_uid: &Word,
+    token: &[u8; 20],
+    source: u8,
+    nonce: u64,
+    salt: &[u8; 16],
+    owner: &Word,
+) -> Result<Zeroizing<Word>> {
+    canonical(owner)?;
+    fs(
+        fvk,
+        &[
+            b"SCAAS-ZAP-RHO-V1",
+            chain_uid,
+            token,
+            &[source],
+            &nonce.to_be_bytes(),
+            salt,
+            owner,
+        ],
+    )
+}
+
+/// `ρ′` (`owner2` none) or `ρ′_free` (`owner2` the change leaf's owner) under `fvkSeed`.
+fn rho_change_of(
+    fvk: &[u8],
+    chain_uid: &Word,
+    token: &[u8; 20],
+    nf: &Word,
+    owner2: Option<&Word>,
+) -> Result<Zeroizing<Word>> {
+    canonical(nf)?;
+    owner2.map_or(Ok(()), canonical)?;
+    let o2: &[u8] = owner2.map_or(&[], |o| o);
+    fs(fvk, &[b"SCAAS-ZAP-CHANGE-V1", chain_uid, token, nf, o2])
 }
 
 /// `HKDF(fvkSeed, ∅, "SCAAS-ZAP-CREATOR-MEMO-V1" ‖ chainUid ‖ token ‖ Fr32be(leaf), 32)`.

@@ -206,6 +206,11 @@ pub use pool::{
 pub use pool::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
 #[cfg(feature = "zether")]
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
+#[cfg(feature = "zether")]
+pub use pool::{
+    HiddenReader, KeptEntry, LineEnd, LineRoot, OwnTransfer, PoolAmount, PoolDepositRecord,
+    PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+};
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
 #[cfg(feature = "pqz")]

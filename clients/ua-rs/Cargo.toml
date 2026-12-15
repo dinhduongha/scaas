@@ -505,6 +505,11 @@ required-features = ["zether", "fam-evm"]
 name = "zether_pool_scan"
 required-features = ["zether"]
 
+# zether-pool L3 Task 22: poolRecover over state.json (a native EVM key among the seeds' handles: `fam-evm`)
+[[test]]
+name = "zether_pool_recover"
+required-features = ["zether", "fam-evm"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

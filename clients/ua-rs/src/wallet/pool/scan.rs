@@ -85,7 +85,7 @@ const VERSIONS_MAX: usize = super::POOL_KNOWN_VERSIONS_MAX;
 const CODE_MAX: usize = 2 + KEM_CT + SEALED_NOTE + 49;
 
 /// The two sealed fields of a scheme-1 record, or `None` (another scheme or shape: not this handle's to open).
-fn sealed(code: &[u8]) -> Option<(&[u8], &[u8])> {
+pub(super) fn sealed(code: &[u8]) -> Option<(&[u8], &[u8])> {
     let body = code.strip_prefix(&[0x00, 0x01])?;
     let (ct, rest) = body.split_at_checked(KEM_CT)?;
     Some((ct, rest.get(..SEALED_NOTE)?))
@@ -255,7 +255,7 @@ pub(super) trait Reader: Pocket {
 }
 
 /// `Argument` for a run longer than its bound, pages past the leaf count or a word `≥ r`; else the pages' end.
-fn pages_ok(p: &PoolPages<'_>) -> Result<u64> {
+pub(super) fn pages_ok(p: &PoolPages<'_>) -> Result<u64> {
     let end = p
         .start
         .checked_add(p.leaves.len() as u64)
@@ -268,7 +268,7 @@ fn pages_ok(p: &PoolPages<'_>) -> Result<u64> {
 }
 
 /// The pages' leaf word at `index`, if given.
-fn word_at<'a>(p: &PoolPages<'a>, index: u64) -> Option<&'a Word> {
+pub(super) fn word_at<'a>(p: &PoolPages<'a>, index: u64) -> Option<&'a Word> {
     p.leaves
         .get(usize::try_from(index.checked_sub(p.start)?).ok()?)
         .filter(|_| index < p.next_index)
