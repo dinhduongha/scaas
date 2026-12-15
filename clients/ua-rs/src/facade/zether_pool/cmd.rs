@@ -298,6 +298,7 @@ fn keys() -> Result<&'static PoolKeys> {
 
 thread_local! {
     static DISPATCHED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static COUNT_REFUSED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 /// Test-only (feature `vectors`): how many commands on this thread passed the reader and their allow-list (an unknown
@@ -305,6 +306,13 @@ thread_local! {
 #[cfg(feature = "vectors")]
 pub fn vectors_pool_dispatched() -> usize {
     DISPATCHED.with(|n| n.get())
+}
+
+/// Test-only (feature `vectors`): how many lists on this thread the door itself refused by their count (a page run, an
+/// entry list, any bounded list), before any element was read; the wallet's own bounds behind it are not counted.
+#[cfg(feature = "vectors")]
+pub fn vectors_pool_count_refusals() -> usize {
+    COUNT_REFUSED.with(|n| n.get())
 }
 
 /// The bounded read and the command's allow-list, on `door`.
@@ -351,9 +359,12 @@ fn u64v(v: &Value) -> Result<u64> {
     }
 }
 fn listv(v: &Value, max: usize) -> Result<&Vec<Value>> {
-    v.as_array()
-        .filter(|a| a.len() <= max)
-        .ok_or(Error::Argument)
+    let a = v.as_array().ok_or(Error::Argument)?;
+    if a.len() > max {
+        COUNT_REFUSED.with(|n| n.set(n.get() + 1));
+        return Err(Error::Argument);
+    }
+    Ok(a)
 }
 
 impl<'a> F<'a> {

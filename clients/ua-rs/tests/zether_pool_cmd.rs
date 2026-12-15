@@ -325,13 +325,23 @@ fn the_largest_command_fits_the_cap() {
                 "{cmd} {why}: past the cap, not the count"
             );
             #[cfg(feature = "vectors")]
-            let before = scaas_ua::wallet::vectors_pool_entry_parses();
+            let (before, door) = (
+                scaas_ua::wallet::vectors_pool_entry_parses(),
+                scaas_ua::facade::zether_pool::cmd::vectors_pool_count_refusals(),
+            );
             refused(on(&d, SPEND, cmd, b.as_bytes()), &format!("{cmd}: {why}"));
             #[cfg(feature = "vectors")]
             assert_eq!(
                 scaas_ua::wallet::vectors_pool_entry_parses(),
                 before,
                 "{cmd}: {why} parsed an entry"
+            );
+            // the door's own count refused it (the wallet's bound behind it is a second guard, not this one)
+            #[cfg(feature = "vectors")]
+            assert_eq!(
+                scaas_ua::facade::zether_pool::cmd::vectors_pool_count_refusals(),
+                door + 1,
+                "{cmd}: {why} not refused by the door's count"
             );
         }
     }
