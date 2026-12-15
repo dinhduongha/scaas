@@ -216,8 +216,8 @@ applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
   (the pool cell). Run `../../scripts/capped cargo test --locked --features <cell>` with the task's test
   files or filtered library tests and build with those features. Keep the pool cell without `user-profile`
   for Task 5's plain-store test and its mutant. For profile-backed tests and their mutants use the pool
-  cell plus `user-profile,test-hooks` (debug only), including Task 5's reopen tests and Task 29's export
-  check. Gate only the profile cases on these features in mixed test files. Keep `test-hooks` out of
+  cell plus `user-profile,test-hooks` (debug only), including Task 5's reopen tests, Task 6's
+  checkpoint failures and Task 29's export check. Gate only the profile cases on these features in mixed test files. Keep `test-hooks` out of
   release and binding builds.
   At group end run the affected suites and `../../scripts/capped cargo clippy --locked
   --all-targets --features <cell> -- -D warnings` in both pool cells and CI's original cell. For changes
@@ -471,7 +471,8 @@ attestations; the dedications with their display data) rest sealed, never in cle
 `ua-rs` seals each entry separately. For ordinary accounts store each returned entry in the SDK's `SecureStore`
 under its scope and public name, including both label and built leaf for an outgoing deposit. Keep pool items separate by
 `chainUid:ua:token` and pool. The SDK passes openings back to the facade sealed and holds no sealing key. No pool call
-needs `user-profile`. There is no store count limit. Never remove, replace or refuse an entry to make room.
+needs `user-profile`. In a profile use [CLI-UPR-0019's Zether tree](../../clients/scaas-sdk.md#pool-manifests).
+Follow the [checkpoint commit rule](../../decisions/ARCH-POS-0031.md#delivery-coverage).
 Select only the entries for the requested line or positions and the heads to follow, within L3's length and
 count bounds per command. Follow additional lines in further calls over the same pages. Keep a sealed head
 without a value for an unknown or above-bound line and exclude it from proving.
@@ -508,8 +509,12 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
   In `hidden_pool_session` write the same records and a pending row, count persistent writes including
   keys and `sdk.state`, and assert zero throughout, including lock. Check the in-flight list and empty
   reopened session. An ordinary account writes and reopens its records. Task 31 repeats with live calls.
-- [ ] **Steps 2–4:** red, implement over the existing store interfaces, green; G-sdk.
-- [ ] **Step 5: Mutants** (`ZPL4_TASK=5`): `store-key-without-chain-uid`; `store-record-in-sdk-state`;
+  Include the [profile storage tests](2026-12-09-pqz-anonymity-l4.md#profile-pool-tests) with
+  Zether entries. Task 6 tests checkpoint publication.
+- [ ] **Steps 2–4:** red first, implement the shared `clients/scaas-profile` changes if first (controller
+  call 2), then the SDK records over the existing store interfaces. Run G-sdk and the affected profile gates.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=5`): the linked profile storage mutants, `store-key-without-chain-uid`,
+  `store-record-in-sdk-state`;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`, `pass-whole-store` by `only_requested_entries_per_call`,
   `store-needs-profile` (`pool_records_without_user_profile` red). Kill persistence of a hidden entry name
   or operation row and omission of the lock listing with `hidden_pool_session`.
@@ -539,9 +544,14 @@ checkpoint and restore it with the matching local state. Apply the
   for another leaf. Assert no stale note, balance or proving input and removal of the stale entry. Replay with
   the same leaf as the control. Task 9 repeats the test with a replacement opening. Roll back a covered
   delivery position, reuse it on the new branch and assert that the replacement is uncovered.
+  In `checkpoint_survives_store_failure` reuse Task 5's boundary fixture. Fail the write of entry
+  65,537 and, separately, the checkpoint write after all entries. Assert the injected error, no
+  partial results and zero sends. Reopen with the prior entries, line heads, cursor and key coverage
+  unchanged. Retry and check all entries and one advance. Repeat on a plain store.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=6`): `ckpt-epoch-ignored`; `ckpt-hash-unchecked`;
   `ckpt-assoc-root-unchecked`, `reuse-opening-before-replay` each killed by its test.
+  The failed-write cases kill early checkpoint publication and exposing an uncommitted head.
 - [ ] **Step 6: Commit** `zether-pool L4 T6: checkpoints`.
 
 **Closes:** ZAP-0056's checkpoint paragraph.
@@ -1206,12 +1216,12 @@ announce reader or its EVM twin), `src/op/submit.rs`; `tests/common/fake_chain.r
 
 **Required properties:** the SDK reads, per gateway of its list, the announce's `pool_tokens` object for the token
 (`relayer`, `fee_min.withdraw`, `fee_min.withdraw_hidden`, `fee_min.deposit_hidden`, `fee0_entries`; ZAP-0089), bounded and with unknown fields refused
-as the client refuses them today. Withdraws use their own schedule. For a hidden deposit skip gateways
-that lack `fee_min.deposit_hidden` or whose minimum exceeds the token's fixed `confidentialFee()`.
-Use ZAP-0089's announced `relayer`, the native id of `fee_recipient` (address left-padded with zeros
-to 32 bytes, zero when unset under ZAP-0089's zero-minimum rule). Post a pool entry at `POST /v1/op` as named
+as the client refuses them today. Withdraws use their own schedule. For a hidden deposit derive each
+candidate's effective inner fee from its announced `relayer` under ZAP-0077's hidden-deposit row.
+Use the native id of `fee_recipient` (address left-padded with zeros to 32 bytes, zero when unset).
+Require `fee_min.deposit_hidden` at or below that effective fee. Post a pool entry at `POST /v1/op` as named
 fields; a relayer-bound entry (either withdraw, a hidden deposit) is posted to its relayer only, never as the same
-bytes to another gateway; a fee-0 signed entry goes to every gateway chosen that lists it; the `intent_id` is
+bytes to another gateway, even at zero fee. Fan out only entries listed in `fee0_entries`. The `intent_id` is
 computed locally from L3's digests as ZAP-0090's table says and sent with the post; the status's `reason` is read
 as a hint that changes what is shown and never ends an operation (ZAP-0091).
 
@@ -1228,14 +1238,16 @@ expect `SubmitPathNone`, zero sends and zero posts. With a payer self-relay to t
 `standalone-write-posted-to-ua-register` here. Tasks 11 and 14 exercise the public calls.
 
 - [ ] **Step 1: tests:** parse the announce, refuse a missing required field and an oversized body.
-  Pass over an absent hidden-deposit minimum or one above the fixed fee and select the next listing
-  gateway at equality. Check the native beneficiary bytes. Use prepared fixtures for the following
-  cases until the pool calls exist. Post a withdraw to one gateway only and fan out a public deposit.
+  With `confidentialFee() = 5`, skip a missing hidden-deposit minimum and a minimum of 6. Accept
+  a nonzero recipient at 5. For an unset recipient skip a minimum of 1 and accept 0. Check the native
+  beneficiary bytes and one post even with two eligible zero-fee gateways. Use prepared fixtures
+  for all post tests until the pool calls exist. Post a withdraw to one gateway only and fan out a public deposit.
   Check per-gateway counters and compare `intent_id` to the vector digest for the same fields.
   With an unspent nullifier, `POOL_REPROVE` leaves the row live.
 - [ ] **Steps 2–4:** red, implement, green; G-rpc, G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=18`): `door-relayer-bound-fans-out`; `door-status-ends-row`;
-  `door-intent-id-from-gateway` (the id taken from the answer); each killed by its test.
+  `door-intent-id-from-gateway` (the id taken from the answer). The unset-recipient test also kills
+  selection against the configured fee alone.
 - [ ] **Step 6: Commit** `zether-pool L4 T18: the wallet's door`.
 
 **Closes:** ZAP-0078's write rule and its exception; the client side of ZAP-0089 … ZAP-0091.
@@ -1312,14 +1324,16 @@ L3 Task 16's refusal).
   count-zero refusal and the genuine unlanded request served as latest. Check which version the payer
   uses and ZAP-0077's old-request and new-key recovery outcomes.
   For a FROST self-deposit assert the disclosure on each device before the first signature share, with
-  no member check. Use an attested `msig` as control. For each view tier assert `AnonTierRefused` with
-  zero posts or RPC writes. The spend handle posts to the listing gateway on the same fixture.
+  no member check. Use an attested `msig` as control. After setup reset the counters. For each view
+  tier require `AnonTierRefused` with zero signing calls, gateway posts and RPC writes. On the same
+  fixture the spend handle signs and posts to the listing gateway.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=20`): `dp-dummy-input-ignored`; `dp-dummy-written-unasked`;
   `dp-chain-word-unchecked`; `dp-kem-hash-unchecked`;
   `dp-payee-key-read-on-request` and `dp-creator-passed-zero-for-other-owner`. Kill skipping the
-  published-hash comparison, signing before disclosure and `tier-refusal-after-send` (move the refusal
-  past the gateway post) with the hash, signature-order and post-count tests respectively.
+  published-hash comparison and signing before disclosure with the hash and signature-order tests.
+  For `dp-tier-wrong-error` map the SDK's view-handle refusal to `Argument`. The named-error assertion
+  must fail with the L3 handle types unchanged and all three counters still zero.
 - [ ] **Step 6: Commit** `zether-pool L4 T20: public deposit`.
 
 **Closes:** ZAP-0077's public-deposit row.
@@ -1334,8 +1348,9 @@ L3 Task 16's refusal).
 **Required properties:** inputs token, amount, payee (as the public deposit's), the dummy delivery record's input
 as Task 20's (ruling 11, repeat both mutants), the relayer selected by Task 18 and optional `auditor`
 (`ZetherAuditorChoice`, CTR-ZTH-0042). Bind `t.beneficiaryUA` to that gateway's announced native id.
-Charge exactly `confidentialFee()`. Add no beneficiary kind or registration check. Show the resolved
-auditor choice before signing. Absent means include for `FULL` and `OPTIONAL`, omit for `NONE`. Follow
+Use Task 18's effective fee in the transfer proof and review. Add no beneficiary kind or registration
+check. Show the resolved auditor choice before signing. Absent means include for `FULL` and
+`OPTIONAL`, omit for `NONE`. Follow
 `Include` or `Omit` on `OPTIONAL`. Refuse `Omit` on `FULL` or `Include` on `NONE` with `Argument` before
 proving. Apply Task 20's four request refusals with zero sends. The entry's
 transfer debits the depositor's Zether account, so its `prepare` follows CLI-SDK-0010's order of a decrypting
@@ -1348,12 +1363,19 @@ relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sen
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
 L3 Task 16's refusal).
 
-- [ ] **Step 1: tests:** land and scan each payee form. Repeat Task 14's A/B and explicit-zero cases
-  through the hidden deposit, checking payments and zero sends on refusal. Put an overpriced gateway
-  first and check zero posts there. Test the next at equality and below the fixed fee with different
-  recipients. Inspect the signed beneficiary and unchanged fee. Cross all three modes with absent,
-  `Include` and `Omit`. Check the review and built copy for each accepted choice and zero proofs and
-  sends for incompatible choices. Check the paired request traces at `prepare`
+- [ ] **Step 1: tests:** land and scan each payee form through `zether_anon_deposit_hidden`. Repeat
+  Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
+  (`AnonRequestForeign`), alter one key byte (`KemHashMismatch`), use a UA with no published request
+  (`AnonRequestNone`) or corrupt the published signature (`AnonRequestUnverified`). Assert zero sends
+  on the gateway and RPC list for each. Repeat Task 14's A/B and explicit-zero payment cases.
+  On a hidden self-deposit set the dummy input and check a payment-sized delivery, one own note
+  on scan and the extra state gas in the quote. Leave it unset and check no delivery, one own note
+  and the lower quote. Set it with a payee and require `Argument` with zero sends.
+  With `confidentialFee() = 5`, skip an overpriced gateway with zero posts there. For a nonzero
+  recipient test minima 5 and 2, both paying 5. For an unset recipient at minimum 0 require a zero
+  beneficiary and fee 0. Check the signed beneficiary, reviewed fee, proof input and actual debit
+  in each case. Cross all three modes with absent, `Include` and `Omit`. Check the review and built
+  copy for each accepted choice and zero proofs and sends for incompatible choices. Check the paired request traces at `prepare`
   and at the review quote, beside `zether_prepare_requests_equal_for_every_outcome` (a covered and an uncovered deposit, and each refusal of the facade,
   make the same multiset of requests; BCF-0003, OPL-0007); the source-order scan of `confidential/mod.rs` covering
   the new function.
@@ -1361,7 +1383,9 @@ L3 Task 16's refusal).
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=21`): `dh-read-after-prove` (one request added after a successful proof);
   `dh-quote-reads-head`, `dh-pays-minimum`, `dh-first-gateway`, `dh-wrong-beneficiary`,
   `dh-ignores-omit`, `dh-accepts-incompatible-choice` and `dh-skips-published-hash`. Kill each with
-  the corresponding trace, signed fields or refusal.
+  the corresponding trace, signed fields or refusal. The unset recipient kills `dh-always-charge-fixed-fee`.
+  Kill `dh-dummy-input-ignored` and `dh-dummy-written-unasked` with the two self-deposits and
+  `dh-dummy-with-payee` with the payee refusal.
 - [ ] **Step 6: Commit** `zether-pool L4 T21: hidden deposit`.
 
 **Closes:** ZAP-0077's hidden-deposit row; CTR-ZTH-0005's Change at this layer; BCF-0001 and BCF-0003 for the
@@ -1560,7 +1584,8 @@ takes token, label and the issuer's nonzero case `ref`. Derive only the 32 `sibl
 L3. Follow [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) and ZAP-0077's admin path, direct for a native
 holder and otherwise through the router (`SubmitPathNone` without a route). On `AssociationPathStale`
 refresh only the siblings, preserve `ref` and show ZAP-0075's row for fresh confirmation before signing
-again. `admin::zether_anon_set_asp_root` takes root and `seq`. Both calls take their own keys.
+again. `admin::zether_anon_set_asp_root` takes token, root and `seq`. Use that token for ZAP-0075's
+confirmation, the signing domain and Task 18's gateway selection and submission. Both calls take their own keys.
 `UAZetherPoolExclude` leaves `PLANNED` in `src/surface.rs` and has exactly one entry point.
 
 - [ ] **Step 1: tests:** an exclusion direct and relayed, landed, the label `excluded`; an ASP root landed at its
@@ -1568,10 +1593,14 @@ again. `admin::zether_anon_set_asp_root` takes root and `seq`. Both calls take t
   sign counter), then the rebuilt entry landing. Assert the same issuer reference and updated siblings
   on both paths. Compare the router digest in fee mode `NONE` with nonzero unbound `relayer` and
   `feeRecipient`, separately and together, to the zeroed vector. Changing `ref` alone must change the
-  digest. Run `completeness.rs` with the pair as an entry point.
+  digest. For two tokens on one chain with the same ASP, root, next `seq` and expiry, change only the
+  token input. Check the displayed token, root and `seq`, distinct digests and the target of each
+  `mtxPoolSetAspRoot` post. Give each token a different listing gateway. Check that only the selected
+  token's ring changes in each run. Run `completeness.rs` with the pair as an entry point.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk including the new completeness test.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=26`) cover `excl-resign-unseen`, `excl-replace-issuer-ref`,
   `excl-reuse-stale-siblings` and binding either unbound field. Kill each with its corresponding assertion.
+  The two-token test kills reuse of the first token for the second ASP confirmation or post, separately.
 - [ ] **Step 6: Commit** `zether-pool L4 T26: exclusion and ASP root calls`.
 
 **Closes:** ZAP-0077's issuer and ASP rows.

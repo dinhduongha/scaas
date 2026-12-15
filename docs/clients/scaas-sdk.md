@@ -1090,6 +1090,25 @@ another part (`Argument`); which names it is used for is pqchat-core's closed li
 `pqchat` holds at most one per name deleted so (`sessions` and the `prefs/…` names), under the 65,536 entries; a re-seal drops
 them. `accept_rollback(PqChat)` stays refused (H-2).
 
+<a id="pool-manifests"></a>
+**Pool records in a profile (CLI-UPR-0019, SPECIFIED, 2026-12-15).** Each ordinary wallet record of
+[ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) or
+[PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) remains a separate
+`SecureStore` item. Index these names in separate sealed, paged trees for Zether and PQZ. The anchored
+`sdk` manifest authenticates each tree by an optional root reference, revision and hash in fixed metadata.
+Reserve space for both roots within the manifest byte bound. Pool names, page references and their
+tombstones consume no slots in its ordinary list. The existing
+65,536-entry limit and `ProfilePartFull` still apply to that list, including its tombstones.
+
+Authenticate each child by its identity, revision and hash. Bound each page by the item byte limit and
+65,536 entries including tombstones or child references. Split before either limit is exceeded, including
+at the root. Bound traversal by the key length and reject cycles. Keep the same HMAC naming, associated
+data, revision checks, tombstone and re-seal rules throughout. Under the write lock make new items and
+pages durable before publishing their root by manifest compare-and-swap. Keep the previous tree readable
+until publication. A missing referenced page is `ProfileDamaged`, a stale or substituted page is
+`ProfileRollback`. Neither is an empty subtree. The [anchor comparison](#CLI-UPR-0028) and
+[export contents](#CLI-UPR-0018) stay unchanged.
+
 <a id="CLI-UPR-0020"></a>**CLI-UPR-0020** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;
 BUILT: `scaas-profile` `tests/reseal.rs`, `tests/lifecycle.rs` `g10_crash_at_each_delete_step`, `g4_crash_at_each_migration_step`,
