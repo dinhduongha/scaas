@@ -599,7 +599,9 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
   under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
-- Store PQP-0092's delivery coverage in the sealed checkpoint. Test rollback with a delivery position reused
+- Store PQP-0092's delivery coverage in the sealed checkpoint. Apply the
+  [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
+  Test rollback with a delivery position reused
   on the new branch. The replacement must be uncovered.
 - Withhold openings past the resumed checkpoint from display, balances and use until `ua-rs` rechecks them
   against the replayed pages (PQP-0092, L3 Tasks 16, 18). Supply the canonical counts, deposit record, leaf
@@ -612,7 +614,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 - [ ] **Step 1: Write the failing tests:** `incremental_read_at_one_block`, `new_assoc_epoch_rereads_deposits_from_zero`,
   `completion_log_inserts_at_the_old_deposit_no`, `excluded_record_not_inserted`,
   `inconsistent_pages_discarded_and_failed_over`, `reorg_resumes_from_the_last_canonical_checkpoint`,
-  `reorged_pointer_bytes_fetched_again` beside `canonical_entries_not_fetched_again`,
+  `reorged_pointer_bytes_fetched_again` beside `canonical_entries_not_fetched_again` under an unchanged policy
+  with the same sources covering the complete read,
   `key_cache_keyed_by_registry_and_scope`, `replay_withholds_openings_until_rechecked` (a changed leaf and
   an unchanged leaf with a changed deposit record, beside a matching replay). Task 12 repeats this through import.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
@@ -674,7 +677,10 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   `every_state_of_pqp_0117_reachable` (one fixture per state), `each_kem_version_tried`. Run PQP-0092's
   omitted-version case through restart and failover, including interruption before coverage commits. Check
   the pointer trace, a single result per delivery identity and no repeat decapsulation on an unchanged scan. Repeat
-  on a spend handle.
+  on a spend handle. Run PQP-0092's strict-majority restart on an opening token. Assert whole pages,
+  pointer bytes and sink credits per node. With A and B agreeing on the registry but only B and C
+  agreeing on the delivery, assert zero replay decapsulations, no new notes and an unchanged checkpoint.
+  Retry with B and C agreeing throughout and compare with a fresh scan.
   In `head_only_list_kept_for_the_proof_alone`, run Task 7's `asp_root_at_the_head_after_30_posts` through
   `pqz_anon_scan` with the label in the head's newest list alone. Inspect the retained list and its root in
   the test fixture and assert that `pqz_anon_notes` still shows the final block's state. Also test
@@ -685,7 +691,8 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   `excluded-note-dropped` and `label-check-skipped` killed by their tests;
   `asp-list-parsed-before-limit` and `asp-root-not-checked-on-chain` killed by the list tests;
   `event-on-unopenable-record` killed by `unopenable_record_leaves_no_trace`. Kill a scan starting every key
-  at the same cursor with the omitted-version case.
+  at the same cursor with the omitted-version case. The majority restart kills unconditional reuse
+  of canonical pointer bytes and agreement counted separately per page.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
 
 ### Task 11: A note's line, note recovery, the displays by tier (PQP-0091 "Note recovery", PQP-0117)
@@ -832,7 +839,8 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control. Test `AnonRequestNone` on the read and a published request for token A
   refused for token B. Verify an older genuine request's signed address. Run PQP-0118's
-  signed but unlanded request served as latest beside the accurate count-zero read. Test
+  signed but unlanded request served as latest beside the accurate count-zero read. Change only
+  its signature and require `AnonRequestUnverified` with zero sends. Test
   the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
   landed, no signature for it in the store before). Run PQP-0118's notice cases with version 1 published and
   with only its signature pending, including refusal, failure and each landing order. Assert the notice, pending

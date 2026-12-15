@@ -460,7 +460,7 @@ reads. The fake chain records every request.
 **Waits for:** L3 Task 10 (individually sealed entries).
 
 **Required properties:** the records ZAP-0078 lists (each note with its line; each outgoing deposit for another
-owner; the labels and deposit records held; the checkpoints; each paid payment request with the payee's `kemPk`;
+owner; the wallet's labels, deposit records and checkpoints; each paid payment request with the payee's `kemPk`;
 unrequested notes, apart; each signed `setPaymentRequest` until it lands or is dead; a cosigner's approved role-2
 attestations; the dedications with their display data) rest sealed, never in clear and never in `sdk.state`.
 **Storage** (ruling 2, ZAP-0078's Change of 2026-12-14, [L3 controller call 12](2026-12-09-zether-anonymity-l3.md#controller-calls-the-owner-may-override-each)).
@@ -519,14 +519,15 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 
 **Waits for:** Tasks 4, 5.
 
-**Required properties:** a checkpoint (the last position per list) is bound to the final block it was read at
+**Required properties:** a wallet checkpoint (the last position per list) is bound to the final block it was read at
 (number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
 `poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
 discarded along with later notes, lines and spend states. Resume from the last canonical checkpoint. Before
 display, counting or use, give `ua-rs` the canonical leaf words and count for kept entries, including replacement
 openings. Drop entries the facade marks stale (ZAP-0074). Keep ZAP-0056's delivery coverage in the sealed
-checkpoint and restore it with the matching local state.
+checkpoint and restore it with the matching local state. Apply the
+[replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
 
 - [ ] **Step 1: tests** (ZAP-0056's checkpoint vectors): an exclusion behind the cursor with no deposit after it,
   the note shown excluded on the next scan; a checkpoint on a block reorganised away discarded; a rereading whose
@@ -585,6 +586,10 @@ superseded head only once L3 resolves the change.
   call. A known-value head on a spend handle is the control. Run ZAP-0056's omitted-version test through
   restart and failover, including interruption before the checkpoint commits. Assert the replay trace,
   one result per leaf and no repeat decapsulation on a subsequent unchanged scan. Repeat on a spend handle.
+  Run ZAP-0056's restart with strict majority. Record the pages, SSTORE2 bytes and registry reads per
+  node and require the same two of three to agree throughout. With A and B agreeing on the registry
+  but only B and C agreeing on the delivery, assert zero replay decapsulations, no new notes and an
+  unchanged checkpoint. Retry with B and C agreeing throughout and compare with a fresh scan.
   In `creator_change_across_pages` split just before the transfer's delivery and across a gap with no
   delivery for an unknown-value head. Assert `waiting`, unchanged head and no new entry until settled.
   Reopen, validate the checkpoint and retry with the closing pages. Compare owners, heads and entries
@@ -593,7 +598,8 @@ superseded head only once L3 resolves the change.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=7`): `scan-drop-emits-event`; `scan-label-unchecked-before-show`;
   `notes-incoming-as-balance`; `notes-full-tier-spendable`; `scan-shows-head-note`; `scan-change-index-from-deposit`;
   each killed by its test. The omitted-version test also kills a scan that starts a new version at the list
-  cursor and one that persists coverage before the recovered notes. The split run kills a scan that advances
+  cursor and one that persists coverage before the recovered notes. The majority restart kills reuse
+  based on the block hash alone and agreement counted separately per page. The split run kills a scan that advances
   on `waiting` or substitutes a page length for the delivery count.
 - [ ] **Step 6: Commit** `zether-pool L4 T7: scan, notes, recovery`.
 
@@ -877,7 +883,8 @@ Task 13 adds issuance, Task 14 adds publication and republication, and Task 16 e
   sent and no request is made. In `first_receive_holds_nothing_signed` inspect both stores between the
   writes. With the key locked at finality, check the pending display and one new row after unlock.
   Test FROST consent before signing and ZAP-0077's cross-chain conflicts on new and held versions, including
-  shared first receive. Assert zero sends, with explicit common dedication as control. Exercise both
+  shared first receive. Assert zero sends, with both displayed chain and token pairs explicitly chosen
+  for the same version as the common dedication control. Exercise both
   outcomes of Task 18's payer fixture with the real KEM call.
 - [ ] **Steps 2–4:** red, implement, green. Run G-sdk and G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=11`) cover signing the second step early, resending the held version,
@@ -1003,7 +1010,8 @@ through finality, refusal or failure. Keep the new publication pending until it 
   count pins it); a genuine version-0 record that landed before an `updateMsig`, read with three agreeing nodes,
   verified. Check retired slots outvoted and an older genuine request returned with its signed address.
   Verify the signed but unlanded request served as latest beside an accurate count-zero read
-  (`AnonRequestNone`). Refuse token A's request for B and a stored key one byte off its hash. Check the
+  (`AnonRequestNone`). Change only its signature and require `AnonRequestUnverified` with zero sends.
+  Refuse token A's request for B and a stored key one byte off its hash. Check the
   matching record and both ends of a pending signature's life.
   Inspect the default and explicit-zero signed fields. With genuine family-1 records A and B for one
   version of a two-seed group, verify A with A, refuse A with B (`KemHashMismatch`) and accept zero
@@ -1562,20 +1570,28 @@ again. `admin::zether_anon_set_asp_root` takes root and `seq`. Both calls take t
 
 **Waits for:** Tasks 4, 6; L3 Task 23; L2 Tasks 21, 22.
 
-**Required properties:** the auditor's own key, never a pool handle; the reads are Task 4's whole pages (the labels
-from `poolDeposits`, each withdraw's link words and `keyEpoch` from `poolSpends`). Read public denominations
+**Required properties:** follow the [stateless auditor scan](../../decisions/ARCH-POS-0031.md#zether-auditor-scan)
+with the auditor's own key. Read Task 4's whole pages from zero, including the labels from `poolDeposits`,
+each withdraw's link and any hidden credit with their epochs from `poolSpends` and the token keys for
+those epochs. Read public denominations
 directly. For every hidden deposit, including unspent ones, read `R` by `entryRef` with
 `entryAuditorEpoch[entryRef]` and the corresponding token key at the same final block. Supply the
 location, deposit position and raw deposit, transfer, mode and auditor words and code to
 [`zetherPoolDepositRead`](../specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read).
 It checks the reference and the auditor epoch and key before key use and preserves the typed search
 result that standalone `openDisclosure` collapses on exhaustion. Reserve `zetherPoolLinkRead` for
-spends, checking link and hidden credit independently under their own epochs. Keep results and
-refusals local. No request, event or timing observable by the source depends on recovery.
+spends, checking link and hidden credit independently under their own epochs. Keep each local refusal
+at the deposit or spend position and continue. No request, event or timing observable by the source
+depends on recovery.
 
 - [ ] **Step 1: tests:** a fresh auditor recovering `state.json`'s history against the log-less recording node,
-  the trace under Task 4's rule; a key replacement between two spends: each record read under its epoch's key; an
-  absent copy shown `absent`, a genuine zero shown 0. Run ZAP-0077's hidden deposit controls on both storage
+  the trace under Task 4's rule. Run ZAP-0077's rotation with only A, then only B, each in a fresh process
+  over the same plain `SecureStore`. Assert position by position the expected local refusals and recoveries,
+  including B's records after A's, and equal request traces. Repeat with the link off and credit present.
+  Interrupt mid-scan and restart with the same key and with its replacement. Assert a full read from zero,
+  no auditor state read or written and no wallet handle. A failed page read after exhausting the node list
+  fails the scan before either recovery call. Check an absent copy shown `absent` and a genuine zero shown 0.
+  Run ZAP-0077's hidden deposit controls on both storage
   forms, checking the exact reference sequence after unrelated transfers and no search by sender counter.
   Include unspent deposits at counter zero and after rotation. Assert one lookup per hidden record,
   no spend dependency, and identical external traces across local outcomes. Verify the bound pair,
@@ -1583,7 +1599,8 @@ refusals local. No request, event or timing observable by the source depends on 
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=27`): `aud-keyed-link-read`, `aud-absent-as-zero`, a reader using the
   deposit index as sender counter, one skipping unspent deposits, one ignoring the deposit epoch and
-  one mapping every `Argument` to `above bound`, each killed by its test.
+  one mapping every `Argument` to `above bound`, each killed by its test. Kill aborting at the first
+  foreign record with B's later results and persisting an auditor cursor with the store trace.
 - [ ] **Step 6: Commit** `zether-pool L4 T27: auditor scan`.
 
 **Closes:** ZAP-0077's auditor row; ZAP-0056's auditor sentences.
