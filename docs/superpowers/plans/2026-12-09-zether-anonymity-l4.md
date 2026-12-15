@@ -1750,6 +1750,11 @@ holding both attempts, the earlier shown live beside the revised one. Then, each
 fee-2 attempt: the result reports `w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4,
 or `w = 88`, fee 5, change 7. Mutants `revision-starts-a-new-operation` (killed by the operation count) and
 `landed-report-uses-the-latest-choice` (killed by the `q = 4` case whose fee-2 attempt lands).
+`chosen_change_kept_after_a_revision` (re-review 6, Z-21), for both withdraws: after the revision to `q = 4` is confirmed
+at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk` over the same store, then `resume`);
+a third relayer quoting fee 6: `Argument`, zero new proofs and zero posts; in a separate run a third relayer at fee 5 builds with 4 and sends,
+the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
+the operation), killed by it.
 **Added (re-review 5, Opus Z4-33).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, for both
 withdraws, restart between the refused attempt and the next relayer (a fresh `Sdk` over the same store, then
 `resume`): the same `Argument`, zero proofs and zero sends. Mutant `chosen-change-not-persisted` (`q` held in memory
