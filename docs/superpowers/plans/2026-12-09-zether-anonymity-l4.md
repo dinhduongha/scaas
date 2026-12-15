@@ -1755,6 +1755,16 @@ at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk
 a third relayer quoting fee 6: `Argument`, zero new proofs and zero posts; in a separate run a third relayer at fee 5 builds with 4 and sends,
 the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
 the operation), killed by it.
+`revision_after_a_dead_job_is_a_new_withdraw` (re-review 6, Opus Z4-34, the twin of PQZ Task 31's), for both
+withdraws: from the same pass, a job of the operation reads `dead`; the kept operation builds nothing (zero proofs
+and zero posts); the caller's new withdraw call with `w = 88` and `q = 7` at fee 5 is a new operation, quoted,
+confirmed, built with 7 and sent, the earlier attempt still shown live. Mutant `new-withdraw-refused-after-a-dead-job`
+(a new withdraw call refused while the note's earlier operation carries `q`), killed by it.
+`chosen_change_sealed_not_in_state` (re-review 6, Z4-36), for both withdraws: after the first submission with
+`q = 7` and after the revision to `q = 4`, and to `w = 88` on the hidden form, a byte search of `sdk.state` finds
+neither `q` nor the hidden form's `w` (Task 5's clear-store positive control), and after a restart both are read
+back from the sealed store. Mutant `chosen-change-in-public-row` (`q` copied into the operation's `sdk.state` row),
+killed by it.
 **Added (re-review 5, Opus Z4-33).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, for both
 withdraws, restart between the refused attempt and the next relayer (a fresh `Sdk` over the same store, then
 `resume`): the same `Argument`, zero proofs and zero sends. Mutant `chosen-change-not-persisted` (`q` held in memory
