@@ -115,7 +115,8 @@ interface IPqzPool {
     /// @notice PQP-0028: the step-A record was consumed by an earlier step B.
     error PoolStepAConsumed();
 
-    /// @notice PQP-0028 (ruling 16): on kinds 12 / 13 step B's recipient `ua` is denied and not frozen; nothing is consumed.
+    /// @notice PQP-0028, PQP-0029 (ruling 16): on kinds 12 / 13 a deferred payout's recipient `ua` (step B's, the link's) is
+    ///         refused by the receiver check and not frozen; nothing is consumed.
     error PoolRecipientRefused(bytes32 ua);
 
     /// @notice PQP-0028: step A spent nullifier `nf`; its change is leaf `changeIndex`; the payout to `recipient` waits for step
@@ -136,6 +137,10 @@ interface IPqzPool {
 
     /// @notice PQP-0029: the link of nullifier `nf` landed: its ciphertext in state, the withdraw's payouts released.
     event PoolLinked(PqzPoolDigest nf);
+
+    /// @notice §6 (kinds 12 / 13, a deferred fee): the fee-recipient hook refused `from` by a decision, so `amount` of the
+    ///         withdraw of nullifier `nf` went to the payout's recipient `to` (nothing burned).
+    event PoolFeeRedirected(PqzPoolDigest nf, bytes32 from, bytes32 to, uint64 amount);
 
     /// @notice PQP-0030: `payout` not 1 or 2, or its fields not the payout's (payout 1: `amount > 0`, `out` empty; payout 2:
     ///         `amount = 0`).

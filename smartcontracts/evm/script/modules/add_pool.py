@@ -338,6 +338,20 @@ NF = {
     "name": "nf",
     "type": "tuple",
 }
+# Task 20 (section 6, a deferred fee redirected; PQP-0071)
+REG_EVENTS.append(
+    {
+        "anonymous": False,
+        "inputs": [
+            NF,
+            B32("from", False),
+            B32("to", False),
+            {"indexed": False, "internalType": "uint64", "name": "amount", "type": "uint64"},
+        ],
+        "name": "PoolFeeRedirected",
+        "type": "event",
+    }
+)
 EVENTS = [
     {
         "anonymous": False,

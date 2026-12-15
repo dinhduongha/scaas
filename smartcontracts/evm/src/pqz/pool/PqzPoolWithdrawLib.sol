@@ -200,8 +200,13 @@ library PqzPoolWithdrawLib {
     ///         PQP-0036); the relayer bound; the fee rules on the record's `feeB`
     ///         with `b.feeRecipient`; then of op 1's credit checks those over the keys and the ciphertext (`_creditChecks`
     ///         with the record's epoch auditor, `PqzCore.auditorAt`: `StaleKeyVersion` at the recipient's current version,
-    ///         `ZeroU`, the openings) and `KeyReused` when `pk_R` and `pk_a` are the same bytes. Returns `feeB`.
-    function checkStepB(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out) public view returns (uint64 feeB) {
+    ///         `ZeroU`, the openings) and `KeyReused` when `pk_R` and `pk_a` are the same bytes. Returns `feeB` and the
+    ///         record's recipient.
+    function checkStepB(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        public
+        view
+        returns (uint64 feeB, bytes32 to)
+    {
         PqzPoolTyped.canonical(b.nullifier);
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         bytes32 k = PqzPoolDigestLib.nfKey(b.nullifier);
@@ -212,7 +217,7 @@ library PqzPoolWithdrawLib {
         if (b.relayer != address(0) && msg.sender != b.relayer) revert IPqzPool.PoolNotRelayer();
         feeB = r.feeB;
         _feeRecipient(b.feeRecipient, feeB);
-        bytes32 to = r.recipient;
+        to = r.recipient;
         bytes32 aud = PqzCore.auditorAt(r.auditorEpoch);
         _creditChecks(to, b.recipientKeyVersion, aud, out, b.openingsHash);
         if (PqzCore.$().auditorMode != ZetherTypes.AuditorMode.NONE) {
@@ -244,9 +249,10 @@ library PqzPoolWithdrawLib {
 
     /// @notice PQP-0029's checks before the token's hooks, in order: `nullifier` canonical; the link record known and not landed
     ///         (`PoolLinkUnknown`, `PoolLinkDone`); the relayer bound; the fee rules on the record's `feeL` with
-    ///         `l.feeRecipient`. Returns what the link pays: the recorded recipient and `amount` (a public withdraw's; zero for
-    ///         step A), the recorded fee recipient and `fee`, and `feeL`. The ciphertext's lengths and coefficients are the
-    ///         statement's decoder's (`PqzPoolStmtLib.link`), `linkHash` the token's.
+    ///         `l.feeRecipient`. Returns what the link pays: the payout's recipient (a step A's from its step-A record) and
+    ///         `amount` (a public withdraw's; zero for step A), the recorded fee recipient and `fee`, and `feeL`. The
+    ///         ciphertext's lengths and coefficients are the statement's decoder's (`PqzPoolStmtLib.link`), `linkHash` the
+    ///         token's.
     function checkLink(PqzPoolLinkOpen calldata o)
         public
         view
@@ -262,7 +268,9 @@ library PqzPoolWithdrawLib {
         feeL = r.feeL;
         _feeRecipient(o.feeRecipient, feeL);
         PqzPoolStore.Spend storage s = l.spends[k];
-        (to, amount, feeTo, fee) = (s.recipient, s.w, s.feeRecipient, s.fee);
+        // a step A's payout recipient is its step-A record's (a redirected fee goes there, §6)
+        to = s.kind == 3 ? l.stepA[k].recipient : s.recipient;
+        (amount, feeTo, fee) = (s.w, s.feeRecipient, s.fee);
     }
 
     /// @notice PQP-0029's effects after the proof: `link`'s two fields by SSTORE2 as received (`u ‖ v`, the stored form), the

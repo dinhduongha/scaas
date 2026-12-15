@@ -26,21 +26,11 @@ import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolTwoStepBase} from "./PqzPoolTwoStep.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
-/// @notice pqz-pool L2 Task 16 (PQP-0036, PQP-0029, PQP-0009, PQP-0027, PQP-0061): the auditor link. With the link a public
-///         withdraw and step A pay nothing and keep the link record (`linkCommit`, `feeL`, the auditor epoch); `mtxPoolLink`
-///         (op 14, `LINK`, unsigned, open under `PAUSE`) proves the link ciphertext `link` (the packed wire form, `linkHash`
-///         its hash in `ctx`) to the record's epoch auditor, keeps it in state and releases the payouts; step B waits for it
-///         (`PoolLinkPending`). Synthetic entries run on `OFFCHAIN` link tokens (the verdict over exactly the statement); the
-///         `entries.json` rows of the design set's `PRECOMPILE` link tokens replay step A, the link and step B. UNAUDITED.
-contract PqzPoolLinkTest is PqzPoolTwoStepBase {
-    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
-
+/// @notice pqz-pool L2 Task 16's helpers (moved out of `PqzPoolLinkTest` for Task 20, test-only): the link token, the
+///         linked withdraw and step A, a synthetic link ciphertext and its `mtxPoolLink`. UNAUDITED.
+abstract contract PqzPoolLinkBase is PqzPoolTwoStepBase {
     uint256 internal constant S_LINKS = 135; // links[keccak256(nf)]: linkCommit (2), blob ‖ feeL ‖ epoch, linked ‖ keyVersion
     uint64 internal constant FEEL = 3;
-    /// the link's gas at `test_link_writeAsReceived_gas` (the design set), measured at this task's commit
-    uint256 internal constant GAS_PIN = 22_023_323;
-    /// below one pack of `u_l` (`test_link_writeAsReceived_gas` checks it against the measured pack)
-    uint256 internal constant GAS_MARGIN = 45_000;
 
     /// a synthetic link ciphertext: its packed fields and their `be8` coefficients
     struct Lk {
@@ -109,6 +99,20 @@ contract PqzPoolLinkTest is PqzPoolTwoStepBase {
     function _linked(address t, PqzPoolDigest memory nf) internal view returns (bool) {
         return uint8(_lw(t, nf, 3)) == 1;
     }
+}
+
+/// @notice pqz-pool L2 Task 16 (PQP-0036, PQP-0029, PQP-0009, PQP-0027, PQP-0061): the auditor link. With the link a public
+///         withdraw and step A pay nothing and keep the link record (`linkCommit`, `feeL`, the auditor epoch); `mtxPoolLink`
+///         (op 14, `LINK`, unsigned, open under `PAUSE`) proves the link ciphertext `link` (the packed wire form, `linkHash`
+///         its hash in `ctx`) to the record's epoch auditor, keeps it in state and releases the payouts; step B waits for it
+///         (`PoolLinkPending`). Synthetic entries run on `OFFCHAIN` link tokens (the verdict over exactly the statement); the
+///         `entries.json` rows of the design set's `PRECOMPILE` link tokens replay step A, the link and step B. UNAUDITED.
+contract PqzPoolLinkTest is PqzPoolLinkBase {
+    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
+    /// the link's gas at `test_link_writeAsReceived_gas` (the design set), measured at this task's commit
+    uint256 internal constant GAS_PIN = 22_023_323;
+    /// below one pack of `u_l` (`test_link_writeAsReceived_gas` checks it against the measured pack)
+    uint256 internal constant GAS_MARGIN = 45_000;
 
     /// The link's statement built here from the spec (core §7.8): header, `π`, `linkCommit`, `pk_a` of `a`, `u_l`, `v_l`.
     function _wantL(address t, PqzPoolLinkOpen memory o, PqzPoolDigest memory commit, bytes32 a, Lk memory x)

@@ -113,6 +113,7 @@ interface INormalPqzRegulatedTokenAbi {
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
     event PoolExcluded(uint64 indexed depositNo, bytes32 ref);
+    event PoolFeeRedirected(PqzPoolDigest nf, bytes32 from, bytes32 to, uint64 amount);
     event PoolLinked(PqzPoolDigest nf);
     event PoolRagequit(PqzPoolDigest nf, uint64 depositNo, uint32 leafIndex);
     event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
