@@ -7,7 +7,8 @@ failed op 6 as no precompile; `publish-selftest-boolean` makes op 6's check thro
 two rows); `publish-failed-op15-accepted` takes a failed (starved) op 15 for the schedule; `publish-entered-without-verifier`,
 `publish-entered-for-regulated` and `publish-entered-without-pool` drop one condition of the entry each (the last also
 sets the lane's `PqzSet.HAS_POOL` to false, the set without a pool, where its test runs: the lane's copy only, never the
-work tree's generated file); `publish-check-in-factory` moves a check into `OpenFactory`."""
+work tree's generated file); `publish-check-in-factory` moves a check into `OpenFactory` (a precompile-address check that adds no local:
+the deploy entry is at the stack limit)."""
 
 LIB = "smartcontracts/evm/src/pqz/PqzStateLib.sol"
 SET = "smartcontracts/evm/src/pqz/PqzSet.sol"
@@ -114,8 +115,9 @@ MUTANTS = [
             (
                 FAC,
                 APPROVAL,
-                APPROVAL + '        (bool po,) = address(uint160(0x5caa0f01)).staticcall(hex"0f00000000");\n'
-                "        if (!po) revert KindRetired(kind);\n",
+                APPROVAL
+                + "        if (kind == TokenKind.NORMAL_PQZ && address(uint160(0x5caa0f01)).code.length == 0) {\n"
+                "            revert KindRetired(kind);\n        }\n",
             ),
             (LIB, OP15, ""),
         ],
