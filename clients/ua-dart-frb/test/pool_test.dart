@@ -12,6 +12,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
+import 'package:scaas_ua/scaas_ua.dart' as dart_ua;
 import 'package:scaas_ua_frb/scaas_ua_frb.dart';
 import 'package:test/test.dart';
 
@@ -180,7 +181,8 @@ class TestDoor {
     if (_the != null) return _the!;
     final p = Platform.environment['SCAAS_UA_C_VECTORS_LIB'] ?? '../ua-c/target/vectors/debug/libscaas_ua_c.so';
     final d = TestDoor._(ffi.DynamicLibrary.open(p));
-    if (d.features() & UaFeature.vectors == 0) throw StateError('testdoor: the test-only library is not a vectors build');
+    if (d.features() & UaFeature.vectors == 0)
+      throw StateError('testdoor: the test-only library is not a vectors build');
     _the = d;
     final (st, _) = d.call('unlock', {});
     if (st.isNotEmpty) throw StateError('testdoor: unlock $st');
@@ -293,16 +295,19 @@ final D = pvec('derivations.json');
 String seedOf(Object? ua) => (D['seeds'] as List).firstWhere((r) => r['ua'] == ua)['id'] as String;
 
 Future<UaPoolHandles> handles() => poolHandlesNew();
-Future<UaPoolSpend> pspend(Map r, [UaWallet? w]) async =>
-    (w ?? await W(r['id'] as String)).poolSpend(ua: bytes(r['ua']), chainUid: bytes(r['chainUid']), token: bytes(r['token']));
+Future<UaPoolSpend> pspend(Map r, [UaWallet? w]) async => (w ?? await W(r['id'] as String)).poolSpend(
+  ua: bytes(r['ua']),
+  chainUid: bytes(r['chainUid']),
+  token: bytes(r['token']),
+);
 Future<Out> spendCmd(UaPoolSpend s, String cmd, Object body, [UaPoolHandles? h]) async {
   final hh = h ?? await handles();
   return pj(() => s.call(cmd: cmd, requestJson: jsonEncode(body), h: hh));
 }
 
-Future<Out> freeCall(String cmd, Object body) async {
-  final h = await handles();
-  return pj(() => poolCall(cmd: cmd, requestJson: jsonEncode(body), h: h));
+Future<Out> freeCall(String cmd, Object body, [UaPoolHandles? h]) async {
+  final hh = h ?? await handles();
+  return pj(() => poolCall(cmd: cmd, requestJson: jsonEncode(body), h: hh));
 }
 
 String purposeHex(String name) => hx(purposeTag(purpose: name).inner);
@@ -530,7 +535,11 @@ void main() {
     eq((await freeCall('poolNoSuchCommand', {})).$1, 'UAArgument', 'unknown');
     eq((await freeCall('poolAddress', {'version': 1, 'k': 1})).$1, 'UAArgument', 'a spend command on the free door');
     final s = await pspend(D['seeds'][0] as Map);
-    eq((await spendCmd(s, 'poolAddress', {'version': 1, 'k': 1, 'transcript': {}})).$1, 'UAArgument', 'transcript field');
+    eq(
+      (await spendCmd(s, 'poolAddress', {'version': 1, 'k': 1, 'transcript': {}})).$1,
+      'UAArgument',
+      'transcript field',
+    );
     done();
   });
 
@@ -753,16 +762,14 @@ void main() {
       }
     }
     final c = sl['control'], q = c['request'];
-    final (st, got) = await freeCall('poolRequestCheck', {'request': q, 'chainUid': q['chainUid'], 'token': q['token']});
+    final (st, got) = await freeCall('poolRequestCheck', {
+      'request': q,
+      'chainUid': q['chainUid'],
+      'token': q['token'],
+    });
     eq([st, got?['kemVersion'], got?['k']], ['', 1, 1], 'control');
     final s = await pspend(D['seeds'][0] as Map);
-    final body = {
-      'version': 1,
-      'leafIndex': 41,
-      'leaf': c['leaf'],
-      'kemCt': c['kemCt'],
-      'sealedNote': c['sealedNote'],
-    };
+    final body = {'version': 1, 'leafIndex': 41, 'leaf': c['leaf'], 'kemCt': c['kemCt'], 'sealedNote': c['sealedNote']};
     final (st2, g) = await spendCmd(s, 'poolOpenDelivery', body);
     final n = c['opened'];
     eq([st2, g?['position'], num_(g?['v']), g?['label']], ['', 41, num_(n['v']), n['label']], 'open');
@@ -994,7 +1001,9 @@ void main() {
     }
     // the cosigner's check, 18 rows
     final sc = c['scenario'];
-    final members = [for (final m in sc['members'] as List) pick(m, ['kind', 'id', 'keyData'])];
+    final members = [
+      for (final m in sc['members'] as List) pick(m, ['kind', 'id', 'keyData']),
+    ];
     eq((c['checks'] as List).length, 18, 'checks');
     for (final r in c['checks'] as List) {
       final att = merge(r['attestation']['message'], {'signature': r['attestation']['signature']});
@@ -1018,7 +1027,12 @@ void main() {
         };
       }
       final got = out(
-        await freeCall('poolCustodyCheck', {'msig': sc['msig'], 'members': members, 'asked': asked, 'attestation': att}),
+        await freeCall('poolCustodyCheck', {
+          'msig': sc['msig'],
+          'members': members,
+          'asked': asked,
+          'attestation': att,
+        }),
       );
       if (r['outcome'] == 'verified') {
         eq(got, [
@@ -1073,7 +1087,14 @@ void main() {
         eq([st, got], ['UAArgument', null], name);
         continue;
       }
-      eq([st, got?['attestation']], ['', merge(ta['message'], {'signature': ta['signature']})], name);
+      eq(
+        [st, got?['attestation']],
+        [
+          '',
+          merge(ta['message'], {'signature': ta['signature']}),
+        ],
+        name,
+      );
       eq([got?['attestation']?['recordDigest'], got?['record']?['role']], [r['recordDigest'], role], name);
     }
     done();
@@ -1130,9 +1151,8 @@ void main() {
     Future<int> pos(Map x) async {
       final kj = x['key'];
       keys.add(
-        await (await W(
-          kj['mnemonic'] as String,
-        )).uaKey(kind: kj['kind'] as int, account: kj['account'] as int, index: kj['index'] as int),
+        await (await W(kj['mnemonic'] as String))
+            .uaKey(kind: kj['kind'] as int, account: kj['account'] as int, index: kj['index'] as int),
       );
       return keys.length - 1;
     }
@@ -1335,11 +1355,15 @@ void main() {
     });
     for (final c in [16, 17]) {
       final (st, got) = await verify(c, pr[c] as Map);
-      eq([pr[c]['circuitId'], st, got], [
-        c,
-        '',
-        {'verified': true},
-      ], '$c');
+      eq(
+        [pr[c]['circuitId'], st, got],
+        [
+          c,
+          '',
+          {'verified': true},
+        ],
+        '$c',
+      );
     }
     eq(pr[0]['circuitId'], 0, 'withdraw row');
     eq((await verify(0, pr[0] as Map)).$1, 'UAPoolCircuit', 'own circuit');
@@ -1356,14 +1380,7 @@ void main() {
     final r = D['seeds'][0] as Map;
     final s = await pspend(r);
     final dom = {'contract': r['token'], 'chainId': 22779, 'chainUid': r['chainUid']};
-    final shown = {
-      'amount': 1000,
-      'fee': 0,
-      'auditor': false,
-      'payee': null,
-      'groupTerms': false,
-      'attesting': null,
-    };
+    final shown = {'amount': 1000, 'fee': 0, 'auditor': false, 'payee': null, 'groupTerms': false, 'attesting': null};
     final dep = {
       'domain': dom,
       'denomination': 1000,
@@ -1401,9 +1418,210 @@ void main() {
       'verified',
     );
     final bad = merge(args, {
-      'opening': {'deposit': merge(opening, {'v': 999})},
+      'opening': {
+        'deposit': merge(opening, {'v': 999}),
+      },
     });
     if ((await spendCmd(s, 'poolRagequit', {'args': bad, 'shown': rq})).$1.isEmpty) fail_('a changed opening proved');
     done();
   });
+
+  // zether-pool L3 Task 25b: the signing path. For each signing call, the digest ua-dart builds in pure Dart from the
+  // same named fields is the digest this binding's call signs: the signature it returns recovers to the signer's key over
+  // ua-dart's digest, and over ua-dart's digest of the fields with one term changed on the Dart side only it does not.
+  // (The hidden deposit's Zether signature follows a proof and the ragequit's a landed label record: their digests are
+  // the typed rows' builders, read in both packages.)
+  test('signing_path', () async {
+    final w = await W('pq_kat');
+    final key = await w.uaKey(kind: 0x0108, account: 0, index: 0);
+    final kd = key.keyData(), ua = hx(dart_ua.deriveUA(0x0108, kd));
+    final zp = dart_ua.purposeTag('zether-pool');
+    final tv = pvec('typed.json'), td = tv['domain'];
+    final dom = dart_ua.PoolDomain(
+      bytes(td['verifyingContract']),
+      BigInt.from(td['chainId'] as int),
+      bytes(td['salt']),
+    );
+    // the recovery itself against payment_request.json's signatures (positive control)
+    final pr = vec('ua/payment_request.json');
+    for (final r in [...pr['rows'] as List, ...pr['kemRecords'] as List]) {
+      eq(hx(ecRecover(bytes(r['message']), bytes(r['signature'])) ?? []), pr['signer']['keyData'], 'recovery');
+    }
+    final h = await handles();
+    h.pushSigner(k: key);
+    h.setUa(k: key);
+    void verifies(String row, Uint8List purpose, Uint8List digest, Uint8List changed, String sig) {
+      Uint8List msg(Uint8List d) => dart_ua.uaMessage(0x0108, purpose, d);
+      eq(hx(ecRecover(msg(digest), bytes(sig)) ?? []), hx(kd), '$row: over ua-dart\'s digest');
+      if (hx(ecRecover(msg(changed), bytes(sig)) ?? []) == hx(kd)) fail_('$row: verifies over a changed term');
+    }
+
+    // the ASP root
+    final asp = {'root': kk('asp.root'), 'seq': 12, 'validUntilBlock': 994000};
+    final (st1, a) = await freeCall('poolSignAspRoot', {
+      'domain': typedDom(tv),
+      'fields': asp,
+      'shown': {'root': asp['root'], 'seq': 12, 'token': td['verifyingContract']},
+      'by': {'ua': 0},
+    }, h);
+    eq(st1, '', 'aspRoot');
+    verifies(
+      'aspRoot',
+      zp,
+      dart_ua.poolTypedAspRoot(dom, asp).signedDigest!,
+      dart_ua.poolTypedAspRoot(dom, merge(asp, {'seq': 13})).signedDigest!,
+      a['ua']['signature'] as String,
+    );
+    // the exclusion, from this key's UA
+    final op = vec('typed/typed_ops.json')['ops']['UAZetherPoolExclude'];
+    final dd = op['domains']['gov_router']['domain'];
+    final m = merge(op['message'], {'from': ua});
+    final (st2, x) = await freeCall('poolSignExclude', {
+      'router': dd['verifyingContract'],
+      'chainId': dd['chainId'],
+      'chainUid': dd['salt'],
+      'message': m,
+      'shown': {'label': m['label'], 'reference': m['ref'], 'chainUid': dd['salt']},
+    }, h);
+    eq(st2, '', 'exclusion');
+    dart_ua.PoolTyped ex(Map msg) => dart_ua.poolTypedExclude(
+      bytes(dd['verifyingContract']),
+      BigInt.parse(dd['chainId'] as String),
+      bytes(dd['salt']),
+      msg,
+    );
+    verifies(
+      'exclusion',
+      dart_ua.purposeTag('metatx'),
+      ex(m).signedDigest!,
+      ex(merge(m, {'label': kk('another label')})).signedDigest!,
+      x['signature'] as String,
+    );
+    // the payment KEM record of version 1, family 1
+    final pk = await w.paymentKemKey(ua: bytes(ua), family: 1, version: BigInt.one);
+    h.setPaymentKem(k: pk);
+    final rec = {'ua': ua, 'family': 1, 'version': 1, 'kemPk': hx(pk.kemPk())};
+    final (st3, k3) = await freeCall('poolSignPaymentKemRecord', {
+      'shown': {'family': 1, 'version': 1, 'kemPkHash': hx(pk.kemPkHash()), 'custodyTerms': false},
+    }, h);
+    eq(st3, '', 'payment KEM record');
+    verifies(
+      'paymentKemRecord',
+      dart_ua.paymentKemPurpose,
+      dart_ua.poolPaymentKemRecord(rec).signedDigest!,
+      dart_ua.poolPaymentKemRecord(merge(rec, {'version': 2})).signedDigest!,
+      k3['signature'] as String,
+    );
+    // the published request at k = 1, the non-zero and the zero kemPkHash
+    final chainUid = D['fixture']['chainUid'], token = D['fixture']['token'];
+    final s = await w.poolSpend(ua: bytes(ua), chainUid: bytes(chainUid), token: bytes(token));
+    final (st4, ad) = await spendCmd(s, 'poolAddress', {'version': 1, 'k': 1}, h);
+    eq(st4, '', 'address');
+    for (final hash in [hx(pk.kemPkHash()), zeros(32)]) {
+      final r = {
+        'ua': ua,
+        'family': 1,
+        'chainUid': chainUid,
+        'token': token,
+        'seq': 1,
+        'kemVersion': 1,
+        'kemPkHash': hash,
+        'k': 1,
+        'aK': ad['address'],
+      };
+      final shown = {
+        'chainUid': chainUid,
+        'token': token,
+        'version': 1,
+        'k': 1,
+        'kemPkHash': hash,
+        'zeroLimit': hash == zeros(32),
+      };
+      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', {
+        'record': r,
+        'registered': hx(pk.kemPkHash()),
+        'shown': shown,
+      }, h);
+      eq(st5, '', 'request $hash');
+      verifies(
+        'paymentRequest $hash',
+        dart_ua.paymentKemPurpose,
+        dart_ua.poolPaymentRequestRecord(r).signedDigest!,
+        dart_ua.poolPaymentRequestRecord(merge(r, {'k': 2})).signedDigest!,
+        q['signature'] as String,
+      );
+    }
+    // the public deposit, signed by this UA's key on its own spend handle
+    final pdom = {'contract': token, 'chainId': 22779, 'chainUid': chainUid};
+    final (st6, d) = await spendCmd(s, 'poolDepositPublic', {
+      'args': {
+        'domain': pdom,
+        'denomination': 1000,
+        'payee': null,
+        'nonce': 3,
+        'validUntilBlock': 1,
+        'creator': false,
+        'dummy': false,
+      },
+      'shown': {'amount': 1000, 'fee': 0, 'auditor': false, 'payee': null, 'groupTerms': false, 'attesting': null},
+      'by': {'ua': 0},
+    }, h);
+    eq(st6, '', 'public deposit');
+    final pd = dart_ua.PoolDomain(bytes(token), BigInt.from(22779), bytes(chainUid));
+    final fields = d['fields'] as Map;
+    verifies(
+      'depositPublic',
+      zp,
+      dart_ua.poolTypedDepositPublic(pd, fields).signedDigest!,
+      dart_ua.poolTypedDepositPublic(pd, merge(fields, {'denomination': 1001})).signedDigest!,
+      d['signature']['ua']['signature'] as String,
+    );
+    eq(hx(dart_ua.poolTypedDepositPublic(pd, fields).signedDigest!), d['digest'], 'depositPublic digest');
+    done();
+  });
+}
+
+// --- secp256k1 public key recovery (test code: what a verifier does with a 65-byte r ‖ s ‖ v signature) ---
+
+final _p = BigInt.parse('fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f', radix: 16);
+final _n = BigInt.parse('fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141', radix: 16);
+final _g = (
+  BigInt.parse('79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798', radix: 16),
+  BigInt.parse('483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8', radix: 16),
+);
+
+(BigInt, BigInt)? _add((BigInt, BigInt)? a, (BigInt, BigInt)? b) {
+  if (a == null) return b;
+  if (b == null) return a;
+  final BigInt l;
+  if (a.$1 == b.$1) {
+    if ((a.$2 + b.$2) % _p == BigInt.zero) return null;
+    l = BigInt.from(3) * a.$1 * a.$1 * (BigInt.two * a.$2).modInverse(_p) % _p;
+  } else {
+    l = (b.$2 - a.$2) * (b.$1 - a.$1).modInverse(_p) % _p;
+  }
+  final x = (l * l - a.$1 - b.$1) % _p;
+  return (x, (l * (a.$1 - x) - a.$2) % _p);
+}
+
+(BigInt, BigInt)? _mul(BigInt k, (BigInt, BigInt) pt) {
+  (BigInt, BigInt)? r, q = pt;
+  for (; k > BigInt.zero; k >>= 1) {
+    if (k.isOdd) r = _add(r, q);
+    q = _add(q, q);
+  }
+  return r;
+}
+
+/// The 64-byte public key `x ‖ y` that signed the 32-byte [digest] with [sig] (`r ‖ s ‖ v`), or null.
+Uint8List? ecRecover(Uint8List digest, Uint8List sig) {
+  if (sig.length != 65) return null;
+  BigInt b(List<int> x) => big(hx(x));
+  final r = b(sig.sublist(0, 32)), s = b(sig.sublist(32, 64)), v = sig[64] >= 27 ? sig[64] - 27 : sig[64];
+  var y = (r * r * r + BigInt.from(7)) % _p;
+  y = y.modPow((_p + BigInt.one) >> 2, _p);
+  if (y.isOdd != (v & 1 == 1)) y = _p - y;
+  final ri = r.modInverse(_n), e = b(digest) % _n;
+  final q = _add(_mul(s * ri % _n, (r, y)), _mul((_n - e) * ri % _n, _g));
+  return q == null ? null : Uint8List.fromList([...bytes(word(q.$1)), ...bytes(word(q.$2))]);
 }
