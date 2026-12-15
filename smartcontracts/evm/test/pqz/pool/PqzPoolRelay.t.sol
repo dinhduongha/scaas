@@ -41,7 +41,7 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
     uint64 internal constant FEEL = 3;
     uint64 internal constant FEEB = 7;
 
-    struct AuditRow {
+    struct PoolAuditRow {
         string sig;
         string class;
         string error;
@@ -148,7 +148,7 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
         string[4] memory f = _faces();
         for (uint256 i; i < 4; ++i) {
             bool reg = i >= 2;
-            AuditRow[] memory rows = _pin(f[i]);
+            PoolAuditRow[] memory rows = _pin(f[i]);
             uint256[11] memory seen;
             for (uint256 r; r < rows.length; ++r) {
                 string memory name = vm.split(rows[r].sig, "(")[0];
@@ -438,14 +438,14 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
         );
     }
 
-    function _pin(string memory name) internal view returns (AuditRow[] memory) {
+    function _pin(string memory name) internal view returns (PoolAuditRow[] memory) {
         return abi.decode(
             vm.parseJsonTypeArray(
                 vm.readFile(string.concat(vm.projectRoot(), "/", PIN, "/", name, ".json")),
                 string.concat(".", name),
-                "AuditRow(string sig,string class,string error)"
+                "PoolAuditRow(string sig,string class,string error)"
             ),
-            (AuditRow[])
+            (PoolAuditRow[])
         );
     }
 
