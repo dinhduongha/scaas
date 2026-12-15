@@ -809,7 +809,7 @@ sequenceDiagram
 9. A bound `relayer` is the only sender, and a `feeRecipient` beside it (the lane key holds gas only) (PQP-0026).
 10. Step B is paid by `feeB`, fixed and conserved at step A, to step B's own named fee recipient; anyone may send step B
     (PQP-0028; review A-6).
-11. Exclusion by the bit-5 `FREEZE` holder; `NAMED_ASP` roots by a CTR-PQZ-0012 holder `aspUA` (PQP-0037, PQP-0038).
+11. Exclusion by the bit-5 `FREEZE` holder; `NAMED_ASP` roots by `aspUA`, a registered UA at creation and a CTR-PQZ-0012 holder of the token's scope at each post (PQP-0037, PQP-0038; owner 2026-12-16).
 12. Step 2, step B, the link, ragequit, the exclusion and `mtxPoolPostAspRoot` open under `PAUSE`; step 2 open under
     `FREEZE` (§6).
 13. Withdrawn: `mtxPoolDeliver` is dropped (owner 2026-11-30, no on-chain repair of a delivery record; PQP-0039).

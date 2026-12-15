@@ -118,7 +118,7 @@ fields**, with the refusals this rule had for `enabled = true`: `hashMatrix > 1`
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 4 / 5 (no freeze to admit or exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
 kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
-CTR-PQZ-0012 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
+UA (`isRegistered`; its PQZ key in the token's scope is checked when it posts, PQP-0038; owner 2026-12-16); `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
 increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-0051, PQP-0060): a `PRECOMPILE` token whose
 precompile's pool self-test (op 15, PQP-0051) answers another word than `POOL_SELFTEST` reverts
@@ -1060,7 +1060,11 @@ association leaf); the wrong path form for `poolAssocStep()` (32 siblings where 
 
 <a id="PQP-0038"></a>**PQP-0038 — `NAMED_ASP`:** `mtxPoolPostAspRoot(PqzPoolAspRoot a, UASig auth)` with `struct
 PqzPoolAspRoot { bytes32 chainUid; address token; PqzPoolDigest root; uint256 batch; uint256 nonce; uint64
-validUntilBlock; }`, signed by `aspUA` under `PURPOSE_PQZ_POOL`, pushes `root` into the 30-root ring. The ASP builds its
+validUntilBlock; }`, signed by `aspUA` under `PURPOSE_PQZ_POOL`, pushes `root` into the 30-root ring. **The ASP's key**
+(owner 2026-12-16, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#ARCH-POS-0031)): creation checks only that `aspUA` is a registered UA
+(PQP-0002); the post checks that `aspUA` holds a usable PQZ key of the token's class, in the token's scope where the
+token has its own key (`UAPqzHolder(ua)`), before its signature (§6's pool signature rule). A pool whose ASP has no such
+key gets no roots; ragequit still exits (PQP-0030). The ASP builds its
 tree of `H_5(label)` off chain; the withdraw proves membership as under `CHAIN_DERIVED` (the two-step form, PQP-0003).
 **Witness data** (Codex ALL-13; the Zether anonymity spec's ZAP-0026 rule taken over): for every root it posts, the ASP publishes
 that root's whole leaf list (positions and labels) off chain, at a location it publishes with its identity; the

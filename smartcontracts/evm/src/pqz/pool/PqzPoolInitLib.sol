@@ -30,9 +30,10 @@ library PqzPoolInitLib {
     ///         `OFF`: every other field zero, off. `CUSTOM`: the creator's fields, then the set, then the chain
     ///         (`PRECOMPILE` only). Op 15 decides by a 32-byte answer only: any other outcome is `ProbeGasLow`, in both
     ///         modes, so a sender's gas never chooses "off" or "unsupported". Called after the token's own self-test
-    ///         (`PqzStateLib.init`), with the token's stored kind; `registry` reads `NAMED_ASP`'s holder and, under
-    ///         `CHAIN_DERIVED`, `poolAssocStep()`'s verifier; a `CHAIN_DERIVED` Cauchy token where that step is 2 is
-    ///         `PoolConfigInvalid(2)`. A pool token then gets `_build`; a token without one reads and writes nothing more.
+    ///         (`PqzStateLib.init`), with the token's stored kind; `registry` reads `NAMED_ASP`'s registration (its key
+    ///         is the post's, PQP-0038, owner 2026-12-16) and, under `CHAIN_DERIVED`, `poolAssocStep()`'s verifier; a
+    ///         `CHAIN_DERIVED` Cauchy token where that step is 2 is `PoolConfigInvalid(2)`. A pool token then gets
+    ///         `_build`; a token without one reads and writes nothing more.
     function resolve(
         IFactoryToken.PqzPoolConfig memory p,
         uint8 kind,
@@ -122,7 +123,7 @@ library PqzPoolInitLib {
             revert IFactoryToken.PoolConfigInvalid(5);
         }
         if (p.associationMode == CHAIN_DERIVED && p.ragequitMode == 0) revert IFactoryToken.PoolConfigInvalid(4);
-        if (p.associationMode == NAMED_ASP ? !_holder(registry, p.aspUA) : p.aspUA != 0) {
+        if (p.associationMode == NAMED_ASP ? !IUARegistry(registry).isRegistered(p.aspUA) : p.aspUA != 0) {
             revert IFactoryToken.PoolConfigInvalid(6);
         }
         if (p.auditorLink && c.auditorMode == uint8(ZetherTypes.AuditorMode.NONE)) {
@@ -136,13 +137,6 @@ library PqzPoolInitLib {
             }
         }
         if (reg && p.maxFee == 0) revert IFactoryToken.PoolConfigInvalid(9);
-    }
-
-    /// @dev A registered CTR-PQZ-0012 holder: a usable PQZ key on this chain (the zero id is never registered, so `NAMED_ASP`
-    ///      with `aspUA` zero fails here; Task 6's mutant of a separate zero check survived as equivalent).
-    function _holder(address registry, bytes32 ua) private view returns (bool) {
-        (, address ptr, bool proven) = PqzCore._keyOf(registry, ua);
-        return PqzCore._usable(proven, ptr);
     }
 
     /// @dev Op 15 (PQP-0051): `0f 00000000`; one 32-byte word decides, `POOL_SELFTEST` true and any other word false; a

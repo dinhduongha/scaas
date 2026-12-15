@@ -18,6 +18,7 @@ import {
     PqzPoolWithdrawStepA
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolTwoStepBase} from "./PqzPoolTwoStep.t.sol";
 
@@ -37,14 +38,12 @@ contract PqzPoolAspTest is PqzPoolTwoStepBase {
     // ------------------------------------------------------------------ helpers
 
     /// A `NAMED_ASP` `OFFCHAIN` token of `kind` (4 or 12; form 2), `LINEAGE`, no link, auditor off; its ASP `carol`. The
-    /// shared key with the opening (scope 0, `offchain-shared`): `aspUA` is a holder at creation (PQP-0001), which an own-key
-    /// token's scope (its address, registrable only once the token answers `pqzVerifyConfig()`) cannot be; the tree runs on
+    /// token's own key (class `offchain-token`): creation checks only that `aspUA` is registered (owner 2026-12-16, T19b);
+    /// `carol`'s key in the token's scope is registered after creation (`_holders`) and read at the post. The tree runs on
     /// the Solidity path (no op 13 row to load).
     function _named(uint8 kind) internal returns (address t) {
-        _shared();
-        (vShared, vOpening) = (true, true);
         t = _make(V(kind, true, 0, NAMED, false, false, false));
-        (vShared, vOpening) = (false, false);
+        assertTrue(IPqzToken(t).pqzVerifyConfig().pqzOwnKey, "the token's own key");
         assertEq(IPqzPool(t).poolConfig().aspUA, carol, "aspUA");
         assertEq(IPqzPool(t).poolWithdrawForm(), 2, "two-step form");
     }
@@ -116,6 +115,34 @@ contract PqzPoolAspTest is PqzPoolTwoStepBase {
         assertEq(_seq(t), 2, "aspSeq 2");
         _eq(_ring(t, 1), b.root, "ring slot 1");
         _eq(_ring(t, 0), a.root, "slot 0 kept");
+    }
+
+    /// T19b (owner 2026-12-16): a `NAMED_ASP` pool on a token with its own `OFFCHAIN` key is created while `aspUA` holds no
+    /// key in the token's scope (the scope is the token's address, empty before creation); a `NAMED_ASP` pool whose
+    /// `aspUA` is not registered is still refused (`PoolConfigInvalid(6)`, `test_custom_namedAspNotHolder_field6`).
+    function test_ownKeyToken_namedAsp_created() public {
+        V memory v = V(4, true, 0, NAMED, false, false, false);
+        address at = factory.predictAddress(nid(address(this)), 1, uint16(4), keccak256(bytes(_name(v))));
+        (, address p,,) = IUARegistry(address(reg)).pqzScopedKeyOf(carol, at);
+        assertEq(p, address(0), "no key of carol in the token's scope before creation");
+        assertEq(_named(4), at, "created");
+    }
+
+    /// T19b: the post checks the ASP's key in the token's scope (`_poolAuth`: `UAPqzHolder(aspUA)`), the registry's
+    /// signature check accepting: without the key nothing is posted; with it (the control) the post lands.
+    function test_post_aspWithoutScopedKey_refused() public {
+        address t = _named(4);
+        PqzPoolAspRoot memory a = _asp(t, 15);
+        _allow(carol, _digestAsp(t, a));
+        bytes memory q = abi.encodeCall(IUARegistry.pqzScopedKeyOf, (carol, t));
+        (, bytes memory real) = address(reg).staticcall(q);
+        vm.mockCall(address(reg), q, abi.encode(uint64(0), address(0), bytes32(0), false));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, carol));
+        IPqzPool(t).mtxPoolPostAspRoot(a, _pqAuth());
+        assertEq(_seq(t), 0, "nothing posted");
+        vm.mockCall(address(reg), q, real);
+        _post(t, a);
+        assertEq(_seq(t), 1, "the control: the key in scope, the post lands");
     }
 
     /// An `auth` the registry accepts for `bob` (not the ASP) and refuses for `carol`: `AuthRejected`; `carol`'s lands.

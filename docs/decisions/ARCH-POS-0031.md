@@ -1223,3 +1223,12 @@ design): **a published payment request may name its key.** `UAPaymentRequestReco
 
 The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
 payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).
+
+Change (owner 2026-12-16; owner: yes; status: BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 task T19b, branch
+`pqz-pool-l2`, UNAUDITED): **the ASP's key is checked at the post, not at creation.** A `NAMED_ASP` pool's creation
+checks only that `aspUA` is a registered UA (`PoolConfigInvalid(6)` for zero or unregistered); before, it required a
+usable PQZ key of the token's class, which a token with its own `OFFCHAIN` key cannot meet (its scope is the token's
+address, and a key in that scope is registrable only once the token exists). `mtxPoolPostAspRoot` checks that `aspUA`
+holds a usable PQZ key of the token's class (in the token's scope where it has its own key) before its signature
+(`UAPqzHolder(ua)`). A pool whose ASP never registers that key gets no roots; ragequit still exits (PQP-0030). The one
+definition is [PQP-0038](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0038).
