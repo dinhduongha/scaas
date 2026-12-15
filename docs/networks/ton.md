@@ -490,6 +490,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   (300 snake cells) settles and the 301st cell aborts the emulator, as under Tact; the node caps at 2,048 B. The payer
   wallet's transaction at the node's 0.15 GRAM attach: plain pay 2,223,057 nanoton (20,014 gas; Tact 2,792,811 / 27,687),
   pay-meta 0 B 2,609,524 (24,056), 160 B 2,723,924 (24,392), 2,048 B 4,164,324 (29,394), 4,192 B 5,799,057 (35,063).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-ton`; owner 2026-12-16, re-review 7, PR-25). The payer's jetton wallet accepts, in place of `lane == payLane(payRef)` (else `E_PARAMS` 713), the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused on chain (until the lane rotates). The change covers the contract, the node's TON adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
 - **Payee bounce burns the id.** The payer's wallet writes its lane (the once-set) before the payee's wallet runs. If the
   payee's wallet bounces (any rejected transfer), the `PaymentMeta` was emitted without a
   `PaymentSettled`, and `(payer, payId)` is burnt for good. `PaymentMeta` alone is never proof of payment. A client that

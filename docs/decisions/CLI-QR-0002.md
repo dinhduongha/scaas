@@ -137,3 +137,28 @@ reconciles, as for a `receive`). `exact` and `listed` bind the token and amount 
 payee and `entryRef` only. A token not allowed is `QrTokenNotAllowed`, an amount other than the bound one
 `QrAmountNotAllowed` ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)). The signed request bytes
 change; `pay_request.json` and every client's reproducer regenerate when built.
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 7, PR-21, PR-22, PR-25, Opus PR-21, PR-22). One
+payment per `pay-request` is wrong, since an underpayment could never be topped up. The contract and the receiver never
+interfere with several payments of one request. The payer's client only limits accidental duplicates: one confirmation
+yields one signed payment (a hung screen's second tap included), and a resend or retry reuses the same signed bytes.
+The NEAR, Algorand, Sui and Aptos pay-meta entries that fix nonce 0 on chain change accordingly, planned under each
+family round. Controller calls with it (owner: no, owner may override): (1) each deliberate payment of a
+`pay-request` takes its own per-payment lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a top-up or a payment
+in another token never collides with a pending payment and no nonce gap can strand one; the signer checks that lane
+at nonce 0 ([CLI-SGN-0005](CLI-SGN-0005.md)). This replaces the mechanism of the re-review 6 Change (1) above, the
+lane's current nonce read from the chain. (2) "Paid N times" counts the payer's settlements of that `entryRef` over the
+tokens the request's policy allows, from its own history and the matched settlements, never a lane nonce. (3) One rule
+on every chain: Soroban, Solana, TON and Cosmos, whose pay-meta entries also fix `payLane(pay_ref)` at nonce 0, change
+with the four families above. Each is PLANNED in its pay-meta row under its family round, with a second-payment
+fixture; until then a repeat payment there waits for that round ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)). The EVM contract is unchanged.
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 7, PR-23, PR-24, Opus PR-23, PR-24). Wording of the two
+owner Changes of that day. On a public `pay-request` the token-policy Change narrows the earlier Change's optional
+`amount` on every path. Under `exact` (the default) `amount` is required and is what the payee requires. Under
+`listed` each row carries its own token and amount, and the envelope carries neither `token` nor `amount`. The optional
+suggestion, with the payer's free choice of amount, holds under `free` and on every other path and kind. Under `listed`,
+`checkPayment` binds the row the payer picked in the review, never another listed row, on a signed or unsigned request
+alike. Under `free` the payee reconciles every token on `(payee, entryRef)`; a `receive`, by contrast, is matched by
+`payNo` ([QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests),
+[§3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)).

@@ -928,6 +928,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** Instruction `relay_pay_meta(owner, args, salt, meta, auth)`: same accounts and signed `MetaOp` as `relay_pay`;
   requires `pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, `nonce == 0` (else `PayMetaShape`), then `relay_pay`'s
   body; events `MetaTransactionExecuted`, `PaymentMeta`, `PaymentSettled`. Transaction size (1,232 B) bounds `meta`.
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-solana`; owner 2026-12-16, re-review 7, PR-25). `relay_pay_meta` accepts, in place of `lane == payLane(pay_ref)` (else `PayMetaShape`), the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused on chain (until the lane PDA is pruned). The change covers the contract, the node's Solana adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
 - **Once-set is "until prune".** The once-check is the payer's lane PDA `[b"lane", Account, lane]`. A lane PDA may be pruned
   after `valid_until`, and then the payer can sign and settle the same `payId` / `ref` again (a new payment, as any pruned
   lane). A payee that needs once-forever must record the `payId` itself.

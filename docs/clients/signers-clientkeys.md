@@ -186,13 +186,15 @@ Hedera HashPack (also a seam) and the TON Connect HTTP bridge.
 
 <a id="CLI-SGN-0005"></a>**CLI-SGN-0005** — **A client never signs server-built typed data as is; it rebuilds the operation
 first.** The server supplies only the nonce, a `validUntil` inside the window and a fee within the user's `maxFee`.
-`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's, on lane
-`payLane(entryRef)` at that lane's current nonce, which the client reads from the chain through its RPC list,
-[ARCH-POS-0015](../decisions/ARCH-POS-0015.md), and requires equal to the server's nonce, so one request may be paid
-several times, one confirmation each; owner 2026-12-16, SPECIFIED: the built `checkPayment`, the `ua-rs` policy and the
-SDK's `prepare_pay` still require nonce 0, a later code task), `expectedToken` and `amount` (× 10^`tokenDecimals`), bound as
+`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's; for a QR or chat
+`pay-request` on the [per-payment lane](../contracts/metatx.md#per-payment-lane) `payLane(keccak256(entryRef ‖ laneSalt))`
+at nonce 0, `laneSalt` the client's own input drawn from its CSPRNG at the confirmation, never the server's, and nothing
+read from the chain for the lane or the nonce, so an offline signer checks it too; one request may be paid several
+times, one confirmation and one signed payment each, a resend reusing its bytes; owner 2026-12-16, SPECIFIED: the built
+`checkPayment`, the `ua-rs` policy and the SDK's `prepare_pay` still require `payLane(entryRef)` at nonce 0, a later code
+task), `expectedToken` and `amount` (× 10^`tokenDecimals`), bound as
 the request's [token policy](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy) says (`exact` and `listed`: the token
-and amount, under `listed` one signed row's; `free`: payee and `entryRef` only, the token the payer's choice, still pinned
+and amount, under `listed` those of the row the payer picked in the review, never another listed row; `free`: payee and `entryRef` only, the token the payer's choice, still pinned
 as CLI-SGN-0008 says, and the amount its confirmed choice): `from` = the account, the right
 chain, fee ≤ `maxFee` (default 0), expiry ≤ 1 day, the right type; `checkPayeeFee` likewise for a payee's fee co-signature (both paths):
 `paymentDigest` = the expected payment's digest, fee ≤ the payee's `maxFee`, to its `feeRecipient` ([CTR-MTX-0006](../contracts/metatx.md#CTR-MTX-0006)); `checkOwnerCall` accepts only a `SmartKeyAccount` `MetaTransaction` (`from` = the account itself,
@@ -327,7 +329,7 @@ payNo, bool save, uint16 schema, bytes body)))`), `encodeMetaBody` / `decodeMeta
 invoiceNo, dueDate}`, 3 `{chainId, target, callHash}`, 4 encrypted (its length only; not decrypted here); any other schema
 refused), `payMetaWarning` (a clear `payNo` or a schema 1 or 2 body is public forever, once per payee per session),
 `buildPay` / `buildPayWithPayeeFee` / `buildPayWithTax` (the `UAMetaTransfer` of `mtxPay` / `mtxPayWithPayeeFee` /
-`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` at its current nonce (CLI-SGN-0005), `PayMeta` last in the
+`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` at nonce 0 (BUILT; for a QR or chat `pay-request` the per-payment lane at nonce 0 from the caller's `laneSalt`, CLI-SGN-0005, SPECIFIED, re-review 7, PR-27), `PayMeta` last in the
 calldata) and `checkPayMeta(td, {meta, entryRef, …})` (the server's `UAMetaTransfer` must carry that `payId`, then every
 [CLI-SGN-0005](#CLI-SGN-0005) `checkPayment` check). A request whose `entryRef` differs from `metaPayId(meta)` is refused before
 anything is signed. Vectors `smartcontracts/vectors/metatx/paymeta.json`, written by forge; also read by `scaas-ua`

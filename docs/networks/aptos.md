@@ -743,6 +743,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   (`PRUNE_DELAY_S`) after the lane's `valid_until`, after which the same `payId` can be signed and settled again (a signed
   payment itself never replays: `valid_until` bounds it). The same holds for the relay-fee payment's lane (final review M9,
   as Solana's lane PDA).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-aptos`; owner 2026-12-16, re-review 7, PR-25). `meta::relay_pay_meta` takes, as a named signed parameter in place of the lane derived on chain, the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused on chain (until the lane is pruned). The change covers the contract, the node's Aptos adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
 - **Relay fee.** Module `scaas::relayfee`, one `package entry` per fee-less signed entry (`relay_manage_signed`,
   `relay_mandate_open`, `relay_revoke_signed`, `relay_cancel_signed`, `relay_invalidate_nonces_signed`), each running the
   entry then `meta::pay_routed`. `ref = keccak256("scaas.relayfee" ‖ chain_id (1 byte) ‖ @scaas ‖ keccak256(call) ‖ salt)`.

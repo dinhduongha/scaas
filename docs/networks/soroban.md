@@ -199,6 +199,8 @@ a third party `pay(self, x, 0, victim_ref)` and `pay(self, x, 1, victim_ref)` do
 amount ⇒ `NegativeAmount`; the same `from` paying the same `pay_ref` twice (two signatures) ⇒ `RefUsed`; router `relay` and
 `ua_relay` with a fee of 0 run their call; `pay_under_mandate` cannot be burnt by a third party.
 
+**Repeat payments of one `pay_ref`** (PLANNED, round `ua-soroban`; owner 2026-12-16, re-review 7, PR-25). `ua_pay` and `ua_pay_meta` take the [per-payment lane](../contracts/metatx.md#per-payment-lane) (CTR-MTX-0010) at nonce 0 as a named signed parameter in place of `lane = payLane(pay_ref)` ([NET-SOR-0020](#NET-SOR-0020); `ua_ref_used` then reads that lane), and the native `pay` / `pay_meta` once-set `PayRef(from, pay_ref)` is keyed by the per-payment lane, so a payer may pay one `pay-request` several times. Until then a second payment of one `pay_ref` is refused by `ua_pay` / `ua_pay_meta` (nonce 0 spent) and by the native `RefUsed`. The change covers the contract, the node's Soroban adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref` on two per-payment lanes, both settled, beside one signed payment resent, settled once.
+
 <a id="ttl"></a><a id="NET-SOR-0011"></a>**NET-SOR-0011** — **Entries in daily use extend their TTL, and an archived
 footprint is restored by the lane and retried.** `pay_under_mandate` extends `Key::Payee` on every use;
 `SmartKeyAccount.__check_auth` extends the account instance; when simulation returns a `restorePreamble`, the lane
