@@ -388,6 +388,15 @@ contract PoolStateVectorsTest is PoolEntryBase {
         internal
         returns (bytes32 nf)
     {
+        return _withdrawX(t, head, to, amount, creator, "");
+    }
+
+    /// [`_withdraw`] with `extra` request fields (an in-pool transfer's `payee`, `change`, `foreignMemo`); the change's
+    /// delivery the prover sealed is landed with it.
+    function _withdrawX(address t, string memory head, bytes32 to, uint64 amount, bool creator, string memory extra)
+        internal
+        returns (bytes32 nf)
+    {
         string memory r = _ffi(
             string.concat(
                 head,
@@ -402,6 +411,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
                 _n("fee", 0),
                 ",",
                 _b("creator", creator),
+                extra,
                 "}"
             )
         );
@@ -418,9 +428,17 @@ contract PoolStateVectorsTest is PoolEntryBase {
             0,
             VUB
         );
-        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        ZetherPoolTypes.ZetherPoolDelivery memory d;
+        if (vm.keyExistsJson(r, ".delivery")) {
+            d = ZetherPoolTypes.ZetherPoolDelivery(
+                1,
+                vm.parseJsonBytes(r, ".delivery.kemCt"),
+                vm.parseJsonBytes(r, ".delivery.sealedNote"),
+                vm.parseJsonBytes(r, ".delivery.creatorMemo")
+            );
+        }
         ZetherPoolTypes.ZetherPoolAuditorLink memory noLink;
-        IZetherPool(t).mtxPoolWithdraw(w, none, noLink, vm.parseJsonBytes(r, ".proof"));
+        IZetherPool(t).mtxPoolWithdraw(w, d, noLink, vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
     }
 
@@ -535,6 +553,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
     function _words(address t) internal returns (string memory out, bytes32[] memory slots) {
         (, bytes32[] memory w) = vm.accesses(t);
         slots = new bytes32[](w.length);
+        string[] memory parts = new string[](w.length);
         uint256 n;
         for (uint256 i; i < w.length; ++i) {
             bool seen;
@@ -542,14 +561,24 @@ contract PoolStateVectorsTest is PoolEntryBase {
                 seen = slots[j] == w[i];
             }
             if (seen) continue;
-            slots[n++] = w[i];
-            out = string.concat(
-                out, n == 1 ? "" : ",", '["', vm.toString(w[i]), '","', vm.toString(vm.load(t, w[i])), '"]'
-            );
+            slots[n] = w[i];
+            parts[n] =
+                string.concat(n == 0 ? "" : ",", '["', vm.toString(w[i]), '","', vm.toString(vm.load(t, w[i])), '"]');
+            ++n;
         }
+        out = _join(parts, 0, n);
         assembly ("memory-safe") {
             mstore(slots, n)
         }
+    }
+
+    /// `p[lo..hi)` joined by halves: each byte is copied about log2(n) times, not n times (a page set's string in
+    /// memory stays near its own size; a joined-in-order loop ran out of memory gas).
+    function _join(string[] memory p, uint256 lo, uint256 hi) internal pure returns (string memory) {
+        if (hi == lo) return "";
+        if (hi - lo == 1) return p[lo];
+        uint256 m = (lo + hi) / 2;
+        return string.concat(_join(p, lo, m), _join(p, m, hi));
     }
 
     /// `[[address, runtime code], …]` of every contract `t` created (`CREATE`, nonce 1 on), in creation order.
@@ -653,12 +682,33 @@ contract PoolStateVectorsTest is PoolEntryBase {
         if (!creator) IGovernance(t).grantRole(GovernanceBits.AUDITOR, nid(address(this)), EnvKit.codeUidOf(t));
     }
 
-    /// A page set of `t` as it stands: its words and code, checked.
+    /// A page set of `t` as it stands: the read's `nextIndex`, its delivery count and the ordinals of the delivery records
+    /// it hands (`deliveryFirst` to below `deliveryEnd`: every record), its words and code, checked.
     function _set(string memory name, address t) internal returns (string memory) {
+        return _setTo(name, t, IZetherPool(t).poolDeliveryCount());
+    }
+
+    /// [`_set`] whose delivery pages stop below the record of ordinal `end` (fix round 6, R6-1: a memo withheld).
+    function _setTo(string memory name, address t, uint64 end) internal returns (string memory) {
         (string memory words, bytes32[] memory slots) = _words(t);
         (string memory code, address[] memory made) = _code(t);
         _check(t, slots, made);
-        return string.concat('{"name":"', name, '","words":[', words, '],"code":[', code, "]}");
+        IZetherPool p = IZetherPool(t);
+        return string.concat(
+            '{"name":"',
+            name,
+            '",',
+            _n("nextIndex", p.poolNextIndex()),
+            ",",
+            _n("deliveryCount", p.poolDeliveryCount()),
+            ',"deliveryFirst":0,',
+            _n("deliveryEnd", end),
+            ',"words":[',
+            words,
+            '],"code":[',
+            code,
+            "]}"
+        );
     }
 
     /// A history of `t` (`extra`: its own fields) with its page sets, appended to the file's histories.
@@ -952,18 +1002,172 @@ contract PoolStateVectorsTest is PoolEntryBase {
         return string.concat(sets, ",", _set("importedAbsent", t));
     }
 
+    /// Above the bound of `boundBits` 20.
+    uint64 constant ABOVE = (1 << 20) + 1;
+    /// The `fvk` word whose creator memo key seals [`_memoUnopened`]'s memos (not a seed's; L3 controller call 20s).
+    bytes32 constant FOREIGN_FVK = bytes32(uint256(0xF0E1));
+
+    /// A line of notes under `CREATOR`: its label, the value and leaf index of its current note, the opening of that
+    /// note, its owner (seed, `k`, payment KEM version) and every position it took (`positions`).
+    struct Line {
+        bytes32 label;
+        uint64 v;
+        uint32 at;
+        string op;
+        uint256 seed;
+        uint256 k;
+        uint256 version;
+        string positions;
+    }
+
+    /// A line from seed 0's hidden deposit of `v` under `CREATOR`: its own, or (`payeeK` != 0) seed 1's on its request
+    /// at `payeeK`, opened from the delivery record.
+    function _line(address t, uint64 v, uint256 payeeK) internal returns (Line memory l) {
+        Own memory o = _depositHiddenOf(
+            t, 0, v, payeeK == 0 ? ',"creator":true' : string.concat(",", _payee(1, payeeK), ',"creator":true')
+        );
+        (l.label, l.v, l.at) = (o.label, v, _leafOf(t, o));
+        l.positions = vm.toString(l.at);
+        if (payeeK == 0) {
+            l.op = _ownOpening(t, o);
+        } else {
+            (l.seed, l.k, l.version, l.op) = (1, payeeK, 1, _deliveryOpening(t, l.at));
+        }
+    }
+
+    /// The owner's partial withdraw of `amount` from the line's current note; the line moves to its change.
+    function _step(address t, Line memory l, uint64 amount) internal {
+        string memory q = _spendReq(t, "withdraw", l.seed, _ua(l.seed), l.at, l.op);
+        bytes32 nf = _withdrawX(t, q, _ua(l.seed), amount, true, "");
+        (l.v, l.at) = (l.v - amount, _last(t));
+        l.op = _changeOpening(nf, l.v, l.label, l.k, l.version, true);
+        l.positions = string.concat(l.positions, ",", vm.toString(l.at));
+    }
+
+    /// The owner's in-pool transfer: `amount` withdrawn, the change passed to seed 1 on its request at `k` (with
+    /// `foreign`, its creator memo sealed under [`FOREIGN_FVK`]'s key); the line moves to the change, seed 1's to open
+    /// from its delivery record.
+    function _transfer(address t, Line memory l, uint64 amount, uint256 k, bool foreign) internal {
+        string memory q = _spendReq(t, "withdraw", l.seed, _ua(l.seed), l.at, l.op);
+        string memory x = string.concat(",", _payee(1, k), ",", _n("change", l.v - amount));
+        if (foreign) x = string.concat(x, ",", _s("foreignMemo", vm.toString(FOREIGN_FVK)));
+        _withdrawX(t, q, _ua(l.seed), amount, true, x);
+        (l.v, l.at, l.seed, l.k, l.version) = (l.v - amount, _last(t), 1, k, 1);
+        l.op = _deliveryOpening(t, l.at);
+        l.positions = string.concat(l.positions, ",", vm.toString(l.at));
+    }
+
+    function _lines(Line[] memory l, string[4] memory names) internal pure returns (string memory out) {
+        for (uint256 i; i < l.length; ++i) {
+            out = string.concat(out, i == 0 ? "" : ",", '"', names[i], '":[', l[i].positions, "]");
+        }
+        return string.concat(',"lines":{', out, "}");
+    }
+
+    /// Fix rounds 5-7 (R5-2, R5-3, R6-1) on a `CREATOR` token at `boundBits` 20, seeds `a` 0 and `b` 1. Lines: `unpassed`
+    /// (`a`'s hidden self-deposit above the bound and its own changes, no delivery record), `passed` (`a`'s hidden deposit
+    /// above the bound for `b`, spent by `b`), `transfer` (`a`'s own above the bound, its second spend an in-pool
+    /// transfer to `b`, its third `b`'s), `transferUnder` (`V`, its second spend an in-pool transfer to `b`). Runs:
+    /// `run1`, `run2`, `full` (one spend of each line per run; `unpassed` spent last in the third); `withheld` (`full`
+    /// whose delivery pages stop below the `transfer` change's record); `shortened` (`unpassed`'s last spend discarded:
+    /// the tree ends at its change position); `replaced` (that position holds `a`'s public self-deposit).
+    function _creatorLines(string memory name) internal {
+        vm.record();
+        address t = _token(true, false);
+        _fundSeedOf(t, 0, 1 << 23);
+        _public(NormalZetherToken(t), seeds[0].native, 10 * V * SCALE);
+        Line[] memory l = new Line[](4);
+        (l[0], l[1], l[2], l[3]) = (_line(t, ABOVE, 0), _line(t, ABOVE, 1), _line(t, ABOVE, 0), _line(t, V, 0));
+        _step(t, l[0], 5);
+        _step(t, l[1], 5);
+        _step(t, l[2], 5);
+        _step(t, l[3], 100);
+        string memory sets = _set("run1", t);
+        _step(t, l[0], 5);
+        _step(t, l[1], 5);
+        _transfer(t, l[2], 5, 2, false);
+        uint64 end = IZetherPool(t).poolDeliveryCount() - 1;
+        _transfer(t, l[3], 100, 3, false);
+        sets = string.concat(sets, ",", _set("run2", t));
+        _step(t, l[1], 5);
+        _step(t, l[2], 5);
+        uint256 snap = vm.snapshotState();
+        _step(t, l[0], 5);
+        sets = string.concat(sets, ",", _set("full", t), ",", _setTo("withheld", t, end));
+        string memory lines = _lines(l, ["unpassed", "passed", "transfer", "transferUnder"]);
+        vm.revertToState(snap);
+        sets = string.concat(sets, ",", _set("shortened", t));
+        _depositPublic(t, 0, ',"creator":true');
+        _push(name, t, string.concat(sets, ",", _set("replaced", t)), string.concat(',"boundBits":20', lines));
+    }
+
+    /// Fix round 7 (R7-3) on a `CREATOR` token at `boundBits` 20: `a`'s own lines above (`transfer`) and under the bound
+    /// (`transferUnder`), each spent once, then an in-pool transfer to `b` whose delivery record has valid lengths and a
+    /// creator memo sealed under another key's (it does not open under `a`'s creator memo key).
+    function _memoUnopened(string memory name) internal {
+        vm.record();
+        address t = _token(true, false);
+        _fundSeedOf(t, 0, 1 << 22);
+        Line[] memory l = new Line[](2);
+        (l[0], l[1]) = (_line(t, ABOVE, 0), _line(t, V, 0));
+        _step(t, l[0], 5);
+        _step(t, l[1], 100);
+        _transfer(t, l[0], 5, 2, true);
+        _transfer(t, l[1], 100, 3, true);
+        _push(
+            name,
+            t,
+            _set("final", t),
+            string.concat(',"boundBits":20', _lines(l, ["transfer", "transferUnder", "", ""]))
+        );
+    }
+
+    /// Fix round 7 (R7-1, R7-2) on `CREATOR` tokens at `boundBits` 20: `no_deliveries`, `a`'s hidden self-deposit above
+    /// the bound (no dummy) and its own partial withdraw, nothing else (delivery count 0); `delivery_above_change`, the
+    /// same, then `a`'s hidden deposit of `V` for `b`: the first delivery record lies above the change's position.
+    function _deliveryEdges() internal {
+        for (uint256 i; i < 2; ++i) {
+            vm.record();
+            address t = _token(true, false);
+            _fundSeedOf(t, 0, 1 << 22);
+            Line[] memory l = new Line[](1);
+            l[0] = _line(t, ABOVE, 0);
+            _step(t, l[0], 5);
+            if (i == 1) _depositHiddenOf(t, 0, V, string.concat(",", _payee(1, 1), ',"creator":true'));
+            assertEq(IZetherPool(t).poolDeliveryCount(), i, "the delivery count");
+            _push(
+                i == 0 ? "no_deliveries" : "delivery_above_change",
+                t,
+                _set("final", t),
+                string.concat(',"boundBits":20', _lines(l, ["unpassed", "", "", ""]))
+            );
+        }
+    }
+
+    /// History `i` in its own call (a fresh memory frame: the histories' strings never add up in one), seeds `a` 0,
+    /// `b` 1.
+    function history(uint256 i) external {
+        require(msg.sender == address(this), "the writer's own call");
+        if (i == 0) _lineage("lineage_bundle", false, 0, 1);
+        else if (i == 1) _creator("creator_bundle", false, 0, 1);
+        else if (i == 2) _lineage("lineage_compact", true, 0, 1);
+        else if (i == 3) _creator("creator_compact", true, 0, 1);
+        else if (i == 4) _bound("bound_bundle");
+        else if (i == 5) _dummy("dummy_lineage");
+        else if (i == 6) _replaced("replaced_leaf");
+        else if (i == 7) _groups("group_uas");
+        else if (i == 8) _imports("import_lines");
+        else if (i == 9) _creatorLines("creator_lines");
+        else if (i == 10) _memoUnopened("memo_unopened");
+        else _deliveryEdges();
+    }
+
     function test_poolStateVectors() public {
-        uint256 a = _seed("pq_kat", 0, address(0x5EED01));
-        uint256 b = _seed("bip39_test", 0, address(0x5EED02));
-        _lineage("lineage_bundle", false, a, b);
-        _creator("creator_bundle", false, a, b);
-        _lineage("lineage_compact", true, a, b);
-        _creator("creator_compact", true, a, b);
-        _bound("bound_bundle");
-        _dummy("dummy_lineage");
-        _replaced("replaced_leaf");
-        _groups("group_uas");
-        _imports("import_lines");
+        _seed("pq_kat", 0, address(0x5EED01));
+        _seed("bip39_test", 0, address(0x5EED02));
+        for (uint256 i; i < 12; ++i) {
+            this.history(i);
+        }
         string memory out = string.concat(
             '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),

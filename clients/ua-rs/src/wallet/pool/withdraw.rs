@@ -12,7 +12,7 @@
 //! of the caller). Under `CREATOR` an in-pool transfer's change is sealed to the payee's checked request (Task 10), after
 //! the shown payee and the amount it receives were compared with that request and the change. Under feature `vectors`:
 //! a row of the L2 withdraw fixtures proved from its raw witness at the generator's seed. UNAUDITED.
-use super::delivery::{open_note, opening_inputs, Delivery, Note};
+use super::delivery::{open_note, opening_inputs, Delivery, Note, SealedDelivery};
 use super::deposit::{delivery_value, payee_shown};
 use super::kept::{POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING};
 use super::{h2, key_used, Word, ZetherPoolSpend};
@@ -39,6 +39,15 @@ type WithdrawProver<'a> = &'a dyn Fn(
     &WithdrawStmtBytes,
     &WithdrawWitBytes,
 ) -> std::result::Result<WithdrawBytes, SigmaError>;
+
+/// What the build does to an in-pool transfer's sealed change before its hash enters the statement (the payee's
+/// `a_k` given): nothing in the product ([`no_memo_change`]); under `vectors`, `state.json`'s creator memo sealed under
+/// another key (zether-pool L3 controller call 20s).
+type MemoHook<'a> = &'a dyn Fn(&mut SealedDelivery, &Word) -> Result<()>;
+
+fn no_memo_change(_: &mut SealedDelivery, _: &Word) -> Result<()> {
+    Ok(())
+}
 
 fn product_prover(
     pk: &ProvingKey,
@@ -277,7 +286,14 @@ impl ZetherPoolSpend {
         args: &WithdrawArgs<'_>,
         shown: Option<&TransferShown>,
     ) -> Result<Withdrawal> {
-        self.withdraw_with(keys, args, shown, &mut OsRng, &product_prover)
+        self.withdraw_with(
+            keys,
+            args,
+            shown,
+            &mut OsRng,
+            &product_prover,
+            &no_memo_change,
+        )
     }
 
     /// [`ZetherPoolSpend::withdraw`]'s one path: the seal's draws from `rng` (the product's the OS), the proof by `prover`.
@@ -288,6 +304,7 @@ impl ZetherPoolSpend {
         shown: Option<&TransferShown>,
         rng: &mut impl RngCore,
         prover: WithdrawProver<'_>,
+        memo: MemoHook<'_>,
     ) -> Result<Withdrawal> {
         let dm = args.domain;
         if dm.chain_uid != self.chain_uid || dm.contract != self.token {
@@ -341,7 +358,9 @@ impl ZetherPoolSpend {
                     passed: true,
                     k: req.k,
                 };
-                Some(self.seal_with(req, change_note, &m, &e, true, [0; 16])?)
+                let mut s = self.seal_with(req, change_note, &m, &e, true, [0; 16])?;
+                memo(&mut s, &req.a_k)?;
+                Some(s)
             }
             None => None,
         };
@@ -609,13 +628,16 @@ mod vectors {
 
     impl ZetherPoolSpend {
         /// [`ZetherPoolSpend::withdraw`] with the seal's draws from `rng` and the proof at a seed drawn from it
-        /// (`state.json`'s histories, zether-pool L3 Task 20).
+        /// (`state.json`'s histories, zether-pool L3 Task 20). With `foreign_memo`, an in-pool transfer's creator memo
+        /// is sealed under the creator memo key of that `fvk` in place of this handle's (valid lengths; it does not open
+        /// under the spender's key: fix round 7, R7-3), before its hash enters the statement.
         pub fn vectors_withdraw(
             &self,
             keys: &PoolKeys,
             args: &WithdrawArgs<'_>,
             shown: Option<&TransferShown>,
             rng: &mut impl rand_core::RngCore,
+            foreign_memo: Option<&Word>,
         ) -> Result<Withdrawal> {
             let mut seed = [0u8; 32];
             rng.try_fill_bytes(&mut seed).map_err(|_| Error::Rng)?;
@@ -624,7 +646,20 @@ mod vectors {
                     prove_withdraw_bytes_traced(pk, id, st, wit, Some(seed), None, None)
                         .map(|o| o.0)
                 };
-            self.withdraw_with(keys, args, shown, rng, &seeded)
+            let memo = |s: &mut SealedDelivery, a_k: &Word| -> Result<()> {
+                if let Some(fvk) = foreign_memo {
+                    s.delivery.creator_memo = super::super::delivery::vectors_creator_memo_seal(
+                        fvk,
+                        &self.chain_uid,
+                        &self.token,
+                        &s.leaf,
+                        a_k,
+                        true,
+                    )?;
+                }
+                Ok(())
+            };
+            self.withdraw_with(keys, args, shown, rng, &seeded, &memo)
         }
     }
 }

@@ -16,8 +16,8 @@ use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
 use scaas_ua::wallet::entries::entry;
 use scaas_ua::wallet::{
     sign_ragequit, DepositShown, DepositSignature, DepositSigner, HiddenDepositArgs, LabelRecord,
-    NativeKey, Network, NoteOpening, PublicDepositArgs, RagequitArgs, RagequitShown, Wallet,
-    WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, POOL_MARK_HEAD,
+    NativeKey, Network, NoteOpening, PublicDepositArgs, RagequitArgs, RagequitShown, TransferShown,
+    Wallet, WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, POOL_MARK_HEAD,
 };
 use scaas_ua::Domain;
 use serde_json::{json, Value};
@@ -368,11 +368,14 @@ fn opening(h: &ZetherPoolSpend, o: &Value, index: u32, entry: &mut String) -> R<
 
 /// `withdraw`: a withdraw of `amount` from the note at `index` (its opening as [`opening`] reads it), the leaves from 0
 /// as forge read them: public on `leg`, or hidden to `yRcpt` with the `auditorCopy` choice under the token's `auditor`
-/// (`{key, epoch, full}`); the withdraw's fields, proof and, hidden, its credit and Σ.
+/// (`{key, epoch, full}`); under `CREATOR` with `payee` (as [`payee`]), an in-pool transfer of the `change` it shows,
+/// with `foreignMemo` (an `fvk` word) its creator memo sealed under that key's (controller call 20s); the withdraw's
+/// fields, proof, the change's `delivery` and, hidden, its credit and Σ.
 fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
     let d = domain(r)?;
     let h = spend(&w, r, fixed(r, "ua")?)?;
+    let req = payee(r, &d)?;
     let leaves = bytes(r, "leaves")?;
     let pages: [&[u8]; 1] = [&leaves];
     let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
@@ -438,13 +441,28 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
         relayer: fixed(r, "relayer")?,
         fee: num(r, "fee")?,
         valid_until_block: num(r, "validUntilBlock")?,
-        payee: None,
+        payee: req.as_ref(),
+    };
+    let shown = match &req {
+        Some(q) => Some(TransferShown {
+            payee: terms(q),
+            amount: num(r, "change")?,
+        }),
+        None => None,
+    };
+    let foreign: Option<[u8; 32]> = match r.get("foreignMemo") {
+        Some(_) => Some(fixed(r, "foreignMemo")?),
+        None => None,
     };
     let x = h
-        .vectors_withdraw(keys, &args, None, &mut rng(r)?)
+        .vectors_withdraw(keys, &args, shown.as_ref(), &mut rng(r)?, foreign.as_ref())
         .map_err(|e| format!("{e:?}"))?;
     let mut out = json!({"root": hx(&x.out.root), "aspRoot": hx(&x.out.asp_root), "nullifier": hx(&x.out.nf),
         "changeLeaf": hx(&x.out.change_leaf), "wMemo": hx(&x.out.wmemo), "proof": hx(&x.out.proof)});
+    if let Some(dl) = &x.delivery {
+        out["delivery"] = json!({"kemCt": hx(&dl.kem_ct), "sealedNote": hx(&dl.sealed_note),
+            "creatorMemo": hx(&dl.creator_memo)});
+    }
     if let Some(c) = &x.out.credit {
         // `ZetherPoolCredit`'s five points, then Σ's five points, five scalars and the PoK (a ‖ zV ‖ zR0 ‖ zR1)
         let words = [
