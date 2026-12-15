@@ -47,6 +47,14 @@ void eq(Object? got, Object? want, Object? ctx) {
 }
 
 void fail_(String m) => errs.add(m);
+
+/// A list's row count (RFP-0004 item 1), at once: a row of a shape the reader does not know must not crash the loop
+/// before the count is reported.
+void count(Object? rows, int n, String ctx) {
+  final got = (rows as List).length;
+  if (got != n) fail('$ctx: got $got, want $n');
+}
+
 void done() {
   final e = List.of(errs);
   errs.clear();
@@ -610,7 +618,7 @@ void main() {
     // each version by its digits (the answer's numbers, the rows' strings)
     Object? ints(Object? v) => v == null ? null : [for (final x in v as List) num_(x)];
     var refused = 0;
-    eq((D['viewKeyImport'] as List).length, 16, 'imports');
+    count(D['viewKeyImport'], 16, 'imports');
     for (final r in D['viewKeyImport'] as List) {
       final name = r['name'];
       var st = '';
@@ -718,7 +726,7 @@ void main() {
       eq([g['key'], g['aad']], [r['key'], r['aad']], canon(r));
     }
     var accepted = 0;
-    eq((D['viewKeyMalformed'] as List).length, 56, 'malformed');
+    count(D['viewKeyMalformed'], 56, 'malformed');
     for (final r in D['viewKeyMalformed'] as List) {
       final o_ = vcall('viewKeyParse', {'bytes': r['bytes']});
       if (r.containsKey('accept')) {
@@ -736,7 +744,7 @@ void main() {
 
   test('delivery_rows', () async {
     final sl = pvec('delivery.json')['sealing'];
-    eq((sl['requests'] as List).length, 25, 'requests');
+    count(sl['requests'], 25, 'requests');
     for (final r in sl['requests'] as List) {
       final p = r['paying'];
       final (st, got) = await freeCall('poolRequestCheck', {
@@ -751,7 +759,7 @@ void main() {
         fail_('${r['name']}: an answer beside a refusal');
       }
     }
-    eq((sl['resends'] as List).length, 14, 'resends');
+    count(sl['resends'], 14, 'resends');
     for (final r in sl['resends'] as List) {
       final (st, got) = await freeCall('poolResendCheck', {'resend': r['fields']});
       eq(outcome(st), r['outcome'], r['name']);
@@ -808,7 +816,7 @@ void main() {
         eq(vok('creatorMemoSeal', body)['memo'], m['memo'], r['name']);
       }
     }
-    eq((sl['openings'] as List).length, 13, 'openings');
+    count(sl['openings'], 13, 'openings');
     for (final r in sl['openings'] as List) {
       final mode = r['mode'] as String, name = r['name'];
       if (mode == 'delivery') {
@@ -1004,7 +1012,7 @@ void main() {
     final members = [
       for (final m in sc['members'] as List) pick(m, ['kind', 'id', 'keyData']),
     ];
-    eq((c['checks'] as List).length, 18, 'checks');
+    count(c['checks'], 18, 'checks');
     for (final r in c['checks'] as List) {
       final att = merge(r['attestation']['message'], {'signature': r['attestation']['signature']});
       Map asked;
@@ -1062,7 +1070,7 @@ void main() {
     final h = await handles();
     h.pushSigner(k: a);
     final reg = hx(keccak(bytes(sc['kemRecords']['A1']['kemPk'])));
-    eq((c['attesting'] as List).length, 6, 'attesting');
+    count(c['attesting'], 6, 'attesting');
     for (final r in c['attesting'] as List) {
       final role = r['role'] as int, name = r['name'];
       final twin = (c['checks'] as List).firstWhere((x) => x['name'] == 'role$role/native');
@@ -1192,7 +1200,7 @@ void main() {
     final aK = D['seeds'][0]['versions'][0]['addresses'][0]['a'];
     final pk = D['paymentKem'][0]['versions'];
     final hashes = [hx(keccak(bytes(pk[0]['kemPk']))), hx(keccak(bytes(pk[1]['kemPk'])))];
-    eq((s['rows'] as List).length, 16, 'published rows');
+    count(s['rows'], 16, 'published rows');
     for (final r in s['rows'] as List) {
       final name = r['name'] as String;
       final body = merge(pick(r, ['words', 'code', 'payee', 'seq', 'agreed']), {
