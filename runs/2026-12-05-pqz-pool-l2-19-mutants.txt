@@ -1,0 +1,6 @@
+# 19 mutants at commit 2004690e0 (name | outcome | test)
+asp-any-signer | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_otherSigner_refused
+asp-nonce-not-consumed | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_nonceConsumed_replayRefused
+asp-ring-29 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_ring_keepsLast30
+asp-wrong-purpose | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_signedUnderOtherPurpose_refused
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
