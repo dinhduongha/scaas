@@ -19,7 +19,8 @@ no screen (L7); no file form for a public value but the ASP lists' files (§28.9
 controller call 2026-12-13). Browser work covers the list and Task 13's view-key transfer and custody tests
 (§28.12's question 3 for the other values and the timing in question 6 remain open). All three builds keep
 the SDK's existing `pqz` feature with one set (§28.8). Payment requests carried as PqChat messages or QR
-payloads remain PLANNED. The Zether pool has its own plan.
+payloads are SPECIFIED in [PQP-0121](../specs/2026-11-30-pqz-anonymity-app.md#PQP-0121)
+and fall outside this L6 plan. The Zether pool has its own plan.
 
 **Architecture:** as §28.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
 with `EXCLUDED`), held equal to the SDK's public calls both ways by `clients/scaas-cli/tests/cli.rs`
@@ -715,15 +716,19 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     In a fresh session substitute a seal to that recipient of PQP-0126's altered fixture with recomputed
     `check`. Require its own display value and `Argument` on confirmation with the original value.
   - **Refusals.** Decline disclosure and require no seal. After approval, substitute the recipient or the
-    export, or reuse the approval, in separate runs. Require `Argument` and no seal. On receipt, change the
+    export in separate runs. Also try to seal twice with the same approval, recipient and export.
+    Require `Argument` and no seal for each substitution and the second use. On receipt, change the
     tag, use another receiver or seal under the other pool's purpose, one change per run (`SealOpen`).
-    Exceed the ciphertext bound by one byte or reuse a session after success or failure (`Argument`).
+    Exceed the ciphertext bound by one byte (`Argument`). In separate runs, retry with the original valid
+    seal on the same session after a successful open and after a bad tag. Require `Argument` on both retries.
     Each failed receive must yield no key handle and zero registry reads. Use a fresh valid transfer at the
     bound as the control.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
-    Try `secret_read` and `secret_write` separately with correctly sized buffers on the export, the receiving
-    key handle and the imported view handle. Require `Argument`, an untouched read buffer and an unchanged
-    key. Imports of raw fixture bytes, an ordinary handle holding them and the exporter's foreign handle
+    Try `secret_read` and `secret_write` separately with correctly sized buffers on the export handle, the
+    live receive-session handle, the receiving key handle and the imported view handle. Require `Argument`,
+    an untouched read buffer and an unchanged key. After each refused copy on a live session, require
+    successful receipt of its valid seal on that same session.
+    Imports of raw fixture bytes, an ordinary handle holding them and the exporter's foreign handle
     must each fail with `Argument` before a registry read, even with coincident local and foreign handle
     numbers. Both copies must still work on the ordinary handle.
   - **Production exports.** In `bindings/js/run.sh`, automatically check the generated browser release
@@ -744,6 +749,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   The JS smoke test must kill `pool-export-copyable` (return a generic handle), `pool-import-generic`
   (accept an ordinary secret handle), `pool-transfer-local` (pass the sender's handle in place of the
   seal) and `pool-recipient-unchecked` (seal to a substituted recipient), one change per run.
+  The live-session copy tests must kill `pool-session-copyable` (allow a generic read or write on the
+  session handle, one call per run). The second seal attempt must kill `pool-approval-reuse` (keep the
+  approval valid after sealing). Each retry test must kill its own mutant, `pool-session-reuse-success`
+  (retain the session after a successful open) or `pool-session-reuse-failure` (retain it after a failed open).
   Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
   production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `pqz-pool L6 T13: the pool's calls in the bindings' list`.
