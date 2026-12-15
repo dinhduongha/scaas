@@ -1736,7 +1736,11 @@ admitted job held at its relayer on a stale root, a free next relayer quoting fe
 `Argument`, zero new proofs and zero sends, the earlier attempt still shown live; the free next relayer at fee 2
 rebuilds with 7 and sends, the control. Mutants `stale-root-rebuild-drops-the-chosen-change` (`q` kept on ordinary
 failover, dropped on the stale-root rebuild alone) and `stale-root-rebuild-hands-the-residual` (`q` kept in the
-store, the residual handed to the proving call on the stale-root rebuild alone), each killed by it.
+store, the residual handed to the proving call on the stale-root rebuild alone), each killed by it. Restored beside it
+(re-review 7, Codex P4-27, reopened): after the fee-2 stale-root rebuild has built with 7 and been sent, that attempt
+times out too and the next relayer quotes fee 5: `Argument`, zero new proofs and sends, and L3 never receives 4; the
+next relayer at fee 2 builds with 7 and sends, the control. Mutant `stale-root-rebuild-clears-the-chosen-change`
+(`q` dropped from the operation once the stale-root rebuild has been sent), killed by it.
 `chosen_change_revised_after_a_timeout` (Opus P4-28): the first relayer times out, its attempt live, and the next
 quotes fee 5: `Argument`. As two separate cases the payer revises to `q = 4`, or to `w = 88` keeping `q = 7`,
 through the kept operation's re-confirmation, never a new withdraw call: one operation group holding both attempts,
@@ -1748,12 +1752,25 @@ Mutants `revision-starts-a-new-operation` (killed by the group count) and `lande
 at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk` over the same store, then `resume`);
 a third relayer quoting fee 6: `Argument`, zero new proofs and zero sends; in a separate run a third relayer at fee 5 builds with 4 and sends,
 the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
-the operation), killed by it.
+the operation), killed by it. The same with the payout revised (re-review 7, Codex P4-33): after the revision to
+`w = 88` with `q = 7` is confirmed at fee 5, that attempt times out, then a restart and `resume`; a third relayer at
+fee 5 builds with 88 and 7 and sends; in a separate run a third relayer at fee 2 gives `Argument`, zero new proofs
+and sends. Mutant `revision-restores-the-original-payout` (91 read back after the restart), killed by it.
 `revision_after_a_dead_job_is_a_new_withdraw` (re-review 6, Opus P4-30): from the same pass, a job of the operation
 reads `dead`; the kept operation builds nothing (zero proofs and zero sends); the caller's new withdraw call with
 `w = 88` and `q = 7` at fee 5 is a new operation, quoted, confirmed, built with 7 and sent, the earlier attempt
-still shown live. Mutant `new-withdraw-refused-after-a-dead-job` (a new withdraw call refused while the note's
+still shown live; the two operations carry distinct group ids (re-review 7, Opus P4-30). Mutant
+`new-withdraw-joins-the-dead-operation` (the new call's attempt given the earlier group id), killed by the group ids.
+Mutant `new-withdraw-refused-after-a-dead-job` (a new withdraw call refused while the note's
 earlier operation carries `q`), killed by it.
+`chosen_change_sealed_not_in_state` (re-review 7, Codex P4-32 = Opus P4-32, the twin of the Zether plan's Task 28):
+a `CREATOR` pass whose `v`, `w` and `q` are distinctive (each a random 8-byte pattern in the pool's amount range,
+`v = w + fee + feeB + feeL + q`), after the first submission and after a revision of `q`, then of `w` on a hidden
+payout. The decoded public operation rows of `sdk.state` hold only their allowed public fields, and no field holds
+`q` or the hidden `w`. A byte search finds neither value in its binary or its decimal-text encoding, with Task 6's
+clear-store positive control on the same values. After a restart both are read back from the sealed store. Mutants
+`chosen-change-in-public-row` (`q` copied into the operation's public row) and `hidden-payout-in-public-row` (the
+hidden `w` copied there), each killed by it in its own run.
 
 **Added (re-review 7, Codex L6-15 = Opus L6-17; the twin of the Zether plan's Task 28).** The revision is the shared public call
 `Op::revise` on `Op`, one call for both pools, built once by whichever pool's round comes first (the
