@@ -287,8 +287,12 @@ void main() {
       ]) {
         expect(_code(() => _build(name, {..._fieldsOf(name), k: '0x${'01' * 32}'})), 'UAArgument', reason: '$name $k');
       }
-      // a field missing, and one byte short: refused
+      // a nested struct given as its hash (a word in place of its fields): refused, nothing built
       final f = _fieldsOf(name);
+      for (final k in ['delivery', 'sigma', 'credit', 'link'].where(f.containsKey)) {
+        expect(_code(() => _build(name, {...f, k: '0x${'01' * 32}'})), 'UAArgument', reason: '$name $k as a hash');
+      }
+      // a field missing, and one byte short: refused
       final first = f.keys.first as String;
       expect(_code(() => _build(name, {...f}..remove(first))), 'UAArgument', reason: '$name without $first');
     }

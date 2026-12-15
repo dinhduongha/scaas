@@ -148,7 +148,8 @@ JOBS = {
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,
     "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     # clients/ua-dart: test/pool_test.dart's signing path reads its digests (zether-pool L3 Task 25b)
-    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES] + UARS,
+    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES]
+    + UARS,
     # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
     "ua-deps": [
         "clients/",
