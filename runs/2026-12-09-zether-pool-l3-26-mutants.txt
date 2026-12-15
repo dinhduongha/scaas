@@ -1,0 +1,14 @@
+# 26 mutants at commit d5a1fe464 (name | outcome | test), four runs merged (3 + 3 + 3 + 3); an all-red row's test is runs/2026-12-09-zether-pool-l3-all-red.py over every reader of its list (its last reader shown)
+rfp-derivations-outcome-removed | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'derivation_secret_rows'"'"'", null]]'
+rfp-derivations-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'derivation_secret_rows'"'"'", null]]'
+rfp-derivations-unknown-row | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'derivation_secret_rows'"'"'", ": got 57, want 56"]]'
+rfp-requests-outcome-removed | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows", null]]'
+rfp-requests-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows", ": got 26, want 25"]]'
+rfp-checks-outcome-removed | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows", null]]'
+rfp-checks-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows", ": got 19, want 18"]]'
+rfp-published-outcome-removed | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_payment_rows", null]]'
+rfp-published-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_payment_rows", ": got 17, want 16"]]'
+rfp-request-ak-bound-stricter | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_wire request_rows
+rfp-undeclared-list | killed | python3 scripts/vector_refusals.py --check
+rfp-reader-renamed | killed | python3 scripts/vector_refusals.py --check
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
