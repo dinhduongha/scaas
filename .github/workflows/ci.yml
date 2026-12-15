@@ -123,7 +123,7 @@
 #   clients/ua-dart-frb:   dart pub get --enforce-lockfile; cargo build --locked --manifest-path rust/Cargo.toml; cargo test --locked --manifest-path rust/Cargo.toml
 #                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); (cd ../ua-c && cargo build
 #                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test
-#   clients/ua-dart:       dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
+#   clients/ua-dart:       dart pub get; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
@@ -1901,6 +1901,26 @@ jobs:
       - run: dart test
       # optional drift guard: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
       #   && flutter_rust_bridge_codegen generate && git diff --exit-code
+
+  # the pure-Dart package (zether-pool L3 Task 25b): its builders and digests on the VM and on Node (JS numbers), the
+  # vectors with asserts off
+  ua-dart:
+    needs: changes
+    if: needs.changes.outputs.ua_dart == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/ua-dart
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.1
+      - run: dart pub get
+      - run: dart analyze
+      - run: dart test
+      - run: dart test -p node
+      - run: dart run test/vectors_test.dart
 
   # the SDK apps call (CLI-SDK-0001, plan T20): its tests at the full feature set and the minimal one, the raw entry, clippy, each
   # PQZ set's build and its set-sensitive tests, one PQZ set in the feature tree, the user profiles

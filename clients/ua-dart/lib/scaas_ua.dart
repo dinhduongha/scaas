@@ -23,3 +23,4 @@ export 'src/table.dart'
         isMember;
 export 'src/ua.dart';
 export 'src/keccak.dart' show keccak256;
+export 'src/pool.dart';

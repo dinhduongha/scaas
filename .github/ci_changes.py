@@ -147,7 +147,8 @@ JOBS = {
     "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,
     "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
-    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
+    # clients/ua-dart: test/pool_test.dart's signing path reads its digests (zether-pool L3 Task 25b)
+    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
     "ua-deps": [
         "clients/",
@@ -638,6 +639,8 @@ if __name__ == "__main__":
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
     assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "docs"}
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
+    # zether-pool L3 Task 25b: ua-dart's own job, and frb's whose signing path reads its digests
+    assert {j for j, r in needed(["clients/ua-dart/lib/src/pool.dart"]).items() if r} >= {"ua-dart", "ua-dart-frb"}
     # ua-rs-sign T18: every job over ua-rs reads the crates ua-rs builds; the bindings over libscaas_ua_c read ua-c and ua-rs
     over = ["ua-rs", "ua-c", "ua-cxx", "ua-qt", "ua-dart-frb", "ua-py", "ua-go", "ua-cs"]
     for p in (
