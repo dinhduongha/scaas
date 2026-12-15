@@ -1,16 +1,10 @@
-# 11b mutants at commit 4e57817cf (name | outcome | test)
-# Survivor pub-stored-key-alone-accepted: equivalent, the stored key alone is refused by two independent guards. A
-# withheld blob read as an empty keyRest gives key data = Q (33 B), which (1) never hashes to the id (is_record_of)
-# and (2) fails MuSig2's key-data parse (keydata.rs musig2: Q | n | n keys, n in 2..=16) inside the verifier. The
-# mutant drops (1) and the blob's refusal; (2) still refuses (musig2/stored-key-only stays AnonRequestUnverified). No
-# single-site mutant changes that outcome, so no row of this layer can kill it. pub-request-kemhash-zero-refused and
-# pub-digest-without-kemhash are killed by the first row of their class (4e57817cf names them).
+# 11b mutants at commit bd5622de6 (name | outcome | test)
 pub-kemsig-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-reqsig-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-msig-without-agreement-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
-pub-stored-key-alone-accepted | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-stored-key-alone-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-request-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-request-kemhash-zero-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-digest-without-kemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-seq-not-the-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
-8 mutants, 7 killed, 1 survived (0 killed elsewhere), 0 not loaded
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
