@@ -1730,10 +1730,12 @@ Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by it.
 Task 28).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, restart between the refused attempt and
 the next relayer (a fresh `Sdk` over the same store, then `resume`): the same `Argument`, zero proofs and zero sends.
 Mutant `chosen-change-not-persisted` (`q` held in memory only), killed by it (Opus P4-27).
-`chosen_change_kept_on_a_stale_root_rebuild` (P4-27): the fee-2 attempt rebuilt on a stale root at fee 2 with 7
-and sent, its relayer then refusing, the next relayer quoting fee 5: `Argument`, zero new proofs and zero sends; the
-next relayer at fee 2 builds with 7 and sends, the control. Mutant `stale-root-rebuild-drops-the-chosen-change` (`q`
-kept on ordinary failover, dropped on the stale-root rebuild alone), killed by it.
+`chosen_change_kept_on_a_stale_root_rebuild` (P4-27; re-review 6, P4-30 and Opus P4-31): the fee-2 attempt's
+admitted job held at its relayer on a stale root, a free next relayer quoting fee 5: the stale-root rebuild for it is
+`Argument`, zero new proofs and zero sends, the earlier attempt still shown live; the free next relayer at fee 2
+rebuilds with 7 and sends, the control. Mutants `stale-root-rebuild-drops-the-chosen-change` (`q` kept on ordinary
+failover, dropped on the stale-root rebuild alone) and `stale-root-rebuild-hands-the-residual` (`q` kept in the
+store, the residual handed to the proving call on the stale-root rebuild alone), each killed by it.
 `chosen_change_revised_after_a_timeout` (Opus P4-28): the first relayer times out, its attempt live, and the next
 quotes fee 5: `Argument`. As two separate cases the payer revises to `q = 4`, or to `w = 88` keeping `q = 7`,
 through the kept operation's re-confirmation, never a new withdraw call: one operation group holding both attempts,
@@ -1746,6 +1748,11 @@ at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk
 a third relayer quoting fee 6: `Argument`, zero new proofs and zero sends; in a separate run a third relayer at fee 5 builds with 4 and sends,
 the control. Mutant `revision-clears-the-chosen-change` (the revised `q` handed to its own build, then dropped from
 the operation), killed by it.
+`revision_after_a_dead_job_is_a_new_withdraw` (re-review 6, Opus P4-30): from the same pass, a job of the operation
+reads `dead`; the kept operation builds nothing (zero proofs and zero sends); the caller's new withdraw call with
+`w = 88` and `q = 7` at fee 5 is a new operation, quoted, confirmed, built with 7 and sent, the earlier attempt
+still shown live. Mutant `new-withdraw-refused-after-a-dead-job` (a new withdraw call refused while the note's
+earlier operation carries `q`), killed by it.
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
