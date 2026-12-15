@@ -558,8 +558,10 @@ record is an observation at a block, keyed by the chain and, for a key, by `(reg
 checkpoint it was learned under; when a checkpoint is discarded as no longer canonical (below), every entry learned
 after the checkpoint the reader resumes from is dropped and fetched again on the replay (SSTORE2 writes by `CREATE`,
 so a replacement branch can put other bytes at the same pointer, and a key version first published on an orphaned
-branch can be another key on the canonical one); entries learned at or below a canonical checkpoint are kept, so a
-reread of a canonical page fetches none of them again. The kept openings follow the same rule (Codex E-6): after a
+branch can be another key on the canonical one). Keep entries learned at or below a canonical checkpoint.
+Reuse them without refetching on a canonical page reread, subject to the
+[replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) for delivery replay.
+The kept openings follow the same rollback rule (Codex E-6): after a
 discarded checkpoint every entry of the box (an opened delivery's, a replacement opening's) for a position past the
 checkpoint resumed from is checked again against the replayed canonical leaf and deposit record before it is shown or
 used, and one that no longer matches is kept apart, never counted. A wallet never
@@ -569,7 +571,7 @@ without openings (§10's state figures at ≈ 1,530 gas per byte) and **≈ 30 K
 op-1 blob with the auditor is 30,165 B [cited, `pq-zero-knowledge.md` CTR-PQZ-0040's stored sizes]), so a first scan of
 10^5 such entries reads ≈ 1.4–1.9 GB, or ≈ 3.0 GB on an opening token, plus ≈ 18 KB per distinct `(ua, version)` key
 (the design set's `PK` bytes), then incremental. A first scan reads every list from the token's creation (position 0)
-and every later scan from the wallet's stored checkpoint (review P-11): for a pool of 10^6 such entries the first scan
+and incremental scans resume from the wallet's stored checkpoint (review P-11): for a pool of 10^6 such entries the first scan
 is ≈ 14–19 GB, ≈ 30 GB on an opening token [estimate, the figures above], a stated limit on a phone. Building an entry
 reads nothing keyed either (a ragequit takes its
 record and leaf from the pages it holds). **Checkpoints** (Codex ALL-12): a reader's checkpoint (its last position
@@ -612,15 +614,18 @@ discarded and the reader resumes from its last canonical one, so a delivery reor
 again. An excluded note stays in the wallet with its exit, its depositor's ragequit where one exists, never silently
 dropped.
 **Delivery coverage.** Apply [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)
-to the family-2 keys verified under PQP-0126. Replay the uncovered `poolDeliveries` pages with the canonical
-pointer cache, including the held credits for the sink check. Merge by PQP-0112's delivery identity before
+to the family-2 keys verified under PQP-0126. The replay read policy covers the uncovered `poolDeliveries`
+pages, pointer bytes, key records and held credits for the sink check. Merge by PQP-0112's delivery identity before
 counting or reporting a note, using `(pool, depositNo)` for a pending or completed deposit and
-`(pool, leafIndex)` for a change. The two `poolDeposits` reread rules stay unchanged.
+`(pool, leafIndex)` for a change. A fresh read starts at zero. The two `poolDeposits` reread rules
+within an incremental scan stay unchanged.
 **Test.** A named node omits version 2 while serving genuine pages with deliveries for versions 1 and 2.
 Restart and fail over to an honest node at the same final block. A shared incoming handle and a full handle
 each find both deliveries exactly once, as on a fresh scan, with their own tier's display and issuance
 restrictions. Repeat with a pending deposit, then complete it and check that only one note remains. No read
-depends on which records opened.
+depends on which records opened. Restart from the single-source cache with strict majority enabled on three
+nodes at unchanged block hash and list counts. Require a fresh whole read including the delivery and sink
+credit bytes before opening. Without a whole-read majority, refuse replay and leave coverage unchanged.
 **Per record** try each verified `pqz-pool` payment KEM version whose prefix ends before this record
 (`paymentKemVersions(ua, 2, …)`, PQP-0080). Decapsulate and open under the record's anchor (PQP-0081), take `(v, β, ρ, k, depositNo)` (the
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` of the sealed `k` (a sealed `k = 0` is dropped as a bad record; a sealed positive `k` of any size is taken, PQP-0090) under the version of the key that opened the record (PQP-0090: `d_k` from
@@ -1289,6 +1294,7 @@ declined or unsuccessful, assert that the notice says no request is published an
 the signed request. With accurate count-zero storage the payer gets `AnonRequestNone` with zero sends.
 Separately, have one named node serve that genuine, unlanded request as latest with a matching count and
 registered key for a single-signature payee. The payer verifies it and pays the payee's signed address.
+Change only the served signature to an invalid one and require `AnonRequestUnverified` with zero sends.
 With both requests signed at `seq = 0`, land each first in separate runs. On accurate reads the notice and
 payment use the winning version. The registry can no longer accept the other signature.
 Also test `AnonRequestNone` (a payment by UA to a token with none published, by a hidden

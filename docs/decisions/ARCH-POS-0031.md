@@ -1241,6 +1241,22 @@ the same sender counter as pool deposits. A log-free reader therefore needs the 
 preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
 [CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
 
+<a id="zether-auditor-scan"></a>
+**Zether auditor scans across key replacement** (2026-12-15, Z-11, Z-12, owner: no, SPECIFIED).
+Each `zether_anon_audit_scan` is stateless. With the auditor handle alone, read every list from position
+zero at one final block and validate the complete read under
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) before local recovery.
+A failed read fails the scan. The SDK persists no auditor cursor, pages or results and consumes no wallet
+checkpoint. Restart, interruption and key replacement all cost a full scan. Records retained for display
+live only in the local result of that call.
+
+After a successful read, a [ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)
+`Argument` applies only to the deposit or spend passed to that call. Keep the refusal at its position,
+return no recovered fields for it and continue in order. This includes a copy encrypted for a different
+auditor under [CTR-ZTH-0095](CTR-ZTH-0095.md). Never infer the reason, retry with another key or change the
+external trace. Public fields remain available. The distinct PQZ evidence and restore requirements of
+[PQP-0036](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0036) still apply to PQZ.
+
 <a id="delivery-coverage"></a>
 **Delivery coverage per payment KEM key** (2026-12-15, Z-9, owner: no, SPECIFIED). A list cursor proves
 nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
@@ -1250,10 +1266,24 @@ count. Coverage neither confirms a dedication nor changes issuance rights.
 
 At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
 a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
-unchanged. Use canonical pages held locally or read whole ordered pages from zero under the scan's block and
-node policy. Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
+unchanged. Apply the [replay read policy](#delivery-replay-policy) before using cached inputs.
+Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
 scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
 that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
 checkpoint and roll coverage back with it on a reorganisation. The two designs define their own replay inputs
 and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
 [PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
+
+<a id="delivery-replay-policy"></a>
+**Read policy for delivery replay** (2026-12-15, Z-13, owner: no, SPECIFIED). Count cached inputs only
+where authenticated local records bind the exact bytes, including pointed-to code, to the chain, pool,
+final block hash and sources that returned them. Apply [ARCH-POS-0015](ARCH-POS-0015.md) and
+[CLI-UAL-0031](CLI-UAL-0031.md) to the **current** endpoint list, source eligibility and agreement setting.
+The same eligible source in failover, or the same strict majority in agreement mode, must cover the
+entire read at that block, including the registry data and every replay input. Separate page majorities,
+unchanged counts and a canonical checkpoint cannot establish this.
+
+If that evidence is missing or insufficient, start a fresh read from zero under the current policy.
+Reread the complete ordered pages and all referenced bytes needed for replay together with the registry
+data, bypassing ineligible caches. Do this before decapsulation, even after restart. If the read fails,
+refuse replay without publishing results or advancing coverage or the checkpoint.
