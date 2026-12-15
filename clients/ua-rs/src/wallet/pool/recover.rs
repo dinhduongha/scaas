@@ -23,9 +23,11 @@ use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use ark_ff::{BigInteger, PrimeField};
 use rand_core::OsRng;
-use serde_json::json;
+use serde_json::Value;
 use zeroize::Zeroizing;
+use zether_prover::curve::{decode_point, Bls12381};
 use zether_prover::pool::{h_pool_bytes, label, DepositSource};
+use zether_prover::state;
 
 /// A `poolDeposits` record as read (ZAP-0010): `ref` is a hidden deposit's `entryRef`, a public one's `denomination (u64)
 /// ‖ salt (16)`; `source` 1 hidden, 2 public.
@@ -47,18 +49,16 @@ pub struct PoolSpendRecord {
     pub w_memo: Word,
 }
 
-/// One of the UA's own Zether transfers (its `sendCounter` history): the counter, the stored record `R` and, on
-/// commit-reveal, its memo. Only a transfer whose one receiver key is the token's `H_pool` is a pool deposit.
-#[derive(Clone, Copy, Debug)]
-pub struct OwnTransfer<'a> {
-    pub nonce: u64,
-    pub record: &'a [u8],
-    pub memo: Option<&'a [u8]>,
-}
-
 /// What a recovery reads (ZAP-0056's reads): the token's ragequit mode, whether the UA is a group UA (an `msig` or a
 /// group-key UA, the registry's kind), the pages, the deposit and spend records, `poolNonce(ua)`, the own transfers,
 /// the own payment KEM versions and the kept entries handed.
+///
+/// `transfers`: the UA's own Zether transfers (its `sendCounter` history) as **storage words**, each zether-prover
+/// `state`'s `recoverTransfer` request (the location, `fromUA` = this UA, `sendCounter`, `entryWords` / `entryPtr` /
+/// `blob` / `memoWords`, `modes`, `entryAuditorEpoch`, `auditorKeyWords`, the device's `tableBits` / `boundBits`):
+/// `R` and the memo are rebuilt from the slots of the named entry, never taken as bytes (ARCH-POS-0013). Only a
+/// transfer whose one receiver key is the token's `H_pool` is a pool deposit. `zether_y`: the UA's public Zether key
+/// `Y`, which parses those words when no Zether key is given (a full handle, or a spend handle without the key).
 #[derive(Clone, Copy, Debug)]
 pub struct RecoverInput<'a> {
     pub creator: bool,
@@ -67,21 +67,10 @@ pub struct RecoverInput<'a> {
     pub deposits: &'a [PoolDepositRecord],
     pub spends: &'a [PoolSpendRecord],
     pub public_nonces: u64,
-    pub transfers: &'a [OwnTransfer<'a>],
+    pub transfers: &'a [Value],
+    pub zether_y: Option<&'a [u8]>,
     pub versions: &'a [u64],
     pub entries: &'a [String],
-}
-
-/// The Zether account that reads a hidden deposit's `v` (the spend handle's own Zether key; a full handle holds none):
-/// the chain id of the transfers' header, the token's auditor key when a record carries the copy, the device's bound
-/// (CTR-ZTH-0019: `tableBits`, `boundBits`).
-#[derive(Clone, Copy)]
-pub struct HiddenReader<'a> {
-    pub key: &'a ZetherKey,
-    pub chain_id: u64,
-    pub y_aud: Option<&'a [u8]>,
-    pub table_bits: u32,
-    pub bound_bits: u32,
 }
 
 /// A pool amount: known, `unknown` (the handle lacks it), `above bound` (a discrete log above the device's bound), or
@@ -181,6 +170,22 @@ fn w_of_memo(w_memo: &Word, nsec: &Word, change_leaf: &Word) -> Result<Option<u6
         .then(|| u64::from_be_bytes(lo.try_into().unwrap_or_default())))
 }
 
+/// A hidden deposit's `v` from the UA's own transfer, prepared from its words: the memo on commit-reveal (the prover's
+/// pool branch), the full record otherwise (`C_out − s·H_pool = [v]G` within the device's bound, else `above bound`); a
+/// record the key does not rebuild is `unknown` (not this key's).
+fn hidden_value(k: &ZetherKey, p: &state::Prepared) -> Result<PoolAmount> {
+    let r = k.with_key(|pk| Ok(state::run(p, pk, &mut OsRng)))?;
+    Ok(match r {
+        Ok(v) => v
+            .pointer("/legs/0/amount")
+            .and_then(|a| a.as_str())
+            .and_then(|a| a.parse().ok())
+            .map_or(PoolAmount::Unknown, PoolAmount::Value),
+        Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,
+        Err(_) => PoolAmount::Unknown,
+    })
+}
+
 /// A note at `at` with its owner, and whether that owner is one of this seed's addresses.
 struct At {
     note: Note,
@@ -194,16 +199,34 @@ struct At {
 impl ZetherPoolSpend {
     /// `poolRecover` on the spend handle (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
-    /// pages past their bound or the leaf count, a word `≥ r`, the kept entries' bounds, a Zether key of another UA.
+    /// pages past their bound or the leaf count, a word `≥ r`, the kept entries' bounds, a Zether key of another UA,
+    /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
     pub fn pool_recover(
         &self,
         input: &RecoverInput<'_>,
-        hidden: Option<&HiddenReader<'_>>,
+        hidden: Option<&ZetherKey>,
     ) -> Result<RecoverOut> {
         pages_ok(&input.pages)?;
-        if hidden.is_some_and(|h| h.key.ua() != self.ua) {
+        if hidden.is_some_and(|k| k.ua() != self.ua) {
             return Err(Error::Argument);
         }
+        // the transfers' words parsed, checked and rebuilt before any key (controller call 22g: `Y` is the key's, else
+        // the caller's public `zether_y`; `prepare` binds the words' `ua` and `fromUA` to it)
+        let prepared = match (
+            input.transfers,
+            hidden
+                .map(ZetherKey::y)
+                .or(input.zether_y.map(<[u8]>::to_vec)),
+        ) {
+            ([], _) => Vec::new(),
+            (_, None) => return Err(Error::Argument),
+            (ts, Some(y)) => {
+                let y = decode_point::<Bls12381>(&y).map_err(|_| Error::Argument)?;
+                ts.iter()
+                    .map(|w| state::prepare("recoverTransfer", w, &y).map_err(|_| Error::Argument))
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
         // the box handed is returned as handed (the heads and roots a later run follows are named by position)
@@ -231,20 +254,24 @@ impl ZetherPoolSpend {
             })
             .collect();
         let sink = h_pool_bytes(&c, &t);
-        for tr in input.transfers {
-            if tr.record.get(16..16 + sink.len()) != Some(&sink[..]) {
+        for p in &prepared {
+            let e = p.entry().ok_or(Error::Argument)?;
+            if e.from != self.ua {
+                return Err(Error::Argument);
+            }
+            if e.record.get(16..16 + sink.len()) != Some(&sink[..]) {
                 continue;
             }
-            let salt: [u8; 16] = tr
+            let salt: [u8; 16] = e
                 .record
                 .get(..16)
                 .and_then(|b| b.try_into().ok())
                 .ok_or(Error::Argument)?;
             let v = match hidden {
-                Some(h) => self.hidden_value(h, tr)?,
+                Some(k) => hidden_value(k, p)?,
                 None => PoolAmount::Unknown,
             };
-            own.push((DepositSource::Hidden, tr.nonce, salt, v));
+            own.push((DepositSource::Hidden, e.send_counter, salt, v));
         }
         // (3) the received notes first: each delivery record opened with the own versions (a group UA's deposit on
         // this seed's request is received, not unattributed)
@@ -395,35 +422,6 @@ impl ZetherPoolSpend {
             out.lines.push(line(v, false, outcome));
         }
         Ok(out)
-    }
-
-    /// A hidden deposit's `v` from the UA's own transfer record: the memo on commit-reveal (the prover's pool branch),
-    /// the full record otherwise (`C_out − s·H_pool = [v]G` within the device's bound, else `above bound`); a record the
-    /// key does not rebuild is `unknown` (not this key's).
-    fn hidden_value(&self, h: &HiddenReader<'_>, tr: &OwnTransfer<'_>) -> Result<PoolAmount> {
-        let hx = crate::wallet::eip712::to_hex;
-        let q = json!({"chainId": h.chain_id, "chainUid": hx(&self.chain_uid), "token": hx(&self.token),
-            "sendCounter": tr.nonce, "entry": hx(tr.record), "memo": tr.memo.map(hx), "yAud": h.y_aud.map(hx),
-            "tableBits": h.table_bits, "boundBits": h.bound_bits});
-        let r = h.key.with_key(|k| {
-            Ok(zether_prover::api::call_with_key(
-                "recoverTransfer",
-                &q,
-                k,
-                &mut OsRng,
-            ))
-        })?;
-        Ok(match r {
-            Ok(v) => v
-                .pointer("/legs/0/amount")
-                .and_then(|a| a.as_str())
-                .and_then(|a| a.parse().ok())
-                .map_or(PoolAmount::Unknown, PoolAmount::Value),
-            Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => {
-                PoolAmount::AboveBound
-            }
-            Err(_) => PoolAmount::Unknown,
-        })
     }
 
     /// The creator memo of the delivery record at `at`, opened under this seed's creator memo key of `leaf`.

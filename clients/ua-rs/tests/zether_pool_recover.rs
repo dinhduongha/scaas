@@ -6,11 +6,11 @@
 //! of account 0. The page-set reader is Task 21's (`zether_pool_scan.rs`), copied. UNAUDITED.
 
 use scaas_ua::wallet::{
-    DeliveryRecord, HiddenReader, LineEnd, LineRoot, Network, OwnTransfer, PoolAmount,
-    PoolDepositRecord, PoolPages, PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine,
-    RecoveredSpend, Wallet, ZetherPoolSpend, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+    DeliveryRecord, LineEnd, LineRoot, Network, PoolAmount, PoolDepositRecord, PoolPages,
+    PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend, Wallet,
+    ZetherPoolSpend, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 
 type Word = [u8; 32];
@@ -276,9 +276,29 @@ impl Set {
     fn pool_nonce(&self, ua: &Word) -> u64 {
         u64::from_be_bytes(self.word(&at(ua, &field(74)))[24..].try_into().unwrap())
     }
-    /// The UA's own transfers behind its hidden deposits: `(nonce, R, memo)`.
-    fn transfers(&self, h: &Value, ua: &Word, r: &Records) -> Vec<(u64, Vec<u8>, Option<Vec<u8>>)> {
+    /// The words of the `bytes` at `slot` (zether-prover `state`'s form): its length slot, then its data slots.
+    fn bytes_words(&self, slot: &Word) -> Value {
+        let w = self.word(slot);
+        let n = if w[31] & 1 == 1 {
+            (u64::from_be_bytes(w[24..].try_into().unwrap()) / 2) as usize
+        } else {
+            0
+        };
+        let base = scaas_ua::keccak256(slot);
+        let data = (0..n.div_ceil(32) as u64).map(|i| plus_n(&base, i));
+        Value::Array(
+            std::iter::once(*slot)
+                .chain(data)
+                .map(|x| json!({"slot": h32(&x), "word": h32(&self.word(&x))}))
+                .collect(),
+        )
+    }
+    /// The UA's own transfers behind its hidden deposits, each as zether-prover `state`'s `recoverTransfer` words
+    /// request (the entry by each hidden deposit's `entryRef`, its counter found by its label; the token's `psid`,
+    /// `modes` and the key words of the entry's auditor epoch).
+    fn transfers(&self, h: &Value, ua: &Word, r: &Records) -> Vec<Value> {
         let (c, t) = pool(h);
+        let z = |n: u8| field_of("zether", n);
         r.deposits
             .iter()
             .filter(|d| d.source == 1 && d.depositor == *ua)
@@ -294,20 +314,34 @@ impl Set {
                         ) == d.label
                     })
                     .expect("the deposit's counter");
-                let rec = {
-                    let s = at(&d.reference, &field_of("zether", 9));
-                    if self.word(&s) != [0; 32] {
-                        self.bytes_at(&s)
-                    } else {
-                        let p = self.word(&at(&d.reference, &field_of("zether", 10)));
-                        self.code[&p[12..].to_vec()][1..].to_vec()
-                    }
+                let e = d.reference;
+                let ptr = self.word(&at(&e, &z(10)));
+                let modes = self.word(&z(0));
+                let epoch = self.word(&at(&e, &z(17)));
+                let key = if epoch[28..] == modes[6..10] {
+                    z(5)
+                } else {
+                    at(&idx(u64::from(u32::from_be_bytes(epoch[28..].try_into().unwrap()))), &z(16))
                 };
-                let memo = self.bytes_at(&at(&d.reference, &field_of("zether", 11)));
-                (nonce, rec, (!memo.is_empty()).then_some(memo))
+                let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": h32(&c),
+                    "token": format!("0x{}", hex::encode(t)), "block": 0, "psid": h32(&self.word(&z(6))),
+                    "ua": h32(ua), "fromUA": h32(ua), "sendCounter": nonce,
+                    "entryWords": self.bytes_words(&at(&e, &z(9))), "entryPtr": h32(&ptr),
+                    "modes": h32(&modes), "entryAuditorEpoch": h32(&epoch), "auditorKeyWords": self.bytes_words(&key),
+                    "tableBits": 18, "boundBits": h["boundBits"].as_u64().unwrap_or(20)});
+                if ptr != [0; 32] {
+                    v["blob"] = json!({"address": format!("0x{}", hex::encode(&ptr[12..])),
+                        "code": format!("0x{}", hex::encode(&self.code[&ptr[12..].to_vec()]))});
+                    v["memoWords"] = self.bytes_words(&at(&e, &z(11)));
+                }
+                v
             })
             .collect()
     }
+}
+
+fn h32(w: &Word) -> String {
+    format!("0x{}", hex::encode(w))
 }
 
 fn plus_n(slot: &Word, n: u64) -> Word {
@@ -339,24 +373,9 @@ fn recover(
     let ua = sp.ua();
     let p = Pages::of(s);
     let r = s.records();
-    let tr = s.transfers(h, &ua, &r);
-    let transfers: Vec<OwnTransfer<'_>> = tr
-        .iter()
-        .map(|(n, rec, memo)| OwnTransfer {
-            nonce: *n,
-            record: rec,
-            memo: memo.as_deref(),
-        })
-        .collect();
+    let transfers = s.transfers(h, &ua, &r);
     let key = w.zether_key(60, 0, 7).unwrap();
-    let bound = h["boundBits"].as_u64().map_or(20, |b| b as u32);
-    let reader = HiddenReader {
-        key: &key,
-        chain_id: 31337,
-        y_aud: None,
-        table_bits: 18,
-        bound_bits: bound,
-    };
+    let y = key.y();
     p.with(|pp| {
         sp.pool_recover(
             &RecoverInput {
@@ -367,10 +386,11 @@ fn recover(
                 spends: &r.spends,
                 public_nonces: s.pool_nonce(&ua),
                 transfers: &transfers,
+                zether_y: Some(&y),
                 versions: &[1],
                 entries,
             },
-            zether.then_some(&reader),
+            zether.then_some(&key),
         )
     })
     .unwrap()
@@ -652,6 +672,95 @@ fn group_ua_deposits_unattributed() {
     assert_eq!(outcomes(&run(b, m)), sorted(vec![own, u, u, u]), "member B");
     let g = run(a, w32(&h["group"]));
     assert_eq!(outcomes(&g), vec![own], "G's self-deposit");
+}
+
+/// ARCH-POS-0013: a ciphertext the caller chose tells the caller nothing. a's genuine record with `C_out` moved (`+ G`:
+/// within the bound and consistent; `+ [2^21]G`: above the bound), handed as a raw `entry` field or as the words of a
+/// slot that is not the named entry's: each refused alike (`Argument`, before the key), the two forgeries
+/// indistinguishable. Control: the genuine words give the deposit's `v`.
+#[test]
+fn caller_ciphertext_not_from_the_slots_tells_nothing() {
+    use zether_prover::curve::{decode_point, encode_point, generator, point_len, Bls12381};
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let sp = spend(a, &h);
+    let r = s.records();
+    let words = s.transfers(&h, &sp.ua(), &r).remove(0);
+    let e = &r
+        .deposits
+        .iter()
+        .find(|d| d.source == 1 && d.depositor == sp.ua())
+        .unwrap()
+        .reference;
+    let rec = s.bytes_at(&at(e, &field_of("zether", 9)));
+    let p = point_len::<Bls12381>();
+    let forged = |k: u32| {
+        let mut g = generator::<Bls12381>();
+        for _ in 0..k {
+            g = g + g;
+        }
+        let c = decode_point::<Bls12381>(&rec[16 + p..16 + 2 * p]).unwrap() + g;
+        let mut f = rec.clone();
+        f[16 + p..16 + 2 * p].copy_from_slice(&encode_point::<Bls12381>(&c));
+        f
+    };
+    // the bytes `b` as a long-form `bytes` at `slot`
+    let words_of = |slot: Word, b: &[u8]| {
+        let mut len = [0u8; 32];
+        len[24..].copy_from_slice(&(2 * b.len() as u64 + 1).to_be_bytes());
+        let base = scaas_ua::keccak256(&slot);
+        let mut l = vec![json!({"slot": h32(&slot), "word": h32(&len)})];
+        for (i, c) in b.chunks(32).enumerate() {
+            let mut w = [0u8; 32];
+            w[..c.len()].copy_from_slice(c);
+            l.push(json!({"slot": h32(&plus_n(&base, i as u64)), "word": h32(&w)}));
+        }
+        Value::Array(l)
+    };
+    let key = a.zether_key(60, 0, 7).unwrap();
+    let run = |t: Value| {
+        Pages::of(&s).with(|pp| {
+            sp.pool_recover(
+                &RecoverInput {
+                    creator: false,
+                    group: false,
+                    pages: *pp,
+                    deposits: &r.deposits,
+                    spends: &r.spends,
+                    public_nonces: 0,
+                    transfers: &[t],
+                    zether_y: None,
+                    versions: &[],
+                    entries: &[],
+                },
+                Some(&key),
+            )
+        })
+    };
+    let genuine = run(words.clone()).unwrap();
+    assert_eq!(
+        genuine.lines[0].v,
+        PoolAmount::Value(V),
+        "control: the slots' record"
+    );
+    for k in [0, 21] {
+        let f = forged(k);
+        let mut raw = words.clone();
+        raw["entry"] = json!(format!("0x{}", hex::encode(&f)));
+        let mut elsewhere = words.clone();
+        elsewhere["entryWords"] = words_of(at(&[0x42; 32], &field_of("zether", 9)), &f);
+        assert_eq!(
+            run(raw),
+            Err(scaas_ua::wallet::Error::Argument),
+            "raw entry, C_out + [2^{k}]G"
+        );
+        assert_eq!(
+            run(elsewhere),
+            Err(scaas_ua::wallet::Error::Argument),
+            "another slot, C_out + [2^{k}]G"
+        );
+    }
 }
 
 /// R2-4: on `dummy_lineage` (a hidden self-deposit with a dummy delivery), scan plus recovery show the note once: the

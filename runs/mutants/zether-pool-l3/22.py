@@ -75,7 +75,7 @@ TASKS["22"] += [
     ("rec-single-seed-unrebuilt-as-unattributed", [(_R, "            let outcome = if boxed || !input.group {", "            let outcome = if boxed {")], _T22, "lineage_lines_on_bundle_and_compact"),
     (
         "rec-above-bound-as-unknown",
-        [(_R, "            Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => {\n                PoolAmount::AboveBound", "            Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => {\n                PoolAmount::Unknown")],
+        [(_R, "        Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,", "        Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::Unknown,")],
         _T22,
         "amount_at_and_above_the_bound",
     ),
@@ -97,5 +97,32 @@ TASKS["22"] += [
         [(_R, "                (false, _) => 0,\n", "                (false, _) => {\n                    line.end = LineEnd::NotFollowed;\n                    return Ok(());\n                }\n")],
         _T22,
         "amount_at_and_above_the_bound",
+    ),
+    (
+        # ARCH-POS-0013: the caller-bytes path back (a raw `entry` handed to the prover's raw `recoverTransfer`, the
+        # answer taken from it): killed by the negative row (a forged record must be refused alike, before the key)
+        "rec-caller-bytes-path",
+        [
+            (
+                _R,
+                "        let prepared = match (\n",
+                "        if let (Some(k), Some(t)) = (hidden, input.transfers.first()) {\n"
+                "            if t.get(\"entry\").is_some() {\n"
+                "                let q = serde_json::json!({\"chainId\": t[\"chainId\"], \"chainUid\": t[\"chainUid\"], \"token\": t[\"token\"],\n"
+                "                    \"sendCounter\": t[\"sendCounter\"], \"entry\": t[\"entry\"], \"tableBits\": 18, \"boundBits\": 20});\n"
+                "                let r = k.with_key(|pk| Ok(zether_prover::api::call_with_key(\"recoverTransfer\", &q, pk, &mut OsRng)))?;\n"
+                "                let v = match r {\n"
+                "                    Ok(v) => v.pointer(\"/legs/0/amount\").and_then(|a| a.as_str()).and_then(|a| a.parse().ok()).map_or(PoolAmount::Unknown, PoolAmount::Value),\n"
+                "                    Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,\n"
+                "                    Err(_) => PoolAmount::Unknown,\n"
+                "                };\n"
+                "                return Ok(RecoverOut { lines: vec![RecoveredLine { root: 0, label: [0; 32], v, passed: false, k: 0, outcome: LineRoot::Own, spends: vec![], end: LineEnd::Untraversed, live_v: v }], ..Default::default() });\n"
+                "            }\n"
+                "        }\n"
+                "        let prepared = match (\n",
+            )
+        ],
+        _T22,
+        "caller_ciphertext_not_from_the_slots_tells_nothing",
     ),
 ]

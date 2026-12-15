@@ -78,8 +78,8 @@ pub use kept::{
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 pub use recover::{
-    HiddenReader, KeptEntry, LineEnd, LineRoot, OwnTransfer, PoolAmount, PoolDepositRecord,
-    PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, RecoverInput,
+    RecoverOut, RecoveredLine, RecoveredSpend,
 };
 pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
 pub use signed::{
