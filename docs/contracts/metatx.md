@@ -846,7 +846,9 @@ saving assumed a fast path with its own short typehash and does not apply.
 BUILT T37 `3740b85e`). In every pay entry `entryRef` is the payment reference (`metaPayId(meta)`,
 `UAPaymentSettled.entryRef`); the token derives no lane from it. 
 `payLane(p) = uint256(keccak256(abi.encodePacked("scaas.pay.lane", p)))` (short: `payLane(p) = uint256(keccak256("scaas.pay.lane" ‖ p))`) stays a pure view (an API is not
-dropped because nothing calls it): a client that wants one payment per request signs on that lane at nonce 0. The same
+dropped because nothing calls it): a client that wants one payment per request signs on that lane at nonce 0; SCaaS's
+clients sign a `pay-request` payment on that lane at its current nonce, so one request may be paid several times
+([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005), owner 2026-12-16; the contract is unchanged). The same
 `entryRef` can appear in several `UAPaymentSettled` (partial payments, a refund, `payWithFee`, the generic path):
 reconcilers match `(token, payer, payee, entryRef)` and add the amounts ([CTR-MTX-0031](#CTR-MTX-0031)). The node and the client
 store the lane with the job, so a pay job never changes lanes after it is signed. Tests: `test/metatx/PayLanes.t.sol`.

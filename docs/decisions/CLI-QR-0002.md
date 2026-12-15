@@ -122,3 +122,18 @@ Change (2026-12-16, owner: no, controller call, status: SPECIFIED; re-review 6, 
 `receive` payment produces one signed payment: a resend or retry of that confirmation reuses the same signed bytes
 (the same `salt`, lane and nonce), never a new payment
 ([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#receive-payments-not-deduplicated)).
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 6, PR-19). (1) **Repeat payments of a
+`pay-request`.** A payer may pay the same public `pay-request` several times. The client signs on `payLane(entryRef)`
+at that lane's current nonce read from the chain ([CLI-SGN-0005](CLI-SGN-0005.md)), one explicit confirmation per
+payment, and one confirmation yields one signed payment (a resend reuses the same bytes, lane and nonce). A later scan
+shows the information line "paid N times, last on <date>", with no Caution and no block
+([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)). This replaces the offer to pay again
+under a Caution at the lane's next nonce. (2) **Token policy.** The payee chooses, in the optional signed field
+`token_policy`, how a public `pay-request` may be paid: `exact` (the default, never written: the named token and
+amount only), `listed` (a signed list `tokens` of 1 to 16 token and amount rows; the payer picks one row) or `free`
+(the token and amount are a suggestion; the payer chooses any token and amount on the same `entryRef` and the payee
+reconciles, as for a `receive`). `exact` and `listed` bind the token and amount in `checkPayment`; `free` binds the
+payee and `entryRef` only. A token not allowed is `QrTokenNotAllowed`, an amount other than the bound one
+`QrAmountNotAllowed` ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)). The signed request bytes
+change; `pay_request.json` and every client's reproducer regenerate when built.
