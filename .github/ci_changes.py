@@ -48,6 +48,11 @@ UARS = (
 # the profile store (owner 2026-11-27): its own crate, a dependency of the SDK (feature `user-profile`); every job over the SDK
 # reads it
 PROFILE = ["clients/scaas-profile/"]
+# the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
+NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
+# the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
+ZPOOL_WRAPPERS = ["ua-c", "ua-py"]
+
 JOBS = {
     # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
     "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/"]
@@ -128,10 +133,11 @@ JOBS = {
     # the Falcon gate in wasm32 (CLI-UAL-0066, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
     "ua-rs-fndsa-wasm": UARS + ["smartcontracts/vectors/"],
     "ua-cxx": ["clients/ua-cxx/", "smartcontracts/vectors/"] + UARS,
-    "ua-c": ["clients/ua-c/", "smartcontracts/vectors/"] + UARS,
+    # the pool's state reader (zether-pool L3 Task 25) reads the pinned layout of the pool's storage words
+    "ua-c": ["clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-qt": ["clients/ua-qt/", "smartcontracts/vectors/", "smartcontracts/near/", "smartcontracts/algorand/"] + UARS,
     # ua-py, ua-go, ua-cs load libscaas_ua_c (the wallet surface, MD-3): the job builds clients/ua-c first
-    "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/"] + UARS,
+    "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,
     "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/"] + UARS,
     "ua-dart-frb": ["clients/ua-dart-frb/", "smartcontracts/vectors/"] + UARS,
@@ -298,11 +304,12 @@ RUNS_READ = {
 # pqzh tests), clientkeys (its pool rows), and every job that compiles pqz-ffi: its build.rs embeds the pool self-test
 # rows (selftest.json and its proofs). zether-pool: forge's pool tests (contract-evm), the zether-prover job
 # (tests/vectors.rs, the pool crate's generator --check and its wasm KAT smoke), clientkeys (its derivation, delivery and
-# typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7) and ua-rs (the pool facade's row readers, Tasks 2, 4, 8).
+# typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7), ua-rs (the pool facade's row readers, Tasks 2, 4, 8) and
+# the signer wrappers' pool readers (Task 25: ua-c and each wrapper over it or over ua-rs, ZPOOL_WRAPPERS).
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
 VECTORS_READ = {
     "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,
-    "smartcontracts/vectors/zether-pool/": ["contract-evm", "zether-prover", "clientkeys", "ua-rs"],
+    "smartcontracts/vectors/zether-pool/": ["contract-evm", "zether-prover", "clientkeys", "ua-rs"] + ZPOOL_WRAPPERS,
 }
 
 
@@ -707,7 +714,8 @@ if __name__ == "__main__":
     assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
     assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
     zpool = "smartcontracts/vectors/zether-pool/derive.json"
-    assert on([zpool]) == {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs"}, on([zpool])
+    zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs"} | set(ZPOOL_WRAPPERS)
+    assert on([zpool]) == zreaders, on([zpool])
     assert bind_cells([zpool]) == []
     for p in ("smartcontracts/vectors/pqz-pool/README.md", "smartcontracts/vectors/zether-pool/runs/a.txt"):
         assert needed([p]) == only_docs and bind_cells([p]) == [], p
