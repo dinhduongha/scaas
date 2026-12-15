@@ -222,7 +222,8 @@ mutant sweep run on CI at Task 38.
   For profile tests add a second cell with the same features plus `user-profile,test-hooks` (debug only).
   In mixed test files gate only the profile cases on these features so the plain-store control still runs.
   Run Task 2's export tests and their mutant with `--test user_profile` and Task 6's profile cases and their
-  mutants with `--test pqz_pool_records` in that cell. At group end run the affected suites in full and
+  mutants with `--test pqz_pool_records` in that cell. Run Task 8's profile checkpoint failures and
+  mutants there with `--test pqz_pool_checkpoint`. At group end run the affected suites in full and
   Clippy there too. Keep `test-hooks` out of release and binding builds.
   For Task 15 also test and build with `--features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin`.
   In this build without `zether`, run `--test pqz_pool_registration registration_with_a_family_without_its_signer_refused`
@@ -508,6 +509,31 @@ margin, default 180 s, controller call 8), `T/confidential_pqz.rs`.
 Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the pool's views from L2's
 `entries-fixture.json` and `entries.json`; no test writes a pool word by hand.
 
+<a id="profile-pool-tests"></a>
+### Profile storage tests for both L4 plans
+
+The first record task (PQZ Task 6 or Zether Task 5) implements
+[CLI-UPR-0019's paged index](../../clients/scaas-sdk.md#pool-manifests) in `clients/scaas-profile`
+(store, re-seal and tests). The other reuses it. Each runs the following cases with its own records
+and profile feature cell. Keep the ordinary store control without `user-profile`.
+
+- Pin page and root formats with the `clientkeys` profile generator and the existing profile readers.
+  The manifest without roots must stay byte-identical. Run the profile vector checks and CI's
+  `scaas-profile` tests and Clippy with and without `test-hooks` when changing the backend.
+- In `pool_records_cross_manifest_limit` seed a valid sealed profile with 65,535 ordinary names
+  including a tombstone. Add one ordinary name. A further new ordinary name must fail
+  `ProfilePartFull`. With this list full, store 65,537 distinct live pool entries. Use a bulk
+  fixture for the prefix, then the production store for entries 65,536 and 65,537. Force a page
+  split with a tombstone present and a separate split on bytes. Reopen, walk the tree once to check
+  all identities and revisions and retrieve the first and last values through the SDK. Check the
+  tombstone and an ordinary item. Re-seal, reopen and check the live entries again.
+- Interrupt a split before root publication and reopen the previous tree. Retry successfully.
+  Remove a referenced page and restore an older page in separate runs. Require `ProfileDamaged`
+  and `ProfileRollback` respectively, with the intact tree as control. Substitute a different
+  authenticated page with the same identity and revision from a divergent copy of the profile.
+  Require `ProfileRollback`. Kill indexing pool names in the flat list, eviction on split and
+  skipping the child hash check with the boundary, reopen and substitution tests respectively.
+
 ### Task 6: The records (PQP-0117 "Kept")
 
 **Files:** Create `P/mod.rs`, `P/records.rs`, `T/pqz_pool_records.rs`; Modify `src/confidential/mod.rs`.
@@ -529,7 +555,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   requires dedication confirmation again. Keep no log, event, watch cursor or profile export of this activity.
 - Apply PQP-0117's Change of 2026-12-14 and [L3 controller call 11](2026-12-09-pqz-anonymity-l3.md#controller-calls-the-owner-may-override-each).
   Store each sealed entry separately by its public identity and mark. Write back the entries the facade creates
-  or changes. The store has no count limit. Never evict, replace or refuse an entry to make room. Select only
+  or changes. Use [CLI-UPR-0019's PQZ tree](../../clients/scaas-sdk.md#pool-manifests) in a profile.
+  Follow the [checkpoint commit rule](../../decisions/ARCH-POS-0031.md#delivery-coverage). Select only
   the entries of the requested line or delivery identities and the heads to follow, within L3's length and count
   bounds per command. Process additional lines in further calls over the same pages. Keep a sealed head without
   a value for a line of unknown value and exclude it from proving.
@@ -550,8 +577,10 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   the facade still finds the entry for proving against the canonical words. Task 11 tests recovery.
   For a hidden account repeat with a pending operation, assert zero disk writes including `sdk.state`,
   check the lock listing and empty reopened session. Ordinary records persist as the control.
-- [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=6`): `records-written-plain` killed by the byte scan;
+  Include the [profile storage tests](#profile-pool-tests) above. Task 8 tests checkpoint publication.
+- [ ] **Steps 2–4:** red first, implement the profile changes above where needed, then the SDK records.
+  Run G-sdk and the affected profile gates.
+- [ ] **Step 5: Mutants** (`POOL_TASK=6`): the profile storage mutants above, `records-written-plain` killed by the byte scan;
   `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`,
   `pass-whole-store` by `only_requested_entries_per_call`, `store-needs-profile` killed by
@@ -622,11 +651,16 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   with the same sources covering the complete read,
   `key_cache_keyed_by_registry_and_scope`, `replay_withholds_openings_until_rechecked` (a changed leaf and
   an unchanged leaf with a changed deposit record, beside a matching replay). Task 12 repeats this through import.
+  In `checkpoint_survives_store_failure` reuse Task 6's boundary fixture. Fail the write of entry
+  65,537 and, separately, the checkpoint write after all entries. Assert the injected error, no
+  partial results and zero sends. Reopen with the prior entries, completion cursor and key coverage
+  unchanged. Retry and check all entries and one advance. Repeat on a plain store.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=8`): `cache-survives-reorg` killed by `reorged_pointer_bytes_fetched_again`,
   `trust-opening-before-replay` by `replay_withholds_openings_until_rechecked`,
   `completion-log-skipped` killed by its test; `assoc-root-not-compared` killed by
   `inconsistent_pages_discarded_and_failed_over`; `key-cache-ignores-scope` killed by its test.
+  The failed-write cases kill early checkpoint publication and exposing an uncommitted entry.
 - [ ] **Step 6: Commit** `pqz-pool L4 T8: checkpoints, completion log, cache (PQP-0092)`.
 
 ### Task 9: The key reads are a function of the pages (PQP-0092 "Which keys")
@@ -1533,7 +1567,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 **Interfaces:**
 - Produces: the public deposit for a request, a payee UA alone or self, with the same request refusals as the
   hidden deposit and none of its pricing; the exclusion direct or by the router's `mtxPqzPoolExclude` (the
-  `PLANNED` rows L2's Part S left in `tests/completeness.rs` become entry points); the ASP root posted by `aspUA`.
+  `PLANNED` rows L2's Part S left in `tests/completeness.rs` become entry points). The ASP call takes token
+  and root. Use that token in PQP-0114's confirmation, the record signed by `aspUA` and the post.
   Repeat Task 27's delivery hash tests for a public deposit to another owner.
   The public deposit and ASP root use Task 26's terminal facts. The exclusion follows PQP-0116's native send
   or router operation, according to the path taken. Preserve the issuer's `ref` when deriving the path
@@ -1545,13 +1580,17 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 - [ ] **Step 1: Write the failing tests:** `public_deposit_lands_with_its_leaf_index`,
   `public_deposit_<AnonRequestForeign|KemHashMismatch|AnonRequestNone|AnonRequestUnverified>` each beside its
   control, `exclusion_direct_and_through_the_router`, `asp_root_posted`, `completeness_holds_the_router_pairs`.
-  Repeat Task 27's pay-by-UA cases through public deposit. Check FROST custody display before the
-  first share without a member attestation. For fee mode `NONE` the router digest with nonzero unbound
+  In `asp_root_posted` vary only the token on one chain with the same ASP and root from the same
+  starting state. Check the displayed token, distinct signed digests and each `mtxPoolPostAspRoot`
+  target. Only that token's ring advances. Check the displayed next sequence and the signed `batch`
+  and `nonce` (PQP-0038). Repeat Task 27's pay-by-UA cases through public deposit. Check FROST
+  custody display before the first share without a member attestation. For fee mode `NONE` the router digest with nonzero unbound
   `relayer` and `feeRecipient` must equal the zeroed vector. Changing `ref` alone changes the digest.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=29`): `public-deposit-skips-the-request-check` killed by its negatives;
   `exclusion-router-pair-left-planned` killed by `completeness_holds_the_router_pairs`. Kill replacing
   `ref`, signing before custody display and skipping the published hash with the corresponding tests.
+  The two-token test kills reuse of the first token for the second ASP confirmation or post, separately.
 - [ ] **Step 6: Commit** `pqz-pool L4 T29: public deposit, exclusion, ASP root (PQP-0116)`.
 
 ### Task 30: The withdraw: forms, change, bundles, obligations (`pqz_anon_withdraw`; PQP-0092 "A destination", "A stale bundle")

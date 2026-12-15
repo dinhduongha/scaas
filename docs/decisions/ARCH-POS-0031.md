@@ -1273,7 +1273,16 @@ unchanged. Apply the [replay read policy](#delivery-replay-policy) before using 
 Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
 scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
 that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
-checkpoint and roll coverage back with it on a reorganisation. The two designs define their own replay inputs
+checkpoint and roll coverage back with it on a reorganisation.
+
+**Storage failure (2026-12-15, Z4-24, owner: no, SPECIFIED).** Stage the changed records under a fresh
+revision. Once every required item is durable, publish the checkpoint, coverage and revision together
+by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name, publish no partial results and
+send nothing. On restart ignore uncommitted revisions and retry from the last complete checkpoint.
+This applies over a plain store and over [a profile](../clients/scaas-sdk.md#pool-manifests).
+Hidden sets keep the same commit order in memory only.
+
+The two designs define their own replay inputs
 and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
 [PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
 
