@@ -877,6 +877,10 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @dev The PQZ ops of both kinds (CTR-PQZ-0021): allowlisted `ABSOLUTE` on both paths, never batched; includes the
     ///      permissionless `mtxRollOver` / `mtxPrepareAcc` (relayed, owner 2026-10-20; the fee may be 0) and the holder's
     ///      `mtxRollOverSigned` (CTR-PQZ-0041, any fee, 0 included).
+    /// @dev `mtxPoolDepositHidden(UAEnvelope, PqzTransferArgs, PqzPoolDigest, PqzPoolDelivery, bytes, UASig, bytes, UASig,
+    ///      PqzSignedVerdict)`'s selector, step 1's signed twin (PQP-0109; `PqzPoolRelay.t.sol` reads it from each face's ABI).
+    bytes4 internal constant POOL_STEP1_TWIN = 0x5bec8e40;
+
     function _isPqzOp(bytes4 sel) internal pure virtual returns (bool) {
         return sel == IConfidentialToken.mtxShield.selector || sel == IPqzToken.mtxConfidentialTransfer.selector
             || sel == IPqzToken.mtxConfidentialTransferCompact.selector
@@ -887,7 +891,18 @@ abstract contract PqzLayer is MetaTokenBase {
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
-        return !_isPqzOp(sel);
+        return !_isPqzOp(sel) && !_isPoolEntry(sel);
+    }
+
+    /// @dev PQP-0124: no pool entry is batchable. Step 1's direct overload is `_isPqzOp`'s; its signed twin, declared on the
+    ///      face only, by its selector (`POOL_STEP1_TWIN`).
+    function _isPoolEntry(bytes4 sel) internal pure returns (bool) {
+        return sel == IPqzPool.mtxPoolDepositComplete.selector || sel == IPqzPool.mtxPoolWithdraw.selector
+            || sel == IPqzPool.mtxPoolWithdrawHidden.selector || sel == IPqzPool.mtxPoolWithdrawStepA.selector
+            || sel == IPqzPool.mtxPoolWithdrawStepB.selector || sel == IPqzPool.mtxPoolLink.selector
+            || sel == IPqzPool.mtxPoolRagequit.selector || sel == IPqzPool.mtxPoolDepositPublic.selector
+            || sel == IPqzPool.mtxPoolPostAspRoot.selector || sel == IPqzPool.poolExclude.selector
+            || sel == POOL_STEP1_TWIN;
     }
 
     /// @dev Static shapes: `mtxShield` 68 bytes, `mtxRollOver` / `mtxPrepareAcc` 100 (group 3g: `keyVersion`); the others

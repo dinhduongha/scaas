@@ -207,27 +207,27 @@
   },
   {
    "sig": "mtxPoolWithdraw((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
-   "class": "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
   {
    "sig": "mtxPoolWithdrawHidden((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
-   "class": "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
   {
    "sig": "mtxPoolWithdrawStepA((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
-   "class": "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
   {
    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
-   "class": "PERMISSIONLESS(unsigned; anyone sends it; the proof over the step-A record is the authority)",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
   {
    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
-   "class": "PERMISSIONLESS(unsigned; anyone sends it; the proof over the link record is the authority)",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
   {

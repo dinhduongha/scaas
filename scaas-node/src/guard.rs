@@ -4797,6 +4797,91 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
+    /// PQP-0124's table on the four PQZ kinds (pqz-pool L2 Task 22), both directions: every pool row of the four contracts'
+    /// `selector_audit/` files is a table row in its class (both of step 1's overloads `SIGNED`; `poolExclude` on kinds 12 and
+    /// 13 only), every table row is there as often as the face declares it; and each row's node path: step 1 the `ua_metatx`
+    /// row `UAPqzPoolDepositHidden`, the other writes a plain `call` row of `pqz`, `poolExclude` no token row (the router's
+    /// `mtxPqzPoolExclude`, CTR-GOV-0034).
+    #[test]
+    fn pool_entries_equal_pqp124_table() {
+        const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
+        const CREDIT: &str =
+            "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
+        let table: [(&str, &str, &str); 11] = [
+            ("mtxPoolDepositHidden", "SIGNED", "ua_metatx"),
+            ("mtxPoolDepositComplete", CREDIT, "call"),
+            ("mtxPoolWithdraw", OPEN, "call"),
+            ("mtxPoolWithdrawHidden", OPEN, "call"),
+            ("mtxPoolWithdrawStepA", OPEN, "call"),
+            ("mtxPoolWithdrawStepB", OPEN, "call"),
+            ("mtxPoolLink", OPEN, "call"),
+            ("mtxPoolRagequit", "SIGNED", "call"),
+            ("mtxPoolDepositPublic", "SIGNED", "call"),
+            ("mtxPoolPostAspRoot", "SIGNED", "call"),
+            ("poolExclude", "BIT(5)", "gov_router"),
+        ];
+        let audit = crate::guard::selector_audit();
+        for c in [
+            "NormalPqzToken",
+            "WrappedPqzToken",
+            "NormalPqzRegulatedToken",
+            "WrappedPqzRegulatedToken",
+        ] {
+            let mut seen: HashMap<&str, usize> = HashMap::new();
+            for r in audit[c].as_array().unwrap() {
+                let name = r["sig"].as_str().unwrap().split('(').next().unwrap();
+                if !name.starts_with("mtxPool") && !name.starts_with("pool") {
+                    continue;
+                }
+                let t = table
+                    .iter()
+                    .find(|t| t.0 == name)
+                    .unwrap_or_else(|| panic!("{c}: {name} is outside PQP-0124's table"));
+                assert_eq!(r["class"].as_str(), Some(t.1), "{c}: {name}");
+                *seen.entry(t.0).or_default() += 1;
+            }
+            for (name, _, _) in &table {
+                let want = match *name {
+                    "mtxPoolDepositHidden" => 2,
+                    "poolExclude" => usize::from(c.contains("Regulated")),
+                    _ => 1,
+                };
+                assert_eq!(seen.get(name).copied().unwrap_or(0), want, "{c}: {name}");
+            }
+        }
+        for (name, _, path) in &table {
+            let ours: Vec<&typed::Row> = typed::rows()
+                .iter()
+                .filter(|r| r.entry == *name && r.contracts.contains(&"pqz"))
+                .collect();
+            match *path {
+                "ua_metatx" => assert!(
+                    ours.len() == 1
+                        && ours[0].typed
+                        && ours[0].enveloped
+                        && ours[0].name == "UAPqzPoolDepositHidden",
+                    "{name}: the twin's typed row"
+                ),
+                "call" => assert!(
+                    ours.len() == 1
+                        && !ours[0].typed
+                        && !ours[0].enveloped
+                        && ours[0].name == *name,
+                    "{name}: a plain row"
+                ),
+                _ => {
+                    assert!(ours.is_empty(), "{name}: no token row");
+                    assert!(
+                        typed::rows().iter().any(
+                            |r| r.entry == "mtxPqzPoolExclude" && r.contracts == ["gov_router"]
+                        ),
+                        "{name}: the router's row"
+                    );
+                }
+            }
+        }
+    }
+
     /// The vector row of `name` as a job, with `args.<list>` cut or grown to `n` members (each a copy of the first), parsed.
     fn pool_exclude_with(name: &str, list: &str, n: usize) -> anyhow::Result<typed::Op> {
         let v = typed::testkit::vectors();
