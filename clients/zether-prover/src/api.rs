@@ -699,7 +699,20 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             // calldata, commit-reveal: the keys from the payload, the amounts from the memo
             let (_, aud, ml) = zether::open_memo::<C>(&k.x, &h, &k.ua(), m).map_err(e)?;
             let ys = ys(r)?;
-            if ys.len() != ml.len() || ys.iter().zip(&ml).any(|(y, l)| ua_of::<C>(y) != l.to_ua) {
+            // zether-pool L3 Task 22 (ZAP-0053 (1)): a transfer to the pool has one receiver key, the token's
+            // `H_pool`, and the memo's `toUA_1 = 0` in place of a UA; the rebuilt record below still decides.
+            let pool = ys.len() == 1
+                && ml.len() == 1
+                && encode_point::<C>(&ys[0]) == crate::pool::h_pool_bytes(&h.chain_uid, &h.token);
+            if pool {
+                if ml[0].to_ua != [0u8; 32] {
+                    return Err(
+                        "a transfer to the pool's sink whose memo names a toUA (not 0)".into(),
+                    );
+                }
+            } else if ys.len() != ml.len()
+                || ys.iter().zip(&ml).any(|(y, l)| ua_of::<C>(y) != l.to_ua)
+            {
                 return Err("the memo's recipients are not the payload's (another key, chainUid, token or a tampered memo)".into());
             }
             (
