@@ -143,6 +143,13 @@ contract PoolStateVectorsTest is PoolEntryBase {
         bal[t][i] = B_ACC;
     }
 
+    /// Seed `i` holds `amount` in `acc` on `t`.
+    function _fundSeedOf(address t, uint256 i, uint256 amount) internal {
+        _fund(NormalZetherToken(t), seeds[i].u, amount);
+        NormalZetherToken(t).mtxRollOver(_ua(i), 1);
+        bal[t][i] = amount;
+    }
+
     function _rollOver(address t, uint256 i) internal {
         NormalZetherToken(t).mtxRollOver(_ua(i), 1);
         (bal[t][i], pend[t][i]) = (bal[t][i] + pend[t][i], 0);
@@ -208,6 +215,11 @@ contract PoolStateVectorsTest is PoolEntryBase {
 
     /// Seed `i`'s hidden deposit of `V` on `t` (`extra`: a payee, `creator`); its public fields.
     function _depositHidden(address t, uint256 i, string memory extra) internal returns (Own memory o) {
+        return _depositHiddenOf(t, i, V, extra);
+    }
+
+    /// Seed `i`'s hidden deposit of `v` on `t` (`extra`: a payee, `creator`, `dummy`); its public fields.
+    function _depositHiddenOf(address t, uint256 i, uint64 v, string memory extra) internal returns (Own memory o) {
         o.nonce = NormalZetherToken(t).accountState(seeds[i].u.ua).sendCounter;
         string memory r = _ffi(
             string.concat(
@@ -218,7 +230,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
                 ",",
                 _loc(t),
                 ",",
-                _n("amount", V),
+                _n("amount", v),
                 ",",
                 _b("compact", dMode == 1),
                 ",",
@@ -234,8 +246,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
         o.label = abi.decode(ret, (bytes32));
         assertEq(o.label, vm.parseJsonBytes32(r, ".label"), "the label is ua-rs's");
         o.salt = bytes16(uint128(uint256(_w(vm.parseJsonBytes(r, ".transfer"), 13 * 32))));
-        o.v = V;
-        bal[t][i] -= V;
+        o.v = v;
+        bal[t][i] -= v;
     }
 
     /// Seed `i`'s native id's public deposit of `V` on `t` (`extra`: a payee, `creator`); its public fields.
@@ -629,11 +641,16 @@ contract PoolStateVectorsTest is PoolEntryBase {
         if (!creator) IGovernance(t).grantRole(GovernanceBits.AUDITOR, nid(address(this)), EnvKit.codeUidOf(t));
     }
 
-    /// The history's page set: the words and the code, checked, appended to the file's histories.
-    function _page(string memory name, address t) internal {
+    /// A page set of `t` as it stands: its words and code, checked.
+    function _set(string memory name, address t) internal returns (string memory) {
         (string memory words, bytes32[] memory slots) = _words(t);
         (string memory code, address[] memory made) = _code(t);
         _check(t, slots, made);
+        return string.concat('{"name":"', name, '","words":[', words, '],"code":[', code, "]}");
+    }
+
+    /// A history of `t` (`extra`: its own fields) with its page sets, appended to the file's histories.
+    function _push(string memory name, address t, string memory sets, string memory extra) internal {
         histories = string.concat(
             histories,
             bytes(histories).length == 0 ? "" : ",\n    ",
@@ -643,12 +660,15 @@ contract PoolStateVectorsTest is PoolEntryBase {
             _s("token", vm.toString(t)),
             ",",
             _s("chainUid", vm.toString(NormalZetherToken(t).chainUid())),
-            ',"pageSets":[{"name":"final","words":[',
-            words,
-            '],"code":[',
-            code,
-            "]}]}"
+            extra,
+            ',"pageSets":[',
+            sets,
+            "]}"
         );
+    }
+
+    function _page(string memory name, address t) internal {
+        _push(name, t, _set("final", t), "");
     }
 
     // ------------------------------------------------------------------ the histories
@@ -747,6 +767,67 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _page(name, t);
     }
 
+    /// U-12 (`above bound`, CTR-ZTH-0019 at `boundBits` 20: a discrete log found in `[0, 2^20]`): `a`'s full-record hidden
+    /// self-deposits of `2^20` (at the bound) and `2^20 + 1` (above it), unspent; `b`'s received credits of the same two
+    /// amounts, each a hidden-amount withdraw of an own deposit of `2^21` by `a`.
+    function _bound(string memory name) internal {
+        (uint256 a, uint256 b) = (0, 1);
+        vm.record();
+        address t = _token(false, false);
+        _fundSeedOf(t, a, 1 << 23);
+        _depositHiddenOf(t, a, 1 << 20, "");
+        _depositHiddenOf(t, a, (1 << 20) + 1, "");
+        for (uint64 w = 1 << 20; w <= (1 << 20) + 1; ++w) {
+            Own memory o = _depositHiddenOf(t, a, 1 << 21, "");
+            _withdrawHidden(
+                t,
+                _spendReq(t, "withdraw", a, _ua(a), IZetherPool(t).poolDeposit(o.label).leafIndex, _ownOpening(t, o)),
+                b,
+                w
+            );
+        }
+        _push(name, t, _set("final", t), ',"boundBits":20');
+    }
+
+    /// U-10 (`LINEAGE`): `a`'s hidden self-deposit with a dummy delivery beside its hidden deposit for `b` (page set
+    /// `unspent`), then the first one's spend (page set `spent`).
+    function _dummy(string memory name) internal {
+        (uint256 a, uint256 b) = (0, 1);
+        vm.record();
+        address t = _token(false, false);
+        _fundSeed(t, a);
+        Own memory o = _depositHidden(t, a, ',"dummy":true');
+        _depositHidden(t, a, string.concat(",", _payee(b, 1)));
+        string memory sets = _set("unspent", t);
+        _withdraw(
+            t,
+            _spendReq(t, "withdraw", a, _ua(a), IZetherPool(t).poolDeposit(o.label).leafIndex, _ownOpening(t, o)),
+            _ua(a),
+            100,
+            false
+        );
+        _push(name, t, string.concat(sets, ",", _set("spent", t)), "");
+    }
+
+    /// U-12 (Task 10's recheck): leaf index 1 holds `a`'s hidden deposit for `b` in page set `first`, and, from the same
+    /// state before it, `a`'s native id's public self-deposit in page set `second`.
+    function _replaced(string memory name) internal {
+        (uint256 a, uint256 b) = (0, 1);
+        vm.record();
+        address t = _token(false, false);
+        _fundSeed(t, a);
+        _public(NormalZetherToken(t), seeds[a].native, 10 * V * SCALE);
+        _depositHidden(t, a, "");
+        uint256 snap = vm.snapshotState();
+        _depositHidden(t, a, string.concat(",", _payee(b, 1)));
+        string memory sets = _set("first", t);
+        bytes32 first = IZetherPool(t).poolLeaves(1, 1)[0];
+        vm.revertToState(snap);
+        _depositPublic(t, a, "");
+        assertTrue(IZetherPool(t).poolLeaves(1, 1)[0] != first, "index 1 holds another leaf");
+        _push(name, t, string.concat(sets, ",", _set("second", t)), "");
+    }
+
     function test_poolStateVectors() public {
         uint256 a = _seed("pq_kat", 0, address(0x5EED01));
         uint256 b = _seed("bip39_test", 0, address(0x5EED02));
@@ -754,6 +835,9 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _creator("creator_bundle", false, a, b);
         _lineage("lineage_compact", true, a, b);
         _creator("creator_compact", true, a, b);
+        _bound("bound_bundle");
+        _dummy("dummy_lineage");
+        _replaced("replaced_leaf");
         string memory out = string.concat(
             '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),
