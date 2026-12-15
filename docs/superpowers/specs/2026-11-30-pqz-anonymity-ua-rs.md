@@ -201,7 +201,7 @@ registry it uses (versions are write-once in any order, so any unused `u64` serv
 limit): a pool dedicated after it already received under a shared version is seen by the per-version key only from the
 dedication point (a block of the pool's chain) onward; its earlier deliveries stay under the shared version, and
 showing them takes that version's key too, which opens every other pool on it; requests already issued for the pool
-under the shared version stay usable (a request has no expiry or amount field, and the payer reads no registry state
+under the shared version stay usable (a request has no expiry or fixed amount, and the payer reads no registry state
 for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer; from
 the dedication the wallet issues no new request for the pool under the shared version. For a pool with a
 published or signed pending request, the wallet offers to republish under the dedicated version. It sends one

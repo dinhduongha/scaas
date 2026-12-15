@@ -1,6 +1,6 @@
 # PQZ anonymity: L5, app cores
 
-**Status:** SPECIFIED; a payment request carried as a PqChat message or a QR payload is a later spec (PLANNED); nothing built. Written 2026-12-08 from the frame of
+**Status:** SPECIFIED; nothing built. Written 2026-12-08 from the frame of
 2026-12-01 (owner 2026-12-01: one file per layer). Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's. PQZ ≠ Zether: the
@@ -32,9 +32,10 @@ said), D-3 (the section the header names). No rule id is added.
 
 <a id="PQP-0121"></a>**PQP-0121 — App cores.** No app core holds the design's state or keys: notes, deposits and
 obligations are the SDK's records (PQP-0117), and an app core reaches them only through the SDK
-([CLI-SDK-0019](../../clients/scaas-sdk.md#CLI-SDK-0019)). `pqvault-core` and `pqchat-core` gain nothing in this design. A
-payment request carried as a PqChat message or a QR payload is a later spec (PLANNED: the request's named fields are
-PQP-0092's; its transport kinds are not specified here).
+([CLI-SDK-0019](../../clients/scaas-sdk.md#CLI-SDK-0019)). Neither app core gains pool logic.
+The [QR request](2026-11-28-qr-payloads.md#payment-requests) carries PQP-0092's anonymous payment fields.
+The [PqChat message](../../clients/pqchat-core.md#payment-request) carries the same bytes
+(SPECIFIED, owner 2026-12-16).
 
 <a id="PQP-0138"></a>**PQP-0138 — The pool is a token operation, so its code is the SDK's.** A pool deposit or withdraw
 moves a token's value, as a confidential transfer does; it is not an application above tokens. Its calls are the SDK's
@@ -73,10 +74,10 @@ It has its positive control and is run once with its guard removed (a mutant) to
 today, and the SDK's app-core reads take any contract and any view, so the dependency test cannot see a keyed pool
 read. A store test for PQP-0139 comes with the first app core that makes a pool call.
 
-### 28.4 Owner rulings (2026-12-08)
+### 28.4 Owner rulings (2026-12-08 and 2026-12-16, SPECIFIED)
 
 The owner cut the rules a first draft of 2026-12-08 added beyond the frame of 2026-12-01, because no owner ruling or
 existing rule asked for them: rules on content arriving through a chat, on automatic notes about a pool operation, on
-paying a chat peer from a chat, and on carrying a payment request. A payment request carried as a PqChat message or a
-QR payload stays a later spec (PLANNED). The decryption-oracle rule applies here as everywhere
+paying a chat peer from a chat, and on carrying a payment request. The 2026-12-16 ruling covers
+request transport ([PQP-0121](#PQP-0121)). The decryption-oracle rule applies here as everywhere
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)).

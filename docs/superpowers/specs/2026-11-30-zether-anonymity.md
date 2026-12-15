@@ -96,7 +96,7 @@ flowchart BT
 | L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-0052, ZAP-0056, ZAP-0059, ZAP-0060, ZAP-0077, ZAP-0078 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
-| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); [request transport](2026-11-30-zether-anonymity-app.md#ZAP-0081) SPECIFIED (2026-12-16) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08; ZAP-0120, owner 2026-12-13); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
@@ -191,7 +191,7 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
     version, the per-version key sees the token's deliveries only from the dedication onward (the earlier ones stay
     under the shared version; to show them the user also hands over that version's key, which opens every other token
     on it); payment requests already issued for the token under the shared version stay usable (a request has no
-    expiry or amount field, ZAP-0055; the payer reads no registry state for it) and are delivered under it, so the user
+    expiry or fixed amount under ZAP-0055 and the payer reads no registry state for it) and are delivered under it, so the user
     re-issues a request under the dedicated version to each payer; from the dedication the wallet issues no new request
     for the token under the shared version. No funds risk: the spend key and the root view keys see every version. The
     export display shows the dedication point (block) and names the earlier version that still covers the token's
@@ -204,9 +204,10 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
     public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
     payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
     `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-0054's
-    `setPaymentRequest`, the PQZ design's PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
-    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
-    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    `setPaymentRequest`, the PQZ design's PQP-0080); an off-chain request can be shared publicly and
+    reused without expiry. See [QR §3](2026-11-28-qr-payloads.md#payment-requests) for suggested amounts.
+    With per-version keys, a payment through a published request falls under its version. A separate receiving
+    channel uses its own dedicated version. No
     circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
     both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
     UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for

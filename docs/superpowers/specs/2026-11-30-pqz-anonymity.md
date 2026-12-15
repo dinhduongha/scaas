@@ -131,7 +131,7 @@ flowchart BT
 | L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED | L3, L2 (views), node, verifier service | L3 merged | Codex review 2026-12-12 (areas A to E): fixed, three owner questions open |
-| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); [request transport](2026-11-30-pqz-anonymity-app.md#PQP-0121) SPECIFIED (2026-12-16) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-pqz-anonymity-node.md) (PQP-0127 … PQP-0137, 2026-12-08, not reviewed; PQP-0169, owner 2026-12-13; PQP-0170, controller call 2026-12-13); §19 here; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) … NODE-JOB-0036, [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | PQP-0094, PQP-0095 (D-N rows), PQP-0106 | SPECIFIED in the node spec; PQP-0106 OPEN | L2 | its own round | reviewed in its own round; PQP-0106 not reviewed |
@@ -244,8 +244,8 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     wallet dedicates a payment KEM version to a pool that has already received under the shared version, the
     per-version key sees the pool's deliveries only from the dedication onward (the earlier ones stay under the shared
     version; to show them the user also hands over that version's key, which opens every other pool on it); payment
-    requests already issued for the pool under the shared version stay usable (a request has no expiry or amount
-    field; the payer reads no registry state for it) and are delivered under it, so the user re-issues a request under
+    requests already issued for the pool under the shared version stay usable (a request has no expiry or
+    fixed amount and the payer reads no registry state for it) and are delivered under it, so the user re-issues a request under
     the dedicated version to each payer; from the dedication the wallet issues no new request for the pool under the
     shared version. No funds risk: the spend key and the root view keys see every version. The export display shows
     the dedication point (block) and names the earlier version that still covers the pool's history. The wallet's
@@ -257,9 +257,10 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
     payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
     `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-0054's
-    `setPaymentRequest`, PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
-    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
-    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    `setPaymentRequest`, PQP-0080); an off-chain request can be shared publicly and
+    reused without expiry. See [QR §3](2026-11-28-qr-payloads.md#payment-requests) for suggested amounts.
+    With per-version keys, a payment through a published request falls under its version. A separate receiving
+    channel uses its own dedicated version. No
     circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
     both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
     UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for
