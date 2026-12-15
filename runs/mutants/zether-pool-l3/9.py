@@ -44,7 +44,7 @@ TASKS["9"] = [
                 "        .map_err(Error::Ua)\n    }",
                 (
                     "        .map_err(Error::Ua)\n        .and_then(|mut r| {\n"
-                    "            let again = self.registration_sign(&f2, &f2.payment_kems)?;\n"
+                    "            let again = self.registration_sign(&f2, &f2.payment_kems, &shown)?;\n"
                     "            for (a, s) in r.payment_kem_keys.iter_mut().zip(again.payment_kems) {\n"
                     "                a.sig = s.sig;\n"
                     "            }\n"

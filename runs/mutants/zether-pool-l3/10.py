@@ -63,6 +63,12 @@ TASKS["10"] = [
                 "    pub k: u32,\n    pub entry: String,\n    pub rho: Word,",
             ),
             (_D, "            entry,\n        })", "            entry,\n            rho: *note.rho,\n        })"),
+            # the view key's open (Task 14, 36e16ca91) builds an `Opened` too: the field filled there, the mutant compiles
+            (
+                f"{UA}/src/wallet/pool/view.rs",
+                "            k: note.k,\n            entry,\n        })",
+                "            k: note.k,\n            entry,\n            rho: *note.rho,\n        })",
+            ),
         ],
         _T10,
         "the open returned rho",
