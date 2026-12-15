@@ -234,6 +234,8 @@ mutant sweep run on CI at Task 38.
 - **G-gas** (Task 18): from `clients/scaas-sdk`, `python3 gas/generate.py --check`, `python3 gas/test_generate.py`.
 - **G-wasm** (Task 5 and any task that edits `src/watch.rs` or `src/wasm/`): `../../scripts/capped cargo check
   --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm`.
+  Also check with `pqz,pqz-set-n2304-kmax4096` added. Execute Task 5's three fake-clock cases and pause
+  mutants through the wasm32 scheduling path in G-sdk's pool build. Assert all three cases ran.
 - **G-tree:** `../../scripts/capped cargo test --locked --test feature_tree --test completeness`.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
   **G-feat:** `python3 scripts/check_test_features.py`.
@@ -517,6 +519,10 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   SDK holds no sealing key and passes sealed openings back to the facade unchanged. No pool call needs
   feature `user-profile`. A restore from the seed alone lacks the items outside seed-only recovery and
   reports that by state.
+- [CLI-SDK-0004](../../clients/scaas-sdk.md#CLI-SDK-0004) applies throughout. For a hidden set keep
+  all entries, public identities, confirmations and operation rows in the session alone. List in-flight
+  operations to the holder at lock, then discard the session. Reopening follows seed-only recovery and
+  requires dedication confirmation again. Keep no log, event, watch cursor or profile export of this activity.
 - Apply PQP-0117's Change of 2026-12-14 and [L3 controller call 11](2026-12-09-pqz-anonymity-l3.md#controller-calls-the-owner-may-override-each).
   Store each sealed entry separately by its public identity and mark. Write back the entries the facade creates
   or changes. The store has no count limit. Never evict, replace or refuse an entry to make room. Select only
@@ -538,12 +544,14 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   last entries separately), `only_requested_entries_per_call` (record each selection, including a second batch
   over the same pages, and check every identity and bound). With the original delivery withheld after reopen,
   the facade still finds the entry for proving against the canonical words. Task 11 tests recovery.
+  For a hidden account repeat with a pending operation, assert zero disk writes including `sdk.state`,
+  check the lock listing and empty reopened session. Ordinary records persist as the control.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`): `records-written-plain` killed by the byte scan;
   `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion;
   `evict-oldest-entry` killed by `sealed_entries_survive_reopen`,
   `pass-whole-store` by `only_requested_entries_per_call`, `store-needs-profile` killed by
-  `pool_records_without_user_profile`.
+  `pool_records_without_user_profile`. Kill persisting a hidden entry or row with the disk-write count.
 - [ ] **Step 6: Commit** `pqz-pool L4 T6: pool records in the sealed store (PQP-0117)`.
 
 ### Task 7: The page reads: order, block, bounds (PQP-0092 "Reads", "Which block", "Bounds", "Privacy")
@@ -816,22 +824,27 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
   as storage words and SSTORE2 code under the decryption-read rule, the pointer list's length word bounded before
   any piece is read, both records verified by L3's check, an `msig` payee only under the majority option with at
   least three nodes; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign`, each with
-  zero sends; the request built is note-only.
+  zero sends. The request is note-only. Under ZAP-0054 sign the issuing wallet's family-2 key hash by default,
+  zero only by explicit option. Verify the stored key hash and any nonzero signed request hash.
 
 **Restated from the spec (round 2):** PQP-0116's publish-KEM row (round-2 review P-9): `KemVersionDedicated`, zero sends, for a version number already used in a registry the wallet uses, or held in the sealed store as dedicated to another pool, the same dedication excepted. Test: `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken. Repeat on first receive with the version already held and accept a common dedication only with the user's explicit choice of every pair.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
-  honest read as its control; `AnonRequestNone` for a hidden and for a public deposit; a published request for
-  token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address`. Run PQP-0118's
+  honest read as its control. Test `AnonRequestNone` on the read and a published request for token A
+  refused for token B. Verify an older genuine request's signed address. Run PQP-0118's
   signed but unlanded request served as latest beside the accurate count-zero read. Test
   the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
   landed, no signature for it in the store before). Run PQP-0118's notice cases with version 1 published and
   with only its signature pending, including refusal, failure and each landing order. Assert the notice, pending
-  warning, payer result and send count. Keep `pending_request_survives_restart`.
+  warning, verified read and send count. Keep `pending_request_survives_restart`. Inspect both hash
+  choices and run PQP-0118's two-seed family-2 records A and B for one version. A request naming A
+  verifies with A, fails with B (`KemHashMismatch`), and the zero-hash option accepts either with
+  the stated limit shown. Tasks 27 and 29 add actual payments and zero-send assertions.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=14`): `msig-payee-read-from-one-node`, `length-word-read-after-pieces`,
   `republication-sent-before-the-record-landed`, `republication-signed-at-confirm`, `published-request-token-not-compared` each killed by its test.
-  `pending-shown-as-published` is killed by the count-zero notice.
+  `pending-shown-as-published` is killed by the count-zero notice. Kill defaulting to zero, ignoring
+  the option and skipping the signed hash with the two-record cases.
 - [ ] **Step 6: Commit** `pqz-pool L4 T14: KEM and request publication, paying by UA (PQP-0092, PQP-0116)`.
 
 ### Task 15: The payment KEM at registration; first receive (PQP-0116's two rows; ZAP-0077's row)
@@ -1057,13 +1070,14 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
   Task 35 checks the complete table.
   Test `full_export_from_incoming_refused`, `shared_or_other_version_export_from_per_version_refused`,
   `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
-  `import_naming_another_ua_refused` (every recorded read keyed by the named UA; the bytes' own UA named as the
-  control).
+  `import_naming_another_ua_refused` (every recorded read keyed by the named UA, the bytes' own UA
+  named as control). Assert PQP-0126's notice precedes any read and covers later shared and full scans.
+  For a full key without a matching version check PQP-0114's export warning and failed import.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` (KEM publication) killed by
   the zero-reads assertion even when the refusal and send counts are unchanged;
-  `full-handle-may-publish-kem` and `incoming-handle-exports-full` killed by their tests;
-  `import-reads-under-the-bytes-ua` (the UA taken from the bytes, the named one ignored) killed by the import's test.
+  `full-handle-may-publish-kem` and `incoming-handle-exports-full` killed by their tests.
+  The import test kills `import-reads-under-the-bytes-ua` and delaying the notice until after lookup.
 - [ ] **Step 6: Commit** `pqz-pool L4 T16: view keys and the tier gate (PQP-0116, PQP-0126)`.
 
 ### Task 17: Group custody (`pqz_anon_custody_attest`, `pqz_anon_custody_check`)
@@ -1071,10 +1085,11 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
 **Files:** Create `P/custody.rs`, `T/pqz_pool_custody.rs`.
 
 **Interfaces:**
-- Produces: the attestation for a role (1, 2, 3) and a record's digest; the cosigner's check showing the
-  attesting member with who can spend, recover and ragequit; an approved role-2 attestation kept in the sealed
-  store; `CustodyAttestationRefused` for PQP-0090's vectors; with no kept role-2 attestation for the version, "the
-  version's member is not verified" and no approval by default.
+- For `msig` pass the named record for each role to L3 Task 9, which rebuilds the digest and attests
+  only what its seed built. The cosigner's check shows the attesting member and who can spend, recover
+  and ragequit. Keep an approved role-2 attestation in the sealed store. Apply `CustodyAttestationRefused`
+  to PQP-0090's vectors. Without a kept role-2 attestation for the version show the member as unverified
+  and approve nothing by default.
 
 **Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-1; controller call 298).** PQP-0116's row: for role 1 `pqz_anon_custody_check` takes the payee the
 cosigner is shown (the proposal's request, or self) with the record and the attestation; a request replaced in the
@@ -1084,10 +1099,11 @@ its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by i
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's custody items, one each (another member; another digest;
   a role-3 attestation by a member other than the version's; one handed with that member's own role-2 attestation
-  while the cosigner kept another's; no kept role-2 attestation), `attesting_member_shown` as the control.
+  while the cosigner kept another's, no kept role-2 attestation). Use `attesting_member_shown` as control.
+  For roles 2 and 3 compare the builder's own record with another seed's (`Argument`, nothing signed).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=17`): `role3-checked-against-the-handed-attestation`,
-  `no-kept-attestation-approves` each killed by its test.
+  `no-kept-attestation-approves` and `attest-foreign-record` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T17: group custody calls (PQP-0116)`.
 
 ## Part E — pricing before sending
@@ -1433,11 +1449,13 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   total cap, then a fitting payer and a listed gateway separately as controls),
   `proof_hash_recorded_before_step2_is_sent`, `creator_deposit_for_another_owner_sets_beta_1`,
   `lineage_named_asp_deposit_warns_first`; `self_deposit_and_deposit_to_another_owner_land` (the controls);
-  `request_for_another_token_or_chain_refused`. **(door)** `step2_through_the_gateways_door_lands`.
+  `request_for_another_token_or_chain_refused`. Run Task 14's pay-by-UA cases including no request,
+  the older genuine request and the A/B matrix. Assert zero step-1 sends on refusal and payment to
+  the signed address on success. **(door)** `step2_through_the_gateways_door_lands`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=27`): `step1-before-the-step2-price`, `path-check-after-step1`,
   `deposit-no-taken-as-the-last-index`, `delivery-deferred-to-step2`, `skip-delivery-check-on-restart`,
-  `count-payer-without-margin`, `payer-ignores-total-cap` each killed by its test.
+  `count-payer-without-margin`, `payer-ignores-total-cap` and `skip-published-hash` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T27: hidden deposit as one operation (PQP-0091)`.
 
 ### Task 28: Step 2 alone: retries, both renewal paths, recovery from the seed (`pqz_anon_deposit_complete`; PQP-0091 with its Change of 2026-12-08)
@@ -1486,16 +1504,22 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
   `PLANNED` rows L2's Part S left in `tests/completeness.rs` become entry points); the ASP root posted by `aspUA`.
   Repeat Task 27's delivery hash tests for a public deposit to another owner.
   The public deposit and ASP root use Task 26's terminal facts. The exclusion follows PQP-0116's native send
-  or router operation, according to the path taken.
+  or router operation, according to the path taken. Preserve the issuer's `ref` when deriving the path
+  under [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md). Apply PQP-0090's member check to `msig`.
+  For group keys show PQP-0114's custody terms before any participant signs.
 
 **Restated from the spec (round 2):** PQP-0116 "The paths of the signed direct entries" (PQP-0124, PQP-0169): a public deposit, a ragequit and an ASP root go by self-relay from a native payer, through a job-API submitter, or at a gateway whose announce lists the entry in `fee0_entries`; with none of them `SubmitPathNone`, zero sends; a gateway that does not list it is no path for it. Test: with no listing gateway, no submitter and no native payer, `SubmitPathNone` with zero sends; a listing gateway taking it as control.
 
 - [ ] **Step 1: Write the failing tests:** `public_deposit_lands_with_its_leaf_index`,
   `public_deposit_<AnonRequestForeign|KemHashMismatch|AnonRequestNone|AnonRequestUnverified>` each beside its
   control, `exclusion_direct_and_through_the_router`, `asp_root_posted`, `completeness_holds_the_router_pairs`.
+  Repeat Task 27's pay-by-UA cases through public deposit. Check FROST custody display before the
+  first share without a member attestation. For fee mode `NONE` the router digest with nonzero unbound
+  `relayer` and `feeRecipient` must equal the zeroed vector. Changing `ref` alone changes the digest.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=29`): `public-deposit-skips-the-request-check` killed by its negatives;
-  `exclusion-router-pair-left-planned` killed by `completeness_holds_the_router_pairs`.
+  `exclusion-router-pair-left-planned` killed by `completeness_holds_the_router_pairs`. Kill replacing
+  `ref`, signing before custody display and skipping the published hash with the corresponding tests.
 - [ ] **Step 6: Commit** `pqz-pool L4 T29: public deposit, exclusion, ASP root (PQP-0116)`.
 
 ### Task 30: The withdraw: forms, change, bundles, obligations (`pqz_anon_withdraw`; PQP-0092 "A destination", "A stale bundle")
@@ -1629,7 +1653,10 @@ gateway announcing every route: `SubmitPathNone`, zero sends, zero posts; with a
 Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
-  `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;
+  `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`. Repeat on eligible
+  generic `resend` rows, including imports after `follow_imported` with OPL-0002's separate contract
+  confirmation. Keep PQP-0093's sender and fee requirements. A retry cannot change the proof's bound
+  relayer. Check `through_a_gateway_no_such_row`,
   `child_bound_includes_release_margin` (test the link and step B with a margin of several blocks.
   Never build or send a pair with equal bounds or a gap one block short. Build at the exact minimum). In
   `first_relayer_refuses_second_build_bound_to_the_second_both_live`, increase the second relayer's margin
@@ -1736,10 +1763,13 @@ is built as a test of today's behaviour; BCF-0003's wider outcome set waits for 
   `pool_<class>_prepare_requests_equal_for_every_outcome` and
   `pool_<class>_review_quote_requests_equal_for_every_outcome` per class; `cancelled_pool_preview_leaves_nothing`
   (stores and an export searched after a cancelled preview, beside a submitted one as control);
-  `no_request_after_a_decrypting_facade_call_in_p` (the scan).
+  `no_request_after_a_decrypting_facade_call_in_p` (the scan). Repeat Task 6's hidden-set test through
+  receive, spend and lock. Check zero events or cursors, then require fresh dedication confirmation
+  after recovery. The ordinary account emits events as control.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=34`): `one-request-after-a-successful-proof`, once per class, killed by
-  that class's trace tests; `draft-written-at-prepare` killed by `cancelled_pool_preview_leaves_nothing`; `event-names-a-dropped-record` killed by its test.
+  that class's trace tests. Kill `draft-written-at-prepare` with `cancelled_pool_preview_leaves_nothing`
+  and events on dropped or hidden records with the corresponding event counts.
 - [ ] **Step 6: Commit** `pqz-pool L4 T34: pool events and request traces`.
 
 ## Part H — the surface, the landing, the round end
