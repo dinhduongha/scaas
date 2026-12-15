@@ -1,4 +1,4 @@
-# 22 mutants at commit 72bd16a15 (name | outcome | test)
+# 22 mutants at commit e1354e5ba (name | outcome | test)
 rec-pool-branch-marker-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
 rec-pool-branch-record-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
 rec-pool-branch-for-any-receiver | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
@@ -32,4 +32,13 @@ rec-delivery-past-count-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/c
 rec-delivery-order-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 rec-full-handle-hidden-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 wd-takes-unknown-value-head | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw change_spent_from_its_head
-33 mutants, 33 killed, 0 survived (0 killed elsewhere), 0 not loaded
+pc-caller-bytes-path | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+pc-slot-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test state_pool
+pc-recipient-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test state_pool
+rec-credit-not-a-spend | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-credit-line-w-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-stops-at-zero-change | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-group-box-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-group-creator-memo-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-box-roots-capped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+42 mutants, 42 killed, 0 survived (0 killed elsewhere), 0 not loaded
