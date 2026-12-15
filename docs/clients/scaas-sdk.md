@@ -289,7 +289,8 @@ at restart, a row sent is never sent again automatically, only by the user's `re
 `KeyRef::BlsMulti {seed, account, index, key_data}`: one member key of an open seed (`ua_key(0x0121, account, 0)`,
 [CTR-UA-0055](../contracts/accounts.md#CTR-UA-0055)) and the group's key data `d`; an operation prepared with it has `from` = the group's
 UA. Each member signs its partial of the prepared operation under the operation's check (`Op::bls_multi_part`; a member on
-another device prepares the same request, the same named fields and `validUntil`, and gets the same digest); the coordinator
+another device prepares the same request, the same named fields and `validUntil`, and gets the same digest; for a further payment of a `pay-request` the
+same lane too, a named input the coordinator gives every member, [CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)); the coordinator
 checks each partial on receipt and names a bad one (`bls_multi_part_ok`), then `submit_bls_multi(prepared, quote, parts,
 surplus)` aggregates (invalid partials dropped, a minimal set unless `surplus`; below the threshold `BlsMultiBelowThreshold`,
 nothing written) and submits as `submit` does, the job's `UASig` by name `{signature, signers}` ([job-api](../node/job-api.md#bls-multi-sig-shape)).

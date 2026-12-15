@@ -582,7 +582,7 @@ mtxNonce(from, batch)`; execution increments it. Both structs share the one map.
 
 | Lane derivation | Rule | Status |
 |---|---|---|
-| Payment request | any lane of the payer (pay-meta-tax O3): the token ties no lane to `entryRef`. A client that wants one payment per request signs on `batch = keccak256("scaas.pay.lane" ‖ entryRef)` at `nonce = 0` (the view `payLane(entryRef)`, a client convention, not enforced) and builds typed data without reading the chain. SCaaS's clients pay a QR or chat `pay-request` on a per-payment lane at nonce 0 ([CTR-MTX-0010](#CTR-MTX-0010)) | **BUILT** (free lanes, T37 `3740b85e`); the per-payment lane **SPECIFIED** |
+| Payment request | any lane of the payer (pay-meta-tax O3): the token ties no lane to `entryRef`. A client that wants one payment per request signs on `batch = keccak256("scaas.pay.lane" ‖ entryRef)` at `nonce = 0` (the view `payLane(entryRef)`, a client convention, not enforced) and builds typed data without reading the chain. SCaaS's clients sign a QR or chat `pay-request`'s first payment on `payLane(entryRef)` at nonce 0 and a further payment on another lane ([lanes of a `pay-request` payment](#per-payment-lane)) | **BUILT** (free lanes, T37 `3740b85e`); the client lane rule **SPECIFIED** |
 | Agent × purpose | `batch = uint256(keccak256(agentId ‖ purpose))` (e.g. procurement settlement, logistics milestones, payout distribution, treasury rebalance), sequential nonce inside | **SPECIFIED** (client convention) |
 | Non-EVM | `(subject, lane: bytes32) → nonce: u64` in the subject's account object/wallet/PDA | **BUILT** |
 
@@ -852,17 +852,24 @@ The same
 reconcilers match `(token, payer, payee, entryRef)` and add the amounts ([CTR-MTX-0031](#CTR-MTX-0031)). The node and the client
 store the lane with the job, so a pay job never changes lanes after it is signed. Tests: `test/metatx/PayLanes.t.sol`.
 
-<a id="per-payment-lane"></a>**The per-payment lane** (owner 2026-12-16, controller call; SPECIFIED). SCaaS's clients
-pay a QR or chat `pay-request` ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)) on one lane per
-deliberate payment, at nonce 0: `batch = payLane(keccak256(entryRef ‖ laneSalt))` (`abi.encodePacked` of the two
-`bytes32`), `laneSalt` 32 bytes from the payer's CSPRNG, drawn at each confirmation, kept with the signed payment and
-never supplied by a server or relayer. So one request may be paid several times, a top-up never collides with a
-pending payment, and no nonce gap can strand one. A resend or retry of one confirmation reuses its signed bytes, the
-same lane and nonce, so at most one copy settles. No lane nonce is read from the chain to sign or to count payments
-([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)). The EVM contract is unchanged (any lane,
-[CTR-MTX-0031](#CTR-MTX-0031)); each family whose pay-meta entry fixes `payLane(pay_ref)` at nonce 0 accepts the
-per-payment lane in its own round (PLANNED: NEAR, Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos, each in its
-pay-meta row).
+<a id="per-payment-lane"></a>**Lanes of a `pay-request` payment** (owner 2026-12-16, owner: yes; SPECIFIED; re-review 8,
+O:PR-28, C:PR-28, C:PR-29). Nothing forces a lane: neither the contract nor a signer checks a lane derivation or requires
+a particular lane ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)). SCaaS's clients sign the first payment
+of a QR or chat `pay-request` ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)) on
+`payLane(entryRef)` at nonce 0, the bytes every BUILT pay-meta entry accepts. A further payment (a top-up, or a payment
+in another allowed token) goes on another lane at nonce 0 where the token's pay-meta entry accepts another lane (the
+chain profile's `pay_meta_any_lane`, QR §9). A payment signed on a lane whose nonce is already used fails on chain; the
+client, if it wants another payment, switches to another lane. The client chooses the lane and nonce when it prepares
+the payment, shows them in the review and signs exactly them; a lane or nonce supplied by a server or relayer is never
+taken (controller call). For a `bls12381-multi` group the lane of a further payment is a named input of the prepared
+request that the coordinator gives every member, never a per-member draw (controller call;
+[`bls12381-multi` groups](../clients/scaas-sdk.md#sdk-bls-multi)). An optional client convention for a further
+payment's lane, which nothing checks: `payLane(keccak256(entryRef ‖ laneSalt))` (`abi.encodePacked` of the two
+`bytes32`), `laneSalt` 32 bytes from the payer's CSPRNG drawn at prepare and kept in the prepared value. A resend or retry
+of one confirmation reuses its signed bytes, the same lane and nonce, so at most one copy settles. The EVM contract is
+unchanged (any lane, [CTR-MTX-0031](#CTR-MTX-0031)); each family whose pay-meta entry fixes `payLane(pay_ref)` at nonce 0
+accepts a further payment on another lane at nonce 0 in its own round (PLANNED: NEAR, Algorand, Sui, Aptos, Soroban,
+Solana, TON and Cosmos, each in its pay-meta row). This replaces re-review 7's per-payment lane required by the signer.
 
 <a id="CTR-MTX-0031"></a>**CTR-MTX-0031** — **The pay entries are the ERP interface** (owner O1, O3, O12; pay-meta-tax PT-1; BUILT
 on the EVM, T37 `3740b85e`, UNAUDITED). A payment is found by the key `(token, payer, payee, entryRef)`; every pay through a
@@ -872,8 +879,8 @@ key add up (gross for an untaxed row; `net` and `tax` for a taxed row, [CTR-AS-0
 when a document is settled. A refund is a new payment payee → payer with the same `entryRef` and `PayMeta`: the key includes the
 direction, so it never adds to the original sum. A `payId` may be paid many times; pay lanes are free; `payNo` is compared byte
 for byte (no normalisation on chain). The nonce-lifetime safeguards of the pruning families stay ([CTR-MTX-0004](#CTR-MTX-0004)).
-The non-EVM families keep their pay-once lane until their own rounds, which then accept the per-payment lane of
-[CTR-MTX-0010](#CTR-MTX-0010) (PLANNED, owner 2026-12-16). Tests: `test/metatx/PayLanes.t.sol` (`test_mtxPay_freeLane`,
+The non-EVM families keep their pay-once lane until their own rounds, which then accept a further payment on another lane at
+nonce 0 ([CTR-MTX-0010](#per-payment-lane); PLANNED, owner 2026-12-16). Tests: `test/metatx/PayLanes.t.sol` (`test_mtxPay_freeLane`,
 `test_mtxPay_payLaneConventionStillWorks`, `test_mtxPay_twoPartialsSameRef`, `test_genericPath_landsWithoutPaymentMeta`,
 `test_mtxPayMeta_selectorAbsent`), `PayRecords.t.sol`.
 
@@ -1440,7 +1447,7 @@ on a Hedera profile); an `msig` payer at its 12 M budget with any PQ payee does 
 |---|---|
 | A client prices its own payment (sends a small amount) | `value` is built from the business document server-side; the client only returns a signature |
 | A third party pays 1 unit with someone else's `entryRef` | not counted: the match requires `from == request.payer_address`; a stranger's payment is only money received. A request issued without a payer counts every payer's payment; the payee reconciles it ([CTR-MTX-0003](#CTR-MTX-0003)) |
-| Paying twice | one signature runs once (its lane nonce, [CTR-MTX-0004](#CTR-MTX-0004)). A deliberate second payment of one request is allowed ([CTR-MTX-0031](#CTR-MTX-0031), owner 2026-12-16). SCaaS's clients stop only accidental duplicates: one confirmation yields one signed payment on its own per-payment lane, and a resend reuses the same bytes ([CTR-MTX-0010](#CTR-MTX-0010)). A client that wants one payment per request signs on `payLane(entryRef)` at nonce 0 ([CTR-MTX-0003](#CTR-MTX-0003)) |
+| Paying twice | one signature runs once (its lane nonce, [CTR-MTX-0004](#CTR-MTX-0004)). A deliberate second payment of one request is allowed ([CTR-MTX-0031](#CTR-MTX-0031), owner 2026-12-16). SCaaS's clients stop only accidental duplicates: one confirmation yields one signed payment, the first on `payLane(entryRef)` at nonce 0 and a further one on another lane, and a resend reuses the same bytes ([CTR-MTX-0010](#per-payment-lane)). A client that wants one payment per request signs on `payLane(entryRef)` at nonce 0 ([CTR-MTX-0003](#CTR-MTX-0003)) |
 | A relayer front-runs and changes the recipient | every field of both structs is in the digest (`MetaTransfer.to`/`value`/`entryRef`, `MetaTransaction.data`); `MODE_RESTRICT_RELAYER` |
 | Replay across chains or tokens | domain `chainId` + `salt = chain_uid` + `verifyingContract` ([CTR-GEN-0005](README.md#CTR-GEN-0005)) |
 | Sender spoofing (the ERC-2771 + multicall class) | signer in transient storage, never calldata; trusted only for `msg.sender == this` with a live ticket; the "stays `msg.sender`" set pinned by lint; `from ≠ this`; no transfers to `this` ([CTR-MTX-0018](#CTR-MTX-0018)) |

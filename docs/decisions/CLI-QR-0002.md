@@ -162,3 +162,23 @@ suggestion, with the payer's free choice of amount, holds under `free` and on ev
 alike. Under `free` the payee reconciles every token on `(payee, entryRef)`; a `receive`, by contrast, is matched by
 `payNo` ([QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests),
 [§3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)).
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 8, O:PR-28, C:PR-29, C:PR-36, Opus PR-31,
+Opus PR-32). **Nothing forces a lane.** This replaces controller call (1) of the re-review 7 Change above (each
+payment on its per-payment lane, checked by the signer). The signer checks no lane derivation and requires no
+particular lane. The first payment of a `pay-request` goes on `payLane(entryRef)` at nonce 0, as today. A further
+payment (a top-up) goes on another lane the client chooses at prepare, where the token's pay-meta entry accepts it:
+the EVM now, each other family from its PLANNED round, recorded as the owner's for all eight families. A payment on a
+used lane fails on chain, and the payer's client switches lanes for another payment
+([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), [QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
+Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
+on the same lane) and that the node reads `consumed` with no `UAPaymentSettled` on its own lane is shown as not paid;
+only a new explicit confirmation pays again, on another lane, never an automatic re-sign. (2) The client reads whether
+a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
+(true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
+it is false, the review saying why. (3) The client itself chooses the lane and nonce when it prepares the payment
+(by default nonce 0 on the chosen lane), shows them in the review and signs exactly them; a lane or nonce supplied by a
+server is never taken. This is the client's choice, not a forced lane. (4) A `bls12381-multi` group's further payment
+takes its lane as a named input of the prepared request that the coordinator gives every member. (5) "Paid N times" counts every finalized matching settlement, whether or not this device's history holds it;
+`<date>` is the last counted settlement's block time; N = 0 shows no line; an incomplete read shows "paid at least N
+times".

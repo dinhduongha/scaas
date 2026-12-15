@@ -9,8 +9,8 @@ than the active chain profile's: `ChainProfileMismatch`; a `signed-op` on an unl
 token in a `receive` or `pay-request`: a Caution; a `pay-request` naming another payer (when it names one): `QrPayerMismatch`. `valid_until` is shown when present.
 A public `pay-request` less than 120 s ahead is `QrExpired`, a `signed-op` the import's `ImportExpired`; the payer's own `validUntil` is
 the smaller of the request's and the client's cap (10 minutes by default). A signature runs at most once; a consumed `signed-op`
-is `ImportConsumed`; a public `pay-request` may be paid several times, each payment on its own per-payment lane at nonce 0, one signed
-payment per confirmation (CTR-MTX-0010; owner 2026-12-16). Nothing in a scanned payload or its
+is `ImportConsumed`; a public `pay-request` may be paid several times, the first payment on `payLane(entryRef)` at nonce 0 and a further one on
+another lane the client chooses, one signed payment per confirmation (CTR-MTX-0010; owner 2026-12-16). Nothing in a scanned payload or its
 bulk is decrypted, trial-decrypted or opened (ARCH-POS-0013); a confidential `signed-op` review shows the fixed line "amount hidden: you pay
 <quote>, and this client cannot tell whether you receive anything" (owner Q7) and the operation's public signed fields by name. For
 requests, including the suggestion and the source of each path's public keys, see
@@ -37,3 +37,8 @@ Change above. Each deliberate payment of a public `pay-request` takes its own pe
 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), controller call), and a resend of one confirmation reuses its bytes. "Paid N times" counts the
 payer's settlements of that `entryRef` over the allowed tokens, never a lane nonce. A payment still pending is shown as
 pending, and a new confirmation lands beside it ([CLI-QR-0002](CLI-QR-0002.md), [QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
+
+Change (owner 2026-12-16, owner: yes, status: SPECIFIED; re-review 8, O:PR-28). Nothing forces a lane: this
+replaces the per-payment lane of the Change above. The first payment of a public `pay-request` goes on
+`payLane(entryRef)` at nonce 0, a further one on another lane the client chooses at prepare where the token's pay-meta
+entry accepts it ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), [CLI-QR-0002](CLI-QR-0002.md)).
