@@ -657,7 +657,7 @@ with default features and once each with `test-hooks`.
   Missing words below the counts leave an entry unchecked and unusable. Apply this to scanned and imported
   entries alike.
 
-**Restated from the spec (round 2):** PQP-0092 "Checkpoints" (round-2 review P-12; the overview's controller call 292): a reader rereads `poolDeposits` pages behind its cursor, whole pages at the read's block, in two cases and no other: (a) at a completion, before applying the read's completion entries, the pages holding each entry's `depositNo`, taking `excluded` and `status` from the reread and inserting no leaf for an excluded record; (b) the sweep, every page holding a record last seen `status = 1`, at the first incremental read 86,400 s or more (block timestamps) after the last sweep (a first scan and a reread from 0 count as one); the display-only lateness and the cost `min(K, ⌈depositCount / 100⌉)` page calls per sweep are stated limits; both keep **Privacy**'s whole-page rule. Pins (PQP-0092's tests): a pending deposit excluded with no epoch change: its completion inserts no leaf, the page reread at that read's block, no failover and no reread from 0 (a reader that skips the reread fails); shown excluded by the first read 86,400 s after the last sweep and by none before, or at its completion when first; on a counting RPC list, three records pending on three pages and fifty reads inside one day with no completion: zero `poolDeposits` calls behind the cursor; one completion among them: one page; the first read past the day: three pages, once.
+**Restated from the spec (round 2):** PQP-0092 "Checkpoints" (round-2 review P-12; the overview's controller call 292): a reader rereads `poolDeposits` pages behind its cursor, whole pages at the read's block, in two cases and no other: (a) at a completion, before applying the read's completion entries, the pages holding each entry's `depositNo`, taking `excluded` and `status` from the reread and inserting no leaf for an excluded record; (b) the sweep, every page holding a record last seen `status = 1`, at the first incremental read 86,400 s or more (block timestamps) after the last sweep (a first scan and a reread from 0 count as one); the display-only lateness and the cost `min(K, ⌈depositCount / 100⌉)` page calls per sweep are stated limits; both keep **Privacy**'s whole-page rule. Pins (PQP-0092's tests): a pending deposit excluded with no epoch change: its completion inserts no leaf, the page reread at that read's block, no failover and no reread from 0 (a reader that skips the reread fails); shown excluded by the first read 86,400 s after the last sweep and by none before, or at its completion when first; on a counting RPC list, three records pending on three pages and fifty reads inside one day with no completion: zero `poolDeposits` calls behind the cursor; one completion among them, of a fourth record (another depositor's, on a page of its own; re-review 4, P4-26): one page; the first read past the day: three pages, once.
 
 - [ ] **Step 1: Write the failing tests:** `incremental_read_at_one_block`, `new_assoc_epoch_rereads_deposits_from_zero`,
   `completion_log_inserts_at_the_old_deposit_no`, `excluded_record_not_inserted`,
@@ -756,6 +756,10 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   listed throughout, omit the old evidence of the delivery bytes, or omit version 1 during correction
   and restore it on the next scan. Check the sink credit, one result per delivery identity and the same
   note states as a fresh scan. With the entire prefix verified unchanged, skip repeat trials for version 1.
+  Isolate the sink credit (re-review 4, P4-25): on an opening token keep the delivery bytes, pointer, leaf and
+  keys identical and let the first node return only an incorrect step-1 sink credit, so version 1's trial
+  completes as a nonmatch. On majority replay correct only the credit. Require a fresh trial at that
+  position and exactly one recovered note, as on a fresh scan.
   In `head_only_list_kept_for_the_proof_alone`, run Task 7's `asp_root_at_the_head_after_30_posts` through
   `pqz_anon_scan` with the label in the head's newest list alone. Inspect the retained list and its root in
   the test fixture and assert that `pqz_anon_notes` still shows the final block's state. Also test
@@ -769,7 +773,7 @@ memory bound of L3's row). Task 30 tests the sparse membership path (fix re-read
   Kill a scan starting every key at the same cursor with the omitted-version case.
   The majority restart kills unconditional reuse
   of canonical pointer bytes and agreement counted separately per page. The correction cases kill
-  retaining nonmatch coverage on changed or unverifiable bytes.
+  retaining nonmatch coverage on changed or unverifiable bytes. The sink-credit case kills `coverage-evidence-omits-sink-credit`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T10: scan and note states (PQP-0092, PQP-0117)`.
 
 ### Task 11: A note's line, note recovery, the displays by tier (PQP-0091 "Note recovery", PQP-0117)
@@ -1661,6 +1665,16 @@ its build reads none: the merged hidden landing test below also asserts zero rea
 path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an association token as the control. Mutant
 `merged-form-reads-an-association-path`, killed by it.
 
+**Added (re-review 4, P4-24; PQP-0093's chosen change, QR §3 "Requested output").** A passed change under
+`CREATOR` takes the optional chosen change `q`, kept with the operation apart from the request and the payout,
+and handed to L3's proving call as the change value on every build (Task 31 for the retries). Test
+`chosen_change_refused_when_a_deferred_fee_changes_it`: a linked two-step step A from a note of 100 with
+`fee = 2`, `feeB = 1`, `feeL = 3`, `w = 87` and `q = 7` proves and is sent (the control). In separate runs raise
+`feeB` alone, then `feeL` alone, by 1 before the first spend: `Argument`, zero proofs, zero sends, and L3 never
+receives 6. Explicitly choosing `q = 6`, or revising `w` to 86 with `q = 7`, each quoted and confirmed again
+showing both outputs and every fee, proves with the confirmed `q`; declining sends nothing. Mutant
+`expected-change-recomputed-from-fees` (the residual handed in place of `q`), killed by it.
+
 - [ ] **Step 1: Write the failing tests:** one landing test per form (public, merged hidden, two-step, each with
   and without the link); `unfit_step_b_refused_before_step_a_zero_sends`; `note_only_request_for_a_hidden_payout_refused`;
   `bundle_differs_from_a_held_key_refused`; `passed_change_under_creator_with_the_payees_request`;
@@ -1704,6 +1718,14 @@ path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an associ
 **Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt is built for another relayer, or not built when there is none (nothing proved ahead and held; fix re-read 3, P-R21; nothing built because a job read `dead`, controller call 308, fix re-read 4, P-R27). Test `job_held_by_the_only_relayer_proves_nothing`: one relayer holding such a job: zero proofs and zero posts while it lives, with and without a restart and a `resume` between two polls, and none once it reads `dead` (`dead_job_builds_nothing` below); two relayers, one free: built for the free one and sent, the control. Mutant `reprove-while-a-relayer-holds-the-job`, killed by the proof count while the job lives.
 
 **Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
+
+**Added (re-review 4, P4-24; PQP-0093's chosen change).** Test
+`chosen_change_kept_when_the_next_relayers_fee_changes_it`: a `CREATOR` pass from a note of 100 with `w = 91`,
+`fee = 2`, no deferred fee and `q = 7`; the first relayer refuses and the next quotes fee 5: `Argument`, no proof,
+zero sends, and L3 never receives 4. As two separate cases the payer explicitly chooses `q = 4`, or revises `w`
+to 88 and keeps `q = 7`: each is quoted and confirmed again showing both outputs and the fee, then built with the
+confirmed `q` and sent; declining sends nothing. Control: the next relayer at fee 2 builds with 7 and sends.
+Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by it.
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
