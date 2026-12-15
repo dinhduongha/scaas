@@ -101,15 +101,11 @@ built after the verifier-service round; the `PRECOMPILE` steps do not wait. This
 (`pqz_anon_request_auth`'s row, the `OFFCHAIN` cells of the commands' tests). Which merge opens the layer is open
 point 1.
 
-**What L4 leaves at the two source scans.** `tests/cli.rs` (`sdk_calls`) and `tests/binding.rs` (`exported`) read
-the SDK's source, not a build: a `pub fn` in an `impl Confidential` or `impl Admin` block is seen whatever feature
-guards it. `tests/binding.rs` leaves out one file by name (`soroban_ops.rs`, a feature outside the SDK's default
-ones); `sdk_calls` leaves out only the bindings' adapters. The pool is under `pqz`, which every build here links, and
-the L4 plan edits no binding file and no command for the pool (its Task 15 does, for the account module's
-registration alone, bound and regenerated in that commit); for its round to end green it must therefore have left the pool's
-files out of both scans or have added placeholder rows. Task 1 reads which, and Tasks 2 and 13 remove that exception
-whole: after them no file of the pool is left out of either scan. The same holds for the Zether pool's L4 and L6;
-each pool's L6 removes its own pool's exception.
+**What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-pqz-anonymity-l4.md#coverage-until-l6).
+Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
+pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
+also replaces the shared `Op::end_preview` exception as specified in L4, or checks the coverage already
+in place. Test both scans without those exceptions. L4 Task 15's registration is already covered.
 
 ### From L3 (the [L3 plan](2026-12-09-pqz-anonymity-l3.md))
 
@@ -764,7 +760,9 @@ the surfaces Task 13 names, `tests/binding.rs`
 
 **Waits for:** the verifier-service round and L4 Part F (Tasks 21 … 25), merged and reviewed clean. It does not
 hold the round of Tasks 1 … 15: until then `pqz_anon_request_auth` is absent from the SDK's source or carries
-Task 2's temporary reason, whichever L4's first merge leaves.
+Task 2's temporary reason, whichever L4's first merge leaves. If L4 Task 24 added the call later, remove
+its temporary CLI and binding exceptions and FRB exclusion with this task's rows. Verify both scans fail
+by name without the rows and pass with them.
 
 **Required properties:** `pqz_anon_request_auth` gets its side of the class list, then its command or, by Task 3's
 test, its `EXCLUDED` row (its input holds a handed-over proof), and its list row or Rust-only row with the reason;
@@ -923,10 +921,7 @@ points the plan found.
    The spec does not say whether `pqz_anon_audit_export`'s value is a secret. Reading A (planned, Task 10): the
    command follows the type L4 gives it; if that is `SecretBytes`, it goes through the view key's file path and
    the point returns to the owner as a spec line to add. Reading B: an ordinary value, printed.
-7. **What the L4 round leaves at the two source scans** (§ Prerequisites). Reading A (planned): L4 adds the pool's
-   files to both scans' exceptions for its round, and Tasks 2 and 13 here remove them. Reading B: the list rows
-   and the `EXCLUDED` rows land in the L4 round, and this plan's Tasks 2 and 13 only replace them. The L4 plan
-   forbids edits of the binding files, which fits A.
+7. **Source scans (resolved).** See the [L4 handoff](#prerequisites-what-l6-waits-for) and Tasks 2 and 13.
 8. **§28.11 row 3, the cooperative exit's owner proof.** Row 3 now counts what is sent, signed or released, and
    local proving for a preview is OPL-0007's (review P-5); only the owner proof of `pqz_anon_ragequit_prove` must
    not run before its own `y`. The CLI can count sends on the fake chain; a proof that ran is visible only through

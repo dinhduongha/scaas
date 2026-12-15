@@ -92,13 +92,11 @@ column says what a task needs **technically**; whether it may start before the m
 | the local e2e's deploy | 34 | 17 |
 | L4 merged into `dev` and reviewed clean | 35 | every task |
 
-**What L4 leaves at the two source scans.** `tests/cli.rs` (`sdk_calls`) and `tests/binding.rs` (`exported`) read
-the SDK's source, not a build: a `pub fn` in an `impl Confidential` or `impl Admin` block is seen whatever feature
-guards it. The L4 plan says it "adds no pool list row" and no pool command (its Task 10 does, for the account module's
-registration alone, bound and regenerated in that commit); for its round to end green it must therefore
-have left the pool's files out of both scans (as `tests/binding.rs` leaves `soroban_ops.rs` out) or have added
-placeholder rows. Task 1 reads which, and this plan's Tasks 2 and 13 remove that exception whole: after them no
-file of the pool is left out of either scan.
+**What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-zether-anonymity-l4.md#coverage-until-l6).
+Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
+pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
+also replaces the shared `Op::end_preview` exception as specified in L4, or checks the coverage already
+in place. Test both scans without those exceptions. L4 Task 10's registration is already covered.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
 
@@ -807,11 +805,7 @@ back, then the points the plan found.
    out of the web build until bridge mode. Reading A (planned, Task 16 Step 2 waits): the JS build links the
    feature only on the owner's answer to Q8; the list rows of Task 13 carry the feature's guard either way.
    Reading B: it links it now, with no claim about ZAP-0060's window.
-4. **What the L4 round leaves at the two source scans** (§ Prerequisites). The L4 plan says the binding test
-   leaves the calls of a feature outside the SDK's default ones out; the test leaves out one file by name and
-   reads every other `impl` block whatever its feature. Reading A (planned): L4 adds the pool's files to both
-   scans' exceptions for its round, and Tasks 2 and 13 here remove them. Reading B: the list rows and the
-   `EXCLUDED` rows land in the L4 round, and this plan's Tasks 2 and 13 only replace them.
+4. **Source scans (resolved).** See the [L4 handoff](#prerequisites-what-l6-waits-for) and Tasks 2 and 13.
 5. **§23.11 row 3, the cooperative exit's owner proof.** Row 3 counts what is sent, signed or released, and local
    proving for a preview is OPL-0007's (review Z-11); only the owner proof of `zether_anon_ragequit_prove` must not
    run before its own `y`. The CLI can count sends on the fake chain; a proof that ran is visible only through the
