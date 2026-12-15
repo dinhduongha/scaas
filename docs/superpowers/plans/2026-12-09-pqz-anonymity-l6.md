@@ -723,6 +723,9 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     to the ciphertext and require `Argument`. After a successful open, a bad tag and the oversized-input
     refusal, each in its own run, retry the original valid seal on the same session. Require `Argument`
     on every retry. Each failed receive, including each retry, must yield no key handle and zero registry reads.
+    Count the binding's input copies with a test-build counter (re-review 4, L6-11). For the ciphertext one
+    byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
+    with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
     Try `secret_read` and `secret_write` separately with correctly sized buffers on the export handle, the
     live receive-session handle, the receiving key handle and the imported view handle. Require `Argument`,
@@ -754,6 +757,7 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   approval valid after sealing). Each retry test must kill its own mutant. Use `pool-session-reuse-success`
   (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
   and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
+  The copy counter must kill `pool-copy-before-length-check` (copy every field before checking the lengths).
   Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
   production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `pqz-pool L6 T13: the pool's calls in the bindings' list`.
