@@ -13,6 +13,7 @@ import {PqzPoolTree} from "./PqzPoolTree.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {
     IPqzPoolHash,
+    PqzPoolAspRoot,
     PqzPoolDigest,
     PqzPoolDigestLib,
     PqzPoolOutput,
@@ -27,6 +28,7 @@ import {
 ///        `CHAIN_DERIVED` (PQP-0037, PQP-0009): its insert at the deposits and the exclusion. **UNAUDITED.**
 library PqzPoolExitLib {
     uint8 internal constant CHAIN_DERIVED = 1;
+    uint8 internal constant NAMED_ASP = 2;
     /// PQP-0011's tag of the association leaf `H_5(label)`
     uint8 internal constant TAG_ASP = 5;
     uint8 internal constant TAG_LABEL = 6;
@@ -74,6 +76,15 @@ library PqzPoolExitLib {
         if (inTree) l.assocEpoch += 1;
         d.excluded = true;
         emit IPqzPool.PoolExcluded(depositNo, ref);
+    }
+
+    /// @notice PQP-0038's check after §6's common ones: `NAMED_ASP` (`PoolFieldForMode`), then `root` canonical
+    ///         (`PoolNotCanonical`, as the struct's `ctx` is built). Returns the pool's `aspUA` and the digest its `auth`
+    ///         signs: `PqzPoolAspRoot` under `domain`.
+    function aspRoot(PqzPoolAspRoot calldata a, bytes32 domain) public view returns (bytes32, bytes32) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        if (l.config.associationMode != NAMED_ASP) revert IPqzPool.PoolFieldForMode();
+        return (l.config.aspUA, MessageHashUtils.toTypedDataHash(domain, PqzPoolTyped.ctxOfAspRoot(a)));
     }
 
     /// @notice PQP-0011's association leaf of deposit `n`: `H_5(H_6(π; n))`, by the pool hash at `hash`

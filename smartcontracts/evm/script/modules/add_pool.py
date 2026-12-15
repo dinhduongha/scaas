@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10 to 18 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10 to 19 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -219,6 +219,19 @@ ROWS += [
         "view",
         "",
         (RQP, OUTP),
+    ),
+]
+# Task 19 (PQP-0038): the ASP's post (`NAMED_ASP`), signed by `aspUA` in its arguments (`auth`)
+ASP = f"(bytes32,address,{DIGEST},uint256,uint256,uint64)"
+ROWS += [
+    row(
+        "138a259c",
+        f"mtxPoolPostAspRoot({ASP},{SIG})",
+        "mtxPoolPostAspRoot",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        ("PqzPoolAspRoot calldata a", "IUARegistry.UASig calldata auth"),
     ),
 ]
 # Task 18 (PQP-0037, PQP-0110): the exclusion, on kinds 12 / 13 only (`CHAIN_DERIVED` exists there alone; bit 5)
@@ -444,6 +457,16 @@ EVENTS = [
         "name": "PoolRagequit",
         "type": "event",
     },
+    # Task 19 (PQP-0038)
+    {
+        "anonymous": False,
+        "inputs": [
+            dict(NF, name="root"),
+            {"indexed": False, "internalType": "uint64", "name": "seq", "type": "uint64"},
+        ],
+        "name": "PoolAspRoot",
+        "type": "event",
+    },
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -451,8 +474,9 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS + (REG_ROWS if k in REG else []) if r["sig"] not in have)
-# Tasks 10-17: the rows name them
+# Tasks 10-19: the rows name them
 for n in (
+    "PqzPoolAspRoot",
     "PqzPoolDelivery",
     "PqzPoolDigest",
     "PqzPoolLink",

@@ -265,8 +265,8 @@ contract GroupsTest is Test {
     /// statement view; 13 -> 15. Task 14: the merged hidden withdraw and its statement view; 15 -> 17.
     /// Task 15: the two-step hidden withdraw's steps and their statement views; 17 -> 21. Task 16: the link and its view;
     /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25. Task 18: `poolExclude`, kinds 12 and 13 only
-    /// (`pqzORegNames`, PQP-0037).
-    string[25] internal pqzONames = [
+    /// (`pqzORegNames`, PQP-0037). Task 19: the ASP's post (PQP-0038); 25 -> 26.
+    string[26] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -291,7 +291,8 @@ contract GroupsTest is Test {
         "mtxPoolLink",
         "poolLinkStatement",
         "mtxPoolRagequit",
-        "poolRagequitStatement"
+        "poolRagequitStatement",
+        "mtxPoolPostAspRoot"
     ];
     string[] internal pqzORegNames = ["poolExclude"];
 

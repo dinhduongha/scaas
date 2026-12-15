@@ -109,11 +109,14 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         return string.concat(head, v.c ? "C1" : "C0", v.l ? "L1" : "L0", v.u ? "U1" : "U0");
     }
 
+    /// a test that sets it (with `vOpening`) makes its next `OFFCHAIN` token on the shared key (scope 0), not its own
+    bool internal vShared;
+
     function _make(V memory v) internal returns (address t) {
         aMode = uint8(v.u ? ZetherTypes.AuditorMode.OPTIONAL : ZetherTypes.AuditorMode.NONE);
         vMode = v.off ? PqzCore.OFFCHAIN : 0;
         vUA = v.off ? nid(address(0x0FF5EE)) : bytes32(0);
-        vOwnKey = v.off;
+        vOwnKey = v.off && !vShared;
         IFactoryToken.TokenConfig memory c = v.kind == 12 ? _regCfg() : _cfg(MAX_SHIELDED);
         c.conf.maxShielded = MAX_SHIELDED;
         IFactoryToken.PqzPoolConfig memory p;

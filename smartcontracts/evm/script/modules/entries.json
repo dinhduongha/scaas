@@ -16929,6 +16929,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzToken": [
@@ -21935,6 +21957,28 @@
      "out"
     ],
     "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
@@ -41823,6 +41867,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -47426,6 +47492,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },
@@ -47629,6 +47717,7 @@
   "IZetherToken": "src/zether/IZetherToken.sol",
   "IZetherVerifier": "src/zether/IZetherVerifier.sol",
   "MetaTxLib": "src/common/MetaTxLib.sol",
+  "PqzPoolAspRoot": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolDelivery": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolDigest": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolLink": "src/pqz/pool/PqzPoolTypes.sol",

@@ -153,6 +153,8 @@ const NESTED: &[(&str, &str)] = &[
     // PQP-0030: the ragequit's struct, signed by the depositor in the call's own arguments (`poolAuth` over
     // `PqzPoolRagequitAuth(r, proofHash)`; pqz-pool L2 Task 17)
     ("PqzPoolRagequit", "bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock"),
+    // PQP-0038: the ASP's root post, signed by the pool's `aspUA` in the call's own arguments (`auth`; pqz-pool L2 Task 19)
+    ("PqzPoolAspRoot", "bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -488,6 +490,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // struct and the proof's hash), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's
     // round
     ("mtxPoolRagequit", P, "PqzPoolRagequit r,PqzPoolOutput out,bytes proof,UASig poolAuth,PqzSignedVerdict pqzVerdict"),
+    // PQP-0038, PQP-0124 (pqz-pool L2 Task 19): the ASP's root post (`NAMED_ASP`), SIGNED by the pool's `aspUA` (`auth` in its
+    // arguments; the struct carries `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks
+    // are the node's round
+    ("mtxPoolPostAspRoot", P, "PqzPoolAspRoot a,UASig auth"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3471,10 +3477,11 @@ mod tests {
         // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS);
         // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS); T16
         // (PQP-0029): 62 -> 63, the PQZ kinds' `mtxPoolLink` (PERMISSIONLESS); T17 (PQP-0030): 63 -> 64, the PQZ kinds'
-        // `mtxPoolRagequit` (SIGNED in its arguments)
+        // `mtxPoolRagequit` (SIGNED in its arguments); T19 (PQP-0038): 64 -> 65, the PQZ kinds' `mtxPoolPostAspRoot` (SIGNED
+        // in its arguments)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            64,
+            65,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

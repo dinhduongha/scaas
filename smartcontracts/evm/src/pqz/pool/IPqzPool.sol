@@ -5,6 +5,7 @@ import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IPqzToken} from "../IPqzToken.sol";
 import {
+    PqzPoolAspRoot,
     PqzPoolDigest,
     PqzPoolDelivery,
     PqzPoolLink,
@@ -159,6 +160,9 @@ interface IPqzPool {
     /// @notice PQP-0037: deposit `depositNo` excluded from the association tree, `ref` the issuer's reference.
     event PoolExcluded(uint64 indexed depositNo, bytes32 ref);
 
+    /// @notice PQP-0038: `root` posted by the ASP into the ring of 30 (`NAMED_ASP`), `seq` the new `aspSeq`.
+    event PoolAspRoot(PqzPoolDigest root, uint64 seq);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -301,6 +305,11 @@ interface IPqzPool {
     ///         where `poolAssocStep() = 1`, empty where 2. Relayed for a holder that is no native account only by the
     ///         `GovernanceRouter`'s `mtxPqzPoolExclude` (PQP-0110). Checks neither `PAUSE` nor `FREEZE`'s state.
     function poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bytes32 chainUid_) external;
+
+    /// @notice PQP-0038 (`NAMED_ASP`): `a.root` into the ring of the last 30 ASP roots, signed by the pool's `aspUA` (`auth`
+    ///         under `PURPOSE_PQZ_POOL` over `PqzPoolAspRoot`), `(batch, nonce)` from the UA ledger's nonce map; a direct call
+    ///         by anyone, no envelope. No leaf list is stored (the ASP publishes it off chain). Open under `PAUSE`.
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external;
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);

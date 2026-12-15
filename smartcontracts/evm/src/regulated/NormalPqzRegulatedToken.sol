@@ -108,6 +108,7 @@ interface INormalPqzRegulatedTokenAbi {
         uint256 tax,
         bytes32 digest
     );
+    event PoolAspRoot(PqzPoolDigest root, uint64 seq);
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
@@ -1408,6 +1409,10 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function poolExclude(uint64, bytes32, PqzPoolDigest[] calldata, bytes32) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
         _forward(_MO);
     }
 }

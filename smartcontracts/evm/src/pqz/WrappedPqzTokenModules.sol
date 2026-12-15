@@ -1536,4 +1536,8 @@ contract WrappedPqzTokenO is WrappedPqzTokenCore {
     {
         return _poolRagequitStatementBody(r, out);
     }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external onlyDelegated {
+        _mtxPoolPostAspRootBody(a, auth);
+    }
 }

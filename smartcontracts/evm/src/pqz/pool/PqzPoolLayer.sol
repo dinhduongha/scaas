@@ -22,6 +22,7 @@ import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 import {
+    PqzPoolAspRoot,
     PqzPoolDigest,
     PqzPoolDelivery,
     PqzPoolLink,
@@ -246,6 +247,27 @@ abstract contract PqzPoolLayer is PqzLayer {
             PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN,
             _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
+    }
+
+    // ------------------------------------------------------------------ the ASP roots (PQP-0038)
+
+    /// @notice `NAMED_ASP`'s post, in PQP-0038's order: §6's common checks; `PqzPoolExitLib.aspRoot` (`NAMED_ASP`, the root
+    ///         canonical, the digest); the pool's `aspUA` a PQZ holder and its `auth` over the struct (`_poolAuth`); `(batch,
+    ///         nonce)` consumed from the UA ledger's nonce map (`MetaTxBadNonce`); then `root` into ring slot `aspSeq mod 30`,
+    ///         `aspSeq + 1`, `PoolAspRoot`. No leaf list; no `PAUSE` or `FREEZE` read.
+    function _mtxPoolPostAspRootBody(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) internal {
+        _poolCommon(a.chainUid, a.token, a.validUntilBlock);
+        PqzCore.Env memory e = _envOf(0);
+        (bytes32 asp, bytes32 digest) = PqzPoolExitLib.aspRoot(a, e.domainSeparator);
+        _poolAuth(e.registry, asp, digest, auth);
+        uint256 x = _nonce(asp, a.batch);
+        if (x != a.nonce) revert IMetaTx.MetaTxBadNonce(x, a.nonce);
+        _useNonce(asp, a.batch);
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        uint64 seq = l.aspSeq;
+        l.aspRoots[seq % 30] = a.root;
+        l.aspSeq = seq + 1;
+        emit IPqzPool.PoolAspRoot(a.root, seq + 1);
     }
 
     // ------------------------------------------------------------------ public withdraw (PQP-0026)

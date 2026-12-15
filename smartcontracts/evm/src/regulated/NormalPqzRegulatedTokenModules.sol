@@ -1357,4 +1357,8 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
     {
         _poolExcludeBody(depositNo, ref, path, chainUid_);
     }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external onlyDelegated {
+        _mtxPoolPostAspRootBody(a, auth);
+    }
 }

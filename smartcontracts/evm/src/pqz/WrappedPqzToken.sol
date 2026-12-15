@@ -85,6 +85,7 @@ interface IWrappedPqzTokenAbi {
         address feeRecipient,
         bytes32 indexed entryRef
     );
+    event PoolAspRoot(PqzPoolDigest root, uint64 seq);
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
@@ -1581,5 +1582,9 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+    }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
+        _forward(_MO);
     }
 }

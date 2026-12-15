@@ -3009,6 +3009,37 @@
      "anonymous": false,
      "inputs": [
       {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "indexed": true,
        "internalType": "uint64",
        "name": "index",
@@ -6535,6 +6566,37 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
      "type": "event"
     },
     {
@@ -21549,6 +21611,37 @@
      "anonymous": false,
      "inputs": [
       {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "indexed": true,
        "internalType": "uint64",
        "name": "index",
@@ -25747,6 +25840,37 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
      "type": "event"
     },
     {
