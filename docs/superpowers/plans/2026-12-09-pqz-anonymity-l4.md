@@ -186,8 +186,10 @@ Keep separate inventories for each pool's `Confidential` and `Admin` calls and o
 L4 task to add a shared call records it once. Each L6 Task 2 removes
 its pool's CLI exceptions as commands or reasoned `EXCLUDED` rows take over. Task 13 removes the binding
 exceptions and temporary FRB exclusions as exports or justified Rust-only rows take over. At each step the
-first pool to reach it also replaces the shared exceptions. For the native CLI record the reason in
-`EXCLUDED` under CLI-SDK-0017 (only wasm32 pauses the watch). Bind the call in every surface. The second
+first pool to reach it also replaces the shared exceptions. For the native CLI record `Op::end_preview`'s reason
+in `EXCLUDED` under CLI-SDK-0017 (only wasm32 pauses the watch); `Op::revise` is never excluded: it stays covered by
+Task 31's exception until L6 Task 7's `op revise` takes over (re-review 8, Codex P4-38). Bind both calls in every
+surface. The second
 pool checks the existing coverage. Never reinstate a removed exception. Registration stays covered in
 full from its first change.
 
@@ -1729,8 +1731,8 @@ confirmed `q` and sent; declining sends nothing. After each decline, a restart (
 store, then `resume`): the kept choice is still `w = 91`, `q = 7`; the next relayer at fee 5 gives `Argument` with
 zero proofs and sends, and at fee 2 builds with 91 and 7 and sends, the control (re-review 7, the twin of Codex Z4-39). Mutant
 `revision-kept-before-confirmation` (the declined `q = 4` or `w = 88` written to the operation before the
-confirmation), killed by it. Control: the next relayer at fee 2 builds with 7 and sends.
-Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by it.
+confirmation), killed by it. Control of the first case: the next relayer at fee 2 builds with 7 and sends.
+Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by the first (fee-5) case (re-review 8, Opus P4-35).
 **Added (re-review 5, P4-27, Opus P4-27, Opus P4-28; the twins of Z-19, Z4-33 and Z-18 in the Zether plan's
 Task 28).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, restart between the refused attempt and
 the next relayer (a fresh `Sdk` over the same store, then `resume`): the same `Argument`, zero proofs and zero sends.
@@ -1782,7 +1784,7 @@ other adds its own cases). It is recorded in the coverage inventories (Coverage 
 Required properties: it takes the operation id and the caller's revised `change`, revised `payout` or both. It
 acts only on a pool withdraw operation that carries a chosen change, none of whose jobs has read `dead` (PQP-0092)
 and none of whose attempts has landed. There it returns the next attempt with the revised values as an operation
-object: quoted, its review showing both outputs, every fee (`fee`, `feeB`, `feeL`) and the live earlier attempt, and confirmed
+object: quoted, its review showing both outputs, every fee (`fee`, `feeB`, `feeL`) and every live earlier attempt with its outputs and fees, and confirmed
 and submitted as CLI-SDK-0009's re-confirmation of a new fee. Only that submit replaces the kept `q` or `w`
 (sealed, as the chosen change is kept) and adds the attempt to the same operation group. Declined, nothing is kept
 or sent. Anywhere else (a job read `dead`, a landed or ended operation, another class, a revision whose
@@ -1792,6 +1794,31 @@ the shared exception is recorded. The revisions of `chosen_change_revised_after_
 `chosen_change_kept_after_a_revision` go through this call. Test `revise_refused_outside_a_live_withdraw`
 (`Argument`, zero proofs and sends, on an operation with a job read `dead`, on a landed one and on a deposit), beside the live
 revision as the control. Mutant `revise-builds-after-dead`, killed by it.
+
+**Added (re-review 8; Codex Z-25, Z-27, P4-34, P4-35, P4-36, P4-37, Opus P4-34).** Further properties of
+`Op::revise` (OPL §5's row). With every relayer of the list holding a live job of the operation it answers
+`NoFreeRelayer`, zero proofs and posts, the kept choice unchanged. Its `submit` checks eligibility again (the
+Zether plan's `revise_submit_after_dead_adds_nothing`, built with the call). On an Imported row before
+`follow_imported` it is `Argument` with zero reads, proofs and sends, and after it without the sealed chosen change
+`Argument` too. Its quote is fetched before the arithmetic check, its request trace is equal for a success and each
+refusal, and if it proves before the confirmation it is a preview under BCF-0006, on wasm32 paused until `submit` or
+`Op::end_preview`. The sealed choice and the attempt's public row commit together: a crash between their writes
+recovers one consistent pair. Tests, each beside its control:
+`revise_with_every_relayer_busy_builds_nothing` (Z-25): one relayer holding the live job, then two each holding one:
+`NoFreeRelayer`, zero proofs and posts; a free next relayer the control; mutant `revise-builds-for-a-busy-relayer`.
+`revise_refused_on_an_imported_withdraw` (P4-34): before `follow_imported`, `Argument` with zero reads, proofs and
+sends; after it with the sealed record absent, `Argument`; the followed row with its record the control; mutant
+`revise-reads-before-follow`. `revise_crash_between_writes_recovers_a_pair` (P4-35): a failure injected after the
+sealed choice's write and, in its own run, after the row's write; the restart recovers the old or the new pair
+whole and sends no orphan attempt; an uninterrupted submit the control; mutant `revise-writes-choice-and-row-apart`.
+`landed_attempt_matched_beyond_its_fee` (P4-36): attempts `(w, fee, q)` = `(91, 2, 7)`, `(91, 5, 4)` and `(94, 2, 4)`
+in one operation, also on a hidden payout; land the first, then the third, each in its own run: each reports its
+own amounts, matched by its record `salt` and change leaf; mutant `landed-amount-by-fee-alone`, killed by the third
+run. `revise_combined_fields` (P4-37): `v = 100`, fee 5, `w = 90` and `q = 5` revised together, quoted, confirmed and
+sent; then only `q` changed to 6: `Argument`, zero proofs and sends, the original choice kept; a live withdraw
+without a chosen change: `Argument`; mutants `revise-drops-one-field` and `revise-accepted-without-chosen-change`.
+In Task 34 `Op::revise` on each withdraw form is a class row (Opus P4-34): its requests equal for a success and each
+refusal, at prepare and at the quote; mutant `revise-requotes-on-success-only`, killed by it.
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
@@ -1943,8 +1970,8 @@ lists every unfit (kind, shape). Required of this task:
 ### Task 34: Events; the request trace of the pool's operations (PQP-0117 "Events"; CLI-SDK-0010; OPL-0007)
 
 **The classes compared** are ruling 7's (OPL-0007's Change of 2026-12-09): every pool `prepare` that proves over a
-note the wallet received (a withdraw of each form, step A, step B, the link, a ragequit, the cooperative exit's
-proof) and the hidden deposit's step 1. **The outcomes compared** are what binds today (ruling 13): a covered and
+note the wallet received (a withdraw of each form, `Op::revise` on each (Task 31; re-review 8, Opus P4-34), step A,
+step B, the link, a ragequit, the cooperative exit's proof) and the hidden deposit's step 1. **The outcomes compared** are what binds today (ruling 13): a covered and
 an uncovered debit for step 1, a note that proves and one the facade refuses for the others; BCF-0005's SDK test
 is built as a test of today's behaviour; BCF-0003's wider outcome set waits for CLI-SDK-0038.
 
@@ -1991,8 +2018,8 @@ for the current phase exist.
   `view_handle_keeps_exactly_the_listed_calls` (Task 16's table against PQP-0116's last row and the built
   module both ways, running every refusal and positive control. In the first phase omit only the unbuilt
   `pqz_anon_request_auth` call, then require it and rerun the full table after Part F and the `OFFCHAIN` steps),
-  `deferred_calls_match_the_unbound_inventory` (include Task 5's shared call until covered, remove a
-  temporary row and require failure by name, then add an unrelated method and require failure for that method),
+  `deferred_calls_match_the_unbound_inventory` (include Task 5's `Op::end_preview` and Task 31's `Op::revise` until covered, remove each
+  deferred entry separately and require failure by name (re-review 8, Codex P4-38), then add an unrelated method and require failure for that method),
   `pool_absent_without_pqz`, `error_codes_append_only`, one `rows_<file>` reader per file with its count,
   `every_refusal_of_pqp_0116_has_a_negative_and_a_control` (a table in the test: refusal → the two test names,
   each resolved in the test binary). In the first phase cover `HandoffMismatch` with Task 32's cooperative
