@@ -259,3 +259,55 @@ TASKS["25"] += [
         "the list: got",
     ),
 ]
+
+
+# ua-qt (Task 25): the QML singleton's free door (tests/tst_pool.qml through tst_ua); Qt from $QT_ROOT_DIR (the CI job's
+# install-qt-action sets it; set it locally to the Qt kit)
+_QT = "clients/ua-qt"
+
+
+def uaqt_test(name):
+    """ua-qt configured and built (CMake, Ninja, Qt at $QT_ROOT_DIR), then one test function of tst_pool.qml."""
+    return (f"cd {_QT} && export QMAKE=\"$QT_ROOT_DIR/bin/qmake6\""
+            " && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=\"$QT_ROOT_DIR\" >/dev/null"
+            " && ../../scripts/capped cmake --build build"
+            f" && cd build && QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::{name}")
+
+
+TASKS["25"] += [
+    (
+        "uaqt-request-outcome-replaced",
+        [(f"{_V}/zether-pool/delivery.json", '"outcome": "KemHashMismatch"', '"outcome": "AnonRequestForeign"')],
+        uaqt_test("test_delivery_rows"),
+        'got "KemHashMismatch", want "AnonRequestForeign"',
+    ),
+    (
+        # the cosigner's check: a request attestation with no kept attestation is not verified
+        "uaqt-custody-check-outcome-replaced",
+        [(f"{_V}/zether-pool/typed.json",
+          '"kept": null,\n    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",'
+          '\n    "outcome": "notVerified"',
+          '"kept": null,\n    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",'
+          '\n    "outcome": "verified"')],
+        uaqt_test("test_custody_rows"),
+        'got ["","notVerified"], want ["",{"verified":',
+    ),
+    (
+        "uaqt-published-outcome-replaced",
+        [(f"{_V}/ua/payment_request_state.json",
+          '"name": "secp256k1/substituted-aK", "outcome": "AnonRequestUnverified"',
+          '"name": "secp256k1/substituted-aK", "outcome": "KemHashMismatch"')],
+        uaqt_test("test_payment_rows"),
+        'got "AnonRequestUnverified", want "KemHashMismatch"',
+    ),
+    (
+        # one pool command dropped from the singleton's list (renamed in its JSON: the list no longer names it)
+        "uaqt-command-dropped",
+        [(f"{_QT}/src/ua_wallet.rs",
+          "self.text(|| Ok(scaas_ua_cxx::wallet::pool_commands()))",
+          'self.text(|| Ok(scaas_ua_cxx::wallet::pool_commands().replace("{\\"name\\":\\"poolScan\\",", '
+          '"{\\"name\\":\\"poolScanDropped\\",")))')],
+        uaqt_test("test_commands_are_the_facade_list"),
+        "the list: got",
+    ),
+]

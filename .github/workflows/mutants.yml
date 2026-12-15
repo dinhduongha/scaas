@@ -120,7 +120,7 @@ jobs:
       - id: wrap
         name: wrappers the runner names
         run: |
-          for w in ua-py ua-go ua-cs ua-cxx; do
+          for w in ua-py ua-go ua-cs ua-cxx ua-qt; do
             if grep -rqF -- "clients/$w" "$RUNNER" runs/mutants/; then echo "${w//-/_}=true" >>"$GITHUB_OUTPUT"; fi
           done
       - name: ua-py dependencies
@@ -139,6 +139,15 @@ jobs:
       - name: ua-cxx toolchain (cmake, ninja)
         if: steps.wrap.outputs.ua_cxx == 'true'
         run: cmake --version && ninja --version
+      # ua-qt: Qt as the ua-qt job installs it (QT_ROOT_DIR, which the runner's ua-qt commands read), with its packages
+      - uses: jurplel/install-qt-action@v4
+        if: steps.wrap.outputs.ua_qt == 'true'
+        with:
+          version: 6.12.1
+          cache: true
+      - name: ua-qt packages
+        if: steps.wrap.outputs.ua_qt == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
       # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
       - name: cargo fetch (locked)
         run: |
