@@ -99,6 +99,16 @@ hashes to its `entryRef` names an issued `payNo`, and then matches by that `payN
 Change (2026-12-16, owner: no, status: SPECIFIED; re-review 5, PR-14, PR-15, Opus PR-14). This replaces the retention
 clause above. A payer's client counts the number as delivered only when the token's `PaymentMeta` joins the payer's
 own settlement under the node's indexer join (same contract, first later settlement of the same `entryRef`, each
-settlement taken once). Otherwise it keeps the preimage with the payment's record and offers it. While it holds such
+settlement taken once). It keeps the preimage with the payment's record in every case, since one node's read may forge
+the join, and offers it whenever the number is not delivered (re-review 6, Opus PR-17). While it holds such
 a record, a rescan of the same `receive` opens the recovery view and builds no second payment with that `pay_no`
 ([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)).
+
+Change (2026-12-16, owner: no, controller call, status: SPECIFIED; re-review 6, PR-18, PR-19). (1) While the payer's
+client holds a payment of a `receive` with `pay_no` still pending before its `validUntil`, a bound relayer's included,
+a rescan of that `receive` builds no second payment; the only further send is (c)'s fallback on the same lane and
+nonce, so at most one lands. One rule with the recovery rule above
+([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#receive-no-second-payment)). (2) The client no longer offers
+to pay a public `pay-request` again at the lane's next nonce: the payment signers sign a payment only at nonce 0 of
+`payLane(entryRef)` ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005), unchanged), so a paid request offers
+no payment and a further payment needs a new request from the payee ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
