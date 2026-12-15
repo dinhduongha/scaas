@@ -65,7 +65,7 @@ TASKS["25b"] = [
     _disp("aspRoot-token", "_same(_sized(s['token'], 20), t.token!)", "s['token'] is String", "aspRoot: token"),
     _disp("exclusion", "'exclusion' =>", "'exclusion' => true ||", "exclusion: "),
     _disp("paymentKemVersion", "'paymentKemVersion' =>", "'paymentKemVersion' => true ||", "paymentKemVersion: "),
-    _disp("registration", "records.length == shown.length && ", "", "registration_entries"),
+    _disp("registration", "records.length == shown.length && ", "", "registration: entry for entry"),
     _disp("groupPaymentKemVersion", "'groupPaymentKemVersion' =>", "'groupPaymentKemVersion' => true ||",
           "groupPaymentKemVersion: "),
     _disp("groupPaymentKemVersion-terms", "s['custodyTerms'] == true,", "s['custodyTerms'] is bool,",

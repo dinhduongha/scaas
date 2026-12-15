@@ -505,7 +505,7 @@ void main() {
       [regShown[0]],
     ]) {
       final x = poolShownRegistration(kr, bad);
-      expect([x.refusal, x.digests], ['UAArgument', null]);
+      expect([x.refusal, x.digests], ['UAArgument', null], reason: 'registration: entry for entry');
     }
     final pr = (_P['rows'] as List).map((r) => poolPaymentRequestRecord(r['record'] as Map)).toList();
     final zeroReq = pr.firstWhere((t) => t.signed!['kemPkHash'] == _zeros(32));
