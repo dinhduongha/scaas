@@ -906,7 +906,8 @@ simulation names (a root out of the window) is then read as the job's `reason` (
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). While such a job waits at its relayer, the SDK builds the next attempt for another
 relayer ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170)'s stated limit and
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) hold the node's admission rule, restated nowhere here; fix re-reads 6
-and 7, P-R38, P-R41), or builds nothing when the list has no other (PQP-0092: nothing is proved ahead and held, and nothing is
+and 7, P-R38, P-R41), or builds nothing when the list has no other (`Op::revise` then answers `NoFreeRelayer` with zero proofs and posts,
+[lifecycle §5](2026-12-08-confidential-op-lifecycle.md#5-calls-by-state), re-review 8, Z-25; PQP-0092: nothing is proved ahead and held, and nothing is
 built because a job read `dead`; fix re-read 3, P-R21; controller call 308). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
