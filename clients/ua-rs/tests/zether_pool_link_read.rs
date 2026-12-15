@@ -203,7 +203,10 @@ impl Set {
 /// `f`'s refusal: `Argument`, the key unused.
 fn refused_before_the_key(what: &str, f: impl FnOnce() -> Result<LinkRead, Error>) {
     let before = vectors_key_uses();
-    assert_eq!(f().unwrap_err(), Error::Argument, "{what}");
+    match f() {
+        Ok(r) => panic!("{what}: read, not refused: {r:?}"),
+        Err(e) => assert_eq!(e, Error::Argument, "{what}"),
+    }
     assert_eq!(vectors_key_uses(), before, "{what}: the key unused");
 }
 
