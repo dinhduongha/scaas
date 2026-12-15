@@ -40,12 +40,13 @@ TASKS["24"] = [
         "one entry more not refused by the door's count",
     ),
     (
-        # a pool struct accepted again by the generic route
+        # a pool struct accepted again by the generic route (a UA key still meets ua_sig's zether-pool refusal; a native
+        # key signs the checked struct itself)
         "surface-generic-route-reopened",
         [(f"{UA}/src/wallet/policy.rs", '        "ZetherPoolDepositPublic"\n            | "ZetherPoolDepositHidden"',
           '        "ZetherPoolDepositHidden"')],
         _T24S,
-        "ZetherPoolDepositPublic: the generic route",
+        "ZetherPoolDepositPublic: the generic route, native key",
     ),
     (
         # a new public purpose-and-digest signing call outside the table

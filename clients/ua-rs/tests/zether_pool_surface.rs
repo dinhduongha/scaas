@@ -11,7 +11,9 @@
 //! generic route and the pool purpose by a class (b) route are run, beside their controls. The pool's own commands are
 //! `pool_surface_is_closed`'s (the checked calls, class (a)). UNAUDITED.
 use scaas_ua::purpose_tag;
-use scaas_ua::wallet::{scaas_typed_data, sign_scaas, Error, Expect, Signer, TypedData, Wallet};
+use scaas_ua::wallet::{
+    scaas_typed_data, sign_scaas, Error, Expect, Network, Signer, TypedData, Wallet,
+};
 use serde_json::Value;
 use std::path::Path;
 
@@ -395,24 +397,38 @@ fn pool_signing_routes_are_closed() {
     )
     .unwrap();
     let ua = w.ua_key(0x0108, 0, 0).unwrap();
-    for name in [
-        "ZetherPoolDepositPublic",
-        "ZetherPoolDepositHidden",
-        "ZetherPoolRagequit",
-        "ZetherPoolAspRoot",
-    ] {
-        let (td, ex) = op(&ops, name, "zether", "SCaaS ZetherToken");
-        assert_eq!(
-            sign_scaas(&ua as &dyn Signer, &td, ex).err(),
-            Some(Error::Argument),
-            "{name}: the generic route"
+    // a UA key and a native key (which signs the checked struct itself, no purpose behind it to refuse; a build without
+    // the EVM family has none)
+    let nat = w.native_key(Network::Evm, 0, None).ok();
+    let mut keys = vec![("UA key", &ua as &dyn Signer)];
+    if let Some(n) = &nat {
+        keys.push(("native key", n as &dyn Signer));
+    }
+    for (who, key) in keys {
+        for (name, dk, dn) in [
+            ("ZetherPoolDepositPublic", "zether", "SCaaS ZetherToken"),
+            ("ZetherPoolDepositHidden", "zether", "SCaaS ZetherToken"),
+            ("ZetherPoolRagequit", "zether", "SCaaS ZetherToken"),
+            ("ZetherPoolAspRoot", "zether", "SCaaS ZetherToken"),
+            (
+                "UAZetherPoolExclude",
+                "gov_router",
+                "SCaaS GovernanceRouter",
+            ),
+        ] {
+            let (td, ex) = op(&ops, name, dk, dn);
+            assert_eq!(
+                sign_scaas(key, &td, ex).err(),
+                Some(Error::Argument),
+                "{name}: the generic route, {who}"
+            );
+        }
+        let (td, ex) = op(&ops, "UACancelNonce", "token", "SCaaS MetaToken");
+        assert!(
+            sign_scaas(key, &td, ex).is_ok(),
+            "the generic route's control, {who}"
         );
     }
-    let (td, ex) = op(&ops, "UACancelNonce", "token", "SCaaS MetaToken");
-    assert!(
-        sign_scaas(&ua, &td, ex).is_ok(),
-        "the generic route's control"
-    );
 
     // a class (b) route refuses the pool's purpose, and signs another
     let digest = [7u8; 32];
