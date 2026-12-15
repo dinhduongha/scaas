@@ -1796,7 +1796,7 @@ other adds its own cases). It is recorded in the coverage inventories (Coverage 
 Required properties: it takes the operation id and the caller's revised `change`, revised `payout` or both. It
 acts only on a pool withdraw operation that carries a chosen change, none of whose jobs has read `dead` (ZAP-0060)
 and none of whose attempts has landed. There it returns the next attempt with the revised values as an operation
-object: quoted, its review showing both outputs, the fee and the live earlier attempt, and confirmed
+object: quoted, its review showing both outputs, the fee and every live earlier attempt with its outputs and fee, and confirmed
 and submitted as CLI-SDK-0009's re-confirmation of a new fee. Only that submit replaces the kept `q` or `w`
 (sealed, as the chosen change is kept) and adds the attempt to the same operation group. Declined, nothing is kept
 or sent. Anywhere else (a job read `dead`, a landed or ended operation, another class, a revision whose
@@ -1806,6 +1806,28 @@ the shared exception is recorded. The revisions of `chosen_change_revised_after_
 `chosen_change_kept_after_a_revision` go through this call. Test `revise_refused_outside_a_live_withdraw`
 (`Argument`, zero proofs and posts, on an operation with a job read `dead`, on a landed one and on a deposit), beside the live
 revision as the control. Mutant `revise-builds-after-dead`, killed by it.
+
+**Added (re-review 8; Codex Z-25, Z-26 = Z4-45, Z-27 = Z4-42, Z-28 = Z4-41 = Opus Z4-41, Z4-43, Z4-44).** Further
+properties of `Op::revise` (OPL §5's row), for both withdraws. With every relayer of the list holding a live job of
+the operation it answers `NoFreeRelayer`, zero proofs and posts, the kept choice unchanged. Its `submit` checks
+eligibility again. Its quote is fetched before the arithmetic check, its request trace is equal for a success and
+each refusal, and if it proves before the confirmation it is a preview under BCF-0006, on wasm32 paused until
+`submit` or `Op::end_preview`. The sealed choice and the attempt's public row commit together: a crash between their
+writes recovers one consistent pair. Tests, each beside its control:
+`revise_with_every_relayer_busy_builds_nothing` (Z-25): one relayer holding the live job, then two each holding one:
+`NoFreeRelayer`, zero proofs and posts; a free next relayer the control; mutant `revise-builds-for-a-busy-relayer`.
+In `landed_attempt_matched_beyond_its_fee`, C's review while A and B are live (Z-26 = Z4-45) lists A `(91, 2, 7)` and
+B `(91, 5, 4)` with C; mutant `review-shows-the-latest-attempt-only`, killed by it.
+`revise_submit_after_dead_adds_nothing` (Z-27 = Z4-42): a revision prepared and quoted while live, then a job of the
+operation reads `dead` before its `submit`: `Argument`, zero new posts, the kept `w` and `q` unchanged and no
+attempt added; the uninterrupted submit the control; mutant `revise-checked-at-prepare-only`.
+`revise_crash_between_writes_recovers_a_pair` (Z4-43): a failure injected after the sealed choice's write and, in its
+own run, after the row's write; the restart recovers the old or the new pair whole and sends no orphan attempt; an
+uninterrupted submit the control; mutant `revise-writes-choice-and-row-apart`. `revise_combined_fields` (Z4-44):
+`v = 100`, fee 5, `w = 90` and `q = 5` revised together, quoted, confirmed and sent; then only `q` changed to 6:
+`Argument`, zero proofs and posts, the original choice kept; a live withdraw without a chosen change: `Argument`;
+mutants `revise-drops-one-field` and `revise-accepted-without-chosen-change`. In Task 29 `Op::revise` on both
+withdraws is a class row (Z-28 = Z4-41 = Opus Z4-41).
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
@@ -1899,12 +1921,15 @@ layers above once ruled); nothing built from a preview (a statement, a proof, a 
 L1 price asked of an endpoint) reaches any endpoint before `submit`.
 
 - [ ] **Step 1: tests:** the paired traces per class, five classes at both steps (a note that proves and one the
-  facade refuses make the same multiset of requests); the source-order scan covering the five prepare functions;
+  facade refuses make the same multiset of requests), and `Op::revise` on both withdraws as a sixth row, its success
+  and each refusal at both steps (Task 28; re-review 8, Codex Z-28 = Z4-41, Opus Z4-41); the source-order scan
+  covering the five prepare functions and `Op::revise`;
   `cancelled_pool_preview_leaves_nothing` (stores and an export
   searched after a cancelled preview, beside a submitted one as control); a chain profile with an L1 fee: the quote
   of a pool operation computed locally.
 - [ ] **Steps 2–4:** red where a class misses the order, fix, green; G-sdk, G-trace.
-- [ ] **Step 5: Mutants** (`ZPL4_TASK=29`), S4 §6's: one request added after a successful preview of each class;
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=29`), S4 §6's: one request added after a successful preview of each class, and `revise-requotes-on-success-only` (a request
+  added only after a successful revision);
   a draft written to the sealed store at `prepare`; each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T29: pool previews leave nothing`.
 
