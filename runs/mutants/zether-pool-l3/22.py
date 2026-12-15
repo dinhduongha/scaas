@@ -227,3 +227,52 @@ TASKS["22"] += [
         "a head of unknown value",
     ),
 ]
+
+# part 8: the received hidden credits (ZAP-0053 (3)) through zether-prover `state`'s `poolCredit` (the words path)
+_ZS = "clients/zether-prover/src/state.rs"
+_ZSP = "cd clients/zether-prover && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test state_pool"
+TASKS["22"] += [
+    (
+        # a caller's credit bytes taken in place of the slots' record
+        "pc-caller-bytes-path",
+        [
+            (_ZS, '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),', '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "record"]),'),
+            (
+                _ZS,
+                '    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;\n',
+                '    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;\n'
+                '    if let Some(r) = v.get("record") {\n'
+                '        let rw = hexb(r)?;\n'
+                '        return Ok(Credit { nf, key_epoch: 0, ct: Ciphertext { c: point(&rw[p..2 * p])?, d: point(&rw[2 * p..3 * p])? } });\n'
+                '    }\n',
+            ),
+        ],
+        _T22,
+        "raw credit bytes",
+    ),
+    (
+        "pc-slot-unchecked",
+        [(_ZS, "    if *s0 != base || w0[..8].iter().any(|b| *b != 0) {", "    if w0[..8].iter().any(|b| *b != 0) {")],
+        _ZSP,
+        "the pointer word of another nf's slot",
+    ),
+    (
+        "pc-recipient-unchecked",
+        [(_ZS, "    if point(&rw[..p])? != *y {", "    if point(&rw[..p]).is_err() {")],
+        _ZSP,
+        "another reader's credit",
+    ),
+    (
+        "rec-credit-not-a-spend",
+        [(_R, "                .any(|s| s.nf == nf && unpack(&s.record).0 == 3)", "                .any(|s| s.nf == nf || unpack(&s.record).0 == 3)")],
+        _T22,
+        "no kind-3 record names its nf",
+    ),
+    (
+        # without the key, the own line's spend never gives the credit's amount
+        "rec-credit-line-w-ignored",
+        [(_R, "                    .map_or(PoolAmount::Unknown, |s| s.w),", "                    .map_or(PoolAmount::Unknown, |_| PoolAmount::Unknown),")],
+        _T22,
+        "received_credits_from_the_slots",
+    ),
+]

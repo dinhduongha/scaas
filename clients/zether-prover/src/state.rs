@@ -22,6 +22,11 @@
 //!   the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]` (slot 16, an earlier
 //!   epoch), then its data slots.
 //!
+//! - a hidden withdraw's credit (zether-pool, `scaas.zether.pool`, ZAP-0013 / ZAP-0065; [`POOL_LAYOUT`]): `nf`, and
+//!   `creditWords` `[{slot, word}]`: the word of `poolCredits[nf]` (`pointer ‖ keyEpoch`), then the `record` `bytes` at the
+//!   next slot (its length slot, then its data slots); when the pointer is non-zero (commit-reveal) `record` is empty and
+//!   `blob` `{address, code}` is the pointer's code (`0x00 ‖ R_w`). `R_w = Y_rcpt ‖ C_w ‖ D_w ‖ C_wa ‖ D_wa`.
+//!
 //! UNAUDITED.
 
 use rand_core::{CryptoRng, RngCore};
@@ -72,6 +77,20 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("entryAuditorEpoch[V]", 17, 0, 0, 4),
 ];
 
+/// The namespace root of `scaas.zether.pool` (`keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~0xff`).
+pub const POOL_ROOT: W = [
+    0x23, 0x59, 0xbe, 0xa7, 0x03, 0xa3, 0xca, 0xd9, 0x3d, 0xca, 0x39, 0x0e, 0xf1, 0xce, 0xa2, 0xb3,
+    0x40, 0x24, 0x9b, 0xc1, 0x1d, 0x21, 0x3b, 0xec, 0x74, 0x17, 0x9f, 0x02, 0xd9, 0x6d, 0xfd, 0x00,
+];
+
+/// The pool fields the words parse (`ZetherPoolStore.Layout.poolCredits`, pinned in `test/v2/layout/namespaces.json`
+/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows.
+pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("poolCredits[V].pointer", 170, 0, 0, 20),
+    ("poolCredits[V].keyEpoch", 170, 0, 20, 4),
+    ("poolCredits[V].record", 170, 1, 0, 32),
+];
+
 /// The families whose layout parser exists (EVM first; another family's words are refused until its parser exists).
 pub const FAMILIES: &[&str] = &["evm"];
 
@@ -86,6 +105,7 @@ pub const COMMANDS: &[&str] = &[
     "openMemo",
     "recoverTransfer",
     "openDisclosure",
+    "poolCredit",
 ];
 
 const LOC: &[&str] = &[
@@ -131,6 +151,8 @@ const WORDS: &[&str] = &[
     "modes",
     "entryAuditorEpoch",
     "auditorKeyWords",
+    "nf",
+    "creditWords",
 ];
 /// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
 const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
@@ -159,6 +181,7 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
         "openDisclosure" => {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
         }
+        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),
         _ => false,
     }
 }
@@ -507,6 +530,61 @@ fn entry_auditor_key(v: &Value) -> R<G<B>> {
     point(&bytes_list(&slot, &slot_words(v, "auditorKeyWords")?)?)
 }
 
+/// A hidden withdraw's credit to the reader, rebuilt from the words of `poolCredits[nf]` (module doc).
+#[derive(Clone)]
+pub struct Credit {
+    pub nf: W,
+    pub key_epoch: u32,
+    pub ct: Ciphertext<B>,
+}
+
+/// The credit of `nf` from `creditWords` (and `blob`), its `Y_rcpt` the reader's `y`. Public data: no key is used.
+fn credit(v: &Value, y: &G<B>) -> R<Credit> {
+    let p = point_len::<B>();
+    let nf = wordf(v, "nf")?;
+    let base = map_slot(&nf, &add(&POOL_ROOT, POOL_LAYOUT[0].1));
+    let words = slot_words(v, "creditWords")?;
+    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;
+    if *s0 != base || w0[..8].iter().any(|b| *b != 0) {
+        return Err("`creditWords` start at the word of poolCredits[nf]".into());
+    }
+    let inline = bytes_list(&add(&base, POOL_LAYOUT[2].2), rest)?;
+    let has_blob = v.get("blob").is_some_and(|x| !x.is_null());
+    let rw = if w0[12..] == [0; 20] {
+        if inline.is_empty() || has_blob {
+            return Err("an inline credit has its record and no blob".into());
+        }
+        inline
+    } else {
+        if !inline.is_empty() {
+            return Err("a credit by pointer has no inline record".into());
+        }
+        let b = get(v, "blob")?;
+        if b.as_object().is_none_or(|o| o.len() != 2) || hexb(get(b, "address")?)? != w0[12..] {
+            return Err("`blob` is {address, code} of the credit's pointer".into());
+        }
+        let code = hexb(get(b, "code")?)?;
+        match code.split_first() {
+            Some((0, r)) => r.to_vec(),
+            _ => return Err("not an SSTORE2 code".into()),
+        }
+    };
+    if rw.len() != 5 * p {
+        return Err("not a credit record R_w".into());
+    }
+    if point(&rw[..p])? != *y {
+        return Err("not the recipient of this credit".into());
+    }
+    Ok(Credit {
+        nf,
+        key_epoch: u32::from_be_bytes(w0[8..12].try_into().map_err(|_| "keyEpoch")?),
+        ct: Ciphertext {
+            c: point(&rw[p..2 * p])?,
+            d: point(&rw[2 * p..3 * p])?,
+        },
+    })
+}
+
 /// `abi.encode(uint256(n))`: a mapping key of a value type.
 fn abi_u64(n: u64) -> W {
     let mut w = [0u8; 32];
@@ -526,6 +604,7 @@ pub struct Prepared {
     token: [u8; 20],
     account: Option<Account>,
     entry: Option<Entry>,
+    credit: Option<Credit>,
     y_aud: G<B>,
 }
 
@@ -538,6 +617,9 @@ impl Prepared {
     }
     pub fn entry(&self) -> Option<&Entry> {
         self.entry.as_ref()
+    }
+    pub fn credit(&self) -> Option<&Credit> {
+        self.credit.as_ref()
     }
 }
 
@@ -590,6 +672,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         token,
         account: None,
         entry: None,
+        credit: None,
         y_aud: G::<B>::default(),
     };
     match cmd {
@@ -626,6 +709,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             }
             p.entry = Some(e);
         }
+        "poolCredit" => p.credit = Some(credit(v, y)?),
         _ => p.account = Some(account(v, &ua)?),
     }
     Ok(p)
@@ -688,6 +772,10 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
                 }
             }
         };
+    }
+    if let Some(c) = &p.credit {
+        let w = amount_of(&c.ct, k, &f, BsgsParams::for_target())?;
+        return Ok(json!({"nf": hx(&c.nf), "keyEpoch": c.key_epoch, "amount": w.to_string()}));
     }
     let e = p.entry.as_ref().ok_or("no words")?;
     let mut m = Map::new();

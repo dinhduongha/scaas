@@ -7,8 +7,8 @@
 
 use scaas_ua::wallet::{
     zether_pool_view_import, DeliveryRecord, KemRecordPair, LineEnd, LineRoot, Network, PoolAmount,
-    PoolDepositRecord, PoolPages, PoolSpendRecord, RecoverInput, RecoverOut, RecoveredLine,
-    RecoveredSpend, ViewFull, ViewKeyNamed, Wallet, ZetherPoolSpend, ZetherPoolView,
+    PoolDepositRecord, PoolPages, PoolSpendRecord, ReceivedCredit, RecoverInput, RecoverOut,
+    RecoveredLine, RecoveredSpend, ViewFull, ViewKeyNamed, Wallet, ZetherPoolSpend, ZetherPoolView,
     ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
 };
 use serde_json::{json, Value};
@@ -345,6 +345,43 @@ impl Set {
     }
 }
 
+impl Set {
+    /// The credits to the key `y` of the kind-3 spends `spends` (ZAP-0053 (3)), each as zether-prover `state`'s
+    /// `poolCredit` words request: the word of `poolCredits[nf]`, its `record` bytes' words and, by pointer, the code.
+    /// Which credit is `y`'s is public (`R_w`'s first point).
+    fn credits(&self, h: &Value, ua: &Word, y: &[u8], spends: &[PoolSpendRecord]) -> Vec<Value> {
+        let (c, t) = pool(h);
+        spends
+            .iter()
+            .filter(|s| s.record[31] == 3)
+            .filter_map(|s| {
+                let b = at(&s.nf, &field(170));
+                let w0 = self.word(&b);
+                let ptr = &w0[12..];
+                let rw = if ptr == [0; 20] {
+                    self.bytes_at(&plus(&b, 1))
+                } else {
+                    self.code[&ptr.to_vec()][1..].to_vec()
+                };
+                if rw.get(..y.len()) != Some(y) {
+                    return None;
+                }
+                let mut words = vec![json!({"slot": h32(&b), "word": h32(&w0)})];
+                words.extend(self.bytes_words(&plus(&b, 1)).as_array().unwrap().clone());
+                let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": h32(&c),
+                    "token": format!("0x{}", hex::encode(t)), "block": 0,
+                    "psid": h32(&self.word(&field_of("zether", 6))), "ua": h32(ua), "nf": h32(&s.nf),
+                    "creditWords": words, "tableBits": 18, "boundBits": h["boundBits"].as_u64().unwrap_or(20)});
+                if ptr != [0; 20] {
+                    v["blob"] = json!({"address": format!("0x{}", hex::encode(ptr)),
+                        "code": format!("0x{}", hex::encode(&self.code[&ptr.to_vec()]))});
+                }
+                Some(v)
+            })
+            .collect()
+    }
+}
+
 fn h32(w: &Word) -> String {
     format!("0x{}", hex::encode(w))
 }
@@ -455,6 +492,12 @@ fn try_run_over(
     let transfers = s.transfers(h, &ua, &r);
     let key = w.zether_key(60, 0, 7).unwrap();
     let y = key.y();
+    // the credits to the wallet's Zether UA (a native id's handle has none)
+    let credits = if ua == key.ua() {
+        s.credits(h, &ua, &y, &r.spends)
+    } else {
+        Vec::new()
+    };
     p.with(|pp| {
         let input = RecoverInput {
             creator,
@@ -466,6 +509,7 @@ fn try_run_over(
             spends: &r.spends,
             public_nonces: s.pool_nonce(&ua),
             transfers: &transfers,
+            credits: &credits,
             zether_y: Some(&y),
             versions: &[1],
             entries,
@@ -656,8 +700,14 @@ fn recover_returns_no_secret() {
     let s = set(&h, "final");
     let sp = spend(a, &h);
     let out = recover(a, &sp, &h, &s, false, false, true, &[]);
-    let RecoverOut { lines, kept, stale } = &out;
+    let RecoverOut {
+        lines,
+        kept,
+        stale,
+        credits,
+    } = &out;
     assert!(stale.is_empty());
+    assert_eq!(credits.len(), 2, "a's two credits");
     let mut words: Vec<Word> = Vec::new();
     for l in lines {
         let RecoveredLine {
@@ -704,6 +754,9 @@ fn recover_returns_no_secret() {
         {
             words.push(*nf);
         }
+    }
+    for ReceivedCredit { nf, w: _ } in credits {
+        words.push(*nf);
     }
     for k in kept {
         assert_eq!(
@@ -817,6 +870,7 @@ fn caller_ciphertext_not_from_the_slots_tells_nothing() {
                     spends: &r.spends,
                     public_nonces: 0,
                     transfers: &[t],
+                    credits: &[],
                     zether_y: None,
                     versions: &[],
                     entries: &[],
@@ -1486,4 +1540,130 @@ fn full_handle_trace() {
             );
         }
     }
+}
+
+/// The received hidden credits (ZAP-0053 (3); Codex U-13, D-10): on `lineage_bundle` / `lineage_compact` (both
+/// received before a's roll-over) a's spend handle with the Zether key reads both from their slots, 250 (its own line's
+/// hidden-amount withdraw) and 150 (from b's unrelated note); without the key, and on the full handle, the first is its
+/// line's `wMemo` amount (`unverified`: the line's value is withheld) and the second `unknown`. On `bound_bundle` b's
+/// credits of 2^20 and 2^20 + 1: the first recovered, the second `above bound`, its record kept in the output.
+#[test]
+fn received_credits_from_the_slots() {
+    let a = wallet(A);
+    let by_nf = |out: &RecoverOut, nf: &Word| out.credits.iter().find(|c| c.nf == *nf).unwrap().w;
+    for name in ["lineage_bundle", "lineage_compact"] {
+        let h = history(name);
+        let s = set(&h, "final");
+        let sp = spend(a, &h);
+        let keyed = recover(a, &sp, &h, &s, false, false, true, &[]);
+        let own_nf = keyed
+            .lines
+            .iter()
+            .flat_map(|l| &l.spends)
+            .find(|x| x.kind == 3)
+            .unwrap()
+            .nf;
+        let other_nf = keyed.credits.iter().find(|c| c.nf != own_nf).unwrap().nf;
+        assert_eq!(keyed.credits.len(), 2, "{name}: {:?}", keyed.credits);
+        assert_eq!(by_nf(&keyed, &own_nf), PoolAmount::Value(250), "{name}");
+        assert_eq!(by_nf(&keyed, &other_nf), PoolAmount::Value(150), "{name}");
+        let f = full_of(a, &sp);
+        let o = Opt {
+            full: Some(&f),
+            ..Opt::default()
+        };
+        for out in [
+            recover(a, &sp, &h, &s, false, false, false, &[]),
+            run_over(a, &sp, &h, &s, false, false, false, &[], &o),
+        ] {
+            assert_eq!(by_nf(&out, &own_nf), PoolAmount::Unverified(250), "{name}");
+            assert_eq!(by_nf(&out, &other_nf), PoolAmount::Unknown, "{name}");
+        }
+    }
+    let b = wallet(B);
+    let h = history("bound_bundle");
+    let s = set(&h, "final");
+    let out = recover(b, &spend(b, &h), &h, &s, false, false, true, &[]);
+    let mut w: Vec<PoolAmount> = out.credits.iter().map(|c| c.w).collect();
+    w.sort_by_key(|x| format!("{x:?}"));
+    assert_eq!(w, vec![PoolAmount::AboveBound, PoolAmount::Value(1 << 20)]);
+}
+
+/// ARCH-POS-0013 for the credits: `R_w` comes from the slots of `poolCredits[nf]` only. Credit bytes as a raw field, the
+/// words of another nullifier's slots, and the credit of an nf no kind-3 spend record names are each refused alike
+/// (`Argument`, nothing returned, the key unused under `vectors`); the control, the genuine words, reads 150.
+#[test]
+fn credit_bytes_not_from_the_slots_tell_nothing() {
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let sp = spend(a, &h);
+    let r = s.records();
+    let key = a.zether_key(60, 0, 7).unwrap();
+    let y = key.y();
+    let all = s.credits(&h, &sp.ua(), &y, &r.spends);
+    let run = |c: Value, spends: &[PoolSpendRecord]| {
+        Pages::of(&s).with(|pp| {
+            sp.pool_recover(
+                &RecoverInput {
+                    creator: false,
+                    group: false,
+                    pages: *pp,
+                    delivery_first: None,
+                    delivery_count: None,
+                    deposits: &r.deposits,
+                    spends,
+                    public_nonces: 0,
+                    transfers: &[],
+                    credits: &[c],
+                    zether_y: None,
+                    versions: &[],
+                    entries: &[],
+                },
+                Some(&key),
+            )
+        })
+    };
+    let genuine = all
+        .iter()
+        .find(|c| run((*c).clone(), &r.spends).unwrap().credits[0].w == PoolAmount::Value(150))
+        .expect("control: the credit of 150 from its slots")
+        .clone();
+    let rw = |c: &Value| {
+        let s = c["creditWords"].as_array().unwrap();
+        s[2..]
+            .iter()
+            .flat_map(|x| hx(&x["word"]))
+            .collect::<Vec<u8>>()
+    };
+    let other = all.iter().find(|c| c["nf"] != genuine["nf"]).unwrap();
+    let mut raw = genuine.clone();
+    raw["record"] = json!(format!("0x{}", hex::encode(rw(other))));
+    let mut moved = genuine.clone();
+    moved["creditWords"] = other["creditWords"].clone();
+    let nf = w32(&genuine["nf"]);
+    let without: Vec<PoolSpendRecord> = r.spends.iter().filter(|x| x.nf != nf).copied().collect();
+    #[cfg(feature = "vectors")]
+    let uses = scaas_ua::facade::zether::vectors_key_uses();
+    for (what, c, spends) in [
+        ("raw credit bytes", raw, &r.spends[..]),
+        ("another nf's slots", moved, &r.spends[..]),
+        (
+            "no kind-3 record names its nf",
+            genuine.clone(),
+            &without[..],
+        ),
+    ] {
+        assert_eq!(
+            run(c, spends),
+            Err(scaas_ua::wallet::Error::Argument),
+            "{what}"
+        );
+    }
+    #[cfg(feature = "vectors")]
+    assert_eq!(
+        scaas_ua::facade::zether::vectors_key_uses(),
+        uses,
+        "the key unused"
+    );
 }

@@ -12,7 +12,10 @@
 //! `Undetermined` (a hidden deposit whose rebuild could not run: `v` above the device's bound or unknown), and a line's
 //! successor `NotFollowed` (a change another seed's `ρ′_free` took). It returns positions, values, labels, `passed`,
 //! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad. A line followed past its
-//! first spend returns its head as a kept entry (mark head), named by its root's and its own position. UNAUDITED.
+//! first spend returns its head as a kept entry (mark head), named by its root's and its own position. The received hidden
+//! credits (ZAP-0053 (3)): each kind-3 spend's credit record to the UA's key, read from its storage words by
+//! zether-prover `state`'s `poolCredit` (prepared before any key, as the transfers), `w` by the Zether key, else the `w` of
+//! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller). UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
     Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
@@ -75,6 +78,10 @@ pub struct RecoverInput<'a> {
     pub spends: &'a [PoolSpendRecord],
     pub public_nonces: u64,
     pub transfers: &'a [Value],
+    /// The credits to the UA (ZAP-0053 (3)): each zether-prover `state`'s `poolCredit` request (the location, `nf` of a
+    /// kind-3 record of `spends`, `creditWords` and, on commit-reveal, `blob`, the device's `tableBits` / `boundBits`),
+    /// its `Y_rcpt` the UA's `Y`: `R_w` is rebuilt from the slots of `poolCredits[nf]`, never taken as bytes.
+    pub credits: &'a [Value],
     pub zether_y: Option<&'a [u8]>,
     pub versions: &'a [u64],
     pub entries: &'a [String],
@@ -183,12 +190,20 @@ pub struct KeptEntry {
     pub entry: String,
 }
 
-/// What a run returns: the lines, the box returned and the positions of the entries found stale.
+/// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReceivedCredit {
+    pub nf: Word,
+    pub w: PoolAmount,
+}
+
+/// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecoverOut {
     pub lines: Vec<RecoveredLine>,
     pub kept: Vec<KeptEntry>,
     pub stale: Vec<u64>,
+    pub credits: Vec<ReceivedCredit>,
 }
 
 /// `kind`, `changeIndex`, `w`, `fee` of a spend record word.
@@ -217,12 +232,12 @@ fn w_of_memo(w_memo: &Word, nsec: &Word, change_leaf: &Word) -> Result<Option<u6
 
 /// A hidden deposit's `v` from the UA's own transfer, prepared from its words: the memo on commit-reveal (the prover's
 /// pool branch), the full record otherwise (`C_out − s·H_pool = [v]G` within the device's bound, else `above bound`); a
-/// record the key does not rebuild is `unknown` (not this key's).
-fn hidden_value(k: &ZetherKey, p: &state::Prepared) -> Result<PoolAmount> {
+/// record the key does not rebuild is `unknown` (not this key's). A credit's `w` the same way (`at` its answer's field).
+fn hidden_value(k: &ZetherKey, p: &state::Prepared, at: &str) -> Result<PoolAmount> {
     let r = k.with_key(|pk| Ok(state::run(p, pk, &mut OsRng)))?;
     Ok(match r {
         Ok(v) => v
-            .pointer("/legs/0/amount")
+            .pointer(at)
             .and_then(|a| a.as_str())
             .and_then(|a| a.parse().ok())
             .map_or(PoolAmount::Unknown, PoolAmount::Value),
@@ -340,6 +355,32 @@ pub(super) trait Recover: Reader {
                     .collect::<Result<Vec<_>>>()?
             }
         };
+        // the credits likewise, each of a kind-3 spend record given
+        let credits = match (
+            input.credits,
+            hidden
+                .map(ZetherKey::y)
+                .or(input.zether_y.map(<[u8]>::to_vec)),
+        ) {
+            ([], _) => Vec::new(),
+            (_, None) => return Err(Error::Argument),
+            (cs, Some(y)) => {
+                let y = decode_point::<Bls12381>(&y).map_err(|_| Error::Argument)?;
+                cs.iter()
+                    .map(|w| state::prepare("poolCredit", w, &y).map_err(|_| Error::Argument))
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
+        for p in &credits {
+            let nf = p.credit().ok_or(Error::Argument)?.nf;
+            if !input
+                .spends
+                .iter()
+                .any(|s| s.nf == nf && unpack(&s.record).0 == 3)
+            {
+                return Err(Error::Argument);
+            }
+        }
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
         // the box handed: roots and outgoing entries returned as handed (never replaced); each head rechecked against
@@ -406,7 +447,7 @@ pub(super) trait Recover: Reader {
                 .and_then(|b| b.try_into().ok())
                 .ok_or(Error::Argument)?;
             let v = match hidden {
-                Some(k) => hidden_value(k, p)?,
+                Some(k) => hidden_value(k, p, "/legs/0/amount")?,
                 None => PoolAmount::Unknown,
             };
             own.push((DepositSource::Hidden, e.send_counter, salt, v));
@@ -618,6 +659,20 @@ pub(super) trait Recover: Reader {
                 LineRoot::Unattributed
             };
             out.lines.push(line(v, false, outcome));
+        }
+        // the credits received: `w` by the Zether key, else the own line's spend that made it, else unknown
+        for p in &credits {
+            let nf = p.credit().ok_or(Error::Argument)?.nf;
+            let w = match hidden {
+                Some(k) => hidden_value(k, p, "/amount")?,
+                None => out
+                    .lines
+                    .iter()
+                    .flat_map(|l| &l.spends)
+                    .find(|s| s.nf == nf)
+                    .map_or(PoolAmount::Unknown, |s| s.w),
+            };
+            out.credits.push(ReceivedCredit { nf, w });
         }
         // the heads no line reached this run: returned as handed
         for h in heads.iter().filter(|h| !h.used) {
