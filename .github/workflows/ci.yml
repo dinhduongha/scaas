@@ -109,7 +109,8 @@
 #                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
 #   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); python3 -m unittest tests.test_vectors tests.test_wallet tests.test_pool
 #                          (the wallet over libscaas_ua_c, no_oracle included; test_pool: the Zether pool's rows, the secret ones through ua-c's test-only library)
-#   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked); go vet ./...; LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath)
+#   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); go vet ./...;
+#                          LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath; pool_test.go opens ua-c's test-only library)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked); dotnet test Scaas.Ua.Tests
 #   clients/ua-cxx:        cargo clippy --locked --all-targets -- -D warnings; cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
 #   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift, release refuses vectors); cc ... tests/smoke.c (C99 smoke); cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings; cargo build --locked --features vectors --target-dir target/vectors (the test-only library, never shipped); python3 -m unittest -v tests.test_vectors;
@@ -1801,6 +1802,11 @@ jobs:
       - name: libscaas_ua_c
         working-directory: clients/ua-c
         run: cargo build --release --locked
+      # ua-c's test-only library (zether-pool L3 controller call 25d): opened by wallet/pool_test.go (internal/testdoor) for the
+      # pool's secret and fixed-randomness rows, never by the binding (CheckBuild refuses a `vectors` library)
+      - name: libscaas_ua_c (test-only, feature vectors)
+        working-directory: clients/ua-c
+        run: cargo build --locked --features vectors --target-dir target/vectors
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
