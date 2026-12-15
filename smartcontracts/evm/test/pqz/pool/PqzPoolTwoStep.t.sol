@@ -26,24 +26,18 @@ import {
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
-import {PqzPoolWithdrawBase} from "./PqzPoolWithdraw.t.sol";
+import {PqzPoolRagequitBase} from "./PqzPoolRagequit.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
 /// @notice pqz-pool L2 Tasks 15 and 16: the two-step withdraw's helpers (shared with `PqzPoolLinkTest`): step A and B
 ///         builders on `OFFCHAIN` tokens, the verdict or the stand-in over exactly a statement, the step-A record, the
 ///         auditor epoch, a key rotation; the `entries.json` row readers. UNAUDITED.
-abstract contract PqzPoolTwoStepBase is PqzPoolWithdrawBase {
+/// @dev On the ragequit base (Task 24 uses both: its `Out` and `_aud` are the ragequit base's).
+abstract contract PqzPoolTwoStepBase is PqzPoolRagequitBase {
     uint64 internal constant FEEB = 7;
     uint256 internal constant S_STEPA = 130; // stepA[keccak256(nf)]: cw (2), recipient, then wMemo ‖ feeB ‖ epoch ‖ consumed
     uint256 internal constant PQZ_UA = 7; // PqzStorage.auditorUA
     uint256 internal constant PQZ_UAS = 25; // PqzStorage.auditorUAs
-
-    struct Out {
-        PqzPoolOutput o;
-        bytes u;
-        bytes vR;
-        bytes vA;
-    }
 
     // ------------------------------------------------------------------ helpers
 
@@ -51,10 +45,6 @@ abstract contract PqzPoolTwoStepBase is PqzPoolWithdrawBase {
     function _tok(bool u) internal returns (address t) {
         t = _make(V(4, true, 0, ALL, false, false, u));
         assertEq(IPqzPool(t).poolWithdrawForm(), 2);
-    }
-
-    function _aud(address t) internal view returns (bool) {
-        return NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE;
     }
 
     /// A step A on `t` of its current root: nullifier, change and `cw` from `seed`, the payout to `bob`, `WFEE` and `FEEB` to

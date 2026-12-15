@@ -109,10 +109,16 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         return string.concat(head, v.c ? "C1" : "C0", v.l ? "L1" : "L0", v.u ? "U1" : "U0");
     }
 
+    /// The verifier UA of an `OFFCHAIN` token `_make` creates (a native id whose key no test holds: its verdicts are the
+    /// registry's mocked answers; Task 24's suites sign for real).
+    function _offVerifier() internal virtual returns (bytes32) {
+        return nid(address(0x0FF5EE));
+    }
+
     function _make(V memory v) internal returns (address t) {
         aMode = uint8(v.u ? ZetherTypes.AuditorMode.OPTIONAL : ZetherTypes.AuditorMode.NONE);
         vMode = v.off ? PqzCore.OFFCHAIN : 0;
-        vUA = v.off ? nid(address(0x0FF5EE)) : bytes32(0);
+        vUA = v.off ? _offVerifier() : bytes32(0);
         vOwnKey = v.off;
         IFactoryToken.TokenConfig memory c = v.kind == 12 ? _regCfg() : _cfg(MAX_SHIELDED);
         c.conf.maxShielded = MAX_SHIELDED;
