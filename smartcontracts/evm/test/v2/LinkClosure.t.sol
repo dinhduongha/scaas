@@ -518,6 +518,8 @@ contract LinkClosureTest is Test {
 
     /// The index of `tag`'s first occurrence in `c[0:end]`, else `end`.
     function _before(bytes memory c, uint256 end, bytes memory tag) internal pure returns (uint256) {
+        // an empty tag cuts nothing (`PqzPoolPerm*.Z` is `hex""` at a set without a pool, n2816-kmax65536)
+        if (tag.length == 0) return end;
         for (uint256 i; i + tag.length <= end; ++i) {
             uint256 k;
             while (k < tag.length && c[i + k] == tag[k]) ++k;
