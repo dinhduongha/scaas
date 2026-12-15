@@ -386,7 +386,8 @@ fn opening(h: &ZetherPoolSpend, o: &Value, index: u32, entry: &mut String) -> R<
 /// as forge read them: public on `leg`, or hidden to `yRcpt` with the `auditorCopy` choice under the token's `auditor`
 /// (`{key, epoch, full}`); under `CREATOR` with `payee` (as [`payee`]), an in-pool transfer of the `change` it shows,
 /// with `foreignMemo` (an `fvk` word) its creator memo sealed under that key's (controller call 20s); the withdraw's
-/// fields, proof, the change's `delivery` and, hidden, its credit and Σ.
+/// fields, proof, the change's `delivery`, hidden, its credit and Σ, and with `auditorLink` (the token's, L3 Task 23) the
+/// auditor link under the token's `auditor`.
 fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
     let d = domain(r)?;
@@ -444,7 +445,7 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let args = WithdrawArgs {
         domain: &d,
         creator: flag(r, "creator"),
-        auditor_link: false,
+        auditor_link: flag(r, "auditorLink"),
         auditor,
         index,
         from: &TreeState::empty(),
@@ -497,6 +498,24 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
         ]
         .concat();
         out["credit"] = hx(&words).into();
+    }
+    if let Some(l) = &x.out.link {
+        // `ZetherPoolAuditorLink`: cA, dA, cCp, a1, a2, a3, zL, zT, zR0, zR1 and the PoK (a ‖ zV ‖ zR0 ‖ zR1)
+        let words = [
+            &l.c_a[..],
+            &l.d_a,
+            &l.ccp,
+            &l.a1,
+            &l.a2,
+            &l.a3,
+            &l.z_l,
+            &l.z_t,
+            &l.z_r0,
+            &l.z_r1,
+            &l.pok,
+        ]
+        .concat();
+        out["link"] = hx(&words).into();
     }
     Ok(out)
 }

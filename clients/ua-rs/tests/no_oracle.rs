@@ -1126,3 +1126,28 @@ fn zether_pool_scan_and_import_refuse_shaped_inputs_before_the_key() {
     #[cfg(feature = "vectors")]
     assert_eq!(pool_key_uses(), before + 2, "the controls used the key");
 }
+
+// zether-pool L3 Task 23: `zetherPoolLinkRead` takes no record bytes: a bare link or copy (no location, no words) is one
+// refusal before the auditor handle's key (the words rows: `zether_pool_link_read.rs`).
+#[test]
+fn zether_pool_link_read_refuses_a_bare_ciphertext() {
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let k = w.zether_key(60, 0, 7).unwrap();
+    let pt = format!("0x{}", hex::encode([0u8; 128]));
+    let before = scaas_ua_zether_key_uses();
+    for s in [
+        json!({"cA": pt, "dA": pt, "cCp": pt, "keyEpoch": 0}),
+        json!({"cWa": pt, "dWa": pt, "keyEpoch": 0, "tableBits": 18, "boundBits": 20}),
+        json!({"linkRecord": pt, "record": pt}),
+        json!({}),
+        json!([pt, pt]),
+    ] {
+        assert_eq!(
+            k.pool_link_read(&s, &[[0u8; 32]]).unwrap_err(),
+            Error::Argument,
+            "{s}"
+        );
+    }
+    assert_eq!(scaas_ua_zether_key_uses(), before, "the key unused");
+}

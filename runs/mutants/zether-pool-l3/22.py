@@ -238,13 +238,15 @@ TASKS["22"] += [
         [
             (_ZS, '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),', '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "record"]),'),
             (
+                # (T23 moved the record's parse into `credit_record`; the bytes path enters `credit` as before)
                 _ZS,
-                '    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;\n',
-                '    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;\n'
+                '    let nf = wordf(v, "nf")?;\n    let (key_epoch, rw) = credit_record(v, &nf)?',
+                '    let nf = wordf(v, "nf")?;\n'
                 '    if let Some(r) = v.get("record") {\n'
                 '        let rw = hexb(r)?;\n'
                 '        return Ok(Credit { nf, key_epoch: 0, ct: Ciphertext { c: point(&rw[p..2 * p])?, d: point(&rw[2 * p..3 * p])? } });\n'
-                '    }\n',
+                '    }\n'
+                '    let (key_epoch, rw) = credit_record(v, &nf)?',
             ),
         ],
         _T22,

@@ -58,6 +58,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
     mapping(address => mapping(uint256 => uint256)) internal bal;
     /// what landed in a seed's pending on a token since its last roll-over (a leg-`ZETHER` withdraw, a credit)
     mapping(address => mapping(uint256 => uint256)) internal pend;
+    /// L3 Task 23: the history's token has `auditorLink` on and every withdraw carries the link
+    bool internal linked;
 
     function setUp() public {
         vm.skip(bytes(vm.envOr("ZETHER_POOL_HISTORY", string(""))).length == 0);
@@ -430,6 +432,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         internal
         returns (bytes32 nf)
     {
+        extra = string.concat(_linkReq(t, true), extra);
         string memory r = _ffi(
             string.concat(
                 head,
@@ -470,20 +473,31 @@ contract PoolStateVectorsTest is PoolEntryBase {
                 vm.parseJsonBytes(r, ".delivery.creatorMemo")
             );
         }
-        ZetherPoolTypes.ZetherPoolAuditorLink memory noLink;
-        IZetherPool(t).mtxPoolWithdraw(w, d, noLink, vm.parseJsonBytes(r, ".proof"));
+        IZetherPool(t).mtxPoolWithdraw(w, d, _link(r), vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
     }
 
     /// A hidden-amount withdraw of `amount` to seed `to`'s Zether UA, the auditor copy at the token's current epoch, no
     /// fee; its nullifier.
     function _withdrawHidden(address t, string memory head, uint256 to, uint64 amount) internal returns (bytes32 nf) {
+        return _withdrawHiddenX(t, head, to, amount, true);
+    }
+
+    /// [`_withdrawHidden`] with the auditor copy or without it (`copy`, the token's auditor `OPTIONAL`).
+    function _withdrawHiddenX(address t, string memory head, uint256 to, uint64 amount, bool copy)
+        internal
+        returns (bytes32 nf)
+    {
+        head = string.concat(
+            head,
+            _s("yRcpt", vm.toString(seeds[to].u.y)),
+            _linkReq(t, false),
+            copy ? ',"auditorCopy":true,"auditor":{' : ',"auditorCopy":false,"auditor":{'
+        );
         (uint32 epoch,,,,) = NormalZetherToken(t).auditorState();
         string memory r = _ffi(
             string.concat(
                 head,
-                _s("yRcpt", vm.toString(seeds[to].u.y)),
-                ',"auditorCopy":true,"auditor":{',
                 _s("key", vm.toString(NormalZetherToken(t).auditorKey())),
                 ",",
                 _n("epoch", epoch),
@@ -513,8 +527,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         (ZetherPoolTypes.ZetherPoolCredit memory c, ZetherPoolTypes.ZetherPoolCreditSigma memory s) =
             _credit(vm.parseJsonBytes(r, ".credit"));
         ZetherPoolTypes.ZetherPoolDelivery memory none;
-        ZetherPoolTypes.ZetherPoolAuditorLink memory noLink;
-        IZetherPool(t).mtxPoolWithdrawHidden(w, c, s, none, noLink, vm.parseJsonBytes(r, ".proof"));
+        IZetherPool(t).mtxPoolWithdrawHidden(w, c, s, none, _link(r), vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
         pend[t][to] += amount;
     }
@@ -540,6 +553,38 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
         z += 160;
         s.pok = ZetherPoolTypes.ZetherPoolOpeningPok(
+            _pt(b, z), uint256(_w(b, z + PT)), uint256(_w(b, z + PT + 32)), uint256(_w(b, z + PT + 64))
+        );
+    }
+
+    /// The request's link fields under [`linked`] (`auditorLink`, and on a public withdraw the token's `auditor` at its
+    /// current epoch); none otherwise.
+    function _linkReq(address t, bool withAuditor) internal view returns (string memory) {
+        if (!linked) return "";
+        if (!withAuditor) return ',"auditorLink":true';
+        (uint32 epoch,,,,) = NormalZetherToken(t).auditorState();
+        return string.concat(
+            ',"auditorLink":true,"auditor":{',
+            _s("key", vm.toString(NormalZetherToken(t).auditorKey())),
+            ",",
+            _n("epoch", epoch),
+            "}"
+        );
+    }
+
+    /// The prover's auditor link (`cA`, `dA`, `cCp`, `a1`..`a3`, four scalars, the PoK) under [`linked`]; the all-zero
+    /// form otherwise.
+    function _link(string memory r) internal view returns (ZetherPoolTypes.ZetherPoolAuditorLink memory l) {
+        if (!linked) return l;
+        bytes memory b = vm.parseJsonBytes(r, ".link");
+        require(b.length == 6 * PT + 4 * 32 + PT + 3 * 32, "link bytes");
+        (l.cA, l.dA, l.cCp, l.a1, l.a2, l.a3) =
+        (_pt(b, 0), _pt(b, PT), _pt(b, 2 * PT), _pt(b, 3 * PT), _pt(b, 4 * PT), _pt(b, 5 * PT));
+        uint256 z = 6 * PT;
+        (l.zL, l.zT, l.zR0, l.zR1) =
+        (uint256(_w(b, z)), uint256(_w(b, z + 32)), uint256(_w(b, z + 64)), uint256(_w(b, z + 96)));
+        z += 128;
+        l.pok = ZetherPoolTypes.ZetherPoolOpeningPok(
             _pt(b, z), uint256(_w(b, z + PT)), uint256(_w(b, z + PT + 32)), uint256(_w(b, z + PT + 64))
         );
     }
@@ -720,6 +765,9 @@ contract PoolStateVectorsTest is PoolEntryBase {
             assertTrue(_has(slots, s), "every spend's word is written");
             assertEq(vm.load(t, bytes32(s)), sp[i].nullifier, "spends[i]");
             assertTrue(_has(slots, uint256(keccak256(abi.encode(sp[i].nullifier, PROOT + 69)))), "the nullifier's word");
+            uint256 lw = uint256(vm.load(t, keccak256(abi.encode(sp[i].nullifier, PROOT + 169))));
+            assertEq(uint32(lw >> 160), sp[i].link.keyEpoch, "auditorLinks.keyEpoch at byte 20");
+            assertTrue(lw == 0 || _made(made, address(uint160(lw))), "auditorLinks.pointer: a record's code");
             if (sp[i].credit.cW.x0 == 0 && sp[i].credit.cW.x1 == 0) continue;
             uint256 cw = uint256(vm.load(t, keccak256(abi.encode(sp[i].nullifier, PROOT + 170))));
             assertEq(uint32(cw >> 160), sp[i].credit.keyEpoch, "poolCredits.keyEpoch at byte 20");
@@ -737,6 +785,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         z.denominations = new uint64[](1);
         z.denominations[0] = V;
         z.ragequitMode = creator ? 1 : 0;
+        z.auditorLink = linked;
         dMode = compact ? 1 : 0;
         IFactoryToken.TokenConfig memory c = _pcfg(2, !creator, z);
         if (!creator) {
@@ -1265,6 +1314,33 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
     }
 
+    /// L3 Task 23 (ZAP-0074 `zetherPoolLinkRead`; ZAP-0013, ZAP-0040, ZAP-0065): on a `LINEAGE` token with `auditorLink`
+    /// on, `a`'s hidden self-deposits each spent with the link: hidden-amount withdraws to `a` with the auditor copy
+    /// (250), without it (150) and a zero payout with it; a public-amount withdraw (100); the auditor key replaced
+    /// (`X_AUD2`, epoch 1); a hidden-amount withdraw with the copy (120) under the new key.
+    function _linked(string memory name) internal {
+        uint256 a = 0;
+        linked = true;
+        vm.record();
+        address t = _token(false, false);
+        _fundSeed(t, a);
+        uint64[3] memory w = [uint64(250), 150, 0];
+        for (uint256 i; i < 3; ++i) {
+            Own memory o = _depositHidden(t, a, "");
+            _withdrawHiddenX(t, _spendReq(t, "withdraw", a, _ua(a), _leafOf(t, o), _ownOpening(t, o)), a, w[i], i != 1);
+        }
+        Own memory p = _depositHidden(t, a, "");
+        _withdraw(t, _spendReq(t, "withdraw", a, _ua(a), _leafOf(t, p), _ownOpening(t, p)), _ua(a), 100, false);
+        NormalZetherToken(t)
+            .setAuditorKey(
+                ZetherKeys.pub(X_AUD2, bls), 1, _auditorPop(NormalZetherToken(t), X_AUD2, 1), EnvKit.codeUidOf(t)
+            );
+        Own memory q = _depositHidden(t, a, "");
+        _withdrawHidden(t, _spendReq(t, "withdraw", a, _ua(a), _leafOf(t, q), _ownOpening(t, q)), a, 120);
+        _page(name, t);
+        linked = false;
+    }
+
     /// History `i` in its own call (a fresh memory frame: the histories' strings never add up in one), seeds `a` 0,
     /// `b` 1.
     function history(uint256 i) external {
@@ -1283,13 +1359,14 @@ contract PoolStateVectorsTest is PoolEntryBase {
         else if (i == 11) _deliveryEdges();
         else if (i == 12) _zeroLine("zero_line");
         else if (i == 13) _groupsOn("creator_groups", true);
-        else _manyImports("many_imports");
+        else if (i == 14) _manyImports("many_imports");
+        else _linked("link_lineage");
     }
 
     function test_poolStateVectors() public {
         _seed("pq_kat", 0, address(0x5EED01));
         _seed("bip39_test", 0, address(0x5EED02));
-        for (uint256 i; i < 15; ++i) {
+        for (uint256 i; i < 16; ++i) {
             this.history(i);
         }
         string memory out = string.concat(

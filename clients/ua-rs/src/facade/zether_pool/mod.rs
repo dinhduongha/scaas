@@ -5,6 +5,7 @@
 //! module's surface (ZAP-0074). Zether ≠ PQZ. UNAUDITED.
 
 pub mod keys;
+pub mod link;
 pub mod published;
 pub mod ragequit;
 pub mod tree;

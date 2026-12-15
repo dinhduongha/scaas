@@ -510,6 +510,11 @@ required-features = ["zether"]
 name = "zether_pool_recover"
 required-features = ["zether", "fam-evm"]
 
+# zether-pool L3 Task 23: zetherPoolLinkRead over state.json on the writer's auditor keys (`vectors_from_secret`)
+[[test]]
+name = "zether_pool_link_read"
+required-features = ["zether", "vectors"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"
