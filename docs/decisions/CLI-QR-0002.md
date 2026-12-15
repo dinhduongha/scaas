@@ -89,3 +89,9 @@ relayer and re-proofs on a stale root included, and the proving call receives `q
 A fee whose residual differs from `q` builds nothing until the payer explicitly revises the amount or the payout
 ([ZAP-0059](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0059),
 [PQP-0093](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0093)).
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 4, PR-12). A `receive` payment with `pay_no` that lands
+through the generic transfer entry carries no `PaymentMeta`. The payer keeps the `PayMeta` preimage until the payment
+is matched and offers it to the receiver. The receiver lists the settlement as unmatched until a preimage that
+hashes to its `entryRef` names an issued `payNo`, and then matches by that `payNo`
+([QR §3.1](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)). Matching by `payNo` alone is unchanged.
