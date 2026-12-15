@@ -117,6 +117,15 @@ NEG_COUNT_1025 = neg_removed(
     "neg-count-1025", "        v[1..3].copy_from_slice(&1_025u16.to_be_bytes())\n", "        let _ = v;\n"
 )
 
+VECTORS = "smartcontracts/vectors/fndsa-multi/vectors.json"
+# k = 10 of the corpus regenerated beside k3 .. k9 of FNDSA_MULTI_CORPUS_BASE, then the corpus test by name
+CORPUS_K10 = (
+    "scripts/capped bash -c 'cd pqz-core/fndsa-multi && : ${FNDSA_MULTI_CORPUS_BASE:?the corpus k3 .. k9} && "
+    "T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && for k in 3 4 5 6 7 8 9; do ln -s $FNDSA_MULTI_CORPUS_BASE/k$k $T/k$k; done && "
+    "CARGO_BUILD_JOBS=2 cargo run --locked --release -q --features prove --bin fndsa-multi-vectors -- --corpus $T --k 10 && "
+    "FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact "
+    "the_corpus_holds_valid_independent_inputs_and_a_long_one'"
+)
 MAX_BODY_TEST = "scripts/capped bash -c 'cd pqz-core/fndsa-multi && CARGO_BUILD_JOBS=2 cargo test --locked --release --test max_body'"
 MAX_BODY_RS = "pqz-core/fndsa-multi/tests/max_body.rs"
 
@@ -903,6 +912,40 @@ TASKS = {
             "length_bounds_at_1024_and_the_166_byte_band_at_512 ... FAILED",
         ),
         NEG_COUNT_1025,
+    ],
+    # Part C, Task 19: the N = 513 known answer and the corpus at k = 10. The corpus mutants regenerate k = 10 only, beside
+    # the directories k3 .. k9 of a corpus generated before (FNDSA_MULTI_CORPUS_BASE, at run time). The mutant "the
+    # corpus generator stopping at k = 9" is Task 20's (Calibrate's refusal of a corpus without k = 10 kills it).
+    "t19": [
+        (
+            "kat-513's proof changed by a bit (its last byte, in the proof and the input alike)",
+            [
+                (VECTORS, '244f4cd3419307ff0cdc48b36653dbc6d3009823","input":"', '244f4cd3419307ff0cdc48b36653dbc6d3009822","input":"'),
+                (VECTORS, '244f4cd3419307ff0cdc48b36653dbc6d3009823","expect":1}', '244f4cd3419307ff0cdc48b36653dbc6d3009822","expect":1}'),
+            ],
+            crate("--test vectors", "known_answers_are_their_fields_and_verify"),
+            "known_answers_are_their_fields_and_verify ... FAILED",
+        ),
+        (
+            "kat-513's expected word flipped",
+            [(VECTORS, '244f4cd3419307ff0cdc48b36653dbc6d3009823","expect":1}', '244f4cd3419307ff0cdc48b36653dbc6d3009823","expect":0}')],
+            crate("--test vectors", "known_answers_are_their_fields_and_verify"),
+            "known_answers_are_their_fields_and_verify ... FAILED",
+        ),
+        (
+            "a k = 10 corpus input written again as another of the 32",
+            [(GEN, "        let long = inputs.remove(at);\n        for (i, v)",
+              "        let long = inputs.remove(at);\n        if k == 10 {\n            inputs[1] = inputs[0].clone();\n        }\n        for (i, v)")],
+            CORPUS_K10,
+            "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
+        ),
+        (
+            "the longest of the 32 written again as long.bin",
+            [(GEN, '        fs::write(dir.join("long.bin"), long).unwrap();',
+              '        let _ = long;\n        fs::write(dir.join("long.bin"), inputs.iter().max_by_key(|v| body(v)).unwrap()).unwrap();')],
+            CORPUS_K10,
+            "the_corpus_holds_valid_independent_inputs_and_a_long_one ... FAILED",
+        ),
     ],
 }
 

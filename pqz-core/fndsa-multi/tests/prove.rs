@@ -384,7 +384,7 @@ fn the_two_signature_decoders_agree() {
             records.push(r);
         }
     }
-    assert_eq!(records.len(), 1 + 8 + 9 + 64);
+    assert_eq!(records.len(), 1 + 8 + 9 + 64 + 513);
 
     // the edge encodings, at more than one index, each refused by both
     let mut edges = 0;

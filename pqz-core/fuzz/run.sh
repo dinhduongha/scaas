@@ -45,8 +45,9 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
 } # 8c2 re-review N1
 # fndsa (fndsa-precompile FP-8, revision 10): 68,610 = the selector byte and the longest full frame, 1,280 + 1,793 +
 # 65,536 bytes (the long timed row)
-# fndsa_multi (CTR-PQZ-0052): MAX_INPUT 548,244 and 4,096 more, so the PROOF_TOO_LONG path is reached
-case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; fndsa_multi) ML=552340 ;; *) ML=512 ;; esac
+# fndsa_multi (CTR-PQZ-0052): MAX_INPUT 1,028,154 (hi(1,024); was 548,244) and 4,096 more, so the PROOF_TOO_LONG path is
+# reached
+case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; fndsa_multi) ML=1032250 ;; *) ML=512 ;; esac
 # memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 512 MiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"

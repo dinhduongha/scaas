@@ -49,19 +49,23 @@ fn input(count: u16, len: usize) -> Vec<u8> {
 fn every_row_gives_its_word() {
     let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
     let text = fs::read_to_string(vectors().join("fndsa-multi/vectors.json")).unwrap();
-    let mut n = 0;
+    let mut seen = Vec::new();
     // one row per line; the `kat` and `negative` rows carry `expect`, the prover-side rows do not
     for line in text.lines().filter(|l| opt_num(l, "expect").is_some()) {
         let want = word(u8::try_from(num(line, "expect")).unwrap());
-        assert_eq!(
-            call(&unhex(field(line, "input"))),
-            (PQZ_FFI_OK, want),
-            "{}",
-            field(line, "id")
-        );
-        n += 1;
+        let got = call(&unhex(field(line, "input")));
+        assert_eq!(got, (PQZ_FFI_OK, want), "{}", field(line, "id"));
+        seen.push((field(line, "id").to_owned(), got));
     }
-    assert_eq!(n, 20, "4 kat + 16 negative rows");
+    assert_eq!(seen.len(), 21, "5 kat + 16 negative rows");
+    // revision 2026-12-15 (plan Task 19): the N = 513 known answer is …01 and the cap's negative, count 1,025, is
+    // status 0 with …00 (the C interface gives no diagnostic)
+    for (id, want) in [
+        ("kat-513", (PQZ_FFI_OK, word(1))),
+        ("neg-count-1025", (PQZ_FFI_OK, word(0))),
+    ] {
+        assert!(seen.contains(&(id.to_owned(), want)), "{id}");
+    }
 }
 
 #[test]

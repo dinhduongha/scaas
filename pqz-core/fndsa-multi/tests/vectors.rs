@@ -99,7 +99,7 @@ fn known_answers_are_their_fields_and_verify() {
         assert_eq!(verify(&input), Ok(()), "{}", id(row));
         ids.push(id(row).to_owned());
     }
-    assert_eq!(ids, ["kat-1", "kat-8", "kat-9", "kat-64"]);
+    assert_eq!(ids, ["kat-1", "kat-8", "kat-9", "kat-64", "kat-513"]);
 }
 
 /// The spec's negatives table, one row per change, each beside its control.

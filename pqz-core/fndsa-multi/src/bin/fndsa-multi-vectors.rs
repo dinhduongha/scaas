@@ -4,8 +4,8 @@
 //! Feature `prove`. UNAUDITED.
 //!
 //! Sections, one row per line, every byte string `0x`-hex:
-//! - `kat`: the known answers N = 1, 8, 9, 64 (`count`, `message`, `keys`, `signatures` = the 666-byte padded round-3
-//!   signatures, `proof`, `input` = the precompile input of CTR-PQZ-0052, `expect` = the word, 1).
+//! - `kat`: the known answers N = 1, 8, 9, 64, 513 (`count`, `message`, `keys`, `signatures` = the 666-byte padded
+//!   round-3 signatures, `proof`, `input` = the precompile input of CTR-PQZ-0052, `expect` = the word, 1).
 //! - `negative`: one change to `kat-8` each (`control`, `change`, `refusal` = CTR-PQZ-0051's name, `keyIndex` for
 //!   `BAD_KEY`, `expect` 0, `input`), the spec's table; the generator checks every refusal with the crate's `verify`.
 //!   `neg-unpatched-pin` takes its proof from `fndsa-multi/unpatched.json` (made once from the pristine Aerie by
@@ -41,9 +41,10 @@ use fndsa_multi::{
 const LOGN: u32 = 9;
 const OUT: &str = "fndsa-multi/vectors.json";
 const UNPATCHED: &str = "fndsa-multi/unpatched.json";
-const KATS: [usize; 4] = [1, 8, 9, 64];
-/// the pool: every known answer's keys, and one spare that signs nothing (`neg-key-replaced`)
-const POOL: usize = 65;
+const KATS: [usize; 5] = [1, 8, 9, 64, 513];
+/// the pool: every known answer's keys (one stream: the first 65 are the keys before N = 513 was added, Task 19)
+const POOL: usize = 513;
+/// a key that signs nothing in kat-8 (`neg-key-replaced`; kat-513 holds it)
 const SPARE: usize = 64;
 const PROVE_N: usize = 4;
 const BAD: usize = 2;
@@ -616,7 +617,7 @@ fn first_difference(want: &str, have: &str) -> String {
     )
 }
 
-/// The calibration corpus (CTR-PQZ-0054): for each k = 3 to 9, 33 valid inputs at N = 2^k, each with its own keys,
+/// The calibration corpus (CTR-PQZ-0054): for each k = 3 to 10, 33 valid inputs at N = 2^k, each with its own keys,
 /// messages and salts; the one with the longest body is the long input, so its body is at least as long as each of
 /// the other 32.
 fn corpus(out: &Path, ks: std::ops::RangeInclusive<u32>) {
@@ -721,11 +722,11 @@ fn main() -> ExitCode {
             Some(k) => {
                 let k: u32 = k
                     .and_then(|k| k.parse().ok())
-                    .filter(|k| (3..=9).contains(k))
-                    .expect("--k 3 to 9");
+                    .filter(|k| (3..=10).contains(k))
+                    .expect("--k 3 to 10");
                 k..=k
             }
-            None => 3..=9,
+            None => 3..=10,
         };
         corpus(Path::new(&out.expect("--corpus needs a path")), ks);
         return ExitCode::SUCCESS;

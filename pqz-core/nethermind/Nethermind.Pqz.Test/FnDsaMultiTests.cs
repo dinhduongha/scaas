@@ -96,19 +96,21 @@ public class FnDsaMultiTests
     }
 
     /// <summary>Every known answer is <c>…01</c>, every negative row its word, each through the library; the
-    /// <c>BAD_COUNT</c> rows (count 0, 513) are misses and do not reach it.</summary>
+    /// <c>BAD_COUNT</c> rows (count 0, 1,025) are misses and do not reach it. Plan Task 19 wrote the N = 513 row and the
+    /// count 1,025 negative here, red until Task 20 raises the plugin's cap (kat-513 a miss at a cap of 512).</summary>
     [Test]
     public void FnDsaMulti_vectors_and_negatives_through_plugin()
     {
         PqzSchedule s = Schedule();
         List<Vector> kat = Vectors("kat"), neg = Vectors("negative");
-        Assert.That(kat.Select(v => v.Count), Is.EqualTo(new[] { 1, 8, 9, 64 }));
+        Assert.That(kat.Select(v => v.Count), Is.EqualTo(new[] { 1, 8, 9, 64, 513 }));
         Assert.That(neg, Has.Count.EqualTo(16));
+        Assert.That(neg.Single(v => v.Id == "neg-count-1025").Count, Is.EqualTo(1_025));
         foreach (Vector v in kat.Concat(neg))
         {
             var (w, called) = Run(s, v.Input);
             Assert.That(w, Is.EqualTo(Word(v.Expect)), v.Id);
-            Assert.That(called, Is.EqualTo(v.Count is >= 1 and <= 512), $"{v.Id}: reaches the library iff it is priced");
+            Assert.That(called, Is.EqualTo(v.Count is >= 1 and <= 1_024), $"{v.Id}: reaches the library iff it is priced");
         }
     }
 

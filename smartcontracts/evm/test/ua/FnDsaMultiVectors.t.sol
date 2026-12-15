@@ -42,7 +42,7 @@ contract FnDsaMultiVectorsTest is Test {
                 assertTrue(ok[i], string.concat(vm.parseJsonString(j, string.concat(r, ".id")), " #", vm.toString(i)));
             }
         }
-        assertEq(n, 4, "known answers: N = 1, 8, 9, 64");
+        assertEq(n, 5, "known answers: N = 1, 8, 9, 64, 513");
     }
 
     function test_prover_side_rows() public {
