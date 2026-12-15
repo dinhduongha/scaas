@@ -2,6 +2,11 @@
 
 # `FNDSA_MULTI` above 512 signers: figures and the way to build it (2026-12-15)
 
+**Superseded the same day (owner 2026-12-15):** the cap rises to 1,024 in the branch `fndsa-multi-build`, by this
+note's §4 L1 steps, and lever B became a key blob per member, not a blob per group: the
+[spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §7 and §11, [CTR-UA-0077](../decisions/CTR-UA-0077.md). The
+text below is the note as written before that.
+
 **Owner 2026-12-15:** N above 512 is not built now. This note keeps the figures and the method, so the work can
 start from here if it is ever needed. The cap of 512 signers per proof stays as the spec states it
 ([spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §8 item 5; CTR-PQZ-0052 `count` 1 to 512).

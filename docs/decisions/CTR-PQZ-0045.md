@@ -6,3 +6,4 @@
 **Why.** The registry kind must accept exactly the signatures the single-signature kind accepts; a second notion of a valid signature would be a second kind.
 **Cost if wrong.** An aggregate could prove signatures `FnDsa.sol` refuses, or refuse ones it accepts.
 **Source.** [CTR-UA-0076](CTR-UA-0076.md) (owner 2026-12-12, 2026-12-13); [spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) (controller calls 2, 3 and 5 of its §9). The rule is the spec's (Fable); the owner's rulings it follows are named here and carry `owner: yes` in their own entries.
+**Change (owner 2026-12-15, the cap of 1,024 signers; status: SPECIFIED, not built; the code holds the figure before).** The key list is 1 to 1,024 keys (was 1 to 512). Nothing else in the statement moves. Normative: [the revision table](../contracts/pq-zero-knowledge.md#fndsa-multi-1024).

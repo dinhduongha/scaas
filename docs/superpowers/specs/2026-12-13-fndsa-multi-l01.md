@@ -4,8 +4,10 @@
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The plan's Tasks 1 to 15 are built and reviewed, and Task 16
 (2026-12-14) moved the rules to [pq-zero-knowledge.md §9.8](../../contracts/pq-zero-knowledge.md#fndsa-multi), where
 each has its status. Not done: the calibration (Task 17, the owner's run: the prices are placeholders), the full
-gate on the final core tree, CI's arm64 job. The
-ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
+gate on the final core tree, CI's arm64 job.
+**Revision 2026-12-15 (SPECIFIED, not built): at most 1,024 signers a proof, and the list of member keys L2 reads
+them from** (owner 2026-12-15; §7, §8 items 5 to 7, §9 items 5 and 16 to 21, §10 items 13 to 16, §11; the plan's
+Part C). The ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
 [2026-12-13-fndsa-multi-l01](../plans/2026-12-13-fndsa-multi-l01.md). Background, not normative:
 [the candidates note](../../research/2026-12-12-lattice-aggregation-candidates.md) (§1.2 Aerie, the rulings) and
 [pq-mpc-threshold](../../research/pq-mpc-threshold.md) §3 (the two kinds).
@@ -60,6 +62,9 @@ the projections, the Akita opening, the parameters or the wire grammar.** What i
   catalog audit's pin check, the third kind of edit to upstream's tests, NEON on CI's arm64 job, AVX-512 not tested.
 - Owner 2026-12-14, items 11 and 12 of §10, ruled after the review: `pqz-ffi`'s lock at Aerie's lower versions is
   confirmed for the test chains, on conditions; the no-rise rule holds for `fndsaMulti` as written.
+- Owner 2026-12-15, items 13 and 14 of §10: the cap rises from 512 to 1,024 signers a proof (`k` ≤ 10) in this
+  branch, before it merges; each member's key is read from a blob of its own, never from a blob per group, and the
+  group's member list holds the blob addresses in a fixed order ([CTR-UA-0077](../../decisions/CTR-UA-0077.md)).
 - [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5 (owner 2026-12-08, scope 2026-12-09): an activated PQ
   verify precompile stays in every later schedule and its price never rises. `FNDSA_MULTI` follows it as written
   (CTR-PQZ-0052, CTR-PQZ-0053).
@@ -107,15 +112,53 @@ reference "§n" inside a moved rule is written "spec §n" there and points to §
 
 ## 7. What L2 needs from L1, and what L2 must do itself
 
+Revised 2026-12-15 (owner: 1,024 signers; a key blob per member). The figures marked [estimate] are computed from
+the gas schedule, not measured; the plan's Task 21 measures the list's part.
+
 - **From L1:** the address and the input layout of CTR-PQZ-0052; `OP_SELFTEST` and its constant, so a verifier
-  contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 512 signers.
-- **L2's own duties:** the member list, the bitmap, the threshold and the order rule of CTR-PQZ-0045; distinct
-  members; member keys that passed the registry's proof of possession (a key made up for one target has no secret
-  key behind it); which message the members sign, bound to the group as `bls12381-multi` binds `memberDigest`
-  ([CTR-UA-0048](../../decisions/CTR-UA-0048.md)); the key reads, about 21,000 gas a member [estimate], which with
-  the row and the calldata bring 512 signers to about 16.0 M of the 2^24 cap, so L2 sets its own lower cap; the
-  owner's exception to ARCH-POS-0018 (§10 item 1): on a chain without the precompile the contract refuses
-  `fndsa512-multi` with a named error, and builds no software path.
+  contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 1,024 signers
+  ([the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
+- **L2's own duties:** the bitmap, the threshold and the order rule of CTR-PQZ-0045; who may change the member
+  list; which message the members sign, bound to the group and to the state of its list as `bls12381-multi` binds
+  `memberDigest` ([CTR-UA-0048](../../decisions/CTR-UA-0048.md)); the owner's exception to ARCH-POS-0018 (§10
+  item 1): on a chain without the precompile the contract refuses `fndsa512-multi` with a named error. These are
+  not specified here: they come with L2's spec.
+- **The list of member keys** ([CTR-UA-0077](../../decisions/CTR-UA-0077.md), the one place of the rule;
+  SPECIFIED). A member's key is the blob the registry wrote when the member registered its `fndsa512` UA; nothing
+  is copied. The group's list holds the blob addresses by member index, in pages of 128. A join names a UA and the
+  contract takes the address from the registry's record, so a list cannot name a key its UA did not register, and a
+  key is in a list once. A use copies the selected keys from their blobs straight into the precompile's `keys`.
+  The library that does this is built in this branch (the plan's Task 21) and is linked into the registry by L2.
+
+**One use, all N members signing, a body of `MAX_BODY`** [estimate, but the row at 512]:
+
+| Part | N = 512 | N = 1,024 |
+|---|---|---|
+| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; refused above 8.0 M (CTR-PQZ-0053) |
+| its length term, `3·⌈len/32⌉` | 0.05 M | 0.10 M |
+| memory, one region for the input (548,410 / 1,028,154 B) | 0.63 M | 2.12 M |
+| the key blobs: per signer a cold account 2,600, the copy 87, the loop about 150 | 1.45 M | 2.91 M |
+| the list: 4 / 8 pages | 0.02 M | 0.04 M |
+| calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1.43 M | 1.75 M |
+| the transaction's base and the call | 0.05 M | 0.05 M |
+| **total** | **≈ 8.2 M** | **11.6 to 13.2 M**; 15.0 M with the row at 8.0 M |
+| left under 2^24 = 16.78 M | 8.6 M | 3.6 to 5.2 M; 1.8 M with the row at 8.0 M |
+
+- **1,024 signers fit one transaction.** What is left pays L2's own work (the meta-transaction, the digest, the
+  threshold, the events), which L2 measures. The EIP-7623 floor (40 gas a byte, 4.38 M at 1,024) is below the
+  total and does not apply.
+- **As it was before this revision:** each key read through the registry, about 21,000 gas a member: 10.75 M at
+  512 (17.1 M in all, over the cap) and 21.5 M at 1,024. That estimate was the reason for the cap of 512.
+- **A membership change** writes one page per 128 entries it touches: 4.10 M state gas for a full page, 0.43 M for
+  a list of 8 members; per joined member one read of its registry record (2,100) and the scan for a key already in
+  the list. **A full list of 1,024** is eight calls of one page each: 32.8 M state gas in all; the scans are about
+  24 M regular gas over the eight calls and at most about 5.6 M in one. So each call is under 2^24 of regular gas
+  and fits a block gas limit of 12 M (regular plus state, EIP-8037). The calls are independent: no creation
+  protocol is needed; when a group may be used is L2's.
+- **The transaction's size** at 1,024 signers is about 110 KB of calldata. L2 checks it against the size a node's
+  transaction pool accepts.
+- **The list does not depend on the precompile.** Any verifier reads the same blobs and pages. Whether a software
+  path is built is §10 items 1 and 15.
 
 ## 8. Tests the plan must hold (summary)
 
@@ -132,6 +175,22 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
    counts the tests it had to touch.
 4. **Determinism of the verdict** across back-ends and targets (CTR-PQZ-0051).
 
+**For the revision of 2026-12-15** (§11; the plan's Part C), three more:
+
+5. **The cap is 1,024 at every layer, and one figure decides it at each.** `count` = 1,024 with `hi(1,024)` bytes is
+   priced at `row[10]` and reaches the library; `count` = 1,025 is refused; `hi(1,024) + 1` bytes is the failed call.
+   The mutant "the cap left at 512" is killed at each layer by a test of that layer: the crate, `pqz-ffi`, the plugin,
+   the schedule tool, `Calibrate`.
+6. **Nothing at `k` ≤ 9 moves but the one bound.** Every committed vector row, every regenerated proof and the
+   `OP_SELFTEST` word are byte-identical before and after; the rows `k` = 3 to 9 and the self-test price of the
+   installed schedule are byte-identical. The only change an old input can see is `hi(count)`, 166 B higher.
+7. **The list of member keys builds the precompile's `keys`** (CTR-UA-0077): for the N = 64 and N = 513 vector rows,
+   the bytes the library copies for a list of those rows' keys are the row's `keys`, byte for byte, for the full
+   bitmap and for a bitmap with gaps; a blob the registry did not write for that UA cannot enter a list.
+
+**Code under the feature `test-hooks`** (the injected proof fault of `prove`, the fault-hook library of `pqz-ffi`)
+does not change in the revision. If the build has to touch it, that part runs its affected steps only.
+
 ## 9. Controller calls (the owner may override each)
 
 1. `FNDSA_MULTI` is a precompile of its own in the plugin, with an `op` byte, not an op of `PQZ`. Reasons: `PQZ`'s
@@ -140,7 +199,8 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
 2. The bitmap and the threshold are L2's, not inputs of the proof or of the precompile.
 3. One 32-byte message per proof, at L0 as at L1 (CTR-PQZ-0045): no message per record.
 4. Per-record salts only.
-5. At most 512 signers per proof at L1.
+5. At most 512 signers per proof at L1. **Replaced by the owner's ruling of 2026-12-15** (§10 item 13): at most
+   1,024. The 512 was this spec's own figure, from the key reads of §7 as they were then estimated.
 6. New transcript root and frame magic for the round-3 form.
 7. One price per padded size.
 8. Rule ids under `CTR-PQZ`.
@@ -178,10 +238,38 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
     low pass would fix an under-price for good. The combined file is
     `pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`.
 
+16. **Schedule 2 is rebuilt with eight rows; there is no schedule 3** (2026-12-15, owner: no). Facts: schedule 2 of
+    `pqz-core/nethermind/chain/engine-pqz.json` has the timestamp `0x6b202ea0`, 2026-12-14T18:00Z, which passed
+    before this revision was written. It is on no chain that is kept: the file exists on this branch only (PR 106,
+    not merged); the SCaaS testnet's chainspec holds no `fndsaMulti` key (read on 2026-12-15, read-only); the
+    chains that ran it are throwaway copies of tests. Every chain is test-only. Reasons: a second schedule would
+    make the cap, the input limit, the miss rule and "all rows or none" depend on the schedule in force, a
+    mechanism with no user; with one schedule each stays one figure. No-rise ([ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)
+    item 5) is kept as written: the rows `k` = 3 to 9 and the self-test price do not move. The rebuild is the tool
+    path of Task 17 Step 2, so the schedule gets a new timestamp by the tool's wall-clock rule; the roll-out on a
+    chain is the owner's (§10 item 16).
+17. **The member list is pages of 128 blob addresses** (2026-12-15, owner: no; CTR-UA-0077 item 4 and its table).
+    A slot per entry leaves about 1.5 M under the cap at 1,024 signers with the row at its upper estimate; one blob
+    of all addresses costs 31.5 M state gas for every change of a large group.
+18. **No hash check at a use, and no hash of the keys in the group record** (2026-12-15, owner: no; CTR-UA-0077
+    item 6). The address of a key blob comes from the registry's record and its code cannot change, so a hash would
+    check nothing a caller can influence. What the members sign is bound to the list by L2.
+19. **Nothing is copied** (2026-12-15, owner: no; CTR-UA-0077 item 1). The owner's preferred form, one blob per
+    registered key written at registration and shared by every group, is what the registry already does for
+    `fndsa512` [repo: `Record.keyPtr`]. No blob is written at a join.
+20. **One `MAX_BODY` for every `k`** (2026-12-15, owner: no). The figure rises from 68,438 to 68,604 B for every
+    `count`, so `hi(count)` is 166 B higher at `k` ≤ 9 too. A bound per `k` would need a table in the plugin, which
+    today needs the one exported limit.
+21. **The `k` = 10 row is the placeholder 8,000,000 until its calibration, and a calibrated row above it goes to
+    the owner** (2026-12-15, owner: no). "Eight rows or none" needs a row in the installed schedule as soon as the
+    code holds `k` = 10, before the owner's timing window. The placeholder is above the upper estimate, so it never
+    under-prices; it is not a price and no document quotes it as one. The same figure is the ceiling: with the row
+    at 8.0 M one use at 1,024 signers still leaves 1.8 M under 2^24 (§7).
+
 ## 10. Owner items
 
 **Ruled** (owner 2026-12-13, items 1 to 5; owner 2026-12-14, items 6 to 10, during the build, and items 11 and 12,
-after the review; the numbers are the items' own). None is open.
+after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' own). Items 15 and 16 are open.
 
 1. **The exception to ARCH-POS-0018** (ruled 2026-12-13). `fndsa512-multi` has no software path. On a chain without
    the `FNDSA_MULTI` precompile the contract refuses the kind with a named error; members there use plain
@@ -232,3 +320,55 @@ after the review; the numbers are the items' own). None is open.
 12. **No rise for `fndsaMulti`** (ruled 2026-12-14). [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5 holds
     for the key as written: per row `k` and for `fndsaMultiSelftestGas`, with the keep rule. It is not narrowed,
     although no L2 contract holds a cap for the key yet (CTR-PQZ-0052, CTR-PQZ-0053).
+13. **At most 1,024 signers a proof** (ruled 2026-12-15). The cap rises from 512 to 1,024 (`k` ≤ 10) in this
+    branch, before it merges, and not in a later round. The figures are
+    [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024).
+14. **A key blob per member, and a member list in a fixed order** (ruled 2026-12-15). Each member's key is read
+    from an SSTORE2 blob of its own, never from a blob per group, because a group adds and removes members. A
+    change of membership touches that member's entry and the group's list only. A blob is never edited or deleted.
+    The rule is [CTR-UA-0077](../../decisions/CTR-UA-0077.md).
+
+**Open for the owner.**
+
+15. **A software path.** The request relayed with item 14 asks that a chain without the precompile still verifies
+    in software from the same blobs. Item 1 (ruled 2026-12-13) says the opposite: no software path, the kind is
+    refused there by name. This revision does not change item 1. The list of CTR-UA-0077 serves either answer. A
+    verifier of the aggregate proof in Solidity is not sized; if it is wanted, its gas goes to the owner first
+    ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
+16. **The roll-out of schedule 2** on the SCaaS testnet (a reset, or a later timestamp on the running chain) is
+    the owner's, as every roll-out is.
+
+## 11. Revision 2026-12-15: 1,024 signers
+
+**What changes, and where it is written.**
+
+| Subject | Where |
+|---|---|
+| `count`, `k`, `MAX_BODY`, `FNDSA_MULTI_MAX_INPUT`, `hi(count)`, the eight rows, the `k` = 10 price, the schedule, the vectors, the corpus | [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024), with the built figure beside each |
+| The budget of one use at 512 and at 1,024; what L2 gets | §7 |
+| The list of member keys | [CTR-UA-0077](../../decisions/CTR-UA-0077.md) |
+| The tests that carry the revision; `test-hooks` | §8 items 5 to 7 |
+| The calls made in it | §9 items 5 and 16 to 21 |
+| The rulings and what is open | §10 items 13 to 16 |
+| The build | the plan's Part C, Tasks 18 to 25 |
+
+**What does not change.** The statement, the round-3 adaptation, the security statement, the frame, the transcript
+root, the magic, the parameters, the vendored pins and their seven patches, the statuses of the FFI call, the
+address, `OP_SELFTEST` and its word, the formula of the price, keep and no rise, the rows `k` = 3 to 9. No
+`proofSystemId` is involved: this is not a PQZ statement. A proof made at `k` ≤ 9 before the revision verifies
+after it.
+
+**Every figure that held 512 or `k` ≤ 9, checked.** In this page: §7 (the cap given to L2, the key reads and the
+16.0 M), §9 item 5. In `pq-zero-knowledge.md` §9.8: CTR-PQZ-0045 (N), 0047 (`k`, `MAX_BODY`), 0051 (the input
+limit, the peak memory, the setups per `k`), 0052 (`count`, `hi`, the failed call at `hi(512) + 1`), 0053 (the
+range, the scan of 512 keys, the seven rows, the prices, schedule 2), 0054 (the `count` = 513 row, the corpus),
+0055 (the open point on the setups) and the build record (`MAX_BODY`, `hi(512)`, the corpus of 231). In the plan:
+Tasks 6, 8, 9, 11, 13 and 14, which Part C reruns at the new figures. In `docs/decisions/`: the summaries of
+CTR-PQZ-0045, 0047, 0051, 0052, 0053 and 0054, each with a Change line. In the code and its README: the builder's
+(Task 18 to 20). The other mentions of 512 are the key algorithm's name, Falcon's degree and AVX-512.
+
+**Akita's setup at `k` = 10.** One more setup, kept like the others and built at the first call that needs it
+(CTR-PQZ-0051). Its cost is not known: the cold first call and the process's peak memory at `k` = 10 are properties
+the calibration records (at `k` ≤ 9: 71.5 to 85.9 ms and 175 to 185 MiB). They are not priced. If the cold call at
+`k` = 10 is far above the others, the open point of CTR-PQZ-0055 (building the setups at start-up) is decided with
+it.

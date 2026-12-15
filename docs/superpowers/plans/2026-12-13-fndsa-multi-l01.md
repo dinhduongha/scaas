@@ -18,7 +18,7 @@ stdlib (vectors check, mutant runner), Node (the wasm32 run), one forge test.
 
 - Everything is **UNAUDITED**. Aerie is a research release (spec CTR-PQZ-0048).
 - `vendor/` is never edited in place: changes are patch files in `<name>.local/`, applied by `scripts/vendor.sh install`.
-- Heavy commands through `scripts/capped`, foreground. **No timing run by an agent**: Task 17 is the owner's.
+- Heavy commands through `scripts/capped`, foreground. **No timing run by an agent**: Tasks 17 and 23 are the owner's.
 - A negative test names the refusal it expects and has its unchanged control beside it. Mutants go through
   `scripts/mutant_guard.py`; a surviving mutant is a finding, not a note.
 - A task runs its own suites and mutants. `ffi/src` changes, so the full `pqz-gate.yml` run comes once, after Task 14
@@ -397,9 +397,197 @@ L1's exit gate (CTR-PQZ-0053). L2 is not built before it.
   the owner.
 - [x] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit the summary.
 
+## Part C — revision 2026-12-15: 1,024 signers, and the list of member keys
+
+Owner 2026-12-15. The rules: the spec's §7, §8 items 5 to 7, §9 items 16 to 21, §11;
+[the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024);
+[CTR-UA-0077](../../decisions/CTR-UA-0077.md). As everywhere in this plan, a task states properties and tests, and
+the builder chooses names and types after the neighbouring code. The Global constraints hold.
+
+**Two streams, side by side.** Tasks 18 → 19 → 20 (the core, the vectors, the export and the plugin) touch
+`pqz-core/` and `smartcontracts/vectors/`. Task 21 (the list) touches `smartcontracts/evm/` only and reads the
+vector file: it starts on the N = 64 row and takes the N = 513 row when Task 19 has committed it. No file is shared.
+
+**Group ends.** Group A ends at Task 20, the last task that edits the source of the core, the export or the plugin.
+Group B ends at Task 21. Task 22 is the run of both group ends.
+
+### Task 18: The cap in the core (L0)
+
+**Required properties** (the revision table, rows CTR-PQZ-0045, 0047, 0051).
+- `count` 1 to 1,024 verifies and proves; 1,025 is `BAD_COUNT` (control: 1,024); 0 stays `BAD_COUNT`.
+- `MAX_BODY` is the figure the committed test derives over `k` = 3 to 10, with both ends of every `k` equal.
+  Expected 68,604; a different figure is reported with the test's line per N, and the spec follows the test.
+- The length bounds at the new figures: `hi(1,024)` and `lo(1,024)` are accepted lengths, `hi(1,024) + 1` is
+  `PROOF_TOO_LONG` and `lo(1,024) − 1` is `BAD_LENGTH`; at `count` = 512 the old `hi(512)` + 166 is accepted and
+  + 167 is `BAD_LENGTH`.
+- **The Akita setup of `2^10` serves every N of `k` = 10** (Task 6's property): N = 513, one N inside and 1,024,
+  each against a setup built for that N alone. Red: **stop** and report.
+- A verdict does not depend on earlier calls across `k` = 9 and 10: N = 512 → 1,024 → 512 and N = 513 → 1 → 513 in
+  one process give the verdicts of cold processes.
+- **Nothing at `k` ≤ 9 moves:** every committed vector row verifies, and `--check` regenerates every proof byte
+  for byte, before any vector is added.
+- The inventory of Task 2 holds at `k` = 10: the panic placed in `exact_threshold` does not fire in prove and
+  verify at N = 513 and 1,024; the README's rows that say "`k` = 3 to 9" and "1 to 512" are re-read against the
+  source and moved. A floating-point or clock read on the verdict path that `k` = 10 reaches: **stop**.
+- Peak resident memory of verify and of prove at N = 1,024 is recorded beside the N = 512 figures (`backends.sh
+  peak`; not a timing).
+
+- [ ] **Step 1: Red.** The tests above at the new figures on the tree as it is: `count` = 513 is `BAD_COUNT`; the
+  derivation test with its range at 3 to 10 fails on `MAX_BODY` (68,438 against the derived figure).
+- [ ] **Step 2: Implement.** **Step 3: Run** the crate's tests and the gate step's parts that read the crate.
+- [ ] **Step 4: Mutants:** the cap left at 512; the cap at 1,023; the cap at 1,025; `MAX_BODY` left at 68,438;
+  the derivation's range left at `k` ≤ 9 (the test must fail, not pass on the old figure); the limit computed from
+  512.
+- [ ] **Step 5: Commit**, with `MAX_BODY` and the limit old → new.
+
+### Task 19: Vectors and the corpus at `k` = 10
+
+**Required properties** (row CTR-PQZ-0054).
+- One more known answer, N = 513, by the same generator, with the fields of the other rows. The four rows that
+  exist, the negatives that do not name the cap, and the prover rows are byte-identical before and after.
+- The negative `count` = 513 becomes `count` = 1,025, one change from its control, `BAD_COUNT` in every reader.
+- Every reader takes the new row: the crate, the `pqz-ffi` tests, the wasm32 run with and without `simd128`, the
+  plugin, and the forge test that puts the row's 513 signatures through `Falcon.verify`. If that forge test does
+  not fit the machine's caps, report its figures; do not thin the row.
+- The back-end run gives one word and one regenerated proof for the new row on every back-end it covers.
+- The calibration corpus holds `k` = 3 to 10: for `k` = 10, 32 valid inputs at N = 1,024 with independent keys,
+  messages and salts and one with a long encoding; the inputs of `k` = 3 to 9 are byte-identical to those of the
+  generator before the change. Generated, never committed.
+- The fuzz target takes the new row as a seed and its length limit covers `hi(1,024)`.
+- The committed vector file's size, old → new, is in the summary.
+
+- [ ] **Step 1: Readers first, red** (no N = 513 row). **Step 2: Implement. Step 3: Run** the crate's tests,
+  `--check`, the back-end and wasm32 runs, the one forge directory at the default set, a short fuzz run.
+- [ ] **Step 4: Mutants:** the new row's proof changed by a bit; its expected word flipped; the `count` = 1,025
+  negative made its control; the corpus generator stopping at `k` = 9 (Task 20's `Calibrate` refusal kills it:
+  mark it and close it there).
+- [ ] **Step 5: Commit.**
+
+### Task 20: The export, the plugin, the schedule and the tools — **end of group A**
+
+**Required properties** (rows CTR-PQZ-0051, 0052, 0053; spec §9 items 16, 20, 21).
+- The library exports the new limit; the header's constants equal the crate's. Over a non-zero buffer the
+  `count` = 1,024 input of `hi(1,024) + 1` bytes is status 1 and leaves 32 zero bytes (control: `hi(1,024)` bytes
+  is status 0); with a bad argument it is status 2 and writes nothing.
+- The plugin: `count` = 1,024 with `hi(1,024)` bytes is priced at `row[10]` plus the length term and reaches the
+  library; `hi(1,024) + 1` bytes is a failed call with no library call, whatever `op` and `count` say; `count` =
+  1,025 within the limit is a miss; at `count` = 1,023, `hi(1,023) + 1` bytes is a miss with the word `…00`. Gas
+  still reads `op`, `count` and the length only: the equal-gas tests of Task 13 hold on the new row.
+- **Eight rows or none.** A schedule with the seven rows `k` = 3 to 9 refuses the start, as does one without
+  `k` = 10, with a duplicate `k`, or with `k` = 11. Keep and no rise cover `row[10]` like every row
+  (`PQ_PRICE_RAISED fndsaMulti[k=10]`). `chain/add-schedule.py` gives the same verdict on the same list.
+- `Calibrate` measures `k` = 3 to 10 and refuses a corpus that lacks `k` = 10 or holds fewer than 33 inputs for
+  it; its output holds the eight rows and the self-test price.
+- **The installed schedule.** Schedule 2 of `chain/engine-pqz.json` is rebuilt by the path of Task 17 Step 2 from
+  an eight-row file: the rows `k` = 3 to 9 and `fndsaMultiSelftestGas` as installed, `row[10]` the placeholder
+  8,000,000. Schedules 0 and 1 and every price schedule 2 inherits are byte-identical; the only differences are
+  the new row and the timestamp the tool sets. The summary and the docs call the row a placeholder.
+- The `OP_SELFTEST` word is unchanged, in the library and in the plugin's constant.
+- The four `ExpectedLibrarySha256` move, old → new in the commit, each reproduced by `ffi-hashes.sh`; the node
+  image builds and passes its start-up self-test (Task 13b's properties, rerun).
+
+- [ ] **Step 1: Red.** The tests above on the Task 19 tree: the plugin prices no `k` = 10; an eight-row schedule
+  is refused.
+- [ ] **Step 2: Implement.** **Step 3: Run** `ffi/run.sh` and `run-tests.sh` at the default set
+  (`dotnet build-server shutdown` after each capped run); `add-schedule.py --check`; `check-provisional-ids.py`.
+- [ ] **Step 4: Mutants,** each in the plugin and, where the tool holds the same rule, in the tool: the cap left
+  at 512; the largest `k` left at 9; a seven-row schedule accepted; a schedule without `k` = 10 accepted; `k`
+  computed so that 513 to 1,024 falls on `row[9]`; the miss rule applied before the limit at `hi(1,024) + 1`;
+  `hi` computed from 512; `Calibrate` accepting a corpus without `k` = 10; no rise skipped for `k` = 10. The
+  mutants of Tasks 11 and 13 that sit on the old boundary are rerun at the new one.
+- [ ] **Step 5: Commit,** with the limit, the four hashes and the schedule's timestamp old → new.
+
+### Task 21: The list of member keys — **end of group B**
+
+A library under `smartcontracts/evm/src/ua/` and a test harness under `test/`. It is linked into no deployed
+contract in this round: L2 links it into `UARegistry` and adds the entry points.
+
+**Required properties** ([CTR-UA-0077](../../decisions/CTR-UA-0077.md)).
+- **The tie to the registry.** A join takes a group id, a member index and a member UA, as named typed parameters,
+  and never an address. The entry written is the `keyPtr` of that UA's record. Refused by name, each with its
+  control beside it: a UA that is not registered; a UA of another kind (`fndsa1024`, `mldsa65`, an `msig`); an
+  index of 1,024 or more; an index already taken; a key blob already in the list at another index.
+- **A change touches its pages only.** After a join, a leave or a replace, the address of every page the change
+  did not touch is the one before; every other entry reads as before; a leave makes the entry vacant and no index
+  moves. No key blob is written by any call (the count of created accounts is the count of pages written).
+- **A page is at most 128 entries**, and a call that sets entries in several pages writes each once.
+- **The keys of a use.** For a bitmap, the bytes copied are the selected members' 897-byte keys in ascending
+  member index, with nothing between them, written at the place the caller names inside its own memory region. A
+  selected vacant entry, and a bit at or above the list's length, refuse by name. For the N = 64 and the N = 513
+  vector rows, a list of the row's keys gives the row's `keys` byte for byte with the full bitmap; with a bitmap
+  that has gaps it gives the keys of the set bits in order.
+- **The registry does not change:** the runtime and init bytecode of every contract under `src/` built before
+  this task is byte-identical after it; the storage-layout pins, the typehash pins and the selector audit pass
+  unchanged. No new `mtx*` entry exists, so `typed.rs` and `guard.rs` get no row; the task checks that and says so.
+- **Gas, measured under the repository's `isolate` setting and pinned:** the copy of the keys for the full bitmap
+  at N = 512 and N = 1,024; one join into a list of 8 and into a full page; a full list of 1,024 built in eight
+  calls, per call the regular gas and the state gas. Each beside the spec's §7 estimate, old → new. A copy at
+  N = 1,024 above 3.5 M, or a call of the full build above 2^24 of regular gas, is reported with the numbers.
+- **Size:** the library's runtime gets its row in `size-baseline/` with the reason; the size gate passes.
+
+- [ ] **Step 1: Write the failing tests,** the harness holding the registry's record layout so that a record and
+  its key blob are the registry's own; one test per refusal with its control. **Step 2: Red** (no library).
+- [ ] **Step 3: Implement. Step 4: Run** the library's tests, then its forge directory at the default set.
+- [ ] **Step 5: Mutants** through `scripts/mutant_guard.py`: the kind check dropped; the address taken from a
+  parameter instead of the record; the duplicate scan skipped; the scan stopping one entry early; a leave that
+  moves the last entry into the gap; a page of 129 entries; the copy starting at code offset 0 (the `STOP` byte
+  enters `keys`); the copy of 896 bytes; the bitmap read in descending order; a vacant selected entry skipped
+  instead of refused; an untouched page rewritten.
+- [ ] **Step 6: Commit,** with the gas pins and the size row.
+
+### Task 22: The group ends
+
+Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` summary in `runs/`.
+
+- [ ] **Group A (the core, the export, the plugin):** the gate step `fndsa-multi` (its five parts); the per-set
+  `ffi` step and `run-tests.sh` at the **four sets**; `add-schedule.py --check`; the vectors' `--check`; the one
+  forge directory that reads the vectors, at the default set; `format.sh --check` over every language touched;
+  every pin moved, old → new: `MAX_BODY`, the limit, the four library hashes, the schedule's timestamp.
+- [ ] **Group B (a contract change that is not PQZ):** every forge directory at the default set, then
+  `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules`, both without an outer
+  `capped`; the size gate; the gas pins of Task 21.
+- [ ] **Commit** the summary.
+
+### Task 23: The calibration of `row[10]` — **needs the owner's timing window; no agent starts a timing run**
+
+- [ ] **Step 1 (the owner's window; other heavy work stopped):** the calibration image built by `CALIB=1
+  build-image.sh <label>` at Task 20's commit or later, on the corpus inside it; `calibrate.sh <label>` with the
+  selector for the `fndsaMulti` rows, **three passes**.
+- [ ] **Step 2 (controller):** `row[10]` is the highest gas of the three passes (spec §9 item 15). The rows `k` =
+  3 to 9 are measured again and **not installed**: they stay as they are; a row whose highest pass is above its
+  installed price is named in the summary for the owner. Recorded from the pass files: `t_10` (p50, p99), the cold
+  first call at `k` = 10 and the peak memory.
+  **Stop and go to the owner with the numbers** if `t_10` is above 60 ms or `row[10]` is above 8,000,000.
+- [ ] **Step 3:** rebuild schedule 2 by the same path with the calibrated `row[10]` in place of the placeholder;
+  everything else byte-identical but the timestamp. `fndsaMultiSelftestGas` stays the smallest row.
+- [ ] **Step 4:** `run-tests.sh` at the four sets under the installed schedule; the spec's §7 table gets the
+  measured row; commit the pass files, the combined file and the summary, the placeholder old → new.
+
+### Task 24: The full gate on the final core tree
+
+- [ ] After the last of Tasks 18 to 20 and 23 that edits a file the gate reads (the crate, `ffi/src`, the vectors,
+  the plugin, the installed schedule): ask for the `pqz-gate.yml` run on that commit (the push is the owner's
+  word). It is a post-check and blocks nothing. Record its table and URL in
+  `runs/<date>-pqz-gate-<sets>-summary.txt`. A run on an earlier tree is a scout.
+
+### Task 25: Reviews, the docs, the round's end
+
+- [ ] **Review:** `scaas-review` on the revision by a fresh Fable agent (areas: core, precompile, contracts,
+  cross-layer, cryptography, adversarial), then Codex; each P0 to P2 verified by a fresh agent before its fix
+  ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); loop until none is open.
+- [ ] **Docs when built:** the figures of the revision table move into CTR-PQZ-0045 to 0055 and into the build
+  record of §9.8, each old → new, and the table goes; the crate's README and the Change lines of the decision
+  entries get their status; CTR-UA-0077's status says what Task 21 built. `python3 scripts/docs_check.py check`
+  and `paths`, `scripts/decisions_split.py --check`.
+- [ ] **The round's end:** the full CI run dispatched on the branch (`ci-full`), with the job `fndsa-multi-arm64`;
+  the whole-list mutant sweep on CI; one longer run of the fuzz target.
+
 ## Execution notes
 
 - Order: 1 → 2 (may stop) → 3 → 10 (L0), then 11 → 13, 13b, 14 (L1), the full gate beside 15, then 16; 17 is the
   owner's.
 - Tasks 3, 5 and 9 are long runs: one `capped` slot each, progress lines, resumable.
-- What this plan does not do: any contract, the registry kind, node or SDK code, Falcon-1024, other families.
+- Part C (revision 2026-12-15): 18 → 19 → 20 beside 21; then 22; 23 when the owner gives the window; 24 after
+  it; 25 last. Task 21 needs one `capped` slot of its own for forge.
+- What this plan does not do: the registry kind and its entry points (Part C builds only the library of member
+  keys, linked into no contract), node or SDK code, Falcon-1024, other families.

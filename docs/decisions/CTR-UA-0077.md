@@ -1,0 +1,29 @@
+<a id="CTR-UA-0077"></a>
+### CTR-UA-0077 — `fndsa512-multi`: a member's key is its own registry blob; the group's member list is pages of blob addresses in member-index order
+- old: — · status: current · owner: yes · date: 2026-12-15 · normative: decisions/CTR-UA-0077.md#CTR-UA-0077 · superseded-by: —
+
+**Rule.** Owner 2026-12-15: items 1, 3 and the fixed order of item 4. The page form of item 4, items 5 to 8 and every figure are the spec's (Fable, `owner: no`); the owner may override each.
+
+1. **One key blob per member, never one per group.** A member's key is read from an SSTORE2 blob of its own: runtime `0x00 ‖ pk`, 898 B, `pk` the 897-byte `fndsa512` key exactly as it stands in the precompile's `keys` ([CTR-PQZ-0052](../contracts/pq-zero-knowledge.md#CTR-PQZ-0052)). It is the blob the registry already writes at the registration of every `fndsa512` UA, `Record.keyPtr` (`smartcontracts/evm/src/ua/UAStore.sol` `vkLength`, `IUARegistry.Record`). Nothing is copied: one blob per registered key, written once at registration, shared by every group the UA joins.
+2. **The blob is tied to the registry entry by the contract.** A join names the member's UA and never an address. The contract reads the UA's record itself, requires the kind `fndsa512`, and takes `keyPtr` from it. So an entry is always the blob of a key that passed registration with its proof of possession, under the UA that owns it. A UA that is not registered, or of another kind, is refused by name.
+3. **A blob is never edited or deleted.** Its code is immutable. A member that changes key registers a new UA, which writes a new blob for that member only; the group then replaces the entry.
+4. **The member list is ordered, and the member index is fixed.** Entry `i`, `0 ≤ i < 1,024`, is a blob address (20 B) or vacant (20 zero bytes). The list is stored as **pages**: one SSTORE2 blob per 128 entries, page `p` holding the entries `128·p` to `128·p + 127` up to the list's length; the group record holds the page addresses (at most 8 slots) and the length. A change (join, leave, replace) writes a new blob for each page it touches and nothing else: no other member's entry, index or key blob is written. A leave makes the entry vacant; the other indexes do not move. A key blob is in a list at most once: a join scans the list and refuses a blob already present by name.
+5. **A use copies the keys straight into the precompile's input.** The contract reads the pages, takes the entries the signer bitmap selects in ascending member index ([CTR-PQZ-0045](../contracts/pq-zero-knowledge.md#CTR-PQZ-0045)), and copies 897 B from offset 1 of each blob to its place in `keys`, in one memory region (a second copy of the keys would pay the quadratic memory cost twice). A selected entry that is vacant refuses the use by name.
+6. **No hash check at a use, and no key hash in the group record.** The bytes read are the bytes registered, by construction: the address comes from the registry's own record (item 2); the list pages are written by the contract itself and their addresses held in its storage; the code at a `CREATE` address cannot change (its first byte is `STOP`, so no code of it ever runs, and the address cannot be created twice). A hash over 1,024 keys at each use would cost about 0.21 M gas and check nothing a caller can influence.
+7. **Layer and place.** L2. The list is a linked external library of `UARegistry` ([ARCH-POS-0029](ARCH-POS-0029.md)), working on storage the registry hands it; no entry point of its own and no `fallback()`. Built first as that library with a test harness (the plan's Task 21); the kind's own entry points (who may change the list, the threshold, what the members sign, the group's version) are L2's and are specified with L2. Every state-changing entry L2 adds is a relayable `mtx*`, with named typed parameters: a group id, member indexes, member UAs.
+8. **It does not depend on the precompile.** The blobs and the pages are the same for any verifier.
+
+**Why pages** [estimates: EIP-8037 at 1,530 state gas per byte and 120 B per new account; cold `SLOAD` 2,100, cold account 2,600]:
+
+| Form of the list | One use at 1,024 members, the list read | One join or leave | A full list of 1,024 |
+|---|---|---|---|
+| a storage slot per entry | 2.15 M (1,024 cold `SLOAD`) | 97,920 state gas | 100.3 M state gas |
+| one blob of all addresses | 0.01 M | 31.5 M state gas at 1,024; 15.8 M at 512; 2.1 M at 64 | 31.5 M |
+| **pages of 128** | 0.04 M (8 slots, 8 blobs) | 4.10 M state gas for a full page; 0.43 M for a list of 8 | 32.8 M in 8 pages |
+
+With a slot per entry one use at 1,024 signers is 13.7 to 15.3 M of the 2^24 = 16.78 M cap ([spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §7), before the kind's own work and before `row[10]` is calibrated; with pages it is 11.6 to 13.2 M. One blob of all addresses makes every membership change of a large group cost 31.5 M. Pages keep both small.
+
+**Status.** SPECIFIED. The library and its tests are the plan's Task 21 (not built). The kind is L2 (not built, not specified here). UNAUDITED when built.
+**Why.** One transaction at 512 signers did not fit when each key was read through the registry (about 21,000 gas a member, 17.1 M in all); a group adds and removes members, so a key set stored per group would be rewritten on every change.
+**Cost if wrong.** A use above the transaction cap, so the kind cannot be used at its own limit; or a list that can name a key its UA never registered.
+**Source.** Owner 2026-12-15 (the cap of 1,024 signers; a key blob per member, not per group; a membership change touches only that member's entry and the list; the list keeps the blob addresses in a fixed order); [research note](../research/2026-12-15-fndsa-multi-larger-n.md) §3 and §4; [spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §7, §9 items 17 to 19.

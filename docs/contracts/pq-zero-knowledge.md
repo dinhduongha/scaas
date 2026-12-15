@@ -3275,6 +3275,7 @@ execution. The setter decrypts nothing and reacts to no ciphertext. Threat and r
 
 **Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, with two exceptions:** the full gate,
 CI's arm64 job and the runs at the other three sets are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item); and the registry kind itself (L2: the contract, the member list, the bitmap, the threshold) is not built.
+**The cap of 1,024 signers (owner 2026-12-15) is SPECIFIED and not built:** the code holds 512, and [the revision table](#fndsa-multi-1024) below is the rule for each figure it names.
 Ruling: [CTR-UA-0076](../decisions/CTR-UA-0076.md). These rules moved here from "the spec",
 [2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), on 2026-12-14; the spec keeps the
 fact about `HashToPoint` (its §0), the tests the plan holds (§8), the controller calls (§9) and the owner items (§10),
@@ -3291,6 +3292,41 @@ the relation nor the wire grammar.
 **Tags.** [pin] = read in Aerie at `49b6c212c209286c536196f53618823ffdf0e899`, paths relative to that repository;
 [repo] = read in this repository; [functional] = measured by the spike under load, an indication and not a
 calibration; [derived] = computed by a committed test; [estimate]; [inference].
+
+#### <a id="fndsa-multi-1024"></a>Revision 2026-12-15: at most 1,024 signers (SPECIFIED; not built)
+
+Owner 2026-12-15: the cap of a proof rises from 512 to 1,024 signers (`k` ≤ 10) before this branch merges. **Until the
+build (the plan's Tasks 18 to 25) the rules below state what the code does, at 512; this table is the rule for each
+figure it names.** When the build is done the figures move into the rules and this table goes. Nothing else in a rule
+changes: no transcript, relation, frame, identifier or `proofSystemId` moves, so no proof made at `k` ≤ 9 changes.
+Nothing in the source stands against it [pin]: `count` is 16 bits on the wire here and the frame's record count is
+`LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every padded batch from 8 to `2^16` at Falcon-512
+(`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of every setup already covers all nine
+challenge families ([CTR-PQZ-0051](#CTR-PQZ-0051)); the bound `δ` of [CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
+
+| Rule | Figure | Built (512) | Revision (1,024) |
+|---|---|---|---|
+| [CTR-PQZ-0045](#CTR-PQZ-0045) | the key list | 1 ≤ N ≤ 512 | 1 ≤ N ≤ 1,024 |
+| [CTR-PQZ-0047](#CTR-PQZ-0047) | padding | `k` is 3 to 9 | `k` is 3 to 10 |
+| CTR-PQZ-0047 | `MAX_BODY`, one figure for every `k` | 68,438 B, the largest at `k` = 9 | **68,604 B**, the largest at `k` = 10. Derived as before from the wire grammar: the commitments 512 B, the fixed PIOP parts 3,392 B, the Rice section at its cap 1,471 B, every work nonce at its widest 124 B, the `LE64` length 8 B, Akita's schedule bound for the selected row 63,097 B. The same figure at N = 513 and at N = 1,024 [a run of `tests/max_body.rs` with its range extended, 2026-12-15, not committed; the committed test derives it in Task 18]. An honest body at N = 1,024 was 63,307 B in that run |
+| [CTR-PQZ-0051](#CTR-PQZ-0051) | `FNDSA_MULTI_MAX_INPUT` | `35 + 512·897 + 27 + 512·40 + MAX_BODY` = 548,244 B | `35 + 1,024·897 + 27 + 1,024·40 + MAX_BODY` = **1,028,154 B** |
+| CTR-PQZ-0051 | the verifier's peak memory | 14,288 KB at N = 512 | measured at N = 1,024 by Task 18; the bound stays the input limit |
+| CTR-PQZ-0051 | the Akita setup | one per `k` = 3 to 9, built at first use | one per `k` = 3 to 10, built at first use; the cold first call and the peak memory at `k` = 10 are measured by the calibration (Task 23). The open point of [CTR-PQZ-0055](#CTR-PQZ-0055), whether start-up builds the setups, covers `k` = 4 to 10 |
+| [CTR-PQZ-0052](#CTR-PQZ-0052) | `count` | 1 to 512 | 1 to 1,024 |
+| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: a body of 68,439 to 68,604 B at `k` ≤ 9 now pays its row and is refused in `pqz-ffi` (`BAD_FRAME`) instead of being a miss |
+| [CTR-PQZ-0053](#CTR-PQZ-0053) | the priced range | 1 ≤ `count` ≤ 512 | 1 ≤ `count` ≤ 1,024 |
+| CTR-PQZ-0053 | the scan a caller must pay for first | up to 512 keys (262,144 coefficients) | up to 1,024 keys (524,288 coefficients) |
+| CTR-PQZ-0053 | the schedule | all seven rows `k` = 3 to 9 and the self-test price, or none | all eight rows `k` = 3 to 10 and the self-test price, or none |
+| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | `k` = 3 to 9 **unchanged**, `fndsaMultiSelftestGas` unchanged (2,347,000, the smallest row). `row[10]` by the same formula from `t_10` at N = 1,024, three passes, the highest gas kept (spec §9 item 15). Until that run the row is the placeholder 8,000,000, which is not a price. [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
+| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2, rebuilt with eight rows by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16) |
+| CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` above 8,000,000 (a p99 above 21.3 ms): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7) |
+| [CTR-PQZ-0054](#CTR-PQZ-0054) | known answers | N = 1, 8, 9, 64 | and N = 513 (padded to 1,024) |
+| CTR-PQZ-0054 | the `BAD_COUNT` rows | `count` = 0; `count` = 513 | `count` = 0; `count` = 1,025 |
+| CTR-PQZ-0054 | the calibration corpus | `k` = 3 to 9, 231 inputs | `k` = 3 to 10, 264 inputs |
+| [CTR-PQZ-0055](#CTR-PQZ-0055) | pending runs | the full gate, the arm64 job, the fuzz run | the same, on the tree of this revision (the plan's Tasks 24 and 25); the calibration of `row[10]` (Task 23) |
+
+What L2 gets from it, and the list of member keys it reads them from, are in the spec's §7 and in
+[CTR-UA-0077](../decisions/CTR-UA-0077.md).
 
 #### L0: the statement and the adaptation
 

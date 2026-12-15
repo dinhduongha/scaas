@@ -802,6 +802,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-UA-0071](decisions/CTR-UA-0071.md) | A record's PQZ attachment lives at its PQZ home: the oldest generation from its holder to the reader with `0x0142` | current | yes |
 | [CTR-UA-0072](decisions/CTR-UA-0072.md) | Every generation carries the walked views; the walked interface is frozen; predecessors are trusted fully | current | yes |
 | [CTR-UA-0076](decisions/CTR-UA-0076.md) | `fndsa512-multi`: a Falcon-only group kind on one aggregate proof; the core and the precompile are built first | current | yes |
+| [CTR-UA-0077](decisions/CTR-UA-0077.md) | `fndsa512-multi`: a member's key is its own registry blob; the group's member list is pages of blob addresses in member-index order | current | yes |
 
 ## 25. Contracts — Post-quantum Zether
 

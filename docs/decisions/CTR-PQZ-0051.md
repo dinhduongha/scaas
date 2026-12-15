@@ -6,3 +6,4 @@
 **Why.** Every validator must reach the same word on the same input.
 **Cost if wrong.** A chain split between validators on different CPUs, or a node fault read as a verdict.
 **Source.** [spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §9 item 10, §10 items 6, 9 and 10 (owner 2026-12-14: exact integers, NEON on CI, AVX-512 not tested). The rule is the spec's (Fable); the owner's rulings it follows are named here and carry `owner: yes` in their own entries.
+**Change (owner 2026-12-15, the cap of 1,024 signers; status: SPECIFIED, not built; the code holds the figure before).** `FNDSA_MULTI_MAX_INPUT` is `35 + 1,024·897 + 27 + 1,024·40 + MAX_BODY` = 1,028,154 B (was 548,244 B); one Akita setup per `k` = 3 to 10, its cold cost and memory at `k` = 10 measured by the calibration. Normative: [the revision table](../contracts/pq-zero-knowledge.md#fndsa-multi-1024).
