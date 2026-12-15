@@ -16,6 +16,7 @@ import {PqzViewLib} from "../PqzViewLib.sol";
 import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
+import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 import {
@@ -26,6 +27,7 @@ import {
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
+    PqzPoolRagequit,
     PqzPoolTyped,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
@@ -376,6 +378,47 @@ abstract contract PqzPoolLayer is PqzLayer {
     {
         _poolOn();
         return PqzPoolStmtLib.link(o, link);
+    }
+
+    // ------------------------------------------------------------------ the ragequit (PQP-0030, PQP-0032, PQP-0033)
+
+    /// @notice The ragequit, in PQP-0030's order, open under `PAUSE` and `FREEZE` and without an association check: §6's
+    ///         common checks; `PqzPoolExitLib.check` (the payout's kind and fields, `out`'s lengths and openings, the deposit
+    ///         record and its depositor, the leaf index, the nullifier, payout 2's credit checks for the depositor); payout 2:
+    ///         the depositor's `_regReceiver` (kinds 12 / 13); the depositor's `poolAuth` over `PqzPoolRagequitAuth(r,
+    ///         keccak256(proof))` (`_poolAuth`: `UAPqzHolder`, `AuthRejected`); op 12's proof or verdict over the statement
+    ///         with the stored leaf (`out` decoded there); `PqzPoolExitLib.exit`'s effects; payout 1: `amount` out of
+    ///         `SHIELD_POOL` to the depositor's UA-ledger balance (no receiver check: the value returns to its source).
+    function _mtxPoolRagequitBody(
+        PqzPoolRagequit calldata r,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IUARegistry.UASig calldata poolAuth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(r.chainUid, r.token, r.validUntilBlock);
+        PqzCore.Env memory e = _envOf(0);
+        bytes32 digest = PqzPoolExitLib.check(r, out, e.domainSeparator, keccak256(proof));
+        if (r.payout == 2) _regReceiver(r.depositor);
+        _poolAuth(e.registry, r.depositor, digest, poolAuth);
+        _poolVerify(
+            PqzPoolStmtLib.OP_RAGEQUIT,
+            PqzPoolStmtLib.ragequit(r, out, _poolHash(PqzPoolStore.layout().config.hashMatrix)),
+            proof,
+            pqzVerdict
+        );
+        PqzPoolExitLib.exit(r, out);
+        if (r.payout == 1) _fromPool(r.depositor, r.amount);
+    }
+
+    /// @notice PQP-0061: the ragequit's statement, `out` through the entry's decoder on payout 2; no other check.
+    function _poolRagequitStatementBody(PqzPoolRagequit calldata r, PqzPoolOutput calldata out)
+        internal
+        view
+        returns (bytes memory)
+    {
+        _poolOn();
+        return PqzPoolStmtLib.ragequit(r, out, _poolHash(PqzPoolStore.layout().config.hashMatrix));
     }
 
     /// @notice §6's `PAUSE` of the withdraws (bit 7): a regulated kind (12 / 13) overrides it with its pause check; the

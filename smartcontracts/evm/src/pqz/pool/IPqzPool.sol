@@ -12,6 +12,7 @@ import {
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
+    PqzPoolRagequit,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
     PqzPoolWithdrawStepA,
@@ -135,6 +136,19 @@ interface IPqzPool {
     /// @notice PQP-0029: the link of nullifier `nf` landed: its ciphertext in state, the withdraw's payouts released.
     event PoolLinked(PqzPoolDigest nf);
 
+    /// @notice PQP-0030: `payout` not 1 or 2, or its fields not the payout's (payout 1: `amount > 0`, `out` empty; payout 2:
+    ///         `amount = 0`).
+    error PoolPayoutKind();
+
+    /// @notice PQP-0030: the deposit record's depositor is not `r.depositor`.
+    error PoolNotDepositor();
+
+    /// @notice PQP-0030: `leafIndex` is not below the note tree's `nextIndex`.
+    error PoolLeafUnknown();
+
+    /// @notice PQP-0030: the note of nullifier `nf` at leaf `leafIndex` (deposit `depositNo`'s label) ragequit to its depositor.
+    event PoolRagequit(PqzPoolDigest nf, uint64 depositNo, uint32 leafIndex);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -249,6 +263,25 @@ interface IPqzPool {
     /// @notice PQP-0061: the link's statement (core §7.8, `LINK`), `link` through the entry's decoder; a view does not repeat
     ///         the entry's other checks (it answers for a landed or unknown record too).
     function poolLinkStatement(PqzPoolLinkOpen calldata l, PqzPoolLink calldata link)
+        external
+        view
+        returns (bytes memory);
+
+    /// @notice PQP-0030: the ragequit, unsigned in its call, executed only with the depositor's `poolAuth` over
+    ///         `PqzPoolRagequitAuth(r, keccak256(proof))`: op 12 (`RAGEQUIT-PUB` / `RAGEQUIT-HID`) over the statement with the
+    ///         stored leaf, then the note's value to the depositor's own account (payout 1: public units out of `SHIELD_POOL`;
+    ///         payout 2: a PQZ credit from `out`). No association check; open under `PAUSE` and `FREEZE`.
+    function mtxPoolRagequit(
+        PqzPoolRagequit calldata r,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IUARegistry.UASig calldata poolAuth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: the ragequit's statement (core §7.6), `out` through the entry's decoder on payout 2; a view does not
+    ///         repeat the entry's other checks (no `poolAuth`, a spent nullifier answers too).
+    function poolRagequitStatement(PqzPoolRagequit calldata r, PqzPoolOutput calldata out)
         external
         view
         returns (bytes memory);

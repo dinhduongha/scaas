@@ -1642,4 +1642,23 @@ contract WrappedPqzRegulatedTokenO is WrappedPqzRegulatedTokenCore {
     {
         return _poolLinkStatementBody(o, link);
     }
+
+    function mtxPoolRagequit(
+        PqzPoolRagequit calldata r,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IUARegistry.UASig calldata poolAuth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolRagequitBody(r, out, proof, poolAuth, pqzVerdict);
+    }
+
+    function poolRagequitStatement(PqzPoolRagequit calldata r, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolRagequitStatementBody(r, out);
+    }
 }

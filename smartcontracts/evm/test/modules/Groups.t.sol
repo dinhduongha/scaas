@@ -264,8 +264,8 @@ contract GroupsTest is Test {
     /// step 2 and its statement view; 10 -> 12. Task 12: the public deposit; 12 -> 13. Task 13: the public withdraw and its
     /// statement view; 13 -> 15. Task 14: the merged hidden withdraw and its statement view; 15 -> 17.
     /// Task 15: the two-step hidden withdraw's steps and their statement views; 17 -> 21. Task 16: the link and its view;
-    /// 21 -> 23.
-    string[23] internal pqzONames = [
+    /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25.
+    string[25] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -288,7 +288,9 @@ contract GroupsTest is Test {
         "mtxPoolWithdrawStepB",
         "poolStepBStatement",
         "mtxPoolLink",
-        "poolLinkStatement"
+        "poolLinkStatement",
+        "mtxPoolRagequit",
+        "poolRagequitStatement"
     ];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds

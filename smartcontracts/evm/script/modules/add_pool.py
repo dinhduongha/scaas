@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14, 15 and 16 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14, 15, 16 and 17 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -198,6 +198,29 @@ ROWS += [
     ),
     row("f16718b0", f"poolLinkStatement({LO},{LK})", "poolLinkStatement", "bytes memory _p0", "view", "", (LOP, LKP)),
 ]
+# Task 17 (PQP-0030): the ragequit, unsigned in its call (`poolAuth` in its arguments), and its statement view
+RQ = f"(bytes32,address,bytes32,uint64,uint32,{DIGEST},uint8,uint64,uint64,bytes16,bytes32,uint64)"
+RQP = "PqzPoolRagequit calldata r"
+ROWS += [
+    row(
+        "b2e90c57",
+        f"mtxPoolRagequit({RQ},{OUT},bytes,{SIG},{VERDICT})",
+        "mtxPoolRagequit",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (RQP, OUTP, PROOF, "IUARegistry.UASig calldata poolAuth", V),
+    ),
+    row(
+        "e0e9ce9b",
+        f"poolRagequitStatement({RQ},{OUT})",
+        "poolRagequitStatement",
+        "bytes memory _p0",
+        "view",
+        "",
+        (RQP, OUTP),
+    ),
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
@@ -256,6 +279,10 @@ ERRORS = [
     {"inputs": [], "name": "PoolLinkDone", "type": "error"},
     {"inputs": [], "name": "PoolLinkPending", "type": "error"},
     {"inputs": [], "name": "PoolLinkUnknown", "type": "error"},
+    # Task 17 (PQP-0030)
+    {"inputs": [], "name": "PoolLeafUnknown", "type": "error"},
+    {"inputs": [], "name": "PoolNotDepositor", "type": "error"},
+    {"inputs": [], "name": "PoolPayoutKind", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
@@ -377,6 +404,17 @@ EVENTS = [
     },
     # Task 16 (PQP-0029)
     {"anonymous": False, "inputs": [NF], "name": "PoolLinked", "type": "event"},
+    # Task 17 (PQP-0030)
+    {
+        "anonymous": False,
+        "inputs": [
+            NF,
+            {"indexed": False, "internalType": "uint64", "name": "depositNo", "type": "uint64"},
+            {"indexed": False, "internalType": "uint32", "name": "leafIndex", "type": "uint32"},
+        ],
+        "name": "PoolRagequit",
+        "type": "event",
+    },
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -384,7 +422,7 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS if r["sig"] not in have)
-# Tasks 10-16: the rows name them
+# Tasks 10-17: the rows name them
 for n in (
     "PqzPoolDelivery",
     "PqzPoolDigest",
@@ -393,6 +431,7 @@ for n in (
     "PqzPoolNoteIn",
     "PqzPoolOutput",
     "PqzPoolPublicDeposit",
+    "PqzPoolRagequit",
     "PqzPoolWithdraw",
     "PqzPoolWithdrawHidden",
     "PqzPoolWithdrawStepA",

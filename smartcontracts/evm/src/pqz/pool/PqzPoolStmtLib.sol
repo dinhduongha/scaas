@@ -15,6 +15,7 @@ import {
     PqzPoolLinkOpen,
     PqzPoolNoteIn,
     PqzPoolOutput,
+    PqzPoolRagequit,
     PqzPoolTyped,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
@@ -100,6 +101,7 @@ library PqzPoolStmtLib {
     uint8 internal constant OP_WITHDRAW = 9;
     uint8 internal constant OP_WITHDRAW_HIDDEN = 10;
     uint8 internal constant OP_NOTE_OUT = 11;
+    uint8 internal constant OP_RAGEQUIT = 12;
     uint8 internal constant OP_LINK = 14;
 
     /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
@@ -109,22 +111,66 @@ library PqzPoolStmtLib {
     function noteIn(PqzPoolNoteIn calldata n, address hash) public view returns (bytes memory) {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         PqzPoolStore.SinkCredit memory s = l.sinkCredit[n.depositNo];
+        bytes memory ct = new bytes(PqzCt.CT);
+        PqzCt.loadBlob(s.blob, s.uOff, s.vOff, ct);
+        return bytes.concat(
+            header(opTag(NOTE_IN), PqzPoolTyped.ctxOfNoteIn(n)),
+            _pi(l),
+            abi.encode(_label(l, n.depositNo, hash), l.deposits[n.depositNo].commitment, n.leaf),
+            _sinkKey(l.sinkPointer),
+            ct
+        );
+    }
+
+    /// @notice PQP-0030, core §7.6: the ragequit's statement (op 12; `480` bytes public, `600 + 16N` hidden, `728 + 24N` with
+    ///         the auditor copy): the header (`RAGEQUIT-PUB` for payout 1, else `RAGEQUIT-HID`; `ctx` the `hashStruct` of `r`), the
+    ///         deposit record's `depositor`, `π`, `be8(leafIndex)`, the **stored** leaf `leaves[leafIndex]` (no path), the label
+    ///         `H_6(π; depositNo)` (by the hash at `hash`), `nf`, then `be8(amount)` (payout 1), or `pk_D` (the record's depositor's
+    ///         key at `r.keyVersion`, the token's class), `pk_a` (`U1`, the current auditor's key), `u`, `v_D`, `v_a` (`U1`) from
+    ///         `out` by `unpack` (`BadPayload`, `PoolNotCanonical`). No state check: the entry's (`PqzPoolExitLib.check`); an
+    ///         unknown record or leaf reads zero.
+    function ragequit(PqzPoolRagequit calldata r, PqzPoolOutput calldata out, address hash)
+        public
+        view
+        returns (bytes memory b)
+    {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        bool pub = r.payout == 1;
+        bytes32 d = l.deposits[r.depositNo].depositor;
+        b = bytes.concat(
+            header(opTag(pub ? RAGEQUIT_PUB : RAGEQUIT_HID), PqzPoolTyped.ctxOfRagequit(r)),
+            abi.encode(d),
+            _pi(l),
+            abi.encodePacked(uint64(r.leafIndex)),
+            abi.encode(l.notes.leaves[r.leafIndex], _label(l, r.depositNo, hash), r.nullifier)
+        );
+        if (pub) return bytes.concat(b, abi.encodePacked(r.amount));
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;
+        address reg = ChainEnvCode.registry();
+        (address kd,) = PqzCore._keyAtOf(reg, d, r.keyVersion);
+        b = bytes.concat(b, _sinkKey(kd));
+        if (a) {
+            (, address ka,) = PqzCore._keyOf(reg, s.auditorUA);
+            b = bytes.concat(b, _sinkKey(ka));
+        }
+        uint256 vk = PqzCt.V / 32;
+        b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
+    }
+
+    /// PQP-0011's label of deposit `depositNo`, `H_6(π; depositNo)`, by the pool hash at `hash`
+    function _label(PqzPoolStore.Layout storage l, uint64 depositNo, address hash)
+        private
+        view
+        returns (PqzPoolDigest memory)
+    {
         uint256[6] memory pi;
         for (uint256 i; i < 6; ++i) {
             pi[i] = l.pi[i];
         }
         uint256[] memory m = new uint256[](1);
-        m[0] = n.depositNo;
-        PqzPoolDigest memory label = PqzPoolDigestLib.pack(IPqzPoolHash(hash).sponge(TAG_LABEL, pi, m));
-        bytes memory ct = new bytes(PqzCt.CT);
-        PqzCt.loadBlob(s.blob, s.uOff, s.vOff, ct);
-        return bytes.concat(
-            header(opTag(NOTE_IN), PqzPoolTyped.ctxOfNoteIn(n)),
-            abi.encodePacked(uint64(pi[0]), uint64(pi[1]), uint64(pi[2]), uint64(pi[3]), uint64(pi[4]), uint64(pi[5])),
-            abi.encode(label, l.deposits[n.depositNo].commitment, n.leaf),
-            _sinkKey(l.sinkPointer),
-            ct
-        );
+        m[0] = depositNo;
+        return PqzPoolDigestLib.pack(IPqzPoolHash(hash).sponge(TAG_LABEL, pi, m));
     }
 
     /// @notice PQP-0026, core §7.3: the public withdraw's statement (`448 + 64a + 32c + 72l` bytes): the header (`ctx` the

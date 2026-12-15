@@ -3109,11 +3109,12 @@ pub(crate) mod tests {
         // `UAPqzPoolDepositHidden`; pqz-pool L2 T11 (PQP-0021): 175 -> 176, the plain `mtxPoolDepositComplete`; T12
         // (PQP-0024): 176 -> 177, the plain `mtxPoolDepositPublic`; T13 (PQP-0026): 177 -> 178, the plain `mtxPoolWithdraw`;
         // T14 (PQP-0027): 178 -> 179, the plain `mtxPoolWithdrawHidden`; T15 (PQP-0028): 179 -> 181, the plain
-        // `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`; T16 (PQP-0029): 181 -> 182, the plain `mtxPoolLink`
+        // `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`; T16 (PQP-0029): 181 -> 182, the plain `mtxPoolLink`; T17
+        // (PQP-0030): 182 -> 183, the plain `mtxPoolRagequit`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            182,
-            "table rows: 119 typed with an entry, 63 plain"
+            183,
+            "table rows: 119 typed with an entry, 64 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -5125,8 +5126,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // PQP-0124): 351 -> 355, `mtxPoolWithdraw` on the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows);
     // pqz-pool L2 T14 (PQP-0027, PQP-0124): 355 -> 359, `mtxPoolWithdrawHidden` on the four PQZ kinds (PERMISSIONLESS, rowed);
     // pqz-pool L2 T15 (PQP-0028, PQP-0124): 359 -> 367, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` on the four PQZ kinds;
-    // pqz-pool L2 T16 (PQP-0029, PQP-0124): 367 -> 371, `mtxPoolLink` on the four PQZ kinds
-    const ROWED: usize = 371;
+    // pqz-pool L2 T16 (PQP-0029, PQP-0124): 367 -> 371, `mtxPoolLink` on the four PQZ kinds; pqz-pool L2 T17 (PQP-0030,
+    // PQP-0124): 371 -> 375, `mtxPoolRagequit` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments)
+    const ROWED: usize = 375;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
     const GOVERNED: usize = 319;

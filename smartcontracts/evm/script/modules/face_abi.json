@@ -1358,6 +1358,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolLinkDone",
      "type": "error"
     },
@@ -1389,7 +1394,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
      "type": "error"
     },
     {
@@ -3084,6 +3099,43 @@
       }
      ],
      "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {
@@ -5164,6 +5216,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolLinkDone",
      "type": "error"
     },
@@ -5195,7 +5252,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
      "type": "error"
     },
     {
@@ -6545,6 +6612,43 @@
       }
      ],
      "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {
@@ -19520,6 +19624,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolLinkDone",
      "type": "error"
     },
@@ -19551,7 +19660,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
      "type": "error"
     },
     {
@@ -21491,6 +21610,43 @@
       }
      ],
      "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {
@@ -23998,6 +24154,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolLinkDone",
      "type": "error"
     },
@@ -24029,7 +24190,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
      "type": "error"
     },
     {
@@ -25624,6 +25795,43 @@
       }
      ],
      "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {
