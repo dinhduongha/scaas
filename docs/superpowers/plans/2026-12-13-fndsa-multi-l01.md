@@ -404,6 +404,12 @@ Owner 2026-12-15. The rules: the spec's §7, §8 items 5 to 7, §9 items 16 to 2
 [CTR-UA-0077](../../decisions/CTR-UA-0077.md). As everywhere in this plan, a task states properties and tests, and
 the builder chooses names and types after the neighbouring code. The Global constraints hold.
 
+**Fix round 2026-12-15** (the review of the revision; the spec's §11, last paragraph). Changed below: Task 18 (the
+key pool, the `count` = 513 negative), Task 19 (the corpus test, what closes in Task 20), Task 20 (the placeholder
+refusal, the installed-schedule test), Task 21 (the holder generation, the key once after every call, the copy's
+frame, the gas at depth, regular plus state per call), Task 23 (the stop at or above 8,000,000, the test against
+the pass files).
+
 **Two streams, side by side.** Tasks 18 → 19 → 20 (the core, the vectors, the export and the plugin) touch
 `pqz-core/` and `smartcontracts/vectors/`. Task 21 (the list) touches `smartcontracts/evm/` only and reads the
 vector file: it starts on the N = 64 row and takes the N = 513 row when Task 19 has committed it. No file is shared.
@@ -419,25 +425,36 @@ Group B ends at Task 21. Task 22 is the run of both group ends.
   Expected 68,604; a different figure is reported with the test's line per N, and the spec follows the test.
 - The length bounds at the new figures: `hi(1,024)` and `lo(1,024)` are accepted lengths, `hi(1,024) + 1` is
   `PROOF_TOO_LONG` and `lo(1,024) − 1` is `BAD_LENGTH`; at `count` = 512 the old `hi(512)` + 166 is accepted and
-  + 167 is `BAD_LENGTH`.
+  + 167 is `BAD_LENGTH`. "Accepted" is the length check only: an input in the 166 B band is still refused, with
+  the refusal its content gives (`BAD_KEY`, `BAD_FRAME` or `REJECTED`; the revision table's `hi(count)` row).
+- **The fixture key pool reaches 1,024 keys** (it holds 520, `tests/common/mod.rs`) before Step 1 records its red:
+  with the range extended and the pool as it is, the derivation test stops on the pool and not on `MAX_BODY`,
+  which is not the red this task wants.
+- **The negative that names the cap moves here, with the cap.** The committed `count` = 513 row is 67,734 B, below
+  `lo(513)` = 480,744: once the cap is 1,024 it answers `BAD_LENGTH`, and the generator's own assertion and the
+  crate reader's pin of that row fail. So this task replaces it by `count` = 1,025, one change from its control,
+  `BAD_COUNT`, in the generator, the vector file and the crate's reader (native and wasm32). The readers above
+  the crate take it in Tasks 19 and 20.
 - **The Akita setup of `2^10` serves every N of `k` = 10** (Task 6's property): N = 513, one N inside and 1,024,
   each against a setup built for that N alone. Red: **stop** and report.
 - A verdict does not depend on earlier calls across `k` = 9 and 10: N = 512 → 1,024 → 512 and N = 513 → 1 → 513 in
   one process give the verdicts of cold processes.
 - **Nothing at `k` ≤ 9 moves:** every committed vector row verifies, and `--check` regenerates every proof byte
-  for byte, before any vector is added.
+  for byte, before any vector is added. The one difference of the vector file is the negative above, and the
+  commit names it: every other row is byte-identical.
 - The inventory of Task 2 holds at `k` = 10: the panic placed in `exact_threshold` does not fire in prove and
   verify at N = 513 and 1,024; the README's rows that say "`k` = 3 to 9" and "1 to 512" are re-read against the
   source and moved. A floating-point or clock read on the verdict path that `k` = 10 reaches: **stop**.
 - Peak resident memory of verify and of prove at N = 1,024 is recorded beside the N = 512 figures (`backends.sh
   peak`; not a timing).
 
-- [ ] **Step 1: Red.** The tests above at the new figures on the tree as it is: `count` = 513 is `BAD_COUNT`; the
-  derivation test with its range at 3 to 10 fails on `MAX_BODY` (68,438 against the derived figure).
+- [ ] **Step 1: Red.** The pool enlarged first. Then the tests above at the new figures on the tree as it is:
+  `count` = 513 is `BAD_COUNT`; the derivation test with its range at 3 to 10 fails on `MAX_BODY` (68,438 against
+  the derived figure).
 - [ ] **Step 2: Implement.** **Step 3: Run** the crate's tests and the gate step's parts that read the crate.
 - [ ] **Step 4: Mutants:** the cap left at 512; the cap at 1,023; the cap at 1,025; `MAX_BODY` left at 68,438;
   the derivation's range left at `k` ≤ 9 (the test must fail, not pass on the old figure); the limit computed from
-  512.
+  512; the `count` = 1,025 negative made its control.
 - [ ] **Step 5: Commit**, with `MAX_BODY` and the limit old → new.
 
 ### Task 19: Vectors and the corpus at `k` = 10
@@ -445,27 +462,33 @@ Group B ends at Task 21. Task 22 is the run of both group ends.
 **Required properties** (row CTR-PQZ-0054).
 - One more known answer, N = 513, by the same generator, with the fields of the other rows. The four rows that
   exist, the negatives that do not name the cap, and the prover rows are byte-identical before and after.
-- The negative `count` = 513 becomes `count` = 1,025, one change from its control, `BAD_COUNT` in every reader.
-- Every reader takes the new row: the crate, the `pqz-ffi` tests, the wasm32 run with and without `simd128`, the
-  plugin, and the forge test that puts the row's 513 signatures through `Falcon.verify`. If that forge test does
-  not fit the machine's caps, report its figures; do not thin the row.
+- The negative `count` = 1,025 (Task 18) in the readers above the crate: `pqz-ffi` pins its status and its word
+  (the C interface gives no diagnostic); the plugin's reading, a miss with no library call, closes in Task 20.
+- Every reader takes the new row: the crate, the `pqz-ffi` tests, the wasm32 run with and without `simd128`, and
+  the forge test that puts the row's 513 signatures through `Falcon.verify`. If that forge test does not fit the
+  machine's caps, report its figures; do not thin the row. The plugin takes the row in Task 20, when its cap
+  rises: here its reading of the row is written and red, marked, and closed there.
 - The back-end run gives one word and one regenerated proof for the new row on every back-end it covers.
 - The calibration corpus holds `k` = 3 to 10: for `k` = 10, 32 valid inputs at N = 1,024 with independent keys,
   messages and salts and one with a long encoding; the inputs of `k` = 3 to 9 are byte-identical to those of the
-  generator before the change. Generated, never committed.
+  generator before the change. Generated, never committed. The corpus test that checks this (`tests/corpus.rs`,
+  ignored by default, its range at `k` ≤ 9) is extended to `k` = 10 and run by name on the generated corpus; the
+  seven directories `k` = 3 to 9 are compared byte for byte with those of the generator before the change.
 - The fuzz target takes the new row as a seed and its length limit covers `hi(1,024)`.
 - The committed vector file's size, old → new, is in the summary.
 
 - [ ] **Step 1: Readers first, red** (no N = 513 row). **Step 2: Implement. Step 3: Run** the crate's tests,
-  `--check`, the back-end and wasm32 runs, the one forge directory at the default set, a short fuzz run.
-- [ ] **Step 4: Mutants:** the new row's proof changed by a bit; its expected word flipped; the `count` = 1,025
-  negative made its control; the corpus generator stopping at `k` = 9 (Task 20's `Calibrate` refusal kills it:
-  mark it and close it there).
+  `--check`, the back-end and wasm32 runs, the corpus test by name, the one forge directory at the default set, a
+  short fuzz run.
+- [ ] **Step 4: Mutants:** the new row's proof changed by a bit; its expected word flipped; a `k` = 10 corpus
+  input repeated (the corpus test kills it); the corpus generator stopping at `k` = 9 (Task 20's `Calibrate`
+  refusal kills it: mark it and close it there).
 - [ ] **Step 5: Commit.**
 
 ### Task 20: The export, the plugin, the schedule and the tools — **end of group A**
 
-**Required properties** (rows CTR-PQZ-0051, 0052, 0053; spec §9 items 16, 20, 21).
+**Required properties** (rows CTR-PQZ-0051, 0052, 0053; spec §9 items 16, 20, 21). The plugin's readings that
+Task 19 left red (the N = 513 row, the `count` = 1,025 negative) close here.
 - The library exports the new limit; the header's constants equal the crate's. Over a non-zero buffer the
   `count` = 1,024 input of `hi(1,024) + 1` bytes is status 1 and leaves 32 zero bytes (control: `hi(1,024)` bytes
   is status 0); with a bad argument it is status 2 and writes nothing.
@@ -482,6 +505,17 @@ Group B ends at Task 21. Task 22 is the run of both group ends.
   an eight-row file: the rows `k` = 3 to 9 and `fndsaMultiSelftestGas` as installed, `row[10]` the placeholder
   8,000,000. Schedules 0 and 1 and every price schedule 2 inherits are byte-identical; the only differences are
   the new row and the timestamp the tool sets. The summary and the docs call the row a placeholder.
+- **The test of the installed schedule** (`Installed_schedule_activates_fndsa_multi`, which compares the whole
+  installed array with Task 17's seven-row file and so fails on an eighth row): the rows `k` = 3 to 9 and the
+  self-test price equal Task 17's combined file, as today; `row[10]` equals the placeholder 8,000,000, and the
+  test says by name that this row is a placeholder. No other figure passes for `row[10]`.
+- **No kept chain takes the placeholder** (spec §9 item 21). `chain/add-schedule.py` and
+  `chain/patch-chainspec.py` refuse a result whose schedules hold `fndsaMulti[k=10]` at 8,000,000, with
+  `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]` and nothing written, unless the call states that the output is a throwaway
+  test file; the statement is refused with `--testnet-reset` and for chain id 22777. Control: the same list with
+  the row one step below passes without the statement. Each tool's `--check` holds the refusal and the control; the
+  scripts that build test chains and the rebuild of schedule 2 above give the statement; `chain/RUNBOOK.md`'s
+  roll-out steps name the check. The plugin does not refuse the row: the throwaway chains run it.
 - The `OP_SELFTEST` word is unchanged, in the library and in the plugin's constant.
 - The four `ExpectedLibrarySha256` move, old → new in the commit, each reproduced by `ffi-hashes.sh`; the node
   image builds and passes its start-up self-test (Task 13b's properties, rerun).
@@ -493,8 +527,10 @@ Group B ends at Task 21. Task 22 is the run of both group ends.
 - [ ] **Step 4: Mutants,** each in the plugin and, where the tool holds the same rule, in the tool: the cap left
   at 512; the largest `k` left at 9; a seven-row schedule accepted; a schedule without `k` = 10 accepted; `k`
   computed so that 513 to 1,024 falls on `row[9]`; the miss rule applied before the limit at `hi(1,024) + 1`;
-  `hi` computed from 512; `Calibrate` accepting a corpus without `k` = 10; no rise skipped for `k` = 10. The
-  mutants of Tasks 11 and 13 that sit on the old boundary are rerun at the new one.
+  `hi` computed from 512; `Calibrate` accepting a corpus without `k` = 10; no rise skipped for `k` = 10; the
+  placeholder refusal dropped, in each tool; the throwaway statement accepted with `--testnet-reset`; the
+  installed-schedule test accepting any `row[10]`. The mutants of Tasks 11 and 13 that sit on the old boundary are
+  rerun at the new one.
 - [ ] **Step 5: Commit,** with the limit, the four hashes and the schedule's timestamp old → new.
 
 ### Task 21: The list of member keys — **end of group B**
@@ -507,29 +543,60 @@ contract in this round: L2 links it into `UARegistry` and adds the entry points.
   and never an address. The entry written is the `keyPtr` of that UA's record. Refused by name, each with its
   control beside it: a UA that is not registered; a UA of another kind (`fndsa1024`, `mldsa65`, an `msig`); an
   index of 1,024 or more; an index already taken; a key blob already in the list at another index.
+- **The record is read where it is held** (CTR-UA-0077 item 2; CTR-UA-0070). A member whose `fndsa512` record an
+  earlier generation holds joins and is replaced like a local one, and the entry is the holder's `keyPtr`: the
+  registry's one walk, then the record at the holder; no walk of the library's own, no parameter that names a
+  generation. Tested on a line of two generations and on the deepest line (the list in generation 16, the record
+  in generation 1), each built from the registry's own code so that the predecessors answer as deployed. A UA that
+  no generation holds is refused by name; so is a UA whose holder's record is of another kind.
+- **A key is in the list once, after every call** (item 4). Refused by name, each with its control, and with
+  nothing written by the refused call (every page address and the length as before, no account created): a
+  replacement whose blob is at another index; two entries of one call with the same blob, in one page and in two
+  pages; a join of a blob that an earlier entry of the same call wrote; a call whose last entry is the one
+  refused.
 - **A change touches its pages only.** After a join, a leave or a replace, the address of every page the change
   did not touch is the one before; every other entry reads as before; a leave makes the entry vacant and no index
   moves. No key blob is written by any call (the count of created accounts is the count of pages written).
 - **A page is at most 128 entries**, and a call that sets entries in several pages writes each once.
 - **The keys of a use.** For a bitmap, the bytes copied are the selected members' 897-byte keys in ascending
-  member index, with nothing between them, written at the place the caller names inside its own memory region. A
-  selected vacant entry, and a bit at or above the list's length, refuse by name. For the N = 64 and the N = 513
+  member index, with nothing between them, written at the place the caller names inside its own memory region.
+  The copy is an `internal` function of the library, compiled into the code that calls it, so "its own memory
+  region" is the caller's frame: the harness builds the whole precompile input in one region and no key crosses a
+  call (CTR-UA-0077 items 5 and 7; the form of `UARegistryCoreLib`'s `internal` helpers). The changes of the list
+  are the library's `external` functions. A selected vacant entry, and a bit at or above the list's length, refuse by name. For the N = 64 and the N = 513
   vector rows, a list of the row's keys gives the row's `keys` byte for byte with the full bitmap; with a bitmap
   that has gaps it gives the keys of the set bits in order.
 - **The registry does not change:** the runtime and init bytecode of every contract under `src/` built before
   this task is byte-identical after it; the storage-layout pins, the typehash pins and the selector audit pass
   unchanged. No new `mtx*` entry exists, so `typed.rs` and `guard.rs` get no row; the task checks that and says so.
 - **Gas, measured under the repository's `isolate` setting and pinned:** the copy of the keys for the full bitmap
-  at N = 512 and N = 1,024; one join into a list of 8 and into a full page; a full list of 1,024 built in eight
-  calls, per call the regular gas and the state gas. Each beside the spec's §7 estimate, old → new. A copy at
-  N = 1,024 above 3.5 M, or a call of the full build above 2^24 of regular gas, is reported with the numbers.
+  at N = 512 and N = 1,024, as the gas above the memory expansion of the input (the region is expanded before the
+  measured span, and the expansion is reported beside it); the read of the pages; one join into a list of 8 and
+  into a full page; a full list of 1,024 built in eight calls. **Per call of a membership change, the regular gas
+  and the state gas apart, and their sum** (EIP-8037: a transaction fits only if the sum fits the block): the
+  state gas with the page's pointer slot fresh and not fresh, and with the length's first write; a replacement in
+  a full page, with the old blob still there.
+- **The same at the deepest line:** a join of one member and of a full page of 128 with the list in generation 16
+  and the records in generation 1; the cost of the walk a member, cold and after the line's addresses are warm.
+  Reported with the numbers: the largest batch whose call fits 2^24 of regular gas, and the largest whose regular
+  plus state gas fits 12 M (an example block limit, not a rule), with the records local and at the deepest line.
+- Each figure beside the spec's §7 estimate, old → new, and §7's table and CTR-UA-0077's table take the measured
+  ones. Reported with the numbers and not fixed here: a copy at N = 1,024 above 3.6 M (the estimate is 3,417,088);
+  the list's part of one use (the copy and the pages) above the estimate by more than the 1.30 M left at the
+  placeholder; a full-page join above 2^24 of regular gas in either case.
 - **Size:** the library's runtime gets its row in `size-baseline/` with the reason; the size gate passes.
 
 - [ ] **Step 1: Write the failing tests,** the harness holding the registry's record layout so that a record and
-  its key blob are the registry's own; one test per refusal with its control. **Step 2: Red** (no library).
+  its key blob are the registry's own, and standing in a registry line where the registry would (its predecessor
+  handed to the library the way `UARegistry` hands it to its other libraries); one test per refusal with its
+  control. **Step 2: Red** (no library).
 - [ ] **Step 3: Implement. Step 4: Run** the library's tests, then its forge directory at the default set.
-- [ ] **Step 5: Mutants** through `scripts/mutant_guard.py`: the kind check dropped; the address taken from a
-  parameter instead of the record; the duplicate scan skipped; the scan stopping one entry early; a leave that
+- [ ] **Step 5: Mutants** through `scripts/mutant_guard.py`: the kind check dropped; the pointer of another
+  registered UA's record taken instead of the named UA's (no parameter carries an address, so the mutant sits on
+  the lookup); the record read in the list's generation only (a member held earlier refused or given a zero
+  entry); the kind taken from the local record and the pointer from the holder's; the duplicate scan skipped; the
+  scan over the stored list only, not the entries of the same call; the scan skipped for a replacement; a refused
+  call that leaves a page written; the scan stopping one entry early; a leave that
   moves the last entry into the gap; a page of 129 entries; the copy starting at code offset 0 (the `STOP` byte
   enters `keys`); the copy of 896 bytes; the bitmap read in descending order; a vacant selected entry skipped
   instead of refused; an untouched page rewritten.
@@ -557,11 +624,17 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
   3 to 9 are measured again and **not installed**: they stay as they are; a row whose highest pass is above its
   installed price is named in the summary for the owner. Recorded from the pass files: `t_10` (p50, p99), the cold
   first call at `k` = 10 and the peak memory.
-  **Stop and go to the owner with the numbers** if `t_10` is above 60 ms or `row[10]` is above 8,000,000.
-- [ ] **Step 3:** rebuild schedule 2 by the same path with the calibrated `row[10]` in place of the placeholder;
-  everything else byte-identical but the timestamp. `fndsaMultiSelftestGas` stays the smallest row.
+  **Stop and go to the owner with the numbers** if `t_10` is above 60 ms or `row[10]` is at or above 8,000,000
+  (the figure marks the placeholder, spec §9 item 21).
+- [ ] **Step 3:** rebuild schedule 2 by the same path with the calibrated `row[10]` in place of the placeholder,
+  without the throwaway statement (the tool then refuses a list that still holds the placeholder); everything
+  else byte-identical but the timestamp. `fndsaMultiSelftestGas` stays the smallest row. The test of the installed
+  schedule now requires `row[10]` to equal the highest gas of the three committed pass files and has no
+  placeholder case. Red first: the test changed, the schedule still at the placeholder. Mutants: `row[10]` left
+  at 8,000,000; `row[10]` one step off the pass files' highest; the lowest pass taken.
 - [ ] **Step 4:** `run-tests.sh` at the four sets under the installed schedule; the spec's §7 table gets the
-  measured row; commit the pass files, the combined file and the summary, the placeholder old → new.
+  measured row and the totals that follow from it; commit the pass files, the combined file and the summary, the
+  placeholder old → new. The roll-out on a kept chain (spec §10 item 16) is after this step and is the owner's.
 
 ### Task 24: The full gate on the final core tree
 

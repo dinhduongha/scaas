@@ -3,11 +3,11 @@
 2026-12-13. **Status: BUILT on branch `fndsa-multi-build` (not merged); UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The plan's Tasks 1 to 15 are built and reviewed, and Task 16
 (2026-12-14) moved the rules to [pq-zero-knowledge.md §9.8](../../contracts/pq-zero-knowledge.md#fndsa-multi), where
-each has its status. Not done: the calibration (Task 17, the owner's run: the prices are placeholders), the full
-gate on the final core tree, CI's arm64 job.
+each has its status. The calibration is done (Task 17, the owner's run of 2026-12-15: the seven rows `k` = 3 to 9
+and the self-test price are installed). Not done: the full gate on the final core tree, CI's arm64 job.
 **Revision 2026-12-15 (SPECIFIED, not built): at most 1,024 signers a proof, and the list of member keys L2 reads
 them from** (owner 2026-12-15; §7, §8 items 5 to 7, §9 items 5 and 16 to 21, §10 items 13 to 16, §11; the plan's
-Part C). The ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
+Part C; **fix round of the same day** after its review: §11, its last paragraph). The ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
 [2026-12-13-fndsa-multi-l01](../plans/2026-12-13-fndsa-multi-l01.md). Background, not normative:
 [the candidates note](../../research/2026-12-12-lattice-aggregation-candidates.md) (§1.2 Aerie, the rulings) and
 [pq-mpc-threshold](../../research/pq-mpc-threshold.md) §3 (the two kinds).
@@ -96,7 +96,7 @@ reference "§n" inside a moved rule is written "spec §n" there and points to §
 |---|---|---|
 | [CTR-PQZ-0051](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0051) | The FFI boundary: statuses, determinism, bounds, the verifier setup | BUILT; the NEON row pending on CI |
 | [CTR-PQZ-0052](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0052) | The precompile `FNDSA_MULTI`: address, input, the failed call, `OP_SELFTEST`, keep | BUILT |
-| [CTR-PQZ-0053](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0053) | Gas: the formula, the schedule keys, keep and no rise, the calibration | BUILT; the prices SPECIFIED until the calibration |
+| [CTR-PQZ-0053](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0053) | Gas: the formula, the schedule keys, keep and no rise, the calibration | BUILT; the seven prices calibrated 2026-12-15 (Task 17); `row[10]` SPECIFIED until its calibration (Task 23) |
 
 ## 5. Vectors and negatives
 
@@ -108,12 +108,22 @@ reference "§n" inside a moved rule is written "spec §n" there and points to §
 
 | Rule | Subject | Status there |
 |---|---|---|
-| [CTR-PQZ-0055](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0055) | The gate step, the four sets, the full gate, fuzzing, the review; the pending runs | BUILT; the full gate, the arm64 job and the calibration pending |
+| [CTR-PQZ-0055](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0055) | The gate step, the four sets, the full gate, fuzzing, the review; the pending runs | BUILT; the calibration done 2026-12-15 (Task 17); the full gate and the arm64 job pending; for the revision, the calibration of `row[10]` (Task 23) |
 
 ## 7. What L2 needs from L1, and what L2 must do itself
 
 Revised 2026-12-15 (owner: 1,024 signers; a key blob per member). The figures marked [estimate] are computed from
-the gas schedule, not measured; the plan's Task 21 measures the list's part.
+the gas schedule, not measured; the plan's Task 21 measures the list's part and Task 23 the row.
+
+**The prices used** are those of the fork the SCaaS chains run, Amsterdam [repo:
+`pqz-core/nethermind/chain/scaas-testnet/genesis.json`, EIP-7976, EIP-8037 and EIP-8038 on]: a cold account access
+3,000 (EIP-8038; [the measured note](../../research/2026-11-30-gas8037-gasleft.md)); the calldata floor 15,000 + 64
+gas a byte (EIP-7976; [evm.md](../../networks/evm.md)); 1,530 state gas a byte, 120 B a new account and 64 B
+(97,920) a storage slot written for the first time (EIP-8037). Taken from the EIPs and not confirmed in this
+repository: 100 for the read of `EXTCODECOPY` after the cold charge, and a cold `SLOAD` unchanged at 2,100. The 150
+a signer for the loop and the 50,000 for the base and the call are this spec's guesses. Task 21 pins the measured
+figures in place of each. (Before the fix round the table held 2,600 and the EIP-7623 floor, which are not
+Amsterdam's.)
 
 - **From L1:** the address and the input layout of CTR-PQZ-0052; `OP_SELFTEST` and its constant, so a verifier
   contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 1,024 signers
@@ -126,35 +136,69 @@ the gas schedule, not measured; the plan's Task 21 measures the list's part.
 - **The list of member keys** ([CTR-UA-0077](../../decisions/CTR-UA-0077.md), the one place of the rule;
   SPECIFIED). A member's key is the blob the registry wrote when the member registered its `fndsa512` UA; nothing
   is copied. The group's list holds the blob addresses by member index, in pages of 128. A join names a UA and the
-  contract takes the address from the registry's record, so a list cannot name a key its UA did not register, and a
-  key is in a list once. A use copies the selected keys from their blobs straight into the precompile's `keys`.
-  The library that does this is built in this branch (the plan's Task 21) and is linked into the registry by L2.
+  contract takes the address from the registry's record, read at the generation that holds it
+  ([CTR-UA-0070](../../contracts/accounts.md#CTR-UA-0070)), so a list cannot name a key its UA did not register. A
+  key is in a list once, after every call: a join, a replacement, and two entries of one call are all refused when
+  they would put a blob in twice. The signer bitmap gives distinct indexes and this rule gives distinct keys; L2
+  needs both, because the proof accepts a repeated record (CTR-PQZ-0045). A use copies the selected keys from their
+  blobs straight into the precompile's `keys`, in the frame that calls the precompile. The library that does this
+  is built in this branch (the plan's Task 21) and is linked into the registry by L2.
 
 **One use, all N members signing, a body of `MAX_BODY`** [estimate, but the row at 512]:
 
 | Part | N = 512 | N = 1,024 |
 |---|---|---|
-| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; refused above 8.0 M (CTR-PQZ-0053) |
-| its length term, `3·⌈len/32⌉` | 0.05 M | 0.10 M |
-| memory, one region for the input (548,410 / 1,028,154 B) | 0.63 M | 2.12 M |
-| the key blobs: per signer a cold account 2,600, the copy 87, the loop about 150 | 1.45 M | 2.91 M |
-| the list: 4 / 8 pages | 0.02 M | 0.04 M |
-| calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1.43 M | 1.75 M |
-| the transaction's base and the call | 0.05 M | 0.05 M |
-| **total** | **≈ 8.2 M** | **11.6 to 13.2 M**; 15.0 M with the row at 8.0 M |
-| left under 2^24 = 16.78 M | 8.6 M | 3.6 to 5.2 M; 1.8 M with the row at 8.0 M |
+| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; the placeholder 8,000,000 until Task 23, and a calibrated row at or above it goes to the owner (§9 item 21) |
+| its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
+| memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 | 2,112,673 |
+| the key blobs: per signer a cold account 3,000, the read 100, the copy of 29 words 87, the loop about 150 (3,337 a signer) | 1,708,544 | 3,417,088 |
+| the list: 4 / 8 pages, each a cold slot 2,100, a cold account 3,000, the read 100 and the copy of 80 words 240 (5,440 a page) | 21,760 | 43,520 |
+| calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
+| the transaction's base and the call | 50,000 | 50,000 |
+| **total** | **8,435,562 (≈ 8.44 M)** | 7,473,127 and the row: **12.07 to 13.67 M**; 15,473,127 with the row at 8,000,000 |
+| left under 2^24 = 16,777,216 | 8.34 M | 3.10 to 4.70 M; 1,304,089 with the row at 8,000,000 |
 
-- **1,024 signers fit one transaction.** What is left pays L2's own work (the meta-transaction, the digest, the
-  threshold, the events), which L2 measures. The EIP-7623 floor (40 gas a byte, 4.38 M at 1,024) is below the
-  total and does not apply.
+- **1,024 signers fit one transaction by this estimate; the measurement decides.** Task 21 pins the list's part
+  (the copy of the keys and the pages) and Task 23 the row; the table then holds the measured figures. What is left
+  pays L2's own work (the meta-transaction, the digest, the threshold, the events), which L2 measures. With the row
+  at 8,000,000 that is 1.30 M: if L2's work does not fit beside the calibrated row, the numbers go to the owner.
+- **The calldata floor does not set the charge.** EIP-7976's floor for these bytes is 15,000 + 64 · 109,591 =
+  7,028,824 at 1,024 signers (15,000 + 64 · 89,111 = 5,718,104 at 512), below the total at both sizes. L2's own
+  calldata raises it by 64 a byte; L2 checks its whole transaction against it.
+- **No key crosses a call.** The copy runs in the frame that calls the precompile (CTR-UA-0077 items 5 and 7), so
+  the memory row is paid once. Keys returned from another frame would pay a second region of 918,528 B, 1,695,330
+  gas, more than the 1.30 M left at the ceiling; the rule excludes that form.
 - **As it was before this revision:** each key read through the registry, about 21,000 gas a member: 10.75 M at
   512 (17.1 M in all, over the cap) and 21.5 M at 1,024. That estimate was the reason for the cap of 512.
-- **A membership change** writes one page per 128 entries it touches: 4.10 M state gas for a full page, 0.43 M for
-  a list of 8 members; per joined member one read of its registry record (2,100) and the scan for a key already in
-  the list. **A full list of 1,024** is eight calls of one page each: 32.8 M state gas in all; the scans are about
-  24 M regular gas over the eight calls and at most about 5.6 M in one. So each call is under 2^24 of regular gas
-  and fits a block gas limit of 12 M (regular plus state, EIP-8037). The calls are independent: no creation
-  protocol is needed; when a group may be used is L2's.
+- **A membership change: its state gas** [estimate, EIP-8037]. It writes one page blob per 128 entries it touches,
+  `(120 + 1 + 20·n) · 1,530` for a page of `n` entries: 4,101,930 for a full page, 429,930 for a list of 8. A
+  storage slot written for the first time is 97,920 more: a page's pointer slot at the page's first write, and the
+  length if it has a slot of its own. A pointer rewritten or cleared later is no new state. The blob a change
+  replaces stays (a blob is never deleted), so every later change of a full page adds its 4,101,930 again.
+  **A full list of 1,024 built in eight calls** of one page each is 8 · (4,101,930 + 97,920) = 33,598,800 state gas
+  (the blobs 32,815,440, the eight pointer slots 783,360), and 97,920 more if the length has its own slot; one call
+  is 4,199,850 (4,297,770 with a fresh length slot).
+- **A membership change: its regular gas** [estimate; nothing here is measured]. Per joined or replacing member the
+  read of its registry record, and the scan for a key already in the list: 523,776 comparisons over the eight
+  calls of a full build and 122,816 in the last one, about 24.1 M and 5.65 M at the 46 gas a comparison the
+  earlier estimates imply.
+  - *The record is held in the group's generation:* one cold slot a member, 2,100; 268,800 for a page of 128.
+  - *The record is held in an earlier generation.* A line registers `fndsa512` in one generation only [repo:
+    `UARegistry._kindRule`], so for a group in a later generation this is the case of every member. The join uses
+    the registry's one walk and reads the record at its holder, as every forwarding reader does (CTR-UA-0070): one
+    call a generation, at most 15 below the group's (`MAX_GENERATION` = 16). Each generation on the way reads its
+    own record slot cold: at the deepest line 16 · 2,100 = 33,600 a member and 128 · 16 · 2,100 = 4,300,800 for a
+    page of 128, before the cost of the calls themselves, which is not estimated.
+  - A use reads no record: it takes the blob addresses from the pages. Its budget above does not depend on the
+    generation.
+- **A membership change: what must fit** (EIP-8037). Per call, the regular gas is at most 2^24 and regular plus
+  state gas is at most the block gas limit of the chain. The last call of a full build is about 5.65 M + 0.27 M
+  regular and 4.20 M state, 10.1 M in all, when the records are local, and about 5.65 M + 4.30 M + 4.20 M = 14.15 M
+  before the walk's calls at the deepest line. So no block gas limit is promised for a batch of 128: a call takes
+  as many entries as its caller gives, and a caller that does not fit gives fewer (a page written in two calls pays
+  its blob twice; the smallest call, one member, is about the page's own state gas). Task 21 measures both cases, per call the regular and the state
+  gas, and reports the largest batch that fits 2^24 of regular gas and, as an example, 12 M of regular plus state.
+  The calls are independent: no creation protocol is needed; when a group may be used is L2's.
 - **The transaction's size** at 1,024 signers is about 110 KB of calldata. L2 checks it against the size a node's
   transaction pool accepts.
 - **The list does not depend on the precompile.** Any verifier reads the same blobs and pages. Whether a software
@@ -175,18 +219,25 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
    counts the tests it had to touch.
 4. **Determinism of the verdict** across back-ends and targets (CTR-PQZ-0051).
 
-**For the revision of 2026-12-15** (§11; the plan's Part C), three more:
+**For the revision of 2026-12-15** (§11; the plan's Part C), four more:
 
 5. **The cap is 1,024 at every layer, and one figure decides it at each.** `count` = 1,024 with `hi(1,024)` bytes is
    priced at `row[10]` and reaches the library; `count` = 1,025 is refused; `hi(1,024) + 1` bytes is the failed call.
    The mutant "the cap left at 512" is killed at each layer by a test of that layer: the crate, `pqz-ffi`, the plugin,
    the schedule tool, `Calibrate`.
 6. **Nothing at `k` ≤ 9 moves but the one bound.** Every committed vector row, every regenerated proof and the
-   `OP_SELFTEST` word are byte-identical before and after; the rows `k` = 3 to 9 and the self-test price of the
-   installed schedule are byte-identical. The only change an old input can see is `hi(count)`, 166 B higher.
+   `OP_SELFTEST` word are byte-identical before and after, but the one negative that names the old cap (`count`
+   = 513, which moves to 1,025 with the cap: the plan's Task 18); the rows `k` = 3 to 9 and the self-test price of
+   the installed schedule are byte-identical. The only change an old input can see is `hi(count)`, 166 B higher: a
+   length in that band was the failed call at `count` = 512 and a miss below it, and is now priced at its row and
+   refused with the zero word ([the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
 7. **The list of member keys builds the precompile's `keys`** (CTR-UA-0077): for the N = 64 and N = 513 vector rows,
    the bytes the library copies for a list of those rows' keys are the row's `keys`, byte for byte, for the full
-   bitmap and for a bitmap with gaps; a blob the registry did not write for that UA cannot enter a list.
+   bitmap and for a bitmap with gaps; a blob the registry did not write for that UA cannot enter a list, whether
+   the record is held in the group's generation or in an earlier one; no call leaves a key in a list twice.
+8. **No placeholder on a kept chain, and the installed rows are the calibration's** (§9 item 21): the two
+   chainspec tools refuse the placeholder row by name, and the plugin's test of the installed schedule compares
+   every row with the committed calibration files.
 
 **Code under the feature `test-hooks`** (the injected proof fault of `prove`, the fault-hook library of `pqz-ffi`)
 does not change in the revision. If the build has to touch it, that part runs its affected steps only.
@@ -249,8 +300,9 @@ does not change in the revision. If the build has to touch it, that part runs it
     path of Task 17 Step 2, so the schedule gets a new timestamp by the tool's wall-clock rule; the roll-out on a
     chain is the owner's (§10 item 16).
 17. **The member list is pages of 128 blob addresses** (2026-12-15, owner: no; CTR-UA-0077 item 4 and its table).
-    A slot per entry leaves about 1.5 M under the cap at 1,024 signers with the row at its upper estimate; one blob
-    of all addresses costs 31.5 M state gas for every change of a large group.
+    A slot per entry adds 1,024 · 2,100 − 43,520 = 2,106,880 to one use at 1,024 signers: 14.18 to 15.78 M, which
+    leaves about 1.0 M under the cap with the row at its upper estimate, and 17.58 M with the row at 8,000,000,
+    above the cap. One blob of all addresses costs 31.5 M state gas for every change of a large group.
 18. **No hash check at a use, and no hash of the keys in the group record** (2026-12-15, owner: no; CTR-UA-0077
     item 6). The address of a key blob comes from the registry's record and its code cannot change, so a hash would
     check nothing a caller can influence. What the members sign is bound to the list by L2.
@@ -260,11 +312,31 @@ does not change in the revision. If the build has to touch it, that part runs it
 20. **One `MAX_BODY` for every `k`** (2026-12-15, owner: no). The figure rises from 68,438 to 68,604 B for every
     `count`, so `hi(count)` is 166 B higher at `k` ≤ 9 too. A bound per `k` would need a table in the plugin, which
     today needs the one exported limit.
-21. **The `k` = 10 row is the placeholder 8,000,000 until its calibration, and a calibrated row above it goes to
-    the owner** (2026-12-15, owner: no). "Eight rows or none" needs a row in the installed schedule as soon as the
-    code holds `k` = 10, before the owner's timing window. The placeholder is above the upper estimate, so it never
-    under-prices; it is not a price and no document quotes it as one. The same figure is the ceiling: with the row
-    at 8.0 M one use at 1,024 signers still leaves 1.8 M under 2^24 (§7).
+21. **The `k` = 10 row is the placeholder 8,000,000 until its calibration; no kept chain takes it; the final rows
+    are the calibration's** (2026-12-15, owner: no; rewritten in the fix round, review row C-3). "Eight rows or
+    none" needs a row in the repository's schedule file as soon as the code holds `k` = 10, before the owner's
+    timing window. The placeholder is an estimate's ceiling and not a measurement. A chainspec that holds it charges
+    it: once the schedule's timestamp passes, a call with `count` 513 to 1,024 pays 8,000,000 and the length term
+    (8,096,390 at the largest input), and no rise then keeps a row that was too low. Nothing shows it is high
+    enough. So:
+    - **The mark.** At `k` = 10 the figure 8,000,000 is the placeholder in every file. A calibrated `row[10]` at or
+      above 8,000,000 stops at the owner with the numbers (Task 23), so no calibrated row equals it.
+    - **No kept chain takes it.** The placeholder row is for the repository's schedule file and the throwaway chains
+      of tests. The two tools that write a chainspec, `chain/add-schedule.py` and `chain/patch-chainspec.py`, refuse
+      a result whose schedules hold it, by name (`PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`) and before anything is
+      written, unless the call states that its output is a throwaway test file. That statement is refused together
+      with `--testnet-reset` (the path that writes the SCaaS testnet's genesis) and for chain id 22777. Each tool's
+      `--check` holds the refusal with its control one step below the figure, and CI runs both self-checks (the job
+      step of `ci.yml` that runs the chain scripts' self-checks). The run book's roll-out step names the check. The
+      roll-out of schedule 2 is after Task 23 (§10 item 16).
+    - **The final rows are the calibration's.** The plugin test of the installed schedule
+      (`Installed_schedule_activates_fndsa_multi` in `SpecTests.cs`, which today compares the seven rows with Task
+      17's combined file) compares, after Task 20, the rows `k` = 3 to 9 and the self-test price with that file and
+      `row[10]` with the placeholder, under that name; after Task 23, `row[10]` with the highest gas of Task 23's
+      three committed pass files, and it then fails on the placeholder. No row of `chain/engine-pqz.json` passes it
+      without a committed calibration file that holds it.
+    The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,304,089 under 2^24 (§7)
+    for L2's own work.
 
 ## 10. Owner items
 
@@ -336,7 +408,8 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
     verifier of the aggregate proof in Solidity is not sized; if it is wanted, its gas goes to the owner first
     ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
 16. **The roll-out of schedule 2** on the SCaaS testnet (a reset, or a later timestamp on the running chain) is
-    the owner's, as every roll-out is.
+    the owner's, as every roll-out is. It is not before Task 23: a schedule that holds the placeholder row goes to
+    no kept chain, and the tools refuse it (§9 item 21).
 
 ## 11. Revision 2026-12-15: 1,024 signers
 
@@ -347,7 +420,7 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
 | `count`, `k`, `MAX_BODY`, `FNDSA_MULTI_MAX_INPUT`, `hi(count)`, the eight rows, the `k` = 10 price, the schedule, the vectors, the corpus | [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024), with the built figure beside each |
 | The budget of one use at 512 and at 1,024; what L2 gets | §7 |
 | The list of member keys | [CTR-UA-0077](../../decisions/CTR-UA-0077.md) |
-| The tests that carry the revision; `test-hooks` | §8 items 5 to 7 |
+| The tests that carry the revision; `test-hooks` | §8 items 5 to 8 |
 | The calls made in it | §9 items 5 and 16 to 21 |
 | The rulings and what is open | §10 items 13 to 16 |
 | The build | the plan's Part C, Tasks 18 to 25 |
@@ -372,3 +445,13 @@ CTR-PQZ-0045, 0047, 0051, 0052, 0053 and 0054, each with a Change line. In the c
 the calibration records (at `k` ≤ 9: 71.5 to 85.9 ms and 175 to 185 MiB). They are not priced. If the cold call at
 `k` = 10 is far above the others, the open point of CTR-PQZ-0055 (building the setups at start-up) is decided with
 it.
+
+**Fix round 2026-12-15** (the review of this revision by Codex, areas A to F; each row verified by Codex before its
+fix, [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). §7: the budget at Amsterdam prices and with the calldata
+floor of EIP-7976 (was 11.6 to 13.2 M, 15.0 M and 1.8 M left at the placeholder; now 12.07 to 13.67 M, 15.47 M and
+1.30 M); the state gas of a membership change with its pointer slots; a member whose record an earlier generation
+holds; no fixed block limit promised for a batch. §8 items 6 to 8. §9 items 17 and 21 (the placeholder is charged
+where a chainspec holds it; the two checks; "at or above" for the stop). §10 item 16. CTR-UA-0077 items 2, 4, 5
+and 7 and its table. The revision table: the `hi(count)` row, the prices rows, the challenge families. The plan's
+Tasks 18 to 21 and 23. The owner's rulings are untouched: 1,024 in this branch, a blob per member, no software
+path, per-record salts, no rise.

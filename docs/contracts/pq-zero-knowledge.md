@@ -3301,8 +3301,11 @@ figure it names.** When the build is done the figures move into the rules and th
 changes: no transcript, relation, frame, identifier or `proofSystemId` moves, so no proof made at `k` ≤ 9 changes.
 Nothing in the source stands against it [pin]: `count` is 16 bits on the wire here and the frame's record count is
 `LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every padded batch from 8 to `2^16` at Falcon-512
-(`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of every setup already covers all nine
-challenge families ([CTR-PQZ-0051](#CTR-PQZ-0051)); the bound `δ` of [CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
+(`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of every setup already covers every
+challenge family of the two installed catalogs: 11 combinations of ring dimension and weights, nine of them outside
+Akita's production ladder and checked by the exact-integer patch ([CTR-PQZ-0051](#CTR-PQZ-0051)), two on the ladder
+and checked against its table of integers, among them (128, 31, 0), which `k` = 10 uses
+(`akita-challenges` `config.rs`); the bound `δ` of [CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
 
 | Rule | Figure | Built (512) | Revision (1,024) |
 |---|---|---|---|
@@ -3313,13 +3316,13 @@ challenge families ([CTR-PQZ-0051](#CTR-PQZ-0051)); the bound `δ` of [CTR-PQZ-0
 | CTR-PQZ-0051 | the verifier's peak memory | 14,288 KB at N = 512 | measured at N = 1,024 by Task 18; the bound stays the input limit |
 | CTR-PQZ-0051 | the Akita setup | one per `k` = 3 to 9, built at first use | one per `k` = 3 to 10, built at first use; the cold first call and the peak memory at `k` = 10 are measured by the calibration (Task 23). The open point of [CTR-PQZ-0055](#CTR-PQZ-0055), whether start-up builds the setups, covers `k` = 4 to 10 |
 | [CTR-PQZ-0052](#CTR-PQZ-0052) | `count` | 1 to 512 | 1 to 1,024 |
-| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: a body of 68,439 to 68,604 B at `k` ≤ 9 now pays its row and is refused in `pqz-ffi` (`BAD_FRAME`) instead of being a miss |
+| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: the band is the 166 B above the built `hi(count)` (a body of 68,439 to 68,604 B at `k` ≤ 9). Built: at `count` = 512 a length in it (548,245 to 548,410 B) is above the limit, so it is the failed call; at `count` below 512 it is a miss. Revision: at every `count` it pays `row[k]` and the length term, reaches `pqz-ffi` and is refused with status 0 and the zero word. The diagnostic follows the content: `BAD_KEY` (a key that is not canonical, checked before the frame), `BAD_FRAME` (the frame's lengths do not agree), `REJECTED` (a frame whose lengths agree, refused by the opening check) |
 | [CTR-PQZ-0053](#CTR-PQZ-0053) | the priced range | 1 ≤ `count` ≤ 512 | 1 ≤ `count` ≤ 1,024 |
 | CTR-PQZ-0053 | the scan a caller must pay for first | up to 512 keys (262,144 coefficients) | up to 1,024 keys (524,288 coefficients) |
 | CTR-PQZ-0053 | the schedule | all seven rows `k` = 3 to 9 and the self-test price, or none | all eight rows `k` = 3 to 10 and the self-test price, or none |
-| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | `k` = 3 to 9 **unchanged**, `fndsaMultiSelftestGas` unchanged (2,347,000, the smallest row). `row[10]` by the same formula from `t_10` at N = 1,024, three passes, the highest gas kept (spec §9 item 15). Until that run the row is the placeholder 8,000,000, which is not a price. [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
+| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | `k` = 3 to 9 **unchanged**, `fndsaMultiSelftestGas` unchanged (2,347,000, the smallest row). `row[10]` by the same formula from `t_10` at N = 1,024, three passes, the highest gas kept (spec §9 item 15). Until that run the row is the placeholder 8,000,000: not a calibrated price, but the price a chain charges if its chainspec holds it, so no kept chain takes it and the chainspec tools refuse it (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
 | CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2, rebuilt with eight rows by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16) |
-| CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` above 8,000,000 (a p99 above 21.3 ms): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7) |
+| CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` at or above 8,000,000 (a p99 of about 21.3 ms or more): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7) |
 | [CTR-PQZ-0054](#CTR-PQZ-0054) | known answers | N = 1, 8, 9, 64 | and N = 513 (padded to 1,024) |
 | CTR-PQZ-0054 | the `BAD_COUNT` rows | `count` = 0; `count` = 513 | `count` = 0; `count` = 1,025 |
 | CTR-PQZ-0054 | the calibration corpus | `k` = 3 to 9, 231 inputs | `k` = 3 to 10, 264 inputs |
@@ -3458,7 +3461,7 @@ runs Aerie's Falcon-512 parameter set at the pin, unchanged: challenge field `F_
 of Akita `e023b6a46143f7b23199ccecb2684192baf7b640` under its `dev-protocol` feature; 128-bit knowledge soundness in
 the classical random-oracle model for every admitted padded batch (`specs/falcon.md` §2.1 and §6.4,
 `specs/falcon-ledger.md`). One check over these parameters is computed another way with the same result on them:
-the min-entropy check of the nine challenge families of Aerie's catalog, in exact integers (Akita patch
+the min-entropy check of the nine challenge families of Aerie's catalog that are outside Akita's production ladder, in exact integers (Akita patch
 `0001-integer-min-entropy`, CTR-PQZ-0049, CTR-PQZ-0051). No parameter, sampler or bound moves. What the source itself
 says is missing [pin]:
 
@@ -3574,7 +3577,7 @@ precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_p
   - **Floating point, the inventory's result.** The plan inventories floating point on the verify path before
     anything else is built. It found one use on the path of every verifier and prover setup: the min-entropy check
     of a fold-challenge family (`akita-challenges` `config.rs`, `log2_support_bits` in `f64` with libm `log2`), which
-    the validation of Aerie's compiled-in catalog reaches for its nine families. No input byte reaches it, and a
+    the validation of Aerie's compiled-in catalog reaches for its nine families outside Akita's production ladder (the families on the ladder are checked against a table of integers). No input byte reaches it, and a
     refusal there refuses every proof. It is replaced by exact integers (Akita patch `0001-integer-min-entropy`,
     spec §10 item 6): the support `C(D, w)·C(w, p1)·2^w` is below `2^r` exactly when its bit length is at most `r`. The
     result equals the float check's on the nine catalog families and on the tested grid of the dimensions the
