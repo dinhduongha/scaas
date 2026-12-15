@@ -229,8 +229,8 @@ mutant sweep run on CI at Task 38.
   In this build without `zether`, run `--test pqz_pool_registration registration_with_a_family_without_its_signer_refused`
   red then green and use the same features and filter for `missing-signer-family-dropped`. Assert the test ran.
   Keep `default_registration_carries_both_families` in the build with both signers.
-- For changes to the shared profile backend follow the [profile storage tests](#profile-pool-tests)
-  and their group-end checks.
+- If Task 6 builds the shared profile backend, run the full checks in
+  [profile storage tests](#profile-pool-tests) once at the close of Tasks 2–20 and 26, before Task 27 starts.
 - **G-sets** runs only at group ends. Run all built pool tests at `n2048-kmax1024` and `n2560-kmax16384`
   with `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`. Apply G-sdk's
   additional profile features only to the profile tests at each set.
@@ -672,8 +672,11 @@ with default features and once each with `test-hooks`.
   write error after the profile manifest is published. Leave the published files in place and verify
   the new revision on reopen, including anchor recovery under [CLI-UPR-0028](../../decisions/CLI-UPR-0028.md).
   Each failure must return the injected error, no partial results and zero sends. Compare entries,
-  completion cursor and key coverage including content evidence against the same complete revision. Retry
-  from each reopened state and match a successful run with one advance, no duplicates and zero sends.
+  completion cursor and key coverage including content evidence against the same complete revision. Test
+  each retry twice from separate fixtures, once after reopen and once in the same SDK session.
+  Count checkpoint publications across failure and retry. Require exactly one for the range, before
+  the error if the new revision survived and on retry otherwise. Match the successful scan's results
+  with no duplicates and zero sends.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=8`): `cache-survives-reorg` killed by `reorged_pointer_bytes_fetched_again`,
   `trust-opening-before-replay` by `replay_withholds_openings_until_rechecked`,

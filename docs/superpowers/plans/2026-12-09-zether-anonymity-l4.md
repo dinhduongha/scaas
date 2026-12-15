@@ -212,8 +212,9 @@ broad Clippy, G-deps and G-fmt. Commit the group's moved pins (including gas and
 old → new figures. Fix each failure in its own commit citing the responsible task's SHA. No PQZ set or gate
 applies. Task 35 runs the full matrix and the whole-list mutant sweep on CI.
 
-- For changes to the shared profile backend follow the [profile storage tests](2026-12-09-pqz-anonymity-l4.md#profile-pool-tests)
-  and their group-end checks.
+- If Task 5 builds the shared profile backend, run the full checks in
+  [profile storage tests](2026-12-09-pqz-anonymity-l4.md#profile-pool-tests) once at the close of
+  Tasks 1–19, before Task 20 starts.
 - **G-sdk** runs in `clients/scaas-sdk`. Per task use CI's `scaas-sdk` features with `zether-anon` added
   (the pool cell). Run `../../scripts/capped cargo test --locked --features <cell>` with the task's test
   files or filtered library tests and build with those features. Keep the pool cell without `user-profile`
@@ -554,8 +555,11 @@ content evidence with the checkpoint and restore them with the matching local st
   write error after the profile manifest is published. Leave the published files in place and verify
   the new revision on reopen, including anchor recovery under [CLI-UPR-0028](../../decisions/CLI-UPR-0028.md).
   Each failure must return the injected error, no partial results and zero sends. Compare entries, line
-  heads, cursor and key coverage including content evidence against the same complete revision. Retry
-  from each reopened state and match a successful run with one advance, no duplicates and zero sends.
+  heads, cursor and key coverage including content evidence against the same complete revision. Test
+  each retry twice from separate fixtures, once after reopen and once in the same SDK session.
+  Count checkpoint publications across failure and retry. Require exactly one for the range, before
+  the error if the new revision survived and on retry otherwise. Match the successful scan's results
+  with no duplicates and zero sends.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=6`): `ckpt-epoch-ignored`; `ckpt-hash-unchecked`;
   `ckpt-assoc-root-unchecked`, `reuse-opening-before-replay` each killed by its test.
