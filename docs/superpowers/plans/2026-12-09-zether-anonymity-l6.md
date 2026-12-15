@@ -457,6 +457,11 @@ rebuild, never "nothing was signed or sent" (review P-6's twin); under `--yes` t
 answers every confirm but a seed's reveal) until question 1 is answered, and the test pins exactly that, so the
 answer moves one test.
 
+**Added (re-review 5, L6-13).** The chosen change `q` (ZAP-0059's chosen change, CLI-QR-0002) is a named option of
+both withdraws, passed to the SDK unchanged. Under `CREATOR`, from a note of 100 with a payout of 91 and `q = 7`: at fee 2
+the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
+offers 4. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
+
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`, each killed by
   its test (`n` at that prompt: zero sends of that build; `y` as the control); `rebuild-n-says-nothing-sent`, killed
   by the test that reads the live first attempt's id and state.
@@ -662,10 +667,14 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
     Require `Argument` and no seal for each substitution and the second use. On receipt, change the
     tag, use another receiver or seal under the other pool's purpose, one change per run (`SealOpen`).
     Use a fresh valid transfer at the ciphertext bound as the control. In a separate run, append one byte
-    to the ciphertext and require `Argument`. After a successful open, a bad tag and the oversized-input
-    refusal, each in its own run, retry the original valid seal on the same session. Require `Argument`
+    to the ciphertext and require `Argument`. After a successful open, a bad tag, the oversized-input
+    refusal and each fixed-length refusal (re-review 5, L6-12), each in its own run, retry the original valid seal on
+    the same session. Require `Argument`
     on every retry. Each failed receive, including each retry, must yield no key handle and zero registry reads.
-    Count the binding's input copies with a test-build counter (re-review 4, L6-11). For the ciphertext one
+    Count the binding's input copies with a test-build counter (re-review 4, L6-11). The counter sits in the
+    JS harness around the instance's allocator export, captured at instantiation as the production-export check
+    captures the instance, so it also counts a copy the generated glue makes before the Rust body runs; the binding
+    checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). For the ciphertext one
     byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
     with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
   - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
@@ -699,7 +708,10 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
   approval valid after sealing). Each retry test must kill its own mutant. Use `pool-session-reuse-success`
   (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
   and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
-  The copy counter must kill `pool-copy-before-length-check` (copy every field before checking the lengths).
+  The copy counter must kill `pool-copy-before-length-check` (copy every field before checking the lengths)
+  and `pool-glue-copies-before-check` (a field taken as an owned byte array the glue copies, the Rust check unchanged).
+  The fixed-length retries must kill `pool-session-reuse-length` (return `Argument` for a wrong fixed length before
+  consuming the session).
   Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
   production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `zether-pool L6 T13: the pool's calls in the bindings' list`.

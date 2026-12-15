@@ -18,3 +18,7 @@ Change (2026-12-15, L6-4 and L6-5, SPECIFIED). A browser handle is local to one 
 [browser custody rule](../clients/scaas-sdk.md#pool-web-custody), the view-key exception permits a sealed
 transfer to the watching device the user approves. Each pool must pass a transfer test between fresh
 instances and an automated check for aliases to secret memory in the production binding before enablement.
+
+Change (2026-12-16, owner: no, status: SPECIFIED; re-review 5, Opus L6-12). The receiver's length checks of the
+[browser custody rule](../clients/scaas-sdk.md#pool-web-custody) precede every copy of a field into wasm memory,
+including the copy the generated binding glue makes before the Rust body runs.
