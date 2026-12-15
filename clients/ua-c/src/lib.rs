@@ -26,6 +26,10 @@ use ua::wallet as uw;
 pub const SCAAS_UA_ABI_VERSION: u32 = 8;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
+// The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
+// apart (`--target-dir target/vectors`), never a shipped one; tests/refuse_vectors.rs proves that a build turning on
+// scaas-ua's `vectors` without it still stops here.
+#[cfg(not(feature = "vectors"))]
 const _: () = assert!(
     !ua::build::VECTORS,
     "ua-c must not build scaas-ua with feature `vectors`"
@@ -3622,6 +3626,59 @@ pub extern "C" fn scaas_ua_wallet_payment_kem_key(
 #[no_mangle]
 pub extern "C" fn scaas_ua_payment_kem_key_free(k: *mut ScaasUaPaymentKemKey) {
     free(k)
+}
+
+/// The payment KEM key's `kemPk` (SCAAS_UA_KEM_PK_LEN bytes) and its `kemPkHash` (keccak256 of it, the registered word).
+#[no_mangle]
+pub extern "C" fn scaas_ua_payment_kem_pk(
+    k: *const ScaasUaPaymentKemKey,
+    out1601: *mut u8,
+    out_hash32: *mut u8,
+) -> ScaasUaStatus {
+    run(|| {
+        let k = &handle(k)?.0;
+        let pk: [u8; SCAAS_UA_KEM_PK_LEN] = k
+            .kem_pk()
+            .try_into()
+            .map_err(|_| fail(SCAAS_UA_ERR_INTERNAL))?;
+        put(out1601.cast(), pk)?;
+        put(out_hash32.cast(), k.kem_pk_hash())
+    })
+}
+
+/// Test-only (feature `vectors`, zether-pool L3 controller call 25d; never in a shipped build, not in the header): ua-rs's
+/// test door of the rows that need a secret, fixed randomness or the test string, on the wallet `w` and spend handle `s`
+/// (each NULL when the command reads none). Built only by the test runner, apart: `cargo build --locked --features vectors
+/// --target-dir target/vectors`.
+#[cfg(feature = "vectors")]
+#[no_mangle]
+pub extern "C" fn scaas_ua_vectors_pool_call(
+    w: *const ScaasUaWallet,
+    s: *const ScaasUaPoolSpend,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        let w = if w.is_null() {
+            None
+        } else {
+            Some(&handle(w)?.0)
+        };
+        let s = if s.is_null() {
+            None
+        } else {
+            Some(&handle(s)?.0)
+        };
+        let r = ua::facade::zether_pool::cmd::vectors_pool_call(
+            w,
+            s,
+            text(cmd)?,
+            cstr(request_json)?,
+        )?;
+        write_str(out_json, out_len, &r)
+    })
 }
 
 /// A free pool command (door 1: builders and digests, the tree calls, the payer's checks, the key digest, the ragequit

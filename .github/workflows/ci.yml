@@ -111,7 +111,7 @@
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked); go vet ./...; LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked); dotnet test Scaas.Ua.Tests
 #   clients/ua-cxx:        cargo clippy --locked --all-targets -- -D warnings; cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
-#   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift); cc ... tests/smoke.c (C99 smoke); python3 -m unittest -v tests.test_vectors;
+#   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift, release refuses vectors); cc ... tests/smoke.c (C99 smoke); cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings; cargo build --locked --features vectors --target-dir target/vectors (the test-only library, never shipped); python3 -m unittest -v tests.test_vectors;
 #                          tests/asan-smoke.sh (smoke.c and the staticlib under AddressSanitizer: RUSTC_BOOTSTRAP=1 for -Zsanitizer, test build in target/asan only, owner 2026-11-06)
 #   clients/ua-qt:         cmake -S . -B build -G Ninja (QMAKE, CMAKE_PREFIX_PATH set) && cmake --build build && QT_QPA_PLATFORM=offscreen ctest
 #   clients/scaas-ct:      cargo clippy --locked --all-targets --features vectors -- -D warnings; cargo test --locked; cargo test --locked --features vectors
@@ -1691,6 +1691,12 @@ jobs:
           cc -std=c99 -Wall -Wextra -Werror -Iinclude tests/smoke.c target/debug/libscaas_ua_c.a -lpthread -ldl -lm -o target/smoke
           target/smoke
           c++ -fsyntax-only -x c++ include/scaas_ua.h
+      # the test-only library (controller call 25d): feature `vectors` in its own target directory, read only by the
+      # ctypes test below for the fixed-randomness and secret rows; no release build or package script builds it
+      - name: test-only library (feature vectors)
+        run: |
+          cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings
+          cargo build --locked --features vectors --target-dir target/vectors
       - name: vectors (ctypes)
         run: python3 -m unittest -v tests.test_vectors
       - name: C smoke under AddressSanitizer

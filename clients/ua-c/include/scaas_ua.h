@@ -1888,6 +1888,13 @@ ScaasUaStatus scaas_ua_wallet_payment_kem_key(const ScaasUaWallet *w,
 void scaas_ua_payment_kem_key_free(ScaasUaPaymentKemKey *k);
 
 /**
+ * The payment KEM key's `kemPk` (SCAAS_UA_KEM_PK_LEN bytes) and its `kemPkHash` (keccak256 of it, the registered word).
+ */
+ScaasUaStatus scaas_ua_payment_kem_pk(const ScaasUaPaymentKemKey *k,
+                                      uint8_t *out1601,
+                                      uint8_t *out_hash32);
+
+/**
  * A free pool command (door 1: builders and digests, the tree calls, the payer's checks, the key digest, the ragequit
  * verifier, the custody check, the signing calls on key handles, the auditor link read) on `request_json`: its JSON answer
  * into `out_json`. A size query runs the command again.

@@ -26,6 +26,7 @@ a digest or a message the caller built and nothing to check it against.";
 /// modules' types exist only under feature `vectors`, the test-only build).
 const SURFACE: &[(&str, &str)] = &[
     ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call PoolCommand POOL_COMMANDS PoolHandles pool_keys_load POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
+    ("facade/zether_pool/cmd/vectors.rs", "vectors_pool_call"),
     ("facade/zether_pool/keys.rs", "CIRCUIT_LEGO from_transcript key_digest PoolKeys POOL_TRANSCRIPT_LEN vectors_test_string vectors_transcript_hashes"),
     ("facade/zether_pool/link.rs", "LinkCredit LinkLabel LinkRead pool_link_read"),
     ("facade/zether_pool/mod.rs", "cmd keys link pool_crate_version published ragequit tree typed wire"),

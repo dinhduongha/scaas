@@ -1561,6 +1561,7 @@ for name, res, args in [
     ("pool_view_import", st, [u8, P, P, P]),
     ("pool_view_call", st, [P, u8, u8, P, P, P]),
     ("pool_view_free", None, [P]),
+    ("payment_kem_pk", st, [P, P, P]),
 ]:
     f = getattr(LIB, "scaas_ua_" + name)
     f.restype, f.argtypes = res, args
@@ -3618,6 +3619,742 @@ class WalletPool(WalletCase):
                 self.assertEqual(o["digest"], r["digest"], r["circuitId"])
                 n += 1
         self.assertGreater(n, 0)
+
+
+# zether-pool L3 controller call 25d: the rows that need a secret, fixed randomness or the test string, read through the
+# library's test-only build (feature `vectors`, `cargo build --locked --features vectors --target-dir target/vectors`;
+# override SCAAS_UA_C_VECTORS_LIB). That build is the test runner's only: the product library above refuses `vectors`
+# (test_features_bits) and a shipped build cannot turn it on (tests/refuse_vectors.rs). A missing test-only library is a
+# failure, never a skip.
+VLIB = HERE.parent / "target" / "vectors" / "debug" / "libscaas_ua_c.so"
+_V = []
+
+
+def V():
+    """The test-only library's calls, loaded once and unlocked (a `vectors` build makes no handle before it)."""
+    if not _V:
+        lib = C.CDLL(os.environ.get("SCAAS_UA_C_VECTORS_LIB", str(VLIB)))
+        v = types.SimpleNamespace()
+        for name, res, args in [
+            ("features", u64, []),
+            ("wallet_from_mnemonic", st, [u8, u8, P]),
+            ("wallet_free", None, [P]),
+            ("wallet_pool_spend", st, [P, u8, u8, u8, P]),
+            ("pool_spend_free", None, [P]),
+            ("vectors_pool_call", st, [P, P, u8, u8, P, P]),
+        ]:
+            f = getattr(lib, "scaas_ua_" + name)
+            f.restype, f.argtypes = res, args
+            setattr(v, name, f)
+        assert v.features() & FEATURE["vectors"], "the test-only library is not a vectors build"
+        _V.append(v)
+        vcall("unlock", {})
+    return _V[0]
+
+
+def vcall(cmd, body, w=None, s=None):
+    """`(status name, the JSON answer or None)` of a test-door command on the test-only library."""
+    return pool_json(V().vectors_pool_call, w, s, cmd.encode(), json.dumps(body).encode())
+
+
+def vok(cmd, body, w=None, s=None):
+    st_, o = vcall(cmd, body, w, s)
+    assert st_ == "", f"{cmd}: {st_}"
+    return o
+
+
+class PoolRows(WalletCase):
+    """The pool rows' helpers: handles on the product library (`pspend`) and on the test-only one (`vwallet`, `vspend`)."""
+
+    D = json.loads((POOL / "derivations.json").read_text())
+
+    def pspend(self, r, w=None):
+        s = handle(L.wallet_pool_spend, w or self.w(r["id"]), b(r["ua"]), b(r["chainUid"]), b(r["token"]))
+        self.addCleanup(L.pool_spend_free, s)
+        return s
+
+    def vwallet(self, mid):
+        m = MN[mid]
+        w = handle(V().wallet_from_mnemonic, m["words"].encode(), m["passphrase"].encode())
+        self.addCleanup(V().wallet_free, w)
+        return w
+
+    def vspend(self, r, w=None):
+        w = w or self.vwallet(r["id"])
+        s = handle(V().wallet_pool_spend, w, b(r["ua"]), b(r["chainUid"]), b(r["token"]))
+        self.addCleanup(V().pool_spend_free, s)
+        return s
+
+    def spend_cmd(self, s, cmd, body):
+        return pool_json(L.pool_spend_call, s, cmd.encode(), json.dumps(body).encode(), None)
+
+    def seed_of(self, ua):
+        return next(r["id"] for r in self.D["seeds"] if r["ua"] == ua)
+
+    def free_call(self, cmd, body):
+        return pool_json(L.pool_call, cmd.encode(), json.dumps(body).encode(), None)
+
+
+class PoolDerivations(PoolRows):
+    """Task 25 (ZAP-0079's derivation rows, derivations.json): the public outputs through the product library, the
+    secrets through the test-only build; each list's count asserted."""
+
+    def test_address_rows(self):
+        n = 0
+        for r in self.D["seeds"]:
+            s = self.pspend(r)
+            self.assertEqual(self.spend_cmd(s, "poolAddress", {"version": 0, "k": 0}), ("", {"address": r["a0"]}))
+            for ver in r["versions"]:
+                for a in ver["addresses"]:
+                    got = self.spend_cmd(s, "poolAddress", {"version": ver["version"], "k": a["k"]})
+                    self.assertEqual(got, ("", {"address": a["a"]}), (r["id"], ver["version"], a["k"]))
+                    n += 1
+        self.assertEqual(n, 8)
+
+    def test_payment_kem_rows(self):
+        n = 0
+        for r in self.D["paymentKem"]:
+            w = self.w(self.seed_of(r["ua"]))
+            for ver in r["versions"]:
+                k = handle(L.wallet_payment_kem_key, w, b(r["ua"]), r["family"], int(ver["version"]))
+                self.addCleanup(L.payment_kem_key_free, k)
+                pk, h = C.create_string_buffer(KEM_PK), C.create_string_buffer(32)
+                ok(L.payment_kem_pk(k, pk, h))
+                self.assertEqual(hx(pk.raw), ver["kemPk"], (r["family"], ver["version"]))
+                self.assertEqual(hx(h.raw), ver["kemPkHash"])
+                n += 1
+        self.assertEqual(n, 4)
+
+    def test_view_key_rows(self):
+        s = self.pspend(self.D["seeds"][0])
+        rows = self.D["viewKeys"]
+        self.assertEqual(len(rows), 8)
+        for r in rows:
+            body = {"tier": r["tier"], "dedications": r["dedications"]}
+            if r["scope"] == 1:
+                body["version"] = r["version"]
+            if "knownVersions" in r:
+                body["knownVersions"] = r["knownVersions"]
+            st_, shown = self.spend_cmd(s, "poolViewKeyExport", body)
+            self.assertEqual((st_, shown["bytes"], shown["terms"]["check"]), ("", None, r["check"]), r["name"])
+            st_, o = self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": r["check"]})
+            self.assertEqual((st_, o["bytes"]), ("", r["bytes"]), r["name"])
+            other = r["check"][:-1] + ("0" if r["check"][-1] != "0" else "1")
+            self.assertEqual(
+                self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": other}), ("UAPolicyRefused", None)
+            )
+
+    def test_view_key_import_rows(self):
+        rows, refused = self.D["viewKeyImport"], 0
+        self.assertEqual(len(rows), 16)
+        for r in rows:
+            body = {"bytes": r["bytes"], "named": r["named"], "kemRecords": r["kemRecords"]}
+            v = P()
+            st_, o = pool_json(L.pool_view_import, json.dumps(body).encode(), C.byref(v))
+            if v:
+                self.addCleanup(L.pool_view_free, v)
+            if "error" in r:
+                self.assertEqual((st_, o, bool(v)), ("UA" + r["error"], None, False), r["name"])
+                refused += 1
+                continue
+            self.assertEqual(st_, "", r["name"])
+            self.assertEqual(o["check"], r["check"], r["name"])
+            self.assertEqual([int(x) for x in o["rebuilt"]], [int(x) for x in r["rebuilt"]], r["name"])
+            self.assertEqual([int(x) for x in o["outside"]], [int(x) for x in r["outside"]], r["name"])
+            known = o["knownVersions"]
+            self.assertEqual(
+                None if known is None else [int(x) for x in known],
+                [int(x) for x in r["knownVersions"]] if "knownVersions" in r else None,
+                r["name"],
+            )
+            if "genuineCheck" in r:
+                self.assertNotEqual(o["check"], r["genuineCheck"], r["name"])
+        self.assertEqual(refused, 11)
+
+    # --- the test-only build ---
+
+    def test_fs_rows(self):
+        rows = self.D["fs"]
+        self.assertEqual(len(rows), 2)
+        for r in rows:
+            body = {"s": r["s"], "info": r["info"], "injectedFirstZero": r.get("injectedFirstZero", False)}
+            self.assertEqual(vok("fs", body)["out"], r["out"], r["name"])
+        self.assertNotEqual(rows[0]["out"], rows[1]["out"])
+
+    def test_seed_rows(self):
+        self.assertEqual(len(self.D["seeds"]), 2)
+        for r in self.D["seeds"]:
+            w = self.vwallet(r["id"])
+            self.assertEqual(vok("seed", {}, w=w)["bip39Seed"], r["bip39Seed"])
+            s = self.vspend(r, w)
+            c = vok("chain", {}, s=s)
+            for k in ("poolSeed", "fvkSeed", "ivkSeed", "ask", "nk", "ak", "o", "d0"):
+                self.assertEqual(c[k], r[k], (r["id"], k))
+            for ver in r["versions"]:
+                self.assertEqual(vok("ivkSeedV", {"version": ver["version"]}, s=s)["ivkSeedV"], ver["ivkSeedV"])
+                for a in ver["addresses"]:
+                    got = vok("diversifier", {"version": ver["version"], "k": a["k"]}, s=s)["d"]
+                    self.assertEqual(got, a["d"], (r["id"], ver["version"], a["k"]))
+
+    def test_rho_change_memo_rows(self):
+        s = self.vspend(self.D["seeds"][0])
+        rows = self.D["rho"]
+        self.assertEqual(len(rows), 3)
+        for r in rows:
+            body = {k: r[k] for k in ("source", "nonce", "salt", "owner")}
+            self.assertEqual(vok("rho", body, s=s)["rho"], r["rho"], r["name"])
+        ch = self.D["change"]
+        self.assertEqual(vok("rhoChange", {"nf": ch["nf"]}, s=s)["rho"], ch["lineage"])
+        self.assertEqual(len(ch["free"]), 2)
+        for f in ch["free"]:
+            self.assertEqual(vok("rhoChange", {"nf": ch["nf"], "owner2": f["owner2"]}, s=s)["rho"], f["rho"])
+        m = self.D["creatorMemoKey"]
+        self.assertEqual(vok("creatorMemoKey", {"leaf": m["leaf"]}, s=s)["key"], m["key"])
+        # a word >= r is refused, r - 1 the accept twin
+        r_ = "0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001"
+        r1 = r_[:-2] + "00"
+        self.assertEqual(vcall("creatorMemoKey", {"leaf": r_}, s=s), ("UAArgument", None))
+        self.assertEqual(vcall("creatorMemoKey", {"leaf": r1}, s=s)[0], "")
+
+    def test_payment_kem_seed_rows(self):
+        n = 0
+        for r in self.D["paymentKem"]:
+            w = self.vwallet(self.seed_of(r["ua"]))
+            vs = [ver["version"] for ver in r["versions"]]
+            o = vok("paymentKemRoot", {"ua": r["ua"], "family": r["family"], "versions": vs}, w=w)
+            self.assertEqual(o["root"], r["root"])
+            for got, ver in zip(o["seeds"], r["versions"], strict=True):
+                self.assertEqual(got, ver["seed"], (r["family"], ver["version"]))
+                n += 1
+        self.assertEqual(n, 4)
+
+    def test_box_and_record_key_rows(self):
+        s = self.vspend(self.D["seeds"][0])
+        bx = self.D["box"]
+        self.assertEqual(bx["handles"][0]["name"], "spend")
+        o = vok("boxKeyAad", {}, s=s)
+        self.assertEqual((o["key"], o["aad"]), (bx["handles"][0]["key"], bx["handles"][0]["aad"]))
+        rows = bx["handles"] + bx["changed"]["rows"]
+        self.assertEqual(len(rows), 10)
+        f = ("branchSeed", "ua", "chainUid", "token", "tier", "scope", "version")
+        for r in rows:
+            o = vok("boxKeyAad", {k: r[k] for k in f})
+            self.assertEqual((o["key"], o["aad"]), (r["key"], r["aad"]), r.get("name", r.get("field")))
+        rec = self.D["record"]
+        for i, ua_scope in ((0, False), (1, True)):
+            r = rec["handles"][i]
+            o = vok("recordKeyAad", {"type": r["type"], "uaScope": ua_scope}, s=s)
+            self.assertEqual((o["key"], o["aad"]), (r["key"], r["aad"]), r["name"])
+        rows = rec["handles"] + rec["changed"]["rows"]
+        self.assertEqual(len(rows), 5)
+        for r in rows:
+            o = vok("recordKeyAad", {k: r[k] for k in f + ("type", "recordScope", "label")})
+            self.assertEqual((o["key"], o["aad"]), (r["key"], r["aad"]), r.get("name", r.get("field")))
+
+    def test_view_key_malformed_rows(self):
+        rows, accepted = self.D["viewKeyMalformed"], 0
+        self.assertEqual(len(rows), 56)
+        for r in rows:
+            st_, o = vcall("viewKeyParse", {"bytes": r["bytes"]})
+            if "accept" in r:
+                self.assertEqual((st_, o), ("", {}), r["name"])
+                accepted += 1
+            else:
+                self.assertEqual((st_, o), ("UA" + r["error"], None), r["name"])
+        self.assertEqual(accepted, 9)
+
+    def test_vectors_build_is_apart(self):
+        # the product library refuses vectors; the test-only one is a vectors build of the same ABI
+        self.assertFalse(L.features() & FEATURE["vectors"])
+        self.assertTrue(V().features() & FEATURE["vectors"])
+        self.assertFalse(hasattr(LIB, "scaas_ua_vectors_pool_call"), "the test door in the product library")
+
+
+def outcome_of(st_):
+    """A row's outcome word of a status name: `accept`, else the code without its `UA` prefix."""
+    return "accept" if st_ == "" else st_[2:]
+
+
+class PoolDelivery(PoolRows):
+    """Task 25 (ZAP-0079's delivery rows, delivery.json `sealing`): the payer's checks and the control's open through the
+    product library, the seals at their fixed randomness and the opens under fixed KEM seeds through the test-only build.
+    `rows` (L2's delivery forms) has no ua-rs reader: the wrappers read what ua-rs reads (controller call 25e)."""
+
+    S = json.loads((POOL / "delivery.json").read_text())["sealing"]
+
+    def test_request_rows(self):
+        rows = self.S["requests"]
+        self.assertEqual(len(rows), 25)
+        for r in rows:
+            body = {"request": r["fields"], "chainUid": r["paying"]["chainUid"], "token": r["paying"]["token"]}
+            st_, o = self.free_call("poolRequestCheck", body)
+            self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+            if st_ == "":
+                self.assertEqual((str(o["kemVersion"]), o["k"], o["aK"]), (r["kemVersion"], r["k"], r["aK"]), r["name"])
+            else:
+                self.assertIsNone(o, r["name"])
+
+    def test_resend_rows(self):
+        rows = self.S["resends"]
+        self.assertEqual(len(rows), 14)
+        for r in rows:
+            st_, o = self.free_call("poolResendCheck", {"resend": r["fields"]})
+            self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+            if st_ == "":
+                self.assertEqual((str(o["leafIndex"]), str(o["kemVersion"])), (r["leafIndex"], r["kemVersion"]))
+            else:
+                self.assertIsNone(o, r["name"])
+
+    def test_control_request_and_open(self):
+        c = self.S["control"]
+        q = c["request"]
+        st_, o = self.free_call("poolRequestCheck", {"request": q, "chainUid": q["chainUid"], "token": q["token"]})
+        self.assertEqual((st_, o["kemVersion"], o["k"]), ("", 1, 1))
+        s = self.pspend(self.D["seeds"][0])
+        body = {"version": 1, "leafIndex": 41, "leaf": c["leaf"], "kemCt": c["kemCt"], "sealedNote": c["sealedNote"]}
+        st_, o = self.spend_cmd(s, "poolOpenDelivery", body)
+        n = c["opened"]
+        self.assertEqual(st_, "")
+        self.assertEqual((o["position"], str(o["v"]), o["label"]), (41, n["v"], n["label"]))
+        self.assertEqual((int(o["passed"]), o["k"]), (n["passed"], n["k"]))
+        self.assertNotIn("rho", o)
+        self.assertNotIn(n["rho"][2:], json.dumps(o), "the note's rho in the answer")
+
+    def test_sealed_rows(self):
+        rows = self.S["sealed"]
+        self.assertEqual(len(rows), 3)
+        for r in rows:
+            body = {k: r[k] for k in ("kemSeed", "m", "e", "chainUid", "token", "note", "owner")}
+            o = vok("sealTo", body)
+            for k in ("kemPkHash", "kemCt", "sealedNote", "leaf", "aad"):
+                self.assertEqual(o[k], r[k], (r["name"], k))
+            key = vok(
+                "deliveryKey",
+                {"kemSecret": r["kemSecret"], "chainUid": r["chainUid"], "token": r["token"], "anchor": o["leaf"]},
+            )
+            self.assertEqual((key["key"], key["aad"]), (r["key"], r["aad"]), r["name"])
+            if "creatorMemo" in r:
+                m = r["creatorMemo"]
+                body = {
+                    "fvkSeed": m["fvkSeed"],
+                    "chainUid": r["chainUid"],
+                    "token": r["token"],
+                    "leaf": o["leaf"],
+                    "owner": r["owner"],
+                    "passed": r["note"]["passed"],
+                }
+                self.assertEqual(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"])
+
+    def test_opening_rows(self):
+        rows = self.S["openings"]
+        self.assertEqual(len(rows), 13)
+        for r in rows:
+            mode = r["mode"]
+            if mode == "delivery":
+                body = {k: r[k] for k in ("kemSeed", "kemCt", "sealedNote", "chainUid", "token", "leaf", "owner")}
+                st_, o = vcall("openWith", body)
+                self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+                if st_ == "":
+                    n = r["note"]
+                    self.assertEqual((o["v"], o["label"], o["rho"]), (str(n["v"]), n["label"], n["rho"]), r["name"])
+                    self.assertEqual((o["passed"], o["k"]), (n["passed"], int(n["k"])), r["name"])
+                else:
+                    self.assertIsNone(o, r["name"])
+            elif mode == "aead":
+                anchor = vok(
+                    "deliveryKey",
+                    {
+                        "kemSecret": "0x" + "00" * 32,
+                        "chainUid": r["chainUid"],
+                        "token": r["token"],
+                        "anchor": r["anchor"],
+                    },
+                )["aad"]
+                self.assertEqual(anchor == r["aad"], r["family"] == 1, r["name"])
+                aad, ct = b(r["aad"]), b(r["sealedNote"])
+                st_, pt = sig_of(L.aead_open, 2, b(r["key"]), bytes(12), aad, len(aad), ct, len(ct))
+                self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+                if st_ == "":
+                    self.assertEqual(hx(pt), r["plaintext"], r["name"])
+            elif mode == "creatorMemo":
+                body = {k: r[k] for k in ("fvkSeed", "chainUid", "token", "leaf", "memo")}
+                st_, o = vcall("creatorMemoOpen", body)
+                self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+                if st_ == "":
+                    self.assertEqual((o["owner"], o["passed"]), (r["owner"], r["passed"]), r["name"])
+            else:
+                self.fail(f"{r['name']}: mode {mode}")
+
+    def test_control_sealed_byte_for_byte(self):
+        c, fx = self.S["control"], self.S["sealed"][0]
+        s = self.vspend(self.D["seeds"][0])
+        n = c["note"]
+        body = {"request": c["request"], "note": {**n, "passed": 0}, "m": fx["m"], "e": fx["e"], "creator": False}
+        o = vok("sealDelivery", body, s=s)
+        self.assertEqual((o["leaf"], o["kemCt"], o["sealedNote"]), (c["leaf"], c["kemCt"], c["sealedNote"]))
+
+
+R_POOL = 0x73EDA753299D7D483339D80809A1D80553BDA402FFFE5BFEFFFFFFFF00000001  # BLS12-381's r: ctx is a digest mod r
+
+
+def kk(data):
+    return out32(L.keccak256, data, len(data))
+
+
+class GenStream:
+    """typed.json's inputs rebuilt from the generator's word stream (`keccak256(tag)`), as zether_pool_typed.rs does."""
+
+    @staticmethod
+    def w(tag):
+        return hx(kk(tag.encode()))
+
+    @staticmethod
+    def bytes_(tag, n):
+        out, j = b"", 0
+        while len(out) < n:
+            out += kk(f"{tag}/{j}".encode())
+            j += 1
+        return hx(out[:n])
+
+    @classmethod
+    def g1(cls, tag):
+        return {k: cls.w(f"{tag}.{k}") for k in ("x0", "x1", "y0", "y1")}
+
+    @staticmethod
+    def o():
+        z = "0x" + "00" * 32
+        return {"x0": z, "x1": z, "y0": z, "y1": z}
+
+    @staticmethod
+    def scalar(tag):
+        return hx((int.from_bytes(kk(tag.encode()), "big") % R_POOL).to_bytes(32, "big"))
+
+    @classmethod
+    def pok(cls, tag):
+        return {
+            "a": cls.g1(f"{tag}.a"),
+            "zV": cls.scalar(f"{tag}.zV"),
+            "zR0": cls.scalar(f"{tag}.zR0"),
+            "zR1": cls.scalar(f"{tag}.zR1"),
+        }
+
+    @classmethod
+    def delivery(cls, populated):
+        if populated:
+            return {
+                "kemScheme": 1,
+                "kemCt": cls.bytes_("kemCt", 1600),
+                "sealedNote": cls.bytes_("sealedNote", 93),
+                "creatorMemo": cls.bytes_("memo", 49),
+            }
+        return {"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"}
+
+    @classmethod
+    def link(cls, on):
+        if on:
+            d = {k: cls.g1(f"link.{k}") for k in ("cA", "dA", "cCp", "a1", "a2", "a3")}
+            d.update({k: cls.scalar(f"link.{k}") for k in ("zL", "zT", "zR0", "zR1")})
+            d["pok"] = cls.pok("link.pok")
+            return d
+        d = {k: cls.o() for k in ("cA", "dA", "cCp", "a1", "a2", "a3")}
+        d.update({k: "0" for k in ("zL", "zT", "zR0", "zR1")})
+        d["pok"] = {"a": cls.o(), "zV": "0", "zR0": "0", "zR1": "0"}
+        return d
+
+    @classmethod
+    def deposit_hidden(cls, populated):
+        g1, w, by = cls.g1, cls.w, cls.bytes_
+        t = {
+            "accSeq": 7,
+            "sendCounter": 3,
+            "validUntilBlock": "1000000",
+            "salt": by("t.salt", 16),
+            "beneficiaryUA": w("t.beneficiaryUA"),
+            "decoyFee": "0",
+            "yFrom": g1("t.yFrom"),
+            "dOut": g1("t.dOut"),
+            "cDeb": g1("t.cDeb"),
+            "legs": [{"yTo": g1("hPool"), "cOut": g1("t.cOut"), "cAud": g1("t.cAud"), "dAud": g1("t.dAud")}],
+            "sealedMemo": by("t.sealedMemo", 77),
+        }
+        sigma = {
+            "cCp": g1("sigma.cCp"),
+            "a1": g1("sigma.a1"),
+            "a2": g1("sigma.a2"),
+            "zV": cls.scalar("sigma.zV"),
+            "zS": cls.scalar("sigma.zS"),
+            "zR0": cls.scalar("sigma.zR0"),
+            "zR1": cls.scalar("sigma.zR1"),
+            "pok": cls.pok("sigma.pok"),
+        }
+        return {
+            "depositor": w("depositor"),
+            "transfer": t,
+            "leaf": w("leaf"),
+            "label": w("label"),
+            "delivery": cls.delivery(populated),
+            "validUntilBlock": 999000,
+            "transferProof": by("transferProof", 1312),
+            "sigma": sigma,
+            "depositProof": by("depositProof", 384),
+        }
+
+    @classmethod
+    def deposit_public(cls):
+        return {
+            "depositor": cls.w("pub.depositor"),
+            "denomination": 1000000,
+            "rightPair": cls.w("pub.rightPair"),
+            "salt": cls.bytes_("pub.salt", 16),
+            "nonce": 4,
+            "delivery": cls.delivery(True),
+            "validUntilBlock": 998000,
+        }
+
+    @classmethod
+    def withdraw(cls, leg, on, populated):
+        w = cls.w
+        x = {
+            "root": w("w.root"),
+            "aspRoot": w("w.aspRoot"),
+            "nullifier": w("w.nullifier"),
+            "changeLeaf": w("w.changeLeaf"),
+            "leg": leg,
+            "recipient": w("w.recipient"),
+            "amount": 250000,
+            "relayer": w("w.relayer"),
+            "fee": 1500,
+            "validUntilBlock": 997000,
+        }
+        return {"w": x, "delivery": cls.delivery(populated), "link": cls.link(on), "linkOn": on}
+
+    @classmethod
+    def withdraw_hidden(cls, on, populated):
+        w, g1 = cls.w, cls.g1
+        x = {
+            "root": w("wh.root"),
+            "aspRoot": w("wh.aspRoot"),
+            "nullifier": w("wh.nullifier"),
+            "changeLeaf": w("wh.changeLeaf"),
+            "recipient": w("wh.recipient"),
+            "wMemo": w("wh.wMemo"),
+            "relayer": w("wh.relayer"),
+            "fee": 900,
+            "validUntilBlock": 996000,
+        }
+        credit = {
+            "cW": g1("c.cW"),
+            "dW": g1("c.dW"),
+            "cWa": g1("c.cWa") if on else cls.o(),
+            "dWa": g1("c.dWa") if on else cls.o(),
+            "cCpW": g1("c.cCpW"),
+        }
+        return {"w": x, "credit": credit, "delivery": cls.delivery(populated), "link": cls.link(on), "linkOn": on}
+
+    @classmethod
+    def ragequit(cls):
+        return {
+            "label": cls.w("rq.label"),
+            "leafIndex": 41,
+            "amount": 500000,
+            "nullifier": cls.w("rq.nullifier"),
+            "validUntilBlock": 995000,
+            "proof": cls.bytes_("rq.proof", 512),
+        }
+
+    @classmethod
+    def asp_root(cls):
+        return {"root": cls.w("asp.root"), "seq": 12, "validUntilBlock": 994000}
+
+    @classmethod
+    def row(cls, name):
+        """(the builder command, the named fields) of a typed.json row."""
+        return {
+            "depositHidden/delivery": ("poolTypedDepositHidden", lambda: cls.deposit_hidden(True)),
+            "depositHidden/self": ("poolTypedDepositHidden", lambda: cls.deposit_hidden(False)),
+            "depositPublic": ("poolTypedDepositPublic", cls.deposit_public),
+            "withdraw/public/link": ("poolTypedWithdraw", lambda: cls.withdraw(1, True, True)),
+            "withdraw/zether/nolink": ("poolTypedWithdraw", lambda: cls.withdraw(2, False, False)),
+            "withdrawHidden/link": ("poolTypedWithdrawHidden", lambda: cls.withdraw_hidden(True, True)),
+            "withdrawHidden/nolink": ("poolTypedWithdrawHidden", lambda: cls.withdraw_hidden(False, False)),
+            "ragequit": ("poolTypedRagequit", cls.ragequit),
+            "aspRoot": ("poolTypedAspRoot", cls.asp_root),
+        }[name]
+
+
+def purpose(name):
+    return hx(out32(L.purpose_tag, name.encode()))
+
+
+class PoolTyped(PoolRows):
+    """Task 25 (ZAP-0079's typed rows, typed.json; typed_ops.json's exclusion row): every struct's type string and
+    typehash, every row's statement digest, ctx, signed digest and purpose through the builders; the custody lists
+    (rows, depositRecord, checks, attesting) through the custody commands; each list's count asserted."""
+
+    T = json.loads((POOL / "typed.json").read_text())
+
+    def dom(self):
+        d = self.T["domain"]
+        return {"contract": d["verifyingContract"], "chainId": d["chainId"], "chainUid": d["salt"]}
+
+    def test_typehashes(self):
+        structs = self.T["structs"]
+        self.assertEqual(len(structs), 10)
+        for r in structs:
+            st_, o = self.free_call("poolTypeString", {"name": r["name"]})
+            self.assertEqual(st_, "", r["name"])
+            self.assertEqual(o["typeString"], r["typeString"], r["name"])
+            self.assertEqual(hx(kk(o["typeString"].encode())), r["typehash"], r["name"])
+        self.assertEqual(self.free_call("poolTypeString", {"name": "UAZetherPoolExclude"}), ("UAArgument", None))
+
+    def test_digest_rows(self):
+        rows, zp = self.T["rows"], purpose("zether-pool")
+        self.assertEqual(len(rows), 9)
+        for r in rows:
+            cmd, fields = GenStream.row(r["name"])
+            st_, o = self.free_call(cmd, {"domain": self.dom(), "fields": fields()})
+            self.assertEqual(st_, "", r["name"])
+            if "statementDigest" in r:
+                self.assertEqual(o["statementDigest"], r["statementDigest"], r["name"])
+                self.assertEqual(int(o["ctx"], 16), int(r["ctx"]), r["name"])
+                self.assertEqual(int(o["ctx"], 16), int(o["statementDigest"], 16) % R_POOL, r["name"])
+            else:
+                self.assertEqual((o["statementDigest"], o["ctx"]), (None, None), r["name"])
+            if "signedDigest" in r:
+                self.assertEqual((o["signedDigest"], o["purpose"]), (r["signedDigest"], zp), r["name"])
+            else:
+                self.assertEqual((o["signedDigest"], o["purpose"]), (None, None), r["name"])
+
+    def test_no_caller_supplied_hash(self):
+        extra = [
+            "deliveryHash",
+            "sigmaHash",
+            "creditHash",
+            "auditorLinkHash",
+            "transferProofHash",
+            "depositProofHash",
+            "proofHash",
+            "chainUid",
+        ]
+        for r in self.T["rows"]:
+            cmd, fields = GenStream.row(r["name"])
+            f = fields()
+            self.assertFalse(any(k.endswith("Hash") for k in f), r["name"])
+            for k in extra:
+                g = {**f, k: "0x" + "01" * 32}
+                self.assertEqual(
+                    self.free_call(cmd, {"domain": self.dom(), "fields": g}), ("UAArgument", None), (r["name"], k)
+                )
+
+    def test_exclusion_row(self):
+        op = json.loads((VEC.parent / "typed" / "typed_ops.json").read_text())["ops"]["UAZetherPoolExclude"]
+        dm = op["domains"]["gov_router"]
+        body = {
+            "router": dm["domain"]["verifyingContract"],
+            "chainId": dm["domain"]["chainId"],
+            "chainUid": dm["domain"]["salt"],
+            "message": op["message"],
+        }
+        st_, o = self.free_call("poolTypedExclude", body)
+        self.assertEqual((st_, o["signedDigest"], o["purpose"]), ("", dm["digest"], purpose("metatx")))
+        self.assertEqual(op["message"]["mode"], 0)
+        m = {**op["message"], "relayer": "0x" + "00" * 19 + "aa", "feeRecipient": "0x" + "00" * 19 + "bb"}
+        st_, o = self.free_call("poolTypedExclude", {**body, "message": m})
+        self.assertEqual((st_, o["signedDigest"]), ("", dm["digest"]), "an unbound relayer and fee recipient")
+        self.assertEqual(o["signed"]["message"]["relayer"], "0x" + "00" * 20)
+
+    def custody_deposit(self, payee, msig="0x" + "01" * 32, member="0x" + "02" * 32):
+        body = {
+            "msig": msig,
+            "member": member,
+            "domain": self.dom(),
+            "deposit": GenStream.deposit_public(),
+            "payee": payee,
+        }
+        st_, o = self.free_call("poolTypedCustodyDeposit", body)
+        self.assertEqual(st_, "")
+        return o
+
+    def test_custody_rows(self):
+        c, zp = self.T["custody"], purpose("zether-pool")
+        st_, o = self.free_call("poolTypeString", {"name": "ZetherPoolCustody"})
+        self.assertEqual(st_, "")
+        self.assertEqual((o["typeString"], hx(kk(o["typeString"].encode()))), (c["typeString"], c["typehash"]))
+        dep = self.free_call("poolTypedDepositPublic", {"domain": self.dom(), "fields": GenStream.deposit_public()})
+        rows = c["rows"]
+        self.assertEqual(len(rows), 6)
+        for r in rows:
+            m = r["message"]
+            if m["role"] == 1:
+                self.assertEqual(dep[1]["signedDigest"], r["depositRecord"]["depositDigest"])
+                o = self.custody_deposit(r["depositRecord"]["payee"], m["msig"], m["member"])
+                dg = o["signedDigest"]
+                self.assertEqual(o["purpose"], zp)
+                self.assertEqual(o["signed"]["message"]["recordDigest"], m["recordDigest"], r["name"])
+            else:
+                body = {k: m[k] for k in ("msig", "member", "role", "recordDigest")}
+                st_, o = self.free_call("poolTypedCustody", body)
+                self.assertEqual(st_, "", r["name"])
+                dg = o["digest"]
+            self.assertEqual(dg, r["typedDigest"], r["name"])
+            if "uaMessage" in r:
+                um = out32(L.ua_message, r["memberKind"], b(zp), b(dg))
+                self.assertEqual(hx(um), r["uaMessage"], r["name"])
+        asp = {
+            "msig": "0x" + "01" * 32,
+            "member": "0x" + "02" * 32,
+            "domain": self.dom(),
+            "deposit": GenStream.asp_root(),
+            "payee": None,
+        }
+        self.assertEqual(self.free_call("poolTypedCustodyDeposit", asp), ("UAArgument", None), "not a deposit")
+
+    def test_custody_deposit_record_rows(self):
+        rec = self.T["custody"]["depositRecord"]
+        st_, o = self.free_call("poolTypeString", {"name": "ZetherPoolCustodyDeposit"})
+        self.assertEqual(st_, "")
+        self.assertEqual((o["typeString"], hx(kk(o["typeString"].encode()))), (rec["typeString"], rec["typehash"]))
+        rows = rec["rows"]
+        self.assertEqual(len(rows), 7)
+        for r in rows:
+            payee = (
+                None if r["name"] == "self" else {k: r[k] for k in ("recipient", "kemVersion", "kemPkHash", "k", "aK")}
+            )
+            o = self.custody_deposit(payee)
+            self.assertEqual(o["signed"]["message"]["recordDigest"], r["recordDigest"], r["name"])
+            self.assertNotEqual(r["recordDigest"], r["depositDigest"])
+
+    def check_body(self, r):
+        sc = self.T["custody"]["scenario"]
+        a = r["attestation"]
+        att = {**a["message"], "signature": a["signature"]}
+        if r["role"] == 1:
+            asked = {"deposit": {"digest": r["asked"], "payee": r.get("payee")}}
+        elif r["role"] == 2:
+            asked = {"kemRecord": {"digest": r["asked"]}}
+        else:
+            req = next(
+                q
+                for q in sc["requests"].values()
+                if self.free_call("poolPaymentRequestRecord", {"record": q})[1]["digest"] == r["asked"]
+            )
+            kept = r.get("kept")
+            kept = None if kept is None else {**kept["message"], "signature": kept["signature"]}
+            asked = {"request": {"record": req, "kept": kept, "registered": r["registeredKemPkHash"]}}
+        members = [{k: m[k] for k in ("kind", "id", "keyData")} for m in sc["members"]]
+        return {"msig": sc["msig"], "members": members, "asked": asked, "attestation": att}
+
+    def test_custody_check_rows(self):
+        rows = self.T["custody"]["checks"]
+        self.assertEqual(len(rows), 18)
+        for r in rows:
+            st_, o = self.free_call("poolCustodyCheck", self.check_body(r))
+            if r["outcome"] == "verified":
+                self.assertEqual((st_, o), ("", {"verified": r["member"]}), r["name"])
+            elif r["outcome"] == "notVerified":
+                self.assertEqual((st_, o), ("", "notVerified"), r["name"])
+            else:
+                self.assertEqual((st_, o), ("UA" + r["outcome"], None), r["name"])
 
 
 if __name__ == "__main__":

@@ -284,6 +284,11 @@ pub fn pool_keys_load(transcript: &[u8]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "vectors")]
+mod vectors;
+#[cfg(feature = "vectors")]
+pub use vectors::vectors_pool_call;
+
 /// Test-only (feature `vectors`): the seeded test string's keys in the process-wide slot.
 #[cfg(feature = "vectors")]
 pub fn vectors_pool_keys_test_string() {
