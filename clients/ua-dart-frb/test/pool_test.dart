@@ -1344,6 +1344,8 @@ void main() {
 
   // --- the proving keys (keys_through_the_abi's refusals ran first: this file's tests run in order) ---
 
+  // its own timeout: the key digests and the verifications take 24 s on the owner's machine and 88 s on one core
+  // (taskset -c 0); on the CI runner, beside the other test files, they ran past the default 30 s (ci-full 49642669123)
   test('release_proofs', () async {
     await loadRelease();
     var n = 0;
@@ -1380,7 +1382,7 @@ void main() {
       eq((await verify(c, pr[0] as Map)).$1, 'UAPoolCircuit', '$c');
     }
     done();
-  });
+  }, timeout: Timeout(Duration(minutes: 3)));
 
   test('proving_end_to_end', () async {
     // seed 0's public deposit, then its ragequit (circuit 16) proved on the handle and verified by poolVerifyRagequit
