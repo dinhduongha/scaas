@@ -76,6 +76,9 @@ The registry-published request for many payers stays unchanged and carries no am
 (controller call 2026-12-16, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075), ZAP-0054).
 
 Implementation details (owner: no, status: SPECIFIED). [QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests)
-uses public base units for the suggestion and converts the payer's choice exactly for shielded operations.
+uses public base units for the suggestion and binds the exact conversion of the payer's choice to the
+requested output, including passed change after fees. §3.1 requires a matching payment entry for a
+public `receive` with `pay_no`. §3.2 applies [CLI-SGN-0033](CLI-SGN-0033.md) to the payee's signature
+domain independently of the payment metadata.
 [QR §4.4](../superpowers/specs/2026-11-28-qr-payloads.md#request-parts) fixes the request maps, signature
 slot and bulk encoding for every channel. Delivery remains subject to the channel's limits.

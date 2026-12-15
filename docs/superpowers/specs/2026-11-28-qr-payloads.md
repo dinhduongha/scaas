@@ -143,10 +143,27 @@ directly. For an amount-hidden transfer or anonymous payment, read the selected 
 the active chain through the SDK. One shielded unit costs that many public units
 ([CTR-ZTH-0004](../../contracts/zether.md#CTR-ZTH-0004), [PQZ accounting](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0017),
 [ZAP-0014](2026-11-30-zether-anonymity-contract.md#ZAP-0014), [PQZ pool accounting](2026-11-30-pqz-anonymity-contract.md)).
-Require a positive scale and an exact quotient. Pass `p / shieldScale` shielded units to the corresponding
-transfer or pool builder, subject to its range, denomination and fee checks. Never assume a missing scale is one.
+Require a positive scale and an exact quotient `q = p / shieldScale`. Never assume a missing scale is one.
 For fractional base units or a nonzero remainder, report `QrAmountNotScaled` and ask for a new choice before
 quoting, proving or signing. An unrepresentable suggestion remains visible, editable and verifiable.
+
+**Requested output.** Bind `q` to the output that pays the request. Apply the operation's range, denomination
+and fee checks. For a confidential transfer use the recipient's credit, for a pool deposit the payee's note
+value and for a requested withdrawal payout the payout amount `w`.
+
+When a `CREATOR` withdrawal pays the request through passed change, show the request's payee and `q`
+separately from the payout recipient, `w` and each fee. For a note of value `v`, check the change on every
+build, including retries, in shielded units.
+
+- Zether requires `v − w − fee = q` ([ZAP-0075](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0075)).
+- PQZ requires `v − w − fee − feeB − feeL = q`, counting only applicable fees
+  ([PQP-0114](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)).
+
+Pass the request's five payee terms and `q` as the expected change to the proving call. A mismatch is
+`Argument`, with no proof or send for that build. A fee change requires a fresh quote and confirmation
+of both outputs and the fees before submission. If keeping `w` changes the residual, the payer must
+explicitly choose the new amount or revise the payout to preserve `q`. Show any earlier live attempt
+alongside the new one.
 
 **Validation.** Apply the same checks on export and import. Refuse a missing or unknown path or a token that cannot
 use the selected path (`QrMalformed`), and a field from another path (`QrFieldUnknown`). Never fall back to a public
@@ -176,8 +193,12 @@ The suggestion belongs only to the off-chain envelope. The public, reusable regi
 (the family's native address) for `to_ua`, omit `token` for the native coin, or add `pay_no` (as `PayMeta.payNo`)
 and a `relayer` hint (§3.2).
 
-**Public path.** The payer's client builds a transfer unless the request includes `pay_no`. With `pay_no` the client
-builds a payment with its own `PayMeta` (a fresh `salt`, the scanned `pay_no`, `save` false, schema 0). Such a payment's `entryRef`
+**Public path.** Without `pay_no` the payer's client builds a transfer. With `pay_no`, export and import
+require a nonzero value and a payment entry for the chosen chain, asset and destination that emits that
+value as `PaymentMeta.payNo` ([CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026)). Otherwise refuse
+with `QrPayMetaRefused`, including on a v1 entry or a plain native transfer. Never drop the number or
+fall back to a transfer. The client uses that entry with its own `PayMeta` (a fresh nonzero `salt`, the
+scanned `pay_no`, `save` false, schema 0, empty `body`). Such a payment's `entryRef`
 is the payer's, so the receiver matches it by `payNo` alone, through the `PaymentMeta(payId, payNo, …)` event and the
 `UAPaymentSettled` of the same `payId` (a path [integration.md](../../integration.md) gains when built), never by the
 `(token, payer, payee, entryRef)` key of a payment request.
@@ -187,9 +208,11 @@ forms of §4.1, the EIP-681 export of §8.1) for an account without a backup whi
 ([CLI-SGN-0014](../../clients/signers-clientkeys.md#CLI-SGN-0014)).
 
 **scaas-app's default build** (no SDK, no SCaaS signing) shows a `receive` with `to_address` for a native account it holds,
-and scans only such a `receive`, in the symbol or either URI form: it maps the chain pair to a chain by the chain-key table of its
-release data (§4.1), refuses an unknown pair (`ChainProfileMismatch`), a `to_ua`, a `pay_no` and every other kind (`QrNeedsScaas`), and shows its own native wallet's
-review before its own confirm. Every rule of §9 holds there except the SDK's review and quote, which its native wallet replaces.
+and scans only such a `receive`, in the symbol or either URI form. It maps the chain pair through its release's
+chain-key table (§4.1) and refuses an unknown pair (`ChainProfileMismatch`). After the public path check above,
+it refuses an otherwise valid `receive` with `to_ua` or `pay_no` and every other kind (`QrNeedsScaas`).
+Its native wallet shows the review before confirmation and replaces the SDK's review and quote in §9.
+Every other rule of §9 holds.
 
 ### 3.2 `pay-request`
 
@@ -249,11 +272,15 @@ and `pool.a_k` to `pool.aK`. Take `salt`, `payNo` (from `pay_no`), `save`, `sche
 with their type's zero value (empty dynamic strings and bytes, false booleans, zero numbers and fixed bytes).
 For pinned keys use §6.1's dynamic-byte hashes. The payer's choice and transport framing never enter this digest.
 A present `payer` or `relayer` that is itself zero (32 zero bytes or the family's zero address) is `QrNotCanonical`.
-Swapping the relayer hint on a signed request fails signature verification. It is signed by the payee's UA through `ua-rs` under a new off-chain purpose
+Swapping the relayer hint on a signed request fails signature verification. The payee's UA signs through `ua-rs` under the off-chain purpose
 `scaas.ua.purpose.pay-request.v1` (outside every contract's purpose list, as the seal purpose is,
-[CLI-SGN-0044](../../clients/signers-clientkeys.md)), in a fixed domain (name `SCaaS payment request`, version `1`, `chainId` the
-pair's chain id, 0 on a family whose profile has none, where the struct's `chainUid` names the chain alone; no
-`verifyingContract`), so no contract computes this digest under any purpose it accepts. The signer must be `to`; a signature by another id is `QrSignatureInvalid`. It is verified as §5.2 (3)
+[CLI-SGN-0044](../../clients/signers-clientkeys.md)). Use
+`EIP712Domain(string name,string version,uint256 chainId,bytes32 salt)` with name `SCaaS payment request`,
+version `1` and the profile's chain id (0 when absent). Omit `verifyingContract`. On signing and verification,
+set `domain.salt` to the pinned profile's `chain_uid`, equal to the message's `chainUid` (§4.3,
+[NET-ALL-0022](../../networks/README.md#NET-ALL-0022), [CLI-SGN-0033](../../clients/signers-clientkeys.md#CLI-SGN-0033)).
+The message's `salt` comes from `meta.salt` on the public path and is zero on the other paths. It never
+supplies the domain salt. The signer must be `to`; a signature by another id is `QrSignatureInvalid`. It is verified as §5.2 (3)
 states for every signer class; a payee whose signature cannot be checked here (a contract account, a key only the registry
 holds when no registry read is possible) is shown as unsigned with the Caution. A signature proves who issued the request, not
 that it is the scanner's order (the review says so). "A known contact" is a match of the exact id, under the active chain pair,
@@ -383,7 +410,7 @@ Only the public path takes `native`, `to_address`, `pay_no`, `relayer`, `meta` f
 | `receive` | `to_ua` | `to_ua` | `bytes32`: `0x` and 64 lowercase hex | exactly one of `to_ua`, `to_address` |
 | `receive` | `to_address` | `to_address` | `address` text | |
 | `receive` | `amount` | `amount` | `u256`: decimal digits | optional suggestion |
-| `receive` | `pay_no` | `pay_no` | `bytes32` | optional |
+| `receive` | `pay_no` | `pay_no` | `bytes32` | optional under §3.1 |
 | `receive` | `relayer` | `relayer` | `address` text | optional (a hint, §3.1) |
 | `pay` | `to` | `to` | `bytes32` | always |
 | `pay` | `amount` | `amount` | `u256` | optional suggestion |
@@ -900,7 +927,7 @@ one thing.
 | File | Rows |
 |---|---|
 | `chain_keys.json` | the chain-key table version the vectors use (§4.1), its EVM rows equal to `chain-uids.json`'s; the readers load it, never their own table |
-| `receive.json` | public requests to a UA id and a native address (EVM, Sui, and Solana with its base58 case kept); with and without `amount`, `pay_no`, `token`, `relayer`: canonical hex, the base64url URI and the readable URI of each (a row with no readable form says so); the same `receive` on `avalanche-mainnet` and `avalanche-testnet`: two byte forms, two texts |
+| `receive.json` | public requests to a UA id and a native address (EVM, Sui, and Solana with its base58 case kept); with and without `amount`, `pay_no`, `token`, `relayer` in the combinations §3.1 permits: canonical hex, the base64url URI and the readable URI of each (a row with no readable form says so); the same `receive` on `avalanche-mainnet` and `avalanche-testnet`: two byte forms, two texts |
 | `pay_request.json` | public requests, unsigned and payee-signed, each with and without `payer` and with and without a `relayer` hint: the `PaymentRequest` digest of each (§3.2, including `hasAmount`); `entryRef` equal to the metatx vectors' `metaPayId` for the same `PayMeta`; the payer's `UAMetaTransfer` digest for a request with a non-zero hint, unbound (both mode bits clear, built once with the hint copied into a message `relayer` and once with zero: one digest, equal to the digest of a request without a hint) and bound (`MODE_RESTRICT_RELAYER`, `relayer` = the hint: another digest); the readable URI of every unsigned row; one row on a v1 family |
 | `receive.json`, `pay_request.json` on all paths | For each of Zether and PQZ, use the same token on the public, amount-hidden and anonymous paths. For each path test omission, zero and a positive suggestion. Pin the named fields, canonical parts and both URI forms where available. For `pay-request` cover unsigned and signed forms with distinct digests for omission and zero. Apply the codec and delivery tests below. |
 | `eip681.json` | native with and without `amount`, a plain ERC-20 with `amount`, each as exact text in EIP-55 case and as the symbol's bytes |
@@ -916,7 +943,16 @@ wrong key hash, a foreign token, a missing pinned payout key and a bundle on Zet
 remove a suggested zero or change the suggestion. Separately substitute a payee signature from another path or
 another valid KEM record. Require digest or signature failure.
 
-**Request encoding.** Pin one payee-signed PQZ `pay-request` with both payout keys at the default part size
+**Payment numbers.** In `receive.json` round-trip a public EVM v3 token payment to a UA with a nonzero
+`pay_no`. In `negative.json` change only that number to zero. Pair a NEAR v1 token transfer and a plain
+native coin transfer with the same requests adding only a nonzero `pay_no`. Require `QrPayMetaRefused`
+on export and import of each invalid case, as bytes and in both URI forms. For the v3 success check
+that the receiver matches the scanned number in `PaymentMeta` to settlement by the same `payId`.
+
+**Request encoding.** Pin the §3.2 domain separator alongside the digest of each signed `pay_request.json`
+row. Include a public row with `meta.salt` different from `chain_uid`. Keep the message fixed and substitute
+a signature made with the domain salt omitted, then one using `meta.salt` as the domain salt. Each must
+fail verification. Pin one payee-signed PQZ `pay-request` with both payout keys at the default part size
 in `pay_request.json`. Pin the §4.4 info bytes and binding hash, the digest from the full request and from
 pins (equal), the signature and bulk objects and every systematic part. Require byte equality in clientkeys,
 Rust and the PqChat hex codec, including decoding the ordered part strings back to bytes without sending.
@@ -951,6 +987,17 @@ to 70,001. The public payment needs a new quote and confirmation. Both private c
 and allows a choice of 70,000. Repeat at scale 1 with a suggestion of 10 and choice of 7, and with no
 suggestion (prompt the payer). Keep the original request verifiable and its suggestion out of confidential
 `signed-op` payloads. Check that registry publication remains byte-identical.
+
+For both request kinds, test a `CREATOR` pass in each pool with distinct payout and change recipients.
+Choose 70,000 public units at scale 10,000 for the change payee. From a note of 100 with `fee = 2`
+and no other fees, check that the review and proof give the payout recipient 91 and the payee 7.
+Setting `w = 7` instead would pass 91 and must fail with `Argument`, no proof and zero sends.
+Raise the fee to 5 with `w = 91`. Refuse the residual of 4 under the original choice. Test two fresh
+quotes separately. Keep `w = 91` and explicitly choose 40,000 public units, or revise `w` to 88 and
+keep the original choice. Each needs a new confirmation showing both outputs and the fee. Declining
+sends nothing. Confirming permits the new attempt. For a linked PQZ step A, verify that `fee = 2`,
+`feeB = 1`, `feeL = 3` and `w = 87` leave 7. Increase each deferred fee alone by 1 before the first
+spend and require refusal at the unchanged choice and payout.
 
 Export a native EVM `receive` to an address with only `amount` among §8.1's warning fields. Require the
 clear-text warning for both `scaas:` forms and EIP-681, including for zero. Omit `amount` as the control.
