@@ -228,6 +228,7 @@ contract PqzPoolInitTest is PqzPoolFixture {
         e.deps[0] = address(pqv);
         vm.expectRevert(abi.encodeWithSignature("BadInit()"));
         normalImpl.validateEnv(e);
+        _mockPoolSelftest(PqzSet.POOL_SELFTEST); // PWR-0016: a verifier env is accepted under the complete schedule
         e.deps = _deps(address(0));
         normalImpl.validateEnv(e);
         e.deps = new address[](1);

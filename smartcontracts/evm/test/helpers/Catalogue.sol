@@ -19,6 +19,8 @@ import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
@@ -247,8 +249,50 @@ library Catalogue {
         bytes memory implArgs
     ) private returns (address) {
         bytes32 u = EnvKit.uidOf(address(f));
+        bool pool = kind == IOpenFactory.TokenKind.NORMAL_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
+        PoolSchedule memory was;
+        if (pool) was = poolScheduleOn();
         vm.prank(address(uint160(uint256(f.admin()))));
-        return f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        address at = f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        if (pool) poolScheduleOff(was);
+        return at;
+    }
+
+    /// @dev How `poolScheduleOn` answered op 15 for a deploy: by a mock (`word` the mocked word before) or by code
+    ///      etched (`code` the code before).
+    struct PoolSchedule {
+        uint8 how; // 0 nothing done, 1 mocked, 2 etched
+        bytes32 word;
+        bytes code;
+    }
+
+    /// @dev PWR-0016 (pqz-pool L2 Task 24b): a kind 4 / 5 release under a verifier env publishes only where op 15
+    ///      answers `POOL_SELFTEST`. For the deploy alone: code at the precompile's address (a stand-in) is replaced by a
+    ///      one-word responder (its code back after, its storage kept, never called here: an unconfigured stand-in fails
+    ///      the test on op 15); without code (or the one byte a mock leaves) a mocked word is mocked to `POOL_SELFTEST`
+    ///      and back, and no answer is a responder etched and removed after. A fixture's tokens after the deploy see the
+    ///      precompile they saw before (pool-off, or the stand-in).
+    function poolScheduleOn() internal returns (PoolSchedule memory was) {
+        if (!PqzSet.HAS_POOL) return was;
+        address pqz = PqzSafety.PQZ;
+        was.code = pqz.code;
+        if (was.code.length <= 1) {
+            (bool ok, bytes memory ret) = pqz.staticcall(hex"0f00000000");
+            if (ok && ret.length == 32) {
+                was.word = bytes32(ret);
+                if (was.word == PqzSet.POOL_SELFTEST) return was;
+                vm.mockCall(pqz, hex"0f00000000", abi.encode(PqzSet.POOL_SELFTEST));
+                was.how = 1;
+                return was;
+            }
+        }
+        vm.etch(pqz, abi.encodePacked(hex"7f", PqzSet.POOL_SELFTEST, hex"60005260206000f3"));
+        was.how = 2;
+    }
+
+    function poolScheduleOff(PoolSchedule memory was) internal {
+        if (was.how == 1) vm.mockCall(PqzSafety.PQZ, hex"0f00000000", abi.encode(was.word));
+        else if (was.how == 2) vm.etch(PqzSafety.PQZ, was.code);
     }
 
     /// @dev A plain release on `plainEnv(f, ska, f.chainUid(), registry, hedera)`.

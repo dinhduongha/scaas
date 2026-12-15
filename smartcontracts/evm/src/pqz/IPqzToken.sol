@@ -190,6 +190,12 @@ interface IPqzToken is IConfidentialToken {
     event PqzSkipped(bytes32 indexed ua, uint64 indexed keyVersion, uint64 index);
 
     error BadInit();
+    /// @notice PWR-0016, the publish order on-chain (a kind 4 / 5 pool release's `validateEnv` under an env with a
+    ///         verifier): op 6 answered with anything but the set's `SELFTEST`; op 6 or op 15 failing (a starved call
+    ///         too); op 15 answered with anything but the set's `POOL_SELFTEST`.
+    error PublishEnvVerifierNoPrecompile();
+    error PublishPrecompileUnread();
+    error PublishPoolScheduleNotInForce();
     /// @notice CTR-PQZ-0039 / CTR-PQZ-0014's Change: an op the token's class does not offer (op 7 and the `RECEIVER_X` / `AUDITOR`
     ///         disclosures on an opening token; the signed rollover on a token without the opening).
     error OpUnsupported();

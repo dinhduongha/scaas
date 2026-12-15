@@ -150,6 +150,8 @@ contract PqzWrappedTest is PqzFixture {
     function test_largestImplementationFitsOneOsakaTx() public {
         bytes memory code = type(WrappedPqzToken).creationCode;
         bytes memory args = Catalogue.argsOn(factory, IOpenFactory.TokenKind.WRAPPED_PQZ, 1, ""); // T66b: env 1's modules
+        // PWR-0016 (pqz-pool L2 Task 24b): the release deploys under the complete schedule, the fixture's tokens after it not
+        Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
         vm.prank(registrar);
         address a = factory.deployTokenImplementation(
             IOpenFactory.TokenKind.WRAPPED_PQZ, 2, 1, code, args, EnvKit.uidOf(address(factory))
@@ -158,6 +160,7 @@ contract PqzWrappedTest is PqzFixture {
         // `lastCallGas` reports with the intrinsic and the calldata (or the EIP-7976 floor), and EIP-8037 state gas (the
         // 64 KiB of code, the new slots) comes apart: it needs a limit above 2^24, which a transaction may have.
         Vm.Gas memory vg = vm.lastCallGas();
+        Catalogue.poolScheduleOff(was);
         uint256 txGas = vg.gasTotalUsed;
         emit log_named_uint(
             "WrappedPqzToken deployTokenImplementation state gas (EIP-8037)", uint256(int256(vg.gasStateUsed))

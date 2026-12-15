@@ -90,9 +90,9 @@ abstract contract PqzLayer is MetaTokenBase {
         return ChainEnvCode.dep(ENV_PQZ_VERIFIER);
     }
 
-    /// @dev `env.deps = [PqzKeyVerifier]`, never on Hedera, a registry: `PqzStateLib.validateEnv`.
+    /// @dev `env.deps = [PqzKeyVerifier]`, never on Hedera, a registry, kinds 4 / 5 the publish order: `PqzStateLib.validateEnv`.
     function _validateEnv(IFactoryToken.ChainEnv calldata env) internal view virtual override {
-        PqzStateLib.validateEnv(env.deps, env.hedera, env.registry);
+        PqzStateLib.validateEnv(env.deps, env.hedera, env.registry, kind());
     }
 
     /// @notice CTR-PQZ-0015: the token signs under `"SCaaS PqzToken"`.

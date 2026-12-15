@@ -37,13 +37,47 @@ library PqzStateLib {
     ///         pointer (`ENV_PQZ_POOL_SINK`, PQP-0005: not read here; a pool token's `initialize` checks it, so a missing or
     ///         wrong one refuses only pool tokens), never Hedera, a registry with code. The mode is never inferred from a
     ///         missing dependency.
-    function validateEnv(address[] calldata d, bool hedera, address registry) public view {
+    ///         PWR-0016, the publish order on-chain: a kind 4 / 5 release under an env with a verifier, in a build with a
+    ///         pool, publishes only where the precompile answers op 6 with the set's `SELFTEST` and op 15 with its
+    ///         `POOL_SELFTEST`; each call's success and data read apart (`_publishOrder`). Kinds 12 and 13 share this
+    ///         function and never enter it.
+    function validateEnv(address[] calldata d, bool hedera, address registry, uint8 kind) public view {
         if (
             d.length == 0 || d.length > 2 || hedera
                 || (d[ENV_PQZ_VERIFIER] != address(0) && !SigCheck.isContract(d[ENV_PQZ_VERIFIER]))
                 || !SigCheck.isContract(registry)
         ) {
             revert IPqzToken.BadInit();
+        }
+        if (
+            PqzSet.HAS_POOL && d[ENV_PQZ_VERIFIER] != address(0)
+                && (kind == TokenStore.KIND_NORMAL_PQZ || kind == TokenStore.KIND_WRAPPED_PQZ)
+        ) {
+            _publishOrder();
+        }
+    }
+
+    /// @dev Op 6, then op 15 (PWR-0016's rows): a failed call `PublishPrecompileUnread` (a starved one too: never an
+    ///      acceptance); op 6 answering anything but one `SELFTEST` word `PublishEnvVerifierNoPrecompile`, op 15 not asked;
+    ///      op 15 answering anything but one `POOL_SELFTEST` word `PublishPoolScheduleNotInForce`.
+    function _publishOrder() private view {
+        (bool ok, bytes32 w) = _ask(6);
+        if (!ok) revert IPqzToken.PublishPrecompileUnread();
+        if (w != PqzSafety.SELFTEST) revert IPqzToken.PublishEnvVerifierNoPrecompile();
+        (ok, w) = _ask(15);
+        if (!ok) revert IPqzToken.PublishPrecompileUnread();
+        if (w != PqzSet.POOL_SELFTEST) revert IPqzToken.PublishPoolScheduleNotInForce();
+    }
+
+    /// @dev `op 00000000` at `PqzSafety.PQZ`: the call's success, and its word (zero unless exactly 32 bytes came back).
+    function _ask(uint8 op) private view returns (bool ok, bytes32 w) {
+        address pqz = PqzSafety.PQZ;
+        assembly ("memory-safe") {
+            let m := mload(0x40)
+            mstore(m, shl(248, op))
+            mstore(0, 0)
+            ok := staticcall(gas(), pqz, m, 5, 0, 0x20)
+            if eq(returndatasize(), 0x20) { w := mload(0) }
         }
     }
 
