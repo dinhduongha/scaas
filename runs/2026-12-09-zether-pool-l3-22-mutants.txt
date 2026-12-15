@@ -1,4 +1,4 @@
-# 22 mutants at commit 1c352c394 (name | outcome | test)
+# 22 mutants at commit 72bd16a15 (name | outcome | test)
 rec-pool-branch-marker-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
 rec-pool-branch-record-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
 rec-pool-branch-for-any-receiver | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features hazmat --test recover pool_branch
@@ -18,6 +18,18 @@ rec-head-past-tree-end-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 rec-head-not-followed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 rec-unknown-head-not-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 rec-head-as-was-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
-19 mutants, 19 killed, 0 survived (0 killed elsewhere), 0 not loaded
-# rec-lineage-follows-payee-note: not loaded at 1c352c394 (its text called follow() without the heads argument
-# part 4 added); text repointed, rerun alone at 1c352c394: killed. _T22R = _T22 (cargo test takes one filter).
+rec-unknown-head-always-chained | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-unknown-head-always-free | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-transfer-keeps-old-owner | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-delivery-unsettled-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-delivery-open-run-as-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-delivery-absence-needs-record-below | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-unopened-memo-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-missing-change-word-as-not-followed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-creator-foreign-successor-fault | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-creator-unknown-root-memo-unread | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-delivery-past-count-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-delivery-order-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+rec-full-handle-hidden-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+wd-takes-unknown-value-head | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw change_spent_from_its_head
+33 mutants, 33 killed, 0 survived (0 killed elsewhere), 0 not loaded
