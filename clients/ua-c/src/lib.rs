@@ -3683,12 +3683,8 @@ pub extern "C" fn scaas_ua_vectors_pool_call(
         } else {
             Some(&handle(s)?.0)
         };
-        let r = ua::facade::zether_pool::cmd::vectors_pool_call(
-            w,
-            s,
-            text(cmd)?,
-            cstr(request_json)?,
-        )?;
+        let r =
+            ua::facade::zether_pool::cmd::vectors_pool_call(w, s, text(cmd)?, cstr(request_json)?)?;
         write_str(out_json, out_len, &r)
     })
 }

@@ -11,7 +11,14 @@ fn check(features: &str, dir: &str) -> (bool, String) {
     let target = root.join("target").join(dir);
     let out = Command::new(env!("CARGO"))
         .current_dir(root)
-        .args(["check", "--locked", "--lib", "--features", features, "--target-dir"])
+        .args([
+            "check",
+            "--locked",
+            "--lib",
+            "--features",
+            features,
+            "--target-dir",
+        ])
         .arg(&target)
         .output()
         .unwrap();

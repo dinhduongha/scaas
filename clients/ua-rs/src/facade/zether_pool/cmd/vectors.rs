@@ -62,7 +62,9 @@ pub fn vectors_pool_call(
         "ivkSeedV" => {
             json!({"ivkSeedV": hx(&spend_of(spend)?.vectors_ivk_seed_v(f.u64("version")?)?)})
         }
-        "diversifier" => json!({"d": hx(&spend_of(spend)?.vectors_diversifier(f.u64("version")?, f.u32("k")?)?)}),
+        "diversifier" => {
+            json!({"d": hx(&spend_of(spend)?.vectors_diversifier(f.u64("version")?, f.u32("k")?)?)})
+        }
         "rho" => {
             let r = spend_of(spend)?.vectors_rho(
                 f.u8("source")?,
@@ -143,7 +145,11 @@ pub fn vectors_pool_call(
                 "leaf": hx(&leaf), "aad": hx(&vectors_delivery_aad(&c, &t, &leaf))})
         }
         "deliveryKey" => {
-            let (c, t, a) = (f.word("chainUid")?, f.arr::<20>("token")?, f.word("anchor")?);
+            let (c, t, a) = (
+                f.word("chainUid")?,
+                f.arr::<20>("token")?,
+                f.word("anchor")?,
+            );
             json!({"key": hx(&vectors_delivery_key(&f.word("kemSecret")?, &c, &t, &a)?),
                 "aad": hx(&vectors_delivery_aad(&c, &t, &a))})
         }
@@ -214,10 +220,53 @@ pub fn vectors_pool_call(
 
 /// Every field name a test-door command reads (one list: the door is test-only, each command reads its own).
 const ALL: &[&str] = &[
-    "s", "info", "injectedFirstZero", "version", "k", "source", "nonce", "salt", "owner", "nf", "owner2", "leaf",
-    "ua", "family", "versions", "branchSeed", "chainUid", "token", "tier", "scope", "type", "recordScope", "label",
-    "uaScope", "kemSeed", "m", "e", "note", "passed", "kemSecret", "anchor", "kemCt", "sealedNote", "fvkSeed",
-    "memo", "bytes", "row", "delivery", "request", "creator", "seed", "x", "chainId", "contract", "circuitId", "public", "proof",
+    "s",
+    "info",
+    "injectedFirstZero",
+    "version",
+    "k",
+    "source",
+    "nonce",
+    "salt",
+    "owner",
+    "nf",
+    "owner2",
+    "leaf",
+    "ua",
+    "family",
+    "versions",
+    "branchSeed",
+    "chainUid",
+    "token",
+    "tier",
+    "scope",
+    "type",
+    "recordScope",
+    "label",
+    "uaScope",
+    "kemSeed",
+    "m",
+    "e",
+    "note",
+    "passed",
+    "kemSecret",
+    "anchor",
+    "kemCt",
+    "sealedNote",
+    "fvkSeed",
+    "memo",
+    "bytes",
+    "row",
+    "delivery",
+    "request",
+    "creator",
+    "seed",
+    "x",
+    "chainId",
+    "contract",
+    "circuitId",
+    "public",
+    "proof",
     "fields",
 ];
 
@@ -229,14 +278,23 @@ fn deposit_row(f: &F<'_>) -> Result<Value> {
     let zk = ZetherKey::vectors_from_secret(&x)?;
     let mut rng = ChaCha20Rng::seed_from_u64(0x7d18_0000 + seed);
     let s = u8::try_from(f.u64("seed")?).map_err(|_| Error::Argument)?;
-    let o = vectors_deposit_hidden_row(&zk, test_keys(), r, f.v("delivery")?, &mut rng, Some([s; 32]))?;
+    let o = vectors_deposit_hidden_row(
+        &zk,
+        test_keys(),
+        r,
+        f.v("delivery")?,
+        &mut rng,
+        Some([s; 32]),
+    )?;
     let d = &o.deposit;
-    Ok(json!({"D": hx(&o.statement_digest), "statement": hx(&o.transfer), "memo": hx(&o.memo),
+    Ok(
+        json!({"D": hx(&o.statement_digest), "statement": hx(&o.transfer), "memo": hx(&o.memo),
         "transferProof": hx(&o.transfer_proof), "label": hx(&o.label), "leaf": hx(&o.leaf),
         "entryRef": hx(&o.entry_ref), "depositor": o.fields["depositor"], "depositProof": hx(&d.proof),
         "cCp": hx(&d.ccp), "proofLeaf": hx(&d.leaf),
         "sigma": {"a1": hx(&d.a1), "a2": hx(&d.a2), "zV": hx(&d.z_v), "zS": hx(&d.z_s), "zR0": hx(&d.z_r0),
-            "zR1": hx(&d.z_r1), "pok": hx(&d.pok)}}))
+            "zR1": hx(&d.z_r1), "pok": hx(&d.pok)}}),
+    )
 }
 
 /// A withdraw file's row from its fixture at the row's seed, in the entry file's form (the PoKs by their bytes).
@@ -281,7 +339,11 @@ fn ragequit_row(r: &Value) -> Result<Value> {
         chain_id: u64v(&r["chainId"])?,
         chain_uid: super::arrv(&r["chainUid"])?,
     };
-    let st = typed::ragequit(&d, &x.fields)?.statement.ok_or(Error::Argument)?;
+    let st = typed::ragequit(&d, &x.fields)?
+        .statement
+        .ok_or(Error::Argument)?;
     let words: Vec<Value> = x.public.chunks(32).map(hx).collect();
-    Ok(json!({"circuitId": x.circuit_id, "public": words, "fields": x.fields, "digest": hx(&st.digest()?)}))
+    Ok(
+        json!({"circuitId": x.circuit_id, "public": words, "fields": x.fields, "digest": hx(&st.digest()?)}),
+    )
 }
