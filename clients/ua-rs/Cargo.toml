@@ -524,6 +524,11 @@ required-features = ["zether"]
 name = "zether_pool_cmd"
 required-features = ["zether"]
 
+# zether-pool L3 Task 24: the closed surface and the signing routes
+[[test]]
+name = "zether_pool_surface"
+required-features = ["zether"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"
