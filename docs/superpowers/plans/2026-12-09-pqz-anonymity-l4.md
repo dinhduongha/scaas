@@ -1726,6 +1726,21 @@ zero sends, and L3 never receives 4. As two separate cases the payer explicitly 
 to 88 and keeps `q = 7`: each is quoted and confirmed again showing both outputs and the fee, then built with the
 confirmed `q` and sent; declining sends nothing. Control: the next relayer at fee 2 builds with 7 and sends.
 Mutant `retry-hands-the-residual-for-a-chosen-change`, killed by it.
+**Added (re-review 5, P4-27, Opus P4-27, Opus P4-28; the twins of Z-19, Z4-33 and Z-18 in the Zether plan's
+Task 28).** In `chosen_change_kept_when_the_next_relayers_fee_changes_it`, restart between the refused attempt and
+the next relayer (a fresh `Sdk` over the same store, then `resume`): the same `Argument`, zero proofs and zero sends.
+Mutant `chosen-change-not-persisted` (`q` held in memory only), killed by it (Opus P4-27).
+`chosen_change_kept_on_a_stale_root_rebuild` (P4-27): the fee-2 attempt rebuilt on a stale root at fee 2 with 7
+and sent, its relayer then refusing, the next relayer quoting fee 5: `Argument`, zero new proofs and zero sends; the
+next relayer at fee 2 builds with 7 and sends, the control. Mutant `stale-root-rebuild-drops-the-chosen-change` (`q`
+kept on ordinary failover, dropped on the stale-root rebuild alone), killed by it.
+`chosen_change_revised_after_a_timeout` (Opus P4-28): the first relayer times out, its attempt live, and the next
+quotes fee 5: `Argument`. As two separate cases the payer revises to `q = 4`, or to `w = 88` keeping `q = 7`,
+through the kept operation's re-confirmation, never a new withdraw call: one operation group holding both attempts,
+the earlier shown live beside the revised one. Then, each in its own run, land the fee-2 attempt: the result reports
+`w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4, or `w = 88`, fee 5, change 7.
+Mutants `revision-starts-a-new-operation` (killed by the group count) and `landed-report-uses-the-latest-choice`
+(killed by the `q = 4` case whose fee-2 attempt lands).
 
 **Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
 Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
