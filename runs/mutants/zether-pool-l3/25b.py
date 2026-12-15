@@ -6,8 +6,10 @@ _P = "clients/ua-dart/lib/src/pool.dart"
 
 
 def uadart_test(name):
-    """One test of ua-dart's pool_test.dart, on the VM (Dart on PATH, the package's dependencies fetched)."""
-    return f"cd clients/ua-dart && ../../scripts/capped dart test test/pool_test.dart --plain-name '{name}'"
+    """One test of ua-dart's pool_test.dart, on the VM (Dart on PATH, the package's dependencies fetched). The reporter
+    pinned: on CI dart test picks the GitHub one (`❌ <name> (failed)`), where the kill texts `<name> [E]` never occur."""
+    return (f"cd clients/ua-dart && ../../scripts/capped dart test test/pool_test.dart --reporter expanded"
+            f" --plain-name '{name}'")
 
 
 def _disp(row, old, new, why):
