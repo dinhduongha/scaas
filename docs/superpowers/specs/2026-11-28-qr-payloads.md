@@ -203,6 +203,19 @@ is the payer's, so the receiver matches it by `payNo` alone, through the `Paymen
 `UAPaymentSettled` of the same `payId` (a path [integration.md](../../integration.md) gains when built), never by the
 `(token, payer, payee, entryRef)` key of a payment request.
 
+**Settlement without `PaymentMeta`** (SPECIFIED; re-review 4, PR-12). Any submitter can land the same signed
+`UAMetaTransfer` through the generic `mtxExecuteTransfer` or `mtxBatchTransfer`, which emit no `PaymentMeta`
+([CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026), [CTR-MTX-0031](../../contracts/metatx.md#CTR-MTX-0031)).
+The transfer settles and its nonce is spent, so the payment is made once and the receiver lacks only its number.
+The payer's client keeps the `PayMeta` preimage with the signed payment until the payment is matched. Once the
+payment lands, the client looks for `PaymentMeta` with `payId = entryRef` in the same transaction. If it is
+missing, the client shows the payment as settled without its number, never offers a second payment for the
+request, and offers to hand the preimage to the receiver over any channel. The receiver lists a
+`UAPaymentSettled` to it with a nonzero `entryRef` and no `PaymentMeta` of that `payId` as unmatched, and never
+matches it by amount, payer or time. Given a preimage, the receiver requires `metaPayId(preimage) = entryRef` under
+its family's `metaPayId` and the preimage's `payNo` equal to a number it issued, then matches by that `payNo`.
+Matching stays by `payNo` alone, read from `PaymentMeta` or from a verified preimage.
+
 **All paths.** The receive payload stays hidden in every form (the symbol, both URI
 forms of §4.1, the EIP-681 export of §8.1) for an account without a backup while the backup switch is on
 ([CLI-SGN-0014](../../clients/signers-clientkeys.md#CLI-SGN-0014)).
@@ -948,6 +961,13 @@ another valid KEM record. Require digest or signature failure.
 native coin transfer with the same requests adding only a nonzero `pay_no`. Require `QrPayMetaRefused`
 on export and import of each invalid case, as bytes and in both URI forms. For the v3 success check
 that the receiver matches the scanned number in `PaymentMeta` to settlement by the same `payId`.
+Land the same signed v3 payment through `mtxPay` and, from a separate fixture, through `mtxExecuteTransfer`.
+The generic landing must leave the payment unmatched, with no match by amount, payer or time. The payer's client
+must report it settled without its number and offer no second payment. The receiver must match it by `payNo`
+once given the preimage and refuse a preimage with a changed `salt` or `payNo` (re-review 4, PR-12).
+Add otherwise equal EVM v3 token fixtures with `PAYABLE` ([CTR-TOK-0022](../../contracts/token-wrappers.md#CTR-TOK-0022))
+enabled and disabled. With `pay_no` the disabled fixture must give `QrPayMetaRefused` on export and import, as bytes
+and in both URI forms, while its ordinary transfer without `pay_no` passes as the control (re-review 4, PR-13).
 
 **Request encoding.** Pin the §3.2 domain separator alongside the digest of each signed `pay_request.json`
 row. Include a public row with `meta.salt` different from `chain_uid`. Keep the message fixed and substitute
