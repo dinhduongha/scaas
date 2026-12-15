@@ -1750,6 +1750,11 @@ holding both attempts, the earlier shown live beside the revised one. Then, each
 fee-2 attempt: the result reports `w = 91`, fee 2, change 7; or land the revised attempt: `w = 91`, fee 5, change 4,
 or `w = 88`, fee 5, change 7. Mutants `revision-starts-a-new-operation` (killed by the operation count) and
 `landed-report-uses-the-latest-choice` (killed by the `q = 4` case whose fee-2 attempt lands).
+`landed_attempt_matched_beyond_its_fee` (re-review 7, Codex Z-23), for both withdraws: attempts A `(w, fee, q) =
+(91, 2, 7)`, B `(91, 5, 4)` after a revision of `q`, and C `(94, 2, 4)` after a revision of `w` keeping 4, all in one
+operation; each in its own run, land A, then C: the result reports A's `w = 91`, change 7, and C's `w = 94`, change 4,
+matched by ZAP-0077's facts. Mutant `landed-amount-by-fee-alone` (the first attempt with the record's fee taken),
+killed by the C run.
 `chosen_change_kept_after_a_revision` (re-review 6, Z-21), for both withdraws: after the revision to `q = 4` is confirmed
 at fee 5 with `w = 91`, that attempt times out too, then a restart (a fresh `Sdk` over the same store, then `resume`);
 a third relayer quoting fee 6: `Argument`, zero new proofs and zero posts; in a separate run a third relayer at fee 5 builds with 4 and sends,
@@ -1758,7 +1763,9 @@ the operation), killed by it.
 `revision_after_a_dead_job_is_a_new_withdraw` (re-review 6, Opus Z4-34, the twin of PQZ Task 31's), for both
 withdraws: from the same pass, a job of the operation reads `dead`; the kept operation builds nothing (zero proofs
 and zero posts); the caller's new withdraw call with `w = 88` and `q = 7` at fee 5 is a new operation, quoted,
-confirmed, built with 7 and sent, the earlier attempt still shown live. Mutant `new-withdraw-refused-after-a-dead-job`
+confirmed, built with 7 and sent, the earlier attempt still shown live; the two operations carry distinct group ids
+(re-review 7, Codex Z-24 = Codex Z4-38). Mutant `new-withdraw-joins-the-dead-operation` (the new call's attempt given
+the earlier group id), killed by the group ids. Mutant `new-withdraw-refused-after-a-dead-job`
 (a new withdraw call refused while the note's earlier operation carries `q`), killed by it.
 `chosen_change_sealed_not_in_state` (re-review 6, Z4-36), for both withdraws: after the first submission with
 `q = 7` and after the revision to `q = 4`, and to `w = 88` on the hidden form, a byte search of `sdk.state` finds
