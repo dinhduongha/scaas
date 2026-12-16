@@ -102,7 +102,10 @@ EXEMPT = [
         "*",
         r"\[profile\.|profile\.(release|dev|test|bench)\b|--profile (release|dev|deployer)|FOUNDRY_PROFILE|WRAPLIMITS_PROFILE",
     ),
-    ("*", r"(?i)\bfoundry profiles?\b|\bcompose profiles?\b|COMPOSE_PROFILES|profiling|browser profile|~/\.profile|\bcli-profile\b"),
+    (
+        "*",
+        r"(?i)\bfoundry profiles?\b|\bcompose profiles?\b|COMPOSE_PROFILES|profiling|browser profile|~/\.profile|\bcli-profile\b",
+    ),
     # the user profiles (spec 2026-11-27-user-profiles): "UserProfile", "user_profile", "user profile", their store and codes
     (
         USER,
