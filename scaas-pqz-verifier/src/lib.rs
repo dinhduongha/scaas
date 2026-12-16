@@ -30,8 +30,8 @@ use abi::{
 use chain::{Block, Chain, ChainError};
 
 pub use key::{
-    load_keystore, password_from_env, PqVerdictKey, VerdictKey, VerdictSigner, MLDSA44, MLDSA65,
-    SECP256K1,
+    load_keystore, password_from_env, read_secret_file, PqVerdictKey, VerdictKey, VerdictSigner,
+    MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
 };
 pub use pqz_ffi::{Word, INVALID, VALID};
 

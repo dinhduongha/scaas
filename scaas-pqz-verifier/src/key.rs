@@ -141,13 +141,78 @@ pub struct VerdictKey {
     address: Address,
 }
 
-/// The keystore password: the bytes of the environment variable `name` (any bytes, UTF-8 or not). The error names the
-/// variable only, never its value (verifier-k256 review VK-1). The process environment keeps its own copy for the life of
-/// the process; the returned copy is zeroed on drop.
+/// The keystore password, from one of two forms (owner ruling 3 of the Docker plan, P19): the bytes of the environment
+/// variable `name` (any bytes, UTF-8 or not), or the bytes of the file the variable `<name>_FILE` names, exactly (nothing
+/// trimmed; read by [`read_secret_file`]). Both set is a refusal, never a preference. Errors name the variables only,
+/// never a value or a byte of the file (verifier-k256 review VK-1). The process environment keeps its own copy of the env
+/// form for the life of the process; the returned copy is zeroed on drop.
 pub fn password_from_env(name: &str) -> anyhow::Result<Zeroizing<Vec<u8>>> {
-    let v = std::env::var_os(name)
-        .ok_or_else(|| anyhow::anyhow!("the keystore password: env {name} is not set"))?;
-    Ok(Zeroizing::new(v.into_encoded_bytes()))
+    let file_var = format!("{name}_FILE");
+    match (std::env::var_os(name), std::env::var_os(&file_var)) {
+        (Some(_), Some(_)) => anyhow::bail!(
+            "the keystore password: env {name} and {file_var} both set (one source only)"
+        ),
+        (Some(v), None) => Ok(Zeroizing::new(v.into_encoded_bytes())),
+        (None, Some(f)) => read_secret_file(
+            Path::new(&f),
+            &format!("the keystore password file (env {file_var})"),
+        ),
+        (None, None) => anyhow::bail!("the keystore password: env {name} is not set"),
+    }
+}
+
+/// The largest secret file read: a password or a 24-word seed (`ua-rs` takes a mnemonic of at most 1 KiB).
+pub const SECRET_FILE_MAX: usize = 1024;
+
+/// A secret file's bytes, exactly (the one reader of the keystore password file and the seed file, P19, P20): the path
+/// must be a regular file with no group or other permission bit (checked before the file is opened for the read), of
+/// 1 to [`SECRET_FILE_MAX`] bytes (checked before anything is allocated for it, and the read itself bounded). `what`
+/// names the file in every refusal; no refusal carries a byte of the file.
+pub fn read_secret_file(path: &Path, what: &str) -> anyhow::Result<Zeroizing<Vec<u8>>> {
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let bail = |why: String| anyhow::anyhow!("{what}: {why}");
+    let check = |m: &std::fs::Metadata| -> anyhow::Result<()> {
+        if !m.file_type().is_file() {
+            return Err(bail("not a regular file".into()));
+        }
+        let mode = m.permissions().mode() & 0o777;
+        if mode & 0o077 != 0 {
+            return Err(bail(format!(
+                "group or other permission bits set (mode {mode:04o}; chmod 0400)"
+            )));
+        }
+        if m.len() == 0 {
+            return Err(bail("empty".into()));
+        }
+        if m.len() > SECRET_FILE_MAX as u64 {
+            return Err(bail(format!("above {SECRET_FILE_MAX} bytes")));
+        }
+        Ok(())
+    };
+    let m = std::fs::metadata(path).map_err(|e| bail(format!("cannot open ({})", e.kind())))?;
+    check(&m)?;
+    let f = std::fs::File::open(path).map_err(|e| bail(format!("cannot open ({})", e.kind())))?;
+    // the file opened is the one checked: a swap between the two is refused, never read
+    let m2 = f
+        .metadata()
+        .map_err(|e| bail(format!("cannot read ({})", e.kind())))?;
+    if (m2.dev(), m2.ino()) != (m.dev(), m.ino()) {
+        return Err(bail("changed while opened".into()));
+    }
+    check(&m2)?;
+    // one allocation, never grown (a grown Vec would leave an unzeroed copy)
+    let mut buf = Zeroizing::new(Vec::with_capacity(SECRET_FILE_MAX + 1));
+    f.take(SECRET_FILE_MAX as u64 + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| bail(format!("cannot read ({})", e.kind())))?;
+    if buf.is_empty() {
+        return Err(bail("empty".into()));
+    }
+    if buf.len() > SECRET_FILE_MAX {
+        return Err(bail(format!("above {SECRET_FILE_MAX} bytes")));
+    }
+    Ok(buf)
 }
 
 /// The largest keystore file read (a v3 keystore is under 1 KiB).

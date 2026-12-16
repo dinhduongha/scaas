@@ -25,6 +25,10 @@ registry_generation = 1
 
 # the verifier's own key (a native EOA verifier UA): an encrypted JSON keystore, never a lane key, never the node's
 keystore = "/etc/scaas-pqz-verifier/verifier.json"
+# the password: the bytes of this variable, or of the file the variable <name>_FILE names (here
+# SCAAS_PQZ_VERIFIER_PASSWORD_FILE), exactly, nothing trimmed: write the file without a trailing newline. One of the
+# two only (both set is refused). The file: a regular file of 1 to 1024 bytes, no group or other permission bit
+# (chmod 0400, owned by the service's user), else the service does not start
 keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
 # validUntil = now + valid_minutes (1..=60)
 valid_minutes = 5

@@ -47,6 +47,15 @@ plaintext is 24 to 31 bytes** (some tools drop a key's leading zero bytes) loade
 re-export the key as 32 bytes. Errors name the reason only, never the password or the file's content; the password may be
 any bytes, and the process environment keeps its own copy of it while the verifier runs.
 
+**The password from a file** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s Change of 2026-12-16): the
+variable `<keystore_password_env>_FILE` (e.g. `SCAAS_PQZ_VERIFIER_PASSWORD_FILE`) names a file whose bytes are the
+password, exactly: nothing is trimmed, so write the file without a trailing newline (`printf %s`). Exactly one of the
+two forms: both set is refused, never a preference; the variable form alone works as before. The file must be a regular
+file (not a directory, FIFO or device) of 1 to 1,024 bytes with no group or other permission bit (mode 0400, owned by
+the user the verifier runs as); its type and mode are checked before it is read, and anything else is refused by name
+at start, with no byte of the file in the error. The password buffer is zeroed after the key is built. The same reader
+serves the verifier's seed file. UNAUDITED.
+
 ## Operator rule: trusted nodes, or a majority
 
 **Under `rpc_policy = "failover"` (the default) every `rpc_urls` endpoint must be a node the verifier's operator trusts**

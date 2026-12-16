@@ -19,6 +19,7 @@ SVC = f"cd scaas-pqz-verifier && {CAP.replace('../../', '../')} -j2"
 PQ_KEY = f"{SVC} --test pq_key"
 KEY = "scaas-pqz-verifier/src/key.rs"
 LIB = "scaas-pqz-verifier/src/lib.rs"
+SECRET = f"{SVC} --test secret_file"
 
 TASKS = {
     "0a": [
@@ -123,6 +124,54 @@ TASKS = {
             ],
             f"{SVC} --test service signing_failure_fails_closed",
             "signing_failure_fails_closed",
+        ),
+    ],
+    # Task 1b (moved from the Docker plan's Task 1a): the keystore password from a secret file (P19, P20)
+    "1b": [
+        (
+            "1b the both-forms refusal removed (the env value wins)",
+            [
+                (KEY, "(Some(_), Some(_)) => anyhow::bail!(", "(Some(_), Some(_)) if false => anyhow::bail!("),
+                (KEY, "(Some(v), None) => Ok(", "(Some(v), _) => Ok("),
+            ],
+            SECRET,
+            "both set: not refused",
+        ),
+        (
+            "1b the bound removed",
+            [
+                (KEY, "if m.len() > SECRET_FILE_MAX as u64 {", "if false {"),
+                (KEY, "if buf.len() > SECRET_FILE_MAX {", "if false {"),
+            ],
+            SECRET,
+            "above: not refused",
+        ),
+        (
+            "1b the empty-file refusal removed",
+            [(KEY, "if m.len() == 0 {", "if false {"), (KEY, "if buf.is_empty() {", "if false {")],
+            SECRET,
+            "empty: not refused",
+        ),
+        (
+            "1b the file's content put into the error text",
+            [
+                (
+                    KEY,
+                    '            return Err(bail(format!("above {SECRET_FILE_MAX} bytes")));',
+                    (
+                        '            return Err(bail(format!("above: {}", String::from_utf8_lossy('
+                        "&std::fs::read(path).unwrap_or_default()))));"
+                    ),
+                )
+            ],
+            SECRET,
+            "a secret in",
+        ),
+        (
+            "1b the permission-bit refusal removed (P20)",
+            [(KEY, "if mode & 0o077 != 0 {", "if false {")],
+            SECRET,
+            "group or other permission",
         ),
     ],
 }
