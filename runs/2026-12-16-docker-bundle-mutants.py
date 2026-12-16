@@ -302,7 +302,37 @@ T5 = [
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5}
+# group end A (Task 4): the image mutants of Tasks 2 and 3, each a build (cached but for the mutated step)
+VLOG = "docker/runs/$(date +%F)-build-scaas-pqz-verifier-n2304-kmax4096.log"
+A = [
+    (
+        "build.sh: the self-test label taken from another set",
+        [
+            (
+                BUILD,
+                """SELF=$(sed -n 's/.*Set = "'"$SET"'", ExpectedHash""",
+                """SELF=$(sed -n 's/.*Set = "n2048-kmax1024", ExpectedHash""",
+            )
+        ],
+        f"PQZ_SET=n2304-kmax4096 sh docker/build.sh verifier || {{ tail -n 40 {VLOG}; exit 1; }}",
+        'ERROR: process "/bin/bash -o pipefail -c F=smartcontracts/vectors/pqz/',
+    ),
+    (
+        "a build argument carrying the environment's canary (node image)",
+        [
+            (NODE, "USER 10001:10001\n", "ARG SCAAS_CANARY\nLABEL scaas.canary=${SCAAS_CANARY}\nUSER 10001:10001\n"),
+            (
+                BUILD,
+                "    node) NAME=scaas-node TAG=scaas/scaas-node:local REF=scaas-node ;;",
+                "    node) NAME=scaas-node TAG=scaas/scaas-node:local REF=scaas-node ARGS=--build-arg=SCAAS_CANARY ;;",
+            ),
+        ],
+        "PQZ_SETS=n2304-kmax4096 python3 -I docker/test_bundle.py image Canary",
+        "P1: a canary in scaas/scaas-node:local",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")
