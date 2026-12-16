@@ -403,7 +403,7 @@ class PoolDerivations(PoolRows):
 
     def test_view_key_malformed_rows(self):
         rows, accepted = D["viewKeyMalformed"], 0
-        self.assertEqual(len(rows), 56)
+        self.assertEqual(len(rows), 61)
         for r in rows:
             st_, o = vcall("viewKeyParse", {"bytes": r["bytes"]})
             if "accept" in r:
@@ -411,7 +411,7 @@ class PoolDerivations(PoolRows):
                 accepted += 1
             else:
                 self.assertEqual((st_, o), ("UA" + r["error"], None), r["name"])
-        self.assertEqual(accepted, 9)
+        self.assertEqual(accepted, 10)
 
 
 class PoolDelivery(PoolRows):
@@ -422,7 +422,7 @@ class PoolDelivery(PoolRows):
 
     def test_request_rows(self):
         rows = self.S["requests"]
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 29)
         for r in rows:
             body = {"request": r["fields"], "chainUid": r["paying"]["chainUid"], "token": r["paying"]["token"]}
             st_, o = self.free_call("poolRequestCheck", body)
@@ -476,7 +476,7 @@ class PoolDelivery(PoolRows):
 
     def test_opening_rows(self):
         rows = self.S["openings"]
-        self.assertEqual(len(rows), 13)
+        self.assertEqual(len(rows), 24)
         for r in rows:
             mode = r["mode"]
             if mode == "delivery":

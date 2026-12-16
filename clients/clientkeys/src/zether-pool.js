@@ -109,8 +109,11 @@ export const TAG = Object.freeze({
   IVK: 11n,
 });
 
-/** `perm([tag, x, y])[1]`. */
-export const hash2 = (tag, x, y) => perm([tag, x, y])[1];
+/** `perm([tag, x, y])[1]`; `Argument` for a word `x` or `y` outside `[0, r)` (as `ua-rs`: no reduction mod r). */
+export const hash2 = (tag, x, y) => {
+  if (x < 0n || x >= R || y < 0n || y >= R) fail("Argument", "a word >= r");
+  return perm([tag, x, y])[1];
+};
 
 // ------------------------------------------------------------------ words
 
@@ -240,13 +243,17 @@ export const CREATOR_MEMO = 49;
 /** The sealed note's 77 B: `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)`. */
 export const notePlain = ({ v, label, rho: r, passed, k }) =>
   concatBytes(u64be(v), fr32(label), fr32(r), u8(passed ? 1 : 0), u32be(k));
-const noteOf = (p) => ({
-  v: int(p.subarray(0, 8)),
-  label: int(p.subarray(8, 40)),
-  rho: int(p.subarray(40, 72)),
-  passed: p[72],
-  k: Number(int(p.subarray(73, 77))),
-});
+/** The 77 opened bytes; a `passed` byte other than 0 or 1 is no note (`LeafMismatch`, as `ua-rs`). */
+const noteOf = (p) => {
+  if (p[72] > 1) fail("LeafMismatch", "a passed byte other than 0 or 1");
+  return {
+    v: int(p.subarray(0, 8)),
+    label: int(p.subarray(8, 40)),
+    rho: int(p.subarray(40, 72)),
+    passed: p[72],
+    k: Number(int(p.subarray(73, 77))),
+  };
+};
 
 /** The leaf of a note owned by `a`: `hash2(LEAF, hash2(PAIR, v, label), hash2(PAIR | PASSED, a, ρ))`. */
 export const leafOf = ({ v, label, rho: r, passed }, a) =>
@@ -254,26 +261,34 @@ export const leafOf = ({ v, label, rho: r, passed }, a) =>
 
 /** A delivery to `kemPk` for the leaf `leaf` (the anchor), with fixed encapsulation randomness `m`, `e` (vectors):
  *  `kemCt = mlkemCt ‖ E` and `sealedNote` under `deliveryKey(1, kemSecret, chainUid, token, leaf)`. */
-export function sealDelivery({ kemPk, m, e, chainUid, token, leaf, note }) {
+export function sealDelivery({ kemPk, m, e, chainUid, token, leaf, note, plain = notePlain(note) }) {
   const { mlkemCt, x25519Eph, ss } = kemEncapsVector(kemPk, m, e);
   const anchor = fr32(leaf);
   const key = deliveryKey(1, ss, chainUid, token, anchor);
-  const sealedNote = aead(key, deliveryAad(1, chainUid, token, anchor)).encrypt(notePlain(note));
+  const sealedNote = aead(key, deliveryAad(1, chainUid, token, anchor)).encrypt(plain);
   return { kemCt: concatBytes(mlkemCt, x25519Eph), kemSecret: ss, key, sealedNote };
 }
 
-/** The recipient's opening with its KEM key (kem.js `decaps`): the note, then its leaf rebuilt from `addressOf(k)`
- *  (the opener's own `a_k`) and required equal to the anchor (`LeafMismatch`: the note dropped). */
+/** The recipient's opening with its KEM key (kem.js `decaps`): the lengths and the leaf `< r` first (`Argument`), the
+ *  note, then its leaf rebuilt from `addressOf(k)` (the opener's own `a_k`) and required equal to the anchor
+ *  (`LeafMismatch`: the note dropped; a `label` or `ρ` word `>= r` rebuilds no leaf). */
 export function openDelivery({ kemKey, kemCt, sealedNote, chainUid, token, leaf, addressOf }) {
   sized(kemCt, KEM_CT, "kemCt");
   sized(sealedNote, SEALED_NOTE, "sealedNote");
+  if (typeof leaf !== "bigint" || leaf < 0n || leaf >= R) fail("Argument", "leaf >= r");
   const ss = kemKey.decaps(kemCt.subarray(0, 1568), kemCt.subarray(1568));
   const anchor = fr32(leaf);
   const note = noteOf(
     aeadOpen(deliveryKey(1, ss, chainUid, token, anchor), deliveryAad(1, chainUid, token, anchor), sealedNote),
   );
-  if (leafOf(note, addressOf(note.k)) !== leaf)
-    fail("LeafMismatch", "the opened note does not rebuild the anchor leaf");
+  const a = addressOf(note.k);
+  let rebuilt = null;
+  try {
+    rebuilt = leafOf(note, a);
+  } catch (e) {
+    if (e.code !== "Argument") throw e;
+  }
+  if (rebuilt !== leaf) fail("LeafMismatch", "the opened note does not rebuild the anchor leaf");
   return note;
 }
 
@@ -289,6 +304,7 @@ export function openCreatorMemo(fvk, chainUid, token, leaf, memo) {
     creatorMemoAad(chainUid, token, leaf),
     sized(memo, CREATOR_MEMO, "creatorMemo"),
   );
+  if (p[32] > 1) fail("Aead", "a passed byte other than 0 or 1"); // ua-rs: one refusal for every memo not this leaf's
   return { a: int(p.subarray(0, 32)), passed: p[32] };
 }
 

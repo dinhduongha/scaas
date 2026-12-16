@@ -412,6 +412,13 @@ function malformedRows(f, keys) {
     "list/one-version-two-chains",
     forced({ ...keys.shared, dedications: [t(f.token, 1n), t(f.token2, 1n, f.chainUid2)] }),
   );
+  // C-4 (ZAP-0087's tier and scope): check-valid bytes naming a pair outside (1, 0), (1, 1), (2, 0); twins tier/2,
+  // genuine/shared, genuine/version
+  add("tier/0", forced({ ...keys.shared, tier: 0 }));
+  add("tier/2", forced({ ...keys.shared, tier: 2 }));
+  add("tier/3", forced({ ...keys.shared, tier: 3 }));
+  add("tier2/scope1", forced({ ...keys.version, tier: 2 }));
+  add("scope/2", forced({ ...keys.version, scope: 2 }));
   return rows;
 }
 

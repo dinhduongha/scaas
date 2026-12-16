@@ -538,7 +538,7 @@ static void derivation_secret_rows() {
         EQ(json::array({g["key"], g["aad"]}), json::array({r["key"], r["aad"]}), r.dump());
     }
     int accepted = 0;
-    EQ(D["viewKeyMalformed"].size(), 56, "malformed");
+    EQ(D["viewKeyMalformed"].size(), 61, "malformed");
     for (auto &r : D["viewKeyMalformed"]) {
         Out o = vcall("viewKeyParse", {{"bytes", r["bytes"]}});
         if (r.contains("accept")) {
@@ -548,14 +548,14 @@ static void derivation_secret_rows() {
             EQ(o, Out("UA" + r["error"].get<std::string>(), nullptr), r["name"]);
         }
     }
-    EQ(accepted, 9, "accepted");
+    EQ(accepted, 10, "accepted");
 }
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
 static void delivery_rows() {
     json sl = pvec("delivery.json")["sealing"];
-    EQ(sl["requests"].size(), 25, "requests");
+    EQ(sl["requests"].size(), 29, "requests");
     for (auto &r : sl["requests"]) {
         json p = r["paying"];
         auto [st, got] = free_call("poolRequestCheck",
@@ -612,7 +612,7 @@ static void delivery_secret_rows() {
             EQ(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"]);
         }
     }
-    EQ(sl["openings"].size(), 13, "openings");
+    EQ(sl["openings"].size(), 24, "openings");
     for (auto &r : sl["openings"]) {
         std::string mode = r["mode"].get<std::string>(), name = r["name"].get<std::string>();
         if (mode == "delivery") {

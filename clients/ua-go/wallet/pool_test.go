@@ -470,7 +470,7 @@ func TestPoolDerivationSecretRows(t *testing.T) {
 		eq(t, r, []any{got["key"], got["aad"]}, []any{r["key"], r["aad"]})
 	}
 	mal, accepted := rows(f.d["viewKeyMalformed"]), 0
-	eq(t, "malformed", len(mal), 56)
+	eq(t, "malformed", len(mal), 61)
 	for _, r := range mal {
 		st, got := vcall(t, "viewKeyParse", obj{"bytes": r["bytes"]}, nil, nil)
 		if _, ok := r["accept"]; ok {
@@ -480,7 +480,7 @@ func TestPoolDerivationSecretRows(t *testing.T) {
 			eq(t, r["name"], []any{st, got}, []any{"UA" + r["error"].(string), nil})
 		}
 	}
-	eq(t, "accepted", accepted, 9)
+	eq(t, "accepted", accepted, 10)
 }
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
@@ -489,7 +489,7 @@ func TestPoolDeliveryRows(t *testing.T) {
 	f := newPool(t)
 	sl := o(poolVec(t, "delivery.json")["sealing"])
 	req := rows(sl["requests"])
-	eq(t, "requests", len(req), 25)
+	eq(t, "requests", len(req), 29)
 	for _, r := range req {
 		p := o(r["paying"])
 		st, got := freeCall("poolRequestCheck", obj{"request": r["fields"], "chainUid": p["chainUid"], "token": p["token"]})
@@ -547,7 +547,7 @@ func TestPoolDeliverySecretRows(t *testing.T) {
 		}
 	}
 	op := rows(sl["openings"])
-	eq(t, "openings", len(op), 13)
+	eq(t, "openings", len(op), 24)
 	for _, r := range op {
 		switch r["mode"] {
 		case "delivery":

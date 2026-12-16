@@ -726,7 +726,7 @@ void main() {
       eq([g['key'], g['aad']], [r['key'], r['aad']], canon(r));
     }
     var accepted = 0;
-    count(D['viewKeyMalformed'], 56, 'malformed');
+    count(D['viewKeyMalformed'], 61, 'malformed');
     for (final r in D['viewKeyMalformed'] as List) {
       final o_ = vcall('viewKeyParse', {'bytes': r['bytes']});
       if (r.containsKey('accept')) {
@@ -736,7 +736,7 @@ void main() {
         eq(out(o_), ['UA${r['error']}', null], r['name']);
       }
     }
-    eq(accepted, 9, 'accepted');
+    eq(accepted, 10, 'accepted');
     done();
   });
 
@@ -744,7 +744,7 @@ void main() {
 
   test('delivery_rows', () async {
     final sl = pvec('delivery.json')['sealing'];
-    count(sl['requests'], 25, 'requests');
+    count(sl['requests'], 29, 'requests');
     for (final r in sl['requests'] as List) {
       final p = r['paying'];
       final (st, got) = await freeCall('poolRequestCheck', {
@@ -816,7 +816,7 @@ void main() {
         eq(vok('creatorMemoSeal', body)['memo'], m['memo'], r['name']);
       }
     }
-    count(sl['openings'], 13, 'openings');
+    count(sl['openings'], 24, 'openings');
     for (final r in sl['openings'] as List) {
       final mode = r['mode'] as String, name = r['name'];
       if (mode == 'delivery') {

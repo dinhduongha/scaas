@@ -500,7 +500,7 @@ public class PoolTests : IDisposable
             Eq(Js(r), A(got["key"], got["aad"]), A(r["key"], r["aad"]));
         }
         var mal = Rows(D["viewKeyMalformed"]);
-        Assert.Equal(56, mal.Count);
+        Assert.Equal(61, mal.Count);
         var accepted = 0;
         foreach (var r in mal)
         {
@@ -512,7 +512,7 @@ public class PoolTests : IDisposable
             }
             else Eq(r["name"]!, A(st, got), A("UA" + S(r["error"]), null));
         }
-        Assert.Equal(9, accepted);
+        Assert.Equal(10, accepted);
     }
 
     // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
@@ -522,7 +522,7 @@ public class PoolTests : IDisposable
     {
         var sl = PV("delivery.json")["sealing"]!;
         var req = Rows(sl["requests"]);
-        Assert.Equal(25, req.Count);
+        Assert.Equal(29, req.Count);
         foreach (var r in req)
         {
             var p = r!["paying"]!;
@@ -581,7 +581,7 @@ public class PoolTests : IDisposable
             }
         }
         var op = Rows(sl["openings"]);
-        Assert.Equal(13, op.Count);
+        Assert.Equal(24, op.Count);
         foreach (var r in op)
         {
             switch (S(r!["mode"]))

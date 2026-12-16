@@ -361,7 +361,7 @@ fn import_rows() {
 #[test]
 fn malformed_rows() {
     let all = rows()["viewKeyMalformed"].as_array().unwrap().clone();
-    assert_eq!(all.len(), 56);
+    assert_eq!(all.len(), 61);
     let mut accepted = 0;
     for r in &all {
         let got = code(scaas_ua::wallet::vectors_view_key_parse(&bytes(
@@ -375,7 +375,7 @@ fn malformed_rows() {
         };
         assert_eq!(got, want, "{}", r["name"]);
     }
-    assert_eq!(accepted, 9);
+    assert_eq!(accepted, 10);
 }
 
 /// `known_versions_rows`: the genuine rows with `knownVersions` import and return the list; the spend handle's export of
