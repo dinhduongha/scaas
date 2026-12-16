@@ -794,6 +794,11 @@ impl Handle {
         Arc::ptr_eq(&self.store, s)
     }
 
+    /// This handle's store as an identity only ([`super::signer::StoreId`]).
+    pub(crate) fn store_id(&self) -> super::signer::StoreId {
+        super::signer::StoreId(Arc::as_ptr(&self.store) as usize)
+    }
+
     /// A read lease of this handle's store ([`Lease`]).
     pub(crate) fn lease(&self) -> Lease<'_> {
         self.store.lease()

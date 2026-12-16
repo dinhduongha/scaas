@@ -332,6 +332,9 @@ impl Signer for UaKey {
             key_data: self.key_data.clone(),
         }
     }
+    fn wallet_store(&self) -> Option<super::signer::StoreId> {
+        Some(self.secret.store_id())
+    }
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
         if matches!(req, SignRequest::BlsMultiMember { .. }) {
             return self.sign_bls_multi_req(req);
@@ -506,6 +509,9 @@ pub(super) fn native_bytes(network: Network, req: &SignRequest) -> Result<Vec<u8
 }
 
 impl Signer for NativeKey {
+    fn wallet_store(&self) -> Option<super::signer::StoreId> {
+        Some(self.secret.store_id())
+    }
     fn key_ref(&self) -> KeyRef {
         KeyRef::Native {
             network: self.network,

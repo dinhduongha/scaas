@@ -14,8 +14,8 @@
 //! attestation. Under `LINEAGE` a deposit for another owner returns its outgoing entry, sealed on its own and named by
 //! its label and built leaf. UNAUDITED.
 use super::custody::{
-    custody_check, word_of, CustodyAsked, CustodyAttestation, CustodyMember, CustodyVerdict,
-    DEPOSIT_FIELDS,
+    custody_check, msig_ids, word_of, CustodyAsked, CustodyAttestation, CustodyMember,
+    CustodyVerdict, DEPOSIT_FIELDS,
 };
 use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
@@ -283,6 +283,7 @@ impl ZetherPoolSpend {
         match by {
             None => {}
             Some(DepositSigner::Ua(key)) => {
+                self.same_wallet(*key)?;
                 let KeyRef::Ua { kind, key_data } = key.key_ref() else {
                     return Err(Error::Argument);
                 };
@@ -291,6 +292,7 @@ impl ZetherPoolSpend {
                 }
             }
             Some(DepositSigner::Native { key, registry }) => {
+                self.same_wallet(*key)?;
                 if native_id(&key.key_ref()) != Some(self.ua) {
                     return Err(Error::Argument);
                 }
@@ -411,6 +413,7 @@ pub fn cosign_deposit_public(
         DepositSigner::Group { key_data, .. } => group_shown(shown, key_data, &depositor)?,
         DepositSigner::Msig {
             first,
+            current,
             registry,
             attestation,
             members,
@@ -431,6 +434,11 @@ pub fn cosign_deposit_public(
             else {
                 return Err(Error::Argument);
             };
+            // review E-5 (ZAP-0053 "names a member of that `msig`"): the member of the `msig`'s own structure, never of
+            // the caller's list alone
+            if !msig_ids(&depositor, first, *current)?.contains(&member) {
+                return Err(Error::Argument);
+            }
             if shown.attesting != Some(member) {
                 return Err(Error::Argument);
             }

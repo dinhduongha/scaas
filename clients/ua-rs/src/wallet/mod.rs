@@ -237,7 +237,7 @@ pub use sign::{
 #[cfg(feature = "vectors")]
 pub use signer::TestExternalKey;
 #[cfg(feature = "wallet")]
-pub use signer::{AllowRawDigest, ExternalKey, KeyRef, SigRole, SignRequest, Signer};
+pub use signer::{AllowRawDigest, ExternalKey, KeyRef, SigRole, SignRequest, Signer, StoreId};
 #[cfg(feature = "fam-dot")]
 pub use substrate::{ss58_public_key, system_account_key};
 #[cfg(feature = "wallet")]

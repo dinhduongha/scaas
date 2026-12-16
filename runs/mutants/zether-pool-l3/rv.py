@@ -10,6 +10,13 @@ _RQ = f"{UA}/src/wallet/pool/ragequit.rs"
 _EXIT = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line")
 _HIDT = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden creator_deposit")
 _DEPT = ua_test("--features zether,fam-evm --test zether_pool_deposit msig_slots")
+_POL = f"{UA}/src/wallet/policy.rs"
+_KEM = f"{UA}/src/wallet/kem.rs"
+_POOL = f"{UA}/src/wallet/pool.rs"
+_ROUT = ua_test("--features zether,vectors,fam-evm --test zether_pool_routes generic_route_refuses_the_pool_structs")
+_PKT = ua_test("--features zether,vectors,fam-evm --test zether_pool_payment_kem payment_kem_record_signed")
+_SEED = ua_test("--features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet")
+_HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
     # cx-F-3 (ZAP-0033, ZAP-0059): a CREATOR deposit for another owner carries passed = 1, in every builder and rebuild
@@ -55,5 +62,45 @@ TASKS["rv"] = [
         [(_RQ, "                if e.mark != POOL_MARK_HEAD || e.position != u64::from(index) {", "                if true {")],
         _EXIT,
         "the depositor's ragequit of the payee's change",
+    ),
+    # A-4 (plan call 13 (a), ZAP-0075): the generic typed route refuses a pool struct unless Expect::Any
+    (
+        "A4-typed-by-signs-pool-struct",
+        [(_POL, "    if pool_struct(td) && !matches!(expect, Expect::Any(_)) {", "    if false {")],
+        _ROUT,
+        "sign_typed_by, native key",
+    ),
+    # cx-F-2 (ZAP-0054, CLI-UAL-0014): a payment KEM record signs only this seed's key
+    (
+        "cxF2-foreign-kem-key-signed",
+        [(_KEM, "?.kem_pk_hash() != key.kem_pk_hash() {", "?.kem_pk_hash() != key.kem_pk_hash() && false {")],
+        _PKT,
+        "another seed's key for the same UA",
+    ),
+    # E-5 (ZAP-0053): the cosigner's member is the msig structure's, never the caller's list alone
+    (
+        "E5-member-from-callers-list",
+        [(_DEP, "            if !msig_ids(&depositor, first, *current)?.contains(&member) {", "            if false {")],
+        _DEPT,
+        "an outsider in the members as read",
+    ),
+    # cx-F-1 (ZAP-0053, ZAP-0074): a wallet key signs only for a spend handle of its own wallet
+    (
+        "cxF1-deposit-key-of-another-wallet",
+        [(_POOL, "            Some(s) if s != self.secret.store_id() => Err(Error::Argument),", "            Some(s) if s != self.secret.store_id() && false => Err(Error::Argument),")],
+        _SEED,
+        "UA key: another wallet's handle",
+    ),
+    (
+        "cxF1-hidden-key-of-another-wallet",
+        [(_HID, "        if zkey.store_id() != self.secret.store_id() {", "        if false {")],
+        _HSEED,
+        "another wallet's handle",
+    ),
+    (
+        "cxF1-custody-key-of-another-wallet",
+        [(_CUS, "        self.same_wallet(key)?;\n", "")],
+        _SEED,
+        "custody: another wallet's handle",
     ),
 ]

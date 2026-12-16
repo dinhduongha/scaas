@@ -166,7 +166,17 @@ pub trait Signer: Send + Sync {
     fn key_ref(&self) -> KeyRef;
     /// The kind's signature bytes as the chain takes them; `Argument` for a request this key does not sign.
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>>;
+    /// The wallet store this key's secret lives in, an identity only: `None` for a key of no wallet of this crate (an
+    /// external signer, whose binding to the wallet it signs for is its caller's). A call that builds from one wallet's
+    /// seed refuses a wallet key of another (review cx-F-1).
+    fn wallet_store(&self) -> Option<StoreId> {
+        None
+    }
 }
+
+/// A wallet store's identity ([`Signer::wallet_store`]): equal only for keys of one open store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoreId(pub(crate) usize);
 
 /// An external key's answer to `req` (phase 2, spec §9.4, MD-13): normalised (P-256 and secp256k1 low-s; `v` 0 / 1 → 27 / 28,
 /// flipped with `s`), then verified against `key` with this crate's verifier under the request's role; `ExternalSignature` when

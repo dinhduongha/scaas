@@ -553,6 +553,55 @@ fn msig_slots_sign_over_the_attestation() {
         );
         assert_eq!(c.count(), 1, "{who}");
     }
+    // review E-5 (ZAP-0053 "names a member of that `msig`"): an outsider's attestation, its key data added to the
+    // members as read, is refused, nothing signed: membership is the `msig`'s structure's, never the caller's list
+    let out = w.ua_key(0x0108, 7, 0).unwrap();
+    let out_att = h
+        .custody_attest(
+            &out,
+            CustodyRecord::Deposit {
+                domain: &d,
+                deposit: &message,
+                payee: Some(&payee),
+                delivery: &built.fields["delivery"],
+                creator: false,
+            },
+            &scaas_ua::wallet::CustodyShown {
+                msig: h.ua(),
+                member: ua_of(&out),
+                role: 1,
+            },
+        )
+        .unwrap()
+        .attestation;
+    let mut with_out = read.clone();
+    with_out.push(CustodyMember {
+        kind: 0x0108,
+        id: ua_of(&out),
+        key_data: out.key_data(),
+    });
+    let mut out_shown = ok;
+    out_shown.attesting = Some(ua_of(&out));
+    let c = Counted::new(&a);
+    let slot = Slot::Member {
+        index: index(&ua_of(&a)),
+        key: &c,
+    };
+    let by = DepositSigner::Msig {
+        first: &kd,
+        current: &|_, _| None,
+        inner: &|_| None,
+        slot: &slot,
+        registry: Some(&reg),
+        attestation: &out_att,
+        members: &with_out,
+    };
+    let r = cosign_deposit_public(&d, &message, &out_shown, &by);
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "an outsider in the members as read"
+    );
     // a native slot under a registry domain of another chain word: refused, nothing signed
     let foreign = registry([0x23; 32], [0x11; 20]);
     let c = Counted::new(&nat);
@@ -696,17 +745,17 @@ fn outgoing_entry_always_returned() {
     let s = shown(Some(terms(&req)));
     let n = POOL_KEPT_MAX as u64 + 1;
     #[cfg(not(feature = "vectors"))]
-    let build = |h: &ZetherPoolSpend, i: u64| {
-        h.deposit_public(&args(&d, Some(&req), i), &s, Some(&by))
+    let build = |h: &ZetherPoolSpend, by: &DepositSigner, i: u64| {
+        h.deposit_public(&args(&d, Some(&req), i), &s, Some(by))
             .unwrap()
     };
     #[cfg(feature = "vectors")]
-    let build = |h: &ZetherPoolSpend, i: u64| {
+    let build = |h: &ZetherPoolSpend, by: &DepositSigner, i: u64| {
         let r = |t: &str| scaas_ua::keccak256(format!("{t}/{i}").as_bytes());
         h.vectors_deposit_public(
             &args(&d, Some(&req), i),
             &s,
-            Some(&by),
+            Some(by),
             r("salt")[..16].try_into().unwrap(),
             r("m"),
             r("e"),
@@ -715,7 +764,7 @@ fn outgoing_entry_always_returned() {
         .unwrap()
     };
     let mut names = std::collections::HashSet::new();
-    let row: Vec<PublicDeposit> = (0..n).map(|i| build(&h, i)).collect();
+    let row: Vec<PublicDeposit> = (0..n).map(|i| build(&h, &by, i)).collect();
     for p in &row {
         let o = p.outgoing.as_ref().expect("an entry");
         assert!(names.insert((o.label, o.leaf)));
@@ -723,11 +772,84 @@ fn outgoing_entry_always_returned() {
     assert_eq!(names.len() as u64, n);
     #[cfg(feature = "vectors")]
     let w2 = wallet();
+    // the second wallet signs with its own key (one seed, one UA): a key of another open store is refused (cx-F-1)
+    #[cfg(feature = "vectors")]
+    let key2 = w2.ua_key(0x0108, 0, 0).unwrap();
     #[cfg(feature = "vectors")]
     for (i, p) in row.iter().enumerate() {
-        let alone = build(&spend(&w2, ua_of(&key)), i as u64);
+        let alone = build(
+            &spend(&w2, ua_of(&key2)),
+            &DepositSigner::Ua(&key2),
+            i as u64,
+        );
         assert_eq!(p.fields, alone.fields, "{i}");
         assert_eq!(p.outgoing, alone.outgoing, "{i}");
         assert_eq!(p.signature, alone.signature, "{i}");
     }
+}
+
+/// Review cx-F-1 (ZAP-0053, ZAP-0074): two seeds, one UA. Another wallet's spend handle naming this wallet's UA, signed
+/// by this wallet's key (the UA key, the native id), would let the other seed own the note this UA pays for: refused,
+/// nothing signed; and its custody attestation alike. The same key on its own wallet's handle signs (the control).
+#[test]
+fn wallet_key_of_another_wallet_refused() {
+    let w = wallet();
+    let other = Wallet::from_mnemonic(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "",
+    )
+    .unwrap();
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let d = domain();
+    let reg = registry(CHAIN_UID, [0x11; 20]);
+    for (who, id, by) in [
+        ("UA key", ua_of(&key), DepositSigner::Ua(&key)),
+        (
+            "native id",
+            native_id(&nat),
+            DepositSigner::Native {
+                key: &nat,
+                registry: &reg,
+            },
+        ),
+    ] {
+        let mine = spend(&w, id)
+            .deposit_public(&args(&d, None, 1), &shown(None), Some(&by))
+            .map(|_| ());
+        assert_eq!(mine, Ok(()), "{who}: its own wallet's handle");
+        let theirs = spend(&other, id)
+            .deposit_public(&args(&d, None, 1), &shown(None), Some(&by))
+            .map(|_| ());
+        assert_eq!(
+            theirs,
+            Err(Error::Argument),
+            "{who}: another wallet's handle"
+        );
+    }
+    let h = spend(&other, ua_of(&key));
+    let built = h
+        .deposit_public(&args(&d, None, 2), &shown(None), None)
+        .unwrap();
+    let message = built.typed.to_value()["message"].clone();
+    let att = h.custody_attest(
+        &key,
+        CustodyRecord::Deposit {
+            domain: &d,
+            deposit: &message,
+            payee: None,
+            delivery: &built.fields["delivery"],
+            creator: false,
+        },
+        &scaas_ua::wallet::CustodyShown {
+            msig: h.ua(),
+            member: ua_of(&key),
+            role: 1,
+        },
+    );
+    assert_eq!(
+        att.err(),
+        Some(Error::Argument),
+        "custody: another wallet's handle"
+    );
 }

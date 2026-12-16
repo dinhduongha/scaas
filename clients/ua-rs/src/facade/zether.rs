@@ -431,6 +431,14 @@ fn b64(b: &[u8]) -> String {
 }
 
 impl ZetherKey {
+    /// This key's wallet store, an identity only (review cx-F-1: a pool spend handle builds only with its own wallet's
+    /// Zether key).
+    pub(crate) fn store_id(&self) -> crate::wallet::StoreId {
+        self.secret.store_id()
+    }
+}
+
+impl ZetherKey {
     pub fn coin(&self) -> u32 {
         self.coin
     }

@@ -317,6 +317,10 @@ impl ZetherPoolSpend {
         if d.chain_uid != self.chain_uid || d.contract != self.token || zkey.ua() != self.ua {
             return Err(Error::Argument);
         }
+        // review cx-F-1: the Zether key of this handle's wallet, never another seed's key of the same UA
+        if zkey.store_id() != self.secret.store_id() {
+            return Err(Error::Argument);
+        }
         amount_shown(shown, args.amount, args.fee, args.auditor.is_some())?;
         payee_shown(shown.payee.as_ref(), args.payee)?;
         if args.dummy && args.payee.is_some() {

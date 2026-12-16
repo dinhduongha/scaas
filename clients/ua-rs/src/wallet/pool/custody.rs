@@ -16,7 +16,8 @@ use super::issue::Issuer;
 use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
 use crate::ua_portable::{
-    PaymentRequestRecord, PAYMENT_KEM_RECORD_TYPE, PORTABLE_DOMAIN_SEPARATOR,
+    slot_enabled, MsigAt, MsigStructure, PaymentRequestRecord, PAYMENT_KEM_RECORD_TYPE,
+    PORTABLE_DOMAIN_SEPARATOR,
 };
 use crate::wallet::eip712::{eip712_digest, pool_custody, request, to_hex, TypedData};
 use crate::wallet::entries::{abi_encode, check_named};
@@ -27,6 +28,7 @@ use crate::wallet::{Error, KeyRef, PaymentKemRecord, Result, Signer};
 use serde_json::{json, Value};
 
 const EVM_EOA: u16 = 0x0001;
+const MSIG: u16 = 0x0120;
 pub(super) const DEPOSIT_FIELDS: &str = "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock";
 
 /// A member of the `msig` as the caller read it: its kind, id and key data (a native member's id is its address).
@@ -212,9 +214,36 @@ fn signer<'m>(
     }
 }
 
+/// The member ids of the `msig` `msig` whose first structure is `first` (review E-5: ZAP-0053's "a member of that
+/// `msig`" is read from the `msig`'s own structure, never from a caller's list): its current structure by `current`
+/// (CTR-UA-0074: none, or version 0, is the first, every slot), enabled slots only. `Argument` when `first` is not
+/// `msig`'s or a structure does not parse or has threshold 0.
+pub(super) fn msig_ids(msig: &Word, first: &[u8], current: &MsigAt<'_>) -> Result<Vec<Word>> {
+    if crate::derive_ua(MSIG, first, false).ok() != Some(*msig) {
+        return Err(Error::Argument);
+    }
+    let (s, enabled) = match current(*msig, None) {
+        Some((s, en, v)) if v != 0 => (s, en),
+        _ => (first.to_vec(), [0xff; 32]),
+    };
+    let st = MsigStructure::from_key_data(&s).map_err(|_| Error::Argument)?;
+    if st.threshold == 0 {
+        return Err(Error::Argument);
+    }
+    Ok(st
+        .members
+        .iter()
+        .zip(0u16..)
+        .filter(|(_, i)| slot_enabled(&enabled, *i))
+        .map(|(m, _)| m.id)
+        .collect())
+}
+
 /// A cosigner's check of `a` before it approves what it is `asked` for the `msig` whose members are `members`: `Argument`
 /// unless `a` is of this `msig` and role, carries the digest asked (role 1: the record rebuilt with the payee shown), and
-/// verifies under the key of the member it names, a member of `members`. Role 3 asks further that `kept`, the role-2
+/// verifies under the key of the member it names, a member of `members`. `members` is the caller's read: a signing path
+/// also requires the member in the `msig`'s own structure ([`msig_ids`]; review E-5), as [`super::cosign_deposit_public`]
+/// does. Role 3 asks further that `kept`, the role-2
 /// attestation the cosigner kept for the request's version, verifies, is the registered record's (rebuilt from
 /// `registered`) and names the same member: none kept, or one not the landed record's, is
 /// [`CustodyVerdict::NotVerified`]; another member, `Argument`. The member shown is the attestation's.
@@ -271,6 +300,7 @@ impl ZetherPoolSpend {
         record: CustodyRecord<'_>,
         terms: &CustodyShown,
     ) -> Result<CustodyAttested> {
+        self.same_wallet(key)?;
         let r = key.key_ref();
         let member = match &r {
             KeyRef::Ua { kind, key_data } => {

@@ -541,6 +541,28 @@ mod proving {
         );
     }
 
+    /// Review cx-F-1 (ZAP-0053): two seeds, one Zether UA. Another wallet's spend handle naming alice's UA, with alice's
+    /// own Zether key, would let the other seed own the note alice pays for: refused before the key is used.
+    #[test]
+    fn zether_key_of_another_wallet_refused() {
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let other = Wallet::from_mnemonic(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+            "",
+        )
+        .unwrap();
+        let hd = spend(&other, &p, k.ua());
+        let acct = account(&p, &k);
+        let ks = keys();
+        let before = key_uses();
+        refused(
+            "another wallet's handle",
+            hd.deposit_hidden(&k, &ks, &args(&p, &acct, None), &shown(None)),
+            before,
+        );
+    }
+
     /// Review cx-F-3 (ZAP-0033, ZAP-0059): under `CREATOR` the hidden deposit for another owner carries `passed = 1`
     /// (the payee's delivery opens it passed, its creator memo names the payee's `a_k` passed); under `LINEAGE` the
     /// same payee's is unpassed (the control).
