@@ -1,0 +1,8 @@
+# verifier-pq-sign Q10: the gas of an OFFCHAIN token's debit with an mldsa65 verdict, on the stock Nethermind copy
+# (no ML-DSA precompile: the verdict and every mldsa65 signer verify on the cached key, cap 5,950,000 each).
+# PENDING (controller call 7, 2026-12-16): measured with the Docker plan's Part C, built after this branch. No figure
+# is written before that run; regular and state gas come from the receipt or the refusal. UNAUDITED.
+shape | expected | regular | state | cap 16,777,216 | included
+direct: mldsa65 holder, mldsa65 verifier | fits | PENDING | PENDING | PENDING | PENDING
+relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier | fits | PENDING | PENDING | PENDING | PENDING
+relayed: three mldsa65 signers (envelope, holder, verifier) | refused (17,850,000 at the caps; known limit, owner ruling 7) | PENDING | PENDING | PENDING | PENDING

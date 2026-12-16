@@ -653,7 +653,7 @@ run on that tree is the gate.
   pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
   A newer push to the same branch cancels the run in progress.
 - **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct cth ub diff`, part `b` runs
-  `fnv vectors ffi rust cargo xcheck fuzz`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
+  `fnv vectors ffi rust cargo xcheck fuzz fndsa-multi`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
   the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
   `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them
   (`diff` 1 h 58 min, `rust` 1 h 1 min, `ct` 29 min); a hosted runner (4 vCPU, cold builds) is no faster. Estimated per job:

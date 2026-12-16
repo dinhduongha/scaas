@@ -28,7 +28,10 @@ ignore = [
   # its secret read raw from the keystore; alloy's PrivateKeySigner is a dev-dependency only (the reference in
   # tests/verdict_key.rs, the anvil tests' wallets). Exit: alloy on k256 >= 0.14 (checked 2026-11-29: alloy 2.6.1,
   # the newest, with alloy-signer and alloy-primitives 1.7.3, still requires k256 ^0.13).
-  { id = "RUSTSEC-2026-0387", reason = "via alloy 2.6.1's k256 0.13.4 on public data only; the verdict key signs with k256 0.14.0; exit alloy on k256 >= 0.14 (checked 2026-11-29); review by 2027-02-28" },
+  # verifier-pq-sign Task 1 (2026-12-16): ua-rs's `wallet` feature (the post-quantum verdict key, VS-0014) enables its
+  # `signers`, whose frost-secp256k1 =3.0.0 (the newest release) holds k256 0.13 too; ua-rs's ARCH-POS-0030 exception names
+  # it; this service runs no FROST code (it signs with ua-rs's per-key ML-DSA signer or k256 0.14).
+  { id = "RUSTSEC-2026-0387", reason = "via alloy 2.6.1's k256 0.13.4 on public data only, and ua-rs's frost-secp256k1 =3.0.0 (feature signers, under wallet; no FROST call here); the verdict key signs with k256 0.14.0 or ua-rs's ML-DSA signer; exit alloy and frost-secp256k1 on k256 >= 0.14 (checked 2026-11-29); review by 2027-02-28" },
   { id = "RUSTSEC-2026-0651", reason = "pqcrypto-falcon 0.4.1 (Deserialize of DetachedSignature takes an unbounded length; no patched release, the crate is unmaintained and its repository archived): dev-dependency only (tests/anvil.rs, the holders' Falcon-512 signer); feature serialization is off (default-features = false, no serde in its Cargo.lock entry), so DetachedSignature derives no Deserialize; the tests only sign (detached_sign, then as_bytes) and never deserialise or verify a DetachedSignature, the contracts' verifiers check the bytes; owner 2026-12-07 (ARCH-POS-0030); review by 2027-02-28" },
   # unmaintained, no vulnerability
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5, build-time only, not in the runtime" },

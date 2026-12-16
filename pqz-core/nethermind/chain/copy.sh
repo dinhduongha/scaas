@@ -47,18 +47,8 @@ k = json.load(open(sys.argv[1])); k["address"] = sys.argv[3]
 json.dump(k, open(sys.argv[2], "w")); os.remove(sys.argv[1])
 PY
         PUB=$(cast wallet public-key --private-key "$PK" | sed 's/^0x//')
-        python3 -I - "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json" <<'PY'
-import json, sys
-g = json.load(open(sys.argv[1]))
-g["genesis"]["extraData"] = "0x" + "00" * 32 + sys.argv[3] + "00" * 65
-g["accounts"] = {"0x" + sys.argv[3]: {"balance": hex(10**30)}}
-json.dump(g, open(sys.argv[4], "w"), indent=1)  # the SCaaS testnet params as they are (path B starts from this)
-# copy deviations (runs/2026-10-15-copy-stock-history.txt): a follower cannot sync the SCaaS testnet params as they are --
-# eip4844 without eip4895 (InvalidWithdrawalsRoot) and no maximumExtraDataSize (default 32 B < Clique's 97 B)
-g["params"]["eip4895TransitionTimestamp"] = 0
-g["params"]["maximumExtraDataSize"] = "0xffff"
-json.dump(g, open(sys.argv[2], "w"), indent=1)
-PY
+        # the genesis step (copy-genesis.py: tested alone; refuses a source holding the fndsaMulti placeholder, spec §9 item 21)
+        python3 -I "$HERE/copy-genesis.py" "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json"
         sed "s/@SIGNER@/$ADDR/g" "$HERE/config.signer.json" >"$COPY/config.signer.json"
         sed "s/@ENODE@/$PUB/g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
         echo "copy at $COPY: signer $ADDR (throwaway key, $COPY/signer.json), enode $PUB"

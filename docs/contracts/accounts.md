@@ -1241,6 +1241,14 @@ forms the rules already state as fitting are in
 [pq-zero-knowledge.md](pq-zero-knowledge.md#gas-per-set) (an `mldsa65` fee UA on its precompile; the ECDSA envelope,
 which has no fee UA).
 
+**An `mldsa65` verdict on the cache** ([VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014), owner
+2026-12-16). The per-shape gas of an `OFFCHAIN` token's debit whose verifier is `mldsa65` on the cache, named by its
+signer kinds (direct: an `mldsa65` holder and the `mldsa65` verifier; relayed: a classical envelope signer, an `mldsa65`
+holder and the `mldsa65` verifier), regular and state gas apart, is **PENDING** (Q10 of the
+[verifier key plan](../superpowers/plans/2026-12-16-verifier-pq-sign.md), run with the Docker plan's Part C on the stock
+Nethermind copy; no figure until then). Three `mldsa65` signers (a relayed debit whose envelope signer is `mldsa65` too)
+check 3 × 5,950,000 = 17,850,000 at the caps, above 2^24: a third known limit of the same kind as (2) above.
+
 **No live chain runs the Falcon precompile path.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
 addresses and no Falcon address (its chain spec carries no Falcon key, `test_profile_matches_testnet_chainspec`), so a
 deploy there installs both Falcon kinds on the Solidity verifier until a schedule of that chain carries the Falcon keys

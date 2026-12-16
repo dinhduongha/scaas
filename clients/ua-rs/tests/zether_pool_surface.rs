@@ -114,6 +114,7 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/roots.rs", "signature_from_compact", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/roots.rs", "root_from_eoa_signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/roots.rs", "from_eoa_signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("wallet/mldsa_signer.rs", "sign_ua", "b", "refuses zether-pool (UaKey::sign_ua, check_told_purpose)"),
     ("wallet/sign.rs", "sign_ua", "b", "refuses zether-pool (check_told_purpose)"),
     ("wallet/sign.rs", "sign_ua_app", "b'", "appPurpose(appId)"),
     ("wallet/sign.rs", "sign_bls_multi", "c", "sees no struct: a finished uaMessage"),

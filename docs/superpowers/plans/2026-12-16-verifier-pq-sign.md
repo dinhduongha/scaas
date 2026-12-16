@@ -28,14 +28,17 @@ runner; the Nethermind copy of the [Docker plan](2026-12-16-node-verifier-docker
 
 **Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; its
 one owner question ruled the same day (owner ruling 7: a relayed debit's signers); re-reviewed the same day, its
-findings fixed; re-reviewed a second time, its findings fixed. VS-0014 is **SPECIFIED**. Everything this plan builds is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
+findings fixed; re-reviewed a second time, its findings fixed. Built on branch `verifier-pq-sign` 2026-12-16, Tasks 0
+to 6 Step 2 (Task 5 Step 3 deferred, controller call 7); VS-0014 is **BUILT**, its gas rows **PENDING**; the review
+(Task 6 Step 3) next. Everything this plan builds is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 
 **Branch:** its own worktree from `dev`, or `docker-bundle` if the owner runs the two plans as one round. Commits
 local, by explicit path, `git commit --only -- <paths>`; no push and no merge without the owner's word.
 
-**Order with the Docker plan.** Task 1a of the [Docker plan](2026-12-16-node-verifier-docker.md) (the password from
-a file) comes first: this plan's mnemonic file reuses its file reader and its refusals. Tasks 0a to 4 here come
+**Order with the Docker plan.** This plan waits for nothing of the [Docker plan](2026-12-16-node-verifier-docker.md):
+the password from a file is Task 1b here (moved from that plan's Task 1a 2026-12-16, content unchanged), and the
+mnemonic file reuses its reader and its refusals; the Docker plan waits for Task 1b, and its Task 6 checks the
+run-time half (`docker inspect` holds no byte of the password). Tasks 0a to 4 here come
 before the Docker plan's Part C, whose bundle run then uses an `mldsa65` verifier in normal mode: that plan's Task 6
 Step 0 rebuilds the verifier image on this binary (its Dockerfile and ignore file follow the dependency graph Task 0
 Step 4 lists here; this plan edits nothing under `docker/`), and its Task 8 reruns the image checks of its group A
@@ -82,7 +85,7 @@ that run's chain for its gas rows.
 |---|---|---|---|
 | Q1 | **Signed through `ua-rs`**: an `mldsa65` verdict's `UASig` (empty `keyData`, the signature, no `members`) verifies with `ua-rs`'s own verifier and with the registry on a local chain, as `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` over the `PqzVerdict` digest (`verdict_digest`) the service builds today, unchanged (the `UAAuth` wrapper, `verdict_auth_digest`, stays the native key's only); the service's crate holds no ML-DSA signing or key-generation call of its own (a source test over `src/`) | crate, chain | 1, 5 |
 | Q2 | **Same seed, same key**: for a fixed test mnemonic, account and index, the service's public key, UA id and address form equal those `ua-rs`'s wallet gives for that seed, and the row of the committed UA vectors for it; at account 1, index 0 and at account 0, index 1 (each moves one of the two, so an implementation that ignores either fails one row) they equal `clientkeys`'s, the reference, through the committed rows that `clientkeys`'s generator already wrote there (`smartcontracts/vectors/ua/keys.json` holds `mldsa65` rows at 0/0, 0/1, 1/0 and 1/1), read by the Rust test; the test mnemonic is that file's | crate | 2 |
-| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24 (the service's own check: `ua-rs` takes up to 24), an empty file, a file above the bound (at most 1 KiB, `ua-rs`'s), a file that is not UTF-8, a missing file, a path that is not a regular file, a file with any group or other permission bit (the Docker plan's P20, by the shared reader): each a named refusal at start; a trailing newline is accepted for the seed (it is never trimmed from a password). The positive control first; one change each | crate | 2 |
+| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24 (the service's own check: `ua-rs` takes up to 24), an empty file, a file above the bound (at most 1 KiB, `ua-rs`'s), a file that is not UTF-8, a missing file, a path that is not a regular file, a file with any group or other permission bit (the Docker plan's P20, by Task 1b's reader): each a named refusal at start; a trailing newline is accepted for the seed (it is never trimmed from a password). The positive control first; one change each | crate | 2 |
 | Q4 | **One source per run**: the keystore and the mnemonic file both named, or neither, is a named refusal; a seed in a plain variable is refused unless the local-test setting is on, and then the start line says so; that setting is a key of the configuration file, never an environment variable | crate | 2, 3 |
 | Q5 | **Nothing leaks**: no error, log line, panic text or debug form carries a word of the seed, a byte of the password or a byte of the secret key; the buffers are zeroed after the key is built. Tested by searching every captured output of Q3 and Q4's cases, as whole words, for each word of a test seed of 24 distinct words and for the password; the positive control first: a refusal text with one word planted is found | crate | 1, 2 |
 | Q6 | **`docker inspect` shows neither**: with the file forms, the verifier container's inspected state holds no word sequence of the seed and no byte string of the password (the Docker plan's Task 6, P19's search extended; its positive control) | run | Docker plan 6 |
@@ -118,7 +121,7 @@ that run's chain for its gas rows.
   weakening settings are keys of the configuration file, never environment variables.
 - Heavy commands through `scripts/capped`, foreground. No timing run: Q10 records gas from receipts, nothing else.
 - **Mutants** ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one runner
-  `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`, one list per task; one
+  `runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`, one list per task; one
   mutant per refusal, each naming the test that must kill it.
 - **The pqz gate is not run:** no file of its paths is edited.
 - A new dependency follows [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) and the crate's `deny.toml`; the two
@@ -151,6 +154,14 @@ that run's chain for its gas rows.
    `mldsa65`, except Q7's start of an `mldsa44` key.
 6. **Other sets are not rerun per task:** the signature does not depend on the PQZ parameter set; the round's end
    runs the crate's suite once at each of the other three sets.
+7. **Q10 deferred to the Docker build round** (controller 2026-12-16, owner away): the Nethermind-copy measurement runs
+   with the Docker plan's Part C, built after this branch. Until then the CTR-UA-0023 gas rows and
+   `runs/2026-12-16-verifier-pq-sign-gas.txt` are **PENDING (Q10, Docker plan Part C)**, never a guessed figure.
+8. **The verdict vectors at the other sets** (controller 2026-12-16): no vectors are generated. `tests/pq_key.rs` and
+   the base's `tests/verdict_key.rs` read the default set's `pqz/n2304-kmax4096/verdict.json` at every set: they
+   sign its rows' digests as given and assert nothing set-derived (no proof-system id, statement digest or per-set
+   constant is recomputed). A test that asserts a set-derived value would run at the default set only, under a
+   compile-time gate with a comment naming the reason.
 
 ## Tasks
 
@@ -207,6 +218,33 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   listed as not testable and said so); a signing failure answered with the `secp256k1` key (Q13).
 - [ ] **Step 5:** commit the code and the list; mutants on that commit; commit the record.
 
+### Task 1b: The keystore password from a secret file (P19, P20; owner ruling 3)
+
+Moved 2026-12-16 from the [Docker plan](2026-12-16-node-verifier-docker.md)'s Task 1a, content unchanged (owner
+remark: a `scaas-pqz-verifier` start-up feature, not a Docker one); P19, P20 and owner ruling 3 are that plan's. In
+`scaas-pqz-verifier/` only. The form is the owner's: a `…_FILE` variable names a file; the variable that holds the
+password itself stays. How the configuration names it is the implementer's,
+under P19 and the crate's rule that the configuration holds names and paths, never a secret.
+
+- [ ] **Step 1 (red):** tests in the crate, beside `tests/keystore.rs`: the positive control (the env form opens a
+  test keystore); the file form opens the same keystore with the same password bytes, including a password with a
+  trailing newline byte and one that is not UTF-8; then one change each: both forms set, the file missing, a
+  directory in its place, an empty file, a file one byte above the bound: each a named refusal whose text holds
+  neither the password nor any byte of the file; a path that is not a regular file (a FIFO, a device) is a named
+  refusal checked before the read; a file with any group or other permission bit (0440, 0404, 0444) is a named
+  refusal checked before the read (P20), and the same file at 0400 opens. Run: the file-form tests fail.
+- [ ] **Step 2:** build it: the password buffer zeroed after the key is built, as the env form's is; nothing of the
+  file logged; no other start-up step moved.
+- [ ] **Step 3:** `pqz-verifier.example.toml` and the crate's `README.md` (the keystore rules at start: the two
+  forms, the bound, "exactly the file's bytes", no group or other permission bit); a Change on
+  [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md), where the keystore rules at start are recorded.
+- [ ] **Step 4:** G-svc (the built suites stay green), G-fmt, G-docs.
+- [ ] **Step 5:** mutants: the "both forms set" refusal removed (the env value silently wins); the bound removed;
+  the empty-file refusal removed; the file's content put into the error text; the permission-bit refusal removed
+  (P20). Each killed by its own test.
+- [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record. P19's run-time
+  half (`docker inspect` holds no byte string equal to the password) is the Docker plan's Task 6.
+
 ### Task 2: The seed from a secret file (Q2, Q3, Q4, Q5)
 
 - [ ] **Step 1 (red):** tests: Q2 on a fixed public test mnemonic of 24 distinct words at the default path (against
@@ -215,7 +253,7 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   negatives after the positive control; Q4's "both named" and "neither"; the plain-variable form refused; Q5's
   whole-word search over every output of these cases for each of the 24 words, its planted-word control first. Run:
   they fail.
-- [ ] **Step 2:** build it on the file reader of the Docker plan's Task 1a (one reader, one bound rule, one set of
+- [ ] **Step 2:** build it on Task 1b's file reader (one reader, one bound rule, one set of
   file refusals; the seed keeps a trailing newline acceptable, the password reads its bytes exactly); the mnemonic
   parsed and checked by `ua-rs`, the count of 24 by the service; the key derived into Task 0a's per-key signer and
   the source wallet dropped; the buffers zeroed.
@@ -307,7 +345,8 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   the service), an `OFFCHAIN` token naming it; the service in normal mode signs; the token accepts. Then Q9's
   negative, one change.
 - [ ] **Step 2:** make it pass. G-anvil.
-- [ ] **Step 3:** Q10 on the stock Nethermind copy, through the Docker plan's Part C run with the `mldsa65`
+- [ ] **Step 3** (**deferred**, controller call 7: PENDING until the Docker plan's Part C; no figure is written
+  before that run): Q10 on the stock Nethermind copy, through the Docker plan's Part C run with the `mldsa65`
   verifier: for each shape, named by its signer kinds, with its expected fit written before the run (a PQZ holder
   is always a PQ kind, [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016); the direct debit: an `mldsa65` holder, the `mldsa65` verifier; the relayed one
   through the node: a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier; three `mldsa65`

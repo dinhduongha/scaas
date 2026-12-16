@@ -1,0 +1,9 @@
+# t13 mutants at commit b8a36bba9 (name | outcome | test)
+the miss reaching the library | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+k computed from the proof instead of count | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_gas_reads_op_count_and_length_only scripts/capped pqz-core/nethermind/run-tests.sh
+a missing row accepted | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_schedule_parsed_strictly scripts/capped pqz-core/nethermind/run-tests.sh
+the start-up compare skipped | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_startup_refuses_a_wrong_selftest_word scripts/capped pqz-core/nethermind/run-tests.sh
+a bad key priced as a miss (the plugin reads each key's header) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_vectors_and_negatives_through_plugin scripts/capped pqz-core/nethermind/run-tests.sh
+the upper length bound without the keys | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+the miss rule applied before the limit | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

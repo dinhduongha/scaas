@@ -312,6 +312,11 @@ required-features = ["wallet"]
 name = "wallet_pq"
 required-features = ["wallet"]
 
+# verifier-pq-sign Task 0a (Q16): the per-key ML-DSA signer (its wipe checks need `vectors`)
+[[test]]
+name = "mldsa_signer"
+required-features = ["wallet"]
+
 [[test]]
 name = "wallet_pairing"
 required-features = ["wallet"]

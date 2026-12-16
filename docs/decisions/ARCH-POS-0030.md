@@ -331,6 +331,74 @@ toolchain, and the `rust` stage still refuses any `rustc --version` other than `
 before it compiles anything, with `RUSTUP_AUTO_INSTALL=0` so that rustup cannot fetch an unpinned 1.100.1 into another
 image (a control on the 1.100.0 image: refused, "toolchain '1.100.1-x86_64-unknown-linux-gnu' is not installed"). The `SelfTest.ExpectedLibrarySha256` pins are rebuilt on it (`ffi-hashes.sh`).
 
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; spec
+[2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), its vendoring rule): **the pinned Aerie lock.**
+`vendor/aerie-49b6c21` and `vendor/akita-e023b6a` stay at the commits the spec pins, and every crates.io and git package
+that an Aerie or Akita crate reaches stays at the version of Aerie's own `Cargo.lock` at that commit, in that tree's
+lock and in every lock that builds `pqz-core/fndsa-multi`, whatever the 14-day line says. Reason: upstream constraint,
+the pinned Aerie lock. It ends with the next Aerie pin (a new directory and a full rerun of the spec's §8 and §9);
+review 2027-03-14 (rows `aerie-49b6c21`, `akita-e023b6a` of `scripts/deps_exceptions.toml`). The releases this
+decision takes at once still move: `serde_json` 1.0.157 and `ctutils` 0.4.8 (RUSTSEC-2026-0649, -0650, -0385) and
+`serde` 1.0.228 (the yanked 1.0.229), listed in `vendor/aerie-49b6c21.VENDORED.md` and checked by
+`scripts/aerie_lock_check.py`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 10): **the fuzz workspace's lock follows the pinned Aerie lock.** `pqz-core/fuzz` builds
+`pqz-core/fndsa-multi` (its target `fndsa_multi`), so the Change above holds its lock to Aerie's versions; the packages
+it shares with `pqz-ffi`'s side move down with them in that lock only: `cc` 1.8.0 to 1.4.4, `cfg-if` 1.0.5 to 1.0.4,
+`cpufeatures` 0.3.1 to 0.3.0, `find-msvc-tools` 0.1.14 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to
+1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident` 1.0.27 to 1.0.24. Reason: lock parity with the vendored Aerie, checked
+by `scripts/aerie_lock_check.py lock pqz-core/fuzz/Cargo.lock` (Task 1's check, in `backends.sh locks`). Scope:
+`pqz-core/fuzz/Cargo.lock` only; `pqz-core/ffi/Cargo.lock` and every other lock are unchanged. Ends with the next Aerie
+pin bump; review 2027-03-14. The packages are transitive (none is a direct dependency of `pqz-fuzz`), so
+`scripts/deps_current.py` reads none of them and `scripts/deps_exceptions.toml` has no row (it would print STALE); the
+note beside the pin is in `pqz-core/fuzz/Cargo.toml`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 11): **`pqz-ffi`'s lock follows the pinned Aerie lock too.** `pqz-ffi` takes
+`pqz-core/fndsa-multi` behind its feature `fndsa-multi` (the spec's FFI boundary), so its lock holds Aerie and the Change above
+holds it to Aerie's versions: in `pqz-core/ffi/Cargo.lock`, `cc` 1.12.0 to 1.4.4, `sha2` 0.11.1 to 0.11.0, `zeroize`
+1.9.1 to 1.9.0, `const-oid` 0.10.3 to 0.10.2, `cpufeatures` 0.3.1 to 0.3.0, `cfg-if` 1.0.5 to 1.0.4, `find-msvc-tools`
+0.1.16 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to 1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident`
+1.0.27 to 1.0.24. Same reason, check (`aerie_lock_check.py lock pqz-core/ffi/Cargo.lock`, in `backends.sh locks`),
+end and review date as the fuzz lock's. Every lock that takes `pqz-ffi` without the feature is unchanged. Two are
+direct dependencies of `pqz-ffi`: `cc` (feature `pqzl-c`, a minor behind: row `cc` 1.4 of `scripts/deps_exceptions.toml`,
+path `pqz-core/ffi/`) and `sha2` (feature `prove`, a patch behind: a warning only); the note beside each pin names
+this Change.
+
+Change (owner: yes, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; review row B-5 of the `fndsa512-multi` L0
+and L1 review): **`pqz-ffi`'s lock at Aerie's lower versions is confirmed for the test chains.** The Change above
+(`pqz-ffi`'s lock follows the pinned Aerie lock) stands with the owner's confirmation, under three conditions:
+
+1. `cargo audit` on `pqz-core/ffi/Cargo.lock` reports no vulnerability in a package that the Aerie downgrade or the
+   Aerie and Akita dependencies brought into that lock.
+2. It ends at the next Aerie pin. A new pin re-decides every version in the lock.
+3. `sha2`, `zeroize` and `cc`, the three lowered packages that are relevant to cryptography (a hash, the wiping of
+   secrets, the compiler driver of the C core), are named in the mainnet bar of `fndsa512-multi`
+   ([CTR-UA-0076](CTR-UA-0076.md)).
+
+The confirmation covers the test chains only; it says nothing for a chain with value. Not taken: a second library
+for `FNDSA_MULTI` with a lock of its own (a second reviewed hash per set and a second load path). Record of condition
+1: `runs/2026-12-14-fndsa-multi-t15-audit-summary.txt` (the four locks that build `pqz-core/fndsa-multi`; advisory
+database of 2026-12-14): no vulnerability in such a package; two warnings on packages that came with Aerie, `paste`
+1.0.15 (unmaintained, RUSTSEC-2024-0436) and `pin-project-lite` 0.2.17 (yanked), which are not vulnerabilities. The
+run was made once by hand: no scheduled `cargo audit` reads `pqz-core/ffi/Cargo.lock` yet, so a later advisory on a
+lowered package is seen only when the run is repeated. Row `cc` 1.4 of `scripts/deps_exceptions.toml` carries the
+ruling.
+
+Change (controller, owner: no, owner may override, 2026-12-14; call 15-A of the same review): **the scope of
+condition 1 above is the packages Aerie and Akita brought.** The same run reports one vulnerability on
+`pqz-core/ffi/Cargo.lock`: RUSTSEC-2026-0620 on `curve25519-dalek` 4.1.3. It is outside the condition, for two reasons.
+It predates the branch: 4.1.3 is a direct dependency of `pqz-ffi` (the X25519 of the sealed opening) and was in that
+lock at the merge base, so neither the Aerie downgrade nor an Aerie or Akita dependency brought it; it has its own
+row in `scripts/deps_exceptions.toml`, which ends at a `schnorrkel` release on `curve25519-dalek` 5. And it is not
+reachable: the advisory is in the AVX-512 IFMA backend, which 4.1.3 compiles only under `cfg(nightly)`, and its build
+script sets that only when the compiler is a nightly `rustc`. So it is not reachable in any build on the pinned stable
+1.100.1 toolchain that `rust-toolchain.toml` pins (the Change of 2026-11-30 above): every shipped build and every CI
+default. A manual CI run with a nightly toolchain (the `rust_toolchain` input of `ci.yml`) is not a shipped build
+(call 15-B, controller, owner: no, 2026-12-15, on a review finding that the input can select a nightly).
+`RUSTC_BOOTSTRAP`, which one sanitizer script sets, does not change the channel the build script reads.
+
 Change (controller, owner: no, owner may override, 2026-12-16; status: BUILT on branch `zether-pool-l3-fix-vectors`, the
 zether-pool L3 round-end review D-5): **the arkworks 0.5 advisories carry the `ark-*` exception's exit.** RUSTSEC-2024-0436
 (paste), RUSTSEC-2024-0388 (derivative) and RUSTSEC-2025-0055 (tracing-subscriber 0.2.25) reach ua-rs's default graph again
