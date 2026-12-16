@@ -630,15 +630,33 @@ fn verifiers(urls: &[&str], policy: Policy) -> scaas_rpc::node::VerifierClient {
         .unwrap()
 }
 
-fn verdict(epoch: u64) -> Answer {
+/// A verifier's signed answer (the shape of `scaas-pqz-verifier`'s `Signed`, both routes): `pqzVerdict` with every field of
+/// the `PqzVerdict` type, `pqzVerdictSig` beside it.
+fn signed(epoch: u64, valid_until: &str, sig: &str) -> Value {
+    json!({
+        "pqzVerdict": {
+            "token": "0x5cA00000000000000000000000000000000000C2",
+            "chainId": "0x7a69",
+            "proofSystemId": format!("0x{}", "9c".repeat(32)),
+            "statementHash": format!("0x{}", "11".repeat(32)),
+            "proofHash": format!("0x{}", "22".repeat(32)),
+            "pqzVerifierEpoch": epoch,
+            "validUntil": valid_until,
+        },
+        "pqzVerdictSig": {"keyData": "0x", "signature": sig, "members": []},
+    })
+}
+
+/// Both routes answer `a`.
+fn answers(a: Value) -> Answer {
     Arc::new(move |path, _| match path {
-        "/v1/pqz-verdict" => (
-            200,
-            json!({"pqzVerdict": {"pqzVerifierEpoch": epoch, "validUntil": "99"}, "pqzVerdictSig": {"signature": format!("0x{epoch:02x}")}}),
-        ),
-        "/v1/pqz-verdict/probe" => (200, json!({"serves": true, "epoch": epoch})),
+        "/v1/pqz-verdict" | "/v1/pqz-verdict/probe" => (200, a.clone()),
         _ => (404, json!({"error": "UNKNOWN_ROUTE"})),
     })
+}
+
+fn verdict(epoch: u64) -> Answer {
+    answers(signed(epoch, "99", &format!("0x{epoch:02x}")))
 }
 
 #[tokio::test]
@@ -654,7 +672,10 @@ async fn verifier_routes_bodies_and_failover() {
     assert_eq!(first.path, "/v1/pqz-verdict");
     assert_eq!(first.body, serde_json::to_vec(&req).unwrap());
     assert_eq!(seen_busy.lock().unwrap().len(), 1);
-    assert_eq!(c.probe(&req).await.unwrap()["serves"], true);
+    assert_eq!(
+        c.probe(&req).await.unwrap()["pqzVerdict"]["pqzVerifierEpoch"],
+        7
+    );
     assert_eq!(seen.lock().unwrap()[1].path, "/v1/pqz-verdict/probe");
     // not an object: Argument, nothing sent
     assert_eq!(c.verdict(&json!([1])).await.unwrap_err().code(), "Argument");
@@ -685,77 +706,169 @@ async fn a_verifier_refusal_is_final_under_failover() {
     );
 }
 
+const ROUTES: [&str; 2] = ["verdict", "probe"];
+
+/// The strict-majority answer of `urls` on `route`; its error, or a panic naming `at`.
+async fn ask(urls: &[&String], route: &str) -> Result<Value, RpcError> {
+    let urls: Vec<&str> = urls.iter().map(|u| u.as_str()).collect();
+    let c = verifiers(&urls, Policy::StrictMajority);
+    if route == "probe" {
+        c.probe(&json!({"a": 1})).await
+    } else {
+        c.verdict(&json!({"a": 1})).await
+    }
+}
+
+async fn agreed(urls: &[&String], route: &str, at: &str) -> Value {
+    ask(urls, route)
+        .await
+        .unwrap_or_else(|e| panic!("{at}, {route}: no majority: {e:?}"))
+}
+
+async fn refused(urls: &[&String], route: &str, at: &str) -> RpcError {
+    match ask(urls, route).await {
+        Err(e) => e,
+        Ok(v) => panic!("{at}, {route}: a majority: {v}"),
+    }
+}
+
 #[tokio::test]
 async fn verifier_strict_majority_compares_the_verdict() {
-    // three verifiers of one key: two equal verdicts (their signatures differ) are a majority
+    // the control: three equal answers reach a majority, on each route
     let (a, _) = gateway(verdict(3)).await;
-    let (b, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "99"}, "pqzVerdictSig": {"signature": "0xff"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let (c3, _) = gateway(verdict(4)).await;
-    let c = verifiers(&[&a, &b, &c3], Policy::StrictMajority);
-    assert_eq!(
-        c.verdict(&json!({"a": 1})).await.unwrap()["pqzVerdict"]["pqzVerifierEpoch"],
-        3
-    );
-    assert_eq!(c.probe(&json!({"a": 1})).await.unwrap()["epoch"], 3);
-    // F14: two verifiers whose clocks differ set another `validUntil`: still a majority; M3: the group's median answer
-    let (d, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "98"}, "pqzVerdictSig": {"signature": "0xee"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let c = verifiers(&[&d, &a], Policy::StrictMajority);
-    let v = c.verdict(&json!({"a": 1})).await.unwrap();
-    assert_eq!(
-        v["pqzVerdict"]["validUntil"], "99",
-        "of two the later (the median of an even group is its upper)"
-    );
-    // M3: one replica whose clock is behind (a verdict already expired) does not decide: the median of three agreeing
-    let (late, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "10"}, "pqzVerdictSig": {"signature": "0xdd"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let (b3, _) = gateway(verdict(3)).await;
-    for order in [[&late, &d, &b3], [&d, &late, &b3], [&b3, &d, &late]] {
-        let v = verifiers(&order.map(String::as_str), Policy::StrictMajority)
-            .verdict(&json!({"a": 1}))
-            .await
-            .unwrap();
-        assert_eq!(
-            v["pqzVerdict"]["validUntil"], "98",
-            "the median, whatever the order"
-        );
-        assert_eq!(v["pqzVerdictSig"]["signature"], "0xee");
+    let (a2, _) = gateway(verdict(3)).await;
+    let (a3, _) = gateway(verdict(3)).await;
+    for route in ROUTES {
+        let v = agreed(&[&a, &a2, &a3], route, "control").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
     }
-    // two of three disagree and the third refuses: no majority
+    // three verifiers of one key: two equal verdicts (their signatures differ) are a majority
+    let (b, _) = gateway(answers(signed(3, "99", "0xff"))).await;
+    let (c3, _) = gateway(verdict(4)).await;
+    for route in ROUTES {
+        let v = agreed(&[&a, &b, &c3], route, "two signatures").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "{route}");
+    }
+    // F14: two verifiers whose clocks differ set another `validUntil`: still a majority; M3: the group's median answer
+    let (d, _) = gateway(answers(signed(3, "98", "0xee"))).await;
+    for route in ROUTES {
+        let v = agreed(&[&d, &a], route, "two clocks").await;
+        assert_eq!(
+            v["pqzVerdict"]["validUntil"], "99",
+            "of two the later (the median of an even group is its upper), {route}"
+        );
+    }
+    // Q14: three honest replicas of one mldsa65 key and three clocks (an ML-DSA signature is randomized): a majority, the
+    // answer returned the one with the middle `validUntil`, whatever the order; M3: a replica whose clock is behind (a
+    // verdict already expired) does not decide
+    let (late, _) = gateway(answers(signed(3, "10", "0xdd"))).await;
+    let (b3, _) = gateway(verdict(3)).await;
+    for route in ROUTES {
+        for order in [[&late, &d, &b3], [&d, &late, &b3], [&b3, &d, &late]] {
+            let v = agreed(&order, route, "three clocks").await;
+            assert_eq!(
+                (
+                    &v["pqzVerdict"]["validUntil"],
+                    &v["pqzVerdictSig"]["signature"]
+                ),
+                (&json!("98"), &json!("0xee")),
+                "the median, whatever the order, {route}"
+            );
+        }
+    }
+    // a replica whose other verdict fields differ does not count: two of three disagree and the third refuses
     let (no, _) = gateway(Arc::new(|_, _| (422, json!({"error": "PROOF_INVALID"})))).await;
-    let c = verifiers(&[&a, &c3, &no], Policy::StrictMajority);
-    let e = c.verdict(&json!({"a": 1})).await.unwrap_err();
-    assert!(
-        matches!(
-            e,
-            RpcError::EndpointNoMajority {
-                n: 3,
-                need: 2,
-                largest: 1,
-                ..
+    let mut other = signed(3, "99", "0x03");
+    other["pqzVerdict"]["statementHash"] = format!("0x{}", "33".repeat(32)).into();
+    let (o, _) = gateway(answers(other)).await;
+    for route in ROUTES {
+        for (x, y, at) in [(&a, &c3, "another epoch"), (&a, &o, "another statement")] {
+            let e = refused(&[x, y, &no], route, at).await;
+            assert!(
+                matches!(
+                    e,
+                    RpcError::EndpointNoMajority {
+                        n: 3,
+                        need: 2,
+                        largest: 1,
+                        ..
+                    }
+                ),
+                "{at}, {route}: {e:?}"
+            );
+        }
+    }
+}
+
+/// `EndpointNoMajority` with `largest` one and exactly `malformed` failures `AnswerMalformed`.
+fn no_majority(e: RpcError, malformed: usize, at: &str) {
+    match e {
+        RpcError::EndpointNoMajority {
+            largest, failures, ..
+        } => {
+            let m = failures
+                .iter()
+                .filter(|f| f.kind == scaas_rpc::FailureKind::AnswerMalformed)
+                .count();
+            assert_eq!((largest, m), (1, malformed), "{at}: {failures:?}");
+        }
+        e => panic!("{at}: {e:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
+    let (good, _) = gateway(verdict(3)).await;
+    // Q14: two 2xx answers without `pqzVerdict` (different bodies), and two whose `pqzVerdict` holds only `validUntil`
+    // (different expiries), each beside one good answer
+    let bare = |n: u64| answers(json!({"serves": true, "epoch": n}));
+    let expiry = |t: &str| {
+        answers(json!({"pqzVerdict": {"validUntil": t}, "pqzVerdictSig": {"signature": "0x01"}}))
+    };
+    let (x1, _) = gateway(bare(1)).await;
+    let (x2, _) = gateway(bare(2)).await;
+    let (y1, _) = gateway(expiry("98")).await;
+    let (y2, _) = gateway(expiry("99")).await;
+    for route in ROUTES {
+        for (p, q, what) in [(&x1, &x2, "no pqzVerdict"), (&y1, &y2, "only validUntil")] {
+            let e = refused(&[p, q, &good], route, what).await;
+            no_majority(e, 2, &format!("{what}, {route}"));
+        }
+    }
+    // an answer missing any one verdict field, or with one unreadable as its type, is not counted: two such and one good
+    let bad: [(&str, Value); 7] = [
+        ("token", json!("0x5ca0")),
+        ("chainId", json!("0xzz")),
+        ("proofSystemId", json!(format!("0x{}", "9c".repeat(31)))),
+        ("statementHash", json!(7)),
+        ("proofHash", json!(format!("0x{}", "2g".repeat(32)))),
+        ("pqzVerifierEpoch", json!(u64::from(u32::MAX) + 1)),
+        ("validUntil", json!("soon")),
+    ];
+    for route in ROUTES {
+        for (f, v) in &bad {
+            for missing in [true, false] {
+                let mut m = signed(3, "99", "0x05");
+                if missing {
+                    m["pqzVerdict"].as_object_mut().unwrap().remove(*f);
+                } else {
+                    m["pqzVerdict"][*f] = v.clone();
+                }
+                let (g1, _) = gateway(answers(m.clone())).await;
+                let (g2, _) = gateway(answers(m)).await;
+                let at = format!("{f} {}", if missing { "missing" } else { "unreadable" });
+                let e = refused(&[&g1, &g2, &good], route, &at).await;
+                no_majority(e, 2, &format!("{at}, {route}"));
             }
-        ),
-        "{e:?}"
-    );
+        }
+    }
+    // the control: the same three with the two answers well formed
+    let (g1, _) = gateway(answers(signed(3, "98", "0x06"))).await;
+    let (g2, _) = gateway(answers(signed(3, "97", "0x07"))).await;
+    for route in ROUTES {
+        let v = agreed(&[&g1, &g2, &good], route, "control").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
+    }
 }
 
 #[tokio::test]
