@@ -1,4 +1,4 @@
-# rv mutants at commit 82594986d (name | outcome | test)
+# rv mutants at commit 2e3ede039 (name | outcome | test)
 c1-js-passed-byte-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-hash2-reduces | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-leaf-unchecked | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
@@ -23,4 +23,30 @@ c6-duplicate-position-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 c6-door-path-position | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_cmd asp_rows_through_the_door
 d4-history-renamed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_recover state_histories_and_page_sets
 d4-ragequit-end-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_recover creator_lines_on_bundle_and_compact
-24 mutants, 24 killed, 0 survived (0 killed elsewhere), 0 not loaded
+view-import-outcome-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_view -- --exact import_rows
+view-import-outcome-whole | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_view
+c10-rs-passed-flipped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect
+c10-rs-nullifier-moved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect
+c10-rs-handle-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect
+c10-c-passed-flipped | killed | python3 -m unittest tests.test_vectors.PoolStateRead
+c10-c-nullifier-moved | killed | python3 -m unittest tests.test_vectors.PoolStateRead
+c10-c-handle-dropped | killed | python3 -m unittest tests.test_vectors.PoolStateRead
+c10-py-passed-flipped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolStateRead
+c10-py-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolStateRead
+c10-py-handle-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolStateRead
+c10-go-passed-flipped | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolStateRead$' ./wallet/
+c10-go-nullifier-moved | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolStateRead$' ./wallet/
+c10-go-handle-dropped | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolStateRead$' ./wallet/
+c10-cs-passed-flipped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StateRead; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+c10-cs-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StateRead; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+c10-cs-handle-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StateRead; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+c10-cxx-passed-flipped | killed | ./build/pool_test state_read
+c10-cxx-nullifier-moved | killed | ./build/pool_test state_read
+c10-cxx-handle-dropped | killed | ./build/pool_test state_read
+c10-qt-passed-flipped | killed | ctest -R pool_cxx_state_read --output-on-failure
+c10-qt-nullifier-moved | killed | ctest -R pool_cxx_state_read --output-on-failure
+c10-qt-handle-dropped | killed | ctest -R pool_cxx_state_read --output-on-failure
+c10-frb-passed-flipped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
+c10-frb-nullifier-moved | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
+c10-frb-handle-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
+50 mutants, 50 killed, 0 survived (0 killed elsewhere), 0 not loaded
