@@ -356,6 +356,11 @@ contract LinkClosureTest is Test {
             string[] memory names_ = _mods(k);
             assertTrue(_endsWith(names_[names_.length - 1], "O"), string.concat(impls[i], ": module O last"));
             for (uint256 p; p < 8; ++p) {
+                // at the set without a pool the two hash libraries are the same code, one address, in the env twice
+                uint256 same;
+                for (uint256 q; q < 8; ++q) {
+                    if (pool[q] == pool[p]) ++same;
+                }
                 uint256 n;
                 for (uint256 j; j < e.libs.length; ++j) {
                     if (e.libs[j] == pool[p]) {
@@ -363,7 +368,7 @@ contract LinkClosureTest is Test {
                         assertEq(e.libCodeHashes[j], pool[p].codehash, "the pool library's code hash");
                     }
                 }
-                assertEq(n, 1, string.concat(impls[i], ": a pool library pinned once"));
+                assertEq(n, same, string.concat(impls[i], ": each pool library pinned once, index ", vm.toString(p)));
             }
         }
         assertGt(address(PqzPoolHashMds).code.length, 0, "the hash library deployed");
