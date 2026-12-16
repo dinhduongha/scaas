@@ -821,7 +821,7 @@ TASKS["rv"] += [
     ),
     (
         "FR1-4-recover-own-keys",
-        [(_REC, "Reader::open_first(self, &mut keys, input.versions", "Reader::open_first(self, &mut Vec::new(), input.versions")],
+        [(_REC, "Reader::open_first(self, &mut keys, input.versions", "Reader::open_first(self, {\n                    keys.clear();\n                    &mut keys\n                }, input.versions")],
         ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once"),
         "FR1-4: the recovery builds one key per version and call",
     ),
