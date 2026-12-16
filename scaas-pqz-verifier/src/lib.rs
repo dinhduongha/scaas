@@ -227,6 +227,11 @@ impl Config {
                 "the verifier key: keystore and env {file_var} both named (one source only)"
             ),
             (Some(ks), None) => {
+                // review B-5: the keystore holds the key itself; a path configured beside it would be ignored
+                anyhow::ensure!(
+                    self.account == 0 && self.index == 0,
+                    "the verifier key: account and index apply to the seed file only (keystore named)"
+                );
                 let password = password_from_env(&self.keystore_password_env)?;
                 load_keystore(ks, &password[..], kind)
             }

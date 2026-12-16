@@ -222,7 +222,7 @@ fn q3(tag: &str) {
     refused(load(&ok, MLDSA65, 0, top + 1), "index 2147483648");
 }
 
-/// The configuration of `pqz-verifier.example.toml` with no keystore and the seed variable `var`.
+/// The configuration of `pqz-verifier.example.toml` (the seed-file source, no keystore) with the seed variable `var`.
 fn config(var: &str) -> Config {
     let p = format!("{}/pqz-verifier.example.toml", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(p)
@@ -238,7 +238,6 @@ fn config(var: &str) -> Config {
         // the release at the compiled set (every case at every set, as tests/service.rs's CONFIG)
         .replace("\"n2304-kmax4096\"", &format!("\"{}\"", pqz_ffi::stmt::SET));
     let mut c = Config::parse(&text).unwrap();
-    c.keystore = None;
     c.mnemonic_env = var.into();
     c
 }
@@ -288,6 +287,17 @@ fn q4(tag: &str) {
     let mut ks = config("PLAIN_KS");
     ks.keystore = Some(d.join("keystore.json"));
     refused(start(&ks, Some(SEED), None), "plain variable");
+    // review B-5: account and index derive from a seed; beside the keystore they are refused, never silently ignored
+    for (account, index) in [(1, 0), (0, 1)] {
+        let mut ks = config("KS_PATH");
+        ks.keystore = Some(d.join("keystore.json"));
+        ks.account = account;
+        ks.index = index;
+        refused(
+            start(&ks, None, None),
+            "account and index apply to the seed file only",
+        );
+    }
 }
 
 /// Q5: no refusal of Q3's and Q4's cases holds a word of the seed, as a whole word. The search's control first: a

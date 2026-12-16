@@ -37,15 +37,18 @@ key_kind = "mldsa65"
 # Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed, never the
 # node's lane mnemonic. Before a token names the verifier, cache its expanded key where the chain needs it, then register
 # its UA (README, "Before a token names the verifier"); the service refuses to start until then
-keystore = "/etc/scaas-pqz-verifier/verifier.json"
-# mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
-# account = 0
-# index = 0
-# the password: the bytes of this variable, or of the file the variable <name>_FILE names (here
+# Here (b), the operator's path today; (a) is PLANNED for operators (no tool writes an ML-DSA keystore yet, README).
+# account / index apply to (b) only: with (a) a non-zero value is refused
+mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
+account = 0
+index = 0
+# keystore = "/etc/scaas-pqz-verifier/verifier.json"
+# (a)'s password: the bytes of this variable, or of the file the variable <name>_FILE names (here
 # SCAAS_PQZ_VERIFIER_PASSWORD_FILE), exactly, nothing trimmed: write the file without a trailing newline. One of the
-# two only (both set is refused). The file: a regular file of 1 to 1024 bytes, no group or other permission bit
-# (chmod 0400, owned by the service's user), else the service does not start
-keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
+# two only (both set is refused). The service checks the file (a regular file, links followed, of 1 to 1024 bytes, no
+# group or other permission bit, else it does not start); its owner is the operator's to set: chmod 0400, owned by the
+# service's user
+# keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
 # validUntil = now + valid_minutes (1..=60)
 valid_minutes = 5
 # proofs verified at once; requests in flight (>= concurrency; more: BUSY); requests per client address per minute

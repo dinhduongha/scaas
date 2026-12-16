@@ -48,8 +48,8 @@ own:** made for this role and used for nothing else, never a person's wallet see
 nothing else). Per key source:
 
 - **Seed file** (the operator's path): make 24 words (`scaas-cli vault generate`, or the operator's own words, then
-  `scaas-cli vault import-words`); read the key data and UA with `scaas-cli account add-ua` (kind `0x0131` for
-  `mldsa65`, the `account` and `index` the configuration names); then `scaas-cli account prepare-register`, which on a
+  `scaas-cli vault import-words`); add the key's row with `scaas-cli account add-ua` (kind `0x0131` for `mldsa65`, the
+  `account` and `index` the configuration names), which prints its UA id (no key bytes); then `scaas-cli account prepare-register`, which on a
   chain whose verifier for the kind has no precompile first adds each missing `cacheExpandedKey` part (two for
   `mldsa65`, one for `mldsa44`) and then `register` (the registry accepts no other order), sent with `account
   quote-registry-write` and `account submit-registry-write`; check with `account registration-of`.
@@ -57,9 +57,11 @@ nothing else). Per key source:
   this key only (never the BIP-39 entropy), the configuration naming the kind, but no tool yet writes such a keystore
   or caches and registers its key; the seed file is the path until one exists.
 
-**At start, once,** the service reads its own UA's record at the pinned registry on every node and refuses to start
+**At start, once,** the service reads its own UA's record at the pinned registry, by `rpc_policy` as a request's reads
+(`failover`: the first node that answers; `strict_majority`: the reads agreed by a majority at one block), and refuses to start
 unless the UA is registered with this key and of this kind and, on a chain whose verifier for the kind has no
-precompile, every part of its expanded key is cached; the refusal names the UA id and the kind. A keystore's 32 bytes do
+precompile (the verifier of the generation holding the record), every part of its expanded key is cached; the refusal
+names the UA id and the kind. A keystore's 32 bytes do
 not say their kind: under a post-quantum kind a wrong one derives another UA (`uaOf(kind, pk)`), refused at start as not
 registered. Under the `secp256k1` setting nothing is read at start and a wrong kind is not detected: the keystore signs
 as a native UA of its own, its verdicts and ordinary probes only for a token that names that UA, and the token meant for
@@ -68,9 +70,11 @@ the token names, as for every kind). The start line prints the UA and the kind: 
 `pqzVerifierUA`.
 
 **Keystore rules at start** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s
-Change of 2026-11-28): the verdict key signs with k256 0.14. The keystore must be a v3 JSON file of at most 64 KiB,
+Change of 2026-11-28): the `secp256k1` control key signs with k256 0.14 (a post-quantum key signs through `ua-rs`). The
+keystore is read once, and must be a v3 JSON file of at most 64 KiB,
 `aes-128-ctr` with a 16-byte `iv`, a 32-byte ciphertext and MAC, `dklen` 32 to 64, and scrypt (`n` a power of two up to
-2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22); anything else is refused by name at start. **A keystore whose
+2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22), its `kdfparams` of the declared `kdf`'s shape only; anything
+else is refused by name at start. **A keystore whose
 plaintext is 24 to 31 bytes** (some tools drop a key's leading zero bytes) loaded before this change and is refused now:
 re-export the key as 32 bytes. Errors name the reason only, never the password or the file's content; the password may be
 any bytes, and the process environment keeps its own copy of it while the verifier runs.
@@ -79,18 +83,20 @@ any bytes, and the process environment keeps its own copy of it while the verifi
 variable `<keystore_password_env>_FILE` (e.g. `SCAAS_PQZ_VERIFIER_PASSWORD_FILE`) names a file whose bytes are the
 password, exactly: nothing is trimmed, so write the file without a trailing newline (`printf %s`). Exactly one of the
 two forms: both set is refused, never a preference; the variable form alone works as before. The file must be a regular
-file (not a directory, FIFO or device) of 1 to 1,024 bytes with no group or other permission bit (mode 0400, owned by
-the user the verifier runs as); its type and mode are checked before it is read, and anything else is refused by name
-at start, with no byte of the file in the error. The password buffer is zeroed after the key is built. The same reader
+file (not a directory, FIFO or device; a link is followed to its target) of 1 to 1,024 bytes with no group or other
+permission bit; its type, mode and size are checked before it is read, and anything else is refused by name at start,
+with no byte of the file in the error. Its owner is not checked: set mode 0400 and make it owned by the user the
+verifier runs as. The password buffer is zeroed after the key is built. The same reader
 serves the verifier's seed file. UNAUDITED.
 
 **The key from a seed file** ([VS-0014](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014), key source
 (b)): instead of `keystore`, the variable `<mnemonic_env>_FILE` (`SCAAS_PQZ_VERIFIER_MNEMONIC_FILE` by default) names a
 secret file holding a BIP-39 seed of exactly 24 English words (a trailing newline is fine), under the password file's
 rules (a regular file of 1 to 1,024 bytes, mode 0400). `ua-rs` checks the words and the checksum and derives the key of
-`key_kind` at `account` / `index` (0 / 0 by default) by the UA PQ rule with an empty BIP-39 passphrase, the key a wallet
-derives from that seed. Exactly one source per run: the keystore and the seed file both named, or neither, is refused;
-so is a seed in the plain variable `<mnemonic_env>`. No refusal carries a word of the seed. UNAUDITED.
+`key_kind` at `account` / `index` (0 / 0 by default, each below 2^31, else refused by name) by the UA PQ rule with an
+empty BIP-39 passphrase, the key a wallet derives from that seed. Exactly one source per run: the keystore and the seed
+file both named, or neither, is refused; so is a seed in the plain variable `<mnemonic_env>`, and a non-zero `account`
+or `index` beside the keystore. No refusal carries a word of the seed. UNAUDITED.
 
 **Normal mode** (VS-0014): the service signs with `mldsa65` (the default) and `mldsa44` keys, which start with no
 setting. A `secp256k1` key is
