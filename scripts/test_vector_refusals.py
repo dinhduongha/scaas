@@ -100,6 +100,19 @@ class VectorRefusals(unittest.TestCase):
         for text in ("fn read_rows() {}\n", "def read_rows():\n", "    func read_rows() {\n"):
             self.assertTrue(V.defined("read_rows", text), text)
 
+    def test_comment_regions_are_no_reader(self):
+        # zether-pool L3 re-review RR2-5 (= FR2-2): a definition inside a multi-line block comment, after an inline `//`,
+        # or inside a docstring is no reader; one beside a closed comment is
+        for text in (
+            "/*\n fn read_rows() {}\n*/\n",
+            "let x = 1; // fn read_rows() {}\n",
+            '"""\ndef read_rows():\n"""\n',
+            "'''\ndef read_rows():\n'''\n",
+        ):
+            self.assertFalse(V.defined("read_rows", text), text)
+        for text in ("/* a note */ fn read_rows() {}\n", "fn read_rows() {} // a note\n"):
+            self.assertTrue(V.defined("read_rows", text), text)
+
     def test_closed_words_are_closed(self):
         # review C-7 (b): a list of words and named codes takes no other identifier
         self.edit("zether-pool/typed.json", lambda d: d["custody"]["checks"][0].update(outcome="verfied"))

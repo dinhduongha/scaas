@@ -299,8 +299,10 @@ def lists(doc, path=()):
 
 def defined(name, text):
     """`name` defined in `text` as a test: a function of that name, a test title starting with it, or a CMake test list
-    entry (point 4); a line that starts as a comment (`//`, `#`, `/*`, `*`) defines nothing (re-review RR1-6)."""
+    entry (point 4); a line that starts as a comment (`//`, `#`, `/*`, `*`) defines nothing (re-review RR1-6), nor does a
+    block comment, the rest of a line after `//`, or a triple-quoted string (re-review RR2-5), whichever opens first."""
     n = re.escape(name)
+    text = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*|\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''", "", text)
     text = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith(("//", "#", "/*", "*")))
     return (
         re.search(rf"\b(def|fn|func|function|void)\s+{n}\s*\(", text) is not None
