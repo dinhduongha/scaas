@@ -541,6 +541,35 @@ mod proving {
         );
     }
 
+    /// Review cx-F-3 (ZAP-0033, ZAP-0059): under `CREATOR` the hidden deposit for another owner carries `passed = 1`
+    /// (the payee's delivery opens it passed, its creator memo names the payee's `a_k` passed); under `LINEAGE` the
+    /// same payee's is unpassed (the control).
+    #[test]
+    fn creator_deposit_for_another_owner_is_passed() {
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let hd = spend(&w, &p, k.ua());
+        let acct = account(&p, &k);
+        let ks = keys();
+        let req = checked(&p, &payee_json(&w, &p, 1));
+        let payee_ua =
+            scaas_ua::derive_ua(0x0108, &w.ua_key(0x0108, 1, 0).unwrap().key_data(), false)
+                .unwrap();
+        let payee = spend(&w, &p, payee_ua);
+        for creator in [false, true] {
+            let mut a = args(&p, &acct, Some(&req));
+            a.creator = creator;
+            let out = hd
+                .deposit_hidden(&k, &ks, &a, &shown(Some(terms(&req))))
+                .unwrap();
+            let dl = &out.fields["delivery"];
+            let o = payee
+                .open_delivery(1, 0, &out.leaf, &h(&dl["kemCt"]), &h(&dl["sealedNote"]))
+                .unwrap();
+            assert_eq!(o.passed, creator, "creator {creator}");
+        }
+    }
+
     /// Codex L3L4 A-12, CTR-ZTH-0005's Change: the fee beneficiary is built as given, a native id, a SIGNING UA of
     /// another kind and a Zether UA alike (the zero case is `signed_after_proving`'s).
     #[test]

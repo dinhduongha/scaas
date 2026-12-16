@@ -42,7 +42,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/hidden.rs", "deposit_hidden HiddenDeposit HiddenDepositArgs vectors_deposit_hidden vectors_deposit_hidden_row"),
     ("wallet/pool/issue.rs", "cosign_payment_request issue_request RequestShown sign_payment_request"),
     ("wallet/pool/kept.rs", "KeptNote kept_read KeptRead open_record outgoing_name POOL_ENTRY_LEN POOL_ENTRY_PLAIN POOL_KEPT_MAX POOL_MARK_HEAD POOL_MARK_HEAD_UNKNOWN POOL_MARK_IMPORTED POOL_MARK_OUTGOING POOL_MARK_REOPENABLE POOL_POSITION_UNKNOWN POOL_RECORD_TYPES seal_record vectors_box_key_aad vectors_box_key_aad vectors_keep vectors_pool_entry_parses vectors_record_key_aad vectors_record_key_aad"),
-    ("wallet/pool/ragequit.rs", "LabelRecord ragequit Ragequit RagequitArgs RagequitShown sign_ragequit vectors_ragequit_row"),
+    ("wallet/pool/ragequit.rs", "LabelRecord ragequit Ragequit RagequitArgs RagequitShown sign_ragequit vectors_opening_rho vectors_ragequit_row"),
     ("wallet/pool/recover.rs", "KeptEntry LineEnd LineRoot PoolAmount PoolDepositRecord pool_recover PoolSpendRecord ReceivedCredit RecoveredLine RecoveredSpend RecoverInput RecoverOut"),
     ("wallet/pool/scan.rs", "DeliveryRecord ImportOut pool_import PoolPages pool_resend pool_scan ResendFrom Resent ScanNote ScanOut vectors_pool_resend"),
     ("wallet/pool/signed.rs", "AspRootShown ExcludeShown RecordSigner sign_asp_root sign_exclude sign_group_kem_record sign_group_request"),

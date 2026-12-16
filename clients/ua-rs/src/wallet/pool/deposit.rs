@@ -17,9 +17,9 @@ use super::custody::{
     custody_check, word_of, CustodyAsked, CustodyAttestation, CustodyMember, CustodyVerdict,
     DEPOSIT_FIELDS,
 };
-use super::delivery::{Delivery, Note};
+use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
-use super::{h2, Word, ZetherPoolSpend};
+use super::{Word, ZetherPoolSpend};
 use crate::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
@@ -29,7 +29,6 @@ use crate::wallet::signer::SigRole;
 use crate::wallet::uasig::{msig_slot_sig_pool, native_id, ua_sig_pool, Slot};
 use crate::wallet::{Error, KeyRef, Result, SignRequest, Signer};
 use crate::Domain;
-use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
@@ -315,14 +314,14 @@ impl ZetherPoolSpend {
             None => self.address(0, 0)?,
         };
         let rho = self.with_seed(|ps| self.rho(ps, 2, args.nonce, &draws.salt, &owner))?;
-        let right = h2(tag::PAIR, &owner, &rho)?;
         let note = Note {
             v: args.denomination,
             label: lbl,
             rho,
-            passed: false,
+            passed: deposit_passed(args.creator, args.payee.is_some()),
             k: args.payee.map_or(0, |r| r.k),
         };
+        let right = note.right(&owner)?;
         let leaf = note.leaf(&owner)?;
         let delivery = match args.payee {
             Some(req) => {

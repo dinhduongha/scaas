@@ -22,6 +22,8 @@ use scaas_ua::wallet::{
 use scaas_ua::Domain;
 use serde_json::{json, Value};
 use std::io::Read;
+use zether_pool::poseidon::tag;
+use zether_pool::tree::words::hash2_word;
 
 type R<T> = Result<T, String>;
 
@@ -350,10 +352,52 @@ fn deposit_public_many(r: &Value) -> R<Value> {
 }
 
 /// The opening of the note at `index` (`opening`): `deposit` (an own deposit's public fields), `delivery` (a received
-/// note's record, payment KEM `version`), or `change` (the change of the spend `nf` this handle made, its value `v`,
-/// `label` and `k` under `version`: `ρ′` the handle's change row, `owner2` its address under `CREATOR`, kept as a head
-/// entry at `index`).
-fn opening(h: &ZetherPoolSpend, o: &Value, index: u32, entry: &mut String) -> R<(u64, u8)> {
+/// note's record, payment KEM `version`), `created` (the depositor's `CREATOR` opening of its deposit for another owner:
+/// the deposit's public fields and its `creatorMemo`), `change` (the change of the spend `nf` this handle made, its
+/// value `v`, `label` and `k` under `version`: `ρ′` the handle's change row, `owner2` its address under `CREATOR`, kept
+/// as a head entry at `index`), or `passed` (a note of a passed line, ZAP-0033: the line's `root` opening at `rootIndex`
+/// (`rootLeaf`), `hops` changes on (`ρ′ = hash2(RHO, ρ, 0)` each), its value `v`, `label`, `k` under `version`, owned
+/// by the root's owner, kept as a head entry at `index`). `leaves` the words from index 0.
+fn opening(
+    h: &ZetherPoolSpend,
+    o: &Value,
+    index: u32,
+    entry: &mut String,
+    root_bytes: &mut (Vec<u8>, Vec<u8>),
+) -> R<(u64, u8)> {
+    if let Some(c) = o.get("passed") {
+        let root = get(c, "root")?;
+        let at = u32::try_from(num(c, "rootIndex")?).map_err(|e| e.to_string())?;
+        let mut held = String::new();
+        let (rv, rform) = opening(h, root, at, &mut held, root_bytes)?;
+        let ro = note_opening(root, rform, rv, &held, root_bytes)?;
+        let (mut rho, owner) = h
+            .vectors_opening_rho(&ro, at, &fixed(c, "rootLeaf")?)
+            .map_err(|e| format!("{e:?}"))?;
+        for _ in 0..num(c, "hops")? {
+            rho = hash2_word(tag::RHO, &rho, &[0; 32]).map_err(|e| format!("{e:?}"))?;
+        }
+        let version = num(c, "version")?;
+        let k = u32::try_from(num(c, "k")?).map_err(|e| e.to_string())?;
+        let (e, _) = h
+            .vectors_keep(
+                POOL_MARK_HEAD,
+                u64::from(index),
+                num(c, "v")?,
+                &fixed(c, "label")?,
+                &rho,
+                true,
+                k,
+                &owner,
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        *entry = e;
+        return Ok((version, 2));
+    }
+    if let Some(c) = o.get("created") {
+        root_bytes.0 = bytes(c, "creatorMemo")?;
+        return Ok((0, 3));
+    }
     if let Some(c) = o.get("change") {
         let version = num(c, "version")?;
         let k = u32::try_from(num(c, "k")?).map_err(|e| e.to_string())?;
@@ -376,10 +420,47 @@ fn opening(h: &ZetherPoolSpend, o: &Value, index: u32, entry: &mut String) -> R<
         *entry = e;
         return Ok((version, 2));
     }
-    if o.get("delivery").is_some() {
-        return Ok((num(get(o, "delivery")?, "version")?, 1));
+    if let Some(d) = o.get("delivery") {
+        root_bytes.0 = bytes(d, "kemCt")?;
+        root_bytes.1 = bytes(d, "sealedNote")?;
+        return Ok((num(d, "version")?, 1));
     }
     Ok((0, 0))
+}
+
+/// The [`NoteOpening`] of `o` as [`opening`] read it (`form`, `version`, the kept `entry`, the delivery's or the memo's
+/// `bytes`).
+fn note_opening<'a>(
+    o: &'a Value,
+    form: u8,
+    version: u64,
+    entry: &'a str,
+    bytes: &'a (Vec<u8>, Vec<u8>),
+) -> R<NoteOpening<'a>> {
+    let d = o.get("created").unwrap_or(o);
+    Ok(match form {
+        2 => NoteOpening::Kept { version, entry },
+        1 => NoteOpening::Delivery {
+            version,
+            kem_ct: &bytes.0,
+            sealed_note: &bytes.1,
+        },
+        3 => NoteOpening::Created {
+            v: num(d, "v")?,
+            label: fixed(d, "label")?,
+            source: u8::try_from(num(d, "source")?).map_err(|e| e.to_string())?,
+            nonce: num(d, "nonce")?,
+            salt: fixed(d, "salt")?,
+            creator_memo: &bytes.0,
+        },
+        _ => NoteOpening::Deposit {
+            v: num(o, "v")?,
+            label: fixed(o, "label")?,
+            source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
+            nonce: num(o, "nonce")?,
+            salt: fixed(o, "salt")?,
+        },
+    })
 }
 
 /// `withdraw`: a withdraw of `amount` from the note at `index` (its opening as [`opening`] reads it), the leaves from 0
@@ -397,30 +478,9 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     let pages: Vec<&[u8]> = leaves.chunks(PAGE_MAX * 32).collect();
     let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
     let o = get(r, "opening")?;
-    let mut kept = String::new();
-    let (version, form) = opening(&h, o, index, &mut kept)?;
-    let (kem_ct, sealed) = match o.get("delivery") {
-        Some(x) => (bytes(x, "kemCt")?, bytes(x, "sealedNote")?),
-        None => (vec![], vec![]),
-    };
-    let opening = match form {
-        2 => NoteOpening::Kept {
-            version,
-            entry: &kept,
-        },
-        1 => NoteOpening::Delivery {
-            version,
-            kem_ct: &kem_ct,
-            sealed_note: &sealed,
-        },
-        _ => NoteOpening::Deposit {
-            v: num(o, "v")?,
-            label: fixed(o, "label")?,
-            source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
-            nonce: num(o, "nonce")?,
-            salt: fixed(o, "salt")?,
-        },
-    };
+    let (mut kept, mut ob) = (String::new(), (vec![], vec![]));
+    let (version, form) = opening(&h, o, index, &mut kept, &mut ob)?;
+    let opening = note_opening(o, form, version, &kept, &ob)?;
     let (au_key, y_rcpt): ([u8; 128], [u8; 128]) = (
         r.get("auditor").map_or(Ok([0; 128]), |a| fixed(a, "key"))?,
         r.get("yRcpt").map_or(Ok([0; 128]), |_| fixed(r, "yRcpt"))?,
@@ -531,21 +591,9 @@ fn ragequit(r: &Value, keys: &PoolKeys) -> R<Value> {
     let pages: Vec<&[u8]> = leaves.chunks(PAGE_MAX * 32).collect();
     let index = u32::try_from(num(r, "index")?).map_err(|e| e.to_string())?;
     let o = get(r, "opening")?;
-    let mut kept = String::new();
-    let (version, form) = opening(&h, o, index, &mut kept)?;
-    let opening = match form {
-        2 => NoteOpening::Kept {
-            version,
-            entry: &kept,
-        },
-        _ => NoteOpening::Deposit {
-            v: num(o, "v")?,
-            label: fixed(o, "label")?,
-            source: u8::try_from(num(o, "source")?).map_err(|e| e.to_string())?,
-            nonce: num(o, "nonce")?,
-            salt: fixed(o, "salt")?,
-        },
-    };
+    let (mut kept, mut ob) = (String::new(), (vec![], vec![]));
+    let (version, form) = opening(&h, o, index, &mut kept, &mut ob)?;
+    let opening = note_opening(o, form, version, &kept, &ob)?;
     let rec = get(r, "record")?;
     let record = LabelRecord {
         depositor: fixed(rec, "depositor")?,

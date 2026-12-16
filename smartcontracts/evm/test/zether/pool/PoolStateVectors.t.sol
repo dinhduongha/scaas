@@ -334,21 +334,83 @@ contract PoolStateVectorsTest is PoolEntryBase {
 
     /// The delivery record of the leaf at `index`, read from `poolDeliveries`, opened with payment KEM version 1.
     function _deliveryOpening(address t, uint32 index) internal view returns (string memory) {
-        IZetherPool p = IZetherPool(t);
-        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = _deliveries(p);
+        return string.concat('"opening":', _deliveryInner(t, index));
+    }
+
+    /// The delivery record at `index` (`poolDeliveries`).
+    function _record(address t, uint32 index) internal view returns (ZetherPoolTypes.ZetherPoolDelivery memory) {
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = _deliveries(IZetherPool(t));
         for (uint256 i; i < d.length; ++i) {
-            if (d[i].leafIndex != index) continue;
-            return string.concat(
-                '"opening":{"delivery":{',
-                _n("version", 1),
-                ",",
-                _s("kemCt", vm.toString(d[i].delivery.kemCt)),
-                ",",
-                _s("sealedNote", vm.toString(d[i].delivery.sealedNote)),
-                "}}"
-            );
+            if (d[i].leafIndex == index) return d[i].delivery;
         }
         revert("no delivery record at the index");
+    }
+
+    /// [`_deliveryOpening`]'s object.
+    function _deliveryInner(address t, uint32 index) internal view returns (string memory) {
+        ZetherPoolTypes.ZetherPoolDelivery memory d = _record(t, index);
+        return string.concat(
+            '{"delivery":{',
+            _n("version", 1),
+            ",",
+            _s("kemCt", vm.toString(d.kemCt)),
+            ",",
+            _s("sealedNote", vm.toString(d.sealedNote)),
+            "}}"
+        );
+    }
+
+    /// Review cx-F-4 (ZAP-0033): the depositor's `CREATOR` opening of its deposit `o` for another owner, at `index`: the
+    /// deposit's public fields and its delivery record's creator memo.
+    function _createdInner(address t, Own memory o, uint32 index) internal view returns (string memory) {
+        return string.concat(
+            '{"created":{',
+            _n("v", o.v),
+            ",",
+            _s("label", vm.toString(o.label)),
+            ",",
+            _n("source", IZetherPool(t).poolDeposit(o.label).source),
+            ",",
+            _n("nonce", o.nonce),
+            ",",
+            _s("salt", vm.toString(abi.encodePacked(o.salt))),
+            ",",
+            _s("creatorMemo", vm.toString(_record(t, index).creatorMemo)),
+            "}}"
+        );
+    }
+
+    /// Review cx-F-3 (ZAP-0033): a note of a passed line, `hops` changes on from the `root` opening at `rootIndex` (each
+    /// `ρ′ = hash2(RHO, ρ, 0)`, the owner the root's), its value `v`, `label`, the owner's `k` under `version`.
+    function _passedOpening(
+        address t,
+        string memory root,
+        uint32 rootIndex,
+        uint256 hops,
+        uint64 v,
+        bytes32 label,
+        uint256 k,
+        uint256 version
+    ) internal view returns (string memory) {
+        return string.concat(
+            '"opening":{"passed":{"root":',
+            root,
+            ",",
+            _n("rootIndex", rootIndex),
+            ",",
+            _s("rootLeaf", vm.toString(_leaves(IZetherPool(t))[rootIndex])),
+            ",",
+            _n("hops", hops),
+            ",",
+            _n("v", v),
+            ",",
+            _s("label", vm.toString(label)),
+            ",",
+            _n("k", k),
+            ",",
+            _n("version", version),
+            "}}"
+        );
     }
 
     /// The note at `index` with the leaves from 0 as read.
@@ -921,25 +983,18 @@ contract PoolStateVectorsTest is PoolEntryBase {
         _page(name, t);
     }
 
-    /// On a `CREATOR` token: `a`'s native id's public deposit for `b`, `b`'s partial withdraw of it (its delivery opened),
-    /// and the ragequit of `b`'s change (proved by `b`, signed by the label's depositor).
+    /// On a `CREATOR` token: `a`'s native id's public deposit for `b` (passed, ZAP-0033), `b`'s partial withdraw of it (its
+    /// delivery opened), and the ragequit of `b`'s change by the label's depositor alone (review cx-F-3, cx-F-4: proved on
+    /// `a`'s handle from its creator opening of the deposit, one hop on, and signed by `a`).
     function _creator(string memory name, bool compact, uint256 a, uint256 b) internal {
         vm.record();
         address t = _token(true, compact);
         _public(NormalZetherToken(t), seeds[a].native, 10 * V * SCALE);
         Own memory p = _depositPublic(t, a, string.concat(",", _payee(b, 1), ',"creator":true'));
         uint32 i = IZetherPool(t).poolDeposit(p.label).leafIndex;
-        bytes32 nf = _withdraw(t, _spendReq(t, "withdraw", b, _ua(b), i, _deliveryOpening(t, i)), _ua(b), 400, true);
-        _ragequit(
-            t,
-            _spendReq(t, "ragequit", b, _ua(b), i + 1, _changeOpening(nf, V - 400, p.label, 1, 1, true)),
-            _nid(a),
-            2,
-            p.nonce,
-            V - 400,
-            a,
-            true
-        );
+        _withdraw(t, _spendReq(t, "withdraw", b, _ua(b), i, _deliveryOpening(t, i)), _ua(b), 400, true);
+        string memory op = _passedOpening(t, _createdInner(t, p, i), i, 1, V - 400, p.label, 1, 0);
+        _ragequit(t, _spendReq(t, "ragequit", a, _nid(a), i + 1, op), _nid(a), 2, p.nonce, V - 400, a, true);
         _page(name, t);
     }
 
@@ -1139,6 +1194,10 @@ contract PoolStateVectorsTest is PoolEntryBase {
         uint256 k;
         uint256 version;
         string positions;
+        /// a passed line (seed 1's, ZAP-0033): its root's opening and position, the changes since
+        string root;
+        uint32 rootAt;
+        uint256 hops;
     }
 
     /// A line from seed 0's hidden deposit of `v` under `CREATOR`: its own, or (`payeeK` != 0) seed 1's on its request
@@ -1153,6 +1212,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
             l.op = _ownOpening(t, o);
         } else {
             (l.seed, l.k, l.version, l.op) = (1, payeeK, 1, _deliveryOpening(t, l.at));
+            (l.root, l.rootAt) = (_deliveryInner(t, l.at), l.at);
         }
     }
 
@@ -1161,7 +1221,11 @@ contract PoolStateVectorsTest is PoolEntryBase {
         string memory q = _spendReq(t, "withdraw", l.seed, _ua(l.seed), l.at, l.op);
         bytes32 nf = _withdrawX(t, q, _ua(l.seed), amount, true, "");
         (l.v, l.at) = (l.v - amount, _last(t));
-        l.op = _changeOpening(nf, l.v, l.label, l.k, l.version, true);
+        if (bytes(l.root).length != 0) {
+            l.op = _passedOpening(t, l.root, l.rootAt, ++l.hops, l.v, l.label, l.k, l.version);
+        } else {
+            l.op = _changeOpening(nf, l.v, l.label, l.k, l.version, true);
+        }
         l.positions = string.concat(l.positions, ",", vm.toString(l.at));
     }
 

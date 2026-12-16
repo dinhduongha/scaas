@@ -21,6 +21,7 @@ use scaas_ua::wallet::{
     PublicDepositArgs, Ragequit, RagequitArgs, RagequitShown, SignRequest, Signer, ViewKeyNamed,
     Wallet, WithdrawArgs, WithdrawPayout, ZetherPoolSpend, ZetherPoolViewHandle, POOL_MARK_HEAD,
 };
+use scaas_ua::wallet::{PoolPages, ResendFrom};
 use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -476,7 +477,8 @@ fn creator_proof_from_an_incoming_key_opening() {
         panic!("not an incoming handle");
     };
     let opened = view.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed).unwrap();
-    assert_eq!((opened.v, opened.label, opened.passed), (V, l.label, false));
+    // a CREATOR deposit for another owner is passed (ZAP-0033, ZAP-0059; review cx-F-3)
+    assert_eq!((opened.v, opened.label, opened.passed), (V, l.label, true));
     // the opening's `ρ` as the key's holder recovers it (the payer's draw: the same value the delivery carries)
     let a = req.a_k();
     let rho = payer.vectors_rho(2, l.nonce, &l.salt, &a).unwrap();
@@ -496,7 +498,7 @@ fn creator_proof_from_an_incoming_key_opening() {
     let wit = RagequitWitBytes {
         a,
         rho,
-        passed: false,
+        passed: true,
         ..Default::default()
     };
     let p = prove_ragequit_bytes(&pk, 17, &public, &wit).unwrap();
@@ -607,4 +609,157 @@ fn change_note_ragequit_from_the_live_index() {
         .err(),
         Some(Error::Argument)
     );
+}
+
+/// Review cx-F-3, cx-F-4 (ZAP-0033, ZAP-0059, ARCH-POS-0031 ruling 11: "every note stays ragequittable by its
+/// depositor"): under `CREATOR` the depositor's public deposit for another owner carries `passed = 1` (its `rightPair`
+/// under `PASSED`, the payee's delivery opens it passed; a `LINEAGE` deposit for the same payee stays `PAIR`), the
+/// payee's partial withdraw keeps the line on `ρ′ = hash2(RHO, ρ, 0)`, and the depositor alone proves the ragequit of the
+/// root (its creator opening: the deposit's public fields and its creator memo) and of the payee's change (a head of the
+/// line, owned by the payee); both proofs accepted, nothing of the payee's used. The same openings prove no withdraw
+/// (withdraw's ownership checks unchanged).
+#[test]
+fn creator_line_passed_and_the_depositors_ragequit() {
+    let w = wallet();
+    let (dep, own_ua) = (ua(&w, 0), ua(&w, 1));
+    let (payer, payee) = (spend(&w, dep), spend(&w, own_ua));
+    let req = request(&w);
+    let a_k = req.a_k();
+    let lin = deposit(&payer, Some(&req), 13, false);
+    let rho_l = payer.vectors_rho(2, 13, &lin.salt, &a_k).unwrap();
+    assert_eq!(
+        bytes(&lin.fields["rightPair"]),
+        h2(tag::PAIR, &a_k, &rho_l).to_vec(),
+        "LINEAGE: PAIR"
+    );
+    let l = deposit(&payer, Some(&req), 14, true);
+    let rho = payer.vectors_rho(2, 14, &l.salt, &a_k).unwrap();
+    assert_eq!(
+        bytes(&l.fields["rightPair"]),
+        h2(tag::PASSED, &a_k, &rho).to_vec(),
+        "CREATOR for another owner: PASSED"
+    );
+    let dl = &l.fields["delivery"];
+    let (kem_ct, sealed, memo) = (
+        bytes(&dl["kemCt"]),
+        bytes(&dl["sealedNote"]),
+        bytes(&dl["creatorMemo"]),
+    );
+    let opened = payee
+        .open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)
+        .unwrap();
+    assert!(opened.passed, "the payee's delivery opens passed");
+    // the payer's resend rebuilds the same passed note from the seed (ZAP-0076)
+    let registered = w.payment_kem_key(own_ua, 1, 1).unwrap().kem_pk_hash();
+    let rq_json = spend(&w, own_ua).issue_request(1, 1, &registered).unwrap();
+    let leaves = [l.leaf];
+    let pp = PoolPages {
+        start: 0,
+        leaves: &leaves,
+        next_index: 1,
+        deliveries: &[],
+    };
+    let from = ResendFrom::Deposit {
+        v: V,
+        source: 2,
+        nonce: 14,
+        salt: l.salt,
+    };
+    let resent = payer.pool_resend(&rq_json, &from, 0, &pp, true);
+    assert!(resent.is_ok(), "the resend rebuilds the passed deposit");
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let rec = record(dep, &l);
+    let created = NoteOpening::Created {
+        v: V,
+        label: l.label,
+        source: 2,
+        nonce: 14,
+        salt: l.salt,
+        creator_memo: &memo,
+    };
+    // the depositor's ragequit of the root, from its own seed and the creator memo
+    let rq = payer
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, created, rec, true),
+            &RagequitShown {
+                depositor: dep,
+                value: V,
+            },
+        )
+        .expect("the depositor's ragequit of the root");
+    assert_eq!(rq.circuit_id, 17);
+    accepted(&rq);
+    // the payee's partial withdraw of the passed note
+    let (amount, fee) = (400, 0);
+    let wd = |h: &ZetherPoolSpend, opening, pages: &[&[u8]], index| {
+        h.withdraw(
+            keys(),
+            &WithdrawArgs {
+                domain: &d,
+                creator: true,
+                auditor_link: false,
+                auditor: None,
+                index,
+                from: &from,
+                pages,
+                opening,
+                association: None,
+                payout: WithdrawPayout::Public { leg: 0 },
+                recipient: small(0x4e1b),
+                amount,
+                relayer: small(0x4e1a),
+                fee,
+                valid_until_block: 1_000_000,
+                payee: None,
+            },
+            None,
+        )
+    };
+    assert_eq!(
+        wd(&payer, created, &pages, 0).err(),
+        Some(Error::Argument),
+        "the creator opening proves no withdraw"
+    );
+    let delivered = NoteOpening::Delivery {
+        version: 1,
+        kem_ct: &kem_ct,
+        sealed_note: &sealed,
+    };
+    let x = wd(&payee, delivered, &pages, 0).unwrap();
+    let change = V - amount - fee;
+    let rho2 = h2(tag::RHO, &rho, &[0; 32]);
+    let (head, leaf) = payer
+        .vectors_keep(POOL_MARK_HEAD, 1, change, &l.label, &rho2, true, 0, &a_k)
+        .unwrap();
+    assert_eq!(
+        leaf, x.out.change_leaf,
+        "the change stays on the passed line"
+    );
+    let page2 = [l.leaf, leaf].concat();
+    let pages2 = [&page2[..]];
+    let kept = NoteOpening::Kept {
+        version: 0,
+        entry: &head,
+    };
+    assert_eq!(
+        wd(&payer, kept, &pages2, 1).err(),
+        Some(Error::Argument),
+        "a head owned by the payee proves no withdraw of the depositor"
+    );
+    // the depositor's ragequit of the payee's change, from its head of the line
+    let rq = payer
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages2, 1, kept, rec, true),
+            &RagequitShown {
+                depositor: dep,
+                value: change,
+            },
+        )
+        .expect("the depositor's ragequit of the payee's change");
+    accepted(&rq);
+    assert_eq!(&rq.public[..32], &leaf[..]);
 }

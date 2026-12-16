@@ -115,11 +115,31 @@ impl Note {
         let mut v = [0u8; 32];
         v[24..].copy_from_slice(&self.v.to_be_bytes());
         let left = h2(tag::PAIR, &v, &self.label)?;
-        let t = if self.passed { tag::PASSED } else { tag::PAIR };
-        let right = h2(t, owner, &self.rho)?;
-        h2(tag::LEAF, &left, &right)
+        h2(tag::LEAF, &left, &self.right(owner)?)
+    }
+
+    /// The right pair `hash2(passed ? PASSED : PAIR, owner, ρ)` (ZAP-0033).
+    pub(super) fn right(&self, owner: &Word) -> Result<Word> {
+        h2(right_tag(self.passed), owner, &self.rho)
     }
 }
+
+/// The right pair's tag: `PASSED` for a passed-on note, else `PAIR` (ZAP-0033).
+pub(super) fn right_tag(passed: bool) -> u64 {
+    if passed {
+        tag::PASSED
+    } else {
+        tag::PAIR
+    }
+}
+
+/// A deposit's `passed` (ZAP-0059's wallet rule, ZAP-0033): 1 for a `CREATOR` deposit for another owner (`payee`), so
+/// the label's depositor keeps the ragequit of every note of the line (ARCH-POS-0031 ruling 11); 0 otherwise.
+pub(super) fn deposit_passed(creator: bool, payee: bool) -> bool {
+    creator && payee
+}
+
+impl Note {}
 
 /// Fixed fields read off the front of a slice: `Argument` when it runs short.
 pub(super) struct Rd<'a>(pub(super) &'a [u8]);

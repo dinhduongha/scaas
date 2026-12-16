@@ -1152,8 +1152,9 @@ fn kept_of(out: &RecoverOut, root: u64) -> Vec<String> {
 /// followed by their nullifiers, each change settled by the delivery input: own change where no record names it (a
 /// record below and above, or the run ending at the count), the transfer's change the payee's by its memo, and the
 /// payee's spend of that passed note found (chained); `transferUnder` (a known value) through its transfer. a's deposit
-/// for b above the bound: outgoing by its creator memo (R3-3), its first spend b's: successor `not followed`, no head,
-/// no fault. b: its received note followed through three spends, the transferred notes received.
+/// for b above the bound: outgoing by its creator memo (R3-3), passed (review cx-F-3, ZAP-0033): followed through b's
+/// three spends on `ρ′ = hash2(RHO, ρ, 0)` (the depositor holds every note of its line), its head kept at b's live
+/// change. b: its received note followed through three spends, the transferred notes received.
 #[test]
 fn creator_lines_whole_run() {
     let h = history("creator_lines");
@@ -1175,17 +1176,23 @@ fn creator_lines_whole_run() {
         );
         assert!(kept_of(&out, ps[0]).len() == 1, "{name}: its head");
     }
-    let l = line_at(&out, p["passed"][0]);
+    let ps = &p["passed"];
+    let l = line_at(&out, ps[0]);
     assert_eq!(
-        (l.outcome, l.v, l.spends.len(), l.end),
+        (l.outcome, l.v, l.passed, changes(l), l.end),
         (
             LineRoot::Outgoing,
             PoolAmount::AboveBound,
-            1,
-            LineEnd::NotFollowed
+            true,
+            ps[1..].to_vec(),
+            LineEnd::Live(*ps.last().unwrap())
         )
     );
-    assert!(kept_of(&out, l.root).is_empty(), "no head past b's spend");
+    assert_eq!(
+        kept_of(&out, l.root).len(),
+        1,
+        "the depositor's head at b's live change"
+    );
     let b = wallet(B);
     let out = recover(b, &spend(b, &h), &h, &s, true, false, false, &[]);
     for (root, ch) in [
@@ -1201,8 +1208,8 @@ fn creator_lines_whole_run() {
 }
 
 /// R5-2, R6-1 (the runs) and R5-3 (`creator_lines`): every line of more than one spend followed in runs of one spend
-/// record each, on a's seed (the lines of unknown value, the transfer line through the payee's spend) and b's (the
-/// received unpassed note): equal to the whole run (red while a head holds `ρ′` alone, or a run takes only the entry,
+/// record each, on a's seed (the lines of unknown value, the transfer line through the payee's spend, the passed line
+/// through b's spends: review cx-F-3) and b's (the received note): equal to the whole run (red while a head holds `ρ′` alone, or a run takes only the entry,
 /// the record and the leaf word). a's box of the whole run handed to `shortened` (the tree ends at the unpassed line's
 /// last change) and to `replaced` (that position holds another leaf): that head stale, the line equal to a run with no
 /// box over the pages now given.
@@ -1210,7 +1217,7 @@ fn creator_lines_whole_run() {
 fn creator_runs_one_record_each() {
     let h = history("creator_lines");
     let s = set(&h, "full");
-    for (id, zether, n) in [(A, true, 3), (B, false, 1)] {
+    for (id, zether, n) in [(A, true, 4), (B, false, 1)] {
         let w = wallet(id);
         let sp = spend(w, &h);
         let whole = recover(w, &sp, &h, &s, true, false, zether, &[]);

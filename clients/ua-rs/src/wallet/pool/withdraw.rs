@@ -82,6 +82,9 @@ pub struct WithdrawAuditor<'a> {
 /// Where the note's opening comes from (never the opening itself): an own deposit rebuilt from the seed and the
 /// deposit's public fields (its value, label, `source`, `nonce` and `salt`); a received note's delivery record, opened
 /// with the handle's own payment KEM key of `version`; or a kept entry of this handle's, its address under `version`.
+/// `Created` is the label's depositor's opening of a deposit it made for another owner under `CREATOR` (the deposit's
+/// public fields and its delivery record's creator memo, which names the owner and the flag): a ragequit's only
+/// (ZAP-0033), never a withdraw's.
 #[derive(Clone, Copy)]
 pub enum NoteOpening<'a> {
     Deposit {
@@ -99,6 +102,14 @@ pub enum NoteOpening<'a> {
     Kept {
         version: u64,
         entry: &'a str,
+    },
+    Created {
+        v: u64,
+        label: Word,
+        source: u8,
+        nonce: u64,
+        salt: [u8; 16],
+        creator_memo: &'a [u8],
     },
 }
 
@@ -245,6 +256,7 @@ impl ZetherPoolSpend {
                 }
                 (e.note, e.owner, version)
             }
+            NoteOpening::Created { .. } => return Err(Error::Argument),
         };
         if note.leaf(&owner)? != *leaf {
             return Err(Error::Argument);

@@ -11,6 +11,7 @@
 //! digest asked (role 1: rebuilt with the payee the cosigner shows); the member shown is the attestation's; for role 3 the
 //! role-2 attestation the cosigner kept for the version counts only while its digest is the record the registry holds,
 //! else "not verified" and nothing approved. Keeping role-2 attestations is the SDK's sealed store (ZAP-0078). UNAUDITED.
+use super::delivery::{deposit_passed, right_tag};
 use super::issue::Issuer;
 use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
@@ -23,7 +24,6 @@ use crate::wallet::kem::payment_kem_key_of;
 use crate::wallet::sign::pool_request;
 use crate::wallet::uasig::native_id;
 use crate::wallet::{Error, KeyRef, PaymentKemRecord, Result, Signer};
-use ::zether_pool::poseidon::tag;
 use serde_json::{json, Value};
 
 const EVM_EOA: u16 = 0x0001;
@@ -67,12 +67,14 @@ pub struct CustodyAttested {
 /// The record a member attests, by its named fields.
 pub enum CustodyRecord<'a> {
     /// Role 1: the prepared public deposit (the signed `ZetherPoolDepositPublic`'s fields, `chainUid` and `deliveryHash`
-    /// included), the payee's request terms it was built on (`None`: a self-deposit), and its delivery.
+    /// included), the payee's request terms it was built on (`None`: a self-deposit), its delivery, and whether the
+    /// token's ragequit mode is `CREATOR` (a deposit for another owner then carries `passed = 1`, ZAP-0033).
     Deposit {
         domain: &'a PoolDomain,
         deposit: &'a Value,
         payee: Option<&'a PayeeTerms>,
         delivery: &'a Value,
+        creator: bool,
     },
     /// Role 2: the `UAPaymentKemRecord` of a family-1 version.
     KemRecord(&'a PaymentKemRecord),
@@ -258,7 +260,8 @@ pub fn custody_check(
 impl ZetherPoolSpend {
     /// The attestation of `record` by `key`, the building member of this handle's `msig` (`ua`), with the record decoded
     /// for the display. Signed only when this seed built the record: role 1, the deposit's `rightPair` is
-    /// `hash2(PAIR, owner, ρ)` with this seed's `ρ` for the owner (`a_0`, or the payee's `a_k`) and its `deliveryHash` the
+    /// `hash2(T, owner, ρ)` with this seed's `ρ` for the owner (`a_0`, or the payee's `a_k`), `T` `PASSED` for a deposit for
+    /// another owner under `CREATOR` and `PAIR` otherwise (ZAP-0033), and its `deliveryHash` the
     /// given delivery's, the deposit this handle's (`depositor`, `chainUid`); role 2, the record's key is this seed's key
     /// of `(ua, 1, version)`; role 3, Task 12's same-seed check (`a_k` and the version's key from this seed). Otherwise
     /// `Argument`, nothing signed; a key with no member id (a MuSig2 participant, a non-EVM native key) `Argument`.
@@ -281,8 +284,9 @@ impl ZetherPoolSpend {
                 deposit,
                 payee,
                 delivery,
+                creator,
             } => {
-                let td = self.own_deposit(domain, deposit, payee, delivery)?;
+                let td = self.own_deposit(domain, deposit, payee, delivery, creator)?;
                 let shown = json!({"deposit": deposit, "payee": payee.map(|p| json!({
                     "recipient": to_hex(&p.recipient), "kemVersion": p.kem_version,
                     "kemPkHash": to_hex(&p.kem_pk_hash), "k": p.k, "aK": to_hex(&p.a_k)}))});
@@ -362,6 +366,7 @@ impl ZetherPoolSpend {
         deposit: &Value,
         payee: Option<&PayeeTerms>,
         delivery: &Value,
+        creator: bool,
     ) -> Result<TypedData> {
         check_named(DEPOSIT_FIELDS, deposit)?;
         let w = |k: &str| word_of("bytes32", get(deposit, k)?);
@@ -387,7 +392,8 @@ impl ZetherPoolSpend {
             None => self.address(0, 0)?,
         };
         let rho = self.with_seed(|ps| self.rho(ps, 2, nonce, &salt, &owner))?;
-        if h2(tag::PAIR, &owner, &rho)? != w("rightPair")? {
+        let tag = right_tag(deposit_passed(creator, payee.is_some()));
+        if h2(tag, &owner, &rho)? != w("rightPair")? {
             return Err(Error::Argument);
         }
         crate::wallet::scaas_typed_data(

@@ -14,7 +14,9 @@
 //! partial. Under feature `vectors`: a row of the L2 ragequit fixtures proved from its raw witness at the generator's
 //! seed, through the same statement and proving path. UNAUDITED.
 use super::custody::word_of;
+use super::delivery::{memo_open, Note};
 use super::deposit::{registry_of, sign, DepositSignature, DepositSigner, BLS_MULTI};
+use super::kept::POOL_MARK_HEAD;
 use super::withdraw::{page_leaf, position, NoteOpening};
 use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::keys::PoolKeys;
@@ -178,7 +180,12 @@ impl ZetherPoolSpend {
             return Err(Error::Argument);
         }
         let (_, leaf) = page_leaf(args.from, args.pages, args.index)?;
-        let (note, a, d) = self.opening(&args.opening, args.index, &leaf)?;
+        let (note, a, d) = if args.creator {
+            let (note, a) = self.creator_opening(&args.opening, args.index, &leaf)?;
+            (note, a, [0; 32])
+        } else {
+            self.opening(&args.opening, args.index, &leaf)?
+        };
         if label_of(&self.chain_uid, &self.token, &args.record)? != note.label {
             return Err(Error::Argument);
         }
@@ -219,6 +226,61 @@ impl ZetherPoolSpend {
             &wit,
             &|pk, id, p, w| prove_ragequit_bytes(pk, id, p, w),
         )
+    }
+}
+
+impl ZetherPoolSpend {
+    /// Under `CREATOR`, the note at `index` as the ragequit opens it, rebuilt against the pages' `leaf` (ZAP-0033,
+    /// ARCH-POS-0031 ruling 11: the label's depositor ragequits every note of its line whose live opening it holds): a
+    /// deposit this seed made for another owner, its owner and flag from the delivery record's creator memo (opened under
+    /// this seed's creator memo key of `leaf`), `ρ` rebuilt from the seed; a kept head of a line at `index`, of any owner
+    /// (a head is this seed's own sealed entry); any other form as a withdraw opens it. No key enters the `CREATOR`
+    /// witness, so no ownership is asked; the depositor's signature authorizes (ZAP-0022). `Argument` otherwise.
+    fn creator_opening(
+        &self,
+        o: &NoteOpening<'_>,
+        index: u32,
+        leaf: &Word,
+    ) -> Result<(Note, Word)> {
+        let (note, owner) = match *o {
+            NoteOpening::Created {
+                v,
+                label,
+                source,
+                nonce,
+                salt,
+                creator_memo,
+            } => {
+                let key = self.with_seed(|ps| self.creator_memo_key(ps, leaf))?;
+                let (a, passed) = memo_open(&key, &self.chain_uid, &self.token, leaf, creator_memo)
+                    .map_err(|_| Error::Argument)?;
+                let rho = self.with_seed(|ps| self.rho(ps, source, nonce, &salt, &a))?;
+                let note = Note {
+                    v,
+                    label,
+                    rho,
+                    passed,
+                    k: 0,
+                };
+                (note, a)
+            }
+            NoteOpening::Kept { entry, .. } => {
+                let e = self.open_entry(entry)?;
+                if e.mark != POOL_MARK_HEAD || e.position != u64::from(index) {
+                    let (note, a, _) = self.opening(o, index, leaf)?;
+                    return Ok((note, a));
+                }
+                (e.note, e.owner)
+            }
+            _ => {
+                let (note, a, _) = self.opening(o, index, leaf)?;
+                return Ok((note, a));
+            }
+        };
+        if note.leaf(&owner)? != *leaf {
+            return Err(Error::Argument);
+        }
+        Ok((note, owner))
     }
 }
 
@@ -343,6 +405,20 @@ mod vectors {
             &wit,
             &|pk, id, p, w| prove_ragequit_bytes_seeded(pk, id, p, w, seed),
         )
+    }
+
+    impl ZetherPoolSpend {
+        /// The `ρ` and owner of the note `o` opens at `index` (leaf `leaf`) as a `CREATOR` ragequit opens it: the start
+        /// of a test harness's passed line (`hash2(RHO, ρ, 0)` per hop, ZAP-0033).
+        pub fn vectors_opening_rho(
+            &self,
+            o: &NoteOpening<'_>,
+            index: u32,
+            leaf: &Word,
+        ) -> Result<(Word, Word)> {
+            let (n, a) = self.creator_opening(o, index, leaf)?;
+            Ok((*n.rho, a))
+        }
     }
 }
 #[cfg(feature = "vectors")]

@@ -431,6 +431,7 @@ fn attesting_rows() {
                 deposit: &r["deposit"],
                 payee: None,
                 delivery: &r["delivery"],
+                creator: false,
             },
             2 => CustodyRecord::KemRecord(kem.as_ref().unwrap().as_ref().unwrap()),
             _ => CustodyRecord::Request {
@@ -477,6 +478,7 @@ fn ua_member_attests_by_ua_message() {
                 deposit: &r["deposit"],
                 payee: None,
                 delivery: &r["delivery"],
+                creator: false,
             },
             &terms(&s.h, &s.b, 1),
         )
@@ -508,6 +510,7 @@ fn attesting_call_takes_no_digest() {
                 deposit: dep,
                 payee: None,
                 delivery: &r["delivery"],
+                creator: false,
             },
             &terms(&s.h, &key, 1),
         ));
@@ -544,6 +547,7 @@ fn role1_payee_deposit_attested_for_its_payee_only() {
                 deposit: dep,
                 payee: p,
                 delivery: &r["delivery"],
+                creator: false,
             },
             &terms(&s.h, &s.a, 1),
         )

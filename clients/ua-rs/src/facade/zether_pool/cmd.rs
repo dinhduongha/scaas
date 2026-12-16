@@ -404,6 +404,11 @@ impl<'a> F<'a> {
     fn bool(&self, k: &str) -> Result<bool> {
         self.v(k)?.as_bool().ok_or(Error::Argument)
     }
+    /// `false` for an absent field or `null`.
+    fn opt_bool(&self, k: &str) -> Result<bool> {
+        self.opt(k)
+            .map_or(Ok(false), |v| v.as_bool().ok_or(Error::Argument))
+    }
     fn list(&self, k: &str, max: usize) -> Result<&'a Vec<Value>> {
         listv(self.v(k)?, max)
     }
@@ -568,22 +573,28 @@ impl Run {
     }
 }
 
-/// A delivery opening's two sealed fields decoded (empty for the other forms): the call takes bytes.
+/// An opening's bytes decoded (the call takes bytes): a delivery's two sealed fields, a creator opening's memo (first,
+/// the second empty); empty for the other forms.
 fn delivery_bytes(v: &Value) -> Result<(Vec<u8>, Vec<u8>)> {
-    let f = of(v, &["deposit", "delivery", "kept"])?;
-    match f.opt("delivery") {
-        Some(d) => {
-            let d = of(d, &["version", "kemCt", "sealedNote"])?;
-            Ok((d.hex("kemCt")?, d.hex("sealedNote")?))
-        }
-        None => Ok((vec![], vec![])),
+    let f = of(v, &OPENINGS)?;
+    if let Some(d) = f.opt("delivery") {
+        let d = of(d, &["version", "kemCt", "sealedNote"])?;
+        return Ok((d.hex("kemCt")?, d.hex("sealedNote")?));
     }
+    if let Some(d) = f.opt("created") {
+        return Ok((of(d, &CREATED)?.hex("creatorMemo")?, vec![]));
+    }
+    Ok((vec![], vec![]))
 }
 
+const OPENINGS: [&str; 4] = ["deposit", "delivery", "kept", "created"];
+const CREATED: [&str; 6] = ["v", "label", "source", "nonce", "salt", "creatorMemo"];
+
 /// A note's opening: exactly one of `{deposit: {v, label, source, nonce, salt}}`, `{delivery: {version, kemCt,
-/// sealedNote}}`, `{kept: {version, entry}}`; `b` the delivery's bytes ([`delivery_bytes`]).
+/// sealedNote}}`, `{kept: {version, entry}}`, `{created: {v, label, source, nonce, salt, creatorMemo}}` (the depositor's
+/// `CREATOR` ragequit only); `b` the opening's bytes ([`delivery_bytes`]).
 fn note_opening<'a>(v: &'a Value, b: &'a (Vec<u8>, Vec<u8>)) -> Result<NoteOpening<'a>> {
-    let f = of(v, &["deposit", "delivery", "kept"])?;
+    let f = of(v, &OPENINGS)?;
     if f.0.len() != 1 {
         return Err(Error::Argument);
     }
@@ -602,6 +613,17 @@ fn note_opening<'a>(v: &'a Value, b: &'a (Vec<u8>, Vec<u8>)) -> Result<NoteOpeni
             version: of(d, &["version", "kemCt", "sealedNote"])?.u64("version")?,
             kem_ct: &b.0,
             sealed_note: &b.1,
+        });
+    }
+    if let Some(d) = f.opt("created") {
+        let d = of(d, &CREATED)?;
+        return Ok(NoteOpening::Created {
+            v: d.u64("v")?,
+            label: d.word("label")?,
+            source: d.u8("source")?,
+            nonce: d.u64("nonce")?,
+            salt: d.arr("salt")?,
+            creator_memo: &b.0,
         });
     }
     let d = f.obj("kept", &["version", "entry"])?;
@@ -1943,7 +1965,7 @@ impl ZetherPoolSpend {
                     return Err(Error::Argument);
                 }
                 let a = if let Some(d) = r.opt("deposit") {
-                    let d = of(d, &["domain", "deposit", "payee", "delivery"])?;
+                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
                     let domain = pool_domain(d.v("domain")?)?;
                     let payee = opt_payee(d.opt("payee"))?;
                     self.custody_attest(
@@ -1953,6 +1975,8 @@ impl ZetherPoolSpend {
                             deposit: d.v("deposit")?,
                             payee: payee.as_ref(),
                             delivery: d.v("delivery")?,
+                            // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
+                            creator: d.opt_bool("creator")?,
                         },
                         &shown,
                     )?

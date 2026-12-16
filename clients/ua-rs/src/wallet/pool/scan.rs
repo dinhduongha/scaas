@@ -20,7 +20,7 @@
 //! handle's: the paid request checked again as at payment (Task 11), the opening from the outgoing entries or rebuilt
 //! from the seed, its leaf required equal to the pages' word at the given index before anything is sealed.
 //! UNAUDITED.
-use super::delivery::Note;
+use super::delivery::{deposit_passed, Note};
 use super::kept::{Entry, Pocket, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE};
 use super::withdraw::position;
 use super::{canonical, h2, Word, ZetherPoolSpend};
@@ -432,7 +432,7 @@ impl ZetherPoolSpend {
                     v,
                     label: label(&self.chain_uid, &self.token, &self.ua, src, nonce),
                     rho: self.with_seed(|ps| self.rho(ps, source, nonce, &salt, &req.a_k))?,
-                    passed: false,
+                    passed: deposit_passed(creator, true),
                     k: req.k,
                 };
                 leaf_checked(deposit, &req.a_k, &leaf)?

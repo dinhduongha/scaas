@@ -463,6 +463,7 @@ fn msig_slots_sign_over_the_attestation() {
                 deposit: &message,
                 payee: Some(&payee),
                 delivery: &built.fields["delivery"],
+                creator: false,
             },
             &scaas_ua::wallet::CustodyShown {
                 msig: h.ua(),
@@ -472,6 +473,31 @@ fn msig_slots_sign_over_the_attestation() {
         )
         .unwrap()
         .attestation;
+    // review cx-F-3 (ZAP-0033): under `CREATOR` the deposit for another owner carries `passed = 1`; role 1 rebuilds its
+    // right pair under `PASSED` only when told `CREATOR`, and under `PAIR` otherwise
+    let mut ca = args(&d, Some(&req), 1);
+    ca.creator = true;
+    let cb = h.deposit_public(&ca, &shown(Some(payee)), None).unwrap();
+    let cm = cb.typed.to_value()["message"].clone();
+    let attest = |creator: bool| {
+        h.custody_attest(
+            &a,
+            CustodyRecord::Deposit {
+                domain: &d,
+                deposit: &cm,
+                payee: Some(&payee),
+                delivery: &cb.fields["delivery"],
+                creator,
+            },
+            &scaas_ua::wallet::CustodyShown {
+                msig: h.ua(),
+                member: derive_ua(a.kind(), &a.key_data(), false).unwrap(),
+                role: 1,
+            },
+        )
+    };
+    assert!(attest(true).is_ok(), "CREATOR: PASSED rebuilt");
+    assert_eq!(attest(false).err(), Some(Error::Argument), "told LINEAGE");
     let read: Vec<CustodyMember> = members
         .iter()
         .map(|m| CustodyMember {

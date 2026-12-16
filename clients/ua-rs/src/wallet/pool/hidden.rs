@@ -14,12 +14,12 @@
 //! Schnorr over the signed struct, which nests the three proofs' hashes. The fee beneficiary is built as given (no kind
 //! check: a native id, a SIGNING UA of any kind or a Zether UA). Under `LINEAGE` a deposit for another owner returns its
 //! outgoing entry, as the public deposit's. UNAUDITED.
-use super::delivery::Note;
+use super::delivery::{deposit_passed, Note};
 use super::deposit::{
     amount_shown, delivery_value, payee_shown, DepositShown, Draws, OutgoingEntry,
 };
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
-use super::{h2, Word, ZetherPoolSpend};
+use super::{Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::typed::{self, PoolDomain};
@@ -27,7 +27,6 @@ use crate::facade::zether_pool::wire::PaymentRequest;
 use crate::ua_portable::UASig;
 use crate::wallet::eip712::{to_hex, TypedData};
 use crate::wallet::{Error, Result};
-use ::zether_pool::poseidon::tag;
 pub use ::zether_pool::sigma::DepositBytes;
 use ::zether_pool::sigma::{prove_deposit_bytes, DepositStmtBytes, Domain as SigmaDomain};
 use rand_core::{CryptoRng, OsRng, RngCore};
@@ -391,14 +390,14 @@ impl ZetherPoolSpend {
             None => self.address(0, 0)?,
         };
         let rho = self.with_seed(|ps| self.rho(ps, 1, send_counter, &draws.salt, &owner))?;
-        let right = h2(tag::PAIR, &owner, &rho)?;
         let note = Note {
             v: args.amount,
             label: lbl,
             rho,
-            passed: false,
+            passed: deposit_passed(args.creator, args.payee.is_some()),
             k: args.payee.map_or(0, |r| r.k),
         };
+        let right = note.right(&owner)?;
         let leaf = note.leaf(&owner)?;
         let delivery = match args.payee {
             Some(req) => {
@@ -471,8 +470,10 @@ fn finished(
 /// Test-only entry points (feature `vectors`, never in a release build).
 #[cfg(feature = "vectors")]
 mod vectors {
+    use super::super::h2;
     use super::*;
     use crate::wallet::from_hex;
+    use ::zether_pool::poseidon::tag;
 
     fn field<'a>(r: &'a Value, k: &str) -> Result<&'a Value> {
         r.get(k).ok_or(Error::Argument)
