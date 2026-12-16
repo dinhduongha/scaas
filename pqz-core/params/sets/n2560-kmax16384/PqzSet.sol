@@ -28,6 +28,10 @@ library PqzSet {
     uint256 internal constant ROLL_MAX = 48;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
     uint256 internal constant PQZ_DEBIT_MIN_GAS = 7_910_000;
+    /// REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_GAS = 9_968_000;
+    /// REST_FLOOR of the OFFCHAIN verifier's bound, its line 2 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest EIP-7976 floor term (15,000 intrinsic + 64 per calldata byte) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_floor_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_FLOOR_GAS = 16_156_000;
     /// pk / u bytes (k polys x 64 be8)
     uint256 internal constant PK = 20_480;
     /// v bytes (16 be8)
@@ -90,7 +94,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x39167400f92757233dc51ab7c2a72b058795accb39975ed4712d9f552d1a2861;
+    bytes32 internal constant SET_DIGEST = 0x9fad49221e522c0e3748f828051e2f22b0bc8db9364061e5e9e0cb6d55b02f5d;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

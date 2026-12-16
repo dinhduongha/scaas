@@ -323,6 +323,7 @@ interface INormalPqzRegulatedTokenAbi {
     error PqzVerdictRequired();
     error PqzVerifierChanged();
     error PqzVerifierFixed();
+    error PqzVerifierGas();
     error PqzVerifierKind(uint16 kind);
     error PqzVerifierNotReady(uint64 eta);
     error PqzVerifierPending(bytes32 pending);

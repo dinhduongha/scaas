@@ -1340,10 +1340,101 @@ library PqzCore {
         return keccak256(h);
     }
 
-    /// @dev Spec §4.1's derived kinds, each verifiable without a SCaaS precompile.
+    /// @dev Spec §4.1's derived kinds, each verifiable without a SCaaS precompile (CTR-PQZ-0028's Change of 2026-12-16:
+    ///      `fndsa512`, `slhdsa128s`, `mldsa87` on its cache only, `fndsa1024` added).
     function _verifierKind(uint16 k) private pure returns (bool) {
         return k == UAKinds.SECP256K1 || k == UAKinds.P256 || k == UAKinds.WEBAUTHN_P256 || k == UAKinds.MLDSA44
-            || k == UAKinds.MLDSA65;
+            || k == UAKinds.MLDSA65 || k == UAKinds.FNDSA512 || k == UAKinds.SLHDSA128S || k == UAKinds.MLDSA87
+            || k == UAKinds.FNDSA1024;
+    }
+
+    /// @dev A native id's worst check, as a single verifier or an `msig` member (controller call T24c-1 (4)): 400,000, the
+    ///      registry's worst native cap (`UAStore.SMART_KEY_1271_GAS`, its `_nativeCap` where a clone hash is set; no view
+    ///      exposes it), erring toward refusal.
+    uint256 internal constant NATIVE_VERIFY_GAS = 400_000;
+    /// @dev The registry's `msig` bound terms (`UARegistryRegLib.MSIG_MEMBER_GAS`, `MSIG_ACCEPTED_GAS`).
+    uint256 internal constant MSIG_MEMBER_GAS = 45_000;
+    uint256 internal constant MSIG_ACCEPTED_GAS = 3_500;
+
+    /// @notice `verifierShape` strict (init, a proposal, a confirm) and the verifier's gas bound (CTR-PQZ-0028's Change of
+    ///         2026-12-16 (2), controller call T24c-2): `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` (the standard path, the
+    ///         verifier's execution on it) and `REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path), else `PqzVerifierGas`:
+    ///         together `15,000 + max(standard, floor) ≤ cap`, the 15,000 intrinsic inside each figure once; `cap` the
+    ///         registry's `txGasCap()`, `REST` / `REST_FLOOR` the set's `PQZ_VERIFIER_REST_GAS` / `PQZ_VERIFIER_REST_FLOOR_GAS`,
+    ///         `W` and `A` by `_verifierWorst`. The kind and registration refusals come first (`verifierShape`).
+    function verifierStrict(address registry, bytes32 v) internal view returns (bytes32 shape) {
+        shape = verifierShape(registry, v, true);
+        (uint256 w, uint256 a) = _verifierWorst(IUARegistry(registry), v);
+        uint256 cap = IUARegistry(registry).txGasCap();
+        if (
+            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a > cap
+                || PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS + 64 * a > cap
+        ) {
+            revert IPqzToken.PqzVerifierGas();
+        }
+    }
+
+    /// @dev The verdict check's worst gas `W` and its signature's calldata `A` (CTR-UA-0016's count): a native id
+    ///      `NATIVE_VERIFY_GAS`; a derived key its kind's `verifyCap`; an `msig` the dearest minimal authorizing set of the
+    ///      slots that can sign (`memberAccepted`), as the registry's own bound counts it (ruling R2): `c` the count of the
+    ///      lightest weights reaching the threshold (all when they cannot), the `c` largest caps + `c` × 45,000 + 3,500 +
+    ///      the hold for the largest cap above 400,000, and the `c` largest slot sizes.
+    function _verifierWorst(IUARegistry r, bytes32 v) private view returns (uint256 w, uint256 a) {
+        if (UAKinds.inNativeSpace(v)) return (NATIVE_VERIFY_GAS, _sigSize(UAKinds.EVM_EOA));
+        uint16 k = r.kindOf(v);
+        if (k != UAKinds.MSIG) return (r.verifyCap(k), _sigSize(k));
+        IUARegistry.MsigStructure memory m = r.msigOf(v);
+        uint256 n = m.members.length;
+        uint256[] memory caps = new uint256[](n);
+        uint256[] memory sizes = new uint256[](n);
+        uint256[] memory weights = new uint256[](n);
+        uint256 j;
+        for (uint256 i; i < n; ++i) {
+            if (!r.memberAccepted(v, i)) continue;
+            uint16 mk = m.members[i].kind;
+            (caps[j], sizes[j], weights[j]) =
+            (UAKinds.isNative(mk) ? NATIVE_VERIFY_GAS : r.verifyCap(mk), _sigSize(mk), m.members[i].weight);
+            ++j;
+        }
+        assembly ("memory-safe") {
+            mstore(caps, j)
+            mstore(sizes, j)
+            mstore(weights, j)
+        }
+        _sort(caps);
+        _sort(sizes);
+        _sort(weights);
+        uint256 c;
+        for (uint256 acc; acc < m.threshold && c < j; ++c) {
+            acc += weights[c];
+        }
+        w = c * MSIG_MEMBER_GAS + MSIG_ACCEPTED_GAS;
+        for (uint256 i; i < c; ++i) {
+            (w, a) = (w + caps[j - 1 - i], a + sizes[j - 1 - i]);
+        }
+        if (j != 0 && caps[j - 1] > NATIVE_VERIFY_GAS) w += (caps[j - 1] - NATIVE_VERIFY_GAS) / 63;
+    }
+
+    /// @dev A signature's calldata as CTR-UA-0016 counts it: 192 + the kind's largest signature in words (the registry's
+    ///      `_sigBytes`; 1,024 for a classical kind and a native id).
+    function _sigSize(uint16 k) private pure returns (uint256) {
+        uint256 b = 1_024;
+        if (k == UAKinds.MLDSA44) b = 2_420;
+        else if (k == UAKinds.MLDSA65) b = 3_309;
+        else if (k == UAKinds.FNDSA512) b = 666;
+        else if (k == UAKinds.SLHDSA128S) b = 7_856;
+        else if (k == UAKinds.MLDSA87) b = 4_627;
+        else if (k == UAKinds.FNDSA1024) b = 1_280;
+        return 192 + (b + 31) / 32 * 32;
+    }
+
+    /// @dev Insertion sort, ascending (a verifier `msig`'s few slots).
+    function _sort(uint256[] memory x) private pure {
+        for (uint256 i = 1; i < x.length; ++i) {
+            for (uint256 j = i; j > 0 && x[j - 1] > x[j]; --j) {
+                (x[j - 1], x[j]) = (x[j], x[j - 1]);
+            }
+        }
     }
 
     /// @dev A native id's code hash, `keccak256("")` for an account without code; `strict`: real code (not the EIP-7702

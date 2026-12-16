@@ -143,8 +143,9 @@ contract PqzVerifierTest is PqzOffchainBase {
     }
 
     function test_verifierKind_refused() public {
-        uint16[4] memory k = [UAKinds.MLDSA87, UAKinds.ZETHER_BLS12381, UAKinds.BLS12381_MINSIG, UAKinds.SCHNORR_BN254];
-        for (uint256 i; i < 4; ++i) {
+        // `mldsa87` left this list on 2026-12-16 (CTR-PQZ-0028's Change; its rows: PqzVerifierKinds.t.sol)
+        uint16[3] memory k = [UAKinds.ZETHER_BLS12381, UAKinds.BLS12381_MINSIG, UAKinds.SCHNORR_BN254];
+        for (uint256 i; i < 3; ++i) {
             bytes32 id = keccak256(abi.encode("refused", i));
             _asKind(id, k[i]);
             vm.expectRevert(_kindErr(k[i]));
@@ -153,15 +154,15 @@ contract PqzVerifierTest is PqzOffchainBase {
         vm.etch(address(0xC0DE), hex"00"); // a native id with code (ERC-1271)
         vm.expectRevert(_kindErr(UAKinds.EVM_CONTRACT));
         _tryCreateStrict(nid(address(0xC0DE)));
-        bytes32 ms = keccak256("msig with mldsa87");
+        bytes32 ms = keccak256("msig with bls12381-minsig");
         _asMsig(
             ms,
             2,
-            _three(UAKinds.MLDSA65, UAKinds.MLDSA87, UAKinds.SECP256K1),
+            _three(UAKinds.MLDSA65, UAKinds.BLS12381_MINSIG, UAKinds.SECP256K1),
             _ids(keccak256("a"), keccak256("b"), keccak256("c")),
             _acc(true, true, true)
         );
-        vm.expectRevert(_kindErr(UAKinds.MLDSA87));
+        vm.expectRevert(_kindErr(UAKinds.BLS12381_MINSIG));
         _tryCreateStrict(ms);
         bytes32 nested = keccak256("nested msig");
         _asMsig(
@@ -209,8 +210,8 @@ contract PqzVerifierTest is PqzOffchainBase {
         NormalPqzToken t = _tok(fN, vA, false);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerifierUnregistered.selector, id));
         t.pqzSetVerifier(id, EnvKit.codeUidOf(address(t)));
-        _asKind(id, UAKinds.MLDSA87);
-        vm.expectRevert(_kindErr(UAKinds.MLDSA87));
+        _asKind(id, UAKinds.ZETHER_BLS12381); // was `mldsa87`, accepted since 2026-12-16 (CTR-PQZ-0028's Change)
+        vm.expectRevert(_kindErr(UAKinds.ZETHER_BLS12381));
         t.pqzSetVerifier(id, EnvKit.codeUidOf(address(t))); // the kind check at the proposal
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerifierUnregistered.selector, bytes32(0)));
         t.pqzSetVerifier(0, EnvKit.codeUidOf(address(t))); // the zero id: no transfer to "revoked"

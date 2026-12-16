@@ -94,7 +94,7 @@ library PqzStateLib {
     ///         `≤ 2^62`, `confidentialFee + 8 · minDecoyFee` `< 2^64` and `< cap` (no chain-level floor, owner 2026-10-20).
     ///         Group 3f (spec §3, §4): the mode, written here only (I1). `PRECOMPILE`: no verifier field set, a release
     ///         verifier 0 refused `SelfTestFailed(address(0))` before any call, then the reads and the self-test as before.
-    ///         `OFFCHAIN`: a verifier UA of spec §4.1 (`verifierShape` strict), its shape, fixed or transferable, the
+    ///         `OFFCHAIN`: a verifier UA of spec §4.1 (`verifierStrict`: the kinds and the gas bound, `PqzVerifierGas`), its shape, fixed or transferable, the
     ///         factory's `noticePeriod()` stored (nothing later shortens it); `psid` the build's PQZL id; nothing read
     ///         from the release verifier, the precompile never called. The auditor's key passes the mode's check.
     ///         Round 3t (CTR-PQZ-0036, verifier fee spec §3.3), in this order: the range row with the cap,
@@ -165,7 +165,7 @@ library PqzStateLib {
         if (off) {
             s.psid = c.pqzOpening ? PqzSet.PQZL_SPLIT_ID : PqzSet.PQZL_ID; // CTR-PQZ-0038
             s.pqzVerifierUA = c.pqzVerifierUA;
-            s.pqzVerifierShape = PqzCore.verifierShape(registry, c.pqzVerifierUA, true);
+            s.pqzVerifierShape = PqzCore.verifierStrict(registry, c.pqzVerifierUA);
             s.pqzVerifierFixed = c.pqzVerifierFixed;
             s.noticePeriod = IOpenFactory(factory).noticePeriod();
             (s.verifierFee, s.verifierFeeMax) = (c.verifierFee, c.verifierFeeMax);
@@ -193,7 +193,7 @@ library PqzStateLib {
     // ------------------------------------------------------------------ the verifier UA (group 3f, spec §4.2, §4.3)
 
     /// @notice The admin's transfer of a transferable `OFFCHAIN` verifier (spec §4.2, AV-4; no bit, C4): a first call
-    ///         proposes `next` (admin; not the current, `PqzVerifierSame`; spec §4.1's kinds, `verifierShape` strict; none
+    ///         proposes `next` (admin; not the current, `PqzVerifierSame`; spec §4.1's kinds, `verifierStrict` with its gas bound; none
     ///         live, else `PqzVerifierPending`) with `eta = now + noticePeriod`; the second, with the same `next`, by the
     ///         same proposer, still the admin, in the same admin generation and in `[eta, eta + noticePeriod]`, confirms
     ///         (before `eta`: `PqzVerifierNotReady`): the verifier, its shape and `pqzVerifierEpoch + 1` written. An admin
@@ -215,7 +215,7 @@ library PqzStateLib {
         }
         if (live) revert IPqzToken.PqzVerifierPending(s.pqzPendingVerifier);
         if (next == s.pqzVerifierUA) revert IPqzToken.PqzVerifierSame();
-        PqzCore.verifierShape(registry, next, true);
+        PqzCore.verifierStrict(registry, next);
         uint64 eta = uint64(block.timestamp) + s.noticePeriod;
         emit IPqzToken.PqzVerifierProposed(s.pqzVerifierUA, next, eta);
         if (s.noticePeriod == 0) {
@@ -463,7 +463,7 @@ library PqzStateLib {
     function _assign(PqzCore.PqzStorage storage s, bytes32 next, address registry) private {
         bytes32 previous = s.pqzVerifierUA;
         s.pqzVerifierUA = next;
-        s.pqzVerifierShape = PqzCore.verifierShape(registry, next, true);
+        s.pqzVerifierShape = PqzCore.verifierStrict(registry, next);
         uint32 e = s.pqzVerifierEpoch + 1;
         s.pqzVerifierEpoch = e;
         _dropPending(s);

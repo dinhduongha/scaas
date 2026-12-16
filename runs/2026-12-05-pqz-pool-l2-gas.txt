@@ -1,0 +1,130 @@
+pqz-pool L2 Task 24c: the OFFCHAIN verifier's gas bound, REST / REST_FLOOR per set, the outcome table, Step 5 rows.
+UNAUDITED.
+
+CTR-PQZ-0028's Change of 2026-12-16 (rulings R1-R5), controller calls T24c-1 and T24c-2. forge 1.9.0, Amsterdam,
+isolate = true, cap = 2^24 (EIP-7825). A transaction's regular gas is 15,000 + max(standard, floor): standard = calldata
+4 / 16 a byte + execution, floor = 64 a calldata byte (EIP-7976). Each figure below carries the 15,000 once.
+Measured by test_offchainRest_isTheCostliestVerdictEntry (test/pqz/PqzVerifierRest.t.sol: the token's entries relayed by
+executeMetaTransaction, ECDSA envelope, fee 7; test/pqz/pool/PqzPoolOffchain.t.sol PqzPoolOffchainEoaTest: the pool's
+entries as direct calls), each entry at the set's largest proof, native EOA verifier, the holder's ML-DSA-65 at 151,718.
+The standard term from GasMeter (its state gas out; the callee cold, 2,600 above the chain's warm `to`); the test checks
+standard and floor rebuild forge's regular figure within 5,000 (a check only, never added to a figure).
+
+REST (line 1) = the largest standard term, REST_FLOOR (line 2) = the largest floor term, each rounded up to 1,000:
+
+set | REST | REST_FLOOR | costliest entry (both terms) | measured standard / floor
+n2048-kmax1024 | 9,095,000 | 13,989,000 | pool step A (mtxPoolWithdrawStepA), proof 216,594 B | 9,094,961 / 13,988,760
+n2304-kmax4096 | 9,309,000 | 14,342,000 | pool step A, proof 222,088 B | 9,308,726 / 14,341,016
+n2560-kmax16384 | 9,968,000 | 16,156,000 | pool step A, proof 250,464 B | 9,967,766 / 16,155,544
+n2816-kmax65536 | 4,650,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
+
+Entries at n2304-kmax4096 (regular | standard | floor | state):
+op 1 single, opening, auditor on, proof 61,321 | 6,910,872 | 3,841,809 | 6,910,872 | 47,218,860
+op 1 single compact, opening | 6,914,968 | 3,880,315 | 6,914,968 | 47,512,620
+op 7, one leg, auditor on, proof 46,701 | 4,570,008 | 2,703,061 | 4,570,008 | 21,906,540
+op 7 compact, one leg | 4,574,104 | 2,741,244 | 4,574,104 | 22,200,300
+unshield to an address, proof 45,838 | 4,473,752 | 2,546,544 | 4,473,752 | 21,331,260
+unshield-unwrap to an address | 4,477,848 | 2,620,798 | 4,477,848 | 21,331,260
+pool step 1 (mtxPoolDepositHidden), direct, proof 46,698 | 4,690,840 | 2,331,601 | 4,690,840 | 24,966,540
+pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,291,331 | 13,407,128 | 587,520
+pool public withdraw (mtxPoolWithdraw), proof 222,088 | 14,334,872 | 9,261,775 | 14,334,872 | 1,175,040
+pool step A (mtxPoolWithdrawStepA), proof 222,088 | 14,341,016 | 9,308,726 | 14,341,016 | 1,370,880
+pool step B (mtxPoolWithdrawStepB), proof 206,248 | 14,175,128 | 4,814,342 | 14,175,128 | 21,514,860
+pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,559,095 | 14,138,264 | 20,889,090
+pool ragequit (mtxPoolRagequit), holder's check, proof 210,568 | 13,826,968 | 4,454,189 | 13,826,968 | 489,600
+(the other sets' rows: the test's log lines `REST <set> | ...`; every entry is floor-bound at every set)
+
+Outcome table (test_verifierBound_thisSet; the deployed caps of script/DeployBase.sol; old = before Task 24c, no bound):
+shape | n2048 | n2304 | n2560 | n2816
+native EOA, p256 (400,000) | accepted | accepted | accepted | accepted
+slhdsa128s (1,400,000) | accepted | accepted | accepted | accepted
+fndsa512 (2,500,000) | accepted | accepted | accepted | accepted
+fndsa1024 (5,250,000) | accepted | accepted | accepted | accepted
+mldsa44 cache (4,250,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa87 cache (8,850,000) | REFUSED | REFUSED | REFUSED | accepted
+mldsa87 precompile (250,000) | accepted | accepted | accepted | accepted
+2-of-3 mldsa65 cache (W 12,081,595) | REFUSED | REFUSED | REFUSED | REFUSED
+R5, a kind of the list before 2026-12-16 refused at a set, old -> new: 2-of-3 cached mldsa65, accepted -> refused
+PqzVerifierGas at all four sets (single mldsa44 / mldsa65 keys stay accepted everywhere). Among the kinds added on
+2026-12-16: cached mldsa87, (not listed) -> refused at n2048, n2304, n2560; 2-of-3 msig rows by arithmetic: p256 accepted
+everywhere, fndsa512 accepted everywhere, slhdsa128s refused at n2560 only (line 2, 2 x 8,064 B of signatures),
+mldsa65 precompile accepted everywhere; 2-of-3 cached mldsa44 (W 8,654,611, a kind of the old list): accepted -> refused at
+n2048, n2304, n2560, accepted at n2816; 2-of-3 fndsa1024 (W 10,670,484): refused at n2048, n2304, n2560, accepted at n2816.
+
+Step 5 rows: DERIVED, not forge-measured per kind (upper bounds: the bound's left sides over the measured entry terms
+above, standard + W + W/63 + 5,000 + 16 A against floor + 64 A; state gas the entry's, a verifier adds none). Forge
+rows per kind need Solidity verifiers at their real cost with signatures over a verdict digest (no ffi signer, T24c-1
+(2)); Task 26 pins whichever it measures.
+set | entry | verifier | regular (upper bound) | state | fits 2^24
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | 5,670,329 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | fndsa512 | 14,044,056 | 1,370,880 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | 8,473,708 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | fndsa1024 | 14,456,846 | 1,370,880 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | 5,981,080 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | slhdsa128s | 14,504,856 | 1,370,880 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | 12,184,611 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | mldsa87 cache | 18,167,749 | 1,370,880 | OVER
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | 7,476,267 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | mldsa44 cache | 14,156,696 | 1,370,880 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | 9,217,587 | 39,838,140 | fits
+n2048-kmax1024 | pool step A | mldsa65 cache | 15,200,725 | 1,370,880 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | 6,970,264 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | fndsa512 | 14,396,312 | 1,370,880 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | 9,242,200 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | fndsa1024 | 14,670,611 | 1,370,880 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | 7,431,064 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | slhdsa128s | 14,857,112 | 1,370,880 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | 12,953,103 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | mldsa87 cache | 18,381,514 | 1,370,880 | OVER
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | 8,244,759 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | mldsa44 cache | 14,508,952 | 1,370,880 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | 9,986,079 | 47,512,620 | fits
+n2304-kmax4096 | pool step A | mldsa65 cache | 15,414,490 | 1,370,880 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | 7,568,280 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | fndsa512 | 16,210,840 | 1,370,880 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | 9,600,621 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | fndsa1024 | 16,249,752 | 1,370,880 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | 8,029,080 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | slhdsa128s | 16,671,640 | 1,370,880 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | 13,311,524 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | mldsa87 cache | 19,040,554 | 1,370,880 | OVER
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | 8,603,180 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | mldsa44 cache | 16,323,480 | 1,370,880 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | 10,344,500 | 55,970,460 | fits
+n2560-kmax16384 | pool step A | mldsa65 cache | 16,380,824 | 1,370,880 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | 8,244,120 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | fndsa512 | 8,244,120 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | 10,011,226 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | fndsa1024 | 10,011,226 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | 8,704,920 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | slhdsa128s | 8,704,920 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | 13,722,129 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | mldsa87 cache | 13,722,129 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | 9,013,785 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | mldsa44 cache | 9,013,785 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | 10,755,105 | 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening | mldsa65 cache | 10,755,105 | 65,211,660 | fits
+
+three signatures: op 1 compact on an opening token relayed by a classical (ECDSA) envelope signer, the holder verified in Solidity (its cap in place of 151,718 + its hold), the verifier
+set | holder | verifier | regular (upper bound) | fits 2^24
+n2048-kmax1024 | mldsa65 cache | fndsa512 | 11,563,055 | fits
+n2048-kmax1024 | mldsa65 cache | slhdsa128s | 10,560,795 | fits
+n2048-kmax1024 | fndsa512 | fndsa512 | 8,015,797 | fits
+n2048-kmax1024 | fndsa512 | slhdsa128s | 7,013,537 | fits
+n2048-kmax1024 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 21,154,757 | OVER (the stated limit: 17,850,000 at the caps)
+n2304-kmax4096 | mldsa65 cache | fndsa512 | 12,331,547 | fits
+n2304-kmax4096 | mldsa65 cache | slhdsa128s | 11,329,287 | fits
+n2304-kmax4096 | fndsa512 | fndsa512 | 8,784,289 | fits
+n2304-kmax4096 | fndsa512 | slhdsa128s | 7,782,029 | fits
+n2304-kmax4096 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 21,923,249 | OVER (the stated limit: 17,850,000 at the caps)
+n2560-kmax16384 | mldsa65 cache | fndsa512 | 12,689,968 | fits
+n2560-kmax16384 | mldsa65 cache | slhdsa128s | 11,687,708 | fits
+n2560-kmax16384 | fndsa512 | fndsa512 | 9,142,710 | fits
+n2560-kmax16384 | fndsa512 | slhdsa128s | 8,140,450 | fits
+n2560-kmax16384 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 22,281,670 | OVER (the stated limit: 17,850,000 at the caps)
+n2816-kmax65536 | mldsa65 cache | fndsa512 | 13,100,573 | fits
+n2816-kmax65536 | mldsa65 cache | slhdsa128s | 12,098,313 | fits
+n2816-kmax65536 | fndsa512 | fndsa512 | 9,553,315 | fits
+n2816-kmax65536 | fndsa512 | slhdsa128s | 8,551,055 | fits
+n2816-kmax65536 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 22,692,275 | OVER (the stated limit: 17,850,000 at the caps)

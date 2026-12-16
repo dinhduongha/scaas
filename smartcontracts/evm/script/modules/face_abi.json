@@ -1522,6 +1522,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PqzVerifierGas",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint16",
@@ -5481,6 +5486,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {
@@ -19944,6 +19954,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PqzVerifierGas",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint16",
@@ -24575,6 +24590,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {

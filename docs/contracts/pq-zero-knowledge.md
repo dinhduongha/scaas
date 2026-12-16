@@ -2784,23 +2784,23 @@ only as one of:
 | `p256` | `0x0101` | EIP-7951 where probed, else OpenZeppelin's Solidity verifier |
 | `webauthn-p256` | `0x0100` | as `p256`, plus SHA-256 |
 | `mldsa44`, `mldsa65` | `0x0130`, `0x0131` | the SCaaS ML-DSA precompile where probed, else pure Solidity on the cached expanded key (`expandKey` first, [CTR-UA-0023](accounts.md#CTR-UA-0023)) |
-| `mldsa87` | `0x0134` | **PLANNED** (owner 2026-12-16): the ML-DSA-87 precompile where probed, else pure Solidity only on the cached expanded key (three parts, [CTR-UA-0039](accounts.md#CTR-UA-0039); an incomplete cache: `UAKeyNotCached`, the verdict refused) |
-| `fndsa512`, `fndsa1024` | `0x0132`, `0x0135` | **PLANNED** (owner 2026-12-16): pure Solidity (`FndsaVerifier`), no cache; the Falcon precompile where the deploy rule takes it ([accounts.md](accounts.md#fndsa-precompile-path)) |
-| `slhdsa128s` | `0x0133` | **PLANNED** (owner 2026-12-16): pure Solidity, no precompile, no cache |
+| `mldsa87` | `0x0134` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): the ML-DSA-87 precompile where probed, else pure Solidity only on the cached expanded key (three parts, [CTR-UA-0039](accounts.md#CTR-UA-0039); an incomplete cache: `UAKeyNotCached`, the verdict refused) |
+| `fndsa512`, `fndsa1024` | `0x0132`, `0x0135` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): pure Solidity (`FndsaVerifier`), no cache; the Falcon precompile where the deploy rule takes it ([accounts.md](accounts.md#fndsa-precompile-path)) |
+| `slhdsa128s` | `0x0133` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): pure Solidity, no precompile, no cache |
 | `msig` | `0x0120` | k-of-n of the kinds above, one level, within the registry's aggregate budget |
 
 A derived verifier must be registered on this chain first (`kindOf = 0`: `PqzVerifierUnregistered(bytes32)`; `pqzSetVerifier(0)`
 is refused the same way, so 0 is never a pending verifier); any other kind, an `msig` member included, reverts
-`PqzVerifierKind(uint16)` (the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`; until the **PLANNED** rows
-are built also `mldsa87`, `fndsa512`, `fndsa1024`, `slhdsa128s`). A listed kind
+`PqzVerifierKind(uint16)` (the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`). A listed kind
 is no liveness guarantee: the registry's budget and the chain's gas limit still apply. Recommended: a transferable k-of-n `msig` of
 derived keys held by separate parties (for example 2-of-3 `secp256k1` / `p256`, or `mldsa65` members for the post-quantum horizon).
 
-<a id="verifier-bound"></a>**The verifier's gas bound** (**PLANNED**; owner 2026-12-16, [decisions](../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16):
+<a id="verifier-bound"></a>**The verifier's gas bound** (**BUILT**, Task 24c, UNAUDITED; owner 2026-12-16, controller call T24c-2, [decisions](../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16):
 the figures per kind and the known limit are there). Wherever the shape is taken strictly (init, a proposal, a confirm), a
 verifier whose verdict check plus the rest of the operation cannot fit one transaction is refused `PqzVerifierGas`:
-accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` and `REST + 64 · A ≤ cap`, the form of the PQZ holder's debit
-bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
+accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` (the standard path, the verifier's execution on it) and
+`REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path): a transaction pays 15,000 + max(standard, floor), so both lines together
+bound it. The form of the PQZ holder's debit bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
 
 | Term | What it counts |
 |---|---|
@@ -2808,9 +2808,11 @@ bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
 | `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it |
 | `⌊W / 63⌋ + 5,000` | the hold of the call into the registry |
 | `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs) |
-| `REST` | per parameter set, generated (never hand-edited): the regular gas of the full relayed transaction (`mtxExecute`, a classical envelope signer) of the costliest verdict-carrying entry of an `OFFCHAIN` token at that set, each entry at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure, rounded up to 1,000 |
+| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution), `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), the intrinsic once in each, each rounded up to 1,000 with nothing added. Measured: 9,095,000 / 13,989,000 (`n2048-kmax1024`), 9,309,000 / 14,342,000 (`n2304-kmax4096`), 9,968,000 / 16,156,000 (`n2560-kmax16384`), 4,650,000 / 8,189,000 (`n2816-kmax65536`) |
 
-The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. The bound is necessary, not
+The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. At the measured figures every listed
+single key at its cap passes at every set but cached `mldsa87` at the three sets with a pool (`PqzVerifierGas`); a 2-of-3 cached
+`mldsa65` is refused at every set (the decision's table). The bound is necessary, not
 sufficient: a relayed debit checks three signatures (envelope signer, holder, verifier), and a holder verified in Solidity adds
 its own cap; three cached `mldsa65` are 17,850,000, over 2^24, so on a chain without the precompile a PQ holder relays through a
 classical envelope signer.

@@ -2837,7 +2837,7 @@ interface edit (`gen_faces.py --check`, the `selector_audit` rows); the fixtures
 Closes: PWR-0016's on-chain rows. Task 27's guard stays the layer before the send: its refused rows assert zero
 sends, so none of its tests passes by this task's revert.
 
-### Task 24c: The `OFFCHAIN` verifier kinds widened, and the verifier's gas bound — PLANNED
+### Task 24c: The `OFFCHAIN` verifier kinds widened, and the verifier's gas bound — BUILT
 
 Added 2026-12-16 (owner ruling of that day: [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16)'s
 Change; the list and the bound's terms in
@@ -2863,8 +2863,8 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
   `mldsa87` verifier is accepted with the complete three-part cache and refused without it; nothing is ever checked
   on the FIPS 204 key.
 - **The bound.** On the strict path (init, a proposal, a confirm) a shape is refused by the new error, and no other,
-  exactly when `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A > cap` or `REST + 64 · A > cap`, with `W`, `A`, `REST` and `cap` as
-  the Change defines them; `cap` is read from the registry (`txGasCap()`), never a literal. The kind and
+  exactly when `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A > cap` or `REST_FLOOR + 64 · A > cap` (controller call T24c-2),
+  with `W`, `A`, `REST`, `REST_FLOOR` and `cap` as the Change defines them; `cap` is read from the registry (`txGasCap()`), never a literal. The kind and
   registration refusals come first, so their tests keep their error.
 - **`msig`.** `W` is the sum over the dearest minimal authorizing set (the registry's own count: the `c` largest
   caps, 45,000 a member, 3,500, the hold); a member that cannot be in that set adds nothing; `A` is the largest
@@ -2874,14 +2874,16 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
 - **The read that is not strict is unchanged.** The shape hash of every shape accepted before this task is
   byte-identical; an `OFFCHAIN` check never reverts by the bound or by the kind list (a shape that changed after its
   assignment reads `PqzVerifierChanged()` as before).
-- **`REST` per set.** One generated figure per parameter set, at least the measured regular gas of the costliest
-  verdict-carrying entry of an `OFFCHAIN` token at that set as the Change defines the measure, a multiple of 1,000,
-  less than 1,000 above it; at the set without a pool it is taken over the entries that exist there. The generator's
+- **`REST` and `REST_FLOOR` per set** (controller call T24c-2). Two generated figures per parameter set: over the
+  verdict-carrying entries of an `OFFCHAIN` token at that set as the Change defines the measure, the largest standard
+  term (15,000 intrinsic + calldata 4 / 16 + execution) and the largest EIP-7976 floor term (15,000 intrinsic + 64 a
+  byte), each rounded up to 1,000 with nothing added; at the set without a pool taken over the entries that exist
+  there. The generator's
   other outputs (the Rust and C outputs, the ids, every vector) are byte-identical before and after.
 - **Nothing deployed is upgraded:** the change is code of the pool release; no gas pin outside the strict path's
   entries moves by more than the bytecode's own shift, and each moved pin is in the commit old → new.
 
-- [ ] **Step 1: Write the failing tests**, each through the real token and registry, the registry configured with
+- [x] **Step 1: Write the failing tests**, each through the real token and registry, the registry configured with
   the Solidity caps of the Change's table (and, apart, with the precompile-path caps). Controller call T24c-1 (2):
   a verdict is signed through stand-in verifiers at each kind's cap (the fixture's `SlhStandIn` form), the bound
   tested on the real registry views; each kind's real-signature acceptance stays in the registry's vector rows; no
@@ -2912,26 +2914,30 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
   precompile-path cap, and for the 2-of-3 cached `mldsa65`, the strict outcome at this set equals the arithmetic
   over this set's `REST`, the expected column written per set in the test (as
   `test_register_cachedHolders_thisSet` does for holders);
-  `test_offchainRest_isTheCostliestVerdictEntry`, set-sensitive: `REST ≥` each verdict-carrying entry's measured
-  figure, equal to the largest rounded up to 1,000, the entry named.
-- [ ] **Step 2: Run**; expected red: the four kinds answer `PqzVerifierKind`; the new error is not a member
+  `test_offchainRest_isTheCostliestVerdictEntry`, set-sensitive: `REST` and `REST_FLOOR` at least each
+  verdict-carrying entry's measured standard and floor term, equal to the largest rounded up to 1,000, the entry
+  named (T24c-2).
+- [x] **Step 2: Run**; expected red: the four kinds answer `PqzVerifierKind`; the new error is not a member
   (compile error); with the kinds admitted and no bound, every `…_overCap_refused_…` test is accepted.
-- [ ] **Step 3: Implement.** `REST`'s figures enter by the generator only (open question 5, closed: option (a)).
-- [ ] **Step 4:** its own tests at the default set; then, a PQZ change and a group end: every forge directory at the
+- [x] **Step 3: Implement.** `REST`'s figures enter by the generator only (open question 5, closed: option (a)).
+- [x] **Step 4:** its own tests at the default set; then, a PQZ change and a group end: every forge directory at the
   four sets (`script/pqz/at-set.sh`), every moved pin old → new in the commit; G-size (the moved rows old → new, a
   stop reported with sizes); `gen_faces.py --check`, G-node-eq. **A suite whose fixture's verifier the bound
   refuses is a finding**, reported with the shape, the set and the figures; no pin, bound or test is edited to pass
   it. The table of `test_verifierBound_thisSet`'s outcomes (shape × set × path) and each set's `REST` with its
   entry go into `runs/2026-12-05-pqz-pool-l2-gas.txt` and to the owner; a kind of the list before 2026-12-16 that
   the bound refuses at a set on the Solidity path is reported there, old → new, and is not removed from the list.
-- [ ] **Step 5: Gas rows into Task 26** (no timing; forge under `isolate = true`): for each added kind, and for
+- [x] **Step 5: Gas rows into Task 26** (no timing; forge under `isolate = true`): for each added kind, and for
   cached `mldsa44` and `mldsa65` (not measured per kind in 3f), one `OFFCHAIN` debit (op 1) and the set's costliest
   verdict-carrying entry with a verdict of that kind, regular and state gas apart, at each set, as rows of Task 26's
   table; and the three-signature rows the owner asked for (2026-12-16): the same debit relayed by a classical
   envelope signer with a holder verified in Solidity (cached `mldsa65`, `fndsa512`) and a verifier of `fndsa512` and
   of `slhdsa128s`, each row marked fits or over 2^24 (EIP-7825), and the row of three cached `mldsa65` (17,850,000
   at the caps) as the stated limit. Task 26 pins them; a row over 2^24 here is a stated limit, not a stop.
-- [ ] **Step 6: Mutants** (`POOL_TASK=24c`, through `scripts/mutant_guard.py`), one per refusal and per term:
+  Built 2026-12-16 as derived upper bounds (the bound's left sides over the measured entry terms,
+  `runs/2026-12-05-pqz-pool-l2-gas.txt`); forge rows per kind, with Solidity verifiers at their real cost, are left to
+  Task 26 (reported to the controller).
+- [x] **Step 6: Mutants** (`POOL_TASK=24c`, through `scripts/mutant_guard.py`), one per refusal and per term:
   `verifier-bound-skipped-init`, `verifier-bound-skipped-propose`, `verifier-bound-skipped-confirm`, each killed by
   its `test_verifierBound_overCap_refused_*`; `verifier-bound-rest-dropped` and `verifier-bound-off-by-one` (`>`
   for `≥`) killed by the same tests' controls; `verifier-bound-floor-line-dropped` killed by the `64 · A` case;
@@ -2939,10 +2945,12 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
   `verifier-bound-msig-largest-only` and `verifier-bound-msig-all-members` killed by
   `test_verifierBound_msig_sumsDearestQuorum`; `verifier-bound-cap-literal` killed by
   `test_verifierBound_capFromRegistry`; `verifier-bound-on-nonstrict` killed by
-  `test_verifierShape_nonStrict_unchanged`; `verifier-kind-<kind>-dropped` (four) killed by that kind's
+  `test_verifierShape_nonStrict_unchanged`; `verifier-bound-floor-in-line1` and `verifier-bound-standard-in-line2`
+  (the two figures swapped into the other line, T24c-2) killed by the `_overCap_` edges and the `64 · A` case;
+  `verifier-kind-<kind>-dropped` (four) killed by that kind's
   `…_strictAccepted`; `verifier-kind-list-open` (every kind admitted) killed by
   `test_verifierKind_othersStillRefused`. A survivor is a missing test, added before the commit.
-- [ ] **Step 7: Commit** `pqz-pool L2 T24c: the OFFCHAIN verifier kinds widened, the verifier's gas bound`, the
+- [x] **Step 7: Commit** `pqz-pool L2 T24c: the OFFCHAIN verifier kinds widened, the verifier's gas bound`, the
   contract doc's three **PLANNED** rows and the bound's paragraph turned BUILT with the measured `REST` per set and
   the outcome table (Task 27's Step 5 takes the rest of the component-doc text).
 
