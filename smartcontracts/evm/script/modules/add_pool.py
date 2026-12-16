@@ -507,11 +507,23 @@ EVENTS = [
     },
 ]
 
+# The relocation pass before Task 26 (owner 2026-12-16, CTR-TOK-0030's Change): step 1's signed twin (selector 5bec8e40)
+# runs in the module that carries the kind's other UA-signed PQZ twins, Q on kinds 5, 12, 13 and P on kind 4 (its Q is full).
+TWIN_GROUP = {
+    "NormalPqzToken": "P",
+    "WrappedPqzToken": "Q",
+    "NormalPqzRegulatedToken": "Q",
+    "WrappedPqzRegulatedToken": "Q",
+}
+
 E = json.load(open("script/modules/entries.json"))
 for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
-    es.extend(r for r in ROWS + (REG_ROWS if k in REG else []) if r["sig"] not in have)
+    es.extend(dict(r) for r in ROWS + (REG_ROWS if k in REG else []) if r["sig"] not in have)
+    for e in es:
+        if e["sel"] == "5bec8e40":
+            e["group"] = TWIN_GROUP[k]
 # Tasks 10-19: the rows name them
 for n in (
     "PqzPoolAspRoot",

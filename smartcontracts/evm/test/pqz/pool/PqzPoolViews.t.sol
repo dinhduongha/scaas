@@ -574,6 +574,30 @@ contract PqzPoolViewsTest is PqzPoolAssocBase {
         assertEq(sc, 0);
     }
 
+    /// PQP-0061's statement views on a pool-off token: each `PoolDisabled` (the five forwarded to `PqzPoolStmtLib` check it
+    /// in module O before the forward; T26r-1).
+    function test_statementViewsOnPoolOffToken_refused() public {
+        IPqzPool t = IPqzPool(address(tok));
+        PqzPoolOutput memory out;
+        bytes memory off = abi.encodeWithSelector(IPqzPool.PoolDisabled.selector);
+        PqzPoolWithdraw memory w;
+        vm.expectRevert(off);
+        t.poolWithdrawStatement(w);
+        PqzPoolWithdrawHidden memory wh;
+        vm.expectRevert(off);
+        t.poolWithdrawHiddenStatement(wh, out);
+        PqzPoolWithdrawStepA memory a;
+        vm.expectRevert(off);
+        t.poolStepAStatement(a);
+        PqzPoolWithdrawStepB memory b;
+        vm.expectRevert(off);
+        t.poolStepBStatement(b, out);
+        PqzPoolLinkOpen memory o;
+        PqzPoolLink memory k;
+        vm.expectRevert(off);
+        t.poolLinkStatement(o, k);
+    }
+
     /// PQP-0042's events, each once per entry of the history (`_once` after each entry; the merged payout's
     /// `PoolWithdrawHidden` and `Credited` in `_histM`). `PoolFeeRedirected` is `PqzPoolFeeRedirect.t.sol`'s (kinds 12 / 13,
     /// a refused fee recipient; controller call T21-2).

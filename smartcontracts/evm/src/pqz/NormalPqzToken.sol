@@ -1114,7 +1114,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MO);
+        _forward(_MP);
     }
 
     function mtxPoolDepositHidden(

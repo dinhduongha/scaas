@@ -266,8 +266,10 @@ contract GroupsTest is Test {
     /// Task 15: the two-step hidden withdraw's steps and their statement views; 17 -> 21. Task 16: the link and its view;
     /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25. Task 18: `poolExclude`, kinds 12 and 13 only
     /// (`pqzORegNames`, PQP-0037). Task 19: the ASP's post (PQP-0038); 25 -> 26. Task 21: PQP-0042's 18 views
-    /// (`poolDepositCount`'s two overloads, one name each); 26 -> 44.
-    string[44] internal pqzONames = [
+    /// (`poolDepositCount`'s two overloads, one name each); 26 -> 44. The relocation pass before Task 26 (owner 2026-12-16,
+    /// CTR-TOK-0030's Change): step 1's signed twin leaves O for Q (kinds 5, 12, 13) and P (kind 4), so O keeps one
+    /// `mtxPoolDepositHidden`, the direct overload; 44 -> 43. The twin is checked by its selector (`_twinIn`).
+    string[43] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -275,7 +277,6 @@ contract GroupsTest is Test {
         "poolPsid",
         "poolWithdrawForm",
         "poolAssocStep",
-        "mtxPoolDepositHidden",
         "mtxPoolDepositHidden",
         "poolDepositHiddenStatement",
         "mtxPoolDepositComplete",
@@ -316,7 +317,8 @@ contract GroupsTest is Test {
     string[] internal pqzORegNames = ["poolExclude"];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
-    /// holds one; no other kind has O.
+    /// holds one; no other kind has O. On the PQZ kinds step 1's signed twin (`POOL_STEP1_TWIN`) is no O row: it runs in Q on
+    /// 5, 12 and 13 and in P on 4 (owner 2026-12-16), exactly one module of the kind holding it.
     function test_g_poolEntriesRunInO() public view {
         for (uint256 x; x < kinds.length; ++x) {
             uint8 k = kinds[x];
@@ -333,17 +335,46 @@ contract GroupsTest is Test {
             for (uint256 m; m < o; ++m) {
                 this.poolRowsIn(names[m], k, false);
             }
+            if (!pqz) continue;
+            uint256 t = _find(k, k == 4 ? "P" : "Q");
+            for (uint256 m; m <= o; ++m) {
+                assertEq(this.twinIn(names[m]), m == t, string.concat(names[m], ": step 1's signed twin"));
+            }
         }
+    }
+
+    /// @dev `PqzLayer.POOL_STEP1_TWIN`: `mtxPoolDepositHidden(UAEnvelope, ...)`'s selector.
+    bytes4 internal constant POOL_STEP1_TWIN = 0x5bec8e40;
+
+    /// @dev Whether module `artifact` declares step 1's signed twin (its artifact read in a frame of its own).
+    function twinIn(string memory artifact) external view returns (bool) {
+        string[] memory es = _entries(artifact);
+        for (uint256 i; i < es.length; ++i) {
+            if (bytes4(keccak256(bytes(es[i]))) == POOL_STEP1_TWIN) return true;
+        }
+        return false;
     }
 
     /// @dev `test_g_poolEntriesRunInO`'s check of one module `artifact` of kind `k`, its artifact read once, in a frame of its
     ///      own (memory freed per module): with `isO`, exactly the kind's pool rows; else none.
     function poolRowsIn(string memory artifact, uint8 k, bool isO) external view {
-        string[] memory es = _entries(artifact);
+        string[] memory es = _withoutTwin(_entries(artifact));
         string[] memory rows = _poolRows(k);
         if (isO) assertEq(es.length, rows.length, string.concat(artifact, ": the pool's rows and no other"));
         for (uint256 i; i < rows.length; ++i) {
             assertEq(_has(es, rows[i]), isO, string.concat(artifact, ": ", rows[i]));
+        }
+    }
+
+    /// @dev `sigs` less step 1's signed twin (checked apart: `twinIn`), so a module holding it holds no pool row by name.
+    function _withoutTwin(string[] memory sigs) internal pure returns (string[] memory out) {
+        out = new string[](sigs.length);
+        uint256 n;
+        for (uint256 i; i < sigs.length; ++i) {
+            if (bytes4(keccak256(bytes(sigs[i]))) != POOL_STEP1_TWIN) out[n++] = sigs[i];
+        }
+        assembly ("memory-safe") {
+            mstore(out, n)
         }
     }
 

@@ -1628,7 +1628,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MO);
+        _forward(_MQ);
     }
 
     function mtxPoolDepositHidden(

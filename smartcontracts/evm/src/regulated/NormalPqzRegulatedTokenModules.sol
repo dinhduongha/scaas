@@ -859,6 +859,20 @@ contract NormalPqzRegulatedTokenQ is NormalPqzRegulatedTokenCore {
     ) external view onlyDelegated returns (bool _p0) {
         return _verifyTransferAmountBody(entryRef, leg, amount, kind, keyVersion, proof, pqzVerdict);
     }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(e, t, commitment, delivery, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
 }
 
 /// @title NormalPqzRegulatedTokenS: the body module S of NormalPqzRegulatedToken (the PQZ state, setters and views; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1193,20 +1207,6 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
 
     function poolAssocStep() external view onlyDelegated returns (uint8 _p0) {
         return _poolAssocStepBody();
-    }
-
-    function mtxPoolDepositHidden(
-        MetaTxLib.UAEnvelope calldata e,
-        IPqzToken.PqzTransferArgs calldata t,
-        PqzPoolDigest calldata commitment,
-        PqzPoolDelivery calldata delivery,
-        bytes calldata proof,
-        IUARegistry.UASig calldata pqzAuth,
-        bytes calldata accHint,
-        IUARegistry.UASig calldata auth,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxPoolDepositHiddenBody(e, t, commitment, delivery, proof, pqzAuth, accHint, auth, pqzVerdict);
     }
 
     function mtxPoolDepositHidden(
