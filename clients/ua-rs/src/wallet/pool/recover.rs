@@ -76,6 +76,10 @@ pub struct RecoverInput<'a> {
     pub delivery_count: Option<u64>,
     pub deposits: &'a [PoolDepositRecord],
     pub spends: &'a [PoolSpendRecord],
+    /// The window of public deposit nonces read (review A-2): `public_nonce_first` and `public_nonces` of them, at most
+    /// [`POOL_RUN_RECORDS`](crate::facade::zether_pool::cmd::POOL_RUN_RECORDS), the bound of every other list; one label
+    /// per nonce. A UA past that many public deposits reads them in windows.
+    pub public_nonce_first: u64,
     pub public_nonces: u64,
     pub transfers: &'a [Value],
     /// The credits to the UA (ZAP-0053 (3)): each zether-prover `state`'s `poolCredit` request (the location, `nf` of a
@@ -324,6 +328,15 @@ pub(super) trait Recover: Reader {
     /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
     fn recover(&self, input: &RecoverInput<'_>, hidden: Option<&ZetherKey>) -> Result<RecoverOut> {
         pages_ok(&input.pages)?;
+        // review A-2 (ZAP-0076: counts before elements): the nonce window inside its bound, before any label
+        if input.public_nonces > crate::facade::zether_pool::cmd::POOL_RUN_RECORDS as u64
+            || input
+                .public_nonce_first
+                .checked_add(input.public_nonces)
+                .is_none()
+        {
+            return Err(Error::Argument);
+        }
         // the delivery input whole: the run inside the count, its records in rising leaf order
         if let (Some(f), Some(n)) = (input.delivery_first, input.delivery_count) {
             let d = input.pages.deliveries;
@@ -421,12 +434,11 @@ pub(super) trait Recover: Reader {
         let (c, t) = Reader::pool(self);
         let fvk = self.fvk_seed()?;
         // (1) the own deposits: public by nonce, hidden by the own transfers to the sink
-        let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (0..input.public_nonces)
+        let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (input.public_nonce_first
+            ..input.public_nonce_first + input.public_nonces)
             .filter_map(|n| {
-                let r = input
-                    .deposits
-                    .iter()
-                    .find(|d| d.label == label(&c, &t, &self.holder(), DepositSource::Public, n))?;
+                let lb = label(&c, &t, &self.holder(), DepositSource::Public, n);
+                let r = input.deposits.iter().find(|d| d.label == lb)?;
                 let v = u64::from_be_bytes(r.reference[..8].try_into().ok()?);
                 let salt = r.reference[8..24].try_into().ok()?;
                 Some((DepositSource::Public, n, salt, PoolAmount::Value(v)))
@@ -764,7 +776,9 @@ pub(super) trait Recover: Reader {
             handed = Some((h.s, h.e.mark));
         }
         let nk = Reader::nk(self)?.ok_or(Error::Argument)?;
-        loop {
+        // review A-1: one turn per spend record at most (each turn consumes a record whose change lies above the spent
+        // note); a run past that is a lie of the records
+        for _ in 0..=input.spends.len() {
             let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;
             let Some(s) = input.spends.iter().find(|s| s.nf == nf) else {
                 line.end = LineEnd::Live(n.at);
@@ -787,6 +801,11 @@ pub(super) trait Recover: Reader {
                 return Ok(());
             }
             if kind != 1 && kind != 3 {
+                return Err(Error::Argument);
+            }
+            // review A-1 (ZAP-0053 (2)): the contract appends the change after the spent leaf; a record naming a change
+            // at or below the spent index is a node's lie, and on a line followed by its nullifiers alone it would loop
+            if ci <= n.at {
                 return Err(Error::Argument);
             }
             // the change's leaf word not given: deferred, the spend not followed (R7-3, R8-3)
@@ -837,6 +856,7 @@ pub(super) trait Recover: Reader {
                 }
             }
         }
+        Err(Error::Argument)
     }
 
     /// A line stops at `n` (live, or waiting): its head kept, the entry handed as it was when the run did not move past

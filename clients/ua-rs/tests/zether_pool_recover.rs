@@ -437,6 +437,9 @@ struct Opt<'f> {
     from: u64,
     upto: Option<u64>,
     delivery: Option<Delivery>,
+    /// The public nonce window (else from 0, `poolNonce(ua)` of them).
+    nonce_first: u64,
+    nonces: Option<u64>,
 }
 
 type Delivery = (Option<u64>, Option<u64>, Vec<(u64, Vec<u8>)>);
@@ -507,7 +510,8 @@ fn try_run_over(
             delivery_count: count,
             deposits: &r.deposits,
             spends: &r.spends,
-            public_nonces: s.pool_nonce(&ua),
+            public_nonce_first: o.nonce_first,
+            public_nonces: o.nonces.unwrap_or_else(|| s.pool_nonce(&ua)),
             transfers: &transfers,
             credits: &credits,
             zether_y: Some(&y),
@@ -868,6 +872,7 @@ fn caller_ciphertext_not_from_the_slots_tells_nothing() {
                     delivery_count: None,
                     deposits: &r.deposits,
                     spends: &r.spends,
+                    public_nonce_first: 0,
                     public_nonces: 0,
                     transfers: &[t],
                     credits: &[],
@@ -1620,6 +1625,7 @@ fn credit_bytes_not_from_the_slots_tell_nothing() {
                     delivery_count: None,
                     deposits: &r.deposits,
                     spends,
+                    public_nonce_first: 0,
                     public_nonces: 0,
                     transfers: &[],
                     credits: &[c],
@@ -2080,4 +2086,87 @@ fn runs_of_one_page_equal_the_whole_run() {
         ..RecoverOut::default()
     };
     assert_eq!(by_root(&got), by_root(&whole));
+}
+
+/// Review A-1 (ZAP-0053 (2); AGENTS "bound every untrusted decode"): a spend record whose `changeIndex` is not above the
+/// spent note's index (a node's lie: the contract appends the change after the spent leaf) is refused, `Argument`: on a
+/// line of unknown value, followed by its nullifiers alone, where nothing else stops it (before the fix the run never
+/// returned: it is watched from another thread), and on a line of known value (before, "not followed"). The honest
+/// records of both histories run (the control).
+#[test]
+fn change_index_not_above_the_spent_one_refused() {
+    for (name, unknown) in [("bound_bundle", true), ("lineage_bundle", false)] {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let a = wallet(A);
+            let h = history(name);
+            let s = set(&h, "final");
+            let sp = spend(a, &h);
+            let honest = recover(a, &sp, &h, &s, false, false, true, &[]);
+            let l = honest
+                .lines
+                .iter()
+                .find(|l| {
+                    !l.spends.is_empty()
+                        && (l.v == PoolAmount::AboveBound) == unknown
+                        && (unknown || matches!(l.v, PoolAmount::Value(_)))
+                })
+                .expect("a spent line");
+            let mut spends = s.records().spends;
+            let x = spends
+                .iter_mut()
+                .find(|x| x.nf == l.spends[0].nf)
+                .expect("its first spend's record");
+            x.record[27..31].copy_from_slice(&u32::try_from(l.root).unwrap().to_be_bytes());
+            let o = Opt {
+                spends: Some(spends),
+                ..Opt::default()
+            };
+            let _ = tx.send(try_run_over(a, &sp, &h, &s, false, false, true, &[], &o).err());
+        });
+        let r = rx.recv_timeout(std::time::Duration::from_secs(300));
+        assert_eq!(
+            r,
+            Ok(Some(scaas_ua::wallet::Error::Argument)),
+            "{name}: a change at the spent index refused"
+        );
+    }
+}
+
+/// Review A-2 (ZAP-0076: counts before elements; plan call 12): the public nonce window is bounded like every other list
+/// (`POOL_RUN_RECORDS` nonces at most; past it, and a window past `u64`, `Argument` before any label) and read from its
+/// first nonce: the native id's one public deposit (nonce 0) is found by a window over it and not by one past it.
+#[test]
+fn public_nonce_window_bounded_and_read_from_its_first() {
+    let a = wallet(A);
+    let h = history("lineage_bundle");
+    let s = set(&h, "final");
+    let nat = a.native_key(Network::Evm, 0, None).unwrap();
+    let mut id = [0u8; 32];
+    id[12..]
+        .copy_from_slice(&hex::decode(nat.address().unwrap().trim_start_matches("0x")).unwrap());
+    let (c, t) = pool(&h);
+    let sp = a.zether_pool_spend(id, c, t).unwrap();
+    let max = scaas_ua::facade::zether_pool::cmd::POOL_RUN_RECORDS as u64;
+    let run = |first: u64, n: u64| {
+        let o = Opt {
+            nonce_first: first,
+            nonces: Some(n),
+            ..Opt::default()
+        };
+        try_run_over(a, &sp, &h, &s, false, false, false, &[], &o).map(|o| o.lines.len())
+    };
+    assert_eq!(run(0, max), Ok(1), "the bound itself");
+    assert_eq!(
+        run(0, max + 1),
+        Err(scaas_ua::wallet::Error::Argument),
+        "past the bound"
+    );
+    assert_eq!(
+        run(u64::MAX, 1),
+        Err(scaas_ua::wallet::Error::Argument),
+        "past u64"
+    );
+    assert_eq!(run(0, 1), Ok(1), "a window over nonce 0");
+    assert_eq!(run(1, 1), Ok(0), "a window past it");
 }

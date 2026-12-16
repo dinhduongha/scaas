@@ -235,6 +235,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
             "deliveryCount",
             "deposits",
             "spends",
+            "publicNonceFirst",
             "publicNonces",
             "transfers",
             "credits",
@@ -1707,6 +1708,11 @@ fn recover_with(
         delivery_count: f.opt("deliveryCount").map(u64v).transpose()?,
         deposits: &deposits,
         spends: &spends,
+        public_nonce_first: f
+            .opt("publicNonceFirst")
+            .map(u64v)
+            .transpose()?
+            .unwrap_or(0),
         public_nonces: f.u64("publicNonces")?,
         transfers: &transfers,
         credits: &credits,
