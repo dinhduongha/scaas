@@ -45,6 +45,7 @@ Status: SPECIFIED.
 | `M` | MISSING: the named task or round is to build it |
 | `n/a` | not applicable, for the reason in §4 |
 | `deferred` | deferred by the owner (Polkadot Hub's Substrate sends, 2026-11-22) |
+| `PRECOMPILE`, `OFFCHAIN` | column "PQZ + anonymity mode": which PQZ verification mode a PQZ token, and the PQZ pool on it, uses on the chain (§4, the note on that column) |
 | `after the freeze (owner 2026-11-22)` | moved by the owner to after the freeze: this round's T41 is `evm`, `soroban` and `arweave` only; neither BUILT nor failed (decisions CLI-SDK-0032) |
 | `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22) |
 | `T<n>` | task T<n> of the SDK plan (`docs/superpowers/plans/2026-11-17-scaas-sdk.md`); `rpc T24.<x>` its `scaas-rpc` tasks |
@@ -64,33 +65,33 @@ and sent (`(read B)`: the read is built, the send is not).
 
 Status: SPECIFIED.
 
-| # | Chain (testnet in the same row) | Contract | Relay | Index | Signing | rpc read | rpc write | SDK | Zether | PQ | PQZ | Self-relay | Native |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | **scaas-testnet** (22779; tier 1) | B | B | B | B | B | B | B | B | B | B | B T41.evm | B |
-| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); Hoodi (tier 2 (Glamsterdam upgrade 2026-12-15, owner 2026-12-05)); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
-| 3 | BNB Smart Chain (56; tier 2); *testnet 97* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
-| 4 | Polygon PoS (137; tier 2); *Amoy 80002* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
-| 5 | *Base* (8453; tier 3); Base Sepolia (84532; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Base mainnet) | B‡ (disabled on Base mainnet) | B T41.evm | B |
-| 6 | *Gnosis* (100; *Chiado* 10200; tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
-| 7 | *Celo* (42220; *Celo Sepolia* 11142220; tier 3; Alfajores unreachable) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | B T41.evm | B |
-| 9 | *OP Mainnet* (10; *OP Sepolia* 11155420; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | B T41.evm | B |
-| 10 | *Arbitrum One* (42161; *Arbitrum Sepolia* 421614; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | B T41.evm | B |
-| 11 | Linea (59144; Linea Sepolia 59141; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
-| 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | M ARCH-POS-0018 | M ARCH-POS-0018 | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
-| 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | B T41.evm | B |
-| 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | M ARCH-POS-0018 (no EIP-2537, CA-T12) | P CA-T13 | P CA-T14 | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
-| 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the chain profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | B T41.evm (pinned reads refused, plain reads) | B |
-| 16 | NEAR (SCaaS family) | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-near` | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 17 | Algorand | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-algorand` | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 18 | Cosmos (CosmWasm) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 19 | Aptos | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 20 | Solana | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 21 | Soroban (Stellar; Pi) | B | B | B | B T27.soroban | B | B T30.soroban | B T28, T29.soroban | P `zether-soroban` | M family round | M family round | B T41.soroban | B T41.soroban |
-| 22 | Sui | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 23 | TON (GRAM) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
-| 24 | native BTC (no SCaaS contract) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | after the freeze (owner 2026-11-22): T35 (sign), T36 (send; its reads B), T37 (SDK) |
-| 25 | Arweave (store) | n/a | n/a | n/a | B | B | B | B | n/a | n/a | n/a | n/a | B |
-| 26 | Internet Computer (ICP; no public test network) | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | M family SDK slice | P `ua-icp` (chain profile, balance reads; writes: M family SDK slice) | M family round | P `ua-icp` | M family round | M family SDK slice | M family SDK slice |
+| # | Chain (testnet in the same row) | Contract | Relay | Index | Signing | rpc read | rpc write | SDK | Zether | PQ | PQZ | PQZ + anonymity mode | Self-relay | Native |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | **scaas-testnet** (22779; tier 1) | B | B | B | B | B | B | B | B | B | B | `PRECOMPILE`, `OFFCHAIN` | B T41.evm | B |
+| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); **Hoodi** (560048; tier 1, Glamsterdam since 2026-12-15, owner 2026-12-16); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
+| 3 | BNB Smart Chain (56; tier 2); *testnet 97* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
+| 4 | Polygon PoS (137; tier 2); *Amoy 80002* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
+| 5 | *Base* (8453; tier 3); Base Sepolia (84532; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Base mainnet) | B‡ (disabled on Base mainnet) | `OFFCHAIN` (Base Sepolia; disabled on Base mainnet) | B T41.evm | B |
+| 6 | *Gnosis* (100; *Chiado* 10200; tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
+| 7 | *Celo* (42220; *Celo Sepolia* 11142220; tier 3; Alfajores unreachable) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
+| 9 | *OP Mainnet* (10; *OP Sepolia* 11155420; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
+| 10 | *Arbitrum One* (42161; *Arbitrum Sepolia* 421614; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
+| 11 | Linea (59144; Linea Sepolia 59141; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
+| 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | M ARCH-POS-0018 | M ARCH-POS-0018 | n/a (PQZ refused in both modes, CTR-PQZ-0027) | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
+| 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | `OFFCHAIN` (C-Chain; disabled on Fuji) | B T41.evm | B |
+| 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | M ARCH-POS-0018 (no EIP-2537, CA-T12) | P CA-T13 | P CA-T14 | `OFFCHAIN` (P CA-T14) | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
+| 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the chain profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | `OFFCHAIN` | B T41.evm (pinned reads refused, plain reads) | B |
+| 16 | NEAR (SCaaS family) | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-near` | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 17 | Algorand | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-algorand` | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 18 | Cosmos (CosmWasm) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 19 | Aptos | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 20 | Solana | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 21 | Soroban (Stellar; Pi) | B | B | B | B T27.soroban | B | B T30.soroban | B T28, T29.soroban | P `zether-soroban` | M family round | M family round | M family round | B T41.soroban | B T41.soroban |
+| 22 | Sui | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 23 | TON (GRAM) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
+| 24 | native BTC (no SCaaS contract) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | after the freeze (owner 2026-11-22): T35 (sign), T36 (send; its reads B), T37 (SDK) |
+| 25 | Arweave (store) | n/a | n/a | n/a | B | B | B | B | n/a | n/a | n/a | n/a | n/a | B |
+| 26 | Internet Computer (ICP; no public test network) | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | M family SDK slice | P `ua-icp` (chain profile, balance reads; writes: M family SDK slice) | M family round | P `ua-icp` | M family round | M family round | M family SDK slice | M family SDK slice |
 
 
 Row 8 (Ethereum Classic, 61; Mordor 63) is removed: the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-0032: ETC has no
@@ -116,6 +117,8 @@ calls, the KEM wrap, the generic KEM key rotation `Account::prepare_set_kem_key`
 registry line, so it adds no cell and moves none; on the other families it waits for their SDK writes (after the freeze).
 
 ## 4. Notes on the cells
+
+- **PQZ + anonymity mode** (owner 2026-12-16; SPECIFIED). `PRECOMPILE`: the chain runs the `PQZ` precompile, so a PQZ token may verify on chain and its release carries a `PqzKeyVerifier`; today only the SCaaS testnet. `OFFCHAIN`: no `PQZ` precompile, so the PQZ release takes `env.deps = [0]` and only `OFFCHAIN` tokens initialize, a verifier UA's verdict standing in for the on-chain check ([pqz-offchain-releases](evm.md#pqz-offchain-releases), [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The PQZ pool (anonymity) follows its token's mode: a `PRECOMPILE` token takes it where the precompile's pool self-test (op 15) passes, an `OFFCHAIN` token under the `CUSTOM` association mode only ([PQP-0060](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0060)); the pool's contracts are built on the `pqz-pool-l2` branch, not yet in `dev`. `disabled`: the chain profile's `disabledKinds` holds `pqz` (the PQZ cell's reason). The Zether pool is not in this column: it needs EIP-2537 or its software path, as the Zether cell says.
 
 Status: SPECIFIED.
 
