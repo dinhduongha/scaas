@@ -21,7 +21,7 @@ digest `pqz-core/nethermind/Dockerfile` pins; POSIX `sh` for the build and run s
 the tests and the mutant runner; `pqz-core/nethermind/chain/copy.sh` for the Nethermind copy; the deploy and on-chain
 scripts of `smartcontracts/evm/script/`.
 
-**Spec:** [ARCH-POS-0045](../../decisions/ARCH-POS-0045.md) (the rule, clauses (a) to (g));
+**Spec:** [ARCH-POS-0045](../../decisions/ARCH-POS-0045.md) (the rule, clauses (a) to (h));
 [node/ops.md §15](../../node/ops.md#container-bundle) (the operator text). Read, not reopened:
 [ARCH-POS-0027](../../decisions/ARCH-POS-0027.md), [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md),
 [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the node's
@@ -32,7 +32,9 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** PLAN, not started (2026-12-16), not reviewed. The rule is **SPECIFIED**; Parts A to C are this round;
+**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; two
+owner questions open: OQ-1 (the node without the pull path, controller call 3) and OQ-2 (a relayed debit's gas
+with three `mldsa65` signers, P18). The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Task 1a changes the verifier's start-up (how the keystore password is read), nothing of its checks or its signing;
 the two services stay **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), and a bundle around them does not change that label.
@@ -45,7 +47,8 @@ read before each commit, the session's attribution line, no `Signed-off-by`. No 
 [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014) and its
 [plan](2026-12-16-verifier-pq-sign.md) (an `mldsa65` key by default; the keystore with its password, or a BIP-39 seed
 in a secret file). This plan mounts whatever secret files that source needs into the verifier container only, and
-its Part C runs after that plan's Tasks 1 to 4, with an `mldsa65` verifier in normal mode. Where a task below says
+its Part C runs after that plan's Tasks 0a to 4, with an `mldsa65` verifier in normal mode; Task 8 reruns group
+A's image checks on that binary (review row D-3). Where a task below says
 "the keystore and its password file", read "the verifier's key source files".
 
 **Ready by:** the next SCaaS testnet reset (after PQZ L2 and `fndsa-multi` merge). Parts A to C are what the reset
@@ -72,8 +75,10 @@ needs; Part D does not block it.
 - **F3.** The verifier reads its keystore password from an environment variable only (`keystore_password_env`);
   Task 1a adds the file form (owner ruling 3).
 - **F4.** The node serves `/healthz` and `/readyz` on `admin_bind`. A non-empty `admin_bind`, `submit` or `indexer`
-  requires `[external_pull]` (`config.rs`, the legacy rule). A gateway-only node without the pull path has no admin
-  listener.
+  requires `[external_pull]` at load (`config.rs`, the legacy rule, [NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010)); the gateway requires `submit` (`main.rs`:
+  "gateway needs the submit module"); with `submit` on, the EVM arm reads the pull endpoint's `node_config` before any
+  listener binds. A node that serves the gateway therefore needs a pull endpoint that answers at start: a gateway-only
+  node without the pull path does not start as built (review row A-1; the sample's shape is owner question OQ-1).
 - **F5.** The node refuses `gateway_auth = "none"` on a non-loopback bind; inside a container the gateway binds all
   interfaces, so it needs `bearer` or `hmac` and a secret variable.
 - **F6.** The node never creates its store: `scaas-node store init` does, once.
@@ -100,9 +105,9 @@ bundle up (Part C's harness).
 | P1 | **No secret in an image**: no layer, build argument, label or history line of either image holds a secret. A canary secret placed in the context before the build (an untracked `docker/.env`, a keystore under `scratchpad/`, a variable in the builder's environment) is in no layer and no `docker history --no-trunc` line | image | 3 |
 | P2 | **No secret in a committed file**: every assignment in `docker/env.example` has an empty value or a non-secret one from a fixed list (profile names, a set name, a file path, a port); the compose file takes every secret from a `secrets:` file or a variable, never a literal; no machine path | static | 3, 5 |
 | P3 | **The context is an allowlist**: each `Dockerfile.dockerignore` starts from `*` and re-admits only what its Dockerfile copies; `.git`, `.env*`, `scratchpad/`, `runs/`, `target/` are in no context | image (P1's canary), static | 1, 2, 3 |
-| P4 | **The verdict key is the verifier's only**: with both up, the node container has no mount, secret, volume or variable of the verifier's (by `docker inspect` of both), cannot read the keystore's or the password file's path, and shares no writable volume with the verifier; the verifier has none of the node's (lane keystore, passphrase, gateway secret) | static, run | 5, 6 |
-| P5 | **Non-root**: each image's configured user is a fixed numeric non-zero uid; in the running container the process's uid is that one; the root file system is read-only, every capability dropped, `no-new-privileges` set; only the node's store volume is writable | image, static, run | 1, 2, 5, 6 |
-| P6 | **Limits**: each service has a memory limit and a CPU limit, a restart policy and a size-bounded log; the running containers carry them | static, run | 5, 6 |
+| P4 | **The verdict key is the verifier's only**: with both up, the node container has no mount, secret, volume or variable of the verifier's (by `docker inspect` of both), cannot read the keystore's or the password file's path, and shares no writable volume with the verifier; the verifier has none of the node's (lane keystore, passphrase, gateway secret); the verifier's and the node's secret sources are different host paths | static, run | 5, 6 |
+| P5 | **Non-root**: each image's configured user is a fixed numeric non-zero uid; in the running container the process's uid is non-zero, the image's or the one P20's choice names; the root file system is read-only, every capability dropped, `no-new-privileges` set; only the node's store volume is writable | image, static, run | 1, 2, 5, 6 |
+| P6 | **Limits**: each service has a memory limit and a CPU limit, a restart policy `on-failure` with a bounded count (a start that fails closed does not loop: each turn of the verifier runs scrypt and the start reads), and a size-bounded log; the running containers carry them | static, run | 5, 6 |
 | P7 | **Health**: each service has its own health check that is healthy only after the process passed its start checks; a verifier whose configuration pins another `chain_id` never turns healthy, and neither does a node whose store is missing | static, run | 5, 6 |
 | P8 | **Pinned and reproducible inputs**: every `FROM` and the Dockerfile frontend are pinned by digest; the Rust image digest is the one `pqz-core/nethermind/Dockerfile` names; the build stage refuses any compiler but the root `rust-toolchain.toml`'s (`RUSTUP_AUTO_INSTALL=0`, the version line compared) before it compiles; cargo runs `--locked`; the vendor core group is checked inside the stage before any cargo command | static, image | 1, 2 |
 | P9 | **The reviewed library of the set**: a verifier build at `PQZ_SET` fails unless the PQZ library built from the same context, toolchain and set has the set's `ExpectedLibrarySha256` (`Nethermind.Pqz/SelfTest.cs`, the one pin); the Dockerfile checks it again, not only the script; the image's labels say the set, that hash, the set's self-test hash and the commit; an unknown set fails; a binary of one set is never tagged as another's | image | 2 |
@@ -115,7 +120,9 @@ bundle up (Part C's harness).
 | P16 | **Three modes, neither needs the other**: the compose file has exactly the two services, each under its own profile (`node`, `verifier`); with no profile nothing starts; no `depends_on`, shared volume or shared secret between them; `--profile verifier` brings the verifier up healthy with no node container, `--profile node` the node healthy with no verifier container, both profiles both, on one compose network | static, run | 5, 6 |
 | P17 | **Loopback by default**: every published port is bound to the host's loopback; the verifier's listener is reachable from the node by its service name when both run | static, run | 5, 6 |
 | P19 | **The password from a file** (owner ruling 3): when the `…_FILE` form names a file, the service's password is that file's bytes; both forms set, or the file missing, unreadable, empty or above its byte bound, is a named refusal at start that prints neither the password nor the file's content; the env form alone works as before; in the bundle the verifier uses the file form, and `docker inspect` of the running verifier container (its environment, its configuration, its labels) holds no byte string equal to the password | crate tests, run | 1a, 5, 6 |
-| P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly and once through the node's gateway; a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
+| P20 | **Secret files readable by their service only**: Compose mounts a file secret by bind mount with the host file's owner and mode (the `uid`, `gid` and `mode` keys are ignored for a file source); each secret file on the host is owned by the uid its service runs as, with mode 0400; the run refuses a secret file with any group or other permission bit before `up`; the README states the owner and the mode | static, run | 0, 5, 6 |
+| P21 | **No weakening setting in the bundle**: no file under `docker/` sets the verifier's two weakening settings (a key that is not post-quantum; a seed in a plain variable, [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014)) or names a seed variable; the compose file passes the verifier no variable but the paths of its secret files | static | 5 |
+| P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly (an `mldsa65` holder, an `mldsa65` verifier) and once through the node's gateway (a classical envelope signer, an `mldsa65` holder, an `mldsa65` verifier: the shape with three `mldsa65` signers cannot fit 2^24, owner question OQ-2); a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
 
 ## Global Constraints
 
@@ -169,10 +176,10 @@ bundle up (Part C's harness).
    calls: the file's bytes are the password exactly, with no trimming (the password may be any bytes, as today; the
    README says to write the file without a trailing newline); the file is read within a byte bound before anything
    is allocated for it; both forms set is a refusal, never a preference.
-3. **The node's health check follows its configuration** (F4): a node with an admin listener is probed on
-   `/healthz`; the bundle's default node configuration is gateway-only, without the pull path, and is probed on its
-   gateway listener. Task 0 confirms the gateway binds only after the start checks; if it does not, the task stops
-   (open point 2).
+3. **The node's sample configuration and its health check: owner question OQ-1, open** (F4, review row A-1). A
+   gateway-only node without the pull path does not start as built. Until the owner rules, Task 6's node stages
+   (stage 3's node files, the node modes of stage 4) and Task 7's rows through the node are not started; the
+   verifier's rows run.
 4. **The node's sample configuration names the bundle's verifier** as one `[pqz_verifier] endpoints` entry, by its
    service name. With the profile `verifier` off, that endpoint does not answer and the node behaves as built (F7).
    The README says so and shows the line to remove for a node that never serves `OFFCHAIN` tokens.
@@ -194,7 +201,7 @@ bundle up (Part C's harness).
 | `docker/scaas-node/Dockerfile`, `…/Dockerfile.dockerignore` | the node image: build stage, runtime stage, labels | 1 |
 | `docker/scaas-pqz-verifier/Dockerfile`, `…/Dockerfile.dockerignore` | the verifier image at `PQZ_SET`: the library check, the service, labels | 2 |
 | `docker/build.sh` | the capped build of one image or all, the context for a worktree with vendor links (F10), the checks after the build, the record under `docker/runs/` | 1, 2 |
-| `docker/test_bundle.py` | the tests of P1 … P17 by kind (`static`, `image`); stdlib only | 1 … 6 |
+| `docker/test_bundle.py` | the tests of P1 … P21 by kind (`static`, `image`); stdlib only | 1 … 6 |
 | `docker/docker-compose.yml`, `docker/env.example` | the two services, their profiles, secrets, limits, health checks, network | 5 |
 | `docker/e2e.sh` | the copy, the deploy, the run-time configuration and secrets, the three modes, the verdict run, the teardown | 6, 7 |
 | `docker/README.md` | the three commands, the build, the files an operator writes, the operator rules, the known limits | 5, 8 |
@@ -212,10 +219,18 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
 - [ ] **Step 2:** confirm F1 … F11 on the branch's tree, one line each with the file and line that shows it. A fact
   that no longer holds stops the plan at the task it feeds.
 - [ ] **Step 3:** list what each release binary needs at run time (`ldd`, files opened at start): the shared
-  libraries the runtime base must hold, and that no CA bundle is needed (F8).
-- [ ] **Step 4:** read where the node binds its gateway relative to its start checks (controller call 3) and what a
-  gateway-only configuration without the pull path needs (keys, store, one `[[chains]]` table).
-- [ ] **Step 5:** commit the record.
+  libraries the runtime base must hold, and that no CA bundle is needed (F8); and the verifier's health probe (it
+  has no health route, F2: a TCP connect run inside the container) with the tool that runs it. Tasks 1 and 2 require
+  the runtime base to hold that tool; a probe that needs a crate change stops the plan here as an owner question.
+- [ ] **Step 4:** run the library-hash check (`ffi-hashes.sh`, or the Nethermind Dockerfile's `ffi-export` target)
+  at the four sets on the branch's tree and record each set's hash beside its pin: the verifier links the library
+  statically, so a tree whose `pqz-core` is not the reviewed one cannot build any verifier image (no `FFI_REV`
+  split). A mismatch is reported before any bundle file is written, never a pin edit.
+- [ ] **Step 5:** settle P20 with one `docker compose config` and one run of a throwaway service under the temp
+  directory: a file secret's owner and mode in the container are the host file's. Record how the service's uid
+  meets the file (the README's `chown` to the image's uid, or the service's user from a variable whose default is
+  the image's: the implementer's, under P20).
+- [ ] **Step 6:** commit the record.
 
 ### Task 1: The node image (P3, P5, P8, P14, P15)
 
@@ -248,7 +263,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   test keystore); the file form opens the same keystore with the same password bytes, including a password with a
   trailing newline byte and one that is not UTF-8; then one change each: both forms set, the file missing, a
   directory in its place, an empty file, a file one byte above the bound: each a named refusal whose text holds
-  neither the password nor any byte of the file. Run: the file-form tests fail.
+  neither the password nor any byte of the file; a path that is not a regular file (a FIFO, a device) is a named
+  refusal checked before the read. Run: the file-form tests fail.
 - [ ] **Step 2:** build it: the password buffer zeroed after the key is built, as the env form's is; nothing of the
   file logged; no other start-up step moved.
 - [ ] **Step 3:** `pqz-verifier.example.toml` and the crate's `README.md` (the keystore rules at start: the two
@@ -305,7 +321,7 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 
 ### Task 5: The compose file (P2, P4 … P7, P11 … P13, P15 … P17)
 
-- [ ] **Step 1 (red):** write the static tests of P2, P4, P5, P6, P7, P11, P12, P13, P15, P16 and P17 against
+- [ ] **Step 1 (red):** write the static tests of P2, P4, P5, P6, P7, P11, P12, P13, P15, P16, P17, P20 and P21 against
   `docker compose -f docker/docker-compose.yml config --format json`, evaluated for each of the three profile
   choices and for none. Run: they fail, no compose file exists.
 - [ ] **Step 2:** write `docker/docker-compose.yml`. Required, beyond the properties' rows: its own project name;
@@ -321,45 +337,60 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 - [ ] **Step 4:** write `docker/README.md`: the three commands
   (`docker compose -f docker/docker-compose.yml --profile node up -d --wait`, the same with `--profile verifier`,
   and with both), `COMPOSE_PROFILES` as the alternative; the build; the one-off `store init`; the files an operator
-  writes and who may read them; the operator rules of P11; the known limits (behind a proxy or the Docker bridge the verifier's per-address rate
-  limit sees one address; today's verdict route is unauthenticated, so the loopback default of P17 is the guard
-  until the lean service is built); **UNAUDITED**.
+  writes, their owner and mode (P20), and who may read them; that the verifier's seed file is clear text at rest
+  while the keystore is not, and that it is never the node's lane mnemonic (different paths, P4); the node's
+  secrets that stay variables (the gateway secret, the lane keystore passphrase): their values sit in `docker/.env`
+  (mode 0600) and show in `docker inspect` of the node container; the operator rules of P11; the known limits
+  (behind a proxy or the Docker bridge the verifier's per-address rate limit sees one address, and the node's
+  `[pqz_verifier]` calls arrive from the node's own address on the bundle network, so `rate_per_minute` is sized for
+  them; today's verdict route is unauthenticated, so the loopback default of P17 is the guard until the lean service
+  is built; a keystore's 32 bytes do not say their kind, so a keystore under the wrong configured kind is refused
+  only by the start check's UA comparison); **UNAUDITED**.
 - [ ] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
 - [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
   to the node; the verifier given the password as a variable instead of the file; a volume shared by both; `user` removed; `read_only` removed; a memory limit removed; a health check
-  removed; a health check that always passes; `depends_on` from the verifier to the node, and the reverse; a
+  removed; a health check that always passes; a restart policy without a bound; a secret file at mode 0444 (P20's
+  refusal must fire); the non-post-quantum setting set for the verifier; a seed variable passed to the verifier
+  (P21); `depends_on` from the verifier to the node, and the reverse; a
   service without a profile; a port published on all interfaces; a single-URL variable added; a third service
   added; a consumer's name in a comment; a literal secret in the compose file; `build:` added to a service.
 - [ ] **Step 7:** commit, mutants, record.
 
 ## Part C — the run beside the Nethermind copy
 
-### Task 6: The harness; three modes, health, isolation at run time (P4 … P7, P10, P16, P17)
+### Task 6: The harness; three modes, health, isolation at run time (P4 … P7, P10, P16, P17, P20)
 
 - [ ] **Step 1 (red):** write `docker/e2e.sh` up to "the bundle is up", with its run-time assertions, and run it:
   it fails at the first missing piece. Stages, each a printed line and a resumable step:
   1. a fresh copy (`copy.sh init`, the stock image and genesis of controller call 5, `up`), its own `COPY`
-     directory under the temp directory; never a copy that is already up, never the live stack;
+     directory under the temp directory; never a copy that is already up (the copy's project and container names
+     are fixed, `pqzcopy`), never the live stack;
   2. the deploy on the copy with the deploy scripts as they are (the deploy set without the precompiles), and one
-     `OFFCHAIN` token whose verifier is the UA of a throwaway verdict key made here (an `mldsa65` UA, registered
-     and with its cached key stored, as the [verifier key plan](2026-12-16-verifier-pq-sign.md) says; this stage is
-     also where that plan's gas rows are read);
+     `OFFCHAIN` token whose verifier is the UA of a throwaway verdict key made here (an `mldsa65` UA, its expanded
+     key cached part by part and then registered, the only order the registry accepts without a precompile, as the
+     [verifier key plan](2026-12-16-verifier-pq-sign.md) says; this stage is also where that plan's gas rows are
+     read);
   3. the run-time files outside the repository: the verifier's configuration (the copy's RPC as a one-entry list,
      the chain id, `chain_uid`, the registry and its generation, the release of the token → the set), its keystore
-     and its password file; the node's gateway-only configuration (controller calls 3 and 4), its lane keystore funded with
-     gas only, its gateway secret; `store init` as a one-off container;
+     and its password file, each owned by the verifier's uid at mode 0400 (P20); the node's configuration (controller
+     call 3, owner question OQ-1, and call 4), its lane keystore funded with gas only, its gateway secret; `store
+     init` as a one-off container. The record names the RPC address the two services use on the copy and its proxy's
+     limit (10 requests a second per address, `nginx-rpc.conf`);
   4. the three modes in turn, each `up --wait` then `down`: verifier alone (P16: healthy, no node container),
      node alone (healthy, no verifier container), both;
   5. with both up: P4 (inspect both; the node container cannot read the keystore path or the password file),
      P19 (the password's bytes appear nowhere in `docker inspect` of the verifier container; the positive control
      first: the same search finds a marker variable set on that container; with the seed-file source the same
-     search for the seed's words, the verifier key plan's Q6), P5 (uids, read-only root),
+     search for the seed's words, the verifier key plan's Q6), P20 (a copy of the password file at mode 0444 is
+     refused before `up`), P5 (uids, read-only root),
      P6 (limits as inspected), P17 (the node resolves and reaches the verifier by name; the published ports answer
      on loopback only);
   6. P7's negatives, one change each against the healthy control: a verifier configuration pinning another
      `chain_id` never turns healthy; a node whose store was not created never turns healthy; P10's: a `[releases]`
      row of another set stops the verifier;
-  7. teardown on every exit: the bundle down, the copy down, the temp directory removed.
+  7. teardown on every exit, only of what this run started (a flag set after its own `up`): the bundle down, the
+     copy down, its data dirs wiped through `copy.sh wipe` (they belong to the container user), the temp directory
+     removed.
 - [ ] **Step 2:** make it pass. Whatever needs a crate change stops the task (Global Constraints).
 - [ ] **Step 3:** G-run to stage 7, G-static, G-fmt.
 - [ ] **Step 4:** mutants on the harness's own checks: the P4 assertion inverted target (it inspects the verifier
@@ -370,11 +401,12 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 ### Task 7: One verdict accepted, one refused (P18)
 
 - [ ] **Step 1 (red):** extend the harness after stage 5 and run it; it fails where the verdict is asked.
-  - **Positive, direct:** a proof-carrying debit on the `OFFCHAIN` token built by the on-chain scripts' own
-    prover; its verdict asked of the bundle's verifier over HTTP (the request of `scaas-pqz-verifier/README.md`),
+  - **Positive, direct:** a proof-carrying debit by an `mldsa65` holder on the `OFFCHAIN` token built by the on-chain
+    scripts' own prover; its verdict asked of the bundle's verifier over HTTP (the request of `scaas-pqz-verifier/README.md`),
     placed in the call; the token accepts it; the record shows the transaction hash and the verifier's UA.
-  - **Positive, through the node:** the same kind of debit as a relayed operation sent to the node's gateway with
-    no verdict; the node asks the bundle's verifier (F7) and the token accepts. This row is the bundle's own.
+  - **Positive, through the node** (owner question OQ-1 first): the same kind of debit as a relayed operation sent
+    to the node's gateway with no verdict, its envelope signed by a classical signer, its holder and the verifier
+    `mldsa65` (three `mldsa65` signers cannot fit 2^24 without the precompile, owner question OQ-2); the node asks the bundle's verifier (F7) and the token accepts. This row is the bundle's own.
   - **Negative 1 (the token refuses):** the direct positive's verdict, same fields, signed by a second throwaway
     key that is not the token's verifier (the scripts' own signer, as the built `pqoff` negative does): the token
     reverts `PqzVerdictRejected()`. One change against the direct positive.
@@ -395,9 +427,12 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 
 - [ ] **Step 1:** the observed peak memory of each container in Task 7's run; the limits of controller call 8
   replaced, old → new in the commit; G-static and G-run again.
-- [ ] **Step 2:** every deferred mutant of Tasks 5 to 7; the whole list once more on the final tree.
+- [ ] **Step 2:** every deferred mutant of Tasks 5 to 7; the whole list once more on the final tree. The verifier
+  binary changed after group A (the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Tasks 0a to 4 add `ua-rs`
+  to its build), so G-image at the four sets, P1's canary and Part A's image mutants run again here on the final
+  tree, and their record replaces `docker/runs/2026-12-16-docker-bundle-group-a.txt`.
 - [ ] **Step 3:** docs: `docs/node/ops.md` §15 and ARCH-POS-0045's status to **BUILT**, **UNAUDITED**, naming the
-  tests; `AGENTS.md`'s `docker/` row without "PLANNED"; one line and a link in `scaas-node/README.md` and
+  tests; `AGENTS.md`'s `docker/` row from SPECIFIED to BUILT; one line and a link in `scaas-node/README.md` and
   `scaas-pqz-verifier/README.md`; the `TODO.md` row closed into `COMPLETED.md` with the commits (in a commit that
   holds more than `TODO.md`).
 - [ ] **Step 4:** G-fmt, G-docs, `python3 scripts/test_docs_check.py`; the round record.
@@ -427,9 +462,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 ## Open points
 
 1. **P9's reading** (controller call 1): ruled; the binary's own pin is D5.
-2. **The node's health without the pull path** (F4, controller call 3): the admin listener, where `/healthz` lives,
-   cannot be switched on without `[external_pull]`. The plan probes the gateway listener for a gateway-only node.
-   Giving such a node its admin listener is a change in the node, for the node's own round.
+2. **The node without the pull path** (F4, controller call 3): owner question OQ-1 (review row A-1), open. The
+   gateway needs `submit`, and `submit` needs `[external_pull]` answering at start; a node without the pull path is
+   a node change, not this plan's.
 3. **The password** (F3, controller call 2): ruled; Task 1a.
 4. **What the stock copy lacks beyond the PQZ precompile** (controller call 5): Task 6's stage 2 is where it shows.
    If the deploy or the `OFFCHAIN` token needs a precompile the stock image has not (ML-DSA, Falcon), the task
@@ -438,6 +473,19 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
    starts at 3 GB; a kill is reported with its numbers.
 6. **ARCH-POS-0045's id** was free on every local and remote-tracking branch on 2026-12-16; a branch that takes the
    same number before this one merges renumbers the later one.
+
+## Owner questions (open, from the review of 2026-12-16)
+
+- **OQ-1. The node without the pull path** (F4; review row A-1). As built, the gateway needs `submit`, `submit` needs
+  `[external_pull]`, and the node reads the pull endpoint before any listener binds. Options: (a) the bundle's node
+  sample is gateway + submit on the legacy pull path as built (the admin listener on, `/healthz` the probe), and
+  Part C runs a pull-path stand-in as a harness process, never a third compose service (P16); no node edit. (b) A
+  node change so that gateway + submit run without `[external_pull]` (the node's own queue). (c) Part C without its
+  node half until (b). Recommended: (a).
+- **OQ-2. A relayed debit with three `mldsa65` signers** (P18; the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s
+  Q10; review row D-2): without the ML-DSA precompile the envelope's signer, the holder and the verifier at the
+  cached cap 5,950,000 each are 17,850,000 gas (measured 3 × 5.80 M), above 2^24 = 16,777,216. Options and figures
+  are in that plan's open questions.
 
 ## Owner rulings (2026-12-16, on this plan's three questions)
 

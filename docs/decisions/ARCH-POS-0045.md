@@ -34,7 +34,6 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
 - (g) **Unchanged rules bind the bundle too:** both services take a list of RPC nodes
   ([ARCH-POS-0015](ARCH-POS-0015.md)); the bundle adds no route, proxy or log that could answer for a ciphertext
   ([ARCH-POS-0013](ARCH-POS-0013.md)); its files name no consumer of the node.
-
 - (h) **The test chain without the PQZ precompile** is the stock Nethermind image with no plugin: no PQZ, ML-DSA or
   Falcon precompile, so the software paths of [ARCH-POS-0018](ARCH-POS-0018.md) run there too.
 
