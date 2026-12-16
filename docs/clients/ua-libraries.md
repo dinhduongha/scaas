@@ -499,7 +499,8 @@ not checked. A cell fails on growth past 1 %, on a cell missing from the baselin
 baseline moves only by hand, with its old → new figure and a reason in the commit. The 1 % departs from MD-12's plain text (any growth):
 another host's C compiler and checkout path move the bytes with no change of code. Default `libscaas_ua_c` cdylib: x86-64 5,685,272 B,
 aarch64-android 4,972,880 B, wasm32 5,362,876 B; the table per cell is in the run record `clients/ua-rs/runs/2026-11-07-ua-rs-sign-t17.md`.
-BUILT for x86-64, aarch64-android and wasm32; aarch64-ios is not measured (no Xcode on the measuring host).
+BUILT for x86-64, aarch64-android and wasm32. The aarch64-ios cells: PLANNED, not measurable on this host (no Xcode or
+iPhoneOS SDK), no figure; the first macOS run adds them (controller call 2026-12-16).
 **Reference timing** on a desktop through `clients/ua-rs/examples/ua_bench.rs` (release, default features, no test feature, the public API:
 PQZ `R_TX` prove with PQZL and PQZH, scrypt at `N = 2^17` opening a seed vault, Falcon-1024 and SLH-DSA keygen per handle; p50 and p95):
 pending, run alone once the machine is idle (owner 2026-11-07); a desktop reference, not CTR-PQZ-0018's proof.
