@@ -207,6 +207,31 @@ def forge_test(test, path="test/ua/UAMemberKeys.t.sol"):
     return f"cd smartcontracts/evm && ../../scripts/capped forge test --match-path {path} --match-test '^{test}\\b'"
 
 
+def plugin_local(name):
+    """one test of the plugin's suite with the host's dotnet (no image: a test that needs no ML-DSA, the host's OpenSSL
+    lacking it), then the build server stopped (it keeps the capped slot's lock); on CI the image's (plugin_test)"""
+    if os.environ.get("GITHUB_ACTIONS"):
+        return plugin_test(name)
+    return (
+        "cd pqz-core/nethermind && ../../scripts/capped dotnet test Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj -c Release "
+        f"-m:2 -p:UseSharedCompilation=false -p:PqzSet=n2304-kmax4096 --filter Name={name}; rc=$?; "
+        "dotnet build-server shutdown >/dev/null 2>&1; exit $rc"
+    )
+
+
+MUT_LIB = "runs/mutants_lib.py"
+MUT_GUARD = "scripts/mutant_guard.py"
+MUT_WF = ".github/workflows/mutants.yml"
+SESSION = "pqz-core/nethermind/test-session.sh"
+MUT_TESTS = "python3 -I runs/test_mutants_lib.py"
+# review A-1: the ignored test of a valid proof at count 1,024 through the export, over the k10 inputs of a corpus
+# (FNDSA_MULTI_CORPUS at run time, e.g. the calibration corpus fndsa-multi-vectors --corpus wrote)
+A1_TEST = (
+    "scripts/capped bash -c 'cd pqz-core/ffi && : ${FNDSA_MULTI_CORPUS:?a corpus holding k10} && CARGO_BUILD_JOBS=2 "
+    "cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi -- --ignored --exact "
+    "a_valid_proof_at_1024_through_the_export_is_01'"
+)
+PASS1 = "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass1-fndsa-multi-engine-pqz.json"
 MK_LIB = "smartcontracts/evm/src/ua/UAMemberKeysLib.sol"
 MK_TEST = "smartcontracts/evm/test/ua/UAMemberKeys.t.sol"
 MK_GAS = "smartcontracts/evm/test/ua/UAMemberKeysGas.t.sol"
@@ -1077,6 +1102,7 @@ TASKS = {
             [(MULTI_CS, "        if (count is < 1 or > MaxCount || input.Length", "        if (count is < 1 || input.Length")],
             plugin_test("FnDsaMulti_vectors_and_negatives_through_plugin"),
             "  Failed FnDsaMulti_vectors_and_negatives_through_plugin",
+            "survives",  # a control, scored apart (review CX-4): the row above kills the same mutation
         ),
         (
             "the limit left at 548,244 for the miss rule",
@@ -1165,7 +1191,8 @@ TASKS = {
         ),
         (
             "the installed file holding a fndsaMulti key (the self-test price in schedule 1)",
-            [(INSTALLED, '      "poolSelftestGas": 2439000,', '      "poolSelftestGas": 2439000,\n      "fndsaMultiSelftestGas": 2347000,')],
+            # review B-4: anchored on schedule 1's last key (its poolSelftestGas line is schedule 2's too since Task 23)
+            [(INSTALLED, '      "fndsa1024Gas": 21904\n    },', '      "fndsa1024Gas": 21904,\n      "fndsaMultiSelftestGas": 2347000\n    },')],
             plugin_test("Installed_schedule_activates_fndsa_multi"),
             "  Failed Installed_schedule_activates_fndsa_multi",
         ),
@@ -1183,8 +1210,10 @@ TASKS = {
             "AssertionError",
         ),
         (
-            "Task 17's combined file taken out of the change selector",
-            [(CI_CHANGES, '    "pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json": ["nethermind-plugin"],\n', "")],
+            # review B-4: Task 17's combined file left RUNS_READ with its test at Task 23; the eight-row file of Task 23 now
+            "Task 23's eight-row file taken out of the change selector",
+            [(CI_CHANGES, '    "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [\n'
+              '        "nethermind-plugin"\n    ],\n', "")],
             "python3 -I .github/ci_changes.py",
             "AssertionError",
         ),
@@ -1311,8 +1340,171 @@ TASKS = {
             forge_test("test_fit_deepestJoins_atTheBlock", "test/ua/UAMemberKeysGas.t.sol"),
             "] test_fit_deepestJoins_atTheBlock()",
         ),
+        (
+            "CX-3: the nested-capped refusal applied to CI's pass-through",
+            [(MUT_LIB, '    if os.environ.get("CAPPED_SCOPE") and os.environ.get("CAPPED_PASSTHROUGH") != "1":\n',
+              '    if os.environ.get("CAPPED_SCOPE"):\n')],
+            MUT_TESTS,
+            "FAIL: test_ci_pass_through_scope_not_refused",
+        ),
+        (
+            "CX-3: the workflow's run step without CAPPED_PASSTHROUGH",
+            [(MUT_WF, "          CAPPED_PASSTHROUGH: 1\n", "")],
+            MUT_TESTS,
+            "FAIL: test_ci_pass_through_scope_not_refused",
+        ),
+        (
+            "CX-4: a control row scored as a mutant",
+            [(MUT_LIB, '            if ex[1:2] == ["survives"]:  # a control, not scored\n', "            if False:\n")],
+            MUT_TESTS,
+            "FAIL: test_expected_survivor_scored_apart",
+        ),
+        (
+            "CX-4: --prepare running nothing",
+            [(MUT_LIB, '    cmd = (getattr(_load(runner), "PREPARE", None) or {}).get(task)\n', "    cmd = None\n")],
+            MUT_TESTS,
+            "FAIL: test_prepare_runs_the_tasks_own_preparation",
+        ),
+        (
+            "CX-4: the workflow's prepare step dropped",
+            [(MUT_WF, '          python3 -I runs/mutants_lib.py --prepare "$RUNNER" "$TASK"\n', "          true\n")],
+            MUT_TESTS,
+            "FAIL: test_the_workflow_prepares_before_the_run",
+        ),
+        (
+            "CX-5: the guard's KILL after the shell alone, not the group",
+            [(MUT_GUARD, "            if _group_gone(p.pid):\n", "            if p.poll() is not None:\n")],
+            MUT_TESTS,
+            "FAIL: test_a_hung_test_reaped_at_the_deadline",
+        ),
+        (
+            "CX-5: the session's TERM trap without stopping the test",
+            [(SESSION, "        trap 'stop_test; exit 143' TERM\n", "        trap 'exit 143' TERM\n")],
+            MUT_TESTS,
+            "FAIL: test_a_hung_test_reaped_at_the_deadline",
+        ),
+        (
+            "A-1: a valid proof above the vectors' inputs (600,000 B) given the word 00",
+            [(FFI_MULTI, "        Ok(()) => Ok(VALID),\n", "        Ok(()) => Ok(if input.len() > 600_000 { INVALID } else { VALID }),\n")],
+            A1_TEST,
+            "panicked",
+        ),
+        (
+            "A-1: the export's limit 10,000 B below hi(1,024)",
+            [(FFI_LIB, "    if len > multi::MAX_INPUT {\n", "    if len > multi::MAX_INPUT - 10_000 {\n")],
+            A1_TEST,
+            "panicked",
+        ),
+        (
+            "CX-2: a row above 2^63 - 1 accepted",
+            [(ADD_SCHED, '        or any(not 0 < r["gas"] <= GAS_MAX for r in m)\n', '        or any(r["gas"] <= 0 for r in m)\n')],
+            SCHED_CHECK,
+            "AssertionError: --fndsa-multi gas 2^63",
+        ),
+        (
+            "CX-2: a self-test price above 2^63 - 1 accepted",
+            [(ADD_SCHED, "        or not 0 < mst <= GAS_MAX\n", "        or mst <= 0\n")],
+            SCHED_CHECK,
+            "AssertionError: --fndsa-multi self-test price 2^63",
+        ),
+        (
+            "CX-2: the bound one below the plugin's long",
+            [(ADD_SCHED, "GAS_MAX = 2**63 - 1\n", "GAS_MAX = 2**63 - 2\n")],
+            SCHED_CHECK,
+            "1 .. 2^63 - 1",
+        ),
+        *(
+            (
+                f"B-1: a string row not refused, seen by {tool}",
+                [(PATCH_CS, '            if isinstance(r, dict) and (isinstance(r.get("k"), str) or isinstance(r.get("gas"), str)):\n',
+                  "            if False:\n")],
+                f"python3 -I {path} --check",
+                "AssertionError",
+            )
+            for tool, path in (("patch-chainspec.py", PATCH_CS), ("copy-genesis.py", COPY_GENESIS), ("copygen.py", COPYGEN))
+        ),
+        (
+            "B-1: the plugin's start-up check reading row[10] only as a JSON number",
+            [(SCHED_CS, "            if (s.FnDsaMulti is not null && s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK) == PlaceholderRow)\n",
+              "            if (s.FnDsaMulti is not null && s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK) == PlaceholderRow && false)\n")],
+            plugin_local("FnDsaMulti_placeholder_written_as_a_string_refused"),
+            "Failed FnDsaMulti_placeholder_written_as_a_string_refused",
+        ),
+        (
+            "B-2: a self-test price other than the smallest row installed",
+            [(ADD_SCHED, "    if multi and mst != min(r[\"gas\"] for r in m):\n", "    if False:\n")],
+            SCHED_CHECK,
+            "AssertionError: --fndsa-multi self-test price 1002",
+        ),
+        (
+            "B-3: one pass file given twice",
+            [(ADD_SCHED, "    if len(set(real)) != 3 or os.path.realpath(out) in real:", "    if os.path.realpath(out) in real:")],
+            SCHED_CHECK,
+            "AssertionError: --max-of-passes one pass file twice",
+        ),
+        (
+            "B-3: the output one of the pass files",
+            [(ADD_SCHED, "    if len(set(real)) != 3 or os.path.realpath(out) in real:", "    if len(set(real)) != 3:")],
+            SCHED_CHECK,
+            "AssertionError: --max-of-passes the output a pass file",
+        ),
+        (
+            "B-4: Task 23's third pass file taken out of the change selector",
+            [(CI_CHANGES, "        for i in (1, 2, 3)\n    },", "        for i in (1, 2)\n    },")],
+            "python3 -I .github/ci_changes.py",
+            "AssertionError",
+        ),
+        (
+            "CX-7: the first pass's k = 10 row deleted (not its highest)",
+            [(PASS1, '        },\n        {\n          "k": 10,\n          "gas": 6178000\n        }\n', "        }\n")],
+            plugin_local("Installed_schedule_activates_fndsa_multi"),
+            "Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        (
+            "CX-7: schedule 2 activated a second later",
+            [(INSTALLED, '"timestamp": "0x6b2221d8"', '"timestamp": "0x6b2221d9"')],
+            plugin_local("Installed_schedule_activates_fndsa_multi"),
+            "Failed Installed_schedule_activates_fndsa_multi",
+        ),
     ],
 }
+
+
+# review CX-4: what a fresh CI runner lacks for a task's commands, prepared per shard by .github/workflows/mutants.yml
+# (python3 -I runs/mutants_lib.py --prepare <runner> <task>), each part exporting its variables through $GITHUB_ENV: the
+# plugin's inputs as ci.yml's nethermind-plugin job makes them at the default set (run-tests.sh); the corpus k3 .. k9
+# (FNDSA_MULTI_CORPUS_BASE); a corpus holding k10 (FNDSA_MULTI_CORPUS)
+PREP_PLUGIN = (
+    "cd pqz-core && (cd ffi && cargo build --release --locked --no-default-features "
+    "--features pqzl-rust,set-n2304-kmax4096,fndsa-multi) && (cd nethermind/fault-hooks && cargo build --release --locked "
+    "--no-default-features --features pqz-ffi/set-n2304-kmax4096) && mkdir -p nethermind/bin/test-hooks ~/.nuget/packages && "
+    "cp nethermind/fault-hooks/target/release/libpqz_ffi_fault_hooks.so nethermind/bin/test-hooks/libpqz_ffi.so && "
+    "nethermind/ref.sh && python3 -I nethermind/corpus.py $PWD/nethermind/bin/corpus.jsonl && "
+    "printf 'PQZ_SET=n2304-kmax4096\\nPQZ_FFI_DIR=%s\\nPQZ_HOOKS_DIR=%s\\nPQZ_CORPUS=%s\\n' $PWD/ffi/target/release "
+    "$PWD/nethermind/bin/test-hooks $PWD/nethermind/bin/corpus.jsonl >> $GITHUB_ENV"
+)
+
+
+def prep_corpus(var, ks):
+    return (
+        f"C=$RUNNER_TEMP/corpus-{var} && cd pqz-core/fndsa-multi && for k in {ks}; do CARGO_BUILD_JOBS=2 cargo run --locked "
+        f"--release -q --features prove --bin fndsa-multi-vectors -- --corpus $C --k $k || exit 1; done && "
+        f"echo {var}=$C >> $GITHUB_ENV"
+    )
+
+
+def prepare(mutants):
+    """the preparation a task's commands need, one shell command, or None"""
+    cmds = " ".join(m[2] for m in mutants)
+    parts = [
+        PREP_PLUGIN if "run-tests.sh" in cmds or "test-session.sh test" in cmds else None,
+        prep_corpus("FNDSA_MULTI_CORPUS_BASE", "3 4 5 6 7 8 9") if "FNDSA_MULTI_CORPUS_BASE" in cmds else None,
+        prep_corpus("FNDSA_MULTI_CORPUS", "10") if "${FNDSA_MULTI_CORPUS:?" in cmds else None,
+    ]
+    return " && ".join(f"({p})" for p in parts if p) or None
+
+
+PREPARE = {t: prepare(m) for t, m in TASKS.items()}
 
 if __name__ == "__main__":
     task = os.environ.get("FNDSA_MULTI_TASK", "t2")

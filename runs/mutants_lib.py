@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The Avalanche / Polkadot / Arweave plan's mutant runner (Global constraints; from the scaas-rpc plan's): each task's file
-lists mutants as (name, [(file, old, new), ...], test command[, expect]); `expect`, when given, is a text the failing output must
-hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
+lists mutants as (name, [(file, old, new), ...], test command[, expect[, "survives"]]); `expect`, when given, is a text the failing output must
+hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; a row marked
+"survives" is a control (a mutation a narrower test is shown not to see, beside the row that kills it): not scored, its
+survival recorded `survived (expected)`, and its kill (`killed (expected to survive)`) fails the run (review CX-4); `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
 byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
 `not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
@@ -15,7 +17,8 @@ SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in
 `python3 -I runs/mutants_lib.py --list-tasks <runner>` prints a runner's task names, one per line, for the CI sweep
 (.github/workflows/mutants.yml, ARCH-POS-0032): its module-level `TASKS` (name -> mutants, the runner selecting one by an
 environment variable), an aggregate `all` left out when it has others; a runner with no `TASKS` has one task, `one`. The
-runner is imported, not run (its `__main__` block stays out)."""
+runner is imported, not run (its `__main__` block stays out). `--prepare <runner> <task>` runs the runner's module-level
+`PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4)."""
 import importlib.util
 import os
 import subprocess
@@ -42,7 +45,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     if unknown:  # a stale or misspelled name: refused before the log or the record is opened (review CX56 X-3)
         print(f"[mutants] {task}: FAIL not in the task's list, nothing written: {' '.join(unknown)}")
         return 2
-    if os.environ.get("CAPPED_SCOPE"):  # a session holds this work tree's slot (pqz-core/nethermind/test-session.sh)
+    # a session holds this work tree's slot (pqz-core/nethermind/test-session.sh); CI's pass-through capped holds none
+    # (CAPPED_PASSTHROUGH=1 beside CAPPED_SCOPE=1 in .github/workflows/mutants.yml, review CX-3)
+    if os.environ.get("CAPPED_SCOPE") and os.environ.get("CAPPED_PASSTHROUGH") != "1":
         nested = [m[2] for m in mutants if (not only or m[0] in only) and "scripts/capped" in m[2]]
         if nested:  # a nested capped would wait for the slot its own session holds, or take a second one
             print(f"[mutants] {task}: FAIL inside a capped scope, a command names scripts/capped, nothing written: {nested[0]}")
@@ -51,6 +56,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     rows, counts = [], {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0}
+    controls = {"survived (expected)": 0, "killed (expected to survive)": 0}
     with log.open("w") as lg:
         lg.write(f"# {task} mutants at commit {sha}\n")
         sel = [m for m in mutants if not only or m[0] in only]
@@ -100,15 +106,23 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                         outcome = "killed"
             finally:
                 G.restore(files)
-            counts[G.counted(outcome)] += 1
+            if ex[1:2] == ["survives"]:  # a control, not scored
+                outcome = "survived (expected)" if outcome == "survived" else "killed (expected to survive)"
+                controls[outcome] += 1
+            else:
+                counts[G.counted(outcome)] += 1
             rows.append(f"{name} | {outcome} | {cmd.split('&&')[-1].strip()}")
             print(f"[mutants] {task} {name}: {outcome}", flush=True)
     total = sum(counts.values())
     summary = (f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
                f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded")
+    if any(controls.values()):
+        summary += f"; {controls['survived (expected)']} control survived as expected"
+        if controls["killed (expected to survive)"]:
+            summary += f", {controls['killed (expected to survive)']} killed (expected to survive)"
     out.write_text(f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n")
     print(summary)
-    return 0 if counts["killed"] == total else 1
+    return 0 if counts["killed"] == total and not controls["killed (expected to survive)"] else 1
 
 
 def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
@@ -123,17 +137,33 @@ def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
     sys.exit(2)
 
 
-def tasks_of(runner):
+def _load(runner):
     spec = importlib.util.spec_from_file_location("mutants_runner", runner)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    names = list(getattr(mod, "TASKS", None) or ["one"])
+    return mod
+
+
+def tasks_of(runner):
+    names = list(getattr(_load(runner), "TASKS", None) or ["one"])
     return [n for n in names if n != "all"] or names
 
 
+def prepare(runner, task):
+    """review CX-4: the runner's PREPARE[task] (a shell command or None), run from the root before a CI shard's run"""
+    cmd = (getattr(_load(runner), "PREPARE", None) or {}).get(task)
+    if not cmd:
+        print(f"[mutants] {task}: nothing to prepare")
+        return 0
+    print(f"[mutants] {task} prepare: {cmd}", flush=True)
+    return subprocess.run(cmd, shell=True, executable="/bin/bash").returncode
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "--list-tasks":
-        sys.exit("usage: python3 -I runs/mutants_lib.py --list-tasks <runner>")
+    if len(sys.argv) not in (3, 4) or sys.argv[1] not in ("--list-tasks", "--prepare") or (sys.argv[1] == "--prepare") != (len(sys.argv) == 4):
+        sys.exit("usage: python3 -I runs/mutants_lib.py --list-tasks <runner> | --prepare <runner> <task>")
     runner = Path(sys.argv[2]).resolve()
     os.chdir(runner.parents[1])  # a runner reads its targets by paths from its root
+    if sys.argv[1] == "--prepare":
+        sys.exit(prepare(runner, sys.argv[3]))
     print("\n".join(tasks_of(runner)))

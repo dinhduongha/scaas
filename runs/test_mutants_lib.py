@@ -5,11 +5,17 @@ beside a valid one, is refused (rc 2) before the log or the record is opened, an
 the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written. `--list-tasks` (the CI
 sweep's task list, ARCH-POS-0032): a runner's `TASKS` keys in its order without the aggregate `all`, `one` for a runner
 with no `TASKS`, the runner imported from its root and its `__main__` block not run. Sessions (owner 2026-12-16 "D"):
-one baseline per distinct command, not per mutant; inside a capped scope a command naming scripts/capped is refused.
+one baseline per distinct command, not per mutant; inside a capped scope a command naming scripts/capped is refused, not
+inside CI's pass-through scope (review CX-3, the workflow's own env read). A control marked "survives" is scored apart and
+`--prepare` runs a runner's PREPARE[task] before the sweep's run (review CX-4). A deadline under a session reaps the test
+inside the container (review CX-5, fake docker and dotnet).
 Run: python3 -I runs/test_mutants_lib.py"""
 
+import contextlib
 import importlib.util
 import os
+import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -19,6 +25,31 @@ from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def workflow_steps():
+    """.github/workflows/mutants.yml's task job, one dict a step (name, run, env), read without a YAML library (CI's
+    docs job has none): a step starts at `      - `; `run: |` takes the deeper lines after it, `env:` its `KEY: value`"""
+    text = (ROOT / ".github" / "workflows" / "mutants.yml").read_text()
+    job = text.split("\n  task:\n", 1)[1].split("\n  summary:\n", 1)[0]
+    steps = []
+    for chunk in job.split("\n      - ")[1:]:
+        st, key, lines = {"run": "", "env": {}}, None, chunk.split("\n")
+        lines[0] = "        " + lines[0]
+        for ln in lines:
+            m = re.match(r"^        (\w[\w-]*): ?(.*)$", ln)
+            if m:
+                key = m[1]
+                if key == "run" and m[2] != "|":
+                    st["run"] = m[2]
+                elif key == "name":
+                    st["name"] = m[2]
+            elif key == "run" and ln.startswith("          "):
+                st["run"] += ln[10:] + "\n"
+            elif key == "env" and (e := re.match(r"^          (\w+): (.*)$", ln)):
+                st["env"][e[1]] = e[2]
+        steps.append(st)
+    return steps
 
 
 class UnknownName(unittest.TestCase):
@@ -169,6 +200,41 @@ class Session(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("plain | survived", self.record.read_text())
 
+    def test_ci_pass_through_scope_not_refused(self):
+        # review CX-3: CI's sweep (.github/workflows/mutants.yml) replaces scripts/capped with a pass-through and runs the
+        # runner with CAPPED_SCOPE=1 (for test-session.sh); that scope holds no slot, so a command naming scripts/capped
+        # runs. The workflow's own pass-through and the runner step's own env, read from the file.
+        steps = workflow_steps()
+        cap_cmd = next(st["run"] for st in steps if st.get("name") == "scripts/capped as a pass-through")
+        env = next(st["env"] for st in steps if "python3 \"$RUNNER\" run" in st["run"])
+        self.assertEqual(str(env.get("CAPPED_SCOPE")), "1", "the workflow's scope")
+        subprocess.run(cap_cmd, shell=True, cwd=self.tmp, check=True)
+        (self.tmp / "scripts" / "capped").chmod(0o755)
+        cmd = "scripts/capped sh -c \"printf 'ℹ tests %s\\n' $(cat n.txt)\""
+        with mock.patch.dict(os.environ, {k: str(v) for k, v in env.items()}):
+            rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
+        self.assertEqual(rc, 1)
+        self.assertIn("m | survived", self.record.read_text())
+
+    def test_expected_survivor_scored_apart(self):
+        # review CX-4: a control row marked "survives" (a mutation a narrower test is shown not to see) is not scored:
+        # its survival passes the run, the other rows are scored as before; the same control killed fails the run
+        ok = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
+        killer = "test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        muts = [("kill", [("n.txt", "1", "2")], killer, ""), ("ctl", [("n.txt", "1", "3")], ok, "", "survives")]
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": ""}):
+            rc = self.lib.run("t", muts, None, "p")
+        rec = self.record.read_text()
+        self.assertEqual(rc, 0, rec)
+        self.assertIn("ctl | survived (expected) |", rec)
+        self.assertIn("1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded; 1 control survived as expected", rec)
+        # the control killed: the run fails
+        muts[1] = ("ctl", [("n.txt", "1", "3")], killer, "", "survives")
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": ""}):
+            rc = self.lib.run("t", muts, None, "p")
+        self.assertEqual(rc, 1)
+        self.assertIn("ctl | killed (expected to survive) |", self.record.read_text())
+
     def test_capped_outside_a_scope_not_refused(self):
         # control of the refusal's condition: outside a scope (CI's pass-through capped) the command runs
         cap = self.tmp / "scripts" / "capped"
@@ -179,6 +245,79 @@ class Session(unittest.TestCase):
             rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
         self.assertEqual(rc, 1)
         self.assertIn("m | survived", self.record.read_text())
+
+
+class SessionDeadline(unittest.TestCase):
+    """Review CX-5: a mutant's deadline under a session (pqz-core/nethermind/test-session.sh test) stops and reaps the test
+    inside the container before the run returns: scripts/mutant_guard.py signals the host's process group, which holds
+    `docker exec` and not the container's process. A fake `docker` (exec: the command in a session of its own, as a
+    container's process is outside the caller's group; the client dies on TERM and leaves it running) and a fake
+    `dotnet` (`test` hangs with a child, or passes) on PATH; test-session.sh copied into a temp tree."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        nd = self.tmp / "pqz-core" / "nethermind"
+        (nd / "runs").mkdir(parents=True)
+        shutil.copy(ROOT / "pqz-core" / "nethermind" / "test-session.sh", nd)
+        b = self.tmp / "bin"
+        b.mkdir()
+        (b / "docker").write_text(
+            "#!/bin/sh\n"
+            '[ "$1" = exec ] || exit 2\nshift\n'
+            "while :; do case $1 in -e) export \"$2\"; shift 2 ;; -w) cd \"$2\" || exit 2; shift 2 ;; *) break ;; esac; done\n"
+            "shift\n"  # the container's name
+            'setsid "$@" &\nwait $!\n'
+        )
+        (b / "dotnet").write_text(
+            "#!/bin/sh\n"
+            '[ "$1" = --version ] && { echo 10.0.0; exit 0; }\n'
+            'if [ "$FAKE_TEST" = pass ]; then echo "Total tests: 1"; echo "Passed!  - Failed: 0, Passed: 1"; exit 0; fi\n'
+            'sleep 300 &\necho "$$ $!" >"$MARK"\nwait\n'
+        )
+        for f in ("docker", "dotnet"):
+            (b / f).chmod(0o755)
+        self.mark = self.tmp / "mark"
+        self.env = {**os.environ, "PATH": f"{b}:{os.environ['PATH']}", "HOME": str(self.tmp), "MARK": str(self.mark),
+                    "PQZ_TEST_SESSION": "fake", "CAPPED_SCOPE": ""}
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import mutant_guard
+
+        self.G = mutant_guard
+
+    def tearDown(self):
+        for pid in self.pids():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+        shutil.rmtree(self.tmp)
+
+    def pids(self):
+        return [int(x) for x in self.mark.read_text().split()] if self.mark.exists() else []
+
+    @staticmethod
+    def alive(pid):
+        try:
+            st = Path(f"/proc/{pid}/status").read_text()
+        except FileNotFoundError:
+            return False
+        return not re.search(r"^State:\s*Z", st, re.M)
+
+    def run_session(self, mode):
+        cmd = "PQZ_TEST_FILTER=Name=x pqz-core/nethermind/test-session.sh test"
+        return self.G.run(cmd, 3, shell=True, cwd=self.tmp, capture_output=True, text=True, env={**self.env, "FAKE_TEST": mode})
+
+    def test_a_hung_test_reaped_at_the_deadline(self):
+        r = self.run_session("hang")
+        self.assertTrue(r.timeout, r.stdout + r.stderr)
+        self.assertEqual(len(self.pids()), 2, "the fake test started")
+        left = [p for p in self.pids() if self.alive(p)]
+        self.assertEqual(left, [], f"the test in the container outlived the deadline: {r.stderr}")
+
+    def test_a_passing_test_runs_to_its_end(self):
+        # positive control: no deadline, the summary read, exit 0
+        r = self.run_session("pass")
+        self.assertFalse(r.timeout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("test-session.sh: exit 0", r.stdout)
 
 
 class ListTasks(unittest.TestCase):
@@ -213,6 +352,40 @@ class ListTasks(unittest.TestCase):
 
     def test_tasks_in_order_without_all(self):
         self.assertEqual(self.listed("multi-mutants.py"), ["2", "10", "9rel"])
+
+    def test_prepare_runs_the_tasks_own_preparation(self):
+        # review CX-4: `--prepare <runner> <task>` runs the runner's PREPARE[task] from the root, with the caller's
+        # environment (GITHUB_ENV); a task without one, and a runner without PREPARE, prepare nothing (rc 0)
+        r = self.tmp / "runs" / "multi-mutants.py"
+        r.write_text(r.read_text().replace("TASKS[\"all\"]", 'PREPARE = {"2": "cat t.txt >> \\"$GITHUB_ENV\\"", "10": None}\nTASKS["all"]'))
+        env_file = self.tmp / "env.txt"
+
+        def prep(runner, task):
+            return subprocess.run(
+                [sys.executable, "-I", "runs/mutants_lib.py", "--prepare", f"runs/{runner}", task],
+                cwd=self.tmp,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "GITHUB_ENV": str(env_file)},
+            )
+
+        for runner, task in (("multi-mutants.py", "10"), ("multi-mutants.py", "9rel"), ("single-mutants.py", "one")):
+            p = prep(runner, task)
+            self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertFalse(env_file.exists(), "prepared without a PREPARE entry")
+        p = prep("multi-mutants.py", "2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(env_file.read_text(), "x\n")
+        r.write_text(r.read_text().replace("cat t.txt", "false"))
+        self.assertNotEqual(prep("multi-mutants.py", "2").returncode, 0, "a failed preparation passed")
+
+    def test_the_workflow_prepares_before_the_run(self):
+        # review CX-4: the sweep's task job runs `--prepare` for its task, after the pass-through and before the run
+        runs = [st["run"] for st in workflow_steps()]
+        prep = [i for i, r in enumerate(runs) if 'runs/mutants_lib.py --prepare "$RUNNER" "$TASK"' in r]
+        run = [i for i, r in enumerate(runs) if 'python3 "$RUNNER" run' in r]
+        self.assertEqual(len(prep), 1, "one prepare step")
+        self.assertLess(prep[0], run[0])
 
     def test_a_runner_without_tasks_has_one(self):
         self.assertEqual(self.listed("single-mutants.py"), ["one"])

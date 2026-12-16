@@ -21,6 +21,33 @@ SDK=mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154
 PROJ=Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj
 PQZ_SET=${PQZ_SET:-n2304-kmax4096}
 
+# review CX-5: the test inside the session's container, stopped and killed with every descendant (each stopped before its
+# children are read, so none forks after), then waited for (at most 4 s); its shell's pid is in $HOME/pqz-session-test.pid
+# (the container's HOME). A signal to this script's process group reaches `docker exec`, never the container's process.
+stop_test() {
+    docker exec "$PQZ_TEST_SESSION" sh -c '
+    f=$HOME/pqz-session-test.pid
+    [ -s "$f" ] || exit 0
+    all=
+    walk() {
+        kill -STOP "$1" 2>/dev/null || return 0
+        all="$all $1"
+        for c in $(cat /proc/"$1"/task/*/children 2>/dev/null); do walk "$c"; done
+    }
+    walk "$(cat "$f")"
+    kill -KILL $all 2>/dev/null
+    alive() { [ -e /proc/"$1" ] && ! grep -q "^State:[[:space:]]*Z" /proc/"$1"/status 2>/dev/null; }
+    i=0
+    for p in $all; do
+        while alive "$p" && [ "$i" -lt 40 ]; do
+            sleep 0.1
+            i=$((i + 1))
+        done
+    done
+    rm -f "$f"
+    echo "[session] the test stopped (pids$all)" >&2' >&2 || :
+}
+
 case "${1:-}" in
     run)
         shift
@@ -59,11 +86,18 @@ case "${1:-}" in
         docker exec -e PQZ_SET="$PQZ_SET" ${PQZ_FFI_DIR:+-e PQZ_FFI_DIR="$PQZ_FFI_DIR"} ${PQZ_CORPUS:+-e PQZ_CORPUS="$PQZ_CORPUS"} \
             ${PQZ_POOL_CORPUS:+-e PQZ_POOL_CORPUS="$PQZ_POOL_CORPUS"} ${PQZ_HOOKS_DIR:+-e PQZ_HOOKS_DIR="$PQZ_HOOKS_DIR"} \
             -e PQZ_TEST_FILTER="${PQZ_TEST_FILTER:-}" -e PQZ_EXPECT_PINNED="${PQZ_EXPECT_PINNED:-}" -w "$HERE" "$PQZ_TEST_SESSION" sh -c '
+        echo $$ >"$HOME/pqz-session-test.pid"
         echo "# P6f tests (session) in $(. /etc/os-release; echo $PRETTY_NAME), $(openssl version), SDK $(dotnet --version), $(date -u +%FT%TZ)"
         dotnet test '"$PROJ"' -c Release -m:2 --no-restore -p:PqzSet="$PQZ_SET" ${PQZ_TEST_FILTER:+--filter "$PQZ_TEST_FILTER"} --logger "console;verbosity=normal"
         rc=$?
         echo "rc=$rc"
-        exit $rc' >"$OUT" 2>&1 && rc=0 || rc=$?
+        exit $rc' >"$OUT" 2>&1 &
+        tp=$!
+        trap 'stop_test; exit 143' TERM
+        trap 'stop_test; exit 130' INT
+        trap 'stop_test; exit 129' HUP
+        wait "$tp" && rc=0 || rc=$?
+        trap - TERM INT HUP
         # from here as run-tests.sh: the summary lines, the failed tests, a run of no test refused
         grep -E "^# P6f|sha256 loaded|Passed!|Failed!|Total tests|Passed:|Failed:|rc=" "$OUT" || :
         grep -E "^  Failed |error [A-Z]+[0-9]+:" "$OUT" || :
