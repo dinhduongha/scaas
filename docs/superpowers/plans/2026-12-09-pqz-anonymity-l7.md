@@ -6,8 +6,8 @@
 **Status:** PLAN, not started (2026-12-09), and **its `scaas-tui` tasks (Part B) do not start now** (owner
 2026-12-08: no `scaas-tui` work now): they start only when the owner resumes the TUI **and** branch `scaas-tui` is
 merged into `dev`. The plan is written now so the layer's frame is complete. The spec is SPECIFIED, scaas-app's
-screens and the browser PLANNED; nothing of the pool is built in any client. No review round of this plan has run
-(owner 2026-12-08: every pool plan is written first). Everything cryptographic below this layer is **UNAUDITED**
+screens and the browser PLANNED; nothing of the pool is built in any client.
+Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical Zether
 pool's L7 is [its own plan](2026-12-09-zether-anonymity-l7.md).
 
