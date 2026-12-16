@@ -53,13 +53,53 @@ seed's words (`SeedBackup`: shown once, three-word check, [CLI-SGN-0011](signers
 [CLI-SGN-0020](signers-clientkeys.md#CLI-SGN-0020)), and always as `SecretBytes`: one implementation in `ua-rs`, Rust-owned, zeroed on
 drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy calls under a lock with an explicit dispose, never
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
-rule). Sealed exits only otherwise: the sealed backup and the device link ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
+rule). Outside the view-key exception below, the only sealed exits are the backup and the device link
+([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
 a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
 [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
-[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)). No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
+[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)).
+On the web the [pool custody rule](#pool-web-custody) below limits that exception.
+No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
 `ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
+
+<a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
+Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
+through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
+its issuing wasm instance, pool family and use. A table index alone cannot identify it.
+Confirmed export returns only a local pool key handle for the view key's `SecretBytes`. Import accepts only
+a local pool key handle for those bytes. Raw bytes, foreign handles and ordinary `SecretBytes` handles on
+import, and both `secret_read` and `secret_write` on pool handles, fail with `Argument`. No copyable alias may
+expose the same secret. The production binding must pass an automated check for memory aliases, including
+through initialization results, and a transfer test between two fresh instances before enablement.
+
+**Transfer to a watching device** (SPECIFIED, 2026-12-15). The SDK uses the following procedure inside wasm.
+
+1. The watching device starts a single-use receive session for the chosen pool family. `ua-rs` generates a
+   fresh ephemeral KEM pair and keeps the secret behind the session handle. The exporter obtains the public
+   `kemPk` directly from the watching device's screen under [CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012).
+   The user confirms that recipient with the export disclosure. The SDK binds the approval to the exact
+   export and recipient shown. A decline releases nothing. Changing either after approval or reusing the
+   approval fails with `Argument` and releases nothing.
+2. For that approval alone, `ua-rs` [seals](signers-clientkeys.md#CLI-SGN-0044) the exact confirmed view-key
+   bytes to the approved `kemPk`, with empty associated data and a fixed purpose, `scaas/pqz/view-key/v1` for
+   PQZ or `scaas/zether/view-key/v1` for Zether. The caller delivers only the `Sealed` fields
+   (`version`, `scheme`, `mlkemCt`, `x25519Eph`, `ciphertext`) to the watcher, never to a node or log.
+   The transfer preserves the pool's view-key format and requires neither a wallet seed nor a signature.
+3. The receiver consumes the session on the first open attempt, including a failed attempt. Before copying
+   any field into wasm memory, the generated binding glue's copy included, check the fixed field lengths and
+   bound `ciphertext` by the pool's maximum export length plus the 16-byte tag. Each field crosses into wasm as a
+   byte-slice parameter the glue copies, never as a JS value the Rust code copies inside wasm. Open in `ua-rs` under the
+   session's purpose and place
+   the plaintext in a fresh local pool key handle usable only for import. A failed transfer yields no handle
+   and makes no registry read. A spent session or oversized input fails with `Argument`. Seal errors retain
+   their [original codes](#CLI-SDK-0013). Wipe the session secret and temporary plaintext on every exit.
+4. Run the ordinary import with the watched-UA notice before any registry read and all checks of
+   [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) or
+   [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087). The seal authenticates
+   no sender. Each device computes and displays its own `check` over the view-key bytes. Only the user's
+   confirmation of equality on the watching device lifts `ViewKeyCheckUnconfirmed` for issuance and re-export.
 
 ## 3. The vault
 
@@ -737,6 +777,8 @@ whose API version or feature bits differ from what it was generated against, or 
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
 
+The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (SPECIFIED).
+
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the
 native app comes before a wasm key host, Firefox and Safari re-open from a session key in `storage.session`, and the passkey
@@ -1049,6 +1091,25 @@ another part (`Argument`); which names it is used for is pqchat-core's closed li
 [CLI-PQC-0009](pqchat-core.md#CLI-PQC-0009)), never the store's. Bound: a tombstone takes its name's place in the manifest, so part
 `pqchat` holds at most one per name deleted so (`sessions` and the `prefs/…` names), under the 65,536 entries; a re-seal drops
 them. `accept_rollback(PqChat)` stays refused (H-2).
+
+<a id="pool-manifests"></a>
+**Pool records in a profile (CLI-UPR-0019, SPECIFIED, 2026-12-15).** Each ordinary wallet record of
+[ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) or
+[PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) remains a separate
+`SecureStore` item. Index these names in separate sealed, paged trees for Zether and PQZ. The anchored
+`sdk` manifest authenticates each tree by an optional root reference, revision and hash in fixed metadata.
+Reserve space for both roots within the manifest byte bound. Pool names, page references and their
+tombstones consume no slots in its ordinary list. The existing
+65,536-entry limit and `ProfilePartFull` still apply to that list, including its tombstones.
+
+Authenticate each child by its identity, revision and hash. Bound each page by the item byte limit and
+65,536 entries including tombstones or child references. Split before either limit is exceeded, including
+at the root. Bound traversal by the key length and reject cycles. Keep the same HMAC naming, associated
+data, revision checks, tombstone and re-seal rules throughout. Under the write lock make new items and
+pages durable before publishing their root by manifest compare-and-swap. Keep the previous tree readable
+until publication. A missing referenced page is `ProfileDamaged`, a stale or substituted page is
+`ProfileRollback`. Neither is an empty subtree. The [anchor comparison](#CLI-UPR-0028) and
+[export contents](#CLI-UPR-0018) stay unchanged.
 
 <a id="CLI-UPR-0020"></a>**CLI-UPR-0020** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;

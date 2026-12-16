@@ -446,8 +446,11 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
   a late dedication of a token with a published or pending request republishes it.
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
-  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
-  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`.
+  For the scope of version uniqueness across chains, see the well-formed list in
+  [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) for PQZ and
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087) for Zether.
+  The carried list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
   shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.
@@ -1223,3 +1226,89 @@ design): **a published payment request may name its key.** `UAPaymentRequestReco
 
 The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
 payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).
+
+<a id="late-dedication-notice"></a>
+**Payment by UA after a late dedication** (clarification 2026-12-15, Z-3, calls 77, 80 and 84, owner: no,
+SPECIFIED). While republication is pending, declined or unsuccessful, the SDK bases the notice on the latest
+published request for this `(ua, family, token)` under
+[ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054). If a request is published,
+the notice names the version payers by UA use. At count zero it says that no request is published and payment
+by UA is unavailable (`AnonRequestNone`). In either case the SDK warns that anyone may land a signed pending
+request until it lands or the count passes its `seq`. The notice follows whichever request lands first.
+
+**Zether hidden deposit recovery** (2026-12-15, Z-6, Z-7, owner: no, SPECIFIED). Ordinary transfers advance
+the same sender counter as pool deposits. A log-free reader therefore needs the original counter in
+[ZAP-0010](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) to check the transfer location.
+[ZAP-0074's deposit reader](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)
+preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
+[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
+
+<a id="zether-auditor-scan"></a>
+**Zether auditor scans across key replacement** (2026-12-15, Z-11, Z-12, owner: no, SPECIFIED).
+Each `zether_anon_audit_scan` is stateless. With the auditor handle alone, read every list from position
+zero at one final block and validate the complete read under
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) before local recovery.
+A failed read fails the scan. The SDK persists no auditor cursor, pages or results and consumes no wallet
+checkpoint. Restart, interruption and key replacement all cost a full scan. Records retained for display
+live only in the local result of that call.
+
+After a successful read, a [ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)
+`Argument` applies only to the deposit or spend passed to that call. Keep the refusal at its position,
+return no recovered fields for it and continue in order. This includes a copy encrypted for a different
+auditor under [CTR-ZTH-0095](CTR-ZTH-0095.md). Never infer the reason, retry with another key or change the
+external trace. Public fields remain available. The distinct PQZ evidence and restore requirements of
+[PQP-0036](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0036) still apply to PQZ.
+
+<a id="delivery-coverage"></a>
+**Delivery coverage per payment KEM key** (2026-12-15, Z-9, Z-14, owner: no, SPECIFIED). A list cursor proves
+nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
+the sealed checkpoint keeps the length of the contiguous delivery prefix processed under each verified
+`(family, version, kemPkHash)`. A missing entry starts at zero. Only keys the handle can rebuild and use
+count. Coverage neither confirms a dedication nor changes issuance rights.
+
+Bind each prefix to the exact ordered delivery records tried, including their positions, referenced
+bytes and immutable inputs to the opening and acceptance checks. Keep authenticated evidence of that
+content with the checkpoint. A note root alone cannot authenticate a delivery. On a reread, compare
+against that evidence **before** skipping any trial. For every affected key, invalidate coverage
+from the first changed or unverified record onward. Start at zero if no prefix can be verified.
+Apply this also to absent keys before replacing the cached bytes, so their return cannot restore stale
+coverage. Recompute affected scan results from the accepted read and merge them by delivery identity.
+
+At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
+a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
+unchanged. Apply the [replay read policy](#delivery-replay-policy) before using cached inputs.
+Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
+scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
+that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
+checkpoint and roll coverage back with it on a reorganisation.
+
+**Storage failure (2026-12-15, Z4-24, Z-15, Z4-29, owner: no, SPECIFIED).** Stage the changed records under a fresh
+revision. Once every required item is durable, publish the checkpoint, coverage and revision together
+by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name,
+return no partial results and send nothing. A failure before publication leaves the previous revision
+in force. An error after publication can leave the new revision visible. Before retrying, even in the
+same session, read the stored checkpoint and apply the [profile anchor rule](CLI-UPR-0028.md) where
+applicable. Reconcile the in-memory cursor, coverage and local state with that complete revision,
+ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
+This applies over a plain store and over [a user profile](../clients/scaas-sdk.md#pool-manifests).
+Hidden sets keep the same commit order in memory only.
+
+The two designs define their own replay inputs
+and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
+[PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
+
+<a id="delivery-replay-policy"></a>
+**Read policy for delivery replay** (2026-12-15, Z-13, Z-14, owner: no, SPECIFIED). Replay includes
+previously [covered deliveries](#delivery-coverage). Recheck the evidence on failover or a change
+of read policy even when the usable keys are unchanged. Count cached inputs only
+where authenticated local records bind the exact bytes, including pointed-to code, to the chain, pool,
+final block hash and sources that returned them. Apply [ARCH-POS-0015](ARCH-POS-0015.md) and
+[CLI-UAL-0031](CLI-UAL-0031.md) to the **current** endpoint list, source eligibility and agreement setting.
+The same eligible source in failover, or the same strict majority in agreement mode, must cover the
+entire read at that block, including the registry data and every replay input. Separate page majorities,
+unchanged counts and a canonical checkpoint cannot establish this.
+
+If that evidence is missing or insufficient, start a fresh read from zero under the current policy.
+Reread the complete ordered pages and all referenced bytes needed for replay together with the registry
+data, bypassing ineligible caches. Do this before decapsulation, even after restart. If the read fails,
+refuse replay without publishing results or advancing coverage or the checkpoint.

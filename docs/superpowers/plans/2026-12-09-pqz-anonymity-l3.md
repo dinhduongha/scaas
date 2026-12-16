@@ -1437,7 +1437,12 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
 
 - [ ] **Step 1: Write the failing tests:** `recover_one_history_on_spend_handle` (a public and a hidden
   self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass);
-  `full_handle_trace_equals_spend_trace_but_q5` (the hidden self-deposit's amount `unknown`, a step A's `w` on
+  `recover_rejects_altered_step1_credit` (PQP-0091). With a spend handle, recover the pending deposit from
+  each genuine step-1 recovery row of `seeds.json` (self and other owner). Change just one byte of stored
+  `u` so it still decodes canonically. Keep `v_t`, the seed and the commitment unchanged so
+  the same digits reach the byte comparison. Assert that `poolRecover` rejects that credit and that the
+  decrypt counter stays at zero in both runs.
+  Also test `full_handle_trace_equals_spend_trace_but_q5` (the hidden self-deposit's amount `unknown`, a step A's `w` on
   that line `unverified`, a public withdraw on it with its record's amount); `change_leaf_mismatch_drops_line`;
   `wmemo_checked_against_cw`; `creator_memo_checked_against_leaf`; `restored_payee_finds_7_of_10_after_3`;
   `recover_answer_fields` (the answer's keys listed; none of the five forbidden values);
@@ -1523,7 +1528,10 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   red while a missing word reads as a word not given: the line never starts again; the control, a head below
   the leaf count with its word withheld: not advanced, not named unmatched).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets.
-- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `recover-skips-change-leaf` killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=17`): `recover-skips-credit-comparison` omits only the byte comparison
+  of the re-encrypted pair with stored `(u, v_t)`, leaving the commitment check intact.
+  `recover_rejects_altered_step1_credit` must fail because the mutant accepts the altered credit.
+  `recover-skips-change-leaf` killed by
   `change_leaf_mismatch_drops_line`; `recover-full-handle-claims-verified` killed by
   `full_handle_trace_equals_spend_trace_but_q5`; `recover-returns-rho-prime` killed by `recover_answer_fields`;
   `recover-skips-cw` killed by `wmemo_checked_against_cw`; `recover-continuation-unchecked` (a later run trusts the head without the recheck) killed by
@@ -1876,7 +1884,7 @@ every policy guard exists (P-17).
 - Produces, per wrapper: **every pool call** of PQP-0115's list beside its PQZ calls (the builders and digests,
   the signing calls, the derivations, the delivery, the proving and reading calls, the view-key calls, the verdict
   assembly), with custody and the ABI and no cryptography; `ua-py`, `ua-go`, `ua-cs` and `ua-qt` through `ua-c`'s
-  command door (controller call 10). No wrapper answers "no entry point" for a pool list (ruling 3): each has a
+  command door (controller call 10). Each wrapper in this task has a
   reader of the typed rows (`typed.json`, `typed-signer.json`, `auth.json`, the registry's request rows of
   `ua/payment_request.json`, the router's `UAPqzPoolExclude` rows, the `UAPqzPoolDepositHidden` envelope digest of
   `typed/typed_ops.json`, each read from its own file and generated once; P-21; fix round 2, R2-12), the derivation rows (`derive.json`,
@@ -1939,9 +1947,7 @@ package has **no** call that takes, returns or derives a secret (a seed, a deriv
 and none that signs, derives, seals, opens, proves or decrypts; it gains no pool hash, KEM or AEAD code. **The path
 through `ua-dart-frb`:** for every signing row, the digest `ua-dart` builds from the row's named fields is the digest
 `ua-dart-frb`'s signing call signs for the same fields (the signature that call returns verifies under the row's key
-over `ua-dart`'s digest). The derivation, delivery, proving and reading rows are read by `ua-dart-frb`'s readers of
-Task 23 and by none in `ua-dart`: `ua-dart`'s line in RFP-0008's table for such a list says "no entry point" and names
-`ua-dart-frb`'s reader, the one exception PQP-0115's Change of 2026-12-14 allows.
+over `ua-dart`'s digest). Task 25 records the readers for both packages under RFP-0008.
 
 **Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, A-3).** PQP-0115's Change of 2026-12-14: the Dart builders and both digests also cover the two
 payment records PQP-0112's table signs, `UAPaymentKemRecord` and `UAPaymentRequestRecord` (rows
@@ -2010,8 +2016,9 @@ entries of the rules that move into the component docs; Modify `scripts/vector_r
   built.
 - [ ] **Step 2:** the refusal lists of this plan: their lines in RFP-0008's table, or the same lines in
   `runs/2026-12-09-pqz-pool-l3-refusal-lists.txt` for S6's round; one reader per signer named in each line, `ua-c`
-  among them; `ua-dart`'s line says "no entry point" and names `ua-dart-frb`'s reader for every list but the
-  typed and display ones (P-8, P-22).
+  among them. Under [PQP-0115's Change of 2026-12-14](../specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115),
+  name Task 23b's own `ua-dart` reader for each public struct builder, digest and display check. For every
+  other pool operation record `no entry point` for `ua-dart` and name Task 23's `ua-dart-frb` reader (P-8, P-22).
 - [ ] **Step 3:** G-docs, `python3 scripts/test_docs_check.py`, G-fmt.
 - [ ] **Step 4: Commit** `pqz-pool L3 T25: docs and vector index`.
 

@@ -196,23 +196,21 @@ that pool, off-chain or published (ZAP-0054): a payment through a published requ
 separate receiving channel is a pool-dedicated version the user publishes under, with no second dimension
 (controller call 74, review R3-X-1). The KEM root and `ivkSeed_v` take no chain, so version `v` is one key on every
 chain: a dedication is keyed by `(ua, 2, version)` on every chain, the wallet takes a version number unused in every
-registry it uses (versions are write-once in any order, so any unused `u64` serves) and refuses that number on another
-chain except for the same dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated
+registry it uses (versions are write-once in any order, so any unused `u64` serves). Only the identical
+`(chainUid, token)` can reuse that dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated
 limit): a pool dedicated after it already received under a shared version is seen by the per-version key only from the
 dedication point (a block of the pool's chain) onward; its earlier deliveries stay under the shared version, and
 showing them takes that version's key too, which opens every other pool on it; requests already issued for the pool
 under the shared version stay usable (a request has no expiry or amount field, and the payer reads no registry state
 for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer; from
-the dedication the wallet issues no new request for the pool under the shared version. A pool with a published
-request keeps it as `paymentRequestLatest` (write-once), so payers by UA would keep paying under the earlier version,
-and a signed request still pending (PQP-0116: kept until it lands or its `seq` is passed; anyone may land it) would land
-under it: for a pool with a published or a pending request the wallet republishes the pool's request under the
-dedicated version (one `setPaymentRequest`, a transaction the user confirms), sent once the version's
-`setPaymentKemKey` has landed, final by the chain's rule (the registry refuses a request under an unpublished version,
-`UAPaymentRequestVersion`); until that request lands, and while the user declines it or its send fails, the display
-says that payers by UA pay under the earlier version (controller calls 77, 80, 84; reviews R3-X-3, R4-C-1, R4-S-2). No funds are at risk: the spend
-key and the root view keys see every version. The wallet's default: dedicate at the pool's first payment request when
-the user wants a per-pool key. **The dedications never rest on one device's memory** (controller call 71, review
+the dedication the wallet issues no new request for the pool under the shared version. For a pool with a
+published or signed pending request, the wallet offers to republish under the dedicated version. It sends one
+user-confirmed `setPaymentRequest` only after `setPaymentKemKey` is final on that chain (the registry rejects an
+unpublished version with `UAPaymentRequestVersion`). The [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice)
+names the latest published version only when a request has landed. With only a signed pending request, it shows
+that payment by UA is unavailable and warns that anyone may land the request (PQP-0116, controller calls 77, 80, 84).
+The spend key and the root view keys see every version. By default the wallet dedicates a version at the pool's
+first payment request when the user wants a per-pool key. **The dedications never rest on one device's memory** (controller call 71, review
 R2-Z-2): the registry shows how many versions a UA has, never which pool uses which, except through a published
 request, which names its token and version (review R3-X-4), so a wallet restored from the seed, and any handle that
 holds no dedication list, issues no payment request until the user has confirmed the dedications once, for every

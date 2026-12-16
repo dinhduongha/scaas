@@ -1145,8 +1145,9 @@ Zether side in its own files):
     verified" and approves nothing by default; the vector adds a member's own role-2 attestation handed for another's
     version (PQP-0090, PQP-0116, PQP-0117; ZAP-0053, ZAP-0077, ZAP-0078; review R4-X-2).
 84. A late dedication's republication is sent once the version's `setPaymentKemKey` has landed, final by the chain's
-    rule; declined or failed, the display keeps saying payers by UA pay under the earlier version; the dedication point
-    is re-read from the `UAPaymentKemSet` event, display data absent when the logs are not served (PQP-0116, PQP-0117,
+    rule. If declined or unsuccessful, the [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice)
+    still follows publication state. The dedication point is re-read from the `UAPaymentKemSet` event,
+    display data absent when the logs are not served (PQP-0116, PQP-0117,
     PQP-0126; ZAP-0077, ZAP-0078, ZAP-0087; review R4-S-2).
 85. Both public-deposit rows take a payee UA alone, as the hidden deposit's, with `AnonRequestNone` and
     `AnonRequestUnverified`; both `KemVersionDedicated` tests cover the publication in both directions, the dedicated
