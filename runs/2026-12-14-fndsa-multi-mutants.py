@@ -1499,7 +1499,7 @@ TASKS = {
         ),
         (
             "RR1-3: a test in a gone session run",
-            [(SESSION, '        docker exec "$PQZ_TEST_SESSION" true >/dev/null 2>&1 || {\n', "        {\n")],
+            [(SESSION, '        docker exec "$PQZ_TEST_SESSION" true >/dev/null 2>&1 || {\n', "        true || {\n")],
             MUT_TESTS,
             "FAIL: test_a_gone_session_aborts",
         ),
