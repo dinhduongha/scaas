@@ -2882,10 +2882,13 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
   entries moves by more than the bytecode's own shift, and each moved pin is in the commit old → new.
 
 - [ ] **Step 1: Write the failing tests**, each through the real token and registry, the registry configured with
-  the Solidity caps of the Change's table (and, apart, with the precompile-path caps):
+  the Solidity caps of the Change's table (and, apart, with the precompile-path caps). Controller call T24c-1 (2):
+  a verdict is signed through stand-in verifiers at each kind's cap (the fixture's `SlhStandIn` form), the bound
+  tested on the real registry views; each kind's real-signature acceptance stays in the registry's vector rows; no
+  `ffi` signer (a fixed vector cannot sign a verdict digest):
   `test_verifierKind_<kind>_strictAccepted` for each of the four kinds, at init and through a proposal and its
   confirm, and `test_verifierKind_<kind>_verdictLands`, a debit of an `OFFCHAIN` token landing with a verdict that
-  kind signed (the registry's own signature vectors of the kind; no stand-in verifier), with its negatives, one
+  kind signed (through the kind's stand-in verifier, T24c-1 (2)), with its negatives, one
   change each: the verdict signed over another statement, by another key of the kind;
   `test_verifierKind_msigOfNewKinds_lands` (a 2-of-3 of `fndsa512`, `slhdsa128s`, `p256`);
   `test_verifierKind_mldsa87_uncached_refused_thenCachedLands` (no precompile: refused before the last cache part,
