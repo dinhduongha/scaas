@@ -52,6 +52,8 @@ pub mod kem;
 mod kem;
 #[cfg(feature = "wallet")]
 mod manifest;
+#[cfg(feature = "wallet")]
+mod mldsa_signer;
 #[cfg(feature = "vectors")]
 pub mod pairing;
 #[cfg(all(feature = "wallet", not(feature = "vectors")))]
@@ -139,6 +141,8 @@ pub use manifest::{
     AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, Manifest, ManifestEntry, NativeEntry,
     PqzHeldEntry,
 };
+#[cfg(feature = "wallet")]
+pub use mldsa_signer::MlDsaSigner;
 #[cfg(feature = "vectors")]
 pub use pairing::NonceSlotProbe;
 #[cfg(feature = "wallet")]
@@ -236,7 +240,8 @@ pub enum Error {
     /// A Falcon signature this build made that does not verify under its own key: a fault (CLI-UAL-0066, FR-12); nothing
     /// returned.
     FalconSelfCheck,
-    /// The signing policy refused the typed data: it is not what the `Expect` says the user confirmed (spec §5.4, MD-9).
+    /// The signing policy refused the typed data: it is not what the `Expect` says the user confirmed (spec §5.4, MD-9); or a
+    /// purpose an [`MlDsaSigner`] was not built for.
     PolicyRefused,
     /// A WebAuthn assertion that is not the chains' form for the expected challenge, or does not verify (spec §5.6).
     WebAuthnAssertion,
