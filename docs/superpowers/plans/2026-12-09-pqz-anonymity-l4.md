@@ -36,8 +36,8 @@ read here only for the SDK-side calls the SDK spec names: the
 [PQZ node](../specs/2026-12-08-pqz-anonymity-node.md) (PQP-0128 … PQP-0131). The specs are not reopened here: a task
 cites a rule by its id and restates only the values a test asserts.
 
-**Status:** PLAN, not started (2026-12-09), not reviewed (owner 2026-12-08: the pool plans are written first, the
-review round comes after). Nothing of L4 is built. Everything this plan builds that touches a key, a proof or a
+**Status:** PLAN, not started (2026-12-09). Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
+reached `dev` in PR #108. Nothing of L4 is built. Everything this plan builds that touches a key, a proof or a
 verdict is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: the Zether pool's SDK
 layer has its own plan; what the two share is named in controller call 2.
 
