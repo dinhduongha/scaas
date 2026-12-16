@@ -820,10 +820,14 @@ fn no_majority(e: RpcError, malformed: usize, at: &str) {
 async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
     let (good, _) = gateway(verdict(3)).await;
     // Q14: two 2xx answers without `pqzVerdict` (different bodies), and two whose `pqzVerdict` holds only `validUntil`
-    // (different expiries), each beside one good answer
+    // (different expiries) beside a well-formed `pqzVerdictSig`, so only the verdict's content refuses them; each beside
+    // one good answer
     let bare = |n: u64| answers(json!({"serves": true, "epoch": n}));
     let expiry = |t: &str| {
-        answers(json!({"pqzVerdict": {"validUntil": t}, "pqzVerdictSig": {"signature": "0x01"}}))
+        answers(json!({
+            "pqzVerdict": {"validUntil": t},
+            "pqzVerdictSig": {"keyData": "0x", "signature": "0x01", "members": []},
+        }))
     };
     let (x1, _) = gateway(bare(1)).await;
     let (x2, _) = gateway(bare(2)).await;
