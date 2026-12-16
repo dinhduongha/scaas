@@ -1405,7 +1405,7 @@ TASKS = {
             "CX-2: a self-test price above 2^63 - 1 accepted",
             [(ADD_SCHED, "        or not 0 < mst <= GAS_MAX\n", "        or mst <= 0\n")],
             SCHED_CHECK,
-            "AssertionError: --fndsa-multi self-test price 2^63",
+            "AssertionError: ('self-test price 2^63'",
         ),
         (
             "CX-2: the bound one below the plugin's long",
