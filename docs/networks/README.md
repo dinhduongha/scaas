@@ -460,6 +460,10 @@ relayer can check it. Cost: a new DEX reaches users only with a chain profile up
 Change (2026-11-09, group 3i): a chain profile also lists its services, the `chain_contract` rows of kind `service` (the
 node's `[[chains.services]]` today, [NODE-JOB-0025](../node/job-api.md#NODE-JOB-0025)), advisory as the DEX list is: a client
 warns for a service off the list.
+Change (2026-12-16, controller call, owner: no; re-review 9, RR9-5): a chain profile of every family also carries
+`pay_meta_any_lane` (bool): whether the family's pay-meta entry accepts a payment on a lane other than
+`payLane(pay_ref)` ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)). SPECIFIED: true on the EVM; false on every
+other family until its `ua-<family>` round sets it (PLANNED). A client reads it from its own pinned chain profile.
 
 <a id="chain-forks"></a><a id="NET-ALL-0025"></a>**NET-ALL-0025** — **A chain we run that forks becomes a new chain, and
 no two chain profiles share a `chain_uid`.** Owner ruling 2026-10-08; the one-word form is the owner's Change of 2026-12-02

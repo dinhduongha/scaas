@@ -1668,7 +1668,7 @@ its build reads none: the merged hidden landing test below also asserts zero rea
 path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an association token as the control. Mutant
 `merged-form-reads-an-association-path`, killed by it.
 
-**Added (re-review 4, P4-24; PQP-0093's chosen change).** A passed change under
+**Added (re-review 4, P4-24; PQP-0093's chosen change, QR §3 "Requested output").** A passed change under
 `CREATOR` takes the optional chosen change `q`, kept with the operation apart from the request and the payout,
 and handed to L3's proving call as the change value on every build (Task 31 for the retries). Test
 `chosen_change_refused_when_a_deferred_fee_changes_it`: a linked two-step step A from a note of 100 with

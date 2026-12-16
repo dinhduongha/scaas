@@ -24,7 +24,7 @@ sizes from pq-zero-knowledge.md and the Zether prover's vectors.
 
 Change (owner 2026-11-28, owner: yes): the QR spec's open questions Q1 and Q4 ruled as recommended: Q1 the animated class bound k ≤ 72 (≈ 82 KB, ≈ 15–20 s at 5 frames a second), fixed after the §11 simulation and measurement; Q4 no bulk-by-hash node endpoint in this frame (the bulk file, a PqChat / Matrix attachment, later the Arweave store).
 
-Change (owner 2026-11-28, owner: yes; status: SPECIFIED): confidential operations are importable for scan and submit only (`relayer` not bound to the scanner: the signer's choice, unbound by default or bound to a named relayer; `Limits::max_native_cost`; the fixed review line "amount hidden: you pay <quote>, and this client cannot tell whether you receive anything"); no amount of a confidential transfer travels in any QR payload (a claimed amount invites fraud: the amount paid on chain can differ), and nothing in a payload is decrypted (ARCH-POS-0013); the SDK's JSON cap rises to 1 MiB when built.
+Change (owner 2026-11-28, owner: yes; status: SPECIFIED): confidential operations are importable for scan and submit only (`relayer` not bound to the scanner: the signer's choice, unbound by default or bound to a named relayer; `Limits::max_native_cost`; the fixed review line "amount hidden: you pay <quote>, and this client cannot tell whether you receive anything"); a confidential `signed-op` never states its hidden amount (a claimed amount invites fraud: the amount paid on chain can differ), and nothing in a payload is decrypted (ARCH-POS-0013); the SDK's JSON cap rises to 1 MiB when built.
 
 Change (controller 2026-11-28; owner: no, owner may override; status: SPECIFIED; after the Fable post-review of 2026-11-28,
 A-6, A-7, D-6 to D-8, E-5, E-6, F-4, F-5): the means of the Q7 ruling. (a) The confidential import runs the built checks of
@@ -33,9 +33,14 @@ A-6, A-7, D-6 to D-8, E-5, E-6, F-4, F-5): the means of the Q7 ruling. (a) The c
 reads `to` / `payment.to`, which no confidential struct has, so none runs. (b) The cost cap the ruling names is the chain profile's
 self-relay cap: `Limits::max_cost` with `max_gas` on the EVM, `Limits::max_native_cost` on another family, where a chain without
 its row spends nothing (`FeeAboveCap`). (c) "No amount" forbids a field that states, claims or declares the hidden amount
-(none in the envelope, an added one `QrFieldUnknown`; `QrConfidentialAmount` for a `receive` or `pay-request`); the public fields
+in a confidential `signed-op` (an added envelope field is `QrFieldUnknown`). For the owner's 2026-12-16 clarification
+of Q7 and off-chain requests see [CLI-QR-0002](CLI-QR-0002.md). The public fields
 a signed struct carries itself (an unshield's `amount` and `recipient`, an unwrap's `amount` and `minOut`, `shieldIn`,
 `decoyFee`, `fee`, `beneficiaryUA`) stay signed and are shown as that operation's public fields, the fixed line naming which.
 (d) The default is unbound in every class, class (c) included, its review warning that a public bulk plus the info part lets
 anyone land it. (e) Residual: an unbound operation landed first by the partner or anyone holding it costs the scanner a reverted
 relay under its cap; the scanner avoids it by asking for a binding to its payer address or by declining (spec §11).
+
+Request pins (owner: no, status: SPECIFIED). [QR §4.4](../superpowers/specs/2026-11-28-qr-payloads.md#request-parts)
+defines the separate list of pinnable PQZ payout keys. Check both the transport pins and the key record's
+hashes under PQP-0092. The signed-operation path table does not apply to requests.

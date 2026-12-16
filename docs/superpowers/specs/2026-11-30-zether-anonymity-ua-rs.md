@@ -259,7 +259,7 @@ each of several chains under one version, every pair shown; the list's form belo
 token dedicated after it already received under a shared version is seen by the per-version key only from the
 dedication point (a block of the token's chain) onward; its earlier deliveries stay under the shared version, and
 showing them takes that version's key too, which opens every other token on it; requests already issued for the token
-under the shared version stay usable (a request has no expiry or amount field, ZAP-0055, and the payer reads no registry
+under the shared version stay usable (a request has no expiry or fixed amount, ZAP-0055, and the payer reads no registry
 state for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer;
 from the dedication the wallet issues no new request for the token under the shared version. For a token with a
 published or signed pending request, the wallet offers to republish under the dedicated version. It sends one

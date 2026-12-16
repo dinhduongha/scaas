@@ -20,7 +20,8 @@ only what this repository holds of it: what its view-model contract must carry f
 there); nothing for the browser (PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md)); nothing in
 scaas-app's default build (it links no SDK); no pool operation in the console and dApp (§23.16 question 6); no
 notification, no background scan, no summed figure and no download display until §23.16's questions are answered;
-nothing for a payment request carried as a PqChat message or a QR payload (PLANNED); no cryptography, transport or
+nothing for a payment request carried as a PqChat message or a QR payload
+(SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081), outside this plan); no cryptography, transport or
 byte format in a client ([CLI-TUI-0017](../../clients/scaas-tui.md#CLI-TUI-0017)); nothing of the PQZ pool.
 
 **Architecture:** `scaas-tui` links `scaas-sdk` as a crate and draws what the SDK gives: a prepared value's review
