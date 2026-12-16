@@ -26,7 +26,8 @@ import {PoolEntryBase} from "./harness/PoolEntryFixture.t.sol";
 ///         `derivations.json` seed, every draw from a seeded stream) proves it through `vm.ffi`, forge lands it, step by step.
 ///         Each page set is the token's every storage word written since the history began (`vm.accesses`) and the runtime
 ///         code of every contract the token created (the SSTORE2 records: deliveries, credits, transfer records), each word
-///         read back against the views at the pinned layout (`test/v2/layout/namespaces.json`, `zetherPool`). Without
+///         read back against the views at the pinned layout (`test/v2/layout/namespaces.json`, `zetherPool`), and its
+///         `expect` (review C-10): what each handle's `poolScan` finds, from the notes the prover reports it sealed. Without
 ///         `ZETHER_POOL_HISTORY` (the built prover) the test is skipped; `POOL_STATE_VECTORS=1` writes the file, otherwise
 ///         the run compares it. From `smartcontracts/evm` (each step in `scripts/capped`):
 ///         `cargo build --release --example zether_pool_history --features zether,vectors,signers` (clients/ua-rs), then
@@ -60,6 +61,29 @@ contract PoolStateVectorsTest is PoolEntryBase {
     mapping(address => mapping(uint256 => uint256)) internal pend;
     /// L3 Task 23: the history's token has `auditorLink` on and every withdraw carries the link
     bool internal linked;
+    /// the history's token has ragequit mode `CREATOR` (the history's `creator`)
+    bool internal creatorTok;
+    /// the history uses the `msig` and the group-key UA (their member handles enter its `expect`)
+    bool internal groupHistory;
+
+    /// The note a landed delivery seals, as the prover reported it (review C-10; fields in the JSON's key order).
+    struct Sealed {
+        uint256 k;
+        uint256 kemVersion;
+        bytes32 label;
+        bytes32 leaf;
+        bool passed;
+        string seed;
+        bytes32 ua;
+        uint256 v;
+    }
+
+    /// by `keccak256(token, leaf)`: the note sealed to its payee, and the nullifier a landed spend of it published
+    mapping(bytes32 => Sealed) internal sealedOf;
+    mapping(bytes32 => bytes32) internal spentNf;
+    /// the leaf index of the spend [`_spendReq`] built last (`NONE`: no spend pending)
+    uint32 internal spendAt = NONE;
+    uint32 constant NONE = type(uint32).max;
 
     function setUp() public {
         vm.skip(bytes(vm.envOr("ZETHER_POOL_HISTORY", string(""))).length == 0);
@@ -175,6 +199,23 @@ contract PoolStateVectorsTest is PoolEntryBase {
         if (!ok) revert(string.concat(what, ": ", vm.toString(ret)));
     }
 
+    /// The note the prover reports it sealed to a payee (`note`, absent without one), kept by its leaf (review C-10).
+    function _sealed(address t, string memory r) internal {
+        if (!vm.keyExistsJson(r, ".note")) return;
+        _keep(t, abi.decode(vm.parseJson(r, ".note"), (Sealed)));
+    }
+
+    function _keep(address t, Sealed memory n) internal {
+        sealedOf[keccak256(abi.encode(t, n.leaf))] = n;
+    }
+
+    /// The spend [`_spendReq`] built last landed with `nf`: kept by the spent leaf (review C-10).
+    function _spent(address t, bytes32 nf) internal {
+        require(spendAt != NONE, "a spend without its request");
+        spentNf[keccak256(abi.encode(t, IZetherPool(t).poolLeaves(spendAt, 1)[0]))] = nf;
+        spendAt = NONE;
+    }
+
     /// `[w0, …, w5]` of the account struct and `[{slot, word}]` of its `bytes` points' data (zether-prover `state`'s words).
     function _accountWords(address t, bytes32 ua) internal view returns (string memory words, string memory data) {
         uint256 base = uint256(keccak256(abi.encode(ua, ZROOT + 8)));
@@ -257,6 +298,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         );
         (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
         _ok(ok, ret, "mtxPoolDepositHidden");
+        _sealed(t, r);
         o.label = abi.decode(ret, (bytes32));
         assertEq(o.label, vm.parseJsonBytes32(r, ".label"), "the label is ua-rs's");
         o.salt = bytes16(uint128(uint256(_w(vm.parseJsonBytes(r, ".transfer"), 13 * 32))));
@@ -276,6 +318,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         string memory r = _ffi(_publicReq(t, i, dep, extra));
         (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
         _ok(ok, ret, "mtxPoolDepositPublic");
+        _sealed(t, r);
         o.label = vm.parseJsonBytes32(r, ".label");
         assertEq(IZetherPool(t).poolDeposit(o.label).depositor, dep, "the label is ua-rs's");
         o.salt = bytes16(vm.parseJsonBytes(r, ".salt"));
@@ -401,6 +444,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         internal
         returns (string memory)
     {
+        spendAt = index;
         return string.concat(
             "{",
             _s("cmd", cmd),
@@ -475,6 +519,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
         }
         IZetherPool(t).mtxPoolWithdraw(w, d, _link(r), vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
+        _spent(t, nf);
+        _sealed(t, r);
     }
 
     /// A hidden-amount withdraw of `amount` to seed `to`'s Zether UA, the auditor copy at the token's current epoch, no
@@ -529,6 +575,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         ZetherPoolTypes.ZetherPoolDelivery memory none;
         IZetherPool(t).mtxPoolWithdrawHidden(w, c, s, none, _link(r), vm.parseJsonBytes(r, ".proof"));
         nf = w.nullifier;
+        _spent(t, nf);
         pend[t][to] += amount;
     }
 
@@ -622,6 +669,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         (bool ok, bytes memory ret) = t.call(vm.parseJsonBytes(r, ".calldata"));
         _ok(ok, ret, "mtxPoolRagequit");
         assertTrue(IZetherPool(t).poolNullifier(vm.parseJsonBytes32(r, ".nullifier")).kind != 0, "the ragequit landed");
+        _spent(t, vm.parseJsonBytes32(r, ".nullifier"));
     }
 
     // ------------------------------------------------------------------ the words
@@ -787,6 +835,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
         z.ragequitMode = creator ? 1 : 0;
         z.auditorLink = linked;
         dMode = compact ? 1 : 0;
+        creatorTok = creator;
         IFactoryToken.TokenConfig memory c = _pcfg(2, !creator, z);
         if (!creator) {
             c.features |= uint256(1) << GovernanceBits.AUDITOR;
@@ -817,11 +866,84 @@ contract PoolStateVectorsTest is PoolEntryBase {
             _n("deliveryCount", p.poolDeliveryCount()),
             ',"deliveryFirst":0,',
             _n("deliveryEnd", end),
-            ',"words":[',
+            ',"expect":[',
+            _expect(t, end),
+            '],"words":[',
             words,
             '],"code":[',
             code,
             "]}"
+        );
+    }
+
+    /// The handles the history uses: each seed's Zether UA and native id, and with [`groupHistory`] `a`'s and `b`'s member
+    /// handles of the `msig` and `a`'s of the group-key UA.
+    function _handles() internal view returns (uint256[] memory hs, bytes32[] memory uas) {
+        uint256 n = groupHistory ? 7 : 4;
+        (hs, uas) = (new uint256[](n), new bytes32[](n));
+        for (uint256 i; i < 2; ++i) {
+            (hs[2 * i], uas[2 * i]) = (i, _ua(i));
+            (hs[2 * i + 1], uas[2 * i + 1]) = (i, _nid(i));
+        }
+        if (groupHistory) {
+            (hs[4], uas[4], hs[5], uas[5], hs[6], uas[6]) = (0, MSIG_UA, 1, MSIG_UA, 0, GROUP_UA);
+        }
+    }
+
+    /// Review C-10 (ZAP-0079): per handle of the history, the notes its `poolScan` finds over the page set (versions
+    /// `[1]`, the history's `creator`, no kept entries): each delivery record below `end` whose position lies below the
+    /// leaf count and holds the leaf of a note the prover sealed to that handle (its seed and UA), in record order; its
+    /// `nullifier` where a landed spend published it, else null.
+    function _expect(address t, uint64 end) internal view returns (string memory) {
+        IZetherPool p = IZetherPool(t);
+        bytes32[] memory leaves = _leaves(p);
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory d = _deliveries(p);
+        (uint256[] memory hs, bytes32[] memory uas) = _handles();
+        string[] memory parts = new string[](hs.length);
+        for (uint256 j; j < hs.length; ++j) {
+            string[] memory ns = new string[](end);
+            uint256 n;
+            for (uint256 i; i < end; ++i) {
+                uint32 at = d[i].leafIndex;
+                if (at >= leaves.length) continue;
+                bytes32 key = keccak256(abi.encode(t, leaves[at]));
+                Sealed storage s = sealedOf[key];
+                if (s.ua != uas[j] || keccak256(bytes(s.seed)) != keccak256(bytes(seeds[hs[j]].id))) continue;
+                ns[n] = string.concat(n == 0 ? "" : ",", _noteOut(p, at, s, spentNf[key]));
+                ++n;
+            }
+            parts[j] = string.concat(
+                j == 0 ? "" : ",",
+                "{",
+                _s("seed", seeds[hs[j]].id),
+                ",",
+                _s("ua", vm.toString(uas[j])),
+                ',"notes":[',
+                _join(ns, 0, n),
+                "]}"
+            );
+        }
+        return _join(parts, 0, hs.length);
+    }
+
+    function _noteOut(IZetherPool p, uint32 at, Sealed storage s, bytes32 nf) internal view returns (string memory) {
+        if (nf != 0) assertTrue(p.poolNullifier(nf).kind != 0, "the nullifier is published");
+        return string.concat(
+            "{",
+            _n("position", at),
+            ",",
+            _n("v", s.v),
+            ",",
+            _s("label", vm.toString(s.label)),
+            ",",
+            _n("k", s.k),
+            ",",
+            _n("kemVersion", s.kemVersion),
+            ",",
+            _b("passed", s.passed),
+            ',"nullifier":',
+            nf == 0 ? "null" : string.concat('"', vm.toString(nf), '"'),
+            "}"
         );
     }
 
@@ -836,6 +958,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
             _s("token", vm.toString(t)),
             ",",
             _s("chainUid", vm.toString(NormalZetherToken(t).chainUid())),
+            ",",
+            _b("creator", creatorTok),
             extra,
             ',"pageSets":[',
             sets,
@@ -1307,10 +1431,13 @@ contract PoolStateVectorsTest is PoolEntryBase {
         require(msg.sender == address(this), "the writer's own call");
         string memory r = _ffi(_publicReq(t, 0, _nid(0), string.concat(",", _payee(1, 1), ",", _n("count", MANY))));
         bytes[] memory cd = vm.parseJsonBytesArray(r, ".calldata");
+        Sealed[] memory ns = abi.decode(vm.parseJson(r, ".note"), (Sealed[]));
         assertEq(cd.length, MANY, "one calldata per deposit");
+        assertEq(ns.length, MANY, "one sealed note per deposit");
         for (uint256 i; i < cd.length; ++i) {
             (bool ok, bytes memory ret) = t.call(cd[i]);
             _ok(ok, ret, "mtxPoolDepositPublic");
+            _keep(t, ns[i]);
         }
     }
 
@@ -1345,6 +1472,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
     /// `b` 1.
     function history(uint256 i) external {
         require(msg.sender == address(this), "the writer's own call");
+        groupHistory = i == 7 || i == 13;
         if (i == 0) _lineage("lineage_bundle", false, 0, 1);
         else if (i == 1) _creator("creator_bundle", false, 0, 1);
         else if (i == 2) _lineage("lineage_compact", true, 0, 1);
@@ -1370,7 +1498,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
             this.history(i);
         }
         string memory out = string.concat(
-            '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs. Test keys and test seeds only. UNAUDITED.",\n  ',
+            '{\n  "comment": "Written by smartcontracts/evm/test/zether/pool/PoolStateVectors.t.sol (POOL_STATE_VECTORS=1), do not edit: the raw storage words and created code of the pool histories the reading calls take (zether-pool L3 Task 20); proofs by clients/ua-rs/examples/zether_pool_history.rs; per page set, expect: per handle, the notes poolScan finds, from the notes the prover sealed (review C-10). Test keys and test seeds only. UNAUDITED.",\n  ',
             _n("chainId", block.chainid),
             ',\n  "histories": [\n    ',
             histories,

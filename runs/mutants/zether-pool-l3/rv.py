@@ -144,8 +144,8 @@ TASKS["rv"] = [
         [
             (
                 "clients/ua-qt/CMakeLists.txt",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows)",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows)",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read)",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows state_read)",
             )
         ],
         "python3 scripts/vector_refusals.py --check",
@@ -299,3 +299,39 @@ TASKS["rv"] = [
         "kemRecords/version-missing",
     ),
 ]
+
+# C-10: state.json's `expect` read by every signer (each reader red, with the history's name, when one note's field, one
+# published nullifier, or one handle of a page set is changed); the wrappers' commands are 25.py's
+_ST = "smartcontracts/vectors/zether-pool/state.json"
+_C10_READERS = [
+    ("rs", ua_test("--features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect")),
+    ("c", uac_test("PoolStateRead")),
+    ("py", uapy_test("PoolStateRead")),
+    ("go", uago_test("TestPoolStateRead$")),
+    ("cs", uacs_test("StateRead")),
+    ("cxx", uacxx_test("state_read")),
+    (
+        "qt",
+        f"cd {_QT} && export QMAKE=\"$QT_ROOT_DIR/bin/qmake6\" && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release"
+        " -DCMAKE_PREFIX_PATH=\"$QT_ROOT_DIR\" >/dev/null && ../../scripts/capped cmake --build build"
+        " && cd build && ctest -R pool_cxx_state_read --output-on-failure",
+    ),
+    ("frb", uafrb_test("state_read")),
+]
+_C10_NOTE = (
+    '{"position":5,"v":800,"label":"0x40fd5badec3a26a1f5c8dce6cb77c5955082d30beebbe68f998b6a6450b79471","k":3,'
+    '"kemVersion":1,"passed":true,"nullifier":null}'
+)
+_C10_NF = '"passed":false,"nullifier":"0x0d5e967845d105651db93d499772d2315c32a07c3aac04b87a7ae48f628fd156"'
+_C10_HANDLE = (
+    '"deliveryEnd":1025,"expect":[{"seed":"pq_kat",'
+    '"ua":"0x6b2c3a205a304e7d0e102bcfcf8c44bbc144ac4af9fb025303e7af50bdfaec06","notes":[]},'
+)
+for _r, _cmd in _C10_READERS:
+    TASKS["rv"] += [
+        (f"c10-{_r}-passed-flipped", [(_ST, _C10_NOTE, _C10_NOTE.replace('"passed":true', '"passed":false'))], _cmd,
+         "memo_unopened"),
+        (f"c10-{_r}-nullifier-moved", [(_ST, _C10_NF, _C10_NF[:-2] + '7"')], _cmd, "creator_bundle"),
+        (f"c10-{_r}-handle-dropped", [(_ST, _C10_HANDLE, '"deliveryEnd":1025,"expect":[')], _cmd,
+         "1061" if _r != "rs" else "118"),
+    ]

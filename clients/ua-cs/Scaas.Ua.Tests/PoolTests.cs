@@ -1095,13 +1095,17 @@ public class PoolTests : IDisposable
         }
     }
 
-    // --- one reading call against state.json ---
+    // --- every page set of state.json (review C-10) ---
 
     [Fact]
     public void StateRead()
     {
-        // history import_lines, page set unspent at the pinned layout (namespaces.json zetherPool): b's handle scans the two
-        // deposits for it, each nullifier among page set full's spends; a's handle finds nothing
+        // ZAP-0079: every page set read at the pinned layout (namespaces.json zetherPool) and scanned by each handle its
+        // expect names: the answer is the page set's expect (the notes the forge writer stored from the prover's sealed
+        // notes, each nullifier the page set published), the counts asserted. Read page by page as the door takes a run
+        // (one page of Page leaves and its records), each call handed the box the one before returned (controller call 1:
+        // many_imports does not fit one command).
+        const int Page = 100;
         var st = PV("state.json");
         var root = B(Vec("smartcontracts/evm/test/v2/layout/namespaces.json")["zetherPool"]!["root"]);
         byte[] Field(byte n) => [.. root[..31], n];
@@ -1112,52 +1116,69 @@ public class PoolTests : IDisposable
             return b;
         }
         byte[] At(int i, byte[] slot) => UA.Keccak256(Be32(i), slot);
-        var h = Rows(st["histories"]).First(x => S(x!["name"]) == "import_lines")!;
-        (JsonNode, Func<byte[], byte[]>, Dictionary<string, JsonNode?>) PageSet(string name)
+        int sets = 0, handles = 0, notes = 0;
+        foreach (var h in Rows(st["histories"]))
         {
-            var ps = Rows(h["pageSets"]).First(x => S(x!["name"]) == name)!;
-            var words = Rows(ps["words"]).ToDictionary(w => S(w![0]), w => S(w![1]));
-            var code = Rows(ps["code"]).ToDictionary(c => S(c![0]).ToLowerInvariant(), c => c![1]);
-            return (ps, slot => words.TryGetValue(Hx(slot), out var v) ? B(v) : new byte[32], code);
+            foreach (var ps in Rows(h!["pageSets"]))
+            {
+                var words = Rows(ps!["words"]).ToDictionary(w => S(w![0]), w => S(w![1]));
+                var code = Rows(ps["code"]).ToDictionary(c => S(c![0]).ToLowerInvariant(), c => c![1]);
+                byte[] WordOf(byte[] slot) => words.TryGetValue(Hx(slot), out var v) ? B(v) : new byte[32];
+                var next = I(ps["nextIndex"]);
+                var leaves = Enumerable.Range(0, next).Select(i => Hx(WordOf(At(i, Field(68))))).ToList();
+                var records = new List<(long At, JsonNode? Code)>();
+                for (var i = I(ps["deliveryFirst"]); i < I(ps["deliveryEnd"]); i++)
+                {
+                    var w = WordOf(At(i, Field(75)));
+                    records.Add(((long)new BigInteger(w[28..], isUnsigned: true, isBigEndian: true), code[Hx(w[8..28])]));
+                }
+                foreach (var e in Rows(ps["expect"]))
+                {
+                    var ctx = $"{S(h["name"])}/{S(ps["name"])} {S(e!["seed"])} {S(e["ua"])}";
+                    var s = Keep(W(S(e["seed"])).PoolSpend(B(e["ua"]), B(h["chainUid"]), B(h["token"])));
+                    var got = new List<JsonNode>();
+                    var kept = new JsonArray();
+                    for (var start = 0; start < next; start += Page)
+                    {
+                        var d = new JsonArray(records.Where(r => r.At >= start && r.At < start + Page)
+                            .Select(r => (JsonNode?)new JsonObject { ["leafIndex"] = r.At, ["code"] = C(r.Code) }).ToArray());
+                        var page = new JsonArray(leaves.Skip(start).Take(Page).Select(x => (JsonNode?)x).ToArray());
+                        var body = new JsonObject
+                        {
+                            ["versions"] = new JsonArray((JsonNode)1),
+                            ["creator"] = C(h["creator"]),
+                            ["entries"] = kept,
+                            ["run"] = new JsonObject { ["start"] = start, ["pages"] = new JsonArray(page), ["nextIndex"] = next, ["deliveries"] = d },
+                        };
+                        var (st1, o) = Sp(s, "poolScan", body);
+                        Eq($"{ctx} page {start}", A(st1, o?["stale"]), A("", new JsonArray()));
+                        got.AddRange(Rows(o!["notes"]).Select(n => n!.DeepClone()));
+                        kept = (JsonArray)C(o["kept"])!;
+                    }
+                    var want = Rows(e["notes"]);
+                    Eq($"{ctx}: the notes", got.Count, want.Count);
+                    for (var i = 0; i < Math.Min(got.Count, want.Count); i++)
+                    {
+                        var (n, x) = (got[i], want[i]!);
+                        var g = new JsonObject
+                        {
+                            ["position"] = C(n["position"]),
+                            ["v"] = C(n["v"]),
+                            ["label"] = C(n["label"]),
+                            ["k"] = C(n["k"]),
+                            ["kemVersion"] = C(n["kemVersion"]),
+                            ["passed"] = C(n["passed"]),
+                            ["nullifier"] = x["nullifier"] is null ? null : C(n["nullifier"]),
+                        };
+                        Eq(ctx, g, x);
+                    }
+                    Eq($"{ctx}: one kept entry per note", kept.Count, got.Count);
+                    handles++;
+                    notes += want.Count;
+                }
+                sets++;
+            }
         }
-        var (ps, wordOf, cd) = PageSet("unspent");
-        var next = I(ps["nextIndex"]);
-        var leaves = new JsonArray(Enumerable.Range(0, next).Select(i => (JsonNode?)Hx(wordOf(At(i, Field(68))))).ToArray());
-        var records = new JsonArray();
-        for (var i = I(ps["deliveryFirst"]); i < I(ps["deliveryEnd"]); i++)
-        {
-            var w = wordOf(At(i, Field(75)));
-            records.Add(new JsonObject { ["leafIndex"] = (long)new BigInteger(w[28..], isUnsigned: true, isBigEndian: true), ["code"] = C(cd[Hx(w[8..28])]) });
-        }
-        Assert.Equal(2, records.Count); // the public and the hidden deposit for b
-        var body = new JsonObject
-        {
-            ["versions"] = new JsonArray((JsonNode)1),
-            ["creator"] = false,
-            ["entries"] = new JsonArray(),
-            ["run"] = new JsonObject { ["start"] = 0, ["pages"] = new JsonArray(leaves), ["nextIndex"] = next, ["deliveries"] = records },
-        };
-        (string, JsonNode?) Scan(string mid)
-        {
-            var zk = Keep(W(mid).ZetherKey(60, 0, 7));
-            var s = Keep(W(mid).PoolSpend(zk.Public().UA, B(h["chainUid"]), B(h["token"])));
-            return Sp(s, "poolScan", body);
-        }
-        var (s1, got) = Scan("bip39_test");
-        Assert.Equal("", s1);
-        var notes = Rows(got!["notes"]);
-        Assert.Equal(2, notes.Count);
-        for (var i = 0; i < notes.Count; i++)
-        {
-            var n = notes[i]!;
-            Eq(i, A(n["position"], n["v"], n["k"], n["kemVersion"], n["passed"]), A(records[i]!["leafIndex"], 1000, i + 1, 1, false));
-        }
-        Eq("kept, stale", A(Rows(got["kept"]).Count, got["stale"]), A(2, new JsonArray()));
-        var (_, fword, _) = PageSet("full");
-        var nSpends = (int)new BigInteger(fword(Field(5))[8..16], isUnsigned: true, isBigEndian: true);
-        var spent = Enumerable.Range(0, nSpends).Select(i => Hx(fword(At(i, Field(71))))).ToHashSet();
-        foreach (var n in notes) Assert.Contains(S(n!["nullifier"]), spent);
-        var (s2, a) = Scan("pq_kat");
-        Eq("a's scan", A(s2, a), A("", new JsonObject { ["notes"] = new JsonArray(), ["kept"] = new JsonArray(), ["stale"] = new JsonArray() }));
+        Eq("counts", A(Rows(st["histories"]).Count, sets, handles, notes), A(17, 28, 118, 1061));
     }
 }

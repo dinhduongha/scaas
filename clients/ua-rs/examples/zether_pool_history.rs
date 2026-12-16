@@ -163,6 +163,22 @@ fn payee(r: &Value, d: &PoolDomain) -> R<Option<PaymentRequest>> {
         .map_err(|e| format!("{e:?}"))
 }
 
+/// The note a delivery to the request `q` seals, as the writer stores it for `state.json`'s `expect` (review C-10): who
+/// opens it (`payee.seed` and the request's UA), its leaf and its fields `v`, `label`, `k`, `kemVersion`, `passed`.
+fn sealed_note(
+    r: &Value,
+    q: &PaymentRequest,
+    leaf: &[u8; 32],
+    v: u64,
+    label: &[u8; 32],
+    passed: bool,
+) -> R<Value> {
+    Ok(
+        json!({"seed": get(get(r, "payee")?, "seed")?, "ua": hx(&q.recipient()), "leaf": hx(leaf), "v": v,
+        "label": hx(label), "k": q.k(), "kemVersion": q.kem_version(), "passed": passed}),
+    )
+}
+
 fn terms(q: &PaymentRequest) -> PayeeTerms {
     PayeeTerms {
         recipient: q.recipient(),
@@ -248,10 +264,12 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
         &sig,
     )
     .map_err(|e| format!("entry: {e:?}"))?;
-    Ok(
-        json!({"calldata": hx(&b.calldata), "label": hx(&o.label), "leaf": hx(&o.leaf),
-        "transfer": hx(&o.transfer)}),
-    )
+    let mut out = json!({"calldata": hx(&b.calldata), "label": hx(&o.label), "leaf": hx(&o.leaf),
+        "transfer": hx(&o.transfer)});
+    if let Some(q) = &req {
+        out["note"] = sealed_note(r, q, &o.leaf, amount, &o.label, false)?;
+    }
+    Ok(out)
 }
 
 /// `depositPublic`: the seed's native id's public deposit of `amount` (a denomination) at its `nonce`, to `payee` or
@@ -327,26 +345,29 @@ fn deposit_public(r: &Value) -> R<Value> {
         &sig,
     )
     .map_err(|e| format!("entry: {e:?}"))?;
-    Ok(
-        json!({"calldata": hx(&b.calldata), "label": hx(&p.label), "leaf": hx(&p.leaf),
-        "salt": p.fields["salt"]}),
-    )
+    let mut out = json!({"calldata": hx(&b.calldata), "label": hx(&p.label), "leaf": hx(&p.leaf),
+        "salt": p.fields["salt"]});
+    if let Some(q) = &req {
+        out["note"] = sealed_note(r, q, &p.leaf, amount, &p.label, false)?;
+    }
+    Ok(out)
 }
 
 /// `depositPublic` with `count`: that many deposits at nonces `nonce`, `nonce + 1`, ... (one `rng`, drawn on in turn), as
-/// arrays `{calldata, label}` (zether-pool L3 Task 22's `many_imports`: one process for every deposit).
+/// arrays `{calldata, label, note}` (zether-pool L3 Task 22's `many_imports`: one process for every deposit).
 fn deposit_public_many(r: &Value) -> R<Value> {
     let (n0, count) = (num(r, "nonce")?, num(r, "count")?);
     let mut q = r.clone();
-    let (mut calldata, mut labels) = (Vec::new(), Vec::new());
+    let (mut calldata, mut labels, mut notes) = (Vec::new(), Vec::new(), Vec::new());
     for i in 0..count {
         q["nonce"] = json!(n0 + i);
         q["rng"] = json!(num(r, "rng")? * 1_000_000 + i);
         let p = deposit_public(&q)?;
         calldata.push(p["calldata"].clone());
         labels.push(p["label"].clone());
+        notes.push(p.get("note").cloned().unwrap_or_default());
     }
-    Ok(json!({"calldata": calldata, "label": labels}))
+    Ok(json!({"calldata": calldata, "label": labels, "note": notes}))
 }
 
 /// The opening of the note at `index` (`opening`): `deposit` (an own deposit's public fields), `delivery` (a received
@@ -479,6 +500,18 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
     if let Some(dl) = &x.delivery {
         out["delivery"] = json!({"kemCt": hx(&dl.kem_ct), "sealedNote": hx(&dl.sealed_note),
             "creatorMemo": hx(&dl.creator_memo)});
+    }
+    if let Some(q) = &req {
+        // an in-pool transfer: the change, passed on, keeps the spent note's label (known from a deposit or change
+        // opening; a received note's label is sealed, so a transfer from one is refused here)
+        let label: [u8; 32] = match (o.get("change"), o.get("delivery")) {
+            (Some(c), _) => fixed(c, "label")?,
+            (None, None) => fixed(o, "label")?,
+            (None, Some(_)) => {
+                return Err("a transfer from a received note: its label is sealed".into())
+            }
+        };
+        out["note"] = sealed_note(r, q, &x.out.change_leaf, num(r, "change")?, &label, true)?;
     }
     if let Some(c) = &x.out.credit {
         // `ZetherPoolCredit`'s five points, then Σ's five points, five scalars and the PoK (a ‖ zV ‖ zR0 ‖ zR1)

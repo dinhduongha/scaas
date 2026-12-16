@@ -671,7 +671,9 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`.
 - **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
   `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
-  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20).
+  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page
+  set and handle is the file's `expect`, from the notes the prover sealed, read whole by `ua-rs` and through the door page by
+  page by every wrapper (review C-10).
 - **The commands, the closed surface and the wrappers** ([ZAP-0076](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)):
   the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
