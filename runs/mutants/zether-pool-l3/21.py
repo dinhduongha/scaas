@@ -38,9 +38,9 @@ TASKS["21"] = [
         [
             (
                 _S,
-                "            note: self.note_out(r.leaf_index, &note, r.kem_version, creator)?,",
+                "            note: self.note_out(r.leaf_index, &note, Some(r.kem_version), creator)?,",
                 "            note: ScanNote { label: [0; 32], passed: false, k: 0,"
-                " ..self.note_out(r.leaf_index, &note, r.kem_version, creator)? },",
+                " ..self.note_out(r.leaf_index, &note, Some(r.kem_version), creator)? },",
             )
         ],
         _T21,
@@ -52,8 +52,8 @@ TASKS["21"] = [
         [
             (
                 _S,
-                "                    .push(self.note_out(d.leaf_index, &note, version, creator)?);",
-                "                    .push(self.note_out(d.leaf_index, &note, versions[0], creator)?);",
+                "                    .push(self.note_out(d.leaf_index, &note, Some(version), creator)?);",
+                "                    .push(self.note_out(d.leaf_index, &note, Some(versions[0]), creator)?);",
             )
         ],
         _T21,
