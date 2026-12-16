@@ -54,3 +54,24 @@ uaqt-custody-check-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_u
 # 25b mutants at commit 5d64f1622 (name | outcome | test)
 list-row-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'custody_rows'
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# tasks 10, 13, 15, 16, 22 re-anchored: source at d15e9e576, definitions as committed in 198d393b0
+# 10 mutants at commit d15e9e576 (name | outcome | test)
+box-entry-position-from-name | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit d15e9e576 (name | outcome | test)
+cus-role1-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 15 mutants at commit d15e9e576 (name | outcome | test)
+pk-circuit-19-proved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_keys circuit_19_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 16 mutants at commit d15e9e576 (name | outcome | test)
+digest-route-signs-pool-purpose-msig_slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+record-route-signs-payment-kem-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-signs-payment-kem-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 22 mutants at commit d15e9e576 (name | outcome | test)
+rec-stops-at-zero-change | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
