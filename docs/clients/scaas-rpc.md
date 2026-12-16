@@ -267,7 +267,10 @@ one needs `n ≥ 3`).
 UNAUDITED, `tests/node.rs`). Under `strict_majority` both routes, `verdict` and `probe`, compare an answer by its `pqzVerdict`
 without `validUntil`, never by its signature bytes (an ML-DSA signature is randomized, so honest replicas of one key differ), and
 return the group's answer with the median `validUntil`; an answer whose `pqzVerdict` lacks a field of the `PqzVerdict` type or holds
-one unreadable as its type is `AnswerMalformed`, never a vote.
+one unreadable as its type, or that has no `pqzVerdictSig` of the `UASig` shape beside it (`keyData` hex, `signature` non-empty
+hex, `members` an array; its bytes never compared), is `AnswerMalformed`, never a vote. The fields are compared as the replicas
+spell them: replicas of one service version spell alike, and two spellings of one value do not agree (fails closed). A replica
+whose signature is well-shaped but wrong can still be the median answer returned; the caller's check refuses it.
 
 ## 8. Errors
 

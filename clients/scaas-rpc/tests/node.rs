@@ -961,3 +961,89 @@ async fn submit_ops_sends_the_same_bytes_and_merges() {
         .unwrap();
     assert!(matches!(x, NodeOutcome::Unreachable(_)), "{x:?}");
 }
+
+/// Review CX-5 (= F-1, C-3): a vote needs the signed answer's shape, `pqzVerdictSig` beside the verdict (`keyData` hex,
+/// `signature` non-empty hex, `members` an array), its bytes never compared: a replica that copies the honest content with
+/// no signature, and a `validUntil` between the honest two, is no vote and never the answer returned.
+#[tokio::test]
+async fn a_verifier_answer_without_its_signature_is_no_vote() {
+    let (h1, _) = gateway(answers(signed(3, "98", "0xaa"))).await;
+    let (h2, _) = gateway(answers(signed(3, "100", "0xbb"))).await;
+    let bad: [(&str, Option<Value>); 6] = [
+        ("no pqzVerdictSig", None),
+        (
+            "no signature",
+            Some(json!({"keyData": "0x", "members": []})),
+        ),
+        (
+            "an empty signature",
+            Some(json!({"keyData": "0x", "signature": "0x", "members": []})),
+        ),
+        (
+            "a signature not hex",
+            Some(json!({"keyData": "0x", "signature": "0xzz", "members": []})),
+        ),
+        (
+            "no keyData",
+            Some(json!({"signature": "0x01", "members": []})),
+        ),
+        (
+            "no members",
+            Some(json!({"keyData": "0x", "signature": "0x01"})),
+        ),
+    ];
+    for route in ROUTES {
+        for (what, sig) in &bad {
+            let mut liar = signed(3, "99", "0x01");
+            match sig {
+                None => {
+                    liar.as_object_mut().unwrap().remove("pqzVerdictSig");
+                }
+                Some(s) => liar["pqzVerdictSig"] = s.clone(),
+            }
+            let (l, _) = gateway(answers(liar)).await;
+            let v = agreed(&[&h1, &l, &h2], route, what).await;
+            assert_ne!(
+                v["pqzVerdict"]["validUntil"], "99",
+                "{what}, {route}: the liar returned"
+            );
+            // two such beside one honest answer: no majority, both malformed
+            let (l2, _) = gateway(answers({
+                let mut x = signed(3, "97", "0x02");
+                match sig {
+                    None => {
+                        x.as_object_mut().unwrap().remove("pqzVerdictSig");
+                    }
+                    Some(s) => x["pqzVerdictSig"] = s.clone(),
+                }
+                x
+            }))
+            .await;
+            no_majority(refused(&[&l, &h1, &l2], route, what).await, 2, what);
+        }
+    }
+}
+
+/// Review C-2: a `uint256` field is read up to its largest value (78 decimal digits), and refused above it.
+#[tokio::test]
+async fn a_verifier_uint256_is_read_to_its_width() {
+    let max = "115792089237316195423570985008687907853269984665640564039457584007913129639935";
+    let over = "115792089237316195423570985008687907853269984665640564039457584007913129639936";
+    let mut m = signed(3, "99", "0x01");
+    m["pqzVerdict"]["chainId"] = max.into();
+    let (a, _) = gateway(answers(m.clone())).await;
+    let (b, _) = gateway(answers(m.clone())).await;
+    for route in ROUTES {
+        agreed(&[&a, &b], route, "chainId 2^256 - 1").await;
+    }
+    m["pqzVerdict"]["chainId"] = over.into();
+    let (c, _) = gateway(answers(m.clone())).await;
+    let (d, _) = gateway(answers(m)).await;
+    for route in ROUTES {
+        let e = refused(&[&c, &d], route, "chainId 2^256").await;
+        assert!(
+            matches!(e, RpcError::EndpointNoMajority { largest: 0, .. }),
+            "{route}: {e:?}"
+        );
+    }
+}

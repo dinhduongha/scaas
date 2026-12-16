@@ -615,19 +615,36 @@ pub const PROBE_ROUTE: &str = "/v1/pqz-verdict/probe";
 /// refuses above its set's figure). ponytail: one cap for every set; the verifier's per-set limit is the real bound.
 pub const VERDICT_BODY_MAX: usize = 8 << 20;
 
-/// Whether `v` holds a well-formed `pqzVerdict` (Q14): every field of the `PqzVerdict` type present and readable as its type
-/// (`address` and `bytes32` as `0x` hex of their length; the integers as a number, a decimal string or a `0x` quantity of
-/// their width).
+/// `0x` hex of whole bytes, `n` hex digits when given.
+fn is_hex(x: Option<&Value>, n: Option<usize>) -> bool {
+    x.and_then(Value::as_str)
+        .and_then(|s| s.strip_prefix("0x"))
+        .is_some_and(|h| {
+            h.len() % 2 == 0
+                && n.is_none_or(|n| h.len() == n)
+                && h.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+}
+
+/// Whether `v` is a well-formed signed answer (Q14; review CX-5): a `pqzVerdict` with every field of the `PqzVerdict` type
+/// present and readable as its type (`address` and `bytes32` as `0x` hex of their length; the integers as a number, a
+/// decimal string or a `0x` quantity of their width), and beside it a `pqzVerdictSig` of the `UASig` shape (`keyData` hex,
+/// `signature` non-empty hex, `members` an array), whose bytes are never compared: the caller verifies them.
 fn well_formed(v: &Value) -> bool {
     let Some(p) = v.get("pqzVerdict").and_then(Value::as_object) else {
         return false;
     };
-    let hex = |k: &str, n: usize| {
-        p.get(k)
-            .and_then(Value::as_str)
-            .and_then(|s| s.strip_prefix("0x"))
-            .is_some_and(|h| h.len() == n && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    let Some(sig) = v.get("pqzVerdictSig").and_then(Value::as_object) else {
+        return false;
     };
+    if !(is_hex(sig.get("keyData"), None)
+        && is_hex(sig.get("signature"), None)
+        && sig.get("signature").and_then(Value::as_str) != Some("0x")
+        && sig.get("members").is_some_and(Value::is_array))
+    {
+        return false;
+    }
+    let hex = |k: &str, n: usize| is_hex(p.get(k), Some(n));
     let uint = |k: &str, bits: u32| p.get(k).is_some_and(|x| uint_of(x, bits).is_some());
     hex("token", 40)
         && uint("chainId", 256)
@@ -654,9 +671,18 @@ fn uint_of(x: &Value, bits: u32) -> Option<u64> {
     }
     match u64::from_str_radix(digits, radix) {
         Ok(n) => (bits >= 64 || n >> bits == 0).then_some(n),
-        // wider than 64 bits: only a uint256 holds it (at most 64 hex digits, or 77 decimal ones)
+        // wider than 64 bits: only a uint256 holds it, up to 2^256 - 1 (review C-2: 64 hex digits, or 78 decimal ones up
+        // to its value), leading zeros aside
         Err(_) => {
-            (bits == 256 && digits.len() <= if radix == 16 { 64 } else { 77 }).then_some(u64::MAX)
+            const MAX: &str =
+                "115792089237316195423570985008687907853269984665640564039457584007913129639935";
+            let d = digits.trim_start_matches('0');
+            let fits = if radix == 16 {
+                d.len() <= 64
+            } else {
+                d.len() < MAX.len() || (d.len() == MAX.len() && d <= MAX)
+            };
+            (bits == 256 && fits).then_some(u64::MAX)
         }
     }
 }
@@ -664,7 +690,9 @@ fn uint_of(x: &Value, bits: u32) -> Option<u64> {
 /// What `strict_majority` compares of a verifier's answer, on both routes (Q14, owner 2026-12-16): its `pqzVerdict` without
 /// `validUntil`, which each verifier sets from its own clock (F14, review 2026-11-20), never the signature bytes (an ML-DSA
 /// signature is randomized, so honest replicas of one key differ); the group's answer with the median `validUntil` is returned
-/// (M3). `None`: no well-formed `pqzVerdict`, a malformed answer, never a vote.
+/// (M3). The fields are compared as the replicas spell them (review C-1): replicas of one service version spell alike; two
+/// that spell one value differently (`"0x7a69"` and `31337`, an address in two cases) do not agree, which fails closed.
+/// `None`: no well-formed signed answer, a malformed answer, never a vote.
 fn verdict_compared(v: &Value) -> Option<Value> {
     if !well_formed(v) {
         return None;
@@ -687,7 +715,7 @@ fn valid_until(v: &Value) -> u64 {
 /// `RPC_UNAVAILABLE`), and a 4xx is the verifier's refusal, final (`NodeRefused` by its `error` code, never retried elsewhere);
 /// `strict_majority` asks every endpoint and needs more than half of them to give a 2xx answer equal in what is compared (a
 /// `pqzVerdict` without `validUntil`, the signature apart, on both routes, and of the group the answer whose `validUntil` is
-/// the median; an answer without a well-formed `pqzVerdict` is `AnswerMalformed`, never a vote), else `EndpointNoMajority`. The answer is returned as the verifier sent it: the caller checks the verdict's typed data and its signer before it attaches it.
+/// the median; an answer without a well-formed `pqzVerdict` and `pqzVerdictSig` is `AnswerMalformed`, never a vote), else `EndpointNoMajority`. The answer is returned as the verifier sent it: the caller checks the verdict's typed data and its signer before it attaches it.
 #[derive(Clone)]
 pub struct VerifierClient {
     list: Arc<NodeList>,
@@ -759,7 +787,7 @@ impl VerifierClient {
                         None => EndpointFailure::new(
                             i,
                             crate::FailureKind::AnswerMalformed,
-                            "a 2xx answer without a well-formed pqzVerdict",
+                            "a 2xx answer without a well-formed pqzVerdict and pqzVerdictSig",
                         ),
                     }
                 }
