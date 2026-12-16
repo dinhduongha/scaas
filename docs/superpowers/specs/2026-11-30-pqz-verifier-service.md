@@ -272,19 +272,24 @@ for an `msig` `msigOf`).
 - **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change). A verifier is a native EOA, a
   derived single key of kind `secp256k1`, `p256`, `webauthn-p256`, `mldsa44` or `mldsa65`, or an `msig` of these.
   `mldsa65` is accepted as built. Two limits follow. The other post-quantum signing kinds (`mldsa87`, `fndsa512`,
-  `fndsa1024`) are refused as a verifier (`PqzVerifierKind`), so "post-quantum" here means `mldsa65`, or `mldsa44`.
+  `fndsa1024`) are refused as a verifier (`PqzVerifierKind`), so "post-quantum" here means `mldsa65`, or `mldsa44`; the list stays as the contract has it, and a wider one
+  comes only with a later contract release, if needed.
   And the token's check is the registry's `requireAuthorized`: on a chain whose `mldsa65` verifier has no precompile
   it passes only once the UA's expanded key is stored (the registry's cache,
   [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)); without it the token refuses every verdict
   `PqzVerdictRejected()`.
 - **Registration is not the service's.** A derived verifier UA is registered, and its expanded key stored where the
   chain needs it, before a token names it. Those writes are signed by a wallet that holds the same key (any
-  `ua-rs` signer from the same seed); the service signs verdicts and nothing else.
+  `ua-rs` signer from the same seed); the service signs verdicts and nothing else. **At start, once,** the service
+  reads its own UA's record and refuses to start unless the UA is registered with this key and, on a chain whose
+  verifier for the kind has no precompile, its expanded key is stored.
 - **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
-  the file a `…_FILE` variable names. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
+  the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
+  entropy, and the configuration names the kind. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
   variable names; the key is derived through `ua-rs` by the UA PQ rule (`HKDF-SHA256(BIP-39 seed,
   "scaas.ua.pq.v1", kind tag ‖ u32 account ‖ u32 index)`,
-  [signers](../../clients/signers-clientkeys.md)), so it is the key a wallet derives from that seed. A seed in a
+  [signers](../../clients/signers-clientkeys.md)), so it is the key a wallet derives from that seed; account 0 and index 0 by default, both configurable, with an
+  empty BIP-39 passphrase. A seed in a
   plain variable is accepted only under an explicit local-test setting and refused otherwise. Two sources named, a
   bad checksum, a word count other than 24, or a file missing, empty or above its bound is a named refusal at
   start; no error or log line carries a word of the seed or a byte of the password.

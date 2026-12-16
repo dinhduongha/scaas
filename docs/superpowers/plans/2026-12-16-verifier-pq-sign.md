@@ -105,15 +105,15 @@ that run's chain for its gas rows.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`,
   `python3 scripts/decisions_split.py --check`.
 
-## Controller calls (the owner may override each)
+## Controller calls (1, 2 and 3 ruled by the owner 2026-12-16; the owner may override the others)
 
 1. **The keystore of an `mldsa65` key holds its 32-byte seed** (FIPS 204's ξ) as the plaintext of the same v3 file
-   under the same bounds; the configuration names the kind, because 32 bytes do not. Owner question 1.
+   under the same bounds; the configuration names the kind, because 32 bytes do not. Owner ruling 1.
 2. **The mnemonic's path is `account` 0, `index` 0 by default**, both configurable, and the BIP-39 passphrase is
-   empty. Owner question 2.
+   empty. Owner ruling 2.
 3. **Q11's start check is kept**, although the lean rule drops pre-checks of what the token enforces: it runs once
    at start, not per request, and without it a service can only sign verdicts every token refuses. Owner
-   question 3.
+   ruling 3.
 4. **Two settings, not one:** "a seed in a plain variable" and "a key that is not post-quantum" are allowed by
    separate explicit settings, so an operator who keeps a `secp256k1` verifier does not also unlock the variable
    form.
@@ -230,17 +230,17 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   [lean service plan](2026-12-09-pqz-verifier-service.md)'s, whose signer seam (its controller call 5) is this one.
 - **An `msig` of `mldsa65` members:** a member's part follows VS-0014 by the same seam; the assembly and its gas
   (two cached `mldsa65` checks are 11.6 M before the debit) are the `msig` tasks' of that plan, measured there.
-- **`mldsa87` or a Falcon kind as a verifier:** a contract change, not asked (owner question 4).
+- **`mldsa87` or a Falcon kind as a verifier:** a contract change, only in a later contract release if needed (owner ruling 4).
 - **An HSM or a remote signer.**
 
-## Owner questions
+## Owner rulings (2026-12-16, on this plan's four questions)
 
-1. **What the keystore holds for a post-quantum key.** This plan: the 32-byte ML-DSA seed as the plaintext of
-   today's v3 keystore file, with the kind named in the configuration. The other reading: the keystore holds the
-   BIP-39 seed's entropy and the key is derived as from the mnemonic file. Which?
-2. **The derivation path of the verifier's key under its seed:** account 0, index 0 by default and configurable,
-   with an empty BIP-39 passphrase. Confirm, or name the path.
-3. **The start check of the verifier's own registration and cached key** (Q11): kept here as a one-time check; the
-   lean rule would allow dropping it and letting tokens refuse. Keep?
-4. **The contract refuses `mldsa87` and the Falcon kinds as a verifier.** VS-0014 is met by `mldsa65`. Is a wider
-   list wanted (a contract change in a later release), or does it stay?
+1. **The keystore holds the 32-byte ML-DSA seed of this key only**, never the BIP-39 entropy; the configuration
+   names the kind.
+2. **The derivation path** from a seed file is account 0, index 0 by default, both configurable; the BIP-39
+   passphrase is empty.
+3. **The one-time start check stays:** the service starts only if its verifier UA is registered with this key and,
+   where the chain needs it, its expanded key is stored (Q11).
+4. **The verifier kinds stay as the contract has them:** `mldsa65`, `mldsa44`, the classical kinds, and an `msig`
+   of these. `mldsa87` and the Falcon kinds come only with a later contract release, if needed; nothing changes
+   now.
