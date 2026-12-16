@@ -29,6 +29,9 @@ _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_c
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 _F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
 _F7T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd view_key_bytes_leave")
+_KEYS = f"{UA}/src/facade/zether_pool/keys.rs"
+_A9D = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys release_digest_without_a_build")
+_A9L = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys one_build_per_key")
 _A6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key")
 _UAC = "clients/ua-c/src/lib.rs"
 _F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
@@ -238,5 +241,18 @@ TASKS["rv"] = [
         [(_DEL, "        if !stored {\n", "        if false && !stored {\n")],
         _A6T,
         "the opening key is stored",
+    ),
+    # A-9: the release digest answered without a build; one build per key across threads
+    (
+        "A9-digest-builds-the-key",
+        [(_KEYS, "        if self.release {\n            return Ok(POOL_KEY_DIGESTS[Self::built(id)?]);\n        }\n", "")],
+        _A9D,
+        "A-9: a digest built its key",
+    ),
+    (
+        "A9-build-unlocked",
+        [(_KEYS, "        let _one = self.locks[i].lock().unwrap_or_else(|p| p.into_inner());\n", "")],
+        _A9L,
+        "A-9: one key built more than once",
     ),
 ]

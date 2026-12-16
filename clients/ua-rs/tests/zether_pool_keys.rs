@@ -60,12 +60,46 @@ fn release_transcript_gives_the_release_keys() {
     let want = digests(&rows);
     assert_eq!(want.len(), 19);
     for (id, d) in want.iter().enumerate() {
+        // review A-9: the build checks the transcript's key against the release digest; key_digest needs no build
+        release().build(id as u8).expect("the release key");
         assert_eq!(
             hx(release().key_digest(id as u8).unwrap()),
             *d,
             "circuit {id}"
         );
     }
+}
+
+/// Review A-9: the free door's `poolKeyDigest` answers a release key's digest without building the key, and the ids
+/// it refuses are the build's.
+#[cfg(feature = "vectors")]
+#[test]
+fn release_digest_without_a_build() {
+    let k = PoolKeys::from_transcript(transcript()).unwrap();
+    let rows: Value = serde_json::from_slice(&file("keys-release.json")).unwrap();
+    for (id, d) in digests(&rows).iter().enumerate() {
+        assert_eq!(hx(k.key_digest(id as u8).unwrap()), *d, "circuit {id}");
+    }
+    assert_eq!(k.vectors_key_builds(), 0, "A-9: a digest built its key");
+    assert_eq!(k.key_digest(19).err(), Some(Error::PoolCircuit));
+    assert_eq!(k.key_digest(20).err(), Some(Error::Argument));
+}
+
+/// Review A-9: two threads asking one circuit build its key once.
+#[cfg(feature = "vectors")]
+#[test]
+fn one_build_per_key_across_threads() {
+    let k = PoolKeys::vectors_test_string();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| k.build(0).unwrap());
+        }
+    });
+    assert_eq!(
+        k.vectors_key_builds(),
+        1,
+        "A-9: one key built more than once"
+    );
 }
 
 /// One byte changed, the length kept and the JSON still well formed (a space as a tab): refused by its sha256.

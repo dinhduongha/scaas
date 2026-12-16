@@ -8,7 +8,8 @@
 //! only: no secret here. UNAUDITED.
 use crate::wallet::{Error, Result};
 use sha2::{Digest, Sha256};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use zether_pool::keys::{preprocess_id, BUILT, POOL_KEY_DIGESTS};
 use zether_pool::plonk::{ProvingKey, Srs};
 use zether_pool::setup::{powers_from_json, Powers, POOL_TRANSCRIPT_SHA256};
@@ -31,6 +32,9 @@ pub struct PoolKeys {
     srs: Srs,
     release: bool,
     keys: [OnceLock<ProvingKey>; 19],
+    // review A-9: one build per key, a second caller of the same circuit waits for the first's
+    locks: [Mutex<()>; 19],
+    builds: AtomicUsize,
 }
 
 thread_local! {
@@ -49,6 +53,8 @@ impl PoolKeys {
             srs: p.srs().map_err(|_| Error::PoolTranscript)?,
             release,
             keys: Default::default(),
+            locks: Default::default(),
+            builds: AtomicUsize::new(0),
         })
     }
 
@@ -74,16 +80,27 @@ impl PoolKeys {
         PoolKeys::of(p, false).expect("the test string's shape")
     }
 
+    /// `id` as a built circuit's index: 0–18; 19 `PoolCircuit`; past it `Argument`.
+    fn built(id: u8) -> Result<usize> {
+        match id {
+            CIRCUIT_LEGO => Err(Error::PoolCircuit),
+            i if BUILT.contains(&i) => Ok(i as usize),
+            _ => Err(Error::Argument),
+        }
+    }
+
     /// The proving key of `circuitId` `id` (its verifying key inside): 0–18 built; 19 `PoolCircuit`; past it `Argument`.
     pub(crate) fn key(&self, id: u8) -> Result<&ProvingKey> {
-        let slot = match id {
-            CIRCUIT_LEGO => return Err(Error::PoolCircuit),
-            i if BUILT.contains(&i) => &self.keys[i as usize],
-            _ => return Err(Error::Argument),
-        };
+        let i = Self::built(id)?;
+        let slot = &self.keys[i];
         if let Some(k) = slot.get() {
             return Ok(k);
         }
+        let _one = self.locks[i].lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(k) = slot.get() {
+            return Ok(k);
+        }
+        self.builds.fetch_add(1, Ordering::Relaxed);
         let (pk, _, _) = preprocess_id(&self.srs, id).map_err(|_| Error::Argument)?;
         if self.release && pk.vk().digest() != Some(POOL_KEY_DIGESTS[id as usize]) {
             return Err(Error::PoolTranscript);
@@ -91,8 +108,24 @@ impl PoolKeys {
         Ok(slot.get_or_init(|| pk))
     }
 
-    /// ZAP-0009's digest of `circuitId` `id`'s key (the release's equal `POOL_KEY_DIGESTS[id]`).
+    /// The key of `circuitId` `id` built now (a release key checked against `POOL_KEY_DIGESTS[id]`: `PoolTranscript`
+    /// otherwise), so the first proof does not wait for it; the errors of [`PoolKeys::key_digest`].
+    pub fn build(&self, id: u8) -> Result<()> {
+        self.key(id).map(|_| ())
+    }
+
+    /// Test only (feature `vectors`): how many keys this string has built (review A-9).
+    #[cfg(feature = "vectors")]
+    pub fn vectors_key_builds(&self) -> usize {
+        self.builds.load(Ordering::Relaxed)
+    }
+
+    /// ZAP-0009's digest of `circuitId` `id`'s key: the release's is `POOL_KEY_DIGESTS[id]`, answered without a build
+    /// (review A-9; [`PoolKeys::build`] checks the built key against it); the test string's from its built key.
     pub fn key_digest(&self, id: u8) -> Result<[u8; 32]> {
+        if self.release {
+            return Ok(POOL_KEY_DIGESTS[Self::built(id)?]);
+        }
         self.key(id)?.vk().digest().ok_or(Error::Argument)
     }
 }
