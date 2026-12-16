@@ -554,7 +554,10 @@ async fn verifier_ua_usable_before_it_serves() {
     let k = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
     let refused = |e: anyhow::Error, key: &dyn VerdictSigner| {
         let t = format!("{e:#}");
-        assert!(t.contains("not registered"), "{t}");
+        assert!(
+            t.contains("not registered"),
+            "want `not registered`, got: {t}"
+        );
         assert!(
             t.contains(&key.ua().to_string()) && t.contains(&format!("{:#06x}", key.kind())),
             "{t}"
