@@ -275,6 +275,9 @@ function sealingRows() {
     passed2Unpassed: sealRaw(plain(72, [2]), leaf),
     label: sealRaw(plain(8, zp.fr32(n0.label + zp.R)), leaf),
     rho: sealRaw(plain(40, zp.fr32(n0.rho + zp.R)), leaf),
+    // re-review RR1-2 (ZAP-0053, review F-4): a sealed k = 0 under the leaf it rebuilds (k names no part of this leaf's
+    // owner here), refused as ua-rs refuses it (LeafMismatch); twin "right-key" (k = 3)
+    k0: sealRaw(plain(73, zp.u32be(0)), leaf),
   };
   const P = by["creator/passed"];
   const memoPassed2 = gcmsiv(
@@ -301,6 +304,7 @@ function sealingRows() {
     open("passed/2-unpassed", 0, bad.passed2Unpassed.kemCt, bad.passed2Unpassed.sealedNote),
     open("label/+r", 0, bad.label.kemCt, bad.label.sealedNote),
     open("rho/+r", 0, bad.rho.kemCt, bad.rho.sealedNote),
+    open("k/0", 0, bad.k0.kemCt, bad.k0.sealedNote),
     open("kemCt/1599", 0, ct.subarray(0, 1599), sn),
     open("kemCt/1601", 0, concatBytes(ct, new Uint8Array(1)), sn),
     open("sealedNote/92", 0, ct, sn.subarray(0, 92)),
@@ -345,6 +349,8 @@ function sealingRows() {
     ...shortLong(zp.REQUEST, req, reqRow),
     reqRow("aK/r", { ...req, aK: zp.fr32(zp.R) }),
     reqRow("aK/r-1", { ...req, aK: zp.fr32(zp.R - 1n) }),
+    // re-review RR1-2 (ZAP-0053, review F-4): a receiving address has k >= 1; twin "genuine" (k = 3)
+    reqRow("k/0", { ...req, k: zp.u32be(0) }),
     reqRow("kemPk/not-its-hash", { ...req, kemPk: tampered }),
     reqRow("foreign/token", req, { ...paying, token: x.token2 }),
     reqRow("foreign/chain", req, { ...paying, chainUid: x.chainUid2 }),

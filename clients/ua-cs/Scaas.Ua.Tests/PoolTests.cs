@@ -552,7 +552,7 @@ public class PoolTests : IDisposable
     {
         var sl = PV("delivery.json")["sealing"]!;
         var req = Rows(sl["requests"]);
-        Assert.Equal(29, req.Count);
+        Assert.Equal(30, req.Count);
         foreach (var r in req)
         {
             var p = r!["paying"]!;
@@ -611,7 +611,7 @@ public class PoolTests : IDisposable
             }
         }
         var op = Rows(sl["openings"]);
-        Assert.Equal(25, op.Count);
+        Assert.Equal(26, op.Count);
         foreach (var r in op)
         {
             switch (S(r!["mode"]))

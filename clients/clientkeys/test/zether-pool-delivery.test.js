@@ -112,7 +112,7 @@ test("each sealed row opens again from its key and AAD; each kemCt decapsulates 
 });
 
 test("the openings: the right key opens; another version's key, token, chain word, family and order do not", () => {
-  assert.equal(S.openings.length, 25, "openings: every row run (RFP-0004)");
+  assert.equal(S.openings.length, 26, "openings: every row run (RFP-0004)");
   for (const r of S.openings) {
     let got;
     if (r.mode === "delivery") {
@@ -163,7 +163,7 @@ test("the openings: the right key opens; another version's key, token, chain wor
 const fieldsOf = (f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, B(v)]));
 
 test("the payment request and the resend: fixed lengths before any parse, a_k < r, the key's hash, the pool", () => {
-  assert.equal(S.requests.length, 29, "requests: every row run (RFP-0004)");
+  assert.equal(S.requests.length, 30, "requests: every row run (RFP-0004)");
   assert.equal(S.resends.length, 14, "resends: every row run (RFP-0004)");
   for (const r of S.requests)
     assert.equal(

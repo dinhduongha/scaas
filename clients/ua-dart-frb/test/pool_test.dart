@@ -791,7 +791,7 @@ void main() {
 
   test('delivery_rows', () async {
     final sl = pvec('delivery.json')['sealing'];
-    count(sl['requests'], 29, 'requests');
+    count(sl['requests'], 30, 'requests');
     for (final r in sl['requests'] as List) {
       final p = r['paying'];
       final (st, got) = await freeCall('poolRequestCheck', {
@@ -863,7 +863,7 @@ void main() {
         eq(vok('creatorMemoSeal', body)['memo'], m['memo'], r['name']);
       }
     }
-    count(sl['openings'], 25, 'openings');
+    count(sl['openings'], 26, 'openings');
     for (final r in sl['openings'] as List) {
       final mode = r['mode'] as String, name = r['name'];
       if (mode == 'delivery') {

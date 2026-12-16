@@ -45,7 +45,7 @@ fn outcome<T>(r: scaas_ua::wallet::Result<T>) -> (String, Option<T>) {
 #[test]
 fn request_rows() {
     let rows = sealing()["requests"].as_array().unwrap().clone();
-    assert_eq!(rows.len(), 29);
+    assert_eq!(rows.len(), 30);
     for r in &rows {
         let name = r["name"].as_str().unwrap();
         let before = decodes();

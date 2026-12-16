@@ -271,7 +271,8 @@ export function sealDelivery({ kemPk, m, e, chainUid, token, leaf, note, plain =
 
 /** The recipient's opening with its KEM key (kem.js `decaps`): the lengths and the leaf `< r` first (`Argument`), the
  *  note, then its leaf rebuilt from `addressOf(k)` (the opener's own `a_k`) and required equal to the anchor
- *  (`LeafMismatch`: the note dropped; a `label` or `ρ` word `>= r` rebuilds no leaf). */
+ *  (`LeafMismatch`: the note dropped; a `label` or `ρ` word `>= r` rebuilds no leaf; a sealed `k = 0`, as `ua-rs`:
+ *  `d_0` is the own-note address, a receiving address has `k >= 1`, ZAP-0053). */
 export function openDelivery({ kemKey, kemCt, sealedNote, chainUid, token, leaf, addressOf }) {
   sized(kemCt, KEM_CT, "kemCt");
   sized(sealedNote, SEALED_NOTE, "sealedNote");
@@ -281,6 +282,7 @@ export function openDelivery({ kemKey, kemCt, sealedNote, chainUid, token, leaf,
   const note = noteOf(
     aeadOpen(deliveryKey(1, ss, chainUid, token, anchor), deliveryAad(1, chainUid, token, anchor), sealedNote),
   );
+  if (note.k === 0) fail("LeafMismatch", "a sealed k = 0");
   const a = addressOf(note.k);
   let rebuilt = null;
   try {
@@ -340,12 +342,14 @@ function lengths(form, fields) {
     if (!(fields[n] instanceof Uint8Array) || fields[n].length !== len) fail("Argument", `${n}: ${len} bytes`);
 }
 
-/** The payer's request check for paying `(chainUid, token)`: the lengths first, then family 1, `a_k < r`, the key against
- *  its hash (`KemHashMismatch`) and the request's chain word and token (`AnonRequestForeign`). */
+/** The payer's request check for paying `(chainUid, token)`: the lengths first, then family 1, `a_k < r`, `k >= 1`
+ *  (`Argument`; ZAP-0053, as `ua-rs`), the key against its hash (`KemHashMismatch`) and the request's chain word and token
+ *  (`AnonRequestForeign`). */
 export function requestCheck(fields, paying) {
   lengths(REQUEST, fields);
   if (fields.family[0] !== 1) fail("Argument", "family");
   if (int(fields.aK) >= R) fail("Argument", "a_k >= r");
+  if (int(fields.k) === 0n) fail("Argument", "k = 0");
   if (!eqb(keccak_256(fields.kemPk), fields.kemPkHash)) fail("KemHashMismatch", "kemPk against kemPkHash");
   if (!eqb(fields.chainUid, paying.chainUid) || !eqb(fields.token, paying.token))
     fail("AnonRequestForeign", "chain word or token");

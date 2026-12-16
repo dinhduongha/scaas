@@ -116,7 +116,7 @@ TestCase {
 
     function test_delivery_rows() {
         const sl = pvec("delivery.json").sealing
-        eq(sl.requests.length, 29, "requests")
+        eq(sl.requests.length, 30, "requests")
         for (const r of sl.requests) {
             const [st, got] = call("poolRequestCheck", {request: r.fields, chainUid: r.paying.chainUid, token: r.paying.token})
             eq(outcome(st), r.outcome, r.name)

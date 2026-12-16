@@ -3901,7 +3901,7 @@ class PoolDelivery(PoolRows):
 
     def test_request_rows(self):
         rows = self.S["requests"]
-        self.assertEqual(len(rows), 29)
+        self.assertEqual(len(rows), 30)
         for r in rows:
             body = {"request": r["fields"], "chainUid": r["paying"]["chainUid"], "token": r["paying"]["token"]}
             st_, o = self.free_call("poolRequestCheck", body)
@@ -3977,7 +3977,7 @@ class PoolDelivery(PoolRows):
 
     def test_opening_rows(self):
         rows = self.S["openings"]
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 26)
         for r in rows:
             mode = r["mode"]
             if mode == "delivery":

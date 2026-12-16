@@ -585,7 +585,7 @@ static void asp_rows() {
 
 static void delivery_rows() {
     json sl = pvec("delivery.json")["sealing"];
-    EQ(sl["requests"].size(), 29, "requests");
+    EQ(sl["requests"].size(), 30, "requests");
     for (auto &r : sl["requests"]) {
         json p = r["paying"];
         auto [st, got] = free_call("poolRequestCheck",
@@ -642,7 +642,7 @@ static void delivery_secret_rows() {
             EQ(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"]);
         }
     }
-    EQ(sl["openings"].size(), 25, "openings");
+    EQ(sl["openings"].size(), 26, "openings");
     for (auto &r : sl["openings"]) {
         std::string mode = r["mode"].get<std::string>(), name = r["name"].get<std::string>();
         if (mode == "delivery") {

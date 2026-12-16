@@ -527,7 +527,7 @@ func TestPoolDeliveryRows(t *testing.T) {
 	f := newPool(t)
 	sl := o(poolVec(t, "delivery.json")["sealing"])
 	req := rows(sl["requests"])
-	eq(t, "requests", len(req), 29)
+	eq(t, "requests", len(req), 30)
 	for _, r := range req {
 		p := o(r["paying"])
 		st, got := freeCall("poolRequestCheck", obj{"request": r["fields"], "chainUid": p["chainUid"], "token": p["token"]})
@@ -585,7 +585,7 @@ func TestPoolDeliverySecretRows(t *testing.T) {
 		}
 	}
 	op := rows(sl["openings"])
-	eq(t, "openings", len(op), 25)
+	eq(t, "openings", len(op), 26)
 	for _, r := range op {
 		switch r["mode"] {
 		case "delivery":

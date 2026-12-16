@@ -793,7 +793,7 @@ pub(crate) mod rows {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     pub(crate) fn opening_rows() {
         let rows = sealing()["openings"].as_array().unwrap().clone();
-        assert_eq!(rows.len(), 25);
+        assert_eq!(rows.len(), 26);
         for r in &rows {
             let name = r["name"].as_str().unwrap();
             let (c, t) = (b32(&r["chainUid"]), b20(&r["token"]));
