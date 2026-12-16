@@ -454,7 +454,7 @@ TASKS = {
             "CX-2 the MAC check removed",
             [(KEY, "if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {", "if false {")],
             KEYSTORE,
-            "MAC mismatch",
+            "keystore_round_trip_and_wrong_password",
         ),
         (
             "CX-7 the secret file opened blocking",
@@ -554,7 +554,11 @@ TASKS = {
         ),
         (
             "E-2 ml-dsa's zeroize feature off",
-            [(UA_CARGO, '  "ml-dsa/zeroize",\n', "")],
+            [
+                (UA_CARGO, '  "ml-dsa/zeroize",\n', ""),
+                # the lock follows (the command runs --locked): ml-dsa's edge to zeroize goes with the feature
+                ("clients/ua-rs/Cargo.lock", ' "shake",\n "signature 3.0.0",\n "zeroize",\n]', ' "shake",\n "signature 3.0.0",\n]'),
+            ],
             UA_SIGNER,
             "mldsa44 SigningKey",
         ),
