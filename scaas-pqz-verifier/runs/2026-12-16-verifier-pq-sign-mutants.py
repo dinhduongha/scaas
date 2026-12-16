@@ -556,8 +556,24 @@ TASKS = {
             "E-2 ml-dsa's zeroize feature off",
             [
                 (UA_CARGO, '  "ml-dsa/zeroize",\n', ""),
-                # the lock follows (the command runs --locked): ml-dsa's edge to zeroize goes with the feature
+                # the lock follows (the command runs --locked): the zeroize edges that feature alone brings (ml-dsa's, through
+                # it block-buffer 0.12.1's, digest 0.11.3's and sponge-cursor's), as cargo rewrites them
                 ("clients/ua-rs/Cargo.lock", ' "shake",\n "signature 3.0.0",\n "zeroize",\n]', ' "shake",\n "signature 3.0.0",\n]'),
+                (
+                    "clients/ua-rs/Cargo.lock",
+                    'checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"\ndependencies = [\n "hybrid-array",\n "zeroize",\n]',
+                    'checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"\ndependencies = [\n "hybrid-array",\n]',
+                ),
+                (
+                    "clients/ua-rs/Cargo.lock",
+                    'checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"\ndependencies = [\n "block-buffer 0.12.1",\n "const-oid 0.10.2",\n "crypto-common 0.2.2",\n "ctutils",\n "zeroize",\n]',
+                    'checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"\ndependencies = [\n "block-buffer 0.12.1",\n "const-oid 0.10.2",\n "crypto-common 0.2.2",\n "ctutils",\n]',
+                ),
+                (
+                    "clients/ua-rs/Cargo.lock",
+                    'checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"\ndependencies = [\n "zeroize",\n]\n',
+                    'checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"\n',
+                ),
             ],
             UA_SIGNER,
             "mldsa44 SigningKey",

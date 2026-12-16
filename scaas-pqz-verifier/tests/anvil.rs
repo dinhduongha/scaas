@@ -676,9 +676,14 @@ async fn verifier_ua_usable_before_it_serves() {
         &k44,
     );
     // the native control
-    check_verifier_ua(&nodes, &verdict_key(&deployer()), registry)
-        .await
-        .expect("secp256k1: no record read");
+    check_verifier_ua(
+        &nodes,
+        &verdict_key(&deployer()),
+        registry,
+        RpcPolicy::Failover,
+    )
+    .await
+    .expect("secp256k1: no record read");
 }
 
 /// The typed `PqzAuth` digest of a debit statement and its proof (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
@@ -961,7 +966,7 @@ rate_per_minute = 1000
     check_pins(&rpc_nodes, &cfg)
         .await
         .expect("the registry's generation() and chainUid() are the pinned ones (Fable R-4)");
-    scaas_pqz_verifier::check_verifier_ua(&rpc_nodes, &*key, cfg.registry)
+    scaas_pqz_verifier::check_verifier_ua(&rpc_nodes, &*key, cfg.registry, cfg.rpc_policy)
         .await
         .expect("the verifier UA is usable (Q11)");
     let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, key, &cfg));
