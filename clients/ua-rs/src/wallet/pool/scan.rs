@@ -20,12 +20,13 @@
 //! handle's: the paid request checked again as at payment (Task 11), the opening from the outgoing entries or rebuilt
 //! from the seed, its leaf required equal to the pages' word at the given index before anything is sealed.
 //! UNAUDITED.
-use super::delivery::{deposit_passed, Note};
+use super::delivery::{deposit_passed, open_note, opening_inputs, Note};
 use super::kept::{Entry, Pocket, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE};
 use super::withdraw::position;
-use super::{canonical, h2, Word, ZetherPoolSpend};
+use super::{canonical, h2, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{request_check, resend_check, KEM_CT, SEALED_NOTE};
+use crate::wallet::kem::{payment_kem_key_of, payment_kem_open_key, KemKeyPair};
 use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
@@ -107,6 +108,79 @@ pub(super) trait Reader: Pocket {
     fn owner(&self, version: u64, k: u32) -> Result<Word>;
     /// `nk`, or `None` on a handle without it (incoming).
     fn nk(&self) -> Result<Option<Zeroizing<Word>>>;
+    /// This handle's payment KEM key of `version` for an open and whether its store holds it (review A-6: a spend
+    /// handle's unheld key is built for the call and stored only once a note rebuilt its leaf; a view handle's is
+    /// built from its own secret and kept nowhere).
+    fn kem_key(&self, version: u64) -> Result<(KemKeyPair, bool)>;
+    /// The key of `version`, unheld, stored once a note rebuilt its leaf with it (a view handle keeps none).
+    fn kem_kept(&self, version: u64) -> Result<()>;
+
+    /// The note sealed to `key` (this handle's of `version`) and its owner, rebuilt against `leaf` (`LeafMismatch`
+    /// otherwise); the inputs' lengths checked by the caller.
+    fn open_with(
+        &self,
+        key: &KemKeyPair,
+        version: u64,
+        leaf: &Word,
+        kem_ct: &[u8],
+        sealed_note: &[u8],
+    ) -> Result<(Note, Word)> {
+        let (c, t) = self.pool();
+        key_used();
+        open_note(
+            |x, e| key.decaps(x, e),
+            kem_ct,
+            sealed_note,
+            &c,
+            &t,
+            leaf,
+            |k| self.owner(version, k),
+        )
+    }
+
+    /// The first of `versions` whose key opens the delivery `(kem_ct, sealed_note)` at `leaf`, with that note and its
+    /// owner; each version's key built once per call in `keys` (re-review FR1-4: never once per record). `KeyRevoked`
+    /// returned; every other refusal is no note, as the contents decide it (ARCH-POS-0013).
+    fn open_first(
+        &self,
+        keys: &mut Vec<(u64, KemKeyPair, bool)>,
+        versions: &[u64],
+        leaf: &Word,
+        kem_ct: &[u8],
+        sealed_note: &[u8],
+    ) -> Result<Option<(u64, Note, Word)>> {
+        if opening_inputs(kem_ct, sealed_note, leaf).is_err() {
+            return Ok(None);
+        }
+        for &version in versions {
+            let i = match keys.iter().position(|k| k.0 == version) {
+                Some(i) => i,
+                None => match self.kem_key(version) {
+                    Ok((key, held)) => {
+                        keys.push((version, key, held));
+                        keys.len() - 1
+                    }
+                    Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
+                    Err(_) => continue,
+                },
+            };
+            let Some((_, key, held)) = keys.get_mut(i) else {
+                continue;
+            };
+            match self.open_with(key, version, leaf, kem_ct, sealed_note) {
+                Ok((note, owner)) => {
+                    if !*held {
+                        self.kem_kept(version)?;
+                        *held = true;
+                    }
+                    return Ok(Some((version, note, owner)));
+                }
+                Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
+                Err(_) => continue,
+            }
+        }
+        Ok(None)
+    }
 
     /// The nullifier of `note` at `index` (ZAP-0008: `hash2(NF, ρ, pos)` under `CREATOR`, `hash2(NF, nk, pos)` under
     /// `LINEAGE`), `None` on an incoming handle in both modes (ZAP-0087).
@@ -209,6 +283,7 @@ pub(super) trait Reader: Pocket {
         // review A-3 (ZAP-0053: `lock()` revokes): a locked handle answers `KeyRevoked` before the records, never "no
         // note"; the content-dependent open errors below stay swallowed (ARCH-POS-0013)
         self.with_branch(|_| Ok(()))?;
+        let mut keys = Vec::new();
         for d in p.deliveries {
             if out.notes.iter().any(|n| n.position == d.leaf_index) {
                 continue;
@@ -216,17 +291,13 @@ pub(super) trait Reader: Pocket {
             let (Some((ct, sn)), Some(leaf)) = (sealed(d.code), word_at(p, d.leaf_index)) else {
                 continue;
             };
-            for &version in versions {
-                let (note, owner) = match self.open_raw(version, leaf, ct, sn) {
-                    Ok(x) => x,
-                    Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
-                    Err(_) => continue,
-                };
+            if let Some((version, note, owner)) =
+                self.open_first(&mut keys, versions, leaf, ct, sn)?
+            {
                 out.notes
                     .push(self.note_out(d.leaf_index, &note, Some(version), creator)?);
                 out.kept
                     .push(self.keep(POOL_MARK_REOPENABLE, d.leaf_index, &note, &owner)?);
-                break;
             }
         }
         Ok(out)
@@ -314,6 +385,12 @@ impl Reader for ZetherPoolSpend {
     }
     fn nk(&self) -> Result<Option<Zeroizing<Word>>> {
         self.with_seed(|ps| Ok(Some(ZetherPoolSpend::nk(self, ps)?)))
+    }
+    fn kem_key(&self, version: u64) -> Result<(KemKeyPair, bool)> {
+        payment_kem_open_key(&self.secret, self.ua, 1, version)
+    }
+    fn kem_kept(&self, version: u64) -> Result<()> {
+        payment_kem_key_of(&self.secret, self.ua, 1, version).map(|_| ())
     }
 }
 

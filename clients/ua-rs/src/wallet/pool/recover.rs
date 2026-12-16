@@ -478,6 +478,8 @@ pub(super) trait Recover: Reader {
         }
         // (3) the received notes first: each delivery record opened with the own versions (a group UA's deposit on
         // this seed's request is received, not unattributed)
+        // re-review RR1-3, FR1-4: `scan`'s open (each version's key built once, `KeyRevoked` returned)
+        let mut keys = Vec::new();
         for d in input.pages.deliveries {
             if out.lines.iter().any(|l| l.root == d.leaf_index) {
                 continue;
@@ -487,8 +489,10 @@ pub(super) trait Recover: Reader {
             else {
                 continue;
             };
-            for &version in input.versions {
-                let Ok((note, owner)) = Reader::open_raw(self, version, word, ct, sn) else {
+            {
+                let Some((version, note, owner)) =
+                    Reader::open_first(self, &mut keys, input.versions, word, ct, sn)?
+                else {
                     continue;
                 };
                 let v = PoolAmount::Value(note.v);
@@ -514,7 +518,6 @@ pub(super) trait Recover: Reader {
                 };
                 self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
-                break;
             }
         }
         // the roots the box holds (a reopenable or imported opening), each where no line starts at its position

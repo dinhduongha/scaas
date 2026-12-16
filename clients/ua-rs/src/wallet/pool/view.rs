@@ -22,16 +22,14 @@
 //! its version's, a shared or full key at least one). `ua-rs` decides of the entries only their count and the list's
 //! form; every dedication refusal is the SDK's. A view handle has, by type, no seal, no dummy, no proving and no signing
 //! call; it opens deliveries of its reach and keeps its entries and records under its own box. UNAUDITED.
-use super::delivery::{open_note, opening_inputs, Note, Opened, Rd};
+use super::delivery::{opening_inputs, Note, Opened, Rd};
 use super::issue::Issuer;
 use super::kept::{
     aad_of, key_of, record_aad_of, KeptRead, Pocket, BOX, POOL_MARK_REOPENABLE, RECORD,
 };
 use super::recover::{Recover, RecoverInput, RecoverOut};
 use super::scan::{ImportOut, PoolPages, Reader, ScanOut};
-use super::{
-    canonical, diversifier_of, h2, ivk_of, ivk_v_of, key_used, nk_of, o_of, Word, ZetherPoolSpend,
-};
+use super::{canonical, diversifier_of, h2, ivk_of, ivk_v_of, nk_of, o_of, Word, ZetherPoolSpend};
 use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::kem::{kem_pk_of, payment_kem_root_of, payment_kem_seed, KemKeyPair};
 use crate::wallet::store::{Handle, SecretStore};
@@ -797,18 +795,8 @@ impl<T> Reader for ZetherPoolView<T> {
         sealed_note: &[u8],
     ) -> Result<(Note, Word)> {
         opening_inputs(kem_ct, sealed_note, leaf)?;
-        let seed = self.with_secret(|s| self.kem_seed(s, version))?;
-        let key = KemKeyPair::ephemeral(&seed)?;
-        key_used();
-        open_note(
-            |c, e| key.decaps(c, e),
-            kem_ct,
-            sealed_note,
-            &self.chain_uid,
-            &self.token,
-            leaf,
-            |k| self.address(version, k),
-        )
+        let (key, _) = self.kem_key(version)?;
+        self.open_with(&key, version, leaf, kem_ct, sealed_note)
     }
     fn owner(&self, version: u64, k: u32) -> Result<Word> {
         self.address(version, k)
@@ -819,6 +807,13 @@ impl<T> Reader for ZetherPoolView<T> {
             return Ok(None);
         }
         self.with_secret(|s| Ok(Some(nk_of(s.get(..32).ok_or(Error::Argument)?)?)))
+    }
+    fn kem_key(&self, version: u64) -> Result<(KemKeyPair, bool)> {
+        let seed = self.with_secret(|s| self.kem_seed(s, version))?;
+        Ok((KemKeyPair::ephemeral(&seed)?, true))
+    }
+    fn kem_kept(&self, _version: u64) -> Result<()> {
+        Ok(())
     }
 }
 

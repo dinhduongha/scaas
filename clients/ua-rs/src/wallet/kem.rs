@@ -189,6 +189,8 @@ impl KemKeyPair {
     }
 
     pub(super) fn ephemeral(s: &[u8]) -> Result<KemKeyPair> {
+        #[cfg(feature = "vectors")]
+        vectors::BUILDS.with(|n| n.set(n.get() + 1));
         let kem_pk = kem_pk_of(s)?;
         self_test(s)?; // its store's only key, checked once
         let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
@@ -815,10 +817,18 @@ mod vectors {
         }
     }
 
+    std::thread_local! {
+        pub(super) static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
     impl KemKeyPair {
         /// The ephemeral key of 96 given bytes laid out as `kemSeed`.
         pub fn vectors_ephemeral(bytes: &[u8; 96]) -> Result<KemKeyPair> {
             KemKeyPair::ephemeral(bytes)
+        }
+        /// How many keys of no store this thread built (key generation and its check: re-review FR1-4's measure).
+        pub fn vectors_builds() -> usize {
+            BUILDS.with(std::cell::Cell::get)
         }
         /// Whether the seed the handle's operations read lies in its store's arena and outside the handle itself.
         pub fn vectors_secret_in_arena(&self) -> Result<bool> {

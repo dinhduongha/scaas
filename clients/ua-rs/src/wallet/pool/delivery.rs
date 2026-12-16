@@ -18,10 +18,11 @@
 //! sealed `k` and accepts only that leaf; it returns the public outputs and the note's kept entry, never `ρ`. The dummy is
 //! the seal to a key pair drawn for the call and kept nowhere, never to an own version. UNAUDITED.
 use super::kept::Pocket;
-use super::{canonical, h2, key_used, Word, ZetherPoolSpend};
+use super::scan::Reader;
+use super::{canonical, h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::wire::{PaymentRequest, KEM_CT, SEALED_NOTE};
 use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
-use crate::wallet::kem::{encaps, kem_pk_of, payment_kem_key_of, payment_kem_open_key};
+use crate::wallet::kem::{encaps, kem_pk_of};
 use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
@@ -436,19 +437,10 @@ impl ZetherPoolSpend {
         kem_ct: &[u8],
         sealed_note: &[u8],
     ) -> Result<(Note, Word)> {
-        let (key, stored) = payment_kem_open_key(&self.secret, self.ua, 1, version)?;
-        key_used();
-        let opened = open_note(
-            |c, e| key.decaps(c, e),
-            kem_ct,
-            sealed_note,
-            &self.chain_uid,
-            &self.token,
-            leaf,
-            |k| self.address(version, k),
-        )?;
+        let (key, stored) = Reader::kem_key(self, version)?;
+        let opened = Reader::open_with(self, &key, version, leaf, kem_ct, sealed_note)?;
         if !stored {
-            payment_kem_key_of(&self.secret, self.ua, 1, version)?;
+            Reader::kem_kept(self, version)?;
         }
         Ok(opened)
     }

@@ -160,6 +160,46 @@ fn open_stores_a_key_only_after_its_note_rebuilt() {
     assert_eq!(w.vectors_arena_used().unwrap(), stored, "stored once");
 }
 
+/// Re-review FR1-4 (A-6 through `poolScan`): the scan's open, its keys built once per call, stores the key whose note
+/// rebuilt its leaf, once, and none of the versions that opened nothing.
+#[cfg(feature = "vectors")]
+#[test]
+fn scan_stores_a_key_only_after_its_note_rebuilt() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages};
+    let (w, h, c) = control();
+    let mut leaves = vec![[0; 32]; 42];
+    leaves[41] = b32(&c["leaf"]);
+    let code = [
+        &[0x00, 0x01][..],
+        &bytes(&c["kemCt"]),
+        &bytes(&c["sealedNote"]),
+    ]
+    .concat();
+    let recs = [DeliveryRecord {
+        leaf_index: 41,
+        code: &code,
+    }];
+    let pp = PoolPages {
+        start: 0,
+        leaves: &leaves,
+        next_index: 42,
+        deliveries: &recs,
+    };
+    let used = w.vectors_arena_used().unwrap();
+    let out = h.pool_scan(&[2, 3], false, &pp, &[]).unwrap();
+    assert!(out.notes.is_empty(), "versions 2 and 3 open nothing");
+    assert_eq!(w.vectors_arena_used().unwrap(), used, "A-6: no key stored");
+    let out = h.pool_scan(&[2, 3, 1], false, &pp, &[]).unwrap();
+    assert_eq!(out.notes.len(), 1, "version 1 opens the record");
+    let stored = w.vectors_arena_used().unwrap();
+    assert!(
+        stored >= used + 96,
+        "the scan stores the opening key: {used} -> {stored}"
+    );
+    h.pool_scan(&[1], false, &pp, &[]).unwrap();
+    assert_eq!(w.vectors_arena_used().unwrap(), stored, "stored once");
+}
+
 /// `open_returns_no_rho`: neither the opened outputs nor the kept entry carry the note's `ρ` in clear.
 #[test]
 fn open_returns_no_rho() {

@@ -1315,3 +1315,23 @@ fn display_shows_the_validated_entry_in_both_orders() {
         assert_eq!(out.stale, vec![0], "{name}");
     }
 }
+
+/// Re-review FR1-4 (ZAP-0076): a scan builds each own version's payment KEM key once per call, never once per record:
+/// seed A's handle reads B's records (none of them its own) with three versions its store does not hold.
+#[test]
+fn scan_builds_each_versions_key_once() {
+    let h = history("import_lines");
+    let pb = Pages::of(&set(&h, "unspent"));
+    assert!(pb.records.len() >= 2, "the records");
+    let a = spend(wallet(A), &h);
+    let before = scaas_ua::wallet::KemKeyPair::vectors_builds();
+    let out = pb
+        .with(|pp| a.pool_scan(&[41, 42, 43], false, pp, &[]))
+        .unwrap();
+    assert!(out.notes.is_empty(), "none of B's records is A's");
+    assert_eq!(
+        scaas_ua::wallet::KemKeyPair::vectors_builds() - before,
+        3,
+        "FR1-4: one key built per version and call"
+    );
+}
