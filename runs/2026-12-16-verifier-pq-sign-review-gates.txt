@@ -1,0 +1,24 @@
+# verifier-pq-sign review fixes: gates on the final tree (step | commit | rc | counts)
+# Fixes e44ee7002..9b7ba1f73; the gates ran at a75bcb9d8 (records only after 9b7ba1f73). Full output in git-ignored .log files.
+G-svc default: cargo test --locked (every suite) | a75bcb9d8 | 0 | 14 suites ok: service 45, usable 6, keystore 6, pq_key 6, seed_file 5, verdict_key 4, lib 4, secret_file 3, normal_mode 2, others; anvil 3 ignored
+G-svc default: cargo clippy --locked --all-targets -D warnings | a75bcb9d8 | 0 | clean
+G-svc n2048-kmax1024: test --no-default-features --features set-<set> --bins --lib --test service | a75bcb9d8 | 0 | lib 4, service 45
+G-svc n2560-kmax16384: same | a75bcb9d8 | 0 | lib 4, service 45
+G-svc n2816-kmax65536: same | a75bcb9d8 | 0 | lib 4, service 45
+G-anvil: cargo test --test anvil -- --ignored (foundry's anvil) | 9b7ba1f73 | 0 | 3 passed (verdict_lands_on_anvil, mldsa65_verdict_lands_on_anvil, verifier_ua_usable_before_it_serves)
+service: cargo deny --locked check -D index-failure | a75bcb9d8 | 0 | advisories, bans, licenses, sources ok
+service: cargo audit | a75bcb9d8 | 0 | 0 vulnerabilities; 6 allowed warnings (unmaintained, the audit.toml list)
+service: cargo tree --locked --target all -e all -i aws-lc-rs | a75bcb9d8 | 0 | no such package
+scaas-rpc: cargo test --locked --all-features | a75bcb9d8 | 0 | 24 suites ok (node 28)
+scaas-rpc: cargo clippy --locked --all-targets --all-features -D warnings | a75bcb9d8 | 0 | clean
+scaas-rpc: cargo check --target wasm32-unknown-unknown --no-default-features --features evm,node-client,arweave | a75bcb9d8 | 0 | ok; no tokio::time in src
+ua-rs: cargo clippy --locked --all-targets -D warnings (default; --features vectors; --no-default-features) | a75bcb9d8 | 0 | clean x3
+ua-rs: cargo test --no-default-features --features wallet,vectors --test mldsa_signer | a75bcb9d8 | 0 | 6 passed
+scaas-sdk: cargo test --features <CI set> --test confidential_pqz | a75bcb9d8 | 0 | 43 passed
+scaas-sdk: cargo clippy --all-targets --features <CI set>,vectors,native-networks,raw-native -D warnings | a75bcb9d8 | 0 | clean
+mutants review (20, one per new check) | 9b7ba1f73 | 0 | 20 killed
+mutants Task 4 (the start check's refusals, on the rewrite) | 9b7ba1f73 | 0 | 6 killed
+scripts/format.sh --check (all languages; pinned tools: forge, Dart 3.14.1) | a75bcb9d8 | 0 | ok
+docs_check check / paths | a75bcb9d8 | 0 | 0 errors (8 budget warnings, as before) / 0 machine paths
+decisions_split --check | a75bcb9d8 | 0 | 1382 entry files, 0 problems
+chain_profile_rename_check | a75bcb9d8 | 0 | 0 hits
