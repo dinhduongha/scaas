@@ -270,10 +270,12 @@ for an `msig` `msigOf`).
   for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. An `msig` member's part
   follows the same rule for the member's own key.
 - **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change here). The verifier kinds are
-  the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table, and the service accepts
-  the kinds that table holds; `mldsa65` is one of them as built, and the default. The owner's ruling of 2026-12-16
-  widens the contract's list (`fndsa512`, `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within a 2^24 bound) by a
-  separate contract Change on `pqz-pool-l2`; until it lands, "post-quantum" here means `mldsa65` or `mldsa44`. The
+  the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table; `mldsa65` is one of
+  them as built, and the default. The owner's ruling of 2026-12-16 widens the contract's list (`fndsa512`,
+  `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within a 2^24 bound) by a separate contract Change on `pqz-pool-l2`.
+  The service signs with the kinds it has a signer for: `mldsa44` and `mldsa65` (and `secp256k1` only under its
+  setting, below); any other kind, in the contract's list or not, is a named refusal at start until a signer for it
+  exists. The
   token's check is the registry's `requireAuthorized`: on a chain whose `mldsa65` verifier has no precompile it runs
   on the UA's cached expanded key (the registry's cache, [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)),
   which `register` itself requires there.
@@ -283,7 +285,10 @@ for an `msig` `msigOf`).
   same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record
   and refuses to start unless the UA is registered with this key and, on a chain whose verifier for the kind has no
   precompile, its expanded key is stored; the refusal names the UA id and the kind (both public). On a chain only
-  "not registered" or another kind can be the cause; the other answers are a lying node's, refused the same way.
+  "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
+  with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
+  lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
+  `secp256k1` is not detected at start, its verdicts are refused by every token, and its start line prints its UA.
 - **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
   the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
   entropy, and the configuration names the kind. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
@@ -315,7 +320,9 @@ for an `msig` `msigOf`).
   registry record. The node passes the verifier's `UASig` through. The SDK's reader is fixed by the plan (it requires
   the stored key in `keyData` today, so an `mldsa65` verdict is `VerdictRefused` on its direct transport until then).
   A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
-  2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ.
+  2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
+  verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
+  and the group's answer with the median `validUntil` is returned.
 
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.
