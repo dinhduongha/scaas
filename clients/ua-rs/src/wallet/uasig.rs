@@ -43,7 +43,9 @@ impl Slot<'_> {
     }
 }
 
-/// The kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data (CTR-UA-0017).
+/// The single-key kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data
+/// (CTR-UA-0017). `bls12381-multi` (`0x0121`), whose `vkLength` 228 only flags its stored record, is not one: its group
+/// signs on its own path (`policy.rs`, the record's own registry branch), never through this predicate (review CX-9).
 pub fn stored_kind(kind: u16) -> bool {
     matches!(kind, 0x0110..=0x0113 | 0x0130..=0x0135 | 0x0141)
 }

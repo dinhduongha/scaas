@@ -10,6 +10,8 @@ use super::{pqsign, Error, Result, SecretStore, UaKey, Wallet};
 /// One ML-DSA key and the purposes it signs; `Send + Sync`.
 pub struct MlDsaSigner {
     key: UaKey,
+    /// `uaOf(kind, key_data)`, set at build (review A-3: never a default)
+    ua: [u8; 32],
     purposes: Vec<[u8; 32]>,
 }
 
@@ -40,6 +42,7 @@ impl MlDsaSigner {
                 secret: SecretStore::single(&secret)?,
                 imported: false,
             },
+            ua,
             purposes: purposes.to_vec(),
         })
     }
@@ -73,7 +76,7 @@ impl MlDsaSigner {
     }
     /// The UA, `uaOf(kind, key_data)`.
     pub fn ua(&self) -> [u8; 32] {
-        self.key.ua.unwrap_or_default()
+        self.ua
     }
 
     /// The signature of `uaMessage(kind, purpose, digest)` ([`UaKey::sign_ua`]); `PolicyRefused` for a purpose not named at
@@ -86,5 +89,17 @@ impl MlDsaSigner {
     }
 }
 
-// its store is its own: the last handle's drop drops the arena, each chunk wiped at release
+// its store is its own: the last handle's drop drops the arena, each chunk wiped at release (a marker held true by the test
+// `source_and_signer_arenas_are_wiped`, tests/mldsa_signer.rs, feature `vectors`; review A-3)
 impl zeroize::ZeroizeOnDrop for MlDsaSigner {}
+
+// review E-2: the ML-DSA key ua-rs expands for each signature (`pqsign::seed_key`: ξ, ρ, K, tr, s1, s2, t0 and their NTT
+// forms) is zeroed at its drop only with `ml-dsa`'s `zeroize` feature, which `wallet` turns on; this fails the build if it
+// ever goes
+const _: fn() = || {
+    fn wiped<T: zeroize::ZeroizeOnDrop>() {}
+    wiped::<ml_dsa::SigningKey<ml_dsa::MlDsa44>>();
+    wiped::<ml_dsa::SigningKey<ml_dsa::MlDsa65>>();
+    wiped::<ml_dsa::SigningKey<ml_dsa::MlDsa87>>();
+    wiped::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>>();
+};

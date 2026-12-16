@@ -817,8 +817,9 @@ the `pqz-verdict` purpose, and the libraries carry the versioned PQZ key records
 (`scaas_ua::wallet::MlDsaSigner`, feature `wallet`; [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014);
 **BUILT** on branch `verifier-pq-sign`, UNAUDITED, `tests/mldsa_signer.rs`): one `mldsa44`, `mldsa65` or `mldsa87` key from its
 32-byte seed ξ or derived from a BIP-39 mnemonic at (kind, account, index) by the UA PQ rule, the source wallet wiped before it
-returns; it signs `uaMessage(kind, purpose, digest)` for the purposes it was built for only. `stored_kind(kind)` names the kinds
-whose key the registry stores (their `UASig` carries no key data).
+returns; it signs `uaMessage(kind, purpose, digest)` for the purposes it was built for only. `stored_kind(kind)` names the
+single-key kinds whose key the registry stores (their `UASig` carries no key data); `bls12381-multi` (`0x0121`), whose
+`vkLength` only flags its stored record, signs on its own path and is not one of them.
 
 <a id="pqchat-clients"></a>**PqChat** (SPECIFIED; the contract is [pqchat.md](../contracts/pqchat.md), BUILT on EVM). Every
 client builds and signs the thirteen typed records exactly as [CTR-CHAT-0003](../contracts/pqchat.md#CTR-CHAT-0003) states (domain

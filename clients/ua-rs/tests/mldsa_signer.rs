@@ -10,6 +10,7 @@ use serde_json::Value;
 
 const MLDSA44: u16 = 0x0130;
 const MLDSA65: u16 = 0x0131;
+const MLDSA87: u16 = 0x0134;
 
 fn keys() -> Value {
     let p = format!(
@@ -73,7 +74,8 @@ fn wallet_key_signs_positive_control() {
     assert!(!verifies(MLDSA65, &k.key_data(), &verdict(), &sig));
 }
 
-/// From ξ and derived from the mnemonic, at 0/0, 1/0 and 0/1 (each moves one of account and index) and for `mldsa44` at 0/0:
+/// From ξ and derived from the mnemonic, at 0/0, 1/0 and 0/1 (each moves one of account and index) and for `mldsa44` and
+/// `mldsa87` at 0/0:
 /// the same key data and UA as the wallet's key and the committed row, and signatures the verifier accepts.
 #[test]
 fn same_key_as_the_wallet_by_seed_and_by_mnemonic() {
@@ -85,6 +87,8 @@ fn same_key_as_the_wallet_by_seed_and_by_mnemonic() {
         (MLDSA65, 1, 0),
         (MLDSA65, 0, 1),
         (MLDSA44, 0, 0),
+        // review A-2: the third kind the gate takes
+        (MLDSA87, 0, 0),
     ] {
         let at = format!("kind {kind:#06x} {account}/{index}");
         let row = k["ua"]
