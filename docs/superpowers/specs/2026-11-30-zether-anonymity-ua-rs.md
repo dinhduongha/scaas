@@ -770,7 +770,10 @@ reader: the one exception to "no wrapper answers 'no entry point' for a pool lis
 rows keep readers of their own, each with a red-first test and mutants. Tests: every typed row's typehash and
 digests built in Dart, byte-equal to `clientkeys`' rows; per display row, the equal terms and one differing term;
 for each signing row, the signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same
-named fields; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
+named fields, two rows excepted (review B-8): the hidden deposit, signed by the Zether key, a signature `ua-dart` has
+no verifier for, and the ragequit, whose struct carries a proof's hash and a label a landed deposit's record rebuilds,
+so its signature follows a proving run; for these two the typed rows' digests, built in Dart byte-equal to
+`clientkeys`', are the check; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
 secret, a signing key) and none that signs, derives, seals, opens or proves; mutants on a builder, a digest and the
 display check.
 
