@@ -3320,8 +3320,8 @@ and checked against its table of integers, among them (128, 31, 0), which `k` = 
 | [CTR-PQZ-0053](#CTR-PQZ-0053) | the priced range | 1 ≤ `count` ≤ 512 | 1 ≤ `count` ≤ 1,024 |
 | CTR-PQZ-0053 | the scan a caller must pay for first | up to 512 keys (262,144 coefficients) | up to 1,024 keys (524,288 coefficients) |
 | CTR-PQZ-0053 | the schedule | all seven rows `k` = 3 to 9 and the self-test price, or none | all eight rows `k` = 3 to 10 and the self-test price, or none |
-| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | all eight rows `k` = 3 to 10 from the three passes of Task 23 (2026-12-16), each the highest gas of the three, and `fndsaMultiSelftestGas` the smallest of them (owner ruling 2026-12-16, spec §9 item 16's Change: Task 17's rows were not monotone in `k` and six of seven below this measurement; was "`k` = 3 to 9 unchanged, `fndsaMultiSelftestGas` unchanged (2,347,000)"). `row[10]` by the same formula from `t_10` at N = 1,024 (spec §9 item 15). Until that run no schedule a chain reads holds a `k` = 10 row: `chain/engine-pqz.json` holds no `fndsaMulti` key from Task 20 to Task 23. 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name, `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
-| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2 with eight rows, by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16). It leaves the file at Task 20, when a seven-row schedule is refused, and is installed at Task 23 with the calibrated `row[10]` (spec §9 item 21) |
+| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | all eight rows `k` = 3 to 10 from the three passes of Task 23 (2026-12-16), each the highest gas of the three, and `fndsaMultiSelftestGas` the smallest of them (owner ruling 2026-12-16, spec §9 item 16's Change: Task 17's rows were not monotone in `k` and six of seven below this measurement; was "`k` = 3 to 9 unchanged, `fndsaMultiSelftestGas` unchanged (2,347,000)"). `row[10]` by the same formula from `t_10` at N = 1,024 (spec §9 item 15). Built 2026-12-16: 3,060,000 / 3,148,000 / 3,384,000 / 3,499,000 / 3,651,000 / 4,434,000 / 5,312,000 / 6,344,000, self-test 3,060,000. Until that run no schedule a chain reads holds a `k` = 10 row: `chain/engine-pqz.json` holds no `fndsaMulti` key from Task 20 to Task 23. 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name, `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
+| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2 with eight rows, by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16). It leaves the file at Task 20, when a seven-row schedule is refused, and is installed at Task 23 with the calibrated `row[10]` (spec §9 item 21). Built: schedule 2 at `0x6b2221d8` (2026-12-16T05:30Z) |
 | CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` at or above 8,000,000 (a p99 of about 21.3 ms or more): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7). The calibration tool writes no schedule file for such a pass, so the stop comes before any file holds the figure (a pass can round to exactly 8,000,000). And a `row[10]` below the smallest of the other seven new rows `k` = 3 to 9 (equal passes): to the owner, nothing installed, because `fndsaMultiSelftestGas` is the smallest row (was: below 2,347,000, Task 17's smallest row, before the owner's ruling of 2026-12-16) |
 | [CTR-PQZ-0054](#CTR-PQZ-0054) | known answers | N = 1, 8, 9, 64 | and N = 513 (padded to 1,024) |
 | CTR-PQZ-0054 | the `BAD_COUNT` rows | `count` = 0; `count` = 513 | `count` = 0; `count` = 1,025 |
@@ -3679,12 +3679,17 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
   blocks computing a price. The calibrated rows enter with the first schedule that carries the key; a higher
   figure after that enters by a chain reset, as ARCH-POS-0044 item 5 says.
 - One price per padded size, measured with every row live, so a batch just above a power of two pays the next size.
-- **The calibrated prices** (the owner's three passes of 2026-12-15, per row the highest gas over the passes, spec
-  §9 item 15): `k` = 3 / 4 / 5 / 6 / 7 / 8 / 9 → 2,854,000 / 2,347,000 / 2,545,000 / 3,548,000 / 3,032,000 /
-  3,603,000 / 4,553,000; `fndsaMultiSelftestGas` 2,347,000, the smallest row. They enter at schedule 2 of
-  `pqz-core/nethermind/chain/engine-pqz.json` (`0x6b202ea0`), the first schedule that carries the key. Every `t_k`
-  p99 is at most 12.22 ms. Inputs: `pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-*`.
-- **The calibration is L1's exit gate; it ran on 2026-12-15** (the plan's Task 17). The owner schedules it; no agent runs a timing. Its inputs are the
+- **The calibrated prices** (the owner's three passes of 2026-12-16, the plan's Task 23, per row the highest gas
+  over the passes, spec §9 item 15; all eight rows from these passes by the owner's ruling of 2026-12-16, spec §9
+  item 16's Change): `k` = 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 → 3,060,000 / 3,148,000 / 3,384,000 / 3,499,000 /
+  3,651,000 / 4,434,000 / 5,312,000 / 6,344,000; `fndsaMultiSelftestGas` 3,060,000, the smallest row (was, from
+  Task 17's passes of 2026-12-15, `k` = 3 to 9 → 2,854,000 / 2,347,000 / 2,545,000 / 3,548,000 / 3,032,000 /
+  3,603,000 / 4,553,000 and 2,347,000, never on a kept chain). They enter at schedule 2 of
+  `pqz-core/nethermind/chain/engine-pqz.json` (`0x6b2221d8`), the first schedule that carries the key. Every `t_k`
+  p99 is at most 17.010 ms (`t_10`); the cold first call 84.7 to 105.1 ms, the peak memory 210.3 to 217.9 MiB.
+  Inputs: `pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-*`.
+- **The calibration is L1's exit gate; it ran on 2026-12-15** (the plan's Task 17) **and, at `k` = 3 to 10, on
+  2026-12-16** (Task 23). The owner schedules it; no agent runs a timing. Its inputs are the
   calibration corpus of CTR-PQZ-0054, not the committed vectors. It also records the cold
   cost of the verifier setup per `k` and the verifier's peak memory. A `t_k` above the 60 ms row limit of CTR-PQZ-0011
   stops the build and goes to the owner with the numbers.

@@ -96,7 +96,7 @@ reference "§n" inside a moved rule is written "spec §n" there and points to §
 |---|---|---|
 | [CTR-PQZ-0051](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0051) | The FFI boundary: statuses, determinism, bounds, the verifier setup | BUILT; the NEON row pending on CI |
 | [CTR-PQZ-0052](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0052) | The precompile `FNDSA_MULTI`: address, input, the failed call, `OP_SELFTEST`, keep | BUILT |
-| [CTR-PQZ-0053](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0053) | Gas: the formula, the schedule keys, keep and no rise, the calibration | BUILT; the seven prices calibrated 2026-12-15 (Task 17); `row[10]` SPECIFIED until its calibration (Task 23) |
+| [CTR-PQZ-0053](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0053) | Gas: the formula, the schedule keys, keep and no rise, the calibration | BUILT; the eight prices calibrated 2026-12-16 (Task 23; the owner's ruling of that day, §9 item 16's Change) and installed in schedule 2 |
 
 ## 5. Vectors and negatives
 
@@ -108,7 +108,7 @@ reference "§n" inside a moved rule is written "spec §n" there and points to §
 
 | Rule | Subject | Status there |
 |---|---|---|
-| [CTR-PQZ-0055](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0055) | The gate step, the four sets, the full gate, fuzzing, the review; the pending runs | BUILT; the calibration done 2026-12-15 (Task 17); the full gate and the arm64 job pending; for the revision, the calibration of `row[10]` (Task 23) |
+| [CTR-PQZ-0055](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0055) | The gate step, the four sets, the full gate, fuzzing, the review; the pending runs | BUILT; the calibration done 2026-12-15 (Task 17) and, for the revision, 2026-12-16 (Task 23, all eight rows); the full gate and the arm64 job pending |
 
 ## 7. What L2 needs from L1, and what L2 must do itself
 
@@ -147,26 +147,25 @@ not Amsterdam's.)
   blobs straight into the precompile's `keys`, in the frame that calls the precompile. The library that does this
   is built in this branch (the plan's Task 21) and is linked into the registry by L2.
 
-**One use, all N members signing, a body of `MAX_BODY`** [estimate, but the row at 512 and the list's part, measured by
-Task 21]:
+**One use, all N members signing, a body of `MAX_BODY`** [estimate, but the rows, calibrated by Task 23, and the list's
+part, measured by Task 21]:
 
 | Part | N = 512 | N = 1,024 |
 |---|---|---|
-| the precompile's row | 4,553,000 (calibrated) | 4.6 to 6.2 M; calibrated by Task 23, and a calibrated row at or above 8,000,000 goes to the owner (§9 item 21) |
+| the precompile's row | 5,312,000 (calibrated, Task 23; was 4,553,000, Task 17) | 6,344,000 (calibrated, Task 23; was the estimate 4.6 to 6.2 M) |
 | its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
 | memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 (the harness's span: 625,756) | 2,112,673 (2,113,887) |
 | the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,119 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,599 (estimate 3,417,088 + 43,520 = 3,460,608) |
 | calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
 | the transaction's base and the call | 50,000 | 50,000 |
-| **total** | **8,479,065 (≈ 8.48 M)** (estimate 8,435,562) | 7,556,332 and the row: **12.16 to 13.76 M**; 15,556,332 with the row at 8,000,000 (estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
-| left under 2^24 = 16,777,216 | 8.30 M (estimate 8.34 M) | 3.02 to 4.62 M; 1,220,884 with the row at 8,000,000 (estimate 3.10 to 4.70 M, 1,304,089) |
+| **total** | **9,238,065 (≈ 9.24 M)** (8,479,065 with Task 17's row; estimate 8,435,562) | **13,900,332 (≈ 13.90 M)**: 7,556,332 and the row (12.16 to 13.76 M by the row's estimate; 15,556,332 with the row at 8,000,000; estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
+| left under 2^24 = 16,777,216 | 7,539,151 (≈ 7.54 M) (8.30 M with Task 17's row; estimate 8.34 M) | 2,876,884 (≈ 2.88 M) (3.02 to 4.62 M by the row's estimate; 1,220,884 with the row at 8,000,000; estimate 3.10 to 4.70 M, 1,304,089) |
 
-- **1,024 signers fit one transaction by this estimate; the measurement decides.** Task 21 pins the list's part
-  (the copy of the keys, the pages and the memory) and Task 23 the row; the table then holds the measured figures,
-  and the base and the call stay the guess. What is left pays L2's own work (the meta-transaction, the digest, the
-  threshold, the events), which L2 measures. With the row at its ceiling 8,000,000 that is 1.22 M (1,220,884 with the
-  list's part measured; 1.30 M by the estimate): if L2's work
-  does not fit beside the calibrated row, the numbers go to the owner.
+- **1,024 signers fit one transaction: 13,900,332, with 2,876,884 left.** Task 21 measured the list's part (the
+  copy of the keys, the pages and the memory) and Task 23 calibrated the row (6,344,000); the base and the call stay
+  the guess. What is left pays L2's own work (the meta-transaction, the digest, the threshold, the events), which L2
+  measures: 2.88 M at 1,024 signers and 7.54 M at 512. (With the row at the ceiling 8,000,000 it would have been
+  1.22 M.) If L2's work does not fit beside the calibrated row, the numbers go to the owner.
 - **The calldata floor does not set the charge.** EIP-7976's floor for these bytes is 15,000 + 64 · 109,591 =
   7,028,824 at 1,024 signers (15,000 + 64 · 89,111 = 5,718,104 at 512), below the total at both sizes. L2's own
   calldata raises it by 64 a byte; L2 checks its whole transaction against it.
@@ -607,6 +606,11 @@ copygen's write). §7: joins need vacant entries; three replacements in one page
 helps only while a call of one page fits. §8 item 6: `op` = 1, and 548,245 B. The revision table's `hi(count)` and
 build-stop rows and CTR-PQZ-0053: the stop below 2,347,000. CTR-UA-0077's gas paragraph. The plan's Tasks 20, 21
 and 23 (the reds that can be shown, the CI change selector). The owner's and the controller's rulings are untouched.
+
+**Task 23, 2026-12-16** (the calibration of the eight rows; the owner's ruling of the day, §9 item 16's Change).
+§7: the rows calibrated, 5,312,000 at 512 (was 4,553,000) and 6,344,000 at 1,024 (was the estimate 4.6 to 6.2 M), so
+the totals are 9,238,065 at 512 (was 8,479,065) and 13,900,332 at 1,024 (was 12.16 to 13.76 M), with 7,539,151 and
+2,876,884 left under 2^24. §4 and §6: the statuses. §9 items 15, 16 and 21: the ruling.
 
 **Task 21, 2026-12-15** (the library `UAMemberKeysLib` and its tests built; measured figures, no rule changed). §7:
 the list's part of a use measured (1,773,119 at 512 and 3,542,599 at 1,024, was the estimates 1,730,304 and

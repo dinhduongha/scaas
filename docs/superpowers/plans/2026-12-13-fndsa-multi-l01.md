@@ -713,10 +713,10 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
 
 ### Task 23: The calibration of `row[10]` — **needs the owner's timing window; no agent starts a timing run**
 
-- [ ] **Step 1 (the owner's window; other heavy work stopped):** the calibration image built by `CALIB=1
+- [x] **Step 1 (the owner's window; other heavy work stopped):** the calibration image built by `CALIB=1
   build-image.sh <label>` at Task 20's commit or later, on the corpus inside it; `calibrate.sh <label>` with the
   selector for the `fndsaMulti` rows, **three passes**.
-- [ ] **Step 2 (controller):** every row `k` = 3 to 10 is the highest gas of the three passes (spec §9 item 15),
+- [x] **Step 2 (controller):** every row `k` = 3 to 10 is the highest gas of the three passes (spec §9 item 15),
   and `fndsaMultiSelftestGas` the smallest of the eight. **Owner ruling 2026-12-16** (spec §9 item 16's Change,
   `owner: yes`): all eight rows come from this task's passes; this step said the rows `k` = 3 to 9 stay as Task 17
   calibrated them. Recorded from the pass files: `t_10` (p50, p99), the cold first call at `k` = 10 and the peak
@@ -728,7 +728,7 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
   **The first two stops come before any schedule file:** they are `Calibrate`'s own (Task 20). Such a pass leaves
   its text output and no schedule file, so a pass without its file is the stop, read first, before the three
   passes are compared; the numbers for the owner are in the text output.
-- [ ] **Step 3:** install schedule 2 in `chain/engine-pqz.json` by the path of Task 17 Step 2, from an eight-row
+- [x] **Step 3:** install schedule 2 in `chain/engine-pqz.json` by the path of Task 17 Step 2, from an eight-row
   file built from this task's three committed pass files (per `k` the highest gas, the self-test price the
   smallest row; the owner's ruling of 2026-12-16). Schedules 0 and 1 are byte-identical; schedule 2 is schedule 1
   with exactly the two keys added, at the timestamp the tool sets. The test of the installed schedule reads the
@@ -747,7 +747,7 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
   **CI selects the test** (`.github/ci_changes.py`, as in Task 20): the three pass files and the eight-row file
   are listed for the `nethermind-plugin` job, each held alone by the selector's own tests. Red first: a change of
   one pass file only selects no job.
-- [ ] **Step 4:** `run-tests.sh` at the four sets under the installed schedule; the spec's §7 table gets the
+- [x] **Step 4:** `run-tests.sh` at the four sets under the installed schedule; the spec's §7 table gets the
   measured row and the totals that follow from it; commit the pass files, the eight-row file and the summary,
   with the installed file's sha256 old → new. The roll-out on a kept chain (spec §10 item 16) is after this step
   and is the owner's.
