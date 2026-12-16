@@ -761,9 +761,10 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
   [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
   `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
   container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
-  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); after the
-  cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a second sample runs submit +
-  indexer (the plan's Part D, D3). Plans written, reviewed, not started:
+  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); until the
+  cutover it is the 2026-10-12 row's second sample on the pull path (there submit + indexer), not dropped (NODE-JOB-0010; a controller call, the owner
+  may override it); after the cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a
+  second sample runs submit + indexer on that queue (the plan's Part D, D3). Plans written, reviewed, not started:
   [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
   [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
 

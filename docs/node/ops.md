@@ -1060,8 +1060,8 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   is owned by the uid its service runs as, with mode 0400, and the verifier's and the node's secret files are
   different paths. The verifier refuses at start a password or seed file with any group or other permission bit
   (the mode in the container is the host file's). The node's own secrets that stay variables (the gateway secret,
-  the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names, without which the node
-  does not start) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
+  the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names: unset, the node does
+  not start; set but empty, it sends an empty key) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
 - **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
   and a CPU limit, a restart policy `on-failure` with a bounded count (a start that fails closed does not loop), and a
   health check that turns healthy only after the process passed its start

@@ -34,7 +34,7 @@ crate builds, today's route and probe).
 
 **Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
-pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
+pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Task 1a changes the verifier's start-up (how the keystore password is read), nothing of its checks or its signing;
 the two services stay **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), and a bundle around them does not change that label.
@@ -80,8 +80,9 @@ needs; Part D does not block it.
   "gateway needs the submit module"); with `submit` on, the EVM arm reads the pull endpoint's `node_config` before any
   listener binds. A node that serves the gateway therefore needs a pull endpoint that answers at start: a gateway-only
   node without the pull path does not start as built (review row A-1; the sample's shape: owner ruling 4). The pull
-  client reads its API key from the variable that `relay_api_key_env` names before its first request, and a missing
-  variable stops the start (`main.rs` `legacy`, `external_pull.rs` `ExternalPull::new`); with the indexer off (the
+  client reads its API key from the variable that `relay_api_key_env` names before its first request, and an unset
+  variable stops the start (`main.rs` `legacy`, `external_pull.rs` `ExternalPull::new`); a variable set but empty is
+  taken as the key and sent; with the indexer off (the
   sample's shape) the admin listener uses that key too, and the variable `indexer_api_key_env` names is not read,
   though the file must name one. The pull path is transitional: [ARCH-POS-0005](../../decisions/ARCH-POS-0005.md)
   (the node never depends on an ERP) holds, and the node's own queue
@@ -128,7 +129,7 @@ bundle up (Part C's harness).
 | P17 | **Loopback by default**: every published port is bound to the host's loopback; the verifier's listener is reachable from the node by its service name when both run | static, run | 5, 6 |
 | P19 | **The password from a file** (owner ruling 3): when the `…_FILE` form names a file, the service's password is that file's bytes; both forms set, or the file missing, unreadable, empty or above its byte bound, is a named refusal at start that prints neither the password nor the file's content; the env form alone works as before; in the bundle the verifier uses the file form, and `docker inspect` of the running verifier container (its environment, its configuration, its labels) holds no byte string equal to the password | crate tests, run | 1a, 5, 6 |
 | P20 | **Secret files readable by their service only**: Compose mounts a file secret by bind mount with the host file's owner and mode (the `uid`, `gid` and `mode` keys are ignored for a file source); each secret file on the host is owned by the uid its service runs as, with mode 0400, and the README states the owner and the mode of each; the verifier refuses at start, before it reads the content, a password file or a seed file with any group or other permission bit (Task 1a's file reader, which the verifier key plan's seed file reuses): the mode in the container is the host file's, so the refusal also guards an operator's plain `docker compose up`, not only the harness. The two keystores are encrypted at rest and no start check reads their mode; the README's owner and mode are their guard | crate tests, static, run | 0, 1a, 5, 6 |
-| P21 | **No weakening setting in the bundle**: the compose file passes the verifier no variable but the paths of its secret files (the test is that allowlist over the evaluated configuration); no sample under `docker/` (the env example, the README) sets either of the verifier's two weakening settings (a key that is not post-quantum; a seed in a plain variable, [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014)) or names a seed variable (a name search with the test file itself excluded, on the names the verifier key plan's Task 3 fixes, so it runs once that task is done) | static | 5 |
+| P21 | **No weakening setting in the bundle**: the compose file passes the verifier no variable but the paths of its secret files (the test is that allowlist over the evaluated configuration); no sample under `docker/` (the env example, the README) sets either of the verifier's two weakening settings (a key that is not post-quantum; a seed in a plain variable, [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014)) or names a seed variable (a search for those names as whole names, never as a prefix of a longer one such as the seed file's `…_MNEMONIC_FILE` variable, with the test file itself excluded, on the names the verifier key plan's Task 3 fixes, so it runs once that task is done); the README describes the two settings by what they allow and never writes their keys (the verifier's own README names them) | static | 5 |
 | P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly (an `mldsa65` holder, an `mldsa65` verifier) and once through the node's gateway (a classical envelope signer, an `mldsa65` holder, an `mldsa65` verifier: the shape with three `mldsa65` signers cannot fit 2^24, a known limit by owner ruling 5); a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
 
 ## Global Constraints
@@ -158,7 +159,8 @@ bundle up (Part C's harness).
   twice).
 - New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`.
 - Do not touch the live testnet stack, its containers or its RPC port. Every run here is on the local copy
-  (project `pqzcopy`) and on containers this plan names with its own compose project name.
+  (project `pqzcopy`) and on containers this plan names with its own compose project name. Never restart, stop or
+  reconfigure the shared Docker daemon: the live testnet runs on it.
 
 ### Gate recipes
 
@@ -182,7 +184,10 @@ bundle up (Part C's harness).
    secret files of the verifier only; the verifier's environment holds the password file's path. Task 1a's own
    calls: the file's bytes are the password exactly, with no trimming (the password may be any bytes, as today; the
    README says to write the file without a trailing newline); the file is read within a byte bound before anything
-   is allocated for it; both forms set is a refusal, never a preference.
+   is allocated for it; both forms set is a refusal, never a preference. The refusal at start of a password file or a seed file with
+   any group or other permission bit (P20; review row fb-RR1-6) is a new start refusal of the verifier, recorded in
+   [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014)'s key sources: a controller call, the owner may
+   override it.
 3. **(Owner ruling 4.) The node's sample runs gateway + submit on the legacy pull path as built** (F4, review row
    A-1): `[external_pull]` names the operator's pull endpoint, the admin listener is on and `/healthz` is the
    node's health check. Part C runs a stand-in pull endpoint as a process of the harness, never a compose service
@@ -234,7 +239,9 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   has no health route, F2: a TCP connect run inside the container) with the tool that runs it, and the node's
   (`/healthz` on the admin listener) with its tool. Confirm, with file and line, that the node's admin listener binds
   only after its start checks (the store, the pull endpoint's `node_config`), so a `/healthz` that answers is a start
-  that passed (P7). List the node e2e's stand-in of the pull endpoint, if one exists, for Task 6 to reuse. Tasks 1
+  that passed (P7). List the node e2e's stand-in of the pull endpoint, if one exists, for Task 6 to reuse, and the tool that signs a UA
+  authorization over a given digest with an `mldsa65` key (Task 7's Negative 1: a `ua-rs` signer, or the on-chain
+  scripts' `clientkeys` signer). Tasks 1
   and 2 require the runtime base to hold the probe tools; a probe that needs a crate change stops the plan here as
   an owner question.
 - [ ] **Step 4:** run the library-hash check (`ffi-hashes.sh`, or the Nethermind Dockerfile's `ffi-export` target)
@@ -246,9 +253,11 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   meets the file (the README's `chown` to the image's uid, or the service's user from a variable whose default is
   the image's: the implementer's, under P20), with these three facts written beside the choice: an unprivileged
   harness cannot `chown` a file to the image's uid; under a `user:` override the node's store volume, owned by the
-  image's uid, is not writable unless the choice also covers it; a variable may be set to 0, which P5 refuses. In
-  the same throwaway run, record what `on-failure` does across a restart of the Docker daemon for a container that
-  was running (P6).
+  image's uid, is not writable unless the choice also covers it; a variable may be set to 0, which P5 refuses. Record
+  what `on-failure` does across a restart of the Docker daemon for a container that was running (P6), from Docker's
+  documented restart policy, or from a run on an isolated daemon of the harness's own (its own data root and socket
+  under the temp directory), never by restarting the shared daemon (Global Constraints: the live testnet runs on
+  it); the record names which source settled it.
 - [ ] **Step 6:** commit the record.
 
 ### Task 1: The node image (P3, P5, P8, P14, P15)
@@ -350,7 +359,7 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   read-only from a path a variable names; the verifier's keystore as a `secrets:` file granted to the verifier
   only, its password as a second one, also the verifier's only, with the `…_FILE` variable set to its mounted path
   (P19); the node's lane keystore as a secret granted to the node only; each service's secret variables listed on
-  that service only; the node's store on a named volume of the node only; one bundle network; `PQZ_SET` choosing the
+  that service only and passed through by name, never a `${…}` value that turns an unset variable into an empty one; the node's store on a named volume of the node only; one bundle network; `PQZ_SET` choosing the
   verifier's image tag.
 - [ ] **Step 3:** write `docker/env.example` (F9: this name): `COMPOSE_PROFILES`, `PQZ_SET`, the paths of the two
   configuration files and of the secret files, the names of the secret variables with empty values (the node's:
@@ -361,8 +370,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   and with both), `COMPOSE_PROFILES` as the alternative; the build; the one-off `store init`; the files an operator
   writes, their owner and mode (P20), and who may read them; that the verifier's seed file is clear text at rest
   while the keystore is not, and that it is never the node's lane mnemonic (different paths, P4); the node's
-  secrets that stay variables (the gateway secret, the lane keystore passphrase, the pull path's API key, without
-  which the node does not start, F4): their values sit in `docker/.env` (mode 0600) and show in `docker inspect` of
+  secrets that stay variables (the gateway secret, the lane keystore passphrase, the pull path's API key: unset, the node does not
+  start; set but empty, it sends an empty key, F4): their values sit in `docker/.env` (mode 0600) and show in `docker inspect` of
   the node container; that the node's sample is transitional (controller call 3); what `on-failure` does across a
   daemon restart (Task 0 Step 5); the operator rules of P11; the known limits
   (behind a proxy or the Docker bridge the verifier's per-address rate limit sees one address, and the node's
@@ -370,8 +379,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   them; today's verdict route is unauthenticated, so the loopback default of P17 is the guard until the lean service
   is built; a keystore's 32 bytes do not say their kind: under a post-quantum kind a keystore of another kind derives
   another UA and is refused at start as not registered, while under the `secp256k1` setting no record is read, so a
-  keystore of another kind starts and signs verdicts every token refuses; the start line prints the UA, the
-  operator's check against the token's verifier; a key's bytes are never reused under another kind); **UNAUDITED**.
+  keystore of another kind starts as a native UA of its own and signs only for a token that names that UA (the
+  token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`); the start line prints the UA, the operator's check
+  against the token's verifier; a key's bytes are never reused under another kind); **UNAUDITED**.
 - [ ] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
 - [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
   to the node; the verifier given the password as a variable instead of the file; a volume shared by both; `user` removed; `read_only` removed; a memory limit removed; a health check
@@ -392,7 +402,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   the verifier Dockerfile's copies, its ignore file and the in-stage vendor check follow the service's new
   dependency graph (`clients/ua-rs` and its path dependencies, `vendor/`'s `falcon-rs` packages, as that plan's Task
   0 Step 4 lists them); P3's static test rerun; G-image at the default set green. The record names the image id, and
-  every run of Part C uses that id (review row RR1-3).
+  every run of Tasks 6 and 7 uses that id (review row RR1-3); Task 8 rebuilds on the final tree and its runs use the
+  ids it records.
 - [ ] **Step 1 (red):** write `docker/e2e.sh` up to "the bundle is up", with its run-time assertions, and run it:
   it fails at the first missing piece. Stages, each a printed line and a resumable step:
   1. a fresh copy (`copy.sh init`, the stock image and genesis of controller call 5, `up`), its own `COPY`
@@ -411,7 +422,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
      harness starts here as its own process and stops at teardown, the node e2e's stand-in if Task 0 found one), its
      lane keystore funded with gas only, its gateway secret and the pull path's API key (F4), both run-time variables
      of the node only. The stand-in listens on an address the node container reaches on the network of controller
-     call 6, never the host's loopback, and the node's run-time configuration names it; the shipped compose file has
+     call 6, never the host's loopback, and the node's run-time configuration names it; it refuses a request whose
+     API key is not the run's; the shipped compose file has
      no line for it. `store init` as a one-off container. The record names the RPC address the two services use on the copy and its proxy's
      limit (10 requests a second per address, `nginx-rpc.conf`);
   4. the three modes in turn, each `up --wait` then `down`: verifier alone (P16: healthy, no node container),
@@ -425,8 +437,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
      P6 (limits as inspected), P17 (the node resolves and reaches the verifier by name; the published ports answer
      on loopback only);
   6. P7's negatives, one change each against the healthy control: a verifier configuration pinning another
-     `chain_id` never turns healthy; a node whose store was not created never turns healthy; a node without the pull
-     path's API key variable never turns healthy (F4); P10's: a `[releases]`
+     `chain_id` never turns healthy; a node whose store was not created never turns healthy; a node whose pull path's
+     API key variable is unset, and one whose variable is set but empty, never turns healthy (F4: unset, the node's
+     own refusal; empty, the stand-in refuses the key at the start read); P10's: a `[releases]`
      row of another set stops the verifier;
   7. teardown on every exit, only of what this run started (a flag set after its own `up`): the bundle down, the
      copy down, its data dirs wiped through `copy.sh wipe` (they belong to the container user), the temp directory
@@ -434,7 +447,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 - [ ] **Step 2:** make it pass. Whatever needs a crate change stops the task (Global Constraints).
 - [ ] **Step 3:** G-run to stage 7, G-static, G-fmt.
 - [ ] **Step 4:** mutants on the harness's own checks: the P4 assertion inverted target (it inspects the verifier
-  instead of the node); the verifier started with the password in a variable (P19's search must find it); a P7 negative that reuses the healthy configuration; the teardown removed (the next run must
+  instead of the node); the verifier started with the password in a variable (P19's search must find it); a P7 negative that reuses the healthy configuration; the stand-in's key check removed (the empty-key negative
+  must then fail); the teardown removed (the next run must
   refuse a copy that is up). And the Task 5 mutants that only a run can kill, if any survived G-static.
 - [ ] **Step 5:** commit, mutants, record.
 
@@ -448,7 +462,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
     to the node's gateway with no verdict, its envelope signed by a classical signer, its holder and the verifier
     `mldsa65` (three `mldsa65` signers cannot fit 2^24 without the precompile: a known limit, owner ruling 5); the node asks the bundle's verifier (F7) and the token accepts. This row is the bundle's own.
   - **Negative 1 (the token refuses):** the direct positive's verdict, same fields, signed in the positive's form
-    (an `mldsa65` `UASig` through `ua-rs`) by the second `mldsa65` key of stage 2, registered and cached but not the
+    (an `mldsa65` `UASig` with empty `keyData` over the same digest; the signer is the tool Task 0 Step 3 lists, a
+    `ua-rs` signer or the on-chain scripts' `clientkeys` signer) by the second `mldsa65` key of stage 2, registered and cached but not the
     token's verifier (not the built `pqoff` negative's native `UAAuth` signer, whose key could not start Negative
     2's container in normal mode): the token reverts `PqzVerdictRejected()`. One change against the direct positive.
   - **Negative 2 (the service signs nothing):** a second verifier container of the same image holding that second
@@ -496,7 +511,10 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   list; it changes on-chain scripts every target runs, so it is a round of its own.
 - **D2. The SCaaS testnet's reset uses the images:** the operator's own compose project for the testnet's node and
   verifier, outside this repository like the rest of the live stack.
-- **D3. The node's samples after the cutover** (the `TODO.md` row of 2026-10-12, owner 2026-12-16): once the node's
+- **D3. The node's samples after the cutover** (the `TODO.md` row of 2026-10-12, owner 2026-12-16). Until the
+  cutover, the bundle's one node sample on the legacy pull path (gateway + submit, controller call 3) is that row's
+  second sample on the pull path, not dropped (ARCH-POS-0005, NODE-JOB-0010, NODE-JOB-0021; a controller call, the
+  owner may override it). Once the node's
   own queue ([NODE-JOB-0021](../../node/job-api.md#NODE-JOB-0021)) replaces the pull path, the default sample is
   gateway-only with no `[external_pull]`, and a second sample runs submit + indexer on the node's own queue, with the
   admin listener and `/readyz` as its health check; no sample depends on an ERP
