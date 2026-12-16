@@ -31,7 +31,7 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 and 1 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 2 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
 pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
@@ -286,18 +286,18 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 
 ### Task 2: The verifier image, one per set (P3, P5, P8, P9, P10, P15)
 
-- [ ] **Step 1 (red):** add the tests of P9 and P10: a build with a wrong expected hash fails in the Dockerfile
+- [x] **Step 1 (red):** add the tests of P9 and P10: a build with a wrong expected hash fails in the Dockerfile
   itself (the script's own compare bypassed); a build at an unknown set fails before any compile; the image's
   labels equal the set, the set's `ExpectedLibrarySha256`, the set's self-test hash and the commit; the image of
   `n2304-kmax4096` run with no configuration prints the binary's own refusal, and its binary reports its set.
-- [ ] **Step 2:** write the Dockerfile and its ignore file as in Task 1, plus: `PQZ_SET` as a build argument with no
+- [x] **Step 2:** write the Dockerfile and its ignore file as in Task 1, plus: `PQZ_SET` as a build argument with no
   hidden default in the script (the script names the set it builds in its record); the library of controller
   call 1 built and compared before the service; the service built `--no-default-features --features set-<set>`.
-- [ ] **Step 3:** extend `docker/build.sh`: the set's two pins read from `Nethermind.Pqz/SelfTest.cs` as
+- [x] **Step 3:** extend `docker/build.sh`: the set's two pins read from `Nethermind.Pqz/SelfTest.cs` as
   `build-image.sh` reads them (one source; a missing pin fails), the tag carrying the set's name, the checks after
   the build (labels, `RepoDigests`, user, the library hash in the record).
-- [ ] **Step 4:** build at `n2304-kmax4096`; G-static, G-image green; G-fmt.
-- [ ] **Step 5:** mutants: the Dockerfile's hash check removed; the script's compare removed; the set argument not
+- [x] **Step 4:** build at `n2304-kmax4096`; G-static, G-image green; G-fmt.
+- [x] **Step 5:** mutants: the Dockerfile's hash check removed; the script's compare removed; the set argument not
   passed to the cargo line (the default set built under another set's tag); the self-test label taken from another
   set; plus Task 1's eight on this Dockerfile.
 - [ ] **Step 6:** commit, mutants, record, as Task 1.

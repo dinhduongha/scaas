@@ -1,0 +1,42 @@
+# context = the repository root; only what docker/scaas-pqz-verifier/Dockerfile copies (P3)
+*
+!LICENSE
+!rust-toolchain.toml
+!scripts/vendor.sh
+!vendor/falcon-rs-0.3.1
+!vendor/falcon-rs-0.4.0
+!vendor/openzeppelin-contracts-5.7.0
+!vendor/forge-std-1.17.0
+!smartcontracts/evm/lib
+!pqz-core/NOTICE
+!pqz-core/pqzl/check_symbols.sh
+!pqz-core/pqzl/src
+!pqz-core/pqzl/lazer
+!pqz-core/pqzl/params
+!pqz-core/params/sets
+!pqz-core/pqzl/rust
+!pqz-core/stmt
+!pqz-core/pqzh/ligero
+!pqz-core/ffi
+# the vectors pqz-ffi's build reads (pqz-core/nethermind/Dockerfile.dockerignore's rows) and the service includes
+!smartcontracts/vectors/pqz/proof_pqzl.json
+!smartcontracts/vectors/pqz/proof_pqzh.json
+!smartcontracts/vectors/pqz/*/proof_pqzl.json
+!smartcontracts/vectors/pqz/*/proof_pqzh.json
+!smartcontracts/vectors/pqz/statement_register.json
+!smartcontracts/vectors/pqz/*/statement_register.json
+!smartcontracts/vectors/pqz/selftest.json
+!smartcontracts/vectors/pqz/*/selftest.json
+!smartcontracts/vectors/pqz-pool/*/selftest.json
+!smartcontracts/vectors/pqz-pool/*/proofs/RAGEQUIT-PUB-A0C0L0U0-*.bin.json
+!clients/scaas-ct
+!clients/scaas-rpc
+!clients/ua-rs
+!smartcontracts/vectors/governance/governance_bits.json
+!scaas-pqz-verifier
+# never in a context, even under an admitted directory
+**/target
+**/runs
+**/.env
+**/.env.*
+**/node_modules
