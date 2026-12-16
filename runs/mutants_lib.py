@@ -9,7 +9,7 @@ byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (t
 `not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
 pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
 nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
-(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). A mutant's output holding `[mutants] ABORT` (test-session.sh:
+(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). A mutant's output with a line starting `[mutants] ABORT` (test-session.sh:
 its session could not be kept clean) stops the run there (rc 2, nothing written, the files restored; review RR1-3). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
@@ -22,6 +22,7 @@ runner is imported, not run (its `__main__` block stays out). `--prepare <runner
 `PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4)."""
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -92,9 +93,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                     text = p.stdout + p.stderr
                     lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
-                    if "[mutants] ABORT" in text:  # review RR1-3: the run's environment is not clean (a session gone)
-                        print(f"[mutants] {task}: FAIL {name}: the run aborted, nothing written: "
-                              f"{text[text.index('[mutants] ABORT'):].splitlines()[0]}")
+                    # review RR1-3: the run's environment is not clean (a session gone); a line of its own only
+                    if ab := re.search(r"^\[mutants\] ABORT.*$", text, re.M):
+                        print(f"[mutants] {task}: FAIL {name}: the run aborted, nothing written: {ab.group(0)}")
                         return 2
                     if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
                         print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")

@@ -246,6 +246,12 @@ class Session(unittest.TestCase):
         self.assertEqual((self.tmp / "n.txt").read_text(), "1\n", "not restored")
         self.assertEqual((self.tmp / "ran.txt").read_text(), "2\n", "a later mutant ran")
         self.assertEqual(self.record.read_text(), "the previous record\n")
+        # only a line that starts with it: a test suite quoting the text (this one, as a mutant's command) is no abort
+        quoted = "echo \"x [mutants] ABORT quoted\"; test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "", "CAPPED_PASSTHROUGH": ""}):
+            rc = self.lib.run("t", [("q", [("n.txt", "1", "2")], quoted)], None, "p")
+        self.assertEqual(rc, 0)
+        self.assertIn("q | killed |", self.record.read_text())
 
     def test_expected_survivor_scored_apart(self):
         # review CX-4: a control row marked "survives" (a mutation a narrower test is shown not to see) is not scored:

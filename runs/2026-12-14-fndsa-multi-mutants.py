@@ -1505,7 +1505,14 @@ TASKS = {
         ),
         (
             "RR1-3: an ABORT line read as a killed mutant",
-            [(MUT_LIB, '                    if "[mutants] ABORT" in text:', "                    if False:")],
+            [(MUT_LIB, '                    if ab := re.search(r"^\\[mutants\\] ABORT.*$", text, re.M):\n', "                    if False:\n")],
+            MUT_TESTS,
+            "FAIL: test_an_abort_line_stops_the_run",
+        ),
+        (
+            "RR1-3: an ABORT quoted inside a line read as an abort",
+            [(MUT_LIB, '    if ab := re.search(r"^\\[mutants\\] ABORT.*$", text, re.M):\n',
+              '    if ab := re.search(r"\\[mutants\\] ABORT.*$", text, re.M):\n')],
             MUT_TESTS,
             "FAIL: test_an_abort_line_stops_the_run",
         ),
