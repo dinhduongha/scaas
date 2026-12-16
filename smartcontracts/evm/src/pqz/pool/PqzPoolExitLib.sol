@@ -7,6 +7,8 @@ import {IPqzToken} from "../IPqzToken.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzCt} from "../PqzCt.sol";
 import {IRegulatedToken} from "../../regulated/IRegulatedToken.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
+import {UAKinds} from "../../ua/UAKinds.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {PqzPoolTree} from "./PqzPoolTree.sol";
@@ -32,6 +34,25 @@ library PqzPoolExitLib {
     /// PQP-0011's tag of the association leaf `H_5(label)`
     uint8 internal constant TAG_ASP = 5;
     uint8 internal constant TAG_LABEL = 6;
+
+    /// @notice §6's pool signature check, module O's `_poolAuth` (its code out of the module's size, T26r-1): `ua` a
+    ///         CTR-PQZ-0012 holder (`PqzCore._keyOf`, else `UAPqzHolder`), then `registry.requireAuthorized(ua,
+    ///         PURPOSE_PQZ_POOL, digest, auth)`, a refusal `AuthRejected`, a starved check `UAVerifyGas`.
+    function poolAuth(address registry, bytes32 ua, bytes32 digest, IUARegistry.UASig calldata auth) external view {
+        (, address ptr, bool proven) = PqzCore._keyOf(registry, ua);
+        if (!PqzCore._usable(proven, ptr)) revert IUARegistry.UAPqzHolder(ua);
+        uint256 g = gasleft();
+        try IUARegistry(registry).requireAuthorized(ua, PqzPoolTyped.PURPOSE_PQZ_POOL, digest, auth) {}
+        catch (bytes memory err) {
+            if (
+                (err.length == 4 && bytes4(err) == UAKinds.UAVerifyGas.selector)
+                    || (err.length == 0 && gasleft() < g / 63)
+            ) {
+                revert UAKinds.UAVerifyGas();
+            }
+            revert IPqzToken.AuthRejected();
+        }
+    }
 
     /// @notice The association leaf `H_5(H_6(π; n))` of deposit `n` into the association tree (`CHAIN_DERIVED`): where
     ///         `poolAssocStep() = 1` `APPEND` on its frontier (step 1 and the public deposit, in `depositNo` order); where 2

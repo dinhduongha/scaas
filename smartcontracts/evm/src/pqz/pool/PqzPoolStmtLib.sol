@@ -30,6 +30,20 @@ import {PqzSet} from "../PqzSet.sol";
 ///        selected from the token's options. A linked external library (PQP-0004), reached by `DELEGATECALL`:
 ///        `address(this)` is the token. The statement builders and views of Tasks 10 … 17 join it. **UNAUDITED.**
 library PqzPoolStmtLib {
+    /// @notice PQP-0060's `OFFCHAIN` acceptance of a pool proof, `PqzCore.requireVerdict` run here for module O (its code
+    ///         out of the module's size, T26r-1): `sh`, `ph` the statement's and the proof's hashes, `psid` `poolPsid`,
+    ///         `registry` and `domainSeparator` the token's env (`_envOf(0)`), all read by the caller.
+    function requireVerdict(
+        bytes32 sh,
+        bytes32 ph,
+        IPqzToken.PqzSignedVerdict calldata v,
+        bytes32 psid,
+        address registry,
+        bytes32 domainSeparator
+    ) external {
+        PqzCore.requireVerdict(sh, ph, v, psid, registry, domainSeparator);
+    }
+
     /// PQP-0020: the tag of step 1's folded `memoHash` word
     bytes32 internal constant POOL_DEPOSIT_TAG = keccak256("SCAAS-PQZ-POOL-DEPOSIT-V1");
 

@@ -4,7 +4,6 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
-import {POOL_SINK} from "./PqzPoolTypes.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {IAdmin} from "../../governance/IAdmin.sol";
 import {GovernanceUse} from "../../governance/GovernanceBase.sol";
@@ -21,7 +20,6 @@ import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
 import {PqzPoolViewLib} from "./PqzPoolViewLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
-import {UAKinds} from "../../ua/UAKinds.sol";
 import {
     PqzPoolAspRoot,
     PqzPoolDigest,
@@ -48,109 +46,108 @@ import {
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
 ///        bodies the generated module `O` entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
 abstract contract PqzPoolLayer is PqzLayer {
+    // ------------------------------------------------------------------ the pool's settings views (PqzPoolViewLib)
+
     function _poolOnBody() internal view returns (bool) {
-        return PqzPoolStore.layout().on;
+        _view(PqzPoolViewLib.poolOn.selector);
     }
 
     function _poolConfigBody() internal view returns (IFactoryToken.PqzPoolConfig memory) {
-        return PqzPoolStore.layout().config;
+        _view(PqzPoolViewLib.poolConfig.selector);
     }
 
-    function _poolConstantBody() internal view returns (uint256[6] memory pi) {
-        uint64[6] storage s = PqzPoolStore.layout().pi;
-        for (uint256 i; i < 6; ++i) {
-            pi[i] = s[i];
-        }
+    function _poolConstantBody() internal view returns (uint256[6] memory) {
+        _view(PqzPoolViewLib.poolConstant.selector);
     }
 
     function _poolSinkBody() internal view returns (bytes32, address, bytes32) {
-        return (POOL_SINK, PqzPoolStore.layout().sinkPointer, PqzPoolStore.sinkSeed(ChainEnvCode.chainUid()));
+        _view(PqzPoolViewLib.poolSink.selector);
     }
 
     function _poolPsidBody() internal view returns (bytes32) {
-        return PqzPoolStore.layout().psid;
+        _view(PqzPoolViewLib.poolPsid.selector);
     }
 
     function _poolWithdrawFormBody() internal view returns (uint8) {
-        return PqzPoolStore.layout().withdrawForm;
+        _view(PqzPoolViewLib.poolWithdrawForm.selector);
     }
 
     function _poolAssocStepBody() internal view returns (uint8) {
-        return PqzPoolStore.layout().assocStep;
+        _view(PqzPoolViewLib.poolAssocStep.selector);
     }
 
     // ------------------------------------------------------------------ PQP-0042's views and pages (PqzPoolViewLib)
 
     function _poolRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64) {
-        return PqzPoolViewLib.poolRoots();
+        _view(PqzPoolViewLib.poolRoots.selector);
     }
 
-    function _poolLeavesBody(uint64 from, uint64 count) internal view returns (PqzPoolDigest[] memory) {
-        return PqzPoolViewLib.poolLeaves(from, count);
+    function _poolLeavesBody(uint64, uint64) internal view returns (PqzPoolDigest[] memory) {
+        _view(PqzPoolViewLib.poolLeaves.selector);
     }
 
     function _poolNextIndexBody() internal view returns (uint64) {
-        return PqzPoolViewLib.poolNextIndex();
+        _view(PqzPoolViewLib.poolNextIndex.selector);
     }
 
     function _poolReservedLeavesBody() internal view returns (uint64) {
-        return PqzPoolViewLib.poolReservedLeaves();
+        _view(PqzPoolViewLib.poolReservedLeaves.selector);
     }
 
-    function _poolNullifierBody(PqzPoolDigest calldata nf) internal view returns (PqzPoolNullifierRecord memory) {
-        return PqzPoolViewLib.poolNullifier(nf);
+    function _poolNullifierBody(PqzPoolDigest calldata) internal view returns (PqzPoolNullifierRecord memory) {
+        _view(PqzPoolViewLib.poolNullifier.selector);
     }
 
-    function _poolStepABody(PqzPoolDigest calldata nf) internal view returns (PqzPoolStepARecord memory) {
-        return PqzPoolViewLib.poolStepA(nf);
+    function _poolStepABody(PqzPoolDigest calldata) internal view returns (PqzPoolStepARecord memory) {
+        _view(PqzPoolViewLib.poolStepA.selector);
     }
 
-    function _poolLinkBody(PqzPoolDigest calldata nf) internal view returns (PqzPoolLinkRecord memory) {
-        return PqzPoolViewLib.poolLink(nf);
+    function _poolLinkBody(PqzPoolDigest calldata) internal view returns (PqzPoolLinkRecord memory) {
+        _view(PqzPoolViewLib.poolLink.selector);
     }
 
-    function _poolDepositBody(uint64 n) internal view returns (PqzPoolDepositRecord memory) {
-        return PqzPoolViewLib.poolDeposit(n);
+    function _poolDepositBody(uint64) internal view returns (PqzPoolDepositRecord memory) {
+        _view(PqzPoolViewLib.poolDeposit.selector);
     }
 
     function _poolDepositCountBody() internal view returns (uint64) {
-        return PqzPoolViewLib.poolDepositCount();
+        _view(PqzPoolViewLib.poolDepositCount.selector);
     }
 
-    function _poolDepositCountBody(bytes32 ua) internal view returns (uint64) {
-        return PqzPoolViewLib.poolDepositCount(ua);
+    function _poolDepositCountBody(bytes32) internal view returns (uint64) {
+        _view(PqzPoolViewLib.poolDepositCountOf.selector);
     }
 
-    function _poolDepositAtBody(bytes32 ua, uint64 i) internal view returns (uint64) {
-        return PqzPoolViewLib.poolDepositAt(ua, i);
+    function _poolDepositAtBody(bytes32, uint64) internal view returns (uint64) {
+        _view(PqzPoolViewLib.poolDepositAt.selector);
     }
 
-    function _poolDeliveriesBody(uint64 from, uint64 count) internal view returns (PqzPoolDeliveryRecord[] memory) {
-        return PqzPoolViewLib.poolDeliveries(from, count);
+    function _poolDeliveriesBody(uint64, uint64) internal view returns (PqzPoolDeliveryRecord[] memory) {
+        _view(PqzPoolViewLib.poolDeliveries.selector);
     }
 
     function _poolDeliveryCountBody() internal view returns (uint64) {
-        return PqzPoolViewLib.poolDeliveryCount();
+        _view(PqzPoolViewLib.poolDeliveryCount.selector);
     }
 
     function _poolAssocRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64, uint64) {
-        return PqzPoolViewLib.poolAssocRoots();
+        _view(PqzPoolViewLib.poolAssocRoots.selector);
     }
 
     function _poolAspRootsBody() internal view returns (PqzPoolDigest[30] memory, uint64) {
-        return PqzPoolViewLib.poolAspRoots();
+        _view(PqzPoolViewLib.poolAspRoots.selector);
     }
 
-    function _poolDepositsBody(uint64 from, uint64 count) internal view returns (PqzPoolDepositRecord[] memory) {
-        return PqzPoolViewLib.poolDeposits(from, count);
+    function _poolDepositsBody(uint64, uint64) internal view returns (PqzPoolDepositRecord[] memory) {
+        _view(PqzPoolViewLib.poolDeposits.selector);
     }
 
-    function _poolCompletionsBody(uint64 from, uint64 count) internal view returns (uint64[] memory, uint64) {
-        return PqzPoolViewLib.poolCompletions(from, count);
+    function _poolCompletionsBody(uint64, uint64) internal view returns (uint64[] memory, uint64) {
+        _view(PqzPoolViewLib.poolCompletions.selector);
     }
 
-    function _poolSpendsBody(uint64 from, uint64 count) internal view returns (PqzPoolSpendRecord[] memory, uint64) {
-        return PqzPoolViewLib.poolSpends(from, count);
+    function _poolSpendsBody(uint64, uint64) internal view returns (PqzPoolSpendRecord[] memory, uint64) {
+        _view(PqzPoolViewLib.poolSpends.selector);
     }
 
     // ------------------------------------------------------------------ hidden deposit, step 1 (PQP-0020)
@@ -384,9 +381,9 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice PQP-0061: the public withdraw's statement (no state check: a view does not repeat the entry's).
-    function _poolWithdrawStatementBody(PqzPoolWithdraw calldata w) internal view returns (bytes memory) {
+    function _poolWithdrawStatementBody(PqzPoolWithdraw calldata) internal view returns (bytes memory) {
         _poolOn();
-        return PqzPoolStmtLib.withdraw(w);
+        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdraw.selector);
     }
 
     // ------------------------------------------------------------------ merged hidden withdraw (PQP-0027, PQP-0035)
@@ -417,13 +414,13 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice PQP-0061: the merged hidden withdraw's statement, `out` through the entry's decoder; no other check.
-    function _poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+    function _poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
         internal
         view
         returns (bytes memory)
     {
         _poolOn();
-        return PqzPoolStmtLib.withdrawHidden(w, out);
+        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);
     }
 
     // ------------------------------------------------------------------ two-step hidden withdraw (PQP-0028)
@@ -454,9 +451,9 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice PQP-0061: step A's statement (no state check).
-    function _poolStepAStatementBody(PqzPoolWithdrawStepA calldata w) internal view returns (bytes memory) {
+    function _poolStepAStatementBody(PqzPoolWithdrawStepA calldata) internal view returns (bytes memory) {
         _poolOn();
-        return PqzPoolStmtLib.stepA(w);
+        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepA.selector);
     }
 
     /// @notice Step B, in PQP-0028's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkStepB` (the
@@ -480,13 +477,13 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice PQP-0061: step B's statement, `out` through the entry's decoder; no other check.
-    function _poolStepBStatementBody(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+    function _poolStepBStatementBody(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
         internal
         view
         returns (bytes memory)
     {
         _poolOn();
-        return PqzPoolStmtLib.stepB(b, out);
+        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);
     }
 
     // ------------------------------------------------------------------ the auditor link (PQP-0029, PQP-0036)
@@ -517,13 +514,13 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice PQP-0061: the link's statement, `link` through the entry's decoder; no other check.
-    function _poolLinkStatementBody(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link)
+    function _poolLinkStatementBody(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
         internal
         view
         returns (bytes memory)
     {
         _poolOn();
-        return PqzPoolStmtLib.link(o, link);
+        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);
     }
 
     // ------------------------------------------------------------------ the ragequit (PQP-0030, PQP-0032, PQP-0033)
@@ -617,25 +614,42 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         `registry.requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, auth)`, a refusal `AuthRejected`, a starved check
     ///         `UAVerifyGas` (`PqzCore.requireHolder`'s rule; controller call T12-1).
     function _poolAuth(address registry, bytes32 ua, bytes32 digest, IUARegistry.UASig calldata auth) internal view {
-        (, address ptr, bool proven) = PqzCore._keyOf(registry, ua);
-        if (!PqzCore._usable(proven, ptr)) revert IUARegistry.UAPqzHolder(ua);
-        uint256 g = gasleft();
-        try IUARegistry(registry).requireAuthorized(ua, PqzPoolTyped.PURPOSE_PQZ_POOL, digest, auth) {}
-        catch (bytes memory err) {
-            if (
-                (err.length == 4 && bytes4(err) == UAKinds.UAVerifyGas.selector)
-                    || (err.length == 0 && gasleft() < g / 63)
-            ) {
-                revert UAKinds.UAVerifyGas();
-            }
-            revert IPqzToken.AuthRejected();
-        }
+        PqzPoolExitLib.poolAuth(registry, ua, digest, auth);
     }
 
     /// @notice The pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), reached by `IPqzPoolHash`. Module `O` alone
     ///         overrides it with the linked library's address (`gen_faces.py`); the face and the other modules never reach a
     ///         pool hash, and no source they import names a hash library (controller call T11-1). Here the zero address.
     function _poolHash(uint8 matrix) internal view virtual returns (address) {}
+
+    /// @notice A PQP-0042 view: this call's arguments under `PqzPoolViewLib`'s entry `sel` (the same ABI), by DELEGATECALL;
+    ///         its return or revert data is this call's, byte for byte (`UARegistry._libRaw`'s form). The library entry
+    ///         writes nothing; the function pointer is cast to `view` as `UARegistry._libView`'s.
+    function _view(bytes4 sel) private view {
+        _lib(address(PqzPoolViewLib), sel);
+    }
+
+    /// @notice A view whose answer a linked pool library builds from this call's own arguments (a statement view): this
+    ///         call's calldata under `lib`'s entry `sel` (the same ABI), its return or revert data this call's (`_view`'s form).
+    function _lib(address lib, bytes4 sel) private view {
+        function(address, bytes4) f = _libRaw;
+        function(address, bytes4) view v;
+        assembly ("memory-safe") {
+            v := f
+        }
+        v(lib, sel);
+    }
+
+    function _libRaw(address lib, bytes4 sel) private {
+        assembly {
+            mstore(0, sel)
+            calldatacopy(4, 4, sub(calldatasize(), 4))
+            let ok := delegatecall(gas(), lib, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if ok { return(0, returndatasize()) }
+            revert(0, returndatasize())
+        }
+    }
 
     function _poolOn() internal view {
         if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();
@@ -666,7 +680,7 @@ abstract contract PqzPoolLayer is PqzLayer {
         PqzCore.PqzStorage storage s = PqzCore.$();
         if (s.pqzVerifyMode == PqzCore.OFFCHAIN) {
             PqzCore.Env memory e = _envOf(0);
-            PqzCore.requireVerdict(
+            PqzPoolStmtLib.requireVerdict(
                 keccak256(statement),
                 keccak256(proof),
                 pqzVerdict,

@@ -2,9 +2,12 @@
 pragma solidity ^0.8.24;
 
 import {SSTORE2} from "../../common/SSTORE2.sol";
+import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {
+    POOL_SINK,
     PqzPoolDelivery,
     PqzPoolDeliveryRecord,
     PqzPoolDepositRecord,
@@ -34,6 +37,37 @@ library PqzPoolViewLib {
 
     function _key(PqzPoolDigest calldata nf) private pure returns (bytes32) {
         return keccak256(abi.encode(nf));
+    }
+
+    function poolOn() public view returns (bool) {
+        return PqzPoolStore.layout().on;
+    }
+
+    function poolConfig() public view returns (IFactoryToken.PqzPoolConfig memory) {
+        return PqzPoolStore.layout().config;
+    }
+
+    function poolConstant() public view returns (uint256[6] memory pi) {
+        uint64[6] storage s = PqzPoolStore.layout().pi;
+        for (uint256 i; i < 6; ++i) {
+            pi[i] = s[i];
+        }
+    }
+
+    function poolSink() public view returns (bytes32, address, bytes32) {
+        return (POOL_SINK, PqzPoolStore.layout().sinkPointer, PqzPoolStore.sinkSeed(ChainEnvCode.chainUid()));
+    }
+
+    function poolPsid() public view returns (bytes32) {
+        return PqzPoolStore.layout().psid;
+    }
+
+    function poolWithdrawForm() public view returns (uint8) {
+        return PqzPoolStore.layout().withdrawForm;
+    }
+
+    function poolAssocStep() public view returns (uint8) {
+        return PqzPoolStore.layout().assocStep;
     }
 
     function poolRoots() public view returns (PqzPoolDigest[30] memory roots, uint64 rootCount) {
@@ -81,7 +115,7 @@ library PqzPoolViewLib {
         return PqzPoolStore.layout().depositCount;
     }
 
-    function poolDepositCount(bytes32 ua) public view returns (uint64) {
+    function poolDepositCountOf(bytes32 ua) public view returns (uint64) {
         return uint64(PqzPoolStore.layout().depositsOf[ua].length);
     }
 
