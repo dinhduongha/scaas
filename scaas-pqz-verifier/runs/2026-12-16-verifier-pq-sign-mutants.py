@@ -23,9 +23,7 @@ SECRET = f"{SVC} --test secret_file"
 SEEDF = f"{SVC} --test seed_file"
 NORMAL = f"{SVC} --test normal_mode"
 USABLE = f"{SVC} --test usable"
-SDK_VERDICT = (
-    f"cd clients/scaas-sdk && {CAP} -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key"
-)
+SDK_VERDICT = f"cd clients/scaas-sdk && {CAP} -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key"
 VERDICT = "clients/scaas-sdk/src/confidential/verdict.rs"
 RPC_NODE = f"cd clients/scaas-rpc && {CAP} -j2 --test node verifier"
 NODE = "clients/scaas-rpc/src/node.rs"
@@ -58,7 +56,7 @@ TASKS = {
                     "let s = k.secret.with(|xi| Self::from_seed(kind, xi, purposes))??;",
                     (
                         "let s = Self { key: UaKey { kind, account, index, key_data: k.key_data.clone(), ua: k.ua, "
-                        "secret: k.secret.dup(), imported: false }, purposes: purposes.to_vec() };"
+                        "secret: k.secret.dup(), imported: false }, ua: k.ua.unwrap(), purposes: purposes.to_vec() };"
                     ),
                 )
             ],
@@ -346,7 +344,7 @@ TASKS = {
         ),
         (
             "4 the cached-key check asked on a chain with a precompile",
-            [(LIB, "if no_precompile {", "if true || no_precompile {")],
+            [(LIB, "if needs_cache {", "if true || needs_cache {")],
             USABLE,
             "precompile_asks_no_cache",
         ),
@@ -394,19 +392,25 @@ TASKS = {
     "4b": [
         (
             "4b the signature put back into the compare",
-            [(NODE, "        o.remove(\"validUntil\");\n    }\n    Some(c)\n", "        o.remove(\"validUntil\");\n    }\n    Some(serde_json::json!([c, v[\"pqzVerdictSig\"][\"signature\"]]))\n")],
+            [
+                (
+                    NODE,
+                    '        o.remove("validUntil");\n    }\n    Some(c)\n',
+                    '        o.remove("validUntil");\n    }\n    Some(serde_json::json!([c, v["pqzVerdictSig"]["signature"]]))\n',
+                )
+            ],
             RPC_NODE,
             "two signatures, verdict: no majority",
         ),
         (
             "4b validUntil put back into the compare",
-            [(NODE, "        o.remove(\"validUntil\");\n", "        let _ = o.get(\"validUntil\");\n")],
+            [(NODE, '        o.remove("validUntil");\n', '        let _ = o.get("validUntil");\n')],
             RPC_NODE,
             "two clocks, verdict: no majority",
         ),
         (
             "4b the content left out of the compare",
-            [(NODE, "let mut c = v[\"pqzVerdict\"].clone();", "let mut c = Value::Null;")],
+            [(NODE, 'let mut c = v["pqzVerdict"].clone();', "let mut c = Value::Null;")],
             RPC_NODE,
             "another epoch, verdict: a majority",
         ),
@@ -418,7 +422,7 @@ TASKS = {
         ),
         (
             "4b the check cut to validUntil alone",
-            [(NODE, "    hex(\"token\", 40)\n", "    uint(\"validUntil\", 64) || hex(\"token\", 40)\n")],
+            [(NODE, '    hex("token", 40)\n', '    uint("validUntil", 64) || hex("token", 40)\n')],
             RPC_NODE,
             "only validUntil, verdict: a majority",
         ),
@@ -444,12 +448,9 @@ TASKS = {
             KEYSTORE,
             "kdfparams not of kdf scrypt",
         ),
-        (
-            "CX-2 the keystore read again for the decrypt",
-            [(KEY, "    let ks = check_keystore(path)?;\n", "    check_keystore(path)?;\n    let ks = check_keystore(path)?;\n")],
-            KEYSTORE,
-            "the key of the file checked",
-        ),
+        # "CX-2 the keystore read again for the decrypt" left the list at re-review 1 (FR1-3): its harness, a FIFO answering
+        # each open with another file, is refused as not a regular file, and a regular file answers every open with the same
+        # bytes, so the mutant is equivalent (recorded at 9b7ba1f73: killed)
         (
             "CX-2 the MAC check removed",
             [(KEY, "if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {", "if false {")],
@@ -467,8 +468,8 @@ TASKS = {
             [
                 (
                     LIB,
-                    '        Err(ChainError::Revert(_)) => false,\n        Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),\n',
-                    "        Err(_) => false,\n",
+                    '            Err(ChainError::Revert(_)) => false,\n            Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),\n',
+                    "            Err(_) => false,\n",
                 )
             ],
             USABLE,
@@ -476,13 +477,25 @@ TASKS = {
         ),
         (
             "CX-3 the pinned registry's verifier probed always",
-            [(LIB, "let verifier = read_at(at, home, ", "let verifier = read_at(at, registry, ")],
+            [
+                (
+                    LIB,
+                    "let verifier = read_at(at, holder, IUARegistry::verifierOfCall",
+                    "let verifier = read_at(at, registry, IUARegistry::verifierOfCall",
+                )
+            ],
             USABLE,
             "no cached expanded key: not refused",
         ),
         (
             "CX-3 a verify-only kind probed at the holder",
-            [(LIB, "        || read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?\n", "        || false\n")],
+            [
+                (
+                    LIB,
+                    "holder != registry && read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?;",
+                    "false;",
+                )
+            ],
             USABLE,
             "the_holding_generation_s_verifier_is_probed",
         ),
@@ -512,7 +525,7 @@ TASKS = {
         ),
         (
             "CX-5 the signature's shape not required",
-            [(NODE, "    if !(is_hex(sig.get(\"keyData\"), None)", "    if false && !(is_hex(sig.get(\"keyData\"), None)")],
+            [(NODE, '    if !(is_hex(sig.get("keyData"), None)', '    if false && !(is_hex(sig.get("keyData"), None)')],
             RPC_SIG,
             "no signature, verdict: the liar returned",
         ),
@@ -558,7 +571,11 @@ TASKS = {
                 (UA_CARGO, '  "ml-dsa/zeroize",\n', ""),
                 # the lock follows (the command runs --locked): the zeroize edges that feature alone brings (ml-dsa's, through
                 # it block-buffer 0.12.1's, digest 0.11.3's and sponge-cursor's), as cargo rewrites them
-                ("clients/ua-rs/Cargo.lock", ' "shake",\n "signature 3.0.0",\n "zeroize",\n]', ' "shake",\n "signature 3.0.0",\n]'),
+                (
+                    "clients/ua-rs/Cargo.lock",
+                    ' "shake",\n "signature 3.0.0",\n "zeroize",\n]',
+                    ' "shake",\n "signature 3.0.0",\n]',
+                ),
                 (
                     "clients/ua-rs/Cargo.lock",
                     'checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"\ndependencies = [\n "hybrid-array",\n "zeroize",\n]',
@@ -580,21 +597,162 @@ TASKS = {
         ),
         (
             "F-3 another name of ua-rs in the service",
-            [(KEY, "use scaas_ua::wallet::MlDsaSigner;\n", "use scaas_ua::wallet::MlDsaSigner;\n#[allow(unused_imports)]\nuse scaas_ua::wallet::Wallet;\n")],
+            [
+                (
+                    KEY,
+                    "use scaas_ua::wallet::MlDsaSigner;\n",
+                    "use scaas_ua::wallet::MlDsaSigner;\n#[allow(unused_imports)]\nuse scaas_ua::wallet::Wallet;\n",
+                )
+            ],
             PQ_SRC,
             "src/ names `scaas_ua::wallet::Wallet",
         ),
         (
             "CX-10 the seed logged by tracing",
-            [(KEY, "    let n = text.split_whitespace().count();\n", "    tracing::debug!(seed = %text, \"the seed read\");\n    let n = text.split_whitespace().count();\n")],
+            [
+                (
+                    KEY,
+                    "    let n = text.split_whitespace().count();\n",
+                    '    tracing::debug!(seed = %text, "the seed read");\n    let n = text.split_whitespace().count();\n',
+                )
+            ],
             SEED_BIN,
             "a seed word in the binary's output",
         ),
         (
             "B-5 account and index beside the keystore allowed",
-            [(LIB, "                    self.account == 0 && self.index == 0,\n", "                    true || self.account == 0 && self.index == 0,\n")],
+            [
+                (
+                    LIB,
+                    "                    self.account == 0 && self.index == 0,\n",
+                    "                    true || self.account == 0 && self.index == 0,\n",
+                )
+            ],
             SEEDF,
             "account and index apply to the seed file only",
+        ),
+    ],
+    # re-review 1 (STATUS "Re-review 1"): one per new check; the coverage rows' (RR1-E-1, RR1-E-2, FR1-5) mutants are their red
+    "rr1": [
+        (
+            "RR1-B-1 the keystore decoded from the Value (a field twice: the last taken)",
+            [
+                (
+                    KEY,
+                    "let ks: eth_keystore::EthKeystore = serde_json::from_slice(&raw)",
+                    "let ks: eth_keystore::EthKeystore = serde_json::from_value(v.clone())",
+                )
+            ],
+            KEYSTORE,
+            "two crypto objects",
+        ),
+        (
+            "RR1-B-1 the version not required",
+            [(KEY, "    if ks.version != 3 {", "    if false && ks.version != 3 {")],
+            KEYSTORE,
+            "version not 3",
+        ),
+        (
+            "FR1-3 the keystore's type check removed",
+            [
+                (
+                    KEY,
+                    '    if !m.file_type().is_file() {\n        return Err(bail("not a regular file"));',
+                    '    if false && !m.file_type().is_file() {\n        return Err(bail("not a regular file"));',
+                )
+            ],
+            KEYSTORE,
+            "a FIFO keystore refused without blocking",
+        ),
+        (
+            "FR1-3 the keystore opened blocking",
+            [
+                (
+                    KEY,
+                    "let f = open_read(path).map_err(|e| bail(&format!(",
+                    "let f = std::fs::File::open(path).map_err(|e| bail(&format!(",
+                )
+            ],
+            KEYSTORE,
+            "a FIFO keystore refused without blocking",
+        ),
+        (
+            "RR1-E-1 the PBKDF2 count off by one",
+            [(KEY, "salt, *c, &mut dk);", "salt, *c - 1, &mut dk);")],
+            KEYSTORE,
+            "the PBKDF2 vector's secret",
+        ),
+        (
+            "RR1-B-2 strict_majority over one node panics",
+            [(LIB, "&strict_pool(chain.nodes())?,", '&strict_pool(chain.nodes()).expect("strict"),')],
+            USABLE,
+            "strict_majority_over_one_node_is_refused",
+        ),
+        (
+            "FR1-2 the cache read at the pinned registry",
+            [
+                (
+                    LIB,
+                    "read_at(at, holder, IUARegistry::expandedKeyOfCall { ua })",
+                    "read_at(at, registry, IUARegistry::expandedKeyOfCall { ua })",
+                )
+            ],
+            USABLE,
+            "the holder's cache complete: starts",
+        ),
+        (
+            "FR1-1 verify-only: key form 1 asks no cache",
+            [
+                (
+                    LIB,
+                    "read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1",
+                    "false && read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1",
+                )
+            ],
+            USABLE,
+            "no cached expanded key: not refused",
+        ),
+        (
+            "FR1-1 verify-only probed by PRECOMPILE() as any kind",
+            [(LIB, "let needs_cache = if verify_only {", "let needs_cache = if false && verify_only {")],
+            USABLE,
+            "the_holding_generation_s_verifier_is_probed",
+        ),
+        (
+            "RR1-E-2 the password logged on a MAC failure",
+            [
+                (
+                    KEY,
+                    "    if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {\n",
+                    '    if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {\n        tracing::debug!(password = %String::from_utf8_lossy(password.as_ref()), "MAC");\n',
+                )
+            ],
+            SEED_BIN,
+            "the password in the binary's output",
+        ),
+        (
+            "RR1-E-2 the password logged after the decrypt",
+            [
+                (
+                    KEY,
+                    "        .apply_keystream(&mut secret);\n",
+                    '        .apply_keystream(&mut secret);\n    tracing::debug!(password = %String::from_utf8_lossy(password.as_ref()), "decrypted");\n',
+                )
+            ],
+            SEED_BIN,
+            "the password in the binary's output",
+        ),
+        (
+            "FR1-5 the seed logged after the derivation",
+            [
+                (
+                    KEY,
+                    "    Ok(Box::new(PqVerdictKey(signer)))\n",
+                    '    tracing::debug!(seed = %text, "derived");\n    Ok(Box::new(PqVerdictKey(signer)))\n',
+                )
+            ],
+            SEED_BIN,
+            "a seed word in the binary's output",
         ),
     ],
 }
