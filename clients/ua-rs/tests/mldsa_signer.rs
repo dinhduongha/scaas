@@ -104,10 +104,10 @@ fn same_key_as_the_wallet_by_seed_and_by_mnemonic() {
             hexb(&row["keyData"]),
             "{at}: the wallet's row"
         );
-        let by_seed =
-            MlDsaSigner::from_seed(kind, &xi(&seed, kind, account, index), &[verdict()]).unwrap();
-        let by_words =
-            MlDsaSigner::from_mnemonic(&words, "", kind, account, index, &[verdict()]).unwrap();
+        let by_seed = MlDsaSigner::from_seed(kind, &xi(&seed, kind, account, index), &[verdict()])
+            .unwrap_or_else(|e| panic!("{at} from ξ: {e:?}"));
+        let by_words = MlDsaSigner::from_mnemonic(&words, "", kind, account, index, &[verdict()])
+            .unwrap_or_else(|e| panic!("{at} from the mnemonic: {e:?}"));
         for (s, how) in [(&by_seed, "from ξ"), (&by_words, "from the mnemonic")] {
             assert_eq!(s.kind(), kind, "{at} {how}");
             assert_eq!(s.key_data(), wk.key_data(), "{at} {how}: key data");
