@@ -520,8 +520,10 @@ seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the
 of the calls that need an entry. "`ua-rs`'s vault" above, in ZAP-0054's import and in ZAP-0078 reads as this box. No
 entry of it is returned in clear. **The box's key and scope** (Codex L3L4 D-9): `seal_balance_cache`'s own key comes
 from the Zether account secret `x`, which a view handle and the pool handle of a non-Zether depositor lack, so the pool
-box takes that call's form (AES-256-GCM, a fresh 12-byte IV from the OS generator per seal, the box `{iv, ct}`) and a
-key of its own: `boxKey = HKDF-SHA256(ikm = branchSeed, salt = ∅, info = "SCAAS-ZAP-BOX-V1" ‖ u8(tier) ‖ u8(scope) ‖
+box takes that call's form (AES-256-GCM, a fresh 12-byte IV from the OS generator per seal, the box `{iv, ct}`; random
+IVs bound one box key to 2^32 seals, NIST SP 800-38D §8.3, review F-6: a key is one handle's per tier, scope, token and
+version, and each seal is one entry or record the handle keeps, far below the bound in any wallet; `ua-rs` counts no
+seals) and a key of its own: `boxKey = HKDF-SHA256(ikm = branchSeed, salt = ∅, info = "SCAAS-ZAP-BOX-V1" ‖ u8(tier) ‖ u8(scope) ‖
 chainUid ‖ token(20) ‖ u64be(version), L = 32)`, `branchSeed` the handle's own top secret for that token (the spend
 handle `poolSeed`, `tier` 0; the full handle `fvkSeed`; the shared incoming handle `ivkSeed`; a per-version one
 `ivkSeed_v`), `tier` and `scope` ZAP-0087's wire values, `version` 0 unless `scope` is 1; the AAD is
