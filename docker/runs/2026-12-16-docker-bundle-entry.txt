@@ -1,0 +1,95 @@
+# docker-bundle Task 0: entry and inventory (plan docs/superpowers/plans/2026-12-16-node-verifier-docker.md)
+# tree: branch docker-bundle at f9e24b661 (dev, the merge of the verifier key plan, PR #114). Nothing of the bundle written
+# yet. UNAUDITED.
+
+## Step 1
+scripts/vendor.sh link <main checkout> core kat research, then check: every package OK (falcon-rs 0.4.0 tree ce1881a9,
+openzeppelin-contracts 5.7.0, forge-std 1.17.0, the two evm/lib links).
+python3 scripts/docs_check.py check: 0 errors, 8 warnings (budgets), 15 notes.
+
+## Step 2: the facts F1 ... F11 on this tree
+
+F1 holds. scaas-pqz-verifier/Cargo.toml:42 `pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features =
+   ["pqzl-rust"] }`, :58-64 one `set-<set>` feature per build; src/lib.rs:319 `check_pins_with(.., &selftest_hash())`,
+   :322-336 the compiled set's selftest.json hash.
+F2 holds. src/http.rs:39-40 the two POST routes (`/v1/pqz-verdict`, `/v1/pqz-verdict/probe`), no health route;
+   src/main.rs:27 the key, :29 `Rpc::connect_pinned` (chain id), :30 `check_pins`, :33 `check_verifier_ua`, then :44
+   `TcpListener::bind`: a listener that accepts is a start that passed.
+F3 superseded as the plan says: src/key.rs:222-244 `password_from_env` reads the variable or the file `<name>_FILE`
+   (the verifier key plan's Task 1b, merged in f9e24b661), 1 to 1024 bytes (`SECRET_FILE_MAX`).
+F4 holds. src/config.rs:932-933 (`[external_pull]` required on the legacy path); src/main.rs:162-163 ("gateway needs the
+   submit module"); :346-353 with submit on, the EVM arm reads the pull endpoint's `node_config` before any listener;
+   :477 the gateway's bind, :484-487 the admin bind (after both); :37-50 `legacy` picks `relay_api_key_env` when the
+   indexer is off; src/external_pull.rs:273-274 `std::env::var(key_env)` with "env {key_env} not set": unset stops the
+   start, set but empty is taken as the key.
+F5 holds. src/config.rs:800-808 (`gateway_auth = "none"` refused unless the bind is loopback), :815 a secret variable
+   required otherwise.
+F6 holds. src/main.rs:3, :59 (`store init` only; a normal start never creates the store).
+F7 holds. src/gateway.rs:305 `c.guard.pqz_fill(&c.chain, &mut w)` before the simulation.
+F8 holds. clients/scaas-rpc/Cargo.toml:62-67 (rustls, ring, `webpki-roots`); scaas-node/Cargo.toml:43 (TLS through
+   scaas-rpc). No system CA store read.
+F9 holds. .gitignore:11-12 (`.env`, `.env.*` at any depth).
+F10 holds. pqz-core/nethermind/build-image.sh:66-83 (a worktree's vendor links copied into a context, then `vendor.sh
+   install core` + `check core`); this worktree's vendor/ holds such links.
+F11 holds. smartcontracts/evm/script/onchain/matrix.sh:28, :452-462 (`ONCHAIN_PQZ=offchain`, pq.py --offchain);
+   smartcontracts/evm/script/pqz/e2e.py:1038-1063 `verdict` (ECDSA by the deployer's key), swapped by pq.py:717-725.
+
+## Step 3: what the binaries need at run time; the probes; the tools Part C reuses
+
+- Build inputs (a `cargo check --release --locked` in a copy holding only these paths, both green):
+  scaas-node: LICENSE, rust-toolchain.toml, scaas-node/, clients/scaas-rpc/, clients/ua-rs/, vendor/falcon-rs-0.3.1,
+  vendor/falcon-rs-0.4.0, and five files the sources include: smartcontracts/vectors/governance/governance_bits.json,
+  smartcontracts/algorand/artifacts.json, smartcontracts/evm/chain-uids.json,
+  smartcontracts/evm/release-data/PqChatStore.json.
+  scaas-pqz-verifier (verifier key plan Tasks 0a to 4 merged: it builds clients/ua-rs): the above crates' paths but
+  scaas-node, plus scaas-pqz-verifier/, clients/scaas-ct/, pqz-core/{ffi,ffi/offchain,stmt,pqzh/ligero,pqzl/rust,
+  pqzl/src,pqzl/lazer,pqzl/params,pqzl/check_symbols.sh,params/sets}, the set's vectors the ffi build reads
+  (smartcontracts/vectors/pqz/**/{proof_pqzl,proof_pqzh,statement_register,selftest}.json,
+  smartcontracts/vectors/pqz-pool/*/selftest.json and its RAGEQUIT-PUB proofs) and governance_bits.json.
+  `scripts/vendor.sh check core` also reads vendor/openzeppelin-contracts-5.7.0, vendor/forge-std-1.17.0 and the two
+  smartcontracts/evm/lib links: both contexts carry them (the Nethermind image's rule).
+- Shared libraries: no release binary of either crate exists on this machine; both link rustls with ring and bundled
+  webpki-roots (F8), sqlx with the bundled SQLite (scaas-node `store-sqlite`), no OpenSSL. Tasks 1 and 2 record `ldd`
+  of each binary in its image (build record), which is where the runtime base is proven to hold them. No CA bundle.
+- The verifier's probe (no health route, F2): a TCP connect to its bind inside the container, by bash's /dev/tcp (bash
+  is in the runtime base, debian trixie-slim; nothing installed).
+- The node's probe: `GET /healthz` on admin_bind (src/admin.rs:290-292), by bash's /dev/tcp and grep on the status
+  line. The admin listener binds at src/main.rs:487, after the store open (:168-170), the registry line read
+  (:343-345) and the pull endpoint's node_config (:350): a `/healthz` that answers is a start that passed (P7).
+- The pull endpoint stand-in: scaas-node/tests/e2e.rs:206-364 `FakeExternalPull` (in process, Rust, `node_config` at
+  `POST /json/2/blockchain.chain/node_config`, checks no header). Not reusable as a process: Task 6 runs its own
+  stand-in (the same route and shape), which checks the bearer key (src/external_pull.rs:296-319 sends
+  `Authorization: Bearer <key>` and `X-Odoo-Database`).
+- The signer of an `mldsa65` UA authorization over a digest (Task 7 Negative 1): the on-chain scripts' `e2e.ml_sig`
+  (smartcontracts/evm/script/pqz/e2e.py:1008-1012) over mldsa.mjs (@noble/post-quantum through clients/clientkeys).
+- No probe needs a crate change.
+
+## Step 4: the reviewed library at the four sets (pqz-core/nethermind/ffi-hashes.sh HEAD, the Dockerfile's ffi-export)
+
+set | built sha256 | SelfTest.cs | equal
+n2048-kmax1024 | 6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90 | 6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90 | yes
+n2304-kmax4096 | 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d | 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d | yes
+n2560-kmax16384 | cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8 | cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8 | yes
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | yes
+rustc 1.100.1 (20ddd0171 2026-11-25) at every set. No mismatch.
+
+## Step 5: P20 and the restart policy
+
+- One `docker compose config` and one `run` of a throwaway service (debian trixie-slim, `user: 10001:10001`, a file
+  secret at host owner 1000:1000 mode 0400, with `uid: "10001"`, `gid: "10001"`, `mode: 0400` set): the evaluated
+  configuration keeps the three keys, the container sees `1000:1000 400 /run/secrets/pw` and cannot read it. A file
+  secret is a bind mount with the host file's owner and mode; the keys are ignored.
+- The choice: each image runs as its own fixed uid (node 10001, verifier 10002; two uids, so neither process can read
+  the other's files even by a wrong mount), and each secret file on the host is owned by its service's uid, mode 0400
+  (the README's `chown` / `chmod`). No `user:` override. The three facts beside it:
+  (1) an unprivileged harness cannot chown a file to 10001 or 10002: the harness chowns its run-time files through a
+      throwaway container of the daemon (`docker run --rm -v <tmp dir>:/s ... chown`), and removes them the same way;
+  (2) under a `user:` override the node's store volume, made from the image's directory owned by 10001, would not be
+      writable: no override is used, so the question does not arise;
+  (3) a variable could be set to 0, which P5 refuses: no variable chooses a uid.
+- `on-failure` across a restart of the Docker daemon, from Docker's documented restart policies ("Start containers
+  automatically", docs.docker.com): `on-failure[:max-retries]` restarts a container that exits non-zero, at most
+  max-retries times; only `always` and `unless-stopped` are documented to start containers again when the daemon
+  starts. Source: the documentation (no daemon was restarted). This daemon runs with live-restore off. README: after a
+  daemon restart, `docker compose ... up -d` starts the bundle again; an operator who wants it automatic chooses a
+  policy of their own and loses P6's bounded count.
