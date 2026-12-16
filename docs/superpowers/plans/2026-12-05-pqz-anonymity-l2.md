@@ -2913,8 +2913,7 @@ choice under the size gate; a size stop is the owner's (the sizes are reported a
   figure, equal to the largest rounded up to 1,000, the entry named.
 - [ ] **Step 2: Run**; expected red: the four kinds answer `PqzVerifierKind`; the new error is not a member
   (compile error); with the kinds admitted and no bound, every `…_overCap_refused_…` test is accepted.
-- [ ] **Step 3: Implement.** `REST`'s figures enter by the generator only; this step does not start before open
-  question 5 has its answer.
+- [ ] **Step 3: Implement.** `REST`'s figures enter by the generator only (open question 5, closed: option (a)).
 - [ ] **Step 4:** its own tests at the default set; then, a PQZ change and a group end: every forge directory at the
   four sets (`script/pqz/at-set.sh`), every moved pin old → new in the commit; G-size (the moved rows old → new, a
   stop reported with sizes); `gen_faces.py --check`, G-node-eq. **A suite whose fixture's verifier the bound
@@ -3785,8 +3784,8 @@ plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge
 
 Two places where the spec is silent or differs from a built artefact; the first is closed by the owner, the second
 is not answered here and names the task it stops. No ruling is reopened by either. A third, of the re-review of
-2026-12-13 (R-1), is a sentence of an owner entry and stops no task. A fifth, of 2026-12-16, is open and stops Task 24c's
-Step 3.
+2026-12-13 (R-1), is a sentence of an owner entry and stops no task. A fifth, of 2026-12-16, is closed by the owner the same day
+(option (a)).
 
 1. **Closed (owner 2026-12-13): option (a).** The unreachable per-view unused-bit test goes; a compile-time
    assertion over `PqzSet` replaces it (PQP-0027, PQP-0061; Task 14's property 2 and `packed_no_unused_bit_assert`).
@@ -3853,7 +3852,12 @@ Step 3.
    **(b)** a generator outside `pqz-core/` reads `hash-*.json`'s `constants.IV` and writes a per-set Solidity file that
    `lanes.sh` installs beside the permutations; **(c)** the hash library reads the IV from storage set at deploy. Stops:
    Task 4's `sponge` and `tcompress`; with them Tasks 4 → 9 as ordered (Execution notes).
-5. **Open (2026-12-16): how `REST` enters the build, and the pqz gate** (Task 24c;
+5. **Closed (owner 2026-12-16): option (a)**, recorded in
+   [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16)'s rulings (R1): `REST` is a per-set
+   `set.toml` key generated into `PqzSet.sol` only, a contract-only output (every Rust and C output, id and vector
+   byte-identical, proved by a byte compare before and after), the affected steps run, and one pqz gate run later as a
+   post-check that blocks nothing. Task 24c's Step 3 no longer waits. The question as it stood:
+   **How `REST` enters the build, and the pqz gate** (Task 24c;
    [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16)'s Change). The verifier's bound needs
    one figure per parameter set, and the only per-set Solidity source is the generated `PqzSet.sol`, so the figure
    is a new `set.toml` key written by `gen_set.py`, as `debit_min_gas` is. That is an edit to set parameters and to
