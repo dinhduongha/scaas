@@ -217,7 +217,8 @@ fn open_plain(
 }
 
 /// The note a delivery opens for `leaf` and its owner `owner_of(k)` of the sealed `k`: `LeafMismatch` unless the note
-/// rebuilds `leaf` (the note dropped).
+/// rebuilds `leaf` (the note dropped), and for a sealed `k = 0` (review F-4, ZAP-0053: `d_0` is the own-note address,
+/// a receiving address has `k ≥ 1`).
 pub(super) fn open_note(
     decaps: impl FnOnce(&[u8], &[u8; 32]) -> Result<Zeroizing<[u8; 32]>>,
     kem_ct: &[u8],
@@ -229,6 +230,9 @@ pub(super) fn open_note(
 ) -> Result<(Note, Word)> {
     let p = open_plain(decaps, kem_ct, sealed_note, chain_uid, token, leaf)?;
     let note = Note::of(&p)?;
+    if note.k == 0 {
+        return Err(Error::LeafMismatch);
+    }
     let owner = owner_of(note.k)?;
     if note.leaf(&owner).ok() != Some(*leaf) {
         return Err(Error::LeafMismatch);

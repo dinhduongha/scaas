@@ -667,7 +667,9 @@ call run under a fixed memory bound, a mutant that fills the gaps leaf by leaf k
 payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-0055): `chainUid` (32 B), `token`
 (20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64be`), `kemPkHash` (32 B), `kemPk` (1,601 B,
-controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
+controller call 64), `k` (`u32be`, `≥ 1`: ZAP-0053's `d_0` is the own-note address, so the payer's check refuses `k = 0`
+(`Argument`) and the payee's open refuses a delivered `k = 0` as a note that does not rebuild its leaf; review F-4),
+`a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
 `kemCt` (1,600 B, split as a delivery record's, [ZAP-0055](2026-11-30-zether-anonymity-contract.md#ZAP-0055); Codex L3L4 D-7), `sealedNote` (93 B). **What the payer resends** ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md);
 Codex full read of 2026-12-14, A-1, B-25, C-3): the resend is the delivery's own seal (ZAP-0055) made again, on the
 spend handle, for a leaf this handle built for another owner: a deposit's leaf, or under `CREATOR` the change leaf of a

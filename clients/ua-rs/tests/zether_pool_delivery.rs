@@ -493,6 +493,55 @@ fn seal_draws_fresh_randomness() {
     }
 }
 
+/// Review F-4 (ZAP-0053: `d_0` is the own-note address, receiving addresses are `k ≥ 1`): a delivery sealing `k = 0`
+/// to the own-note address `a_0` (sealed by a payer who knows `a_0`, past the request checks) is refused by the open
+/// (`LeafMismatch`, the note dropped), the same seal at `k = 1` opens (the control); a request naming `k = 0` is refused
+/// by the payer's checks, so no checked payment seals one.
+#[cfg(feature = "vectors")]
+#[test]
+fn delivered_own_note_address_refused() {
+    let (w, h, _) = control();
+    let kem_pk = w.payment_kem_key(h.ua(), 1, 1).unwrap().kem_pk();
+    for (k, want) in [(1, "accept"), (0, "LeafMismatch")] {
+        let (kem_ct, sealed_note, leaf) = scaas_ua::wallet::vectors_seal_to(
+            &kem_pk,
+            &[0x6d; 32],
+            &[0x65; 32],
+            &h.chain_uid(),
+            &h.token(),
+            9,
+            &LABEL,
+            &[0x42; 32],
+            true,
+            k,
+            &h.address(1, k).unwrap(),
+        )
+        .unwrap();
+        let got = h.open_delivery(1, 0, &leaf, &kem_ct, &sealed_note);
+        assert_eq!(code(got), want, "F-4: a delivered k = {k}");
+    }
+    let mut req = json!({});
+    let key = w.payment_kem_key(h.ua(), 1, 1).unwrap();
+    for (name, v) in [
+        ("chainUid", hx(&h.chain_uid())),
+        ("token", hx(&h.token())),
+        ("recipient", hx(&h.ua())),
+        ("family", "0x01".into()),
+        ("kemVersion", hx(&1u64.to_be_bytes())),
+        ("kemPkHash", hx(&key.kem_pk_hash())),
+        ("kemPk", hx(&key.kem_pk())),
+        ("k", hx(&0u32.to_be_bytes())),
+        ("aK", hx(&h.address(1, 0).unwrap())),
+    ] {
+        req[name] = json!(v);
+    }
+    assert_eq!(
+        code(request_check(&req, &h.chain_uid(), &h.token())),
+        "Argument",
+        "F-4: a request of k = 0"
+    );
+}
+
 /// R-6: a note for `a_k` of version 7 delivered under version 1's KEM key: version 1 opens it and the leaf does not
 /// rebuild (`LeafMismatch`, the note dropped); version 7's key does not open it (`Aead`).
 #[test]

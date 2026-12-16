@@ -115,10 +115,12 @@ impl PaymentRequest {
     }
 }
 
-/// The payer's checks of a request's named fields for paying `(chain_uid, token)`.
+/// The payer's checks of a request's named fields for paying `(chain_uid, token)`: `Argument` for a family other than
+/// 1, an `a_k ≥ r` or `k = 0` (review F-4, ZAP-0053: a receiving address has `k ≥ 1`, and the payee's open refuses a
+/// delivered `k = 0`).
 pub fn request_check(f: &Value, chain_uid: &Word, token: &[u8; 20]) -> Result<PaymentRequest> {
     let [c, t, recipient, family, v, h, pk, k, a] = fields(&REQUEST, f)?;
-    if family[0] != 1 || arr::<32>(&a) >= R {
+    if family[0] != 1 || arr::<32>(&a) >= R || k == [0; 4] {
         return Err(Error::Argument);
     }
     if crate::keccak256(&pk) != arr::<32>(&h) {

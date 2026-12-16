@@ -33,6 +33,8 @@ _KEYS = f"{UA}/src/facade/zether_pool/keys.rs"
 _A9D = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys release_digest_without_a_build")
 _A9L = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys one_build_per_key")
 _E9T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan resend_rebuild_refused")
+_F4T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused")
+_WIRE = f"{UA}/src/facade/zether_pool/wire.rs"
 _A6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key")
 _UAC = "clients/ua-c/src/lib.rs"
 _F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
@@ -262,5 +264,18 @@ TASKS["rv"] = [
         [(_SCAN, "        if req.kem_pk_hash != *kept_kem_pk_hash {\n", "        if false && req.kem_pk_hash != *kept_kem_pk_hash {\n")],
         _E9T,
         "E-9: a resend sealed to another key than the kept request's",
+    ),
+    # F-4 (ZAP-0053: receiving addresses are k >= 1): a delivered k = 0 refused by the open, a request of k = 0 by the check
+    (
+        "F4-open-accepts-k0",
+        [(_DEL, "    if note.k == 0 {\n        return Err(Error::LeafMismatch);\n    }\n", "")],
+        _F4T,
+        "F-4: a delivered k = 0",
+    ),
+    (
+        "F4-request-accepts-k0",
+        [(_WIRE, " || k == [0; 4] {", " {")],
+        _F4T,
+        "F-4: a request of k = 0",
     ),
 ]
