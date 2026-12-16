@@ -91,7 +91,7 @@ pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{
     zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
-    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
+    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX, POOL_VIEW_KEY_MAX,
 };
 #[cfg(feature = "vectors")]
 pub use withdraw::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};

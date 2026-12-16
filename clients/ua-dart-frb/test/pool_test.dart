@@ -608,12 +608,22 @@ void main() {
       if (r['scope'] == 1) body['version'] = r['version'];
       if (r.containsKey('knownVersions')) body['knownVersions'] = r['knownVersions'];
       final (st, shown) = await spendCmd(s, 'poolViewKeyExport', body);
-      eq([st, shown?['bytes'], shown?['terms']?['check']], ['', null, r['check']], name);
-      final (st2, got) = await spendCmd(s, 'poolViewKeyExport', merge(body, {'confirmed': r['check']}));
-      eq([st2, got?['bytes']], ['', r['bytes']], name);
+      eq([st, shown?.containsKey('bytes'), shown?['terms']?['check']], ['', false, r['check']], name);
+      final confirmed = merge(body, {'confirmed': r['check']});
+      final (st2, got) = await spendCmd(s, 'poolViewKeyExport', confirmed);
+      eq([st2, got?.containsKey('bytes')], ['', false], name); // review cx-F-7: never in JSON
+      final key = await s.viewKeyExport(requestJson: jsonEncode(confirmed));
+      eq(hx(SecretBytes.view(key)), r['bytes'], name);
+      key.dispose();
       var c = r['check'] as String;
       c = c.substring(0, c.length - 1) + (c.endsWith('0') ? '1' : '0');
-      eq(out(await spendCmd(s, 'poolViewKeyExport', merge(body, {'confirmed': c}))), ['UAPolicyRefused', null], name);
+      var code = '';
+      try {
+        (await s.viewKeyExport(requestJson: jsonEncode(merge(body, {'confirmed': c})))).dispose();
+      } on UAError catch (e) {
+        code = e.code;
+      }
+      eq(code, 'UAPolicyRefused', name);
     }
     // each version by its digits (the answer's numbers, the rows' strings)
     Object? ints(Object? v) => v == null ? null : [for (final x in v as List) num_(x)];
@@ -625,7 +635,10 @@ void main() {
       String? o_;
       UaPoolView? v;
       try {
-        (v, o_) = await poolViewImport(requestJson: jsonEncode(pick(r, ['bytes', 'named', 'kemRecords'])));
+        (v, o_) = await poolViewImport(
+          viewKey: SecretBytes.take(bytes(r['bytes'])),
+          requestJson: jsonEncode(pick(r, ['named', 'kemRecords'])),
+        );
       } on UAError catch (e) {
         st = e.code;
       }
@@ -641,6 +654,20 @@ void main() {
         eq(ints(got[k]), ints(r[k]), '$name $k');
       }
       if (r.containsKey('genuineCheck') && got['check'] == r['genuineCheck']) fail_('$name: the genuine check');
+      if (name == 'genuine/full') {
+        // the view handle's export: terms by JSON, the bytes apart
+        final q = {
+          'dedications': [],
+          'knownVersions': ['1'],
+        };
+        final sh = jsonDecode(
+          await v!.call(cmd: 'poolViewKeyExport', requestJson: jsonEncode(q), h: await poolHandlesNew()),
+        ) as Map;
+        eq(sh.containsKey('bytes'), false, 'view door');
+        final k2 = await v.viewKeyExport(requestJson: jsonEncode(merge(q, {'confirmed': sh['terms']['check']})));
+        eq(hx(SecretBytes.view(k2).sublist(0, 2)), '0x0100', 'view key head');
+        k2.dispose();
+      }
     }
     eq(refused, 11, 'refused');
     done();

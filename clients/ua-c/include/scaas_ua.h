@@ -173,6 +173,12 @@
 #define SCAAS_UA_ZETHER_USE_VIEWING 8
 
 /**
+ * The buffer a view key's export needs (ZAP-0087's longest key: a shared or full key at 1,024 dedication entries and 2,048
+ * known versions).
+ */
+#define SCAAS_UA_POOL_VIEW_KEY_MAX 78042
+
+/**
  * The buffer `scaas_ua_pqz_call` needs at most, at every parameter set: twice the largest `MAX_INPUT` (524,288: a statement
  * and its proof, in hex) and 4,096 bytes for the memo, the message and the JSON. A proof's length varies from one build to the
  * next, so size `out_json` by this bound, not by a size query.
@@ -1926,13 +1932,36 @@ ScaasUaStatus scaas_ua_pool_spend_call(const ScaasUaPoolSpend *s,
                                        size_t *out_len);
 
 /**
- * A view key's import (`poolViewKeyImport`'s fields `{bytes, named, kemRecords}`): the viewing handle into `*out` and the
- * import's JSON answer into `out_json`; the handle is given only with the answer (a size query gives none).
+ * A view key's import: `key` (`key_len` bytes, a secret the caller zeroizes) and `request_json`, `poolViewKeyImport`'s fields
+ * `{named, kemRecords}` (the bytes never in JSON); the viewing handle into `*out` and the import's JSON answer into
+ * `out_json`; the handle is given only with the answer (a size query gives none).
  */
-ScaasUaStatus scaas_ua_pool_view_import(const char *request_json,
+ScaasUaStatus scaas_ua_pool_view_import(const uint8_t *key,
+                                        size_t key_len,
+                                        const char *request_json,
                                         ScaasUaPoolView **out,
                                         char *out_json,
                                         size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the spend handle `s` (`request_json` the command's fields, `confirmed` the `check` the
+ * user confirmed after `scaas_ua_pool_spend_call` showed the terms): the view key into `out`, a secret the caller
+ * zeroizes, `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+ * SCAAS_UA_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+ * SCAAS_UA_ERR_ARGUMENT; another check: SCAAS_UA_ERR_POLICY_REFUSED.
+ */
+ScaasUaStatus scaas_ua_pool_spend_view_key_export(const ScaasUaPoolSpend *s,
+                                                  const char *request_json,
+                                                  uint8_t *out,
+                                                  size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the viewing handle `v` (a key below its tier), as scaas_ua_pool_spend_view_key_export.
+ */
+ScaasUaStatus scaas_ua_pool_view_view_key_export(const ScaasUaPoolView *v,
+                                                 const char *request_json,
+                                                 uint8_t *out,
+                                                 size_t *out_len);
 
 /**
  * A viewing command (doors 4 and 8, as the handle's tier allows) on the viewing handle `v`.

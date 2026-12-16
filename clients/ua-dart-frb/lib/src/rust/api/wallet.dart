@@ -445,9 +445,15 @@ Future<String> poolCall({
 Future<String> registryCalldata({required String argsJson}) =>
     ScaasUa.instance.api.crateApiWalletRegistryCalldata(argsJson: argsJson);
 
-/// A viewing handle from an exported view key, and the import's JSON answer.
-Future<(UaPoolView, String)> poolViewImport({required String requestJson}) =>
-    ScaasUa.instance.api.crateApiWalletPoolViewImport(requestJson: requestJson);
+/// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON, review
+/// cx-F-7) and `request_json` `{named, kemRecords}`, and the import's JSON answer.
+Future<(UaPoolView, String)> poolViewImport({
+  required SecretBytes viewKey,
+  required String requestJson,
+}) => ScaasUa.instance.api.crateApiWalletPoolViewImport(
+  viewKey: viewKey,
+  requestJson: requestJson,
+);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SecretBytes>>
 abstract class SecretBytes implements RustOpaqueInterface {
@@ -629,6 +635,9 @@ abstract class UaPoolSpend implements RustOpaqueInterface {
     required String requestJson,
     required UaPoolHandles h,
   });
+
+  /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the check `call` showed): a `SecretBytes`, never in JSON.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPoolView>>
@@ -639,6 +648,9 @@ abstract class UaPoolView implements RustOpaqueInterface {
     required String requestJson,
     required UaPoolHandles h,
   });
+
+  /// A view key below this handle's tier, as `UaPoolSpend::view_key_export`.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>>

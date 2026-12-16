@@ -416,13 +416,16 @@ static void view_key_rows() {
         if (r.contains("knownVersions"))
             body["knownVersions"] = r["knownVersions"];
         auto [st, shown] = spend_cmd(s, "poolViewKeyExport", body);
-        EQ(json::array({st, shown.value("bytes", json(nullptr)), shown["terms"]["check"]}),
-           json::array({"", nullptr, r["check"]}), name);
-        auto [st2, got] = spend_cmd(s, "poolViewKeyExport", merge(body, {{"confirmed", r["check"]}}));
-        EQ(json::array({st2, got["bytes"]}), json::array({"", r["bytes"]}), name);
+        EQ(json::array({st, shown.contains("bytes"), shown["terms"]["check"]}), json::array({"", false, r["check"]}),
+           name);
+        json confirmed = merge(body, {{"confirmed", r["check"]}});
+        auto [st2, got] = spend_cmd(s, "poolViewKeyExport", confirmed);
+        EQ(json::array({st2, got.contains("bytes")}), json::array({"", false}), name); // review cx-F-7: never in JSON
+        Secret key = s.viewKeyExport(confirmed.dump());
+        EQ(hx(key.copy()), r["bytes"].get<std::string>(), name);
         std::string c = r["check"].get<std::string>();
         c.back() = c.back() == '0' ? '1' : '0';
-        EQ(spend_cmd(s, "poolViewKeyExport", merge(body, {{"confirmed", c}})), Out("UAPolicyRefused", nullptr), name);
+        EQ(code_of([&] { s.viewKeyExport(merge(body, {{"confirmed", c}}).dump()); }), "UAPolicyRefused", name);
     }
     auto ints = [](const json &v) { // each version by its digits (the answer's numbers, the rows' strings)
         if (v.is_null())
@@ -440,9 +443,19 @@ static void view_key_rows() {
         std::string out;
         bool have = false;
         try {
-            auto [v, o] = poolViewImport(pick(r, {"bytes", "named", "kemRecords"}).dump());
+            Secret key(bytes(r["bytes"]));
+            auto [v, o] = poolViewImport(key, pick(r, {"named", "kemRecords"}).dump());
+            if (!key.empty() && key.view() != std::string(key.size(), '\0'))
+                FAIL(name + ": the key not wiped by the call");
             have = bool(v);
             out = o;
+            if (name == "genuine/full") { // the view handle's export: terms by JSON, the bytes apart
+                json q = {{"dedications", json::array()}, {"knownVersions", json::array({"1"})}};
+                json sh = json::parse(v.call("poolViewKeyExport", q.dump()));
+                EQ(sh.contains("bytes"), false, "view door");
+                Secret k2 = v.viewKeyExport(merge(q, {{"confirmed", sh["terms"]["check"]}}).dump());
+                EQ(hx(Bytes(k2.data(), k2.data() + 2)), std::string("0x0100"), "view key head");
+            }
         } catch (const Error &e) {
             st = e.code();
         }

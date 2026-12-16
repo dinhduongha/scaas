@@ -1216,8 +1216,14 @@ mod tests {
     /// Every secret parameter of this file is a `SecretBytes`, every secret output too (the surface frb generates from).
     #[test]
     fn secrets_never_cross_the_codec() {
-        let src = include_str!("wallet.rs");
-        let src = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
+        let all = include_str!("wallet.rs");
+        // the file less this test module (the pool's calls follow it)
+        let pool = all.rfind("// --- the Zether pool (zether-pool L3").unwrap();
+        let src = &[
+            &all[..all.find("#[cfg(test)]\nmod tests").unwrap()],
+            &all[pool..],
+        ]
+        .concat();
         for p in [
             "words",
             "bip39_passphrase",
@@ -1233,6 +1239,7 @@ mod tests {
             "key_bytes",
             "entries_json",
             "entries",
+            "view_key",
         ] {
             let decl = format!("{p}: ");
             let at: Vec<usize> = src
@@ -1267,6 +1274,7 @@ mod tests {
             "fn reveal(",
             "fn take(",
             "fn open_balance_cache(",
+            "fn view_key_export(",
         ] {
             for at in src.match_indices(f).map(|(i, _)| i) {
                 let sig = &src[at..at + src[at..].find('{').unwrap()];
@@ -1361,9 +1369,10 @@ pub fn pool_call(cmd: String, request_json: String, h: &UaPoolHandles) -> R<Stri
 pub fn registry_calldata(args_json: String) -> R<String> {
     Ok(scaas_ua::json::registry_call_json(&args_json)?)
 }
-/// A viewing handle from an exported view key, and the import's JSON answer.
-pub fn pool_view_import(request_json: String) -> R<(UaPoolView, String)> {
-    let (v, json) = pool::pool_view_import(request_json.as_bytes())?;
+/// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON, review
+/// cx-F-7) and `request_json` `{named, kemRecords}`, and the import's JSON answer.
+pub fn pool_view_import(view_key: &SecretBytes, request_json: String) -> R<(UaPoolView, String)> {
+    let (v, json) = pool::pool_view_import(view_key.get(), request_json.as_bytes())?;
     Ok((UaPoolView(v, Live::new()), json))
 }
 fn word<const N: usize>(b: &[u8]) -> R<[u8; N]> {
@@ -1391,11 +1400,19 @@ impl UaPoolSpend {
     pub fn call(&self, cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {
         h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
     }
+    /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the check `call` showed): a `SecretBytes`, never in JSON.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
+    }
 }
 impl UaPoolView {
     /// A viewing-door command (doors 4 and 8) with this handle's key.
     pub fn call(&self, cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {
         h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
+    }
+    /// A view key below this handle's tier, as `UaPoolSpend::view_key_export`.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
     }
 }
 impl UaPaymentKemKey {

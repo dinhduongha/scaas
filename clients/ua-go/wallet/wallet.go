@@ -1598,8 +1598,45 @@ func (s *PoolSpend) Call(cmd, request string, h *PoolHandles) (string, error) {
 	})
 }
 
-// PoolViewImport imports a view key ({bytes, named, kemRecords}): the viewing handle and the import's JSON answer.
-func PoolViewImport(request string) (*PoolView, string, error) {
+// PoolViewKeyMax is a view key's export buffer (SCAAS_UA_POOL_VIEW_KEY_MAX).
+const PoolViewKeyMax = 78042
+
+// viewKey is poolViewKeyExport's bytes (request with confirmed, the shown check) into a buffer of PoolViewKeyMax: a secret
+// the caller wipes (Wipe); never in a JSON answer.
+func viewKey(h *handle, request string, f func(p unsafe.Pointer, req *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus) ([]byte, error) {
+	if err := Load(); err != nil {
+		return nil, err
+	}
+	var a args
+	defer a.done()
+	buf := make([]byte, PoolViewKeyMax)
+	n := C.size_t(PoolViewKeyMax)
+	if err := h.use(func(p unsafe.Pointer) error {
+		return call(func() C.ScaasUaStatus { return f(p, a.str(request), u8(buf), &n) })
+	}); err != nil {
+		Wipe(buf)
+		return nil, err
+	}
+	return buf[:n:n], nil
+}
+
+// ViewKeyExport is a view key's bytes (poolViewKeyExport's fields, confirmed the check Call showed): the caller wipes them.
+func (s *PoolSpend) ViewKeyExport(request string) ([]byte, error) {
+	return viewKey(&s.h, request, func(p unsafe.Pointer, r *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_spend_view_key_export((*C.ScaasUaPoolSpend)(p), r, o, n)
+	})
+}
+
+// ViewKeyExport is a view key below this handle's tier, as PoolSpend.ViewKeyExport.
+func (v *PoolView) ViewKeyExport(request string) ([]byte, error) {
+	return viewKey(&v.h, request, func(p unsafe.Pointer, r *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_view_view_key_export((*C.ScaasUaPoolView)(p), r, o, n)
+	})
+}
+
+// PoolViewImport imports a view key: key its bytes (a secret the caller wipes; never in the JSON) and request
+// {named, kemRecords}; the viewing handle and the import's JSON answer.
+func PoolViewImport(key []byte, request string) (*PoolView, string, error) {
 	if err := Load(); err != nil {
 		return nil, "", err
 	}
@@ -1609,7 +1646,7 @@ func PoolViewImport(request string) (*PoolView, string, error) {
 	buf := make([]byte, PoolOut)
 	n := C.size_t(PoolOut)
 	if err := call(func() C.ScaasUaStatus {
-		return C.scaas_ua_pool_view_import(a.str(request), &v, (*C.char)(unsafe.Pointer(&buf[0])), &n)
+		return C.scaas_ua_pool_view_import(u8(key), C.size_t(len(key)), a.str(request), &v, (*C.char)(unsafe.Pointer(&buf[0])), &n)
 	}); err != nil {
 		return nil, "", err
 	}

@@ -399,6 +399,7 @@ Future<String> poolCall({required String cmd, required String requestJson, requi
 /// A registration's `args` -> `{calldata}`.
 Future<String> registryCalldata({required String argsJson}) => _loaded(() => g.registryCalldata(argsJson: argsJson));
 
-/// A viewing handle from an exported view key, and the import's JSON answer.
-Future<(g.UaPoolView, String)> poolViewImport({required String requestJson}) =>
-    _loaded(() => g.poolViewImport(requestJson: requestJson));
+/// A viewing handle from an exported view key ([viewKey], a `SecretBytes` the caller disposes; never in the JSON) and
+/// [requestJson] `{named, kemRecords}`, and the import's JSON answer.
+Future<(g.UaPoolView, String)> poolViewImport({required SecretBytes viewKey, required String requestJson}) =>
+    _loaded(() => g.poolViewImport(viewKey: viewKey, requestJson: requestJson));

@@ -218,7 +218,9 @@ _SIGNATURES = [
     ("payment_kem_pk", st, [P, P, P]),
     ("pool_call", st, [P, P, P, P, P]),
     ("pool_spend_call", st, [P, P, P, P, P, P]),
-    ("pool_view_import", st, [P, P, P, P]),
+    ("pool_view_import", st, [P, sz, P, P, P, P]),
+    ("pool_spend_view_key_export", st, [P, P, P, P]),
+    ("pool_view_view_key_export", st, [P, P, P, P]),
     ("pool_view_call", st, [P, P, P, P, P, P]),
     ("pool_view_free", None, [P]),
     ("registry_calldata", st, [P, P, P]),
@@ -1148,6 +1150,7 @@ def pqz_check_set(deployed):
 # signers are handles, never command fields; the proving keys load once from the transcript's bytes. No cryptography here.
 
 POOL_OUT = 1 << 20
+POOL_VIEW_KEY_MAX = 78_042  # SCAAS_UA_POOL_VIEW_KEY_MAX: a view key's export buffer
 
 PoolHandles = namedtuple("PoolHandles", "signers ua_key zether_key payment_kem_key", defaults=((), None, None, None))
 PoolHandles.__doc__ = """The handles a pool command may use: ``signers`` the keys its ``by`` (or ``signer``) names by position,
@@ -1187,12 +1190,24 @@ def pool_call(cmd, request, handles=None):
     return _pool_run(_c("pool_call"), (), cmd, request, handles)
 
 
-def pool_view_import(request):
-    """A view key's import (``{bytes, named, kemRecords}``): ``(PoolView, its JSON answer)``."""
+def pool_view_import(key, request):
+    """A view key's import: ``key`` its bytes (bytes-like, a secret: copied into a buffer wiped after the call, never in the
+    JSON) and ``request`` ``{named, kemRecords}``: ``(PoolView, its JSON answer)``."""
     v, n = P(), sz(POOL_OUT)
     out = C.create_string_buffer(POOL_OUT)
-    _ok(_c("pool_view_import")(_text(request), C.byref(v), out, C.byref(n)))
+    with _Secrets() as s:
+        k = s.bytes_in(key)
+        _ok(_c("pool_view_import")(k, len(key), _text(request), C.byref(v), out, C.byref(n)))
     return PoolView(v.value), out.raw[: n.value - 1].decode()
+
+
+def _view_key(fn, h, request):
+    """``poolViewKeyExport``'s bytes (``request`` with ``confirmed``, the shown ``check``) through a wiped buffer: a
+    ``bytearray`` (wipe it)."""
+    with _Secrets() as s, _hold(h) as (p,):
+        out, n = s.buf(POOL_VIEW_KEY_MAX), sz(POOL_VIEW_KEY_MAX)
+        _ok(fn(p, _text(request), out, C.byref(n)))
+        return s.out(out, n.value)
 
 
 def registry_calldata(args):
@@ -1210,6 +1225,10 @@ class PoolSpend(_Handle):
         """A spend command (door 2): its JSON answer. A size query would run it again; one call into 1 MiB."""
         return _pool_run(_c("pool_spend_call"), (self,), cmd, request, handles)
 
+    def view_key_export(self, request):
+        """A view key's bytes (``poolViewKeyExport``'s fields, ``confirmed`` the shown ``check``): ``bytearray``; wipe it."""
+        return _view_key(_c("pool_spend_view_key_export"), self, request)
+
 
 class PoolView(_Handle):
     """A viewing handle of the pool (``pool_view_import``)."""
@@ -1219,6 +1238,10 @@ class PoolView(_Handle):
 
     def call(self, cmd, request, handles=None):
         return _pool_run(_c("pool_view_call"), (self,), cmd, request, handles)
+
+    def view_key_export(self, request):
+        """A view key below this handle's tier, as ``PoolSpend.view_key_export``: ``bytearray``; wipe it."""
+        return _view_key(_c("pool_view_view_key_export"), self, request)
 
 
 class PaymentKemKey(_Handle):

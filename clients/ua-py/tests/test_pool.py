@@ -290,21 +290,32 @@ class PoolDerivations(PoolRows):
             if "knownVersions" in r:
                 body["knownVersions"] = r["knownVersions"]
             st_, shown = self.spend_cmd(s, "poolViewKeyExport", body)
-            self.assertEqual((st_, shown["bytes"], shown["terms"]["check"]), ("", None, r["check"]), r["name"])
-            st_, o = self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": r["check"]})
-            self.assertEqual((st_, o["bytes"]), ("", r["bytes"]), r["name"])
+            self.assertEqual((st_, "bytes" in shown, shown["terms"]["check"]), ("", False, r["check"]), r["name"])
+            confirmed = {**body, "confirmed": r["check"]}
+            st_, o = self.spend_cmd(s, "poolViewKeyExport", confirmed)
+            self.assertEqual((st_, "bytes" in o), ("", False), r["name"])  # review cx-F-7: never in JSON
+            key = s.view_key_export(confirmed)
+            self.assertEqual((type(key), hx(bytes(key))), (bytearray, r["bytes"]), r["name"])
+            W.wipe(key)
             other = r["check"][:-1] + ("0" if r["check"][-1] != "0" else "1")
-            got = self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": other})
-            self.assertEqual(got, ("UAPolicyRefused", None), r["name"])
+            with self.assertRaises(W.WalletError) as e:
+                s.view_key_export({**body, "confirmed": other})
+            self.assertEqual(e.exception.code, "UAPolicyRefused", r["name"])
 
     def test_view_key_import_rows(self):
         rows, refused = D["viewKeyImport"], 0
         self.assertEqual(len(rows), 16)
         for r in rows:
-            body = {"bytes": r["bytes"], "named": r["named"], "kemRecords": r["kemRecords"]}
+            body = {"named": r["named"], "kemRecords": r["kemRecords"]}
             try:
-                v, out = W.pool_view_import(body)
+                v, out = W.pool_view_import(bytearray(b(r["bytes"])), body)
                 st_, o = "", json.loads(out)
+                if r["name"] == "genuine/full":  # the view handle's export: terms by JSON, the bytes apart
+                    req = {"dedications": [], "knownVersions": ["1"]}
+                    shown = json.loads(v.call("poolViewKeyExport", req))
+                    self.assertNotIn("bytes", shown)
+                    key = v.view_key_export({**req, "confirmed": shown["terms"]["check"]})
+                    self.assertEqual(bytes(key[:2]), b"\x01\x00")
                 v.close()
             except W.WalletError as e:
                 st_, o = e.code, None

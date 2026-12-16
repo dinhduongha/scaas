@@ -389,13 +389,16 @@ public class PoolTests : IDisposable
             if (I(r["scope"]) == 1) body["version"] = C(r["version"]);
             if (Has(r, "knownVersions")) body["knownVersions"] = C(r["knownVersions"]);
             var shown = Sp(s, "poolViewKeyExport", body);
-            Eq(r["name"]!, A(shown.St, shown.R!["bytes"], shown.R["terms"]!["check"]), A("", null, r["check"]));
-            var got = Sp(s, "poolViewKeyExport", Merge(body, new JsonObject { ["confirmed"] = C(r["check"]) }));
-            Eq(r["name"]!, A(got.St, got.R!["bytes"]), A("", r["bytes"]));
+            Eq(r["name"]!, A(shown.St, shown.R!.AsObject().ContainsKey("bytes"), shown.R["terms"]!["check"]), A("", false, r["check"]));
+            var confirmed = Merge(body, new JsonObject { ["confirmed"] = C(r["check"]) });
+            var got = Sp(s, "poolViewKeyExport", confirmed);
+            Eq(r["name"]!, A(got.St, got.R!.AsObject().ContainsKey("bytes")), A("", false)); // review cx-F-7: never in JSON
+            var key = s.ViewKeyExport(Js(confirmed));
+            Assert.Equal(S(r["bytes"]), Hx(key));
+            UaLib.Wipe(key);
             var c = S(r["check"]);
             var other = c[..^1] + (c[^1] == '0' ? "1" : "0");
-            got = Sp(s, "poolViewKeyExport", Merge(body, new JsonObject { ["confirmed"] = other }));
-            Eq(r["name"]!, A(got.St, got.R), A("UAPolicyRefused", null));
+            Assert.Equal("UAPolicyRefused", Code(() => s.ViewKeyExport(Js(Merge(body, new JsonObject { ["confirmed"] = other })))));
         }
         JsonNode Ints(JsonNode? v) => v is null ? A() : new JsonArray(Rows(v).Select(x => (JsonNode?)Num(x)).ToArray());
         var imp = Rows(D["viewKeyImport"]);
@@ -403,14 +406,23 @@ public class PoolTests : IDisposable
         var refused = 0;
         foreach (var r in imp)
         {
-            var req = Js(Pick(r!, "bytes", "named", "kemRecords"));
+            var req = Js(Pick(r!, "named", "kemRecords"));
+            var key = B(r["bytes"]);
             if (Has(r, "error"))
             {
-                Assert.Equal("UA" + S(r["error"]), Code(() => Pool.ViewImport(req).View.Dispose()));
+                Assert.Equal("UA" + S(r["error"]), Code(() => Pool.ViewImport(key, req).View.Dispose()));
                 refused++;
                 continue;
             }
-            var (v, out_) = Pool.ViewImport(req);
+            var (v, out_) = Pool.ViewImport(key, req);
+            if (S(r["name"]) == "genuine/full") // the view handle's export: terms by JSON, the bytes apart
+            {
+                var q = new JsonObject { ["dedications"] = new JsonArray(), ["knownVersions"] = new JsonArray("1") };
+                var sh = JsonNode.Parse(v.Call("poolViewKeyExport", Js(q)))!;
+                Assert.False(sh.AsObject().ContainsKey("bytes"));
+                var k2 = v.ViewKeyExport(Js(Merge(q, new JsonObject { ["confirmed"] = C(sh["terms"]!["check"]) })));
+                Assert.Equal("0x0100", Hx(k2[..2]));
+            }
             v.Dispose();
             var got = JsonNode.Parse(out_)!;
             Eq(r["name"]!, got["check"], r["check"]);

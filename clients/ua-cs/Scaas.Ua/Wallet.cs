@@ -250,7 +250,9 @@ internal static unsafe class Native
     [DllImport(L)] internal static extern int scaas_ua_payment_kem_pk(PaymentKemHandle k, byte* pk, byte* hash);
     [DllImport(L)] internal static extern int scaas_ua_pool_call(byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
     [DllImport(L)] internal static extern int scaas_ua_pool_spend_call(PoolSpendHandle s, byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
-    [DllImport(L)] internal static extern int scaas_ua_pool_view_import(byte* req, out PoolViewHandle v, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_view_import(byte* key, nuint keyLen, byte* req, out PoolViewHandle v, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_spend_view_key_export(PoolSpendHandle s, byte* req, byte* o, ref nuint n);
+    [DllImport(L)] internal static extern int scaas_ua_pool_view_view_key_export(PoolViewHandle v, byte* req, byte* o, ref nuint n);
     [DllImport(L)] internal static extern int scaas_ua_pool_view_call(PoolViewHandle v, byte* cmd, byte* req, PoolHandlesC* h, byte* o, ref nuint n);
     [DllImport(L)] internal static extern void scaas_ua_pool_view_free(IntPtr v);
 }
@@ -1234,16 +1236,44 @@ public static unsafe class Pool
         return Run(null, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_call(c, r, hc, o, ref n));
     }
 
-    /// <summary>A view key's import (<c>{bytes, named, kemRecords}</c>): the viewing handle and the import's JSON answer.</summary>
-    public static (PoolView View, string Answer) ViewImport(string request)
+    /// <summary>A view key's export buffer (SCAAS_UA_POOL_VIEW_KEY_MAX).</summary>
+    public const int ViewKeyMax = 78042;
+
+    /// <summary>A view key's import: <paramref name="key"/> its bytes (a secret the caller wipes; never in the JSON) and
+    /// <paramref name="request"/> <c>{named, kemRecords}</c>: the viewing handle and the import's JSON answer.</summary>
+    public static (PoolView View, string Answer) ViewImport(byte[] key, string request)
     {
         UaLib.Load();
         using var a = new Args();
         var buf = new byte[OutMax];
         nuint n = OutMax;
         PoolViewHandle v;
-        fixed (byte* o = buf) UaLib.Check(Native.scaas_ua_pool_view_import(a.Str(request), out v, o, ref n));
+        fixed (byte* k = key)
+        fixed (byte* o = buf) UaLib.Check(Native.scaas_ua_pool_view_import(k, (nuint)key.Length, a.Str(request), out v, o, ref n));
         return (new PoolView(v), Encoding.UTF8.GetString(buf, 0, (int)n - 1));
+    }
+
+    internal delegate int ViewKeyFn(byte* req, byte* o, ref nuint n);
+
+    /// <summary><c>poolViewKeyExport</c>'s bytes (the request with <c>confirmed</c>, the shown check) through a pinned
+    /// buffer: a pinned array the caller wipes (<see cref="UaLib.Wipe"/>); never in a JSON answer.</summary>
+    internal static byte[] ViewKey(string request, ViewKeyFn f)
+    {
+        UaLib.Load();
+        using var a = new Args();
+        var buf = GC.AllocateArray<byte>(ViewKeyMax, pinned: true);
+        nuint n = ViewKeyMax;
+        try
+        {
+            fixed (byte* o = buf) UaLib.Check(f(a.Str(request), o, ref n));
+            var r = GC.AllocateArray<byte>((int)n, pinned: true);
+            buf.AsSpan(0, r.Length).CopyTo(r);
+            return r;
+        }
+        finally
+        {
+            UaLib.Wipe(buf);
+        }
     }
 
     /// <summary>The registry call of a registration's <c>args</c> (<c>entry</c>, <c>attrs.paymentKems</c> ...): JSON <c>{calldata}</c>.</summary>
@@ -1301,6 +1331,11 @@ public sealed unsafe class PoolSpend : IDisposable
     /// <summary>A spend command (door 2): its JSON answer.</summary>
     public string Call(string cmd, string request, PoolHandles? h = null) =>
         Pool.Run(H, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_spend_call(H, c, r, hc, o, ref n));
+
+    /// <summary>A view key's bytes (<c>poolViewKeyExport</c>'s fields, <c>confirmed</c> the check <see cref="Call"/>
+    /// showed): a pinned array the caller wipes.</summary>
+    public byte[] ViewKeyExport(string request) =>
+        Pool.ViewKey(request, (r, o, ref n) => Native.scaas_ua_pool_spend_view_key_export(H, r, o, ref n));
 }
 
 /// <summary>A viewing handle of the pool (<see cref="Pool.ViewImport"/>).</summary>
@@ -1313,6 +1348,10 @@ public sealed unsafe class PoolView : IDisposable
     /// <summary>A viewing command (doors 4 and 8, as the handle's tier allows): its JSON answer.</summary>
     public string Call(string cmd, string request, PoolHandles? h = null) =>
         Pool.Run(H, cmd, request, h, (c, r, hc, o, ref n) => Native.scaas_ua_pool_view_call(H, c, r, hc, o, ref n));
+
+    /// <summary>A view key below this handle's tier, as <see cref="PoolSpend.ViewKeyExport"/>.</summary>
+    public byte[] ViewKeyExport(string request) =>
+        Pool.ViewKey(request, (r, o, ref n) => Native.scaas_ua_pool_view_view_key_export(H, r, o, ref n));
 }
 
 /// <summary>A payment KEM key (<see cref="Wallet.PaymentKemKey"/>): its secret stays in the wallet's store.</summary>

@@ -195,7 +195,7 @@ pub use pool::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
 pub use pool::{
     zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
-    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
+    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX, POOL_VIEW_KEY_MAX,
 };
 #[cfg(feature = "zether")]
 pub use pool::{

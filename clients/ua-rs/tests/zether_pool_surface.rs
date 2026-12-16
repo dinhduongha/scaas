@@ -25,7 +25,7 @@ a digest or a message the caller built and nothing to check it against.";
 /// ZAP-0076's surface: every public item of the pool's modules, per file (the `vectors_*` items and the `vectors`
 /// modules' types exist only under feature `vectors`, the test-only build).
 const SURFACE: &[(&str, &str)] = &[
-    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
+    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import pool_view_key_export pool_view_key_export SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
     ("facade/zether_pool/cmd/vectors.rs", "vectors_pool_call"),
     ("facade/zether_pool/keys.rs", "CIRCUIT_LEGO from_transcript key_digest PoolKeys POOL_TRANSCRIPT_LEN vectors_test_string vectors_transcript_hashes"),
     ("facade/zether_pool/link.rs", "LinkCredit LinkLabel LinkRead pool_link_read"),
@@ -46,7 +46,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/recover.rs", "KeptEntry LineEnd LineRoot PoolAmount PoolDepositRecord pool_recover PoolSpendRecord ReceivedCredit RecoveredLine RecoveredSpend RecoverInput RecoverOut"),
     ("wallet/pool/scan.rs", "DeliveryRecord ImportOut pool_import PoolPages pool_resend pool_scan ResendFrom Resent ScanNote ScanOut vectors_pool_resend"),
     ("wallet/pool/signed.rs", "AspRootShown ExcludeShown RecordSigner sign_asp_root sign_exclude sign_group_kem_record sign_group_request"),
-    ("wallet/pool/view.rs", "address chain_uid Dedication issue_request KemRecordPair kept_read open_delivery open_record POOL_DEDICATIONS_MAX pool_import POOL_KNOWN_VERSIONS_MAX pool_recover pool_scan scope seal_record sign_payment_request tier token ua vectors_box_key_aad vectors_pool_views vectors_view_key_parse version ViewFull ViewIncoming view_key_export view_key_export view_key_export ViewKeyExport ViewKeyImported ViewKeyNamed ViewKeyTerms ZetherPoolView ZetherPoolViewHandle zether_pool_view_import"),
+    ("wallet/pool/view.rs", "address chain_uid Dedication issue_request KemRecordPair kept_read open_delivery open_record POOL_DEDICATIONS_MAX pool_import POOL_KNOWN_VERSIONS_MAX pool_recover pool_scan POOL_VIEW_KEY_MAX scope seal_record sign_payment_request tier token ua vectors_box_key_aad vectors_pool_views vectors_view_key_parse version ViewFull ViewIncoming view_key_export view_key_export view_key_export ViewKeyExport ViewKeyImported ViewKeyNamed ViewKeyTerms ZetherPoolView ZetherPoolViewHandle zether_pool_view_import"),
     ("wallet/pool/withdraw.rs", "NoteOpening RowProver TransferShown vectors_withdraw vectors_withdraw_row withdraw Withdrawal WithdrawArgs WithdrawAuditor WithdrawPayout WithdrawRow"),
 ];
 

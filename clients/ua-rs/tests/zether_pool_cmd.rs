@@ -78,7 +78,14 @@ struct Doors {
 
 fn import_body(name: &str) -> String {
     let r = row("viewKeyImport", name);
-    json!({"bytes": r["bytes"], "named": r["named"], "kemRecords": r["kemRecords"]}).to_string()
+    json!({"named": r["named"], "kemRecords": r["kemRecords"]}).to_string()
+}
+/// A row's import: its bytes by their own argument, the rest as the command's JSON.
+fn import_of(name: &str) -> scaas_ua::wallet::Result<(ZetherPoolViewHandle, String)> {
+    pool_view_import(
+        &bytes(&row("viewKeyImport", name)["bytes"]),
+        import_body(name).as_bytes(),
+    )
 }
 
 fn doors() -> Doors {
@@ -93,19 +100,15 @@ fn doors() -> Doors {
                 b20(&d["fixture"]["token"]),
             )
             .unwrap(),
-        full: pool_view_import(import_body("genuine/full").as_bytes())
-            .unwrap()
-            .0,
-        incoming: pool_view_import(import_body("genuine/shared").as_bytes())
-            .unwrap()
-            .0,
+        full: import_of("genuine/full").unwrap().0,
+        incoming: import_of("genuine/shared").unwrap().0,
     }
 }
 
 fn on(d: &Doors, door: u8, cmd: &str, body: &[u8]) -> scaas_ua::wallet::Result<String> {
     let h = PoolHandles::default();
     match door {
-        FREE if cmd == "poolViewKeyImport" => pool_view_import(body).map(|(_, j)| j),
+        FREE if cmd == "poolViewKeyImport" => pool_view_import(&[], body).map(|(_, j)| j),
         FREE => pool_call(cmd, body, &h),
         SPEND => d.spend.pool_call(cmd, body, &h),
         FULL => d.full.pool_call(cmd, body, &h),
@@ -444,10 +447,14 @@ fn door_answers_equal_the_calls() {
         serde_json::from_str(&import_body("genuine/full")).unwrap();
     more.insert("transcript".into(), json!("0x00"));
     refused(
-        pool_view_import(Value::Object(more).to_string().as_bytes()).map(|(_, j)| j),
+        pool_view_import(
+            &bytes(&g["bytes"]),
+            Value::Object(more).to_string().as_bytes(),
+        )
+        .map(|(_, j)| j),
         "poolViewKeyImport: one field more",
     );
-    let (h, j) = pool_view_import(import_body("genuine/full").as_bytes()).unwrap();
+    let (h, j) = import_of("genuine/full").unwrap();
     let j: Value = serde_json::from_str(&j).unwrap();
     assert_eq!(j["check"], g["check"]);
     let o: Value = serde_json::from_str(
@@ -489,4 +496,92 @@ fn pool_commands_json_lists_every_command() {
             c.name
         );
     }
+}
+
+/// Review cx-F-7 (CLI-UAL-0005; ZAP-0076's Change of 2026-12-14: no KEM secret through a bridge's codec): a view key's
+/// bytes never cross the JSON door. `poolViewKeyExport` answers the terms on every door, confirmed or not; the bytes
+/// leave by `pool_view_key_export`, each binding's secret route, and come back by `pool_view_import`'s own argument.
+#[test]
+fn view_key_bytes_leave_by_the_secret_route_only() {
+    let d = doors();
+    let r = row("viewKeys", "full");
+    let body = json!({"tier": 2, "dedications": r["dedications"], "knownVersions": r["knownVersions"],
+        "confirmed": r["check"]});
+    let o: Value = serde_json::from_str(
+        &on(&d, SPEND, "poolViewKeyExport", body.to_string().as_bytes()).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(o["terms"]["check"], r["check"]);
+    assert!(
+        o.get("bytes").is_none(),
+        "cx-F-7: the JSON door answers the terms only: {o}"
+    );
+    // the secret route: the row's bytes once confirmed; unconfirmed `Argument`, another check `PolicyRefused`
+    let got = d
+        .spend
+        .pool_view_key_export(body.to_string().as_bytes())
+        .unwrap();
+    assert_eq!(hx(&got), r["bytes"], "the spend handle's bytes");
+    let mut un = body.clone();
+    un.as_object_mut().unwrap().remove("confirmed");
+    assert_eq!(
+        d.spend
+            .pool_view_key_export(un.to_string().as_bytes())
+            .err(),
+        Some(Error::Argument),
+        "unconfirmed"
+    );
+    let mut other = body.clone();
+    other["confirmed"] = json!(hx(&[0x55; 32]));
+    assert_eq!(
+        d.spend
+            .pool_view_key_export(other.to_string().as_bytes())
+            .err(),
+        Some(Error::PolicyRefused),
+        "another check"
+    );
+    assert!(got.len() <= scaas_ua::wallet::POOL_VIEW_KEY_MAX);
+    // a view handle's export below its tier, the same split on its door; the bytes import by their own argument
+    let ded = row("viewKeys", "incoming/version")["dedications"].clone();
+    for (h, door, b) in [
+        (
+            &d.full,
+            FULL,
+            json!({"dedications": [], "knownVersions": ["1"]}),
+        ),
+        (
+            &d.incoming,
+            INCOMING,
+            json!({"version": "1", "dedications": ded}),
+        ),
+    ] {
+        let o: Value = serde_json::from_str(
+            &on(&d, door, "poolViewKeyExport", b.to_string().as_bytes()).unwrap(),
+        )
+        .unwrap();
+        assert!(o.get("bytes").is_none(), "door {door}: {o}");
+        let mut c = b.clone();
+        c["confirmed"] = o["terms"]["check"].clone();
+        let o2: Value = serde_json::from_str(
+            &on(&d, door, "poolViewKeyExport", c.to_string().as_bytes()).unwrap(),
+        )
+        .unwrap();
+        assert!(o2.get("bytes").is_none(), "door {door}, confirmed: {o2}");
+        let got = h.pool_view_key_export(c.to_string().as_bytes()).unwrap();
+        let t = &o["terms"];
+        let named = json!({"named": {"ua": t["ua"], "chainUid": t["chainUid"], "token": t["token"],
+            "tier": t["tier"], "scope": t["scope"], "version": t["version"]},
+            "kemRecords": row("viewKeyImport", "genuine/version")["kemRecords"]});
+        let (_, j) = pool_view_import(&got, named.to_string().as_bytes()).unwrap();
+        let j: Value = serde_json::from_str(&j).unwrap();
+        assert_eq!(j["check"], t["check"], "door {door}: the bytes import");
+    }
+    // the import's JSON names no bytes: the genuine key by its argument, a `bytes` field beside it refused
+    let g = row("viewKeyImport", "genuine/full");
+    let mut with = serde_json::from_str::<Value>(&import_body("genuine/full")).unwrap();
+    with["bytes"] = g["bytes"].clone();
+    refused(
+        pool_view_import(&bytes(&g["bytes"]), with.to_string().as_bytes()).map(|(_, j)| j),
+        "poolViewKeyImport: bytes in the JSON",
+    );
 }

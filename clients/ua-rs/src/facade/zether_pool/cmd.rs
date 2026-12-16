@@ -42,6 +42,7 @@ use crate::wallet::{
 use crate::Domain;
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
+use zeroize::Zeroizing;
 
 /// The doors a command is on: [`pool_call`] (no pool handle), a spend handle's, a full view handle's, an incoming one's.
 pub const FREE: u8 = 1;
@@ -171,7 +172,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     ),
     c("poolSignPaymentKemRecord", FREE, &["shown"]),
     c("zetherPoolLinkRead", FREE, &["words", "labels"]),
-    c("poolViewKeyImport", FREE, &["bytes", "named", "kemRecords"]),
+    c("poolViewKeyImport", FREE, &["named", "kemRecords"]),
     // the handles' calls
     c("poolAddress", HANDLE, &["version", "k"]),
     c("poolIssueRequest", HANDLE, &["version", "k", "registered"]),
@@ -1055,8 +1056,7 @@ fn export_json(e: &ViewKeyExport) -> Value {
     let t = &e.terms;
     json!({"terms": {"tier": t.tier, "scope": t.scope, "version": t.version, "ua": hx(&t.ua),
         "chainUid": hx(&t.chain_uid), "token": hx(&t.token), "check": hx(&t.check),
-        "pointAndVersionsKnown": t.point_and_versions_known},
-        "bytes": e.bytes.as_ref().map(|b| hx(b))})
+        "pointAndVersionsKnown": t.point_and_versions_known}})
 }
 
 // --- the free door ---
@@ -1415,10 +1415,11 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
     Ok(out.to_string())
 }
 
-/// `poolViewKeyImport` (ZAP-0087): the command's fields `{bytes, named: {ua, chainUid, token, tier, scope, version},
-/// kemRecords: [{version, kemPkHash}]}` through the reader and its allow-list; the handle and its JSON
+/// `poolViewKeyImport` (ZAP-0087): the view key's `bytes` (a secret: each binding's secret route, never the JSON; review
+/// cx-F-7) and the command's fields `{named: {ua, chainUid, token, tier, scope, version}, kemRecords: [{version,
+/// kemPkHash}]}` through the reader and its allow-list; the handle and its JSON
 /// `{check, dedications, knownVersions, rebuilt, outside}`.
-pub fn pool_view_import(json: &[u8]) -> Result<(ZetherPoolViewHandle, String)> {
+pub fn pool_view_import(bytes: &[u8], json: &[u8]) -> Result<(ZetherPoolViewHandle, String)> {
     let (_, m) = read("poolViewKeyImport", json, FREE)?;
     let f = F(&m);
     let n = f.obj(
@@ -1444,7 +1445,6 @@ pub fn pool_view_import(json: &[u8]) -> Result<(ZetherPoolViewHandle, String)> {
             })
         })
         .collect::<Result<Vec<_>>>()?;
-    let bytes = zeroize::Zeroizing::new(f.hex("bytes")?);
     let ViewKeyImported {
         handle,
         check,
@@ -1452,7 +1452,7 @@ pub fn pool_view_import(json: &[u8]) -> Result<(ZetherPoolViewHandle, String)> {
         known_versions,
         rebuilt,
         outside,
-    } = zether_pool_view_import(&bytes, &named, &records)?;
+    } = zether_pool_view_import(bytes, &named, &records)?;
     let d: Vec<Value> = dedications
         .iter()
         .map(|d| json!({"chainUid": hx(&d.chain_uid), "token": hx(&d.token), "version": d.version}))
@@ -1829,25 +1829,7 @@ impl ZetherPoolSpend {
                 json!({"resend": r.resend, "stale": stale})
             }
             "poolRecover" => return recover_with(&f, |i| self.pool_recover(i, h.zether)),
-            "poolViewKeyExport" => {
-                let known = f
-                    .opt("knownVersions")
-                    .map(|v| {
-                        listv(v, POOL_KNOWN_VERSIONS_MAX)?
-                            .iter()
-                            .map(u64v)
-                            .collect::<Result<Vec<_>>>()
-                    })
-                    .transpose()?;
-                let confirmed = f.opt("confirmed").map(arrv::<32>).transpose()?;
-                export_json(&self.view_key_export(
-                    f.u8("tier")?,
-                    f.opt("version").map(u64v).transpose()?,
-                    &dedications(&f)?,
-                    known.as_deref(),
-                    confirmed.as_ref(),
-                )?)
-            }
+            "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             "poolDepositPublic" => {
                 let a = f.obj(
                     "args",
@@ -2160,27 +2142,7 @@ impl ZetherPoolView<ViewFull> {
         }
         let out = match name {
             "poolRecover" => return recover_with(&f, |i| self.pool_recover(i)),
-            "poolViewKeyExport" => {
-                if f.opt("tier").is_some() {
-                    return Err(Error::Argument);
-                }
-                let known = f
-                    .opt("knownVersions")
-                    .map(|v| {
-                        listv(v, POOL_KNOWN_VERSIONS_MAX)?
-                            .iter()
-                            .map(u64v)
-                            .collect::<Result<Vec<_>>>()
-                    })
-                    .transpose()?;
-                let confirmed = f.opt("confirmed").map(arrv::<32>).transpose()?;
-                export_json(&self.view_key_export(
-                    f.opt("version").map(u64v).transpose()?,
-                    &dedications(&f)?,
-                    known.as_deref(),
-                    confirmed.as_ref(),
-                )?)
-            }
+            "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             _ => return Err(Error::Argument),
         };
         Ok(out.to_string())
@@ -2196,17 +2158,7 @@ impl ZetherPoolView<ViewIncoming> {
             return Ok(v.to_string());
         }
         let out = match name {
-            "poolViewKeyExport" => {
-                if f.opt("tier").is_some() || f.opt("knownVersions").is_some() {
-                    return Err(Error::Argument);
-                }
-                let confirmed = f.opt("confirmed").map(arrv::<32>).transpose()?;
-                export_json(&self.view_key_export(
-                    f.u64("version")?,
-                    &dedications(&f)?,
-                    confirmed.as_ref(),
-                )?)
-            }
+            "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             _ => return Err(Error::Argument),
         };
         Ok(out.to_string())
@@ -2219,6 +2171,91 @@ impl ZetherPoolViewHandle {
         match self {
             ZetherPoolViewHandle::Full(v) => v.pool_call(cmd, json, h),
             ZetherPoolViewHandle::Incoming(v) => v.pool_call(cmd, json, h),
+        }
+    }
+}
+
+// --- a view key's bytes: the secret route (review cx-F-7) ---
+
+fn known_of(f: &F<'_>) -> Result<Option<Vec<u64>>> {
+    f.opt("knownVersions")
+        .map(|v| {
+            listv(v, POOL_KNOWN_VERSIONS_MAX)?
+                .iter()
+                .map(u64v)
+                .collect::<Result<Vec<_>>>()
+        })
+        .transpose()
+}
+
+fn confirmed_of(f: &F<'_>) -> Result<Option<[u8; 32]>> {
+    f.opt("confirmed").map(arrv::<32>).transpose()
+}
+
+/// The bytes of an export whose `confirmed` equals the `check` shown; none confirmed: `Argument`.
+fn bytes_of(e: ViewKeyExport) -> Result<Zeroizing<Vec<u8>>> {
+    e.bytes.ok_or(Error::Argument)
+}
+
+impl ZetherPoolSpend {
+    fn export_of(&self, f: &F<'_>) -> Result<ViewKeyExport> {
+        self.view_key_export(
+            f.u8("tier")?,
+            f.opt("version").map(u64v).transpose()?,
+            &dedications(f)?,
+            known_of(f)?.as_deref(),
+            confirmed_of(f)?.as_ref(),
+        )
+    }
+
+    /// `poolViewKeyExport`'s bytes (ZAP-0087), on the command's own fields with `confirmed` the `check` the user
+    /// confirmed: returned as a secret, for each binding's secret route, never in JSON (CLI-UAL-0005; review cx-F-7).
+    /// The JSON door answers the terms only.
+    pub fn pool_view_key_export(&self, json: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let (_, m) = read("poolViewKeyExport", json, SPEND)?;
+        bytes_of(self.export_of(&F(&m))?)
+    }
+}
+
+impl ZetherPoolView<ViewFull> {
+    fn export_of(&self, f: &F<'_>) -> Result<ViewKeyExport> {
+        if f.opt("tier").is_some() {
+            return Err(Error::Argument);
+        }
+        self.view_key_export(
+            f.opt("version").map(u64v).transpose()?,
+            &dedications(f)?,
+            known_of(f)?.as_deref(),
+            confirmed_of(f)?.as_ref(),
+        )
+    }
+}
+
+impl ZetherPoolView<ViewIncoming> {
+    fn export_of(&self, f: &F<'_>) -> Result<ViewKeyExport> {
+        if f.opt("tier").is_some() || f.opt("knownVersions").is_some() {
+            return Err(Error::Argument);
+        }
+        self.view_key_export(
+            f.u64("version")?,
+            &dedications(f)?,
+            confirmed_of(f)?.as_ref(),
+        )
+    }
+}
+
+impl ZetherPoolViewHandle {
+    /// `poolViewKeyExport`'s bytes on the door of this handle's tier, as [`ZetherPoolSpend::pool_view_key_export`].
+    pub fn pool_view_key_export(&self, json: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        match self {
+            ZetherPoolViewHandle::Full(v) => {
+                let (_, m) = read("poolViewKeyExport", json, FULL)?;
+                bytes_of(v.export_of(&F(&m))?)
+            }
+            ZetherPoolViewHandle::Incoming(v) => {
+                let (_, m) = read("poolViewKeyExport", json, INCOMING)?;
+                bytes_of(v.export_of(&F(&m))?)
+            }
         }
     }
 }

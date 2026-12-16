@@ -511,10 +511,16 @@ std::string PoolView::call(const std::string &cmd, const std::string &requestJso
         return ffi::pool_view_call(ffi(), str(cmd), str(requestJson), l, u, z, p);
     });
 }
-std::pair<PoolView, std::string> poolViewImport(const std::string &requestJson) {
+Secret PoolSpend::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pool_spend_view_key_export(ffi(), str(requestJson))); });
+}
+Secret PoolView::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pool_view_view_key_export(ffi(), str(requestJson))); });
+}
+std::pair<PoolView, std::string> poolViewImport(Secret &key, const std::string &requestJson) {
     load();
     return call([&] {
-        auto r = ffi::pool_view_import(str(requestJson));
+        auto r = ffi::pool_view_import(sec(key), str(requestJson));
         return std::pair<PoolView, std::string>(adopt<PoolView>(std::move(r.view)), std::string(r.json));
     });
 }

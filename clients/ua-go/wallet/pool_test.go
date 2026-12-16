@@ -340,13 +340,19 @@ func TestPoolViewKeyRows(t *testing.T) {
 			body["knownVersions"] = kv
 		}
 		st, shown := spendCmd(s, "poolViewKeyExport", body, nil)
-		eq(t, r["name"], []any{st, o(shown)["bytes"], o(o(shown)["terms"])["check"]}, []any{"", nil, r["check"]})
-		st, got := spendCmd(s, "poolViewKeyExport", merge(body, obj{"confirmed": r["check"]}), nil)
-		eq(t, r["name"], []any{st, o(got)["bytes"]}, []any{"", r["bytes"]})
+		_, has := o(shown)["bytes"]
+		eq(t, r["name"], []any{st, has, o(o(shown)["terms"])["check"]}, []any{"", false, r["check"]})
+		confirmed := merge(body, obj{"confirmed": r["check"]})
+		st, got := spendCmd(s, "poolViewKeyExport", confirmed, nil)
+		_, has = o(got)["bytes"]
+		eq(t, r["name"], []any{st, has}, []any{"", false}) // review cx-F-7: never in JSON
+		key, err := s.ViewKeyExport(js(confirmed))
+		eq(t, r["name"], []any{code(err), hx(key)}, []any{"", r["bytes"]})
+		Wipe(key)
 		c := r["check"].(string)
 		other := c[:len(c)-1] + map[bool]string{true: "1", false: "0"}[c[len(c)-1] == '0']
-		st, got = spendCmd(s, "poolViewKeyExport", merge(body, obj{"confirmed": other}), nil)
-		eq(t, r["name"], []any{st, got}, []any{"UAPolicyRefused", nil})
+		key, err = s.ViewKeyExport(js(merge(body, obj{"confirmed": other})))
+		eq(t, r["name"], []any{code(err), key == nil}, []any{"UAPolicyRefused", true})
 	}
 	ints := func(v any) []string {
 		if v == nil {
@@ -361,7 +367,7 @@ func TestPoolViewKeyRows(t *testing.T) {
 	imp, refused := rows(f.d["viewKeyImport"]), 0
 	eq(t, "imports", len(imp), 16)
 	for _, r := range imp {
-		v, out, err := PoolViewImport(js(pick(r, "bytes", "named", "kemRecords")))
+		v, out, err := PoolViewImport(b(r["bytes"]), js(pick(r, "named", "kemRecords")))
 		if e, ok := r["error"]; ok {
 			eq(t, r["name"], []any{code(err), v == nil}, []any{"UA" + e.(string), true})
 			refused++
@@ -369,6 +375,18 @@ func TestPoolViewKeyRows(t *testing.T) {
 		}
 		if err != nil {
 			t.Fatalf("%v: %v", r["name"], err)
+		}
+		if r["name"] == "genuine/full" { // the view handle's export: terms by JSON, the bytes apart
+			req := obj{"dedications": []any{}, "knownVersions": []any{"1"}}
+			sh, err := v.Call("poolViewKeyExport", js(req), nil)
+			must0(err)
+			var shown obj
+			must0(json.Unmarshal([]byte(sh), &shown))
+			_, has := shown["bytes"]
+			eq(t, "view door", has, false)
+			key, err := v.ViewKeyExport(js(merge(req, obj{"confirmed": o(shown["terms"])["check"]})))
+			must0(err)
+			eq(t, "view key head", hx(key[:2]), "0x0100")
 		}
 		v.Close()
 		var got obj

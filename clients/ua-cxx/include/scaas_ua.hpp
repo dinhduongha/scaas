@@ -555,15 +555,20 @@ class PoolSpend : public Handle<ffi::PoolSpend> {
     using Handle::Handle;
     // A spend command (door 2): derivations, the delivery's seal and open, proving and signing, reading, the view-key export.
     std::string call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h = {}) const;
+    // poolViewKeyExport's bytes (its fields, `confirmed` the check call() showed): a Secret, never in a JSON answer.
+    Secret viewKeyExport(const std::string &requestJson) const;
 };
 // A viewing handle (the full or the incoming tier of an imported view key).
 class PoolView : public Handle<ffi::PoolView> {
   public:
     using Handle::Handle;
     std::string call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h = {}) const;
+    // A view key below this handle's tier, as PoolSpend::viewKeyExport.
+    Secret viewKeyExport(const std::string &requestJson) const;
 };
-// poolViewKeyImport ({bytes, named, kemRecords}): the viewing handle and the import's JSON answer.
-std::pair<PoolView, std::string> poolViewImport(const std::string &requestJson);
+// poolViewKeyImport: `key` the view key's bytes (a Secret the call zeroizes; never in the JSON) and `requestJson`
+// {named, kemRecords}; the viewing handle and the import's JSON answer.
+std::pair<PoolView, std::string> poolViewImport(Secret &key, const std::string &requestJson);
 class PaymentKemKey : public Handle<ffi::PaymentKemKey> {
   public:
     using Handle::Handle;

@@ -50,6 +50,10 @@ pub const POOL_DEDICATIONS_MAX: usize = 1_024;
 pub const POOL_KNOWN_VERSIONS_MAX: usize = 2_048;
 const HEAD: usize = 150;
 const ENTRY: usize = 60;
+/// The most bytes a view key has (a shared or full key at [`POOL_DEDICATIONS_MAX`] entries and
+/// [`POOL_KNOWN_VERSIONS_MAX`] versions): a binding's secret buffer for an export holds this many (review cx-F-7).
+pub const POOL_VIEW_KEY_MAX: usize =
+    HEAD + 32 + 2 + ENTRY * POOL_DEDICATIONS_MAX + 2 + 8 * POOL_KNOWN_VERSIONS_MAX + 32;
 const CHECK_TAG: &[u8] = b"SCAAS-ZAP-VIEWKEY-V2";
 
 thread_local! {
@@ -402,11 +406,14 @@ fn parse(b: &[u8]) -> Result<Parsed> {
     let ua = r.take()?;
     let chain_uid = r.take()?;
     let token = r.take()?;
-    let head: [u8; 64] = r.take()?;
+    let head = Zeroizing::new(r.take::<64>()?);
     let (version, rest) = if scope == 0 {
-        (0, r.take::<32>()?.to_vec())
+        (0, Zeroizing::new(r.take::<32>()?.to_vec()))
     } else {
-        (u64::from_be_bytes(r.take()?), r.take::<96>()?.to_vec())
+        (
+            u64::from_be_bytes(r.take()?),
+            Zeroizing::new(r.take::<96>()?.to_vec()),
+        )
     };
     let key = Key {
         tier,
@@ -415,7 +422,7 @@ fn parse(b: &[u8]) -> Result<Parsed> {
         chain_uid,
         token,
         version,
-        secret: Zeroizing::new([&head[..], &rest].concat()),
+        secret: Zeroizing::new([&head[..], &rest[..]].concat()),
     };
     let _ = r.take::<2>()?;
     let entries = (0..count)

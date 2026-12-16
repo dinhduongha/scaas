@@ -1384,7 +1384,7 @@ NETWORKS = [
     "polkadot",
 ]  # ua-rs-native: 9 to 12 appended
 NNET = NETWORKS
-COIN_DEFAULT, MNEMONIC_MAX, KEM_CT = 0xFFFFFFFF, 256, 1568
+COIN_DEFAULT, MNEMONIC_MAX, KEM_CT, VIEW_KEY_MAX = 0xFFFFFFFF, 256, 1568, 78_042
 FEATURES = [
     "wallet",
     "pq",
@@ -1558,7 +1558,9 @@ for name, res, args in [
     ("payment_kem_key_free", None, [P]),
     ("pool_call", st, [u8, u8, P, P, P]),
     ("pool_spend_call", st, [P, u8, u8, P, P, P]),
-    ("pool_view_import", st, [u8, P, P, P]),
+    ("pool_view_import", st, [u8, sz, u8, P, P, P]),
+    ("pool_spend_view_key_export", st, [P, u8, P, P]),
+    ("pool_view_view_key_export", st, [P, u8, P, P]),
     ("pool_view_call", st, [P, u8, u8, P, P, P]),
     ("pool_view_free", None, [P]),
     ("payment_kem_pk", st, [P, P, P]),
@@ -3737,21 +3739,28 @@ class PoolDerivations(PoolRows):
             if "knownVersions" in r:
                 body["knownVersions"] = r["knownVersions"]
             st_, shown = self.spend_cmd(s, "poolViewKeyExport", body)
-            self.assertEqual((st_, shown["bytes"], shown["terms"]["check"]), ("", None, r["check"]), r["name"])
-            st_, o = self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": r["check"]})
-            self.assertEqual((st_, o["bytes"]), ("", r["bytes"]), r["name"])
+            self.assertEqual((st_, "bytes" in shown, shown["terms"]["check"]), ("", False, r["check"]), r["name"])
+            confirmed = {**body, "confirmed": r["check"]}
+            st_, o = self.spend_cmd(s, "poolViewKeyExport", confirmed)
+            self.assertEqual((st_, "bytes" in o), ("", False), r["name"])  # review cx-F-7: never in JSON
+            got = sig_of(L.pool_spend_view_key_export, s, json.dumps(confirmed).encode())
+            self.assertEqual(got, ("", b(r["bytes"])), r["name"])
             other = r["check"][:-1] + ("0" if r["check"][-1] != "0" else "1")
-            self.assertEqual(
-                self.spend_cmd(s, "poolViewKeyExport", {**body, "confirmed": other}), ("UAPolicyRefused", None)
-            )
+            got = sig_of(L.pool_spend_view_key_export, s, json.dumps({**body, "confirmed": other}).encode())
+            self.assertEqual(got, ("UAPolicyRefused", None), r["name"])
+        # the capacity before the export: one byte short is UABuffer with the bound, nothing written
+        n, buf = sz(VIEW_KEY_MAX - 1), C.create_string_buffer(VIEW_KEY_MAX)
+        req = json.dumps({"tier": 2, "dedications": [], "knownVersions": ["1"], "confirmed": "0x" + "00" * 32})
+        self.assertEqual(L.pool_spend_view_key_export(s, req.encode(), buf, C.byref(n)), ERR_BUFFER)
+        self.assertEqual((n.value, buf.raw), (VIEW_KEY_MAX, bytes(VIEW_KEY_MAX)))
 
     def test_view_key_import_rows(self):
         rows, refused = self.D["viewKeyImport"], 0
         self.assertEqual(len(rows), 16)
         for r in rows:
-            body = {"bytes": r["bytes"], "named": r["named"], "kemRecords": r["kemRecords"]}
+            body, key = {"named": r["named"], "kemRecords": r["kemRecords"]}, b(r["bytes"])
             v = P()
-            st_, o = pool_json(L.pool_view_import, json.dumps(body).encode(), C.byref(v))
+            st_, o = pool_json(L.pool_view_import, key, len(key), json.dumps(body).encode(), C.byref(v))
             if v:
                 self.addCleanup(L.pool_view_free, v)
             if "error" in r:
@@ -3770,6 +3779,13 @@ class PoolDerivations(PoolRows):
             )
             if "genuineCheck" in r:
                 self.assertNotEqual(o["check"], r["genuineCheck"], r["name"])
+            if r["name"] == "genuine/full":  # the view handle's export below its tier: terms by JSON, bytes apart
+                req = {"dedications": [], "knownVersions": ["1"]}
+                st_, shown = pool_json(L.pool_view_call, v, b"poolViewKeyExport", json.dumps(req).encode(), None)
+                self.assertEqual((st_, "bytes" in shown), ("", False))
+                req["confirmed"] = shown["terms"]["check"]
+                st_, key2 = sig_of(L.pool_view_view_key_export, v, json.dumps(req).encode())
+                self.assertEqual((st_, key2[:2]), ("", b"\x01\x00"))
         self.assertEqual(refused, 11)
 
     # --- the test-only build ---

@@ -672,7 +672,12 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
   `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt (the free door in QML), ua-dart-frb); ua-dart the builders, digests and
-  display check only (T25b `972118fee`).
+  display check only (T25b `972118fee`). A view key's bytes never cross a JSON answer or field: `poolViewKeyExport` answers
+  its terms, and the bytes leave by `pool_view_key_export` and enter by `pool_view_import`'s own argument, through each
+  binding's secret route (ua-c `scaas_ua_pool_{spend,view}_view_key_export`, its capacity
+  `SCAAS_UA_POOL_VIEW_KEY_MAX` checked before the export, and the key argument of `scaas_ua_pool_view_import`; ua-cxx
+  `Secret`; ua-cs, ua-go and ua-py the arrays their callers wipe; ua-dart-frb `SecretBytes`;
+  [CLI-UAL-0005](#CLI-UAL-0005); review cx-F-7).
 - **Refusal parity** ([RFP-0008](../superpowers/specs/2026-12-08-refusal-parity.md#RFP-0008)): the eight pool lists with an
   outcome are lines of `scripts/vector_refusals.py`, each signer's reader named (T26 `c1ceb4455`, mutants `507b765e5`).
 

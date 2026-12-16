@@ -3726,10 +3726,19 @@ pub extern "C" fn scaas_ua_pool_spend_call(
     })
 }
 
-/// A view key's import (`poolViewKeyImport`'s fields `{bytes, named, kemRecords}`): the viewing handle into `*out` and the
-/// import's JSON answer into `out_json`; the handle is given only with the answer (a size query gives none).
+/// The buffer a view key's export needs (ZAP-0087's longest key: a shared or full key at 1,024 dedication entries and 2,048
+/// known versions).
+pub const SCAAS_UA_POOL_VIEW_KEY_MAX: usize = 78_042;
+#[cfg(feature = "zether")]
+const _: () = assert!(SCAAS_UA_POOL_VIEW_KEY_MAX == uw::POOL_VIEW_KEY_MAX);
+
+/// A view key's import: `key` (`key_len` bytes, a secret the caller zeroizes) and `request_json`, `poolViewKeyImport`'s fields
+/// `{named, kemRecords}` (the bytes never in JSON); the viewing handle into `*out` and the import's JSON answer into
+/// `out_json`; the handle is given only with the answer (a size query gives none).
 #[no_mangle]
 pub extern "C" fn scaas_ua_pool_view_import(
+    key: *const u8,
+    key_len: usize,
     request_json: *const c_char,
     out: *mut *mut ScaasUaPoolView,
     out_json: *mut c_char,
@@ -3740,15 +3749,84 @@ pub extern "C" fn scaas_ua_pool_view_import(
             return Err(argument("NULL"));
         }
         #[cfg(feature = "zether")]
-        return ua::facade::zether_pool::cmd::pool_view_import(cstr(request_json)?)
-            .map_err(Fail::from)
-            .and_then(|(v, r)| {
-                write_str(out_json, out_len, &r)?;
-                give(out, ScaasUaPoolView(v))
-            });
+        return ua::facade::zether_pool::cmd::pool_view_import(
+            bytes(key, key_len)?,
+            cstr(request_json)?,
+        )
+        .map_err(Fail::from)
+        .and_then(|(v, r)| {
+            write_str(out_json, out_len, &r)?;
+            give(out, ScaasUaPoolView(v))
+        });
         #[cfg(not(feature = "zether"))]
         {
-            let _ = (request_json, out_json, out_len);
+            let _ = (key, key_len, request_json, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The bytes of an export of `x` into `out`, its capacity checked first: at least SCAAS_UA_POOL_VIEW_KEY_MAX (smaller:
+/// SCAAS_UA_ERR_BUFFER, `*out_len` set to it, nothing exported); `*out_len` the bytes written.
+#[cfg(feature = "zether")]
+fn view_key_out<B: std::ops::Deref<Target = Vec<u8>>>(
+    out: *mut u8,
+    out_len: *mut usize,
+    export: impl FnOnce() -> R<B>,
+) -> R<()> {
+    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;
+    if out.is_null() {
+        return Err(argument("NULL"));
+    }
+    let b = export()?;
+    unsafe {
+        ptr::copy_nonoverlapping(b.as_ptr(), out, b.len());
+        out_len.write(b.len());
+    }
+    Ok(())
+}
+
+/// `poolViewKeyExport`'s bytes on the spend handle `s` (`request_json` the command's fields, `confirmed` the `check` the
+/// user confirmed after `scaas_ua_pool_spend_call` showed the terms): the view key into `out`, a secret the caller
+/// zeroizes, `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+/// SCAAS_UA_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+/// SCAAS_UA_ERR_ARGUMENT; another check: SCAAS_UA_ERR_POLICY_REFUSED.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_spend_view_key_export(
+    s: *const ScaasUaPoolSpend,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return view_key_out(out, out_len, || {
+            Ok(handle(s)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (s, request_json, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// `poolViewKeyExport`'s bytes on the viewing handle `v` (a key below its tier), as scaas_ua_pool_spend_view_key_export.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_view_view_key_export(
+    v: *const ScaasUaPoolView,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return view_key_out(out, out_len, || {
+            Ok(handle(v)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (v, request_json, out, out_len);
             Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
         }
     })

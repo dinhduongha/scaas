@@ -28,6 +28,10 @@ _CMD = f"{UA}/src/facade/zether_pool/cmd.rs"
 _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json")
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 _F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
+_F7T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd view_key_bytes_leave")
+_UAC = "clients/ua-c/src/lib.rs"
+_F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
+        "python3 -m unittest tests.test_vectors -k test_view_key_rows")
 _HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
@@ -201,5 +205,24 @@ TASKS["rv"] = [
         [(_DEL, "        let _lease = self.secret.lease();\n        let (note, owner) = self.open_raw(", "        let (note, owner) = self.open_raw(")],
         _F6T,
         "lock() returned while the operation used its copy",
+    ),
+    # cx-F-7 (CLI-UAL-0005, ZAP-0076 Change 2026-12-14): a view key's bytes never cross a JSON answer or field
+    (
+        "cxF7-export-bytes-in-json",
+        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known}})', '        "pointAndVersionsKnown": t.point_and_versions_known}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
+        _F7T,
+        "cx-F-7: the JSON door answers the terms only",
+    ),
+    (
+        "cxF7-import-reads-json-bytes",
+        [(_CMD, 'c("poolViewKeyImport", FREE, &["named", "kemRecords"]),', 'c("poolViewKeyImport", FREE, &["bytes", "named", "kemRecords"]),')],
+        _F7T,
+        "poolViewKeyImport: bytes in the JSON",
+    ),
+    (
+        "cxF7-ua-c-capacity-after-export",
+        [(_UAC, "    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;\n", "")],
+        _F7C,
+        "!= 9",
     ),
 ]

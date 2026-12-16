@@ -415,7 +415,9 @@ mod ffi {
             zether_key: *const ZetherKey,
             payment_kem_key: *const PaymentKemKey,
         ) -> Result<String>;
-        fn pool_view_import(request_json: &str) -> Result<PoolViewImported>;
+        fn pool_view_import(key: &mut [u8], request_json: &str) -> Result<PoolViewImported>;
+        fn pool_spend_view_key_export(s: &PoolSpend, request_json: &str) -> Result<Vec<u8>>;
+        fn pool_view_view_key_export(v: &PoolView, request_json: &str) -> Result<Vec<u8>>;
         unsafe fn pool_view_call(
             v: &PoolView,
             cmd: &str,
@@ -1539,13 +1541,31 @@ unsafe fn pool_spend_call(
         })
     })
 }
-fn pool_view_import(request_json: &str) -> R<ffi::PoolViewImported> {
-    guard(|| {
-        let (v, json) = pool::pool_view_import(request_json.as_bytes())?;
+/// The view key's bytes are a secret input, wiped here whatever the outcome (review cx-F-7: never in the JSON).
+fn pool_view_import(key: &mut [u8], request_json: &str) -> R<ffi::PoolViewImported> {
+    let r = guard(|| {
+        let (v, json) = pool::pool_view_import(key, request_json.as_bytes())?;
         Ok(ffi::PoolViewImported {
             view: Box::new(PoolView(v, Live::new())),
             json,
         })
+    });
+    wipe(&mut [key]);
+    r
+}
+/// `poolViewKeyExport`'s bytes, a secret output (the C++ `Secret` wipes it); never in a JSON answer (review cx-F-7).
+fn pool_spend_view_key_export(s: &PoolSpend, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *s.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
+    })
+}
+fn pool_view_view_key_export(v: &PoolView, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *v.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
     })
 }
 unsafe fn pool_view_call(
