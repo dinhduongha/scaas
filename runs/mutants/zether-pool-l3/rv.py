@@ -19,6 +19,11 @@ _SEED = ua_test("--features zether,fam-evm --test zether_pool_deposit wallet_key
 _UAS = f"{UA}/src/wallet/uasig.rs"
 _E3T = ua_test("--features zether,vectors,fam-evm --test zether_pool_routes digest_routes_refuse_the_pool_purpose")
 _E6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit")
+_REC = f"{UA}/src/wallet/pool/recover.rs"
+_RECT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover change_index_not_above")
+_NONT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window")
+_SCT = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock")
+_F8T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated")
 _HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
@@ -131,5 +136,39 @@ TASKS["rv"] = [
         [(_RQ, "    if small(shown.value) != word_of(\"uint64\", get(\"amount\")?)? {", "    if false {")],
         _E6T,
         "another value shown",
+    ),
+    # A-1 (ZAP-0053 (2)): a change at or below the spent index refused (the turn bound past it is unreachable: no mutant)
+    (
+        "A1-change-index-unchecked",
+        [(_REC, "            if ci <= n.at {", "            if false {")],
+        _RECT,
+        "lineage_bundle: a change at the spent index refused",
+    ),
+    # A-2 (ZAP-0076): the public nonce window bounded and read from its first nonce
+    (
+        "A2-nonce-window-unbounded",
+        [(_REC, "        if input.public_nonces > crate::facade::zether_pool::cmd::POOL_RUN_RECORDS as u64", "        if false")],
+        _NONT,
+        "past the bound",
+    ),
+    (
+        "A2-nonce-window-from-zero",
+        [(_REC, "= (input.public_nonce_first\n", "= (0\n")],
+        _NONT,
+        "a window past it",
+    ),
+    # A-3 (ZAP-0053): a locked handle's scan is KeyRevoked, never "no note"
+    (
+        "A3-lock-unchecked-before-records",
+        [(_SCAN, "        self.with_branch(|_| Ok(()))?;\n", "")],
+        _SCT,
+        "a locked handle's scan",
+    ),
+    # cx-F-8 (ZAP-0074): the display reads the entry kept_read validated
+    (
+        "cxF8-first-entry-of-its-position",
+        [(_SCAN, "            let e = opened.get(n.entry).ok_or(Error::Argument)?;", "            let e = opened.iter().find(|e| e.position == n.position && e.mark == n.mark).ok_or(Error::Argument)?;")],
+        _F8T,
+        "the validated entry shown",
     ),
 ]

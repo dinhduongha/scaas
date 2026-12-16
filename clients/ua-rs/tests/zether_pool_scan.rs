@@ -1103,3 +1103,53 @@ fn resend_under_creator_without_an_entry() {
         .unwrap();
     assert_eq!((got.note.position, got.note.v), (at, d.v));
 }
+
+/// Review A-3 (ZAP-0053: `lock()` revokes; CLI-UAL-0009): after the wallet's lock a scan with no kept entry answers
+/// `KeyRevoked`, never "no note"; the same scan before the lock finds the two notes (the control).
+#[test]
+fn scan_after_lock_is_revoked() {
+    let h = history("import_lines");
+    let w = wallet(B);
+    let pb = Pages::of(&set(&h, "unspent"));
+    let s = spend(w, &h);
+    assert_eq!(scan(&s, &pb, false, &[]).notes.len(), 2, "the control");
+    w.lock();
+    assert_eq!(
+        pb.with(|pp| s.pool_scan(&[1], false, pp, &[])).err(),
+        Some(Error::KeyRevoked),
+        "a locked handle's scan"
+    );
+}
+
+/// Review cx-F-8 (ZAP-0074): two entries at one position and mark, the old leaf's (stale) and the new leaf's: the scan
+/// shows the entry `kept_read` validated, in both input orders, and reports the other stale.
+#[test]
+fn display_shows_the_validated_entry_in_both_orders() {
+    let h = history("replaced_leaf");
+    let w = wallet(B);
+    let s = spend(w, &h);
+    let a = spend(wallet(A), &h);
+    let req = request(w, &s, 1, 4);
+    let (d1, d2) = (
+        a.seal_delivery(&req, 5, &[1; 32], false, 2, 0, false)
+            .unwrap(),
+        a.seal_delivery(&req, 6, &[2; 32], false, 2, 1, false)
+            .unwrap(),
+    );
+    let (p1, p2) = (built(vec![d1.leaf], vec![]), built(vec![d2.leaf], vec![]));
+    let e1 = import(&s, &p1, &resend_of(&h, 0, &code_of(&d1.delivery), 1), &[]).unwrap();
+    let e2 = import(&s, &p2, &resend_of(&h, 0, &code_of(&d2.delivery), 1), &[]).unwrap();
+    let (old, new) = (e1.kept[0].clone(), e2.kept[0].clone());
+    for (name, kept) in [
+        ("stale first", vec![old.clone(), new.clone()]),
+        ("valid first", vec![new.clone(), old.clone()]),
+    ] {
+        let out = scan(&s, &p2, false, &kept);
+        assert_eq!(
+            out.notes.iter().map(|n| n.v).collect::<Vec<_>>(),
+            vec![6],
+            "{name}: the validated entry shown"
+        );
+        assert_eq!(out.stale, vec![0], "{name}");
+    }
+}

@@ -226,6 +226,9 @@ fn entry_of(p: &[u8]) -> Result<Entry> {
 /// A kept entry a call used: its public outputs (never `ρ`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeptNote {
+    /// The index in the entries handed of the entry this note was read from (review cx-F-8: two entries may name one
+    /// position and mark, one of them stale).
+    pub entry: usize,
     pub position: u64,
     pub mark: u8,
     pub v: u64,
@@ -316,7 +319,7 @@ pub(super) trait Pocket {
                 .collect::<Result<Vec<Entry>>>()
         })?;
         let mut out = KeptRead::default();
-        for (e, s) in opened.iter().zip(entries) {
+        for (i, (e, s)) in opened.iter().zip(entries).enumerate() {
             let at = e.position;
             if !positions.contains(&at) {
                 out.kept.push(s.clone());
@@ -339,6 +342,7 @@ pub(super) trait Pocket {
                 continue;
             }
             out.notes.push(KeptNote {
+                entry: i,
                 position: at,
                 mark: e.mark,
                 v: e.note.v,

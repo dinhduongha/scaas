@@ -172,10 +172,8 @@ pub(super) trait Reader: Pocket {
             if notes.iter().any(|s| s.position == n.position) {
                 continue;
             }
-            let e = opened
-                .iter()
-                .find(|e| e.position == n.position && e.mark == n.mark)
-                .ok_or(Error::Argument)?;
+            // review cx-F-8 (ZAP-0074): the entry `kept_read` validated, never the first of its position and mark
+            let e = opened.get(n.entry).ok_or(Error::Argument)?;
             notes.push(self.shown(n.position, e, versions, creator)?);
         }
         Ok(ScanOut {
@@ -203,6 +201,9 @@ pub(super) trait Reader: Pocket {
             return Err(Error::Argument);
         }
         let mut out = self.kept_notes(p, entries, versions, creator)?;
+        // review A-3 (ZAP-0053: `lock()` revokes): a locked handle answers `KeyRevoked` before the records, never "no
+        // note"; the content-dependent open errors below stay swallowed (ARCH-POS-0013)
+        self.with_branch(|_| Ok(()))?;
         for d in p.deliveries {
             if out.notes.iter().any(|n| n.position == d.leaf_index) {
                 continue;
@@ -211,8 +212,10 @@ pub(super) trait Reader: Pocket {
                 continue;
             };
             for &version in versions {
-                let Ok((note, owner)) = self.open_raw(version, leaf, ct, sn) else {
-                    continue;
+                let (note, owner) = match self.open_raw(version, leaf, ct, sn) {
+                    Ok(x) => x,
+                    Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
+                    Err(_) => continue,
                 };
                 out.notes
                     .push(self.note_out(d.leaf_index, &note, version, creator)?);
