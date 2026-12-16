@@ -1,4 +1,5 @@
-# rv mutants at commit 393498cdb (name | outcome | test)
-F4-open-accepts-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused
-F4-request-accepts-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit b9d7fdf47 (name | outcome | test)
+A7-recover-scan-bounds-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover recover_repeats_the_scan_bounds
+A7-recover-record-counts-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover recover_repeats_the_scan_bounds
+A7-words-count-past-the-cap | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd the_largest_command_fits_the_cap
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
