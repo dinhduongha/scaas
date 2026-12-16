@@ -1,11 +1,13 @@
 {
   "_forms": {
+    "UAMemberKeysLib": "library",
     "UARegistry": "plain",
     "UARegistryAuxLib": "library",
     "UARegistryCoreLib": "library",
     "UARegistryPayLib": "library",
     "UARegistryRegLib": "library"
   },
+  "UAMemberKeysLib": 3239,
   "UARegistry": 34386,
   "UARegistryAuxLib": 35303,
   "UARegistryCoreLib": 23887,

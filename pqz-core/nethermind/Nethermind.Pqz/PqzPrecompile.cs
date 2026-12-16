@@ -66,11 +66,19 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
     public delegate int CallFn(ReadOnlySpan<byte> input, Span<byte> output, out int written);
 
     /// <summary><paramref name="call"/> is the seam the tests use to raise an exception inside the boundary.</summary>
-    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call)
+    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call) => Guarded(input, s, call, RunUnguarded);
+
+    /// <summary>A precompile's body inside <see cref="Guarded"/>: its own refusals and misses, then
+    /// <see cref="CallLibrary"/>.</summary>
+    public delegate Result<byte[]> Body(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call);
+
+    /// <summary>The fault boundary of every precompile over a pqz-ffi export (PQZ and <c>FNDSA_MULTI</c>, CTR-PQZ-0052:
+    /// "the PQZ precompile's, unchanged").</summary>
+    public static Result<byte[]> Guarded(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call, Body body)
     {
         try
         {
-            return RunUnguarded(input, s, call);
+            return body(input, s, call);
         }
         catch (Exception e) when (e is not DllNotFoundException)
         {
@@ -86,7 +94,15 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
         bool selftest = input.Length > 0 && (input[0] == 6 || (input[0] == PqzSchedule.OpPoolSelftest && s.PoolComplete));
         bool merkle = s.MerkleGas(input) is not null;
         if (!selftest && !merkle && s.RowGas(input) is null) return new byte[32];
-        byte[] output = new byte[merkle ? PqzNative.MaxOutput : 32];
+        return CallLibrary(input, merkle ? PqzNative.MaxOutput : 32, call);
+    }
+
+    /// <summary>One counted library call (<see cref="FfiCalls"/>) and the status mapping of D4, shared by PQZ and
+    /// <c>FNDSA_MULTI</c>: 0 ⇒ exactly the bytes written; 1 ⇒ failed call; 3 ⇒ <c>…00</c> + <c>PQZ-INPUT-PANIC</c>; any
+    /// other ⇒ <see cref="NodeFault(int, ReadOnlySpan{byte})"/>. Called inside <see cref="Guarded"/> only.</summary>
+    public static Result<byte[]> CallLibrary(ReadOnlySpan<byte> input, int capacity, CallFn call)
+    {
+        byte[] output = new byte[capacity];
         Interlocked.Increment(ref _ffiCalls);
         int status = call(input, output, out int written);
         switch (status)

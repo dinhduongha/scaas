@@ -51,19 +51,30 @@
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs, its optional keys =
 #                  engine-pqz.json's 0x0 schedule); the chain scripts' self-checks: add-schedule.py, patch-chainspec.py,
-#                  provisional-rows.py, check-provisional-ids.py --check (fndsa-precompile FP-4);
+#                  provisional-rows.py, check-provisional-ids.py, copy-genesis.py --check (fndsa-precompile FP-4) and
+#                  smartcontracts/evm/script/onchain/copygen.py --check (the fndsaMulti placeholder refusal, spec §9 item 21);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi, tests/fndsa.rs and fndsa_vectors.rs included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
-#                  pool_merkle (op 13) and the Falcon export's fndsa run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
+#                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
+#                  gate.sh's step fndsa-multi (spec CTR-PQZ-0055), wasm-bindgen-cli 0.2.130: fndsa-multi/backends.sh gate = locks
+#                  (scripts/aerie_lock_check.py sources and lock on the workspaces fndsa-multi, fndsa-multi/wasm32 and fuzz),
+#                  tests (cargo test --locked --release, default and --features test-hooks), native (per back-end of the CPU:
+#                  scalar, avx2; cargo test --test vectors and fndsa-multi-vectors --check), wasm32 (wasm32/run.sh's entropy grid;
+#                  every vector row in wasm32 with and without simd128 under Node = native, kat-8 proved in wasm32 verifies natively)
+#   fndsa-multi-arm64: on ubuntu-24.04-arm (owner 2026-12-14: the NEON path on CI); scripts/vendor.sh install core, then check core;
+#                  in pqz-core/fndsa-multi: ./backends.sh native, the x86-64 run's commands: per back-end of the CPU (scalar,
+#                  neon; AERIE_SIMD_BACKEND, AERIE_KECCAK_BACKEND, --features test-hooks,backend-override) cargo test --locked
+#                  --release --test vectors and fndsa-multi-vectors --check (every row its word and refusal, every proof byte for
+#                  byte: the NEON run against the scalar one)
 #   nethermind-plugin: per PQZ set (matrix n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, n2816-kmax65536), in pqz-core: cargo build --release --locked
-#                  --no-default-features in ffi (pqzl-rust,set-<set>) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
+#                  --no-default-features in ffi (pqzl-rust,set-<set>,fndsa-multi) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
 #                  nethermind/ref.sh; python3 -I nethermind/corpus.py bin/corpus.jsonl (at a set with pool vectors also corpus.py --pool, PQZ_POOL_CORPUS); nethermind/run-tests.sh (the plugin's dotnet test in the pinned SDK
 #                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
-#   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 scripts/test_deps_current.py (ARCH-POS-0030's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
@@ -330,6 +341,7 @@ jobs:
       docs: ${{ steps.f.outputs.docs }}
       clientkeys: ${{ steps.f.outputs.clientkeys }}
       pqz: ${{ steps.f.outputs.pqz }}
+      fndsa_multi_arm64: ${{ steps.f.outputs.fndsa_multi_arm64 }}
       nethermind_plugin: ${{ steps.f.outputs.nethermind_plugin }}
       zether_prover: ${{ steps.f.outputs.zether_prover }}
       scaas_ct: ${{ steps.f.outputs.scaas_ct }}
@@ -842,6 +854,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: checker self-test
         run: python3 scripts/test_docs_check.py
+      # the runner self-test checks that every fndsa-multi mutant loads, some on Aerie and Akita (group core, ARCH-POS-0024)
+      - name: vendor/ group core at its pins
+        run: |
+          scripts/vendor.sh install core
+          scripts/vendor.sh check core
       - name: shared mutant runner self-test (review CX56 X-3)
         run: python3 -I runs/test_mutants_lib.py
       - name: register, links, lint, diagrams (C1-C11)
@@ -1031,6 +1048,7 @@ jobs:
             pqz-core/pqzh/ligero
             pqz-core/ffi/wallet-wasm
             pqz-core/fuzz
+            pqz-core/fndsa-multi
       # clang 18 as `clang` (Ubuntu 26.04's image carries clang 20 to 22): the C core's compiler of record, and clang-18 /
       # libFuzzer of fuzz/build.sh; LLVM's own bin first on PATH, so cc (gcc) and every other tool stay the image's
       - name: clang 18, lld 18, libFuzzer
@@ -1049,11 +1067,12 @@ jobs:
         run: sh gate-controls.sh
       - name: provisional engine schedules carry their set's compiled-in ids (check-provisional-ids.py)
         run: python3 -I nethermind/chain/check-provisional-ids.py
-      - name: the chain scripts' self-checks (add-schedule, patch-chainspec, provisional-rows, check-provisional-ids --check)
+      - name: the chain scripts' self-checks (add-schedule, patch-chainspec, provisional-rows, check-provisional-ids, copy-genesis, copygen --check)
         run: |
-          for s in add-schedule patch-chainspec provisional-rows check-provisional-ids; do
+          for s in add-schedule patch-chainspec provisional-rows check-provisional-ids copy-genesis; do
             python3 -I "nethermind/chain/$s.py" --check
           done
+          python3 -I ../smartcontracts/evm/script/onchain/copygen.py --check
       - name: build (native) and KAT 19/19
         run: |
           cd pqzl && ./build.sh native
@@ -1087,7 +1106,9 @@ jobs:
           (cd pqzh/ligero && cargo test --locked --release --doc --features "set-$PQZ_SET,circuit-cache-file")
           # every test target, tests/fndsa.rs and tests/fndsa_vectors.rs (the Falcon export, FP-3, FP-7) among them;
           # falcon_rs_features_pinned runs `cargo tree --offline --all-features`, so every locked package is fetched first
-          (cd ffi && cargo fetch --locked && cargo test --locked --release --features prove,test-hooks -- --test-threads 2)
+          # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
+          # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
+          (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
@@ -1124,6 +1145,39 @@ jobs:
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
           (cd fuzz && cargo test --release)
+      # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): gate.sh's step fndsa-multi; its wasm32
+      # run needs the CLI at the lock's wasm-bindgen (the glue of getrandom's `js` backend, which Aerie's prover reaches)
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: wasm-bindgen@0.2.130
+      - name: fndsa512-multi (backends.sh gate - locks, tests, native back-ends, wasm32)
+        run: fndsa-multi/backends.sh gate || { tail -n 60 fndsa-multi/target/backends/*.log; exit 1; }
+
+  # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14: the NEON path runs on CI): every
+  # vector row and every proof with the scalar and the NEON back-ends, the commands of the x86-64 run
+  fndsa-multi-arm64:
+    needs: changes
+    if: needs.changes.outputs.fndsa_multi_arm64 == 'true'
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: pqz-core/fndsa-multi
+    steps:
+      - uses: actions/checkout@v7
+      # Aerie and Akita with their patch files, falcon-rs 0.4.0 and 0.3.1 (scripts/vendor.sh, ARCH-POS-0024)
+      - name: vendor/ group core at its pins
+        working-directory: .
+        run: |
+          scripts/vendor.sh install core
+          scripts/vendor.sh check core
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pqz-core/fndsa-multi
+      - name: every vector row and proof per back-end (scalar, neon)
+        run: ./backends.sh native || { tail -n 60 target/backends/native.log; exit 1; }
 
   # The Nethermind plugin's NUnit suite (pqz-core/nethermind/run-tests.sh) at each parameter set: the set's libpqz_ffi.so
   # (release) and its fault-hook library (pqz-ffi with test-hooks), ref.sh (the pinned Nethermind image's assemblies),
@@ -1163,7 +1217,7 @@ jobs:
           scripts/vendor.sh check core
       - name: libpqz_ffi.so and the fault-hook library at ${{ matrix.set }}
         run: |
-          (cd ffi && cargo build --release --locked --no-default-features --features "pqzl-rust,set-$PQZ_SET")
+          (cd ffi && cargo build --release --locked --no-default-features --features "pqzl-rust,set-$PQZ_SET,fndsa-multi")
           (cd nethermind/fault-hooks && cargo build --release --locked --no-default-features --features "pqz-ffi/set-$PQZ_SET")
           mkdir -p "$PQZ_HOOKS_DIR" && cp nethermind/fault-hooks/target/release/libpqz_ffi_fault_hooks.so "$PQZ_HOOKS_DIR/libpqz_ffi.so"
       - name: ref.sh, corpus.py

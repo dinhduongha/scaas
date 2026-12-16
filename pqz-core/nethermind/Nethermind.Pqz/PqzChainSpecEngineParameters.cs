@@ -116,24 +116,37 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
     /// without an activated optional key (<c>mldsa87Gas</c>, <c>fndsa512Gas</c>, <c>fndsa1024Gas</c>) is
     /// <c>PQ_KEY_DROPPED &lt;key&gt; &lt;timestamp&gt;</c> (<c>mldsa44Gas</c> and <c>mldsa65Gas</c> are required fields: their
     /// absence fails deserialization first). No rise (§0 item 5): a later price above the earlier one, for each of the
-    /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed.</summary>
+    /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed. The same two
+    /// rules for <c>fndsaMulti</c> (CTR-PQZ-0052, 0053, review B-1): dropped, <c>PQ_KEY_DROPPED fndsaMulti</c>; a row
+    /// raised, <c>PQ_PRICE_RAISED fndsaMulti[k=&lt;k&gt;]</c>; the self-test price raised,
+    /// <c>PQ_PRICE_RAISED fndsaMultiSelftestGas</c> (<see cref="PqzSchedule.KeptPrices"/>). The placeholder (spec §9
+    /// item 21): <c>fndsaMulti[k=10]</c> at exactly <see cref="PlaceholderRow"/>, in any schedule of the list, is
+    /// <c>PQ_PLACEHOLDER_ROW fndsaMulti[k=10]</c>, as <c>chain/patch-chainspec.py</c> refuses it; parsing does not refuse
+    /// it, so a test can load a fixture that holds it.</summary>
     public void CheckKeys()
     {
         Validate();
+        foreach (PqzSchedule s in Schedules)
+            if (s.FnDsaMulti is not null && s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK) == PlaceholderRow)
+                throw new ArgumentException($"PQ_PLACEHOLDER_ROW fndsaMulti[k=10] 0x{s.Timestamp:x}: {PlaceholderRow} is the test fixtures' placeholder, never a price (spec §9 item 21)");
         for (int i = 1; i < Schedules.Count; i++)
         {
-            long?[] was = Schedules[i - 1].VerifyPrices, now = Schedules[i].VerifyPrices;
+            var was = Schedules[i - 1].KeptPrices;
+            var now = Schedules[i].KeptPrices;
             string at = $"0x{Schedules[i].Timestamp:x}";
-            for (int k = 0; k < PqzSchedule.VerifyFields.Length; k++)
+            for (int k = 0; k < was.Length; k++)
             {
-                if (was[k] is not { } old) continue;
-                if (now[k] is not { } price)
-                    throw new ArgumentException($"PQ_KEY_DROPPED {PqzSchedule.VerifyFields[k]} {at}: the schedule before carries it ({old}); an activated key stays in every later schedule (fndsa-precompile FP-4)");
+                if (was[k].Price is not { } old) continue;
+                if (now[k].Price is not { } price)
+                    throw new ArgumentException($"PQ_KEY_DROPPED {was[k].Key} {at}: the schedule before carries it ({old}); an activated key stays in every later schedule (fndsa-precompile FP-4)");
                 if (price > old)
-                    throw new ArgumentException($"PQ_PRICE_RAISED {PqzSchedule.VerifyFields[k]} {at} {old} {price}: a later price is at most the earlier one (fndsa-precompile FP-4, §0 item 5)");
+                    throw new ArgumentException($"PQ_PRICE_RAISED {was[k].Name} {at} {old} {price}: a later price is at most the earlier one (fndsa-precompile FP-4, §0 item 5)");
             }
         }
     }
+
+    /// <summary>The test fixtures' <c>fndsaMulti[k=10]</c> (spec §9 item 21): no chainspec starts with it.</summary>
+    public const long PlaceholderRow = 8_000_000;
 
     /// <summary>The schedule in force at <paramref name="timestamp"/>: the last one whose timestamp is ≤ it; null before
     /// the first.</summary>
@@ -194,12 +207,37 @@ public class PqzSchedule
     public long? PoolAppendP2Gas { get; init; }
     public long? PoolPathMdsGas { get; init; }
     public long? PoolPathP2Gas { get; init; }
+    /// <summary>Optional (CTR-PQZ-0053): the <c>FNDSA_MULTI</c> rows <c>[{k, gas}]</c>, <c>k</c> = 3 .. 10 each once, with
+    /// <see cref="FnDsaMultiSelftestGas"/>; both or neither (<see cref="Validate"/>). Absent ⇒ the address is inactive.</summary>
+    public List<FnDsaMultiRow>? FnDsaMulti { get; init; }
+    public long? FnDsaMultiSelftestGas { get; init; }
+
+    private long[]? _multi;
+
+    /// <summary><c>row[k]</c> of <see cref="FnDsaMulti"/>; only under a schedule that carries it.</summary>
+    public long FnDsaMultiGas(int k) => _multi![k - FnDsaMultiPrecompile.MinK];
+
+    /// <summary>The smallest <c>FNDSA_MULTI</c> row: the price of its miss.</summary>
+    [JsonIgnore] public long FnDsaMultiMinGas { get; private set; }
 
     /// <summary>The five PQ verify price fields' chainspec names (fndsa-precompile FP-4's keep and no-rise rules), in the
     /// order of <see cref="VerifyPrices"/>: the two required ones, then the three optional ones.</summary>
     public static readonly string[] VerifyFields = ["mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"];
 
     [JsonIgnore] public long?[] VerifyPrices => [MlDsa44Gas, MlDsa65Gas, MlDsa87Gas, FnDsa512Gas, FnDsa1024Gas];
+
+    /// <summary>Every price under keep and no rise (<see cref="PqzChainSpecEngineParameters.CheckKeys"/>), in a fixed
+    /// order: the five <see cref="VerifyFields"/>, then the eight <c>fndsaMulti</c> rows and
+    /// <c>fndsaMultiSelftestGas</c> (CTR-PQZ-0053). <c>Key</c> is the key a drop names, <c>Name</c> the figure a rise
+    /// names; null where the schedule does not carry it. Only after <see cref="Validate"/>.</summary>
+    [JsonIgnore]
+    public (string Key, string Name, long? Price)[] KeptPrices =>
+    [
+        .. VerifyFields.Zip(VerifyPrices, (f, p) => (f, f, p)),
+        .. Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)
+            .Select(k => ("fndsaMulti", $"fndsaMulti[k={k}]", FnDsaMulti is null ? null : (long?)FnDsaMultiGas(k))),
+        ("fndsaMulti", "fndsaMultiSelftestGas", FnDsaMultiSelftestGas),
+    ];
 
     /// <summary>The four op 13 price fields' chainspec names, in the order of <see cref="MerklePrices"/>.</summary>
     public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];
@@ -263,6 +301,23 @@ public class PqzSchedule
         if (MlDsa87Gas < MlDsa.Base87) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa87Gas {MlDsa87Gas} < EIP-8355's {MlDsa.Base87}");
         if (FnDsa512Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsa512Gas {FnDsa512Gas} (positive)");
         if (FnDsa1024Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsa1024Gas {FnDsa1024Gas} (positive)");
+        if ((FnDsaMulti is null) != (FnDsaMultiSelftestGas is null))
+            throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti and fndsaMultiSelftestGas come together (CTR-PQZ-0053)");
+        if (FnDsaMulti is not null)
+        {
+            const int n = FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1;
+            long[] m = new long[n];
+            foreach (FnDsaMultiRow r in FnDsaMulti)
+            {
+                if (r is null || r.K is < FnDsaMultiPrecompile.MinK or > FnDsaMultiPrecompile.MaxK || r.Gas <= 0 || m[r.K - FnDsaMultiPrecompile.MinK] != 0)
+                    throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti row {(r is null ? "null" : $"k {r.K} gas {r.Gas}")} (k 3 .. 10 each once, gas positive)");
+                m[r.K - FnDsaMultiPrecompile.MinK] = r.Gas;
+            }
+            if (FnDsaMulti.Count != n) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 10");
+            if (FnDsaMultiSelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsaMultiSelftestGas {FnDsaMultiSelftestGas} (positive)");
+            FnDsaMultiMinGas = m.Min();
+            _multi = m;
+        }
         MinGas = Pqz.Min(r => r.Gas);
         _rows = rows;
     }
@@ -300,7 +355,15 @@ public class PqzSchedule
     }
 
     public override string ToString() =>
-        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}{(MerklePrices.Any(p => p is not null) ? $", op13 [{string.Join(", ", MerklePrices.Select(p => p?.ToString() ?? "-"))}]" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}{(FnDsa512Gas is { } f9 ? $", fndsa512 {f9}" : "")}{(FnDsa1024Gas is { } f10 ? $", fndsa1024 {f10}" : "")}}}";
+        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}{(MerklePrices.Any(p => p is not null) ? $", op13 [{string.Join(", ", MerklePrices.Select(p => p?.ToString() ?? "-"))}]" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}{(FnDsa512Gas is { } f9 ? $", fndsa512 {f9}" : "")}{(FnDsa1024Gas is { } f10 ? $", fndsa1024 {f10}" : "")}{(FnDsaMulti is not null ? $", fndsaMulti [{string.Join(", ", FnDsaMulti.OrderBy(r => r.K).Select(r => $"k{r.K}={r.Gas}"))}] selftest {FnDsaMultiSelftestGas}" : "")}}}";
+}
+
+/// <summary>One <c>FNDSA_MULTI</c> row (CTR-PQZ-0053): the price at padded size <c>2^k</c>.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class FnDsaMultiRow
+{
+    public required int K { get; init; }
+    public required long Gas { get; init; }
 }
 
 /// <summary>One row of the library's pool length table (<c>pqz_pool_rows</c>, pqz_ffi.h): op, id, statement length.</summary>

@@ -1,0 +1,4 @@
+# t12 mutants at commit 0bcbcd7d9 (name | outcome | test)
+the self-test's invalid vector not run (its verdict taken as false) | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi_selftest -- --exact selftest_digest_once_per_process_and_the_n8_answer_after_it'
+the self-test cache keeping a value after a forced failure | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi_selftest -- --exact selftest_digest_once_per_process_and_the_n8_answer_after_it'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

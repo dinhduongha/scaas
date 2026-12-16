@@ -94,6 +94,10 @@ JOBS = {
         "pqz-core/nethermind/chain/patch-chainspec.py",
         "pqz-core/nethermind/chain/provisional-rows.py",
         "pqz-core/nethermind/chain/check-provisional-ids.py",
+        # plan 2026-12-13-fndsa-multi-l01 Task 20 (spec §9 item 21): copy.sh init's genesis step and the on-chain copy's
+        # genesis writer, whose --check (the placeholder refusal) runs in the same step
+        "pqz-core/nethermind/chain/copy-genesis.py",
+        "smartcontracts/evm/script/onchain/copygen.py",
         "pqz-core/nethermind/chain/engine-pqz",
         "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
         # what fndsa-vectors --check regenerates verify.json from (FP-7)
@@ -103,8 +107,23 @@ JOBS = {
         "pqz-core/nethermind/mldsa-rows.json",
         # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
         "clients/clientkeys/package-lock.json",
+        # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): gate.sh's step fndsa-multi
+        # (backends.sh gate: the lock and source checks, the crate's tests, every back-end, wasm32) and its fuzz target
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
+        "scripts/aerie_lock_check.py",
     ]
     + VENDOR
+    + RT,
+    # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14): the crate, the patch files of
+    # the Aerie and Akita it builds, the vendor script, the vectors it reads
+    "fndsa-multi-arm64": [
+        "pqz-core/fndsa-multi/",
+        "vendor/aerie-49b6c21",
+        "vendor/akita-e023b6a",
+        "scripts/vendor.sh",
+        "smartcontracts/vectors/fndsa-multi/",
+    ]
     + RT,
     # the Nethermind plugin's suite (run-tests.sh) at the four sets: the plugin, the library it loads and what that builds,
     # the set parameters, the vectors its corpus reads
@@ -116,6 +135,9 @@ JOBS = {
         "pqz-core/ffi/",
         "pqz-core/params/sets/",
         "smartcontracts/vectors/pqz/",
+        # FNDSA_MULTI (plan 2026-12-13-fndsa-multi-l01 Task 13): the library builds the crate; the tests read its vectors
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
     ]
     + RT,
     "zether-prover": ["clients/zether-prover/", "clients/scaas-ct/", "smartcontracts/evm/", "smartcontracts/vectors/"]
@@ -232,7 +254,7 @@ GROUPS = {
     ]
     + [j for j in JOBS if j.startswith("scaas-sdk")]
     + [j for j in JOBS if j.startswith("ua-")],
-    "ci-full-pqz": ["pqz"],
+    "ci-full-pqz": ["pqz", "fndsa-multi-arm64"],
     "ci-full": list(JOBS),
 }
 
@@ -288,6 +310,17 @@ RUNS_READ = {
     ],  # guard.rs erc1271_floor_covers_forge_minimum
     # CLI-UPR-0032: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
     "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
+    # plan 2026-12-13-fndsa-multi-l01 Task 23 (owner ruling 2026-12-16): the three calibration passes and the eight-row file
+    # built from them, which the plugin's test of the installed schedule reads (Installed_schedule_activates_fndsa_multi)
+    **{
+        f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json": [
+            "nethermind-plugin"
+        ]
+        for i in (1, 2, 3)
+    },
+    "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
+        "nethermind-plugin"
+    ],
 }
 
 
@@ -306,8 +339,9 @@ VECTORS_READ = {
 
 
 # Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
-# core group the pqz job installs and checks; matched before the Markdown rule
-MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"]}
+# core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
+# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
+MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VENDORED.md": ["pqz"]}
 
 
 def readers(p):
@@ -549,7 +583,42 @@ if __name__ == "__main__":
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
         ["docs/x.md"], ["ci-full-node"]
     )  # other labels ignored
-    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "docs") for j in JOBS}  # manual run
+    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "fndsa-multi-arm64", "docs") for j in JOBS}  # manual run
+    for p in (
+        "pqz-core/fndsa-multi/src/lib.rs",
+        "vendor/aerie-49b6c21.local/0004-round3.patch",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+    ):
+        assert needed([p])["fndsa-multi-arm64"], p
+    assert (
+        not needed(["pqz-core/ffi/src/x.rs"])["fndsa-multi-arm64"]
+        and not needed(["vendor/aerie-49b6c21.VENDORED.md"])["fndsa-multi-arm64"]
+    )
+    # the pqz job's fndsa512-multi step (plan 2026-12-13-fndsa-multi-l01 Task 10) and what its lock check reads
+    for p in (
+        "pqz-core/fndsa-multi/backends.sh",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+        "scripts/aerie_lock_check.py",
+        "vendor/aerie-49b6c21.VENDORED.md",
+    ):
+        assert needed([p])["pqz"], p
+    # the plugin's suite loads a library with FNDSA_MULTI (Task 13): the crate and its vectors start it
+    for p in ("pqz-core/fndsa-multi/src/lib.rs", "smartcontracts/vectors/fndsa-multi/vectors.json"):
+        assert needed([p])["nethermind-plugin"], p
+    # plan Task 20 (spec §9 item 21): copygen's --check runs in the pqz job's chain self-checks, so copygen alone selects
+    # pqz (and docs) only; copy-genesis.py (copy.sh init's genesis step) is a chain script with a --check
+    assert needed(["smartcontracts/evm/script/onchain/copygen.py"])["pqz"]
+    # plan Task 23 Step 3: the three pass files and the eight-row file, which the plugin's test of the installed schedule
+    # reads, each alone select nethermind-plugin (and docs) only
+    for p in (
+        *(
+            f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json"
+            for i in (1, 2, 3)
+        ),
+        "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
+    ):
+        assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
+    assert needed(["pqz-core/nethermind/chain/copy-genesis.py"])["pqz"]
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (
@@ -579,6 +648,7 @@ if __name__ == "__main__":
         "node",
         "scaas-pqz-verifier",
         "pqz",
+        "fndsa-multi-arm64",
         "nethermind-plugin",
         "zether-prover",
         "scaas-ct",

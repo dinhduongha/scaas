@@ -39,6 +39,13 @@ using Nethermind.Pqz;
 //   --pq    the PQ verify rows only (no --ops): with --dry checked once, else timed into <label>-pq.json; no schedule
 //   --pq-falcon <verify.json> --pq-mldsa <mldsa-rows.json>   default: beside the corpus
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
+// FNDSA_MULTI (plan 2026-12-13-fndsa-multi-l01 Task 14; FnDsaMulti.cs): --fndsa-multi, a selection of its own (no --ops,
+// no --pq): the eight rows k = 3 .. 10 and fndsaMultiSelftestGas from the calibration corpus (--fndsa-multi-corpus DIR,
+// default beside the corpus: fndsa-multi/), refused whole before any clock read when a k lacks its 33 inputs; with --dry
+// every input answered once; else <label>-engine-pqz.json holds one schedule with exactly those keys (live rows untouched),
+// none when a t_k is over 60 ms or row[10] is at or above 8,000,000 (the test fixtures' placeholder, spec §9 item 21).
+// --multi-cold n: fresh processes per k for the cold first call (default 20).
+//   Calibrate fndsa-multi-cold <input>     (child: one first FNDSA_MULTI call in a fresh process, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,
 // the smallest of 5 repeats' medians); per row
 // t_row = max(p99 over n calls on the row's valid inputs (vectors + fresh proofs), p99 over n distinct adversarial
@@ -51,6 +58,7 @@ if (args[0] == "cold")
     Console.WriteLine(FormattableString.Invariant($"{ms:F3} {h}"));
     return h == SelfTest.ExpectedHash ? 0 : 1;
 }
+if (args[0] == "fndsa-multi-cold") return FnDsaMultiCal.Cold(args[1]);
 return Cal.Exec(args);
 
 static class Cal
@@ -145,6 +153,16 @@ static class Cal
             Console.WriteLine("# --pq and --ops: one selection; no schedule written");
             return 2;
         }
+        if (Array.IndexOf(a, "--fndsa-multi") >= 0)
+        {
+            if (pq || ops is not null)
+            {
+                Console.WriteLine("# --fndsa-multi with --pq or --ops: one selection; no schedule written");
+                return 2;
+            }
+            string mdir = Array.IndexOf(a, "--fndsa-multi-corpus") is var mi and >= 0 ? a[mi + 1] : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(corpusPath))!, "fndsa-multi");
+            return Multi(mdir, outDir, label, Arg("--multi-cold", 20), dryRun);
+        }
         Directory.CreateDirectory(outDir);
         // the pool circuit cache (owner 2026-12-07): the plugin's start-up op 15 probe, which builds the pool verifier's cached circuits
         // before any timed call, as at a node's start (a pool input before it is a node fault)
@@ -215,18 +233,7 @@ static class Cal
         W($"# libpqz_ffi.so {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}; n = {N} per set; cold self-test {cold} processes");
         W($"# {File.ReadAllText("/proc/cpuinfo").Split('\n').FirstOrDefault(l => l.StartsWith("model name"))}");
 
-        // t_ecMul: EIP-196 vector (bn256ScalarMul_chfast1), priced 6,000 (EIP-1108)
-        byte[] mulIn = Convert.FromHexString("2bd3e6d0f3b142924f5ca7b49ce5b9d54c4703d7ae5648e61d02268b1a0a9fb721611ce0a6af85915e2f1d70300909ce2e49dfad4a4619c8390cae66cefdb20400000000000000000000000000000000000000000000000011138ce750fa15c2");
-        string mulOut = "070a8d6a982153cae4be29d434e8faef8a47b274a053f5a4ee2a6c9c13c31e5c031b8ce914eba3a9ffb989f9cdd5b0f01943074bf4f0f315690ec3cec6981afc";
-        if (Convert.ToHexStringLower(BN254MulPrecompile.Instance.Run(mulIn, null!).Data!) != mulOut) throw new InvalidOperationException("BN254 mul vector");
-        // fs3 Task 13 option (c), 2026-10-31: one median right at process start was bimodal across processes (0.016 or
-        // 0.025 ms) while the rows, timed later in the same processes, varied <= 6 %: a start-up transient (tier-up /
-        // TieredPGO re-JIT, CPU ramp). So: 2 s of ecMul warm-up, then the smallest median of 5 repeats.
-        long w0 = Clock();
-        while (Ms(w0) < 2000) BN254MulPrecompile.Instance.Run(mulIn, null!);
-        List<List<double>> reps = [.. Enumerable.Range(0, 5).Select(_ => Time([mulIn], Math.Max(N * 10, 10_000), x => BN254MulPrecompile.Instance.Run(x, null!).IsSuccess))];
-        List<double> ec = reps.MinBy(r => Pct(r, 0.5))!;
-        double tEc = Pct(ec, 0.5);
+        var (tEc, ec, reps) = EcMul();
         if (pq)
         {
             W($"t_ecMul median {F(tEc)} ms ({F(6000 / tEc / 1e6)} M gas per ms)");
@@ -368,6 +375,58 @@ static class Cal
         return 0;
     }
 
+    /// <summary>t_ecMul: EIP-196 vector (bn256ScalarMul_chfast1), priced 6,000 (EIP-1108); the median, the repeat it came
+    /// from and the five repeats.</summary>
+    static (double tEc, List<double> ec, List<List<double>> reps) EcMul()
+    {
+        byte[] mulIn = Convert.FromHexString("2bd3e6d0f3b142924f5ca7b49ce5b9d54c4703d7ae5648e61d02268b1a0a9fb721611ce0a6af85915e2f1d70300909ce2e49dfad4a4619c8390cae66cefdb20400000000000000000000000000000000000000000000000011138ce750fa15c2");
+        string mulOut = "070a8d6a982153cae4be29d434e8faef8a47b274a053f5a4ee2a6c9c13c31e5c031b8ce914eba3a9ffb989f9cdd5b0f01943074bf4f0f315690ec3cec6981afc";
+        if (Convert.ToHexStringLower(BN254MulPrecompile.Instance.Run(mulIn, null!).Data!) != mulOut) throw new InvalidOperationException("BN254 mul vector");
+        // fs3 Task 13 option (c), 2026-10-31: one median right at process start was bimodal across processes (0.016 or
+        // 0.025 ms) while the rows, timed later in the same processes, varied <= 6 %: a start-up transient (tier-up /
+        // TieredPGO re-JIT, CPU ramp). So: 2 s of ecMul warm-up, then the smallest median of 5 repeats.
+        long w0 = Clock();
+        while (Ms(w0) < 2000) BN254MulPrecompile.Instance.Run(mulIn, null!);
+        List<List<double>> reps = [.. Enumerable.Range(0, 5).Select(_ => Time([mulIn], Math.Max(N * 10, 10_000), x => BN254MulPrecompile.Instance.Run(x, null!).IsSuccess))];
+        List<double> ec = reps.MinBy(r => Pct(r, 0.5))!;
+        return (Pct(ec, 0.5), ec, reps);
+    }
+
+    /// <summary>--fndsa-multi (Task 14): the corpus refused whole before any clock read or file; every input answered
+    /// once; with --dry nothing timed; else the seven rows and the self-test price.</summary>
+    static int Multi(string dir, string outDir, string label, int cold, bool dry)
+    {
+        SortedDictionary<int, List<byte[]>> c;
+        try
+        {
+            c = FnDsaMultiCal.Load(dir);
+        }
+        catch (InvalidOperationException e)
+        {
+            Console.WriteLine($"# {e.Message}; nothing timed, no schedule written");
+            return 2;
+        }
+        Directory.CreateDirectory(outDir);
+        PqzSchedule s = FnDsaMultiCal.Sched();
+        W($"# FNDSA_MULTI calibration ({label}){(dry ? " dry: no clock read, no price" : "")}; libpqz_ffi.so {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}; corpus {dir}; n = {N} per k; cold {cold} processes per k");
+        if (FnDsaMultiCal.Check(c, s, W) > 0)
+        {
+            W("FNDSA_MULTI: a wrong answer; no schedule written");
+            File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+            return 1;
+        }
+        int rc = 0;
+        if (!dry)
+        {
+            double tEc = EcMul().tEc;
+            W($"t_ecMul median {F(tEc)} ms ({F(6000 / tEc / 1e6)} M gas per ms)");
+            var (tk, sched) = FnDsaMultiCal.Time(c, s, dir, N, cold, tEc, W);
+            rc = FnDsaMultiCal.Write(tk, sched, outDir, label, W);
+        }
+        File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+        return rc;
+    }
+
     /// <summary>--dry for ops 0 .. 7: every corpus input of the selected ops against its <c>expect</c> ("1", "0",
     /// "revert", or the output's hex) and every fresh proof against "1", one table row per row key.</summary>
     static int Dry17(IEnumerable<(byte[] input, string expect)> corpus, IEnumerable<byte[]> fresh, List<((int op, uint len, string idHex, int legs, int aud) k, string id)> keys, HashSet<int>? ops, PqzSchedule sched, Action<string> w)
@@ -411,9 +470,17 @@ static class Cal
         return wrong > 0 || rows != keys.Count || (want17 && keys.Count == 0) ? 1 : 0;
     }
 
-    internal static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65, long? poolSelf = null)
+    internal static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65, long? poolSelf = null, bool multi = false)
     {
         JsonObject s = new() { ["timestamp"] = 1, ["pqz"] = rows.DeepClone(), ["selftestGas"] = self, ["mldsa44Gas"] = m44, ["mldsa65Gas"] = m65 };
+        if (multi)
+        {
+            // FNDSA_MULTI's rows, one per k = MinK .. MaxK, and its self-test price (fixture values, not prices; Tasks 14
+            // and 23 time them)
+            s["fndsaMulti"] = new JsonArray([.. Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)
+                .Select(k => (JsonNode)new JsonObject { ["k"] = k, ["gas"] = 1 })]);
+            s["fndsaMultiSelftestGas"] = 1;
+        }
         if (poolSelf is { } ps)
         {
             s["poolSelftestGas"] = ps;

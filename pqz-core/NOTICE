@@ -2,7 +2,8 @@ pqz-core — third-party notices
 
 pqz-core is part of SCaaS. Its own code is under the repository licence (../LICENSE, Vegan Community License 1.0).
 It retains the third-party code listed below. A source or binary distribution of pqz-core (libpqz.a, libpqz.so,
-a pqz wasm module, or an app that bundles one of them) must carry this file and lazer/LICENSE.
+a pqz wasm module, or an app that bundles one of them) must carry this file and lazer/LICENSE; one built with
+pqz-ffi's feature fndsa-multi (the node library) must also carry the four licence files of items 5 and 6.
 Inventory and evidence: docs/research/pqz-licence-inventory.md (G-LIC step 1).
 
 -------------------------------------------------------------------------------------------------------------------
@@ -84,5 +85,23 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
   - src/pqz_mpn.h: C99 re-implementations, under pqz_mpn_* names, of the GMP mpn calls LaZer makes; GMP itself is
     not used.
+
+-------------------------------------------------------------------------------------------------------------------
+5. Aerie — https://github.com/a16z/aerie, commit 49b6c212c209286c536196f53618823ffdf0e899
+-------------------------------------------------------------------------------------------------------------------
+
+Linked into pqz-ffi by its feature fndsa-multi (pqz-core/fndsa-multi, the FNDSA_MULTI verifier): the vendored tree
+vendor/aerie-49b6c21, patched by the files of vendor/aerie-49b6c21.local/ (record: vendor/aerie-49b6c21.VENDORED.md).
+Licence: MIT OR Apache-2.0, Copyright (c) 2026 a16z and LayerZero Labs; the two licence files are the tree's
+LICENSE-MIT and LICENSE-APACHE, shipped beside the library as LICENSE-aerie-MIT.txt and LICENSE-aerie-APACHE.txt.
+
+-------------------------------------------------------------------------------------------------------------------
+6. Akita — https://github.com/LayerZero-Labs/akita, commit e023b6a46143f7b23199ccecb2684192baf7b640
+-------------------------------------------------------------------------------------------------------------------
+
+Linked with Aerie (above), the lattice polynomial commitment it uses: the vendored tree vendor/akita-e023b6a, patched
+by the files of vendor/akita-e023b6a.local/ (record: vendor/akita-e023b6a.VENDORED.md). Licence: Apache-2.0 OR MIT,
+Copyright (c) 2025 a16z; the two licence files are the tree's LICENSE-APACHE and LICENSE-MIT, shipped beside the
+library as LICENSE-akita-APACHE.txt and LICENSE-akita-MIT.txt.
 
 pqz-core links no GMP, MPFR, Intel HEXL, libstdc++ or compiler-rt (glic/runs/absence-*.txt).

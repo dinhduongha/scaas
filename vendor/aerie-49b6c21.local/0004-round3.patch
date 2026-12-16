@@ -1,0 +1,239 @@
+SPDX-License-Identifier: MIT OR Apache-2.0
+Patch to Aerie (https://github.com/a16z/aerie) at 49b6c212c209286c536196f53618823ffdf0e899.
+Copyright (c) 2026 a16z and LayerZero Labs (upstream; LICENSE-MIT, LICENSE-APACHE of the package). This patch is
+offered under the same terms. Applied by scripts/vendor.sh install (vendor/aerie-49b6c21.VENDORED.md), in file order.
+What (spec CTR-PQZ-0046, 0050; plan 2026-12-13-fndsa-multi-l01 Task 4): the registry's round-3 Falcon.
+- The target: at the three HashToPoint framing sites of crates/aerie-falcon-native/src/preprocess.rs (the streamed
+  verifier form, the batched lanes, the scalar reference) the absorbed bytes are `salt || message`, as round-3 Falcon
+  and FnDsa.sol frame them; the segments `hpk` and `0x00 0x00` are removed. Draw width, byte order, the 5q bound and
+  the reduction are unchanged. `hpk` stays in the public-record digest (its layout and customization strings
+  unchanged), now only as the binding of the key; the doc of hashed_verifying_keys_batch says so (review D-C2, in
+  place: no line added or removed).
+- Identifiers: transcript root `aerie/falcon/r3` (upstream `aerie/falcon/v1`), per-record frame magic
+  `aerie/falcon/r3p` (upstream `aerie/falcon/v1p`); the common-salt magic, the wire version and the degree byte stay.
+- The clock (CTR-PQZ-0050): the metrics' reads that prove and verify reach (the two entry points, `staged!`, the
+  prover's pcs, pcs/prover and pcs/commit) read aerie_falcon_statement::timing::Instant: std's clock, and on
+  wasm32-unknown-unknown (no clock; a read panics) a zero clock. No proof byte or verdict reads it.
+
+diff --git a/crates/aerie-falcon-native/src/preprocess.rs b/crates/aerie-falcon-native/src/preprocess.rs
+index 3490c31..9ce66a0 100644
+--- a/crates/aerie-falcon-native/src/preprocess.rs
++++ b/crates/aerie-falcon-native/src/preprocess.rs
+@@ -62,7 +62,7 @@ pub fn hash_to_point_public_raw<P: FalconParams>(
+ /// Derive FN-DSA's fixed 64-byte hashes of independent canonical verifying keys.
+ ///
+ /// Full backend-width groups use the active data-parallel Keccak backend. The
+-/// returned values are exactly the `hpk` values consumed by `HashToPoint`.
++/// returned values are the `hpk` values of the record digest; round-3 `HashToPoint` reads none.
+ #[must_use]
+ #[inline]
+ pub fn hashed_verifying_keys_batch<P: FalconParams>(
+@@ -257,8 +257,6 @@ pub fn hash_to_point_prehashed_batch_visit_of<P: FalconParams, M: AsRef<[u8]>>(
+     inputs: PrehashedHashToPointBatch<'_, M>,
+     mut visit: impl FnMut(usize, &P::Array<i16>),
+ ) {
+-    const RAW_EMPTY_CONTEXT: &[u8] = &[0, 0];
+-
+     if inputs.is_empty() {
+         return;
+     }
+@@ -268,10 +266,9 @@ pub fn hash_to_point_prehashed_batch_visit_of<P: FalconParams, M: AsRef<[u8]>>(
+     aerie_keccak::shake256_streams(
+         inputs.len(),
+         |record| {
++            // SCaaS patch (CTR-PQZ-0046): the registry's round-3 framing, salt || message
+             [
+                 inputs.salts.get(record).as_slice(),
+-                inputs.hpks[record].as_bytes().as_slice(),
+-                RAW_EMPTY_CONTEXT,
+                 inputs.messages[record].as_ref(),
+             ]
+         },
+@@ -387,8 +384,10 @@ fn hash_to_point_prehashed_lanes<B: Backend, P: FalconParams>(
+     xof: &mut Shake256StateBatch<B>,
+     outputs: &mut [P::Array<i16>],
+ ) {
++    let _ = hpks; // SCaaS patch (CTR-PQZ-0046): not hashed into the target
+     let framed = Array::<_, B::ParSize1600>::from_fn(|lane| {
+-        [salts[lane], hpks[lane], &[0_u8, 0_u8], messages[lane]]
++        // SCaaS patch (CTR-PQZ-0046): the registry's round-3 framing, salt || message
++        [salts[lane], messages[lane]]
+     });
+     xof.absorb_segmented(&framed);
+     squeeze_targets_parallel::<B, P>(xof, outputs);
+@@ -414,23 +413,20 @@ fn squeeze_targets_parallel<B: Backend, P: FalconParams>(
+     }
+ }
+ 
+-/// Falcon `HashToPoint` framing used by the pinned implementation.
++/// Falcon `HashToPoint` framing of the registry's round-3 Falcon.
+ ///
+-/// The absorbed bytes are `salt || hpk || 0x00 || 0x00 || message`: the raw
+-/// message-mode domain byte followed by the zero context-length byte of the
+-/// fixed empty context, exactly as the pinned implementation frames a raw mode
+-/// empty context input. The parameter set only changes how many coefficients
+-/// are squeezed.
++/// SCaaS patch (CTR-PQZ-0046): the absorbed bytes are `salt || message`, as
++/// round-3 Falcon and `FnDsa.sol` frame them (upstream: FN-DSA's
++/// `salt || hpk || 0x00 || 0x00 || message`). `hpk` stays in the public-record
++/// digest. The parameter set only changes how many coefficients are squeezed.
+ fn hash_raw_message<P: FalconParams>(
+     salt: &[u8; FALCON_SALT_BYTES],
+     hpk: &HashedVerifyingKey,
+     message: &[u8],
+ ) -> P::Array<i16> {
+     let mut hasher = Shake256::default();
++    let _ = hpk; // SCaaS patch (CTR-PQZ-0046): not hashed into the target
+     hasher.update(salt);
+-    hasher.update(hpk.as_bytes());
+-    hasher.update(&[0]);
+-    hasher.update(&[0]);
+     hasher.update(message);
+     let mut reader = hasher.finalize_xof();
+     sample_hash_blocks::<P>(|| {
+diff --git a/crates/aerie-falcon-statement/src/timing.rs b/crates/aerie-falcon-statement/src/timing.rs
+index 2833803..60eacff 100644
+--- a/crates/aerie-falcon-statement/src/timing.rs
++++ b/crates/aerie-falcon-statement/src/timing.rs
+@@ -9,6 +9,30 @@
+ //! the accumulator keeps the exact `+=` semantics of the hand-placed
+ //! regions it replaces (multi-region fields sum across invocations).
+ 
++/// SCaaS patch (CTR-PQZ-0050): the clock of the metrics. `wasm32-unknown-unknown`
++/// has none (a read panics): there it is a zero clock, elsewhere std's. No value
++/// of a proof or a verdict reads it.
++#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
++pub use std::time::Instant;
++
++/// SCaaS patch (CTR-PQZ-0050): the zero clock of `wasm32-unknown-unknown`.
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++#[derive(Clone, Copy, Debug)]
++pub struct Instant;
++
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++impl Instant {
++    #[must_use]
++    pub fn now() -> Self {
++        Self
++    }
++
++    #[must_use]
++    pub fn elapsed(&self) -> std::time::Duration {
++        std::time::Duration::ZERO
++    }
++}
++
+ /// Times `$body` into the `u128` nanosecond accumulator `$ns` while an
+ /// info-level span named `$name` covers exactly the same region.
+ ///
+@@ -19,7 +43,7 @@
+ macro_rules! staged {
+     ($name:literal, $ns:expr, $body:expr) => {{
+         let __staged_span = ::tracing::info_span!($name).entered();
+-        let __staged_start = ::std::time::Instant::now();
++        let __staged_start = $crate::timing::Instant::now();
+         let __staged_result = $body;
+         $ns += __staged_start.elapsed().as_nanos();
+         drop(__staged_span);
+diff --git a/crates/aerie-falcon/src/lib.rs b/crates/aerie-falcon/src/lib.rs
+index 7126bfe..55e5450 100644
+--- a/crates/aerie-falcon/src/lib.rs
++++ b/crates/aerie-falcon/src/lib.rs
+@@ -62,7 +62,8 @@ pub use substrate::{BaseField, OpeningField};
+ pub const WIRE_VERSION: u16 = 1;
+ /// Root Fiat Shamir domain for Falcon wire version 1, shared by both
+ /// parameter sets.
+-pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/v1";
++/// SCaaS patch (CTR-PQZ-0046): the round-3 framing takes its own root.
++pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/r3";
+ 
+ /// Release status of a protocol version.
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+diff --git a/crates/aerie-falcon/src/protocol/transport.rs b/crates/aerie-falcon/src/protocol/transport.rs
+index 273b322..fdc737b 100644
+--- a/crates/aerie-falcon/src/protocol/transport.rs
++++ b/crates/aerie-falcon/src/protocol/transport.rs
+@@ -148,7 +148,7 @@ pub fn verify_aggregate_impl<P: AggregationParams>(
+     messages: &[Vec<u8>],
+     proof: &[u8],
+ ) -> Result<(VerifiedOpening, AggregateVerifyMetrics), Error> {
+-    let total_start = std::time::Instant::now();
++    let total_start = aerie_falcon_statement::timing::Instant::now();
+     let total_span = tracing::info_span!("v1.verify.total").entered();
+     // Reject fixed-width shape mismatches before decoding or allocating for
+     // any attacker-supplied proof body.
+diff --git a/crates/aerie-falcon/src/protocol/wire.rs b/crates/aerie-falcon/src/protocol/wire.rs
+index c97b71a..be330f3 100644
+--- a/crates/aerie-falcon/src/protocol/wire.rs
++++ b/crates/aerie-falcon/src/protocol/wire.rs
+@@ -40,7 +40,8 @@ use piop::{read_piop_frames, write_piop_frames, PiopFramesRef};
+ 
+ /// Frame magic of the real-commitment wire proof carrying the transport and
+ /// PCS payloads.
+-const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";
++/// SCaaS patch (CTR-PQZ-0046): the round-3 framing takes its own magic.
++const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";
+ /// Frame magic for PCS proofs with one shared salt.
+ const MAGIC_PCS_COMMON: &[u8; 16] = b"aerie/falcon/v1c";
+ /// Known frame kinds are rejected explicitly when passed to another codec.
+diff --git a/crates/aerie-prover/src/protocol/pcs.rs b/crates/aerie-prover/src/protocol/pcs.rs
+index 9fece6e..cd61ada 100644
+--- a/crates/aerie-prover/src/protocol/pcs.rs
++++ b/crates/aerie-prover/src/protocol/pcs.rs
+@@ -84,7 +84,7 @@ pub fn pcs_roundtrip(
+     let mut padded_batch = batch.clone();
+     super::pad_witness(&mut padded_batch)?;
+     let batch = &padded_batch;
+-    let setup_start = std::time::Instant::now();
++    let setup_start = aerie_falcon_statement::timing::Instant::now();
+     let degree = FalconDegree::from_degree(batch.degree())?;
+     let (setup, verifier) = tracing::info_span!("v1.setup").in_scope(|| {
+         let setup = ProverCore::new(degree, batch.live_rows)?;
+diff --git a/crates/aerie-prover/src/protocol/pcs/commit.rs b/crates/aerie-prover/src/protocol/pcs/commit.rs
+index 6287e09..b6b63ef 100644
+--- a/crates/aerie-prover/src/protocol/pcs/commit.rs
++++ b/crates/aerie-prover/src/protocol/pcs/commit.rs
+@@ -60,7 +60,7 @@ pub(super) fn commit_group(
+     role: GroupRole,
+     cells: &SignedGroup<'_>,
+ ) -> Result<PreparedCommitment, Error> {
+-    let group_start = std::time::Instant::now();
++    let group_start = aerie_falcon_statement::timing::Instant::now();
+     let descriptor = setup
+         .manifest
+         .groups()
+diff --git a/crates/aerie-prover/src/protocol/pcs/prover.rs b/crates/aerie-prover/src/protocol/pcs/prover.rs
+index 50d69fd..cd38a78 100644
+--- a/crates/aerie-prover/src/protocol/pcs/prover.rs
++++ b/crates/aerie-prover/src/protocol/pcs/prover.rs
+@@ -50,7 +50,7 @@ pub fn prove(
+     batch: &FalconWitness,
+     public_records: &[u8],
+ ) -> Result<(AggregateProof, PcsStageMetrics), Error> {
+-    let setup_start = std::time::Instant::now();
++    let setup_start = aerie_falcon_statement::timing::Instant::now();
+     let degree = FalconDegree::from_degree(batch.degree())?;
+     let setup = tracing::info_span!("v1.setup.prover")
+         .in_scope(|| ProverCore::new(degree, batch.live_rows))?;
+@@ -153,7 +153,7 @@ pub fn prove_with_group_tamper(
+     public_records: &[u8],
+     tamper: &dyn Fn(GroupRole, &mut Vec<i64>),
+ ) -> Result<(AggregateProof, PcsStageMetrics), Error> {
+-    let setup_start = std::time::Instant::now();
++    let setup_start = aerie_falcon_statement::timing::Instant::now();
+     let degree = FalconDegree::from_degree(batch.degree())?;
+     let setup = tracing::info_span!("v1.setup.prover")
+         .in_scope(|| ProverCore::new(degree, batch.live_rows))?;
+diff --git a/crates/aerie-prover/src/protocol/transport.rs b/crates/aerie-prover/src/protocol/transport.rs
+index e5f6fa3..bc75464 100644
+--- a/crates/aerie-prover/src/protocol/transport.rs
++++ b/crates/aerie-prover/src/protocol/transport.rs
+@@ -138,7 +138,7 @@ fn prove_aggregate_impl<P: AggregationParams>(
+             .into(),
+         );
+     }
+-    let total_start = std::time::Instant::now();
++    let total_start = aerie_falcon_statement::timing::Instant::now();
+     mode.validate(
+         witness
+             .signatures()

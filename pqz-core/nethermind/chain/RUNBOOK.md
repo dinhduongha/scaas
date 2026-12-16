@@ -902,10 +902,30 @@ recomputed with `genesis-hash.py`, which prints both values, and the pins move w
 
 **What the plugin refuses at start-up** (from Task 9b on; `PQZ-REFUSE`, exit 120), over the whole schedule list whatever
 the head: a later schedule without an optional key an earlier one carries (`PQ_KEY_DROPPED <key> <timestamp>`, for
-`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`), a later price above the earlier one (`PQ_PRICE_RAISED <key> <timestamp> <old>
-<new>`, for those three and `mldsa44Gas`, `mldsa65Gas`), and a genesis allocation at a PQ precompile address
+`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`, `fndsaMulti`), a later price above the earlier one (`PQ_PRICE_RAISED <key>
+<timestamp> <old> <new>`, for those three, `mldsa44Gas`, `mldsa65Gas`, each `fndsaMulti` row as `fndsaMulti[k=<k>]` and
+`fndsaMultiSelftestGas`; CTR-PQZ-0053), and a genesis allocation at a PQ precompile address
 (`PQ_ALLOC_RESERVED <address>`, `0x…5caa0f01` and `0x…5caa0012` to `0x…5caa0016`). `patch-chainspec.py` and
 `add-schedule.py` refuse to write any of them.
+
+**`FNDSA_MULTI`: eight rows or none, and the placeholder** (CTR-PQZ-0053, spec 2026-12-13-fndsa-multi-l01 §9 items 16
+and 21; plan Task 20). A schedule's `fndsaMulti` holds exactly the eight rows `k` = 3 to 10, each once; seven rows, a
+missing or duplicate `k` or `k` = 11 refuses the start and `add-schedule.py --fndsa-multi`. `fndsaMulti[k=10]` at exactly
+8,000,000 is the test fixtures' placeholder, never a price: in any schedule of the list it is
+`PQ_PLACEHOLDER_ROW fndsaMulti[k=10] <timestamp>` at start-up (`PQZ-REFUSE`), and `add-schedule.py`,
+`patch-chainspec.py`, `smartcontracts/evm/script/onchain/copygen.py` and `copy.sh init` (its genesis step,
+`copy-genesis.py`) refuse to write it, from the chainspec they read or the result, whatever the chain id or
+`--testnet-reset`. No flag lifts it. **Schedule 2 activates `FNDSA_MULTI`** (plan Task 23; owner ruling 2026-12-16,
+spec §9 item 16's Change): `engine-pqz.json`'s schedule 2 at `0x6b2221d8` (2026-12-16T05:30:00Z) is the pool schedule
+with the eight rows and the self-test price of `runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json`.
+That file is `add-schedule.py --max-of-passes <out> <pass1> <pass2> <pass3>` over the three pass files of
+2026-12-16: per `k` the highest gas, the self-test price the smallest row; it writes nothing for a missing pass file,
+a `row[10]` at or above 8,000,000, or a `row[10]` below the smallest of the other seven rows. The install is Task 17
+Step 2's path: `patch-chainspec.py scaas-testnet/genesis.json engine-pqz.json 0 <tmp>/p0.json --testnet-reset`, then
+`add-schedule.py <tmp>/p0.json <eight-row file> <timestamp> <tmp>/new.json --fndsa-multi`, and `engine.Pqz` of the
+result written back (indent 2). Task 17's seven rows
+(`runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`) are the record of its run and install
+nothing.
 
 **The live testnet keeps its image.** Its chainspec ([`scaas-testnet/genesis.json`](scaas-testnet/genesis.json), reset 5's
 schedules) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin

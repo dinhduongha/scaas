@@ -114,6 +114,31 @@ fn main() {
         fs::write(out.join(format!("pool_{m}_stmt.bin")), stmt).unwrap();
         fs::write(out.join(format!("pool_{m}_proof.bin")), proof).unwrap();
     }
+
+    // fndsa512-multi's OP_SELFTEST vector (spec CTR-PQZ-0052; plan 2026-12-13-fndsa-multi-l01 Task 12), feature
+    // `fndsa-multi`: the input of kat-1 (N = 1) of smartcontracts/vectors/fndsa-multi/vectors.json (D9: read in place);
+    // a missing file or row fails the build; without the feature empty
+    let fm = out.join("fndsa_multi_selftest.bin");
+    if env::var_os("CARGO_FEATURE_FNDSA_MULTI").is_some() {
+        let src = core.join("../../smartcontracts/vectors/fndsa-multi/vectors.json");
+        println!("cargo:rerun-if-changed={}", src.display());
+        let j = fs::read_to_string(&src).unwrap_or_else(|e| panic!("{}: {e}", src.display()));
+        let row = j
+            .lines()
+            .find(|l| l.starts_with("{\"id\":\"kat-1\",\"count\":1,"))
+            .expect("kat-1 (N = 1)");
+        let hex = &row[row.find("\"input\":\"0x").expect("input field") + 11..];
+        let hex = &hex[..hex.find('"').unwrap()];
+        let nib = |c: u8| (c as char).to_digit(16).expect("input hex") as u8;
+        let bin: Vec<u8> = hex
+            .as_bytes()
+            .chunks(2)
+            .map(|p| nib(p[0]) << 4 | nib(p[1]))
+            .collect();
+        fs::write(fm, bin).unwrap();
+    } else {
+        fs::write(fm, []).unwrap();
+    }
 }
 
 #[cfg(feature = "pqzl-c")]
