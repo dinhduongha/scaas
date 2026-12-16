@@ -787,7 +787,8 @@ TASKS["rv"] += [
         "role1/C-disabled-in-the-current-structure",
     ),
     # FR1-1 (= RR1-3; T21 L82): each call that uses a store secret's copy after its guard holds the lease to its end
-    _lease("FR1-1-deposit-public-unleased", _DEP, "        let _lease = self.secret.lease();\n        let d = args.domain;",
+    _lease("FR1-1-deposit-public-unleased", _DEP,
+           "            let _lease = self.secret.lease();\n            self.deposit_public_built(args, draws)?",
            "lock_waits_deposit_public", "deposit_public"),
     (
         "FR1-1-deposit-hidden-unleased",
@@ -858,5 +859,50 @@ TASKS["rv"] += [
         [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
         "python3 -I runs/test_mutants_lib.py",
         "a subset run replaced the record",
+    ),
+]
+
+_KEPT = f"{UA}/src/wallet/pool/kept.rs"
+TASKS["rv"] += [
+    # RR2-1 (CLI-UAL-0009, T21 L82): the depositor's signer, caller code, runs outside the lease
+    (
+        "RR2-1-sign-under-lease",
+        [(_DEP, "        let (td, fields, lbl, leaf, outgoing) = {\n            let _lease = self.secret.lease();\n",
+          "        let _lease = self.secret.lease();\n        let (td, fields, lbl, leaf, outgoing) = {\n")],
+        ua_test(f"{_RRL} a_signer_that_locks_the_wallet_does_not_deadlock"),
+        "lock in key_ref: false",
+    ),
+    (
+        "RR2-1-identity-under-lease",
+        [(_DEP, "        match by {\n            None => {}\n            Some(DepositSigner::Ua(key)) => {\n                self.same_wallet",
+          "        let l = self.secret.lease();\n        match by {\n            None => {}\n            Some(DepositSigner::Ua(key)) => {\n                self.same_wallet"),
+         (_DEP, "        if let Some(req) = args.payee {\n            self.paid_by(req)?;\n        }\n        // re-review FR1-1",
+          "        drop(l);\n        if let Some(req) = args.payee {\n            self.paid_by(req)?;\n        }\n        // re-review FR1-1")],
+        ua_test(f"{_RRL} a_signer_that_locks_the_wallet_does_not_deadlock"),
+        "lock in key_ref: true",
+    ),
+    # RR2-2 (T21 L82): the kept entries' and the outgoing name's opened `ρ` leased to their last use
+    _lease("RR2-2-kept-read-unleased", _KEPT,
+           "        let _lease = self.lease();\n        key_used();\n        let opened = self.with_branch(|ps| {",
+           "lock_waits_kept_read", "poolKeptRead"),
+    _lease("RR2-2-outgoing-name-unleased", _KEPT,
+           "        let _lease = self.secret.lease();\n        let e = self.open_entry(entry)?;",
+           "lock_waits_outgoing_name", "poolOutgoingName"),
+    # RR2-4 (CTR-UA-0044, UAMsigSlots): a structure's enabled word with a bit above its slot count
+    (
+        "RR2-4-enabled-above-the-slots",
+        [("smartcontracts/vectors/zether-pool/typed.json",
+          '"enabled": "0x0000000000000000000000000000000000000000000000000000000000000003"',
+          '"enabled": "0x0000000000000000000000000000000000000000000000000000000000000007"')],
+        _CKT,
+        "enabled 0x0000000000000000000000000000000000000000000000000000000000000007 over 2 slots",
+    ),
+    # RR2-5 (= FR2-2; RFP-0008 point 4): a definition inside a comment region is no reader
+    (
+        "RR2-5-comment-regions-read",
+        [("scripts/vector_refusals.py",
+          "    text = re.sub(r\"/\\*[\\s\\S]*?\\*/|//[^\\n]*|\\\"\\\"\\\"[\\s\\S]*?\\\"\\\"\\\"|'''[\\s\\S]*?'''\", \"\", text)\n", "")],
+        "python3 scripts/test_vector_refusals.py",
+        "test_comment_regions_are_no_reader",
     ),
 ]
