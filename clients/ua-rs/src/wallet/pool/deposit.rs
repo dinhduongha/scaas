@@ -14,8 +14,8 @@
 //! attestation. Under `LINEAGE` a deposit for another owner returns its outgoing entry, sealed on its own and named by
 //! its label and built leaf. UNAUDITED.
 use super::custody::{
-    custody_check, msig_ids, word_of, CustodyAsked, CustodyAttestation, CustodyMember,
-    CustodyVerdict, DEPOSIT_FIELDS,
+    custody_check, word_of, CustodyAsked, CustodyAttestation, CustodyMember, CustodyVerdict,
+    DEPOSIT_FIELDS,
 };
 use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
@@ -430,15 +430,10 @@ pub fn cosign_deposit_public(
                 payee: shown.payee.as_ref(),
             };
             let CustodyVerdict::Verified { member } =
-                custody_check(&depositor, members, &asked, attestation)?
+                custody_check(&depositor, first, *current, members, &asked, attestation)?
             else {
                 return Err(Error::Argument);
             };
-            // review E-5 (ZAP-0053 "names a member of that `msig`"): the member of the `msig`'s own structure, never of
-            // the caller's list alone
-            if !msig_ids(&depositor, first, *current)?.contains(&member) {
-                return Err(Error::Argument);
-            }
             if shown.attesting != Some(member) {
                 return Err(Error::Argument);
             }

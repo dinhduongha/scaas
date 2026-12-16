@@ -239,16 +239,18 @@ pub(super) fn msig_ids(msig: &Word, first: &[u8], current: &MsigAt<'_>) -> Resul
         .collect())
 }
 
-/// A cosigner's check of `a` before it approves what it is `asked` for the `msig` whose members are `members`: `Argument`
-/// unless `a` is of this `msig` and role, carries the digest asked (role 1: the record rebuilt with the payee shown), and
-/// verifies under the key of the member it names, a member of `members`. `members` is the caller's read: a signing path
-/// also requires the member in the `msig`'s own structure ([`msig_ids`]; review E-5), as [`super::cosign_deposit_public`]
-/// does. Role 3 asks further that `kept`, the role-2
+/// A cosigner's check of `a` before it approves what it is `asked` for the `msig` whose first structure is `first` and
+/// current one `current` (CTR-UA-0074: none, or version 0, is the first): `Argument` unless `a` is of this `msig` and
+/// role, carries the digest asked (role 1: the record rebuilt with the payee shown), and verifies under the key of the
+/// member it names, a member of the `msig`'s own structure ([`msig_ids`]; review E-5, ZAP-0053 "names a member of that
+/// `msig`"). `members` is the caller's read and gives the members' key data only. Role 3 asks further that `kept`, the role-2
 /// attestation the cosigner kept for the request's version, verifies, is the registered record's (rebuilt from
 /// `registered`) and names the same member: none kept, or one not the landed record's, is
 /// [`CustodyVerdict::NotVerified`]; another member, `Argument`. The member shown is the attestation's.
 pub fn custody_check(
     msig: &Word,
+    first: &[u8],
+    current: &MsigAt<'_>,
     members: &[CustodyMember],
     asked: &CustodyAsked<'_>,
     a: &CustodyAttestation,
@@ -264,6 +266,9 @@ pub fn custody_check(
     let Some(m) = signer(members, a)? else {
         return Err(Error::Argument);
     };
+    if !msig_ids(msig, first, current)?.contains(&m.id) {
+        return Err(Error::Argument);
+    }
     let CustodyAsked::Request {
         record,
         kept,

@@ -867,15 +867,24 @@ func TestPoolCustodyRows(t *testing.T) {
 			t.Errorf("%v: the record's digest is the deposit's", r["name"])
 		}
 	}
-	// the cosigner's check, 18 rows
+	// the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+	// first); the members as read (the row's `membersRead` when it names them) give key data only
 	sc := o(c["scenario"])
-	members := []any{}
-	for _, m := range rows(sc["members"]) {
-		members = append(members, pick(m, "kind", "id", "keyData"))
-	}
 	checks := rows(c["checks"])
-	eq(t, "checks", len(checks), 18)
+	eq(t, "checks", len(checks), 21)
 	for _, r := range checks {
+		read, ok := r["membersRead"]
+		if !ok {
+			read = sc["members"]
+		}
+		members := []any{}
+		for _, m := range rows(read) {
+			members = append(members, pick(m, "kind", "id", "keyData"))
+		}
+		structures, ok := r["structures"]
+		if !ok {
+			structures = []any{}
+		}
 		a := o(r["attestation"])
 		att := merge(o(a["message"]), obj{"signature": a["signature"]})
 		var asked obj
@@ -897,7 +906,7 @@ func TestPoolCustodyRows(t *testing.T) {
 			}
 			asked = obj{"request": obj{"record": req, "kept": kept, "registered": r["registeredKemPkHash"]}}
 		}
-		st, got := freeCall("poolCustodyCheck", obj{"msig": sc["msig"], "members": members, "asked": asked, "attestation": att})
+		st, got := freeCall("poolCustodyCheck", obj{"msig": sc["msig"], "first": sc["first"], "structures": structures, "members": members, "asked": asked, "attestation": att})
 		switch r["outcome"] {
 		case "verified":
 			eq(t, r["name"], []any{st, got}, []any{"", obj{"verified": r["member"]}})

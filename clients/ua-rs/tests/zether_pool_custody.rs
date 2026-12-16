@@ -122,6 +122,44 @@ fn members() -> Vec<CustodyMember> {
 fn msig() -> Word {
     b32(&typed()["custody"]["scenario"]["msig"])
 }
+/// The `msig`'s first structure (review E-5: the `msig` is derived from it).
+fn first() -> Vec<u8> {
+    bytes(&typed()["custody"]["scenario"]["first"])
+}
+type Structure = (Word, Option<u64>, Vec<u8>, Word, u64);
+/// A `checks` row's `structures` (the `msig`'s current one, as `poolCustodyCheck` reads them); none: the first.
+fn structures(row: &Value) -> Vec<Structure> {
+    row.get("structures")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|s| {
+                    (
+                        b32(&s["id"]),
+                        s["version"].as_u64(),
+                        bytes(&s["keyData"]),
+                        b32(&s["enabled"]),
+                        num(&s["tag"]),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+/// The cosigner's check over the scenario's `msig`, its structure read from `ss`.
+fn check(
+    ss: &[Structure],
+    ms: &[CustodyMember],
+    asked: &CustodyAsked<'_>,
+    a: &CustodyAttestation,
+) -> scaas_ua::wallet::Result<CustodyVerdict> {
+    let at = |id: Word, v: Option<u64>| {
+        ss.iter()
+            .find(|s| s.0 == id && s.1 == v)
+            .map(|s| (s.2.clone(), s.3, s.4))
+    };
+    custody_check(&msig(), &first(), &at, ms, asked, a)
+}
 fn attestation(a: &Value) -> CustodyAttestation {
     let m = &a["message"];
     CustodyAttestation {
@@ -173,8 +211,17 @@ fn check_row(name: &str) -> Value {
         .unwrap()
         .clone()
 }
-/// The cosigner's check of a `checks` row, over `ms` (the `msig`'s members as read).
+/// The cosigner's check of a `checks` row, over `ms` (the `msig`'s members as read; the row's `membersRead` instead
+/// when it names them) and the row's `structures`.
 fn run_check(row: &Value, ms: &[CustodyMember]) -> scaas_ua::wallet::Result<CustodyVerdict> {
+    let read: Vec<CustodyMember>;
+    let ms = match row.get("membersRead").and_then(Value::as_array) {
+        Some(r) => {
+            read = r.iter().map(member).collect();
+            &read[..]
+        }
+        None => ms,
+    };
     let asked = b32(&row["asked"]);
     let p = payee(row.get("payee").unwrap_or(&Value::Null));
     let req;
@@ -194,7 +241,7 @@ fn run_check(row: &Value, ms: &[CustodyMember]) -> scaas_ua::wallet::Result<Cust
             }
         }
     };
-    custody_check(&msig(), ms, &a, &attestation(&row["attestation"]))
+    check(&structures(row), ms, &a, &attestation(&row["attestation"]))
 }
 fn outcome(r: scaas_ua::wallet::Result<CustodyVerdict>) -> (String, Option<Word>) {
     match r {
@@ -208,12 +255,69 @@ fn outcome(r: scaas_ua::wallet::Result<CustodyVerdict>) -> (String, Option<Word>
 #[test]
 fn cosigner_check_rows() {
     let rows = typed()["custody"]["checks"].as_array().unwrap().clone();
-    assert_eq!(rows.len(), 18);
+    assert_eq!(rows.len(), 21);
     let ms = members();
     for r in &rows {
         let (o, m) = outcome(run_check(r, &ms));
         assert_eq!(o, r["outcome"].as_str().unwrap(), "{}", r["name"]);
         assert_eq!(m, r.get("member").map(b32), "{}", r["name"]);
+    }
+}
+
+/// Every `checks` row through the free door's `poolCustodyCheck` (review E-5: `first` and the `structures` as read): the
+/// row's outcome and member, the members as read giving key data only.
+#[test]
+fn door_check_rows() {
+    let t = typed();
+    let sc = &t["custody"]["scenario"];
+    let pick =
+        |m: &Value| serde_json::json!({"kind": m["kind"], "id": m["id"], "keyData": m["keyData"]});
+    let h = scaas_ua::facade::zether_pool::cmd::PoolHandles::default();
+    for r in t["custody"]["checks"].as_array().unwrap() {
+        let read = r.get("membersRead").unwrap_or(&sc["members"]);
+        let a = &r["attestation"];
+        let mut att = a["message"].clone();
+        att["signature"] = a["signature"].clone();
+        let asked = match num(&r["role"]) {
+            1 => serde_json::json!({"deposit": {"digest": r["asked"], "payee": r.get("payee")}}),
+            2 => serde_json::json!({"kemRecord": {"digest": r["asked"]}}),
+            _ => {
+                let q = sc["requests"]
+                    .as_object()
+                    .unwrap()
+                    .values()
+                    .find(|q| request(q).digest().unwrap() == b32(&r["asked"]))
+                    .unwrap();
+                let kept = r["kept"].as_object().map(|k| {
+                    let mut m = k["message"].clone();
+                    m["signature"] = k["signature"].clone();
+                    m
+                });
+                serde_json::json!({"request": {"record": q, "kept": kept, "registered": r["registeredKemPkHash"]}})
+            }
+        };
+        let body = serde_json::json!({
+            "msig": sc["msig"],
+            "first": sc["first"],
+            "structures": r.get("structures").cloned().unwrap_or(serde_json::json!([])),
+            "members": read.as_array().unwrap().iter().map(pick).collect::<Vec<_>>(),
+            "asked": asked,
+            "attestation": att,
+        });
+        let got = scaas_ua::facade::zether_pool::cmd::pool_call(
+            "poolCustodyCheck",
+            body.to_string().as_bytes(),
+            &h,
+        );
+        let want = match r["outcome"].as_str().unwrap() {
+            "verified" => Ok(serde_json::json!({"verified": r["member"]})),
+            "notVerified" => Ok(serde_json::json!("notVerified")),
+            e => Err(e.to_string()),
+        };
+        let got = got
+            .map(|j| serde_json::from_str::<Value>(&j).unwrap())
+            .map_err(|e| e.code().to_string());
+        assert_eq!(got, want, "{}", r["name"]);
     }
 }
 
@@ -278,7 +382,7 @@ fn native_member_attestation_verified_by_address() {
         digest: b32(&row["asked"]),
         payee: None,
     };
-    assert_eq!(code(custody_check(&msig(), &ms, &asked, &by_d)), "Argument");
+    assert_eq!(code(check(&[], &ms, &asked, &by_d)), "Argument");
     assert_eq!(
         outcome(run_check(&check_row("names-C-signed-by-A"), &ms)).0,
         "Argument"
@@ -326,7 +430,7 @@ fn role1_each_term_changed_alone_refused() {
             digest: b32(&row["asked"]),
             payee: Some(p),
         };
-        outcome(custody_check(&msig(), &ms, &asked, &a)).0
+        outcome(check(&[], &ms, &asked, &a)).0
     };
     assert_eq!(ok(&x), "verified");
     let changed: Vec<Value> = t["custody"]["depositRecord"]["rows"]
@@ -489,7 +593,7 @@ fn ua_member_attests_by_ua_message() {
         digest: b32(&row["asked"]),
         payee: None,
     };
-    let (o, m) = outcome(custody_check(&msig(), &members(), &asked, &got.attestation));
+    let (o, m) = outcome(check(&[], &members(), &asked, &got.attestation));
     assert_eq!((o.as_str(), m), ("verified", Some(b32(&row["member"]))));
 }
 
@@ -623,10 +727,7 @@ fn ua_member_key_data_bound_to_its_id() {
         payee: None,
     };
     let a = attestation(&row["attestation"]);
-    assert_eq!(
-        outcome(custody_check(&msig(), &ms, &asked, &a)).0,
-        "verified"
-    );
+    assert_eq!(outcome(check(&[], &ms, &asked, &a)).0, "verified");
     let b = ms.iter_mut().find(|m| m.id == a.member).unwrap();
     b.key_data = d_kd;
     let m = scaas_ua::ua_message(
@@ -642,5 +743,5 @@ fn ua_member_key_data_bound_to_its_id() {
         signature,
         ..a.clone()
     };
-    assert_eq!(code(custody_check(&msig(), &ms, &asked, &by_d)), "Argument");
+    assert_eq!(code(check(&[], &ms, &asked, &by_d)), "Argument");
 }

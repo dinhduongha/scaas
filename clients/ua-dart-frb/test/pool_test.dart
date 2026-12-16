@@ -1054,13 +1054,14 @@ void main() {
       eq(x['signed']['message']['recordDigest'], r['recordDigest'], r['name']);
       if (r['recordDigest'] == r['depositDigest']) fail_("${r['name']}: the record's digest is the deposit's");
     }
-    // the cosigner's check, 18 rows
+    // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+    // first); the members as read (the row's `membersRead` when it names them) give key data only
     final sc = c['scenario'];
-    final members = [
-      for (final m in sc['members'] as List) pick(m, ['kind', 'id', 'keyData']),
-    ];
-    count(c['checks'], 18, 'checks');
+    count(c['checks'], 21, 'checks');
     for (final r in c['checks'] as List) {
+      final members = [
+        for (final m in (r['membersRead'] ?? sc['members']) as List) pick(m, ['kind', 'id', 'keyData']),
+      ];
       final att = merge(r['attestation']['message'], {'signature': r['attestation']['signature']});
       Map asked;
       if (r['role'] == 1) {
@@ -1084,6 +1085,8 @@ void main() {
       final got = out(
         await freeCall('poolCustodyCheck', {
           'msig': sc['msig'],
+          'first': sc['first'],
+          'structures': r['structures'] ?? [],
           'members': members,
           'asked': asked,
           'attestation': att,

@@ -40,7 +40,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
     string constant OUT = "/../vectors/zether-pool/state.json";
     /// the auditor key that replaces the token's (`setAuditorKey`, epoch 1)
     uint256 constant X_AUD2 = 0xA0D172;
-    /// the two-seed `msig` of `typed.json`'s `custody.scenario` (members A `pq_kat`, B `bip39_test`)
+    /// a two-seed `msig` (building seeds A `pq_kat`, B `bip39_test`; `typed.json`'s `custody.scenario` msig before review
+    /// E-5 derived that one from its first structure)
     bytes32 constant MSIG_UA = 0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c;
     /// a group-key UA (`BLS12381_MULTI` by the registry's mock)
     bytes32 constant GROUP_UA = keccak256("zether-pool.history.group");

@@ -105,7 +105,8 @@ TASKS["rv"] = [
     # E-5 (ZAP-0053): the cosigner's member is the msig structure's, never the caller's list alone
     (
         "E5-member-from-callers-list",
-        [(_DEP, "            if !msig_ids(&depositor, first, *current)?.contains(&member) {", "            if false {")],
+        # the check moved into custody_check (review E-5's free door), which the signing path calls
+        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
         _DEPT,
         "an outsider in the members as read",
     ),
@@ -671,5 +672,29 @@ TASKS["rv"] += [
         [(_CUS, "            || d.contract != self.token\n", "")],
         ua_test("--features zether,vectors,fam-evm --test zether_pool_custody attesting_rows"),
         "role1/another-contract",
+    ),
+]
+
+# Review E-5's free door (ZAP-0053): custody_check reads the member from the msig's own structure; the door takes
+# `first` and the structures as read
+_CUST = "--features zether,vectors,fam-evm --test zether_pool_custody"
+TASKS["rv"] += [
+    (
+        "E5-check-member-from-callers-list",
+        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
+        ua_test(f"{_CUST} cosigner_check_rows"),
+        "outsider-in-the-members-read",
+    ),
+    (
+        "E5-door-structures-ignored",
+        [(_CMD, "            let at = at_of(&structures);", "            let at = at_of(&[]);")],
+        ua_test(f"{_CUST} door_check_rows"),
+        "role1/C-not-in-the-current-structure",
+    ),
+    (
+        "E5-current-structure-ignored",
+        [(_CUS, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((s, en, v)) if v != 0 && false => (s, en),")],
+        ua_test(f"{_CUST} cosigner_check_rows"),
+        "role1/C-not-in-the-current-structure",
     ),
 ]

@@ -95,8 +95,8 @@ TASKS["25b"] = [
     (
         "list-row-replaced",
         [("smartcontracts/vectors/zether-pool/typed.json",
-          '"0xc0b29b56420793028577ea930b346289a469d0bfcf9c6a3eba1b8e28d1b75f6d"',
-          '"0xc0b29b56420793028577ea930b346289a469d0bfcf9c6a3eba1b8e28d1b75f6e"')],
+          '"0x71ea4354d09e2d9819626f4ecd7dad6c26f5e217e687ac5dc2a93fe3e67893cb"',
+          '"0x71ea4354d09e2d9819626f4ecd7dad6c26f5e217e687ac5dc2a93fe3e67893cc"')],
         uadart_test("custody_rows"),
         "role2/native",
     ),

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { abiEncode, concatBytes, fromHex, hex, keccak_256, utf8ToBytes } from "../src/bytes.js";
 import { TYPED_OPS, encodeType, hashStruct } from "../src/evm.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
-import { PORTABLE_DOMAIN, deriveUA, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
+import { PORTABLE_DOMAIN, deriveUA, encodeMsig, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { evmAddress } from "../src/evm.js";
 import { paymentKemRecordDigest, paymentRequestDigest } from "../src/payment-request.js";
@@ -478,8 +478,21 @@ const attest = (signer, m) => {
     signature: hex(secpSign(signer.sk, signer.kind === 1 ? d : uaMessage(signer.kind, purposeTag("zether-pool"), d))),
   };
 };
+// review E-5 (ZAP-0053 "names a member of that msig"): the msig is derived from its first structure (A, B, C, weight 1
+// each, threshold 2), so the cosigner's check reads the members from the structure, never from a caller's list alone
+const CUSTODY_KINDS = { A: 1, B: 0x0108, C: 1 };
+const custodyStructure = (names) =>
+  hex(
+    encodeMsig(
+      2,
+      names
+        .map((n) => ({ kind: CUSTODY_KINDS[n], id: custodyMember(n, CUSTODY_KINDS[n]).id, weight: 1 }))
+        .sort((x, y) => (x.id < y.id ? -1 : 1)),
+    ),
+  );
 function custodyScenario() {
-  const msig = w("custody.msig");
+  const first = custodyStructure(["A", "B", "C"]);
+  const msig = hex(deriveUA(0x0120, fromHex(first)));
   const f = poolFixture();
   const ctx = { chainUid: fromHex(DOMAIN.salt), token: f.token, versions: [1n, 7n] };
   const token = hex(f.token);
@@ -527,7 +540,7 @@ function custodyScenario() {
       validUntilBlock: 998000,
     };
   };
-  return { msig, token, seeds, kem, kemRecord, request, deposit, empty };
+  return { msig, first, token, seeds, kem, kemRecord, request, deposit, empty };
 }
 
 /** ZetherPoolCustodyDeposit's type string, typehash and rows: a payee's (X), a self-deposit's, each term changed alone. */
@@ -557,6 +570,7 @@ export function custodyVectors(rows) {
   const deposit = rows.find((r) => r.name === "depositPublic").signedDigest;
   const typeString = encodeType(CUSTODY_TYPES, "ZetherPoolCustody");
   const sc = custodyScenario();
+  const pubOf = (m) => ({ name: m.name, kind: m.kind, id: m.id, keyData: m.keyData });
   const [A, B, C, D] = [
     custodyMember("A", 1),
     custodyMember("B", 0x0108),
@@ -636,6 +650,19 @@ export function custodyVectors(rows) {
     check("role1/payee-X-beside-Y", 1, depAX, attest(A, msg(A, 1, depositRecord(depAX, X))), "Argument", p1(Y)),
     check("role1/payee-X-beside-self", 1, depAX, attest(A, msg(A, 1, depositRecord(depAX, X))), "Argument", p1(null)),
     check("role1/self-beside-X", 1, depA, attest(A, msg(A, 1, self1)), "Argument", p1(X)),
+    // review E-5: the member from the msig's own structure. D in the members as the caller read them is still no
+    // member; C, a member of the first structure (verified), is none of a current structure of A and B alone
+    check("outsider-in-the-members-read", 1, depA, attest(D, msg(D, 1, self1)), "Argument", {
+      ...p1(null),
+      membersRead: [A, B, C, D].map(pubOf),
+    }),
+    check("role1/C", 1, depA, attest(C, msg(C, 1, self1)), "verified", p1(null, { member: C.id })),
+    check("role1/C-not-in-the-current-structure", 1, depA, attest(C, msg(C, 1, self1)), "Argument", {
+      ...p1(null),
+      structures: [
+        { id: sc.msig, version: null, keyData: custodyStructure(["A", "B"]), enabled: "0x" + "ff".repeat(32), tag: 1 },
+      ],
+    }),
   ];
   // the attesting call (E-2) on seed A's handle for the msig: the record built by seed A is signed, seed B's refused
   const att = (name, role, input, outcome, recordDigest) => ({
@@ -658,7 +685,6 @@ export function custodyVectors(rows) {
     att("role3/own", 3, { record: reqA1 }, "signed", rd(reqA1)),
     att("role3/another-seed", 3, { record: reqB1 }, "Argument"),
   ];
-  const pub = (m) => ({ name: m.name, kind: m.kind, id: m.id, keyData: m.keyData });
   return {
     note:
       "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's " +
@@ -668,8 +694,9 @@ export function custodyVectors(rows) {
       "self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
       "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a " +
       "UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two " +
-      "building seeds; checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
-      "kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, " +
+      "building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
+      "kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its " +
+      "structures (the msig's current structure, as poolCustodyCheck reads it) are none otherwise; outcome verified with the member shown, Argument, " +
       "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +
       "Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
     domain: PORTABLE_DOMAIN,
@@ -687,8 +714,9 @@ export function custodyVectors(rows) {
       msig: sc.msig,
       chainUid: DOMAIN.salt,
       token: sc.token,
-      members: [A, B, C].map(pub),
-      notMember: pub(D),
+      first: sc.first,
+      members: [A, B, C].map(pubOf),
+      notMember: pubOf(D),
       seeds: CUSTODY_SEEDS,
       kemRecords: { A1: kemA1, B1: kemB1, B7: kemB7 },
       requests: { A1: reqA1, B1: reqB1, A7: reqA7 },

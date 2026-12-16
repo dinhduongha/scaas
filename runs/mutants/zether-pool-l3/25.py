@@ -34,10 +34,10 @@ TASKS["25"] = [
         "uac-custody-check-outcome-replaced",
         [(f"{_V}/zether-pool/typed.json",
           '    "kept": null,\n'
-          '    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",\n'
+          '    "registeredKemPkHash": "0x0584e30780ccf779b366534f5db93c980e513c7dca3ba43752bd813ea5f35e06",\n'
           '    "outcome": "notVerified"',
           '    "kept": null,\n'
-          '    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",\n'
+          '    "registeredKemPkHash": "0x0584e30780ccf779b366534f5db93c980e513c7dca3ba43752bd813ea5f35e06",\n'
           '    "outcome": "Argument"')],
         uac_test("PoolTyped"),
         "('', 'notVerified') != ('UAArgument', None)",
@@ -287,9 +287,9 @@ TASKS["25"] += [
         # the cosigner's check: a request attestation with no kept attestation is not verified
         "uaqt-custody-check-outcome-replaced",
         [(f"{_V}/zether-pool/typed.json",
-          '"kept": null,\n    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",'
+          '"kept": null,\n    "registeredKemPkHash": "0x0584e30780ccf779b366534f5db93c980e513c7dca3ba43752bd813ea5f35e06",'
           '\n    "outcome": "notVerified"',
-          '"kept": null,\n    "registeredKemPkHash": "0x075370e967f4e63ba0766b2ddbd3ca29d0e90da0aa19ac6c4a849b08a69b856f",'
+          '"kept": null,\n    "registeredKemPkHash": "0x0584e30780ccf779b366534f5db93c980e513c7dca3ba43752bd813ea5f35e06",'
           '\n    "outcome": "verified"')],
         uaqt_test("test_custody_rows"),
         'got ["","notVerified"], want ["",{"verified":',

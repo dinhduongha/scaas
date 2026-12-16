@@ -937,12 +937,15 @@ static void custody_rows() {
         if (r["recordDigest"] == r["depositDigest"])
             FAIL(r["name"].get<std::string>() + ": the record's digest is the deposit's");
     }
-    // the cosigner's check, 18 rows
-    json sc = c["scenario"], members = json::array();
-    for (auto &m : sc["members"])
-        members.push_back(pick(m, {"kind", "id", "keyData"}));
-    EQ(c["checks"].size(), 18, "checks");
+    // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+    // first); the members as read (the row's `membersRead` when it names them) give key data only
+    json sc = c["scenario"];
+    EQ(c["checks"].size(), 21, "checks");
     for (auto &r : c["checks"]) {
+        json members = json::array();
+        for (auto &m : r.contains("membersRead") ? r["membersRead"] : sc["members"])
+            members.push_back(pick(m, {"kind", "id", "keyData"}));
+        json structures = r.contains("structures") ? r["structures"] : json::array();
         json a = r["attestation"];
         json att = merge(a["message"], {{"signature", a["signature"]}});
         json asked;
@@ -961,8 +964,12 @@ static void custody_rows() {
                 kept = merge(r["kept"]["message"], {{"signature", r["kept"]["signature"]}});
             asked = {{"request", {{"record", req}, {"kept", kept}, {"registered", r["registeredKemPkHash"]}}}};
         }
-        Out o = free_call("poolCustodyCheck",
-                          {{"msig", sc["msig"]}, {"members", members}, {"asked", asked}, {"attestation", att}});
+        Out o = free_call("poolCustodyCheck", {{"msig", sc["msig"]},
+                                               {"first", sc["first"]},
+                                               {"structures", structures},
+                                               {"members", members},
+                                               {"asked", asked},
+                                               {"attestation", att}});
         std::string out = r["outcome"].get<std::string>();
         if (out == "verified")
             EQ(o, Out("", {{"verified", r["member"]}}), r["name"]);

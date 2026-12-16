@@ -303,10 +303,12 @@ TestCase {
             if (r.recordDigest === r.depositDigest)
                 errs.push(r.name + ": the record's digest is the deposit's")
         }
-        // the cosigner's check, 18 rows
-        const sc = c.scenario, members = sc.members.map(m => pick(m, ["kind", "id", "keyData"]))
-        eq(c.checks.length, 18, "checks")
+        // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none:
+        // the first); the members as read (the row's membersRead when it names them) give key data only
+        const sc = c.scenario
+        eq(c.checks.length, 21, "checks")
         for (const r of c.checks) {
+            const members = (r.membersRead || sc.members).map(m => pick(m, ["kind", "id", "keyData"]))
             const att = merge(r.attestation.message, {signature: r.attestation.signature})
             let asked
             if (r.role === 1) {
@@ -321,7 +323,8 @@ TestCase {
                 const kept = r.kept ? merge(r.kept.message, {signature: r.kept.signature}) : null
                 asked = {request: {record: req, kept: kept, registered: r.registeredKemPkHash}}
             }
-            const got = call("poolCustodyCheck", {msig: sc.msig, members: members, asked: asked, attestation: att})
+            const got = call("poolCustodyCheck", {msig: sc.msig, first: sc.first, structures: r.structures || [],
+                                                      members: members, asked: asked, attestation: att})
             if (r.outcome === "verified")
                 eq(got, ["", {verified: r.member}], r.name)
             else if (r.outcome === "notVerified")

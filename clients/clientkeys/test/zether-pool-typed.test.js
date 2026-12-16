@@ -87,7 +87,7 @@ test("the auditor link hash is zero when off, whatever the link holds", () => {
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { concatBytes as cat, fromHex as fh, hex as hx, keccak_256 as k256 } from "../src/bytes.js";
 import { evmAddress } from "../src/evm.js";
-import { portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
+import { deriveUA, msigStructure, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
 import { hashStruct } from "../src/evm.js";
 import { PAYMENT_KEM_RECORD_TYPES, paymentKemRecordDigest } from "../src/payment-request.js";
 import { CUSTODY_TYPES } from "../scripts/zether-pool-typed-vectors.mjs";
@@ -119,9 +119,20 @@ function signerId(a) {
     .find((x) => (x.kind === 1 ? x.keyData === evmAddress(full).toLowerCase() : x.keyData === hx(full.subarray(1))));
   return m?.id;
 }
+/** Review E-5: the member ids of the msig's current structure (the row's `structures`, none: `scenario.first`); null when
+ *  `first` is not the msig's. ponytail: every slot taken as enabled (the rows' `enabled` are all ones). */
+function structureIds(row) {
+  const sc = custody.scenario;
+  if (hx(deriveUA(0x0120, fh(sc.first))) !== sc.msig) return null;
+  const cur = (row.structures ?? []).find((x) => x.id === sc.msig && x.version === null && x.tag !== 0);
+  return msigStructure(cur ? cur.keyData : sc.first).members.map((x) => x.id);
+}
 function cosignerCheck(row) {
   const { message: m } = row.attestation;
-  const isMember = custody.scenario.members.some((x) => x.id === m.member);
+  // a member as the caller read them (the row's `membersRead` when it names them) and of the msig's own structure
+  const isMember =
+    (row.membersRead ?? custody.scenario.members).some((x) => x.id === m.member) &&
+    (structureIds(row) ?? []).includes(m.member);
   // role 1: the record rebuilt from the deposit asked and the payee shown (a request, or null: self)
   const want = row.role === 1 ? depositRecordOf(row.asked, row.payee) : row.asked;
   if (m.msig !== custody.scenario.msig || m.role !== row.role || m.recordDigest !== want) return "Argument";
@@ -160,7 +171,7 @@ test("custody: Task 4's rows unchanged, roles 2 and 3 appended", () => {
 });
 
 test("custody: the cosigner's check gives every row's outcome", () => {
-  assert.equal(custody.checks.length, 18);
+  assert.equal(custody.checks.length, 21);
   for (const row of custody.checks) {
     assert.equal(cosignerCheck(row), row.outcome, row.name);
     if (row.outcome === "verified") assert.equal(row.member, signerId(row.attestation), row.name);

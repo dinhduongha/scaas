@@ -4371,12 +4371,21 @@ class PoolTyped(PoolRows):
             kept = r.get("kept")
             kept = None if kept is None else {**kept["message"], "signature": kept["signature"]}
             asked = {"request": {"record": req, "kept": kept, "registered": r["registeredKemPkHash"]}}
-        members = [{k: m[k] for k in ("kind", "id", "keyData")} for m in sc["members"]]
-        return {"msig": sc["msig"], "members": members, "asked": asked, "attestation": att}
+        # review E-5: the msig's first structure and its current ones (the row's, none: the first); the members as
+        # read (the row's `membersRead` when it names them) give key data only
+        members = [{k: m[k] for k in ("kind", "id", "keyData")} for m in r.get("membersRead", sc["members"])]
+        return {
+            "msig": sc["msig"],
+            "first": sc["first"],
+            "structures": r.get("structures", []),
+            "members": members,
+            "asked": asked,
+            "attestation": att,
+        }
 
     def test_custody_check_rows(self):
         rows = self.T["custody"]["checks"]
-        self.assertEqual(len(rows), 18)
+        self.assertEqual(len(rows), 21)
         for r in rows:
             st_, o = self.free_call("poolCustodyCheck", self.check_body(r))
             if r["outcome"] == "verified":

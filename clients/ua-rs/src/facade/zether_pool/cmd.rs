@@ -137,7 +137,14 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolCustodyCheck",
         FREE,
-        &["msig", "members", "asked", "attestation"],
+        &[
+            "msig",
+            "first",
+            "structures",
+            "members",
+            "asked",
+            "attestation",
+        ],
     ),
     c(
         "poolCosignDepositPublic",
@@ -795,9 +802,9 @@ struct Msig<'a> {
     slot: Slot<'a>,
 }
 
-fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
-    let structures = f
-        .list("structures", MEMBERS_MAX)?
+/// `structures` `[{id, version (null: the first), keyData, enabled, tag}]`.
+fn structures(f: &F<'_>) -> Result<Vec<Structure>> {
+    f.list("structures", MEMBERS_MAX)?
         .iter()
         .map(|s| {
             let s = of(s, &["id", "version", "keyData", "enabled", "tag"])?;
@@ -809,7 +816,23 @@ fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
                 s.u64("tag")?,
             ))
         })
-        .collect::<Result<_>>()?;
+        .collect()
+}
+
+/// The [`MsigAt`] read of `structures`: the structure of `(id, version)`, its `enabled` word and version tag.
+fn at_of(
+    structures: &[Structure],
+) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
+    |id, v| {
+        structures
+            .iter()
+            .find(|s| s.0 == id && s.1 == v)
+            .map(|s| (s.2.clone(), s.3, s.4))
+    }
+}
+
+fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
+    let structures = structures(f)?;
     let inner = f
         .list("inner", MEMBERS_MAX)?
         .iter()
@@ -845,12 +868,7 @@ fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
 
 impl Msig<'_> {
     fn at(&self) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
-        |id, v| {
-            self.structures
-                .iter()
-                .find(|s| s.0 == id && s.1 == v)
-                .map(|s| (s.2.clone(), s.3, s.4))
-        }
+        at_of(&self.structures)
     }
     fn inner(&self) -> impl Fn(Word) -> Option<Vec<u8>> + '_ {
         |id| self.inner.iter().find(|s| s.0 == id).map(|s| s.1.clone())
@@ -1285,6 +1303,11 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 .map(custody_member)
                 .collect::<Result<Vec<_>>>()?;
             let a = attestation(f.v("attestation")?)?;
+            // review E-5 (ZAP-0053): the member is read from the `msig`'s own structure, `first` and its current one
+            let (msig, first, structures) = (f.word("msig")?, f.hex("first")?, structures(&f)?);
+            let at = at_of(&structures);
+            let check =
+                |asked: &CustodyAsked<'_>| custody_check(&msig, &first, &at, &members, asked, &a);
             let asked = f.obj("asked", &["deposit", "kemRecord", "request"])?;
             if asked.0.len() != 1 {
                 return Err(Error::Argument);
@@ -1292,39 +1315,24 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
             let verdict = if let Some(d) = asked.opt("deposit") {
                 let d = of(d, &["digest", "payee"])?;
                 let payee = opt_payee(d.opt("payee"))?;
-                custody_check(
-                    &f.word("msig")?,
-                    &members,
-                    &CustodyAsked::Deposit {
-                        digest: d.word("digest")?,
-                        payee: payee.as_ref(),
-                    },
-                    &a,
-                )?
+                check(&CustodyAsked::Deposit {
+                    digest: d.word("digest")?,
+                    payee: payee.as_ref(),
+                })?
             } else if let Some(k) = asked.opt("kemRecord") {
                 let k = of(k, &["digest"])?;
-                custody_check(
-                    &f.word("msig")?,
-                    &members,
-                    &CustodyAsked::KemRecord {
-                        digest: k.word("digest")?,
-                    },
-                    &a,
-                )?
+                check(&CustodyAsked::KemRecord {
+                    digest: k.word("digest")?,
+                })?
             } else {
                 let r = asked.obj("request", &["record", "kept", "registered"])?;
                 let record = request_record(r.v("record")?)?;
                 let kept = r.opt("kept").map(attestation).transpose()?;
-                custody_check(
-                    &f.word("msig")?,
-                    &members,
-                    &CustodyAsked::Request {
-                        record: &record,
-                        kept: kept.as_ref(),
-                        registered: r.word("registered")?,
-                    },
-                    &a,
-                )?
+                check(&CustodyAsked::Request {
+                    record: &record,
+                    kept: kept.as_ref(),
+                    registered: r.word("registered")?,
+                })?
             };
             match verdict {
                 CustodyVerdict::Verified { member } => json!({"verified": hx(&member)}),
