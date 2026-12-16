@@ -44,7 +44,7 @@ TASKS["rv"] = [
     (
         "c1-rs-passed-byte-kept",
         [(_RSD, "        if passed > 1 {\n            return Err(Error::LeafMismatch);\n        }\n", "")],
-        ua_test("--features zether --test zether_pool_delivery opening_rows"),
+        ua_test("--features zether,vectors --test zether_pool_delivery opening_rows"),
         "passed/2",
     ),
     # C-3: family 1 only
@@ -109,5 +109,134 @@ TASKS["rv"] = [
         ],
         _dart("built_structs_are_snapshots"),
         "built_structs_are_snapshots [E]",
+    ),
+    # C-2: the key data hashed whole against the payee's id (11b), held by a shared row now
+    (
+        "c2-rs-key-data-not-hashed",
+        [
+            (
+                "clients/ua-rs/src/ua_portable.rs",
+                "    if !is_record_of(kind, key_data, ua)? || *purpose == pop_v2_tag() || !sig.key_data.is_empty() {",
+                "    if false && !is_record_of(kind, key_data, ua)? || *purpose == pop_v2_tag() || !sig.key_data.is_empty() {",
+            )
+        ],
+        ua_test("--features zether --test zether_pool_published every_row_with_its_outcome"),
+        "secp256k1/another-key-signs-for-the-payee",
+    ),
+    # D-1: every reader of a path starts
+    (
+        "d1-ua-dart-not-a-reader",
+        [
+            (
+                ".github/ci_changes.py",
+                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n    ]\n',
+                '        "ua-rs-fndsa-wasm",\n    ]\n',
+            )
+        ],
+        "EVENT=workflow_dispatch FULL= python3 .github/ci_changes.py",
+        "AssertionError",
+    ),
+    # D-2: ua-qt's build runs the spend/view lists through ua-cxx's C++ test
+    (
+        "d2-qt-cxx-test-dropped",
+        [
+            (
+                "clients/ua-qt/CMakeLists.txt",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows)",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows)",
+            )
+        ],
+        "python3 scripts/vector_refusals.py --check",
+        "ua-qt: reader 'custody_attest_rows' does not occur",
+    ),
+    # C-7: point 4 matches a definition, word lists are closed
+    (
+        "c7-reader-by-substring",
+        [
+            (
+                "scripts/vector_refusals.py",
+                "            elif not defined(test, src.read_text()):",
+                "            elif test not in src.read_text():",
+            )
+        ],
+        "python3 scripts/test_vector_refusals.py",
+        "test_reader_named_only_in_passing",
+    ),
+    (
+        "c7-words-open",
+        [
+            (
+                "scripts/vector_refusals.py",
+                '"fields": {"outcome": vocab(codes=False, words=("verified", "notVerified", "Argument"))},',
+                '"fields": {"outcome": vocab(words=("verified", "notVerified"))},',
+            )
+        ],
+        "python3 scripts/test_vector_refusals.py",
+        "test_closed_words_are_closed",
+    ),
+    # B-6 / B-7: the Python door, one call and typed slots
+    (
+        "b6-py-door-retries",
+        [
+            (
+                "clients/ua-py/scaas_ua/wallet.py",
+                "        _ok(fn(*lead, _text(cmd), _text(request), C.byref(hc), buf, C.byref(n)))\n"
+                "        return buf.raw[: n.value - 1].decode()  # *out_len counts the NUL",
+                "        return _str(fn, *lead, _text(cmd), _text(request), C.byref(hc), cap=POOL_OUT)",
+            )
+        ],
+        "cd clients/ua-py && python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
+        "('UABuffer', 2) != ('UABuffer', 1)",
+    ),
+    (
+        "b7-py-slot-untyped",
+        [
+            (
+                "clients/ua-py/scaas_ua/wallet.py",
+                "    if v is not None and not isinstance(v, kind):",
+                "    if False:",
+            )
+        ],
+        "cd clients/ua-py && python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
+        "test_door_one_call_and_typed_slots",
+    ),
+    (
+        "b7-go-nil-signer",
+        [
+            (
+                "clients/ua-go/wallet/wallet.go",
+                "\t\tif k == nil { // review B-7",
+                "\t\tif k == nil && false { // review B-7",
+            )
+        ],
+        "cd clients/ua-go && LD_LIBRARY_PATH=$PWD/../ua-c/target/release ../../scripts/capped"
+        " go test -count=1 -run TestPoolNilSignerRefused ./wallet/",
+        "--- FAIL: TestPoolNilSignerRefused",
+    ),
+    # B-4: the test feature builds a debug library only
+    (
+        "b4-release-with-vectors",
+        [
+            (
+                "clients/ua-c/src/lib.rs",
+                '#[cfg(all(feature = "vectors", not(debug_assertions)))]\ncompile_error!',
+                '#[cfg(all(feature = "vectors", not(debug_assertions), any()))]\ncompile_error!',
+            )
+        ],
+        "cd clients/ua-c && ../../scripts/capped cargo test --locked --test refuse_vectors release_build_refuses_the_test_feature",
+        "a release build with the test feature `vectors` compiled",
+    ),
+    # F-5: the bytes entries refuse an evaluation word >= r
+    (
+        "f5-proof-reduced",
+        [
+            (
+                "clients/zether-prover/pool/src/strict.rs",
+                "        .any(|w| fr_from_be32(w).is_none())\n    {\n        return Err(Check::Scalar);\n    }\n    proof_from(proof)",
+                "        .any(|w| fr_from_be32(w).is_none() && false)\n    {\n        return Err(Check::Scalar);\n    }\n    proof_from(proof)",
+            )
+        ],
+        ua_test("--features zether,vectors --test zether_pool_deposit_hidden signed_after_proving"),
+        "proof: a scalar",
     ),
 ]

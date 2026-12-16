@@ -1,0 +1,22 @@
+# rv mutants at commit b72c11fe1 (name | outcome | test)
+c1-js-passed-byte-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+c1-js-hash2-reduces | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+c1-js-leaf-unchecked | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+c1-js-memo-passed-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+c1-rs-passed-byte-kept | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_delivery opening_rows
+c3-js-family-2 | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+c3-rs-family-2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_wire request_rows
+c4-js-tier-scope | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+c4-rs-tier-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_view malformed_rows
+cxf9-dart-not-frozen | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'built_structs_are_snapshots'
+c2-rs-key-data-not-hashed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_published every_row_with_its_outcome
+d1-ua-dart-not-a-reader | killed | EVENT=workflow_dispatch FULL= python3 .github/ci_changes.py
+d2-qt-cxx-test-dropped | killed | python3 scripts/vector_refusals.py --check
+c7-reader-by-substring | killed | python3 scripts/test_vector_refusals.py
+c7-words-open | killed | python3 scripts/test_vector_refusals.py
+b6-py-door-retries | killed | python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots
+b7-py-slot-untyped | killed | python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots
+b7-go-nil-signer | killed | LD_LIBRARY_PATH=$PWD/../ua-c/target/release ../../scripts/capped go test -count=1 -run TestPoolNilSignerRefused ./wallet/
+b4-release-with-vectors | killed | ../../scripts/capped cargo test --locked --test refuse_vectors release_build_refuses_the_test_feature
+f5-proof-reduced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_deposit_hidden signed_after_proving
+20 mutants, 19 killed, 1 survived (0 killed elsewhere), 0 not loaded
