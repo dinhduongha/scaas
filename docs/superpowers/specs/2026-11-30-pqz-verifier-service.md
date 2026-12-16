@@ -288,8 +288,9 @@ for an `msig` `msigOf`).
   "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
   with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
   lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
-  `secp256k1` is not detected at start; it signs as a native UA of its own, only for a token that names that UA (a
-  token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`), and its start line prints its UA for the operator's
+  `secp256k1` is not detected at start; it signs as a native UA of its own, its verdicts and ordinary probes only for a
+  token that names that UA (a token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`; a proposal probe signs
+  the fixed probe statement whatever verifier the token names, as for every kind), and its start line prints its UA for the operator's
   compare against the token's verifier.
 - **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
   the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
@@ -327,8 +328,9 @@ for an `msig` `msigOf`).
   2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
   verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
   and the group's answer with the median `validUntil` is returned. An answer counts only if its `pqzVerdict` is an
-  object with a readable `validUntil`; any other 2xx answer is malformed and never a vote, so answers without
-  `pqzVerdict` never agree as empty content.
+  object with every field of the `PqzVerdict` type (§2) present and readable as its type; any other 2xx answer is
+  malformed and never a vote, so answers without `pqzVerdict`, or holding only its `validUntil`, never agree as empty
+  content.
 
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.

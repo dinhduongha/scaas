@@ -379,8 +379,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   them; today's verdict route is unauthenticated, so the loopback default of P17 is the guard until the lean service
   is built; a keystore's 32 bytes do not say their kind: under a post-quantum kind a keystore of another kind derives
   another UA and is refused at start as not registered, while under the `secp256k1` setting no record is read, so a
-  keystore of another kind starts as a native UA of its own and signs only for a token that names that UA (the
-  token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`); the start line prints the UA, the operator's check
+  keystore of another kind starts as a native UA of its own and signs verdicts and ordinary probes only for a token
+  that names that UA (the token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`; a proposal probe signs the
+  fixed probe statement whatever verifier the token names, as for every kind); the start line prints the UA, the operator's check
   against the token's verifier; a key's bytes are never reused under another kind); **UNAUDITED**.
 - [ ] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
 - [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
