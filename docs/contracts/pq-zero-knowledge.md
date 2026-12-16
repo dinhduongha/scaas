@@ -2784,13 +2784,36 @@ only as one of:
 | `p256` | `0x0101` | EIP-7951 where probed, else OpenZeppelin's Solidity verifier |
 | `webauthn-p256` | `0x0100` | as `p256`, plus SHA-256 |
 | `mldsa44`, `mldsa65` | `0x0130`, `0x0131` | the SCaaS ML-DSA precompile where probed, else pure Solidity on the cached expanded key (`expandKey` first, [CTR-UA-0023](accounts.md#CTR-UA-0023)) |
+| `mldsa87` | `0x0134` | **PLANNED** (owner 2026-12-16): the ML-DSA-87 precompile where probed, else pure Solidity only on the cached expanded key (three parts, [CTR-UA-0039](accounts.md#CTR-UA-0039); an incomplete cache: `UAKeyNotCached`, the verdict refused) |
+| `fndsa512`, `fndsa1024` | `0x0132`, `0x0135` | **PLANNED** (owner 2026-12-16): pure Solidity (`FndsaVerifier`), no cache; the Falcon precompile where the deploy rule takes it ([accounts.md](accounts.md#fndsa-precompile-path)) |
+| `slhdsa128s` | `0x0133` | **PLANNED** (owner 2026-12-16): pure Solidity, no precompile, no cache |
 | `msig` | `0x0120` | k-of-n of the kinds above, one level, within the registry's aggregate budget |
 
 A derived verifier must be registered on this chain first (`kindOf = 0`: `PqzVerifierUnregistered(bytes32)`; `pqzSetVerifier(0)`
 is refused the same way, so 0 is never a pending verifier); any other kind, an `msig` member included, reverts
-`PqzVerifierKind(uint16)` (`mldsa87`, the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`). A listed kind
+`PqzVerifierKind(uint16)` (the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`; until the **PLANNED** rows
+are built also `mldsa87`, `fndsa512`, `fndsa1024`, `slhdsa128s`). A listed kind
 is no liveness guarantee: the registry's budget and the chain's gas limit still apply. Recommended: a transferable k-of-n `msig` of
 derived keys held by separate parties (for example 2-of-3 `secp256k1` / `p256`, or `mldsa65` members for the post-quantum horizon).
+
+<a id="verifier-bound"></a>**The verifier's gas bound** (**PLANNED**; owner 2026-12-16, [decisions](../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16):
+the figures per kind and the known limit are there). Wherever the shape is taken strictly (init, a proposal, a confirm), a
+verifier whose verdict check plus the rest of the operation cannot fit one transaction is refused `PqzVerifierGas`:
+accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` and `REST + 64 · A ≤ cap`, the form of the PQZ holder's debit
+bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
+
+| Term | What it counts |
+|---|---|
+| `cap` | the registry's `txGasCap()`: EIP-7825's 2^24 per transaction on the SCaaS chains and Ethereum; not a block limit |
+| `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it |
+| `⌊W / 63⌋ + 5,000` | the hold of the call into the registry |
+| `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs) |
+| `REST` | per parameter set, generated (never hand-edited): the regular gas of the full relayed transaction (`mtxExecute`, a classical envelope signer) of the costliest verdict-carrying entry of an `OFFCHAIN` token at that set, each entry at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure, rounded up to 1,000 |
+
+The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. The bound is necessary, not
+sufficient: a relayed debit checks three signatures (envelope signer, holder, verifier), and a holder verified in Solidity adds
+its own cap; three cached `mldsa65` are 17,850,000, over 2^24, so on a chain without the precompile a PQ holder relays through a
+classical envelope signer.
 
 - **Frozen shape.** At each assignment (init, confirm) the token stores `pqzVerifierShape = keccak256` of: a native id's code hash
   (no code: `keccak256("")`); a derived single key's kind; an `msig`'s structure (threshold, each member's kind, id, weight) with

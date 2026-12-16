@@ -209,6 +209,25 @@ decodes it in `_init`, so the encoding moves for every kind (the regulated spec 
   without a transfer through the notice period. **Recommended: a transferable k-of-n `msig`** of derived keys (no native slots):
   for example 2-of-3 `secp256k1` / `p256` held by separate parties, or `mldsa65` members for the post-quantum horizon.
 
+**Change (owner 2026-12-16; PLANNED, UNAUDITED): AV-3 widened and bounded.** AV-3's table was written 2026-11-08, before
+`FndsaVerifier`, `mldsa87` and the expanded-key caches were built. The list now lives in one place,
+[pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028); the rule, the bound's terms, the figures and
+their source are the Change on [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16). In short:
+
+- **Added:** `fndsa512`, `fndsa1024`, `slhdsa128s` (pure Solidity, no precompile, no cache) and `mldsa87` (without a
+  precompile only on its cached expanded key), each as a single key and as an `msig` member. The first bullet above no
+  longer lists `mldsa87` among the refused kinds; the frozen shape's formula is unchanged.
+- **AV-3a, the bound.** At init, a proposal and a confirm (the strict path), a shape whose verdict check plus the rest
+  of the operation cannot fit EIP-7825's 2^24 per transaction (the registry's `txGasCap()`) is refused
+  `PqzVerifierGas`: `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` and `REST + 64 · A ≤ cap`. `REST` is per parameter
+  set: the costliest verdict-carrying entry of an `OFFCHAIN` token there, as a full relayed transaction. An `msig`
+  sums its members' caps over its dearest minimal authorizing set. The read that is not strict is unchanged.
+- **§7 follows:** "every row fits 2^24 at every set" held for the 2026-11-08 kinds on the debits measured then; with
+  the pool entries and the added kinds the bound decides per shape and set, and the build measures an `OFFCHAIN`
+  entry with a verdict of each added kind (the plan's Task 24c).
+- **Known limit:** three signatures a relayed debit (envelope signer, holder, verifier); three cached `mldsa65` are
+  17,850,000, over 2^24; a PQ holder relays through a classical envelope signer.
+
 ### 4.2 Fixed or transferable; the transfer (C4)
 
 **AV-4.**
