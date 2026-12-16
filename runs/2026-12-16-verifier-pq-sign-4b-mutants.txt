@@ -1,4 +1,4 @@
-# 4b mutants at commit 0a840afb8 (name | outcome | test)
+# 4b mutants at commit 35c7434f3 (name | outcome | test)
 4b the signature put back into the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
 4b validUntil put back into the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
 4b the content left out of the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier

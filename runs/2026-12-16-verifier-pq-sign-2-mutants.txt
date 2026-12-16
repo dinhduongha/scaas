@@ -1,4 +1,4 @@
-# 2 mutants at commit a7f57259b (name | outcome | test)
+# 2 mutants at commit 35c7434f3 (name | outcome | test)
 2 the checksum check skipped (ua-rs) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
 2 the word-count check removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
 2 both sources resolved by preference (the keystore wins) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file

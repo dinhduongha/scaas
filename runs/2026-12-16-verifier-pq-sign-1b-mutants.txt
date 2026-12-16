@@ -1,4 +1,4 @@
-# 1b mutants at commit 5fb808375 (name | outcome | test)
+# 1b mutants at commit 35c7434f3 (name | outcome | test)
 1b the both-forms refusal removed (the env value wins) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
 1b the bound removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
 1b the empty-file refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file

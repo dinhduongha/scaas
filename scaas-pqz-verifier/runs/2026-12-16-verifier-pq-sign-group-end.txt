@@ -1,0 +1,25 @@
+# verifier-pq-sign group end (plan Task 5 Step 4), on the tree of 51a9397af (the mutant lists ran on 35c7434f3 with
+# 51a9397af's two test configs and runner change in the work tree; Task 2's list again after its retarget).
+# Full output: git-ignored logs. UNAUDITED.
+step | commit | rc | counts
+G-svc default set (cargo test; clippy --all-targets -D warnings) | 51a9397af | 0; 0 | 14 suites ok
+G-svc n2048-kmax1024 (--no-default-features --features set-<set>, --no-fail-fast) | 51a9397af | 101; 0 | 12 suites ok; 3 tests fail, see note
+G-svc n2560-kmax16384 (same) | 51a9397af | 101; 0 | 12 suites ok; 3 tests fail, see note
+G-svc n2816-kmax65536 (same) | 51a9397af | 101; 0 | 12 suites ok; 3 tests fail, see note
+G-svc CI scope at the three other sets (--bins --lib --test service) | 51a9397af | 0 | ok
+G-anvil (--ignored: verdict_lands_on_anvil, mldsa65_verdict_lands_on_anvil, verifier_ua_usable_before_it_serves) | 35c7434f3 | 0 | 3 passed
+G-deny scaas-pqz-verifier, scaas-rpc, scaas-sdk (cargo deny check -D index-failure; cargo audit) | 51a9397af | 0 | aws-lc-rs absent; alloy-signer-local not a normal dependency of the verifier
+mutants 0a | 35c7434f3 | 0 | 6 of 6 killed
+mutants 1 | 35c7434f3 | 0 | 4 of 4 killed
+mutants 1b | 35c7434f3 | 0 | 5 of 5 killed
+mutants 2 | 35c7434f3 | 0 | 7 of 7 killed (rerun after the retarget)
+mutants 3 | 35c7434f3 | 0 | 5 of 5 killed
+mutants 4 | 35c7434f3 | 0 | 6 of 6 killed
+mutants 4a | 35c7434f3 | 0 | 3 of 3 killed
+mutants 4b | 35c7434f3 | 0 | 6 of 6 killed
+mutants 5 | 35c7434f3 | 0 | 1 of 1 killed
+Q10 (gas per shape on the stock Nethermind copy) | - | - | not run: it runs through the Docker plan's Part C (branch docker-bundle)
+# Note: at the three other sets the failing tests are tests/pq_key.rs secp256k1_control_through_the_seam and
+# mldsa65_from_the_keystore_signs_the_verdict, and the base's tests/verdict_key.rs verdict_vectors_same_as_alloy_path:
+# each reads smartcontracts/vectors/pqz/<set>/verdict.json, which the contracts' writer commits for the default set
+# only (NotFound at the others). CI runs the crate at the other sets with --bins --lib --test service.

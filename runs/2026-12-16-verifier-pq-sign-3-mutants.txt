@@ -1,4 +1,4 @@
-# 3 mutants at commit 905ce5d5f (name | outcome | test)
+# 3 mutants at commit 35c7434f3 (name | outcome | test)
 3 the refusal of a secp256k1 key removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test normal_mode
 3 the two settings merged into one | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test normal_mode
 3 the refusal moved after the listener binds | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test normal_mode
