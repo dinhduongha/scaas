@@ -1,0 +1,140 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The bundle's images, built locally and never pushed (ARCH-POS-0045, ARCH-POS-0027; plan
+# docs/superpowers/plans/2026-12-16-node-verifier-docker.md). From the repository root, in the foreground, never inside
+# scripts/capped or timeout (Docker runs outside both: this script caps the build itself):
+#   docker/build.sh node                          scaas/scaas-node:local
+#   PQZ_SET=<set> docker/build.sh verifier        scaas/scaas-pqz-verifier:<set> (no default set)
+#   docker/build.sh context <image> <dir>         write the build context of scaas-node or scaas-pqz-verifier into <dir>
+#                                                 (empty, made by the caller) and print the context path to use
+# The verifier: the set's reviewed library hash and self-test hash are read from Nethermind.Pqz/SelfTest.cs (the one
+# pin, as pqz-core/nethermind/build-image.sh reads them); pqz-core/nethermind/Dockerfile's ffi-export target builds the
+# library from the same context and must give that hash (this script's compare), then the verifier Dockerfile builds it
+# again from the tree the service builds from and requires it too (the Dockerfile's compare, owner ruling 1).
+# Docker bypasses scripts/capped: every build gets a memory cap (MEM, scripts/capped's 3 GB) and the Dockerfiles cap
+# cargo at 2 jobs; one build at a time on this machine (a lock). Short lines on stdout (a heartbeat every 30 s); the
+# full output in docker/runs/<date>-build-<tag>.log (git-ignored), the checks in docker/runs/build-<tag>.txt.
+set -eu
+cd "$(dirname "$0")/.."
+ROOT=$(pwd)
+MEM=3g
+SELFTEST_CS=pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
+say() { echo "[build] $*"; }
+fail() {
+    say "FAIL $*"
+    exit 1
+}
+
+# the context of image $1 into the empty directory $2: the root, or (a worktree whose vendor/ holds links into another
+# checkout, which no build stage can follow, F10) a copy of the paths the image's ignore file admits, the vendor packages
+# copied, the core group installed and checked. Prints the context path.
+context() {
+    ig=docker/$1/Dockerfile.dockerignore
+    [ -f "$ig" ] || fail "no image $1"
+    if [ -z "$(find vendor -maxdepth 1 -type l)" ]; then
+        echo "$ROOT"
+        return
+    fi
+    c=$2/ctx
+    mkdir -p "$c/vendor"
+    paths=$(sed -n 's/^!//p' "$ig" | grep -v -e '^vendor/' -e '^smartcontracts/evm/lib')
+    # shellcheck disable=SC2086 # one pattern per word: the admitted paths hold no space
+    git ls-files -coz --exclude-standard -- $paths | tar -c --null -T - | tar -x -C "$c"
+    sed -n 's/^!vendor\/\([^/]*\)$/\1/p' "$ig" | while read -r P; do
+        cp -RL "vendor/$P" "$c/vendor/"
+    done
+    mkdir -p "$c/scripts" && cp -p scripts/vendor.sh "$c/scripts/vendor.sh"
+    { sh "$c/scripts/vendor.sh" install core && sh "$c/scripts/vendor.sh" check core; } >"$2/vendor.log" 2>&1 ||
+        fail "the copied vendor core group fails its check (scripts/vendor.sh check core; $2/vendor.log)"
+    echo "$c"
+}
+
+what=${1:?node, verifier or context}
+if [ "$what" = context ]; then
+    context "${2:?image}" "${3:?directory}"
+    exit 0
+fi
+
+# never inside scripts/capped (its scope would hold a slot for a build that runs in the Docker daemon) or timeout
+[ -z "${CAPPED_SCOPE:-}" ] || fail "inside scripts/capped: run docker/build.sh directly (it caps the build itself)"
+p=$$
+while [ "${p:-1}" -gt 1 ]; do
+    [ "$(cat "/proc/$p/comm" 2>/dev/null)" != timeout ] || fail "inside timeout: run it in the foreground"
+    p=$(sed -n 's/^.*) [A-Za-z] \([0-9]*\) .*/\1/p' "/proc/$p/stat" 2>/dev/null)
+done
+ARGS=
+case $what in
+    node) NAME=scaas-node TAG=scaas/scaas-node:local REF=scaas-node ;;
+    verifier)
+        SET=${PQZ_SET:?PQZ_SET: the parameter set of the verifier image (no default)}
+        NAME=scaas-pqz-verifier TAG=scaas/scaas-pqz-verifier:$SET REF=scaas-pqz-verifier-$SET
+        EXP=$(sed -n 's/.*Set = "'"$SET"'",.*ExpectedLibrarySha256 = "\([0-9a-f]\{64\}\)";.*/\1/p' $SELFTEST_CS)
+        SELF=$(sed -n 's/.*Set = "'"$SET"'", ExpectedHash = "\([0-9a-f]\{64\}\)".*/\1/p' $SELFTEST_CS)
+        [ ${#EXP} = 64 ] && [ ${#SELF} = 64 ] || fail "no ExpectedLibrarySha256 / ExpectedHash for set $SET in $SELFTEST_CS"
+        ARGS="--build-arg PQZ_SET=$SET --build-arg FFI_SHA256=$EXP --build-arg SELFTEST=$SELF"
+        ;;
+    *) fail "unknown image $what (node, verifier)" ;;
+esac
+mkdir -p docker/runs
+LOG=docker/runs/$(date +%F)-build-$REF.log
+REC=docker/runs/build-$REF.txt
+: >"$LOG"
+# one build at a time on this machine
+LOCK=${XDG_CACHE_HOME:-$HOME/.cache}/scaas-docker-build.lock
+mkdir -p "$(dirname "$LOCK")"
+exec 9>"$LOCK"
+flock -n 9 || {
+    say "another docker/build.sh holds the lock: waiting"
+    flock 9
+}
+# the commit, `-dirty` when a built path differs from it (untracked files included)
+COMMIT=$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker scaas-node scaas-pqz-verifier clients pqz-core)" ] || echo -dirty)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT INT TERM
+CTX=$(context "$NAME" "$T")
+[ "$CTX" = "$ROOT" ] || say "context: a copy of the admitted paths (vendor/ holds links), core group checked"
+B="docker build --progress plain --resource memory=$MEM"
+# BuildKit's plain lines are '#<step> <seconds> <text>': one heartbeat line per step and 30 s; rc kept by a marker
+build() {
+    { $B "$@" 2>&1 || echo "[build] rc=$?"; } | tee -a "$LOG" |
+        awk '/^#[0-9]+ [0-9.]+ / { s = int($2 / 30); if (s > seen[$1]) { seen[$1] = s; print "[build] ... " $1 " " int($2) " s" } }
+            /^\[build\] rc=/ { bad = 1 } END { exit bad }'
+}
+t0=$(date +%s)
+if [ "$what" = verifier ]; then
+    say "libpqz_ffi.so of $SET: pqz-core/nethermind/Dockerfile ffi-export from this context (memory cap $MEM, cargo -j 2)"
+    build -f pqz-core/nethermind/Dockerfile --build-arg PQZ_SET="$SET" --target ffi-export -o "$T/ffi" "$CTX" ||
+        fail "the library build failed ($LOG)"
+    GOT=$(sha256sum "$T/ffi/libpqz_ffi.so" | cut -d' ' -f1)
+    [ "$GOT" = "$EXP" ] || fail "libpqz_ffi.so of $SET is $GOT, the reviewed one $EXP (no image built)"
+    say "libpqz_ffi.so of $SET = the reviewed $EXP"
+fi
+say "$TAG: building (memory cap $MEM, cargo -j 2, commit $COMMIT)"
+# shellcheck disable=SC2086 # ARGS: build arguments, one per word
+build -f "docker/$NAME/Dockerfile" $ARGS --build-arg COMMIT="$COMMIT" -t "$TAG" "$CTX" || fail "$TAG: the image's build failed ($LOG)"
+say "$TAG: built in $(($(date +%s) - t0)) s"
+# the checks after the build (P5, P9, P15, the labels); the record
+{
+    echo "# docker/build.sh $what: $TAG, $(date -u +%FT%TZ), commit $COMMIT, memory cap $MEM, cargo -j 2"
+    [ "$what" = node ] || echo "set $SET: libpqz_ffi.so built from this context $GOT = SelfTest.cs ExpectedLibrarySha256 $EXP"
+    docker image inspect "$TAG" --format 'id {{.Id}} size {{.Size}} user {{.Config.User}} RepoDigests {{json .RepoDigests}}'
+    docker image inspect "$TAG" --format '{{range $k, $v := .Config.Labels}}{{$k}}={{$v}}{{"\n"}}{{end}}' |
+        grep -E '^(scaas|org\.opencontainers\.image\.revision)'
+    echo "## ldd of the binary in the image"
+    docker run --rm --network none --memory 256m --cpus 1 --entrypoint ldd "$TAG" "/usr/local/bin/$NAME"
+} >"$REC" 2>&1 || fail "$TAG: inspect ($REC)"
+U=$(docker image inspect "$TAG" --format '{{.Config.User}}')
+case $U in
+    0 | 0:* | root* | "") fail "$TAG: user '$U' (P5: a fixed non-zero uid)" ;;
+esac
+[ "$(docker image inspect "$TAG" --format '{{json .RepoDigests}}')" = "[]" ] || fail "$TAG: RepoDigests not empty (P15)"
+if [ "$what" = verifier ]; then
+    L=$(docker image inspect "$TAG" --format '{{index .Config.Labels "scaas.pqz.set"}} {{index .Config.Labels "scaas.pqz.ffi.sha256"}} {{index .Config.Labels "scaas.pqz.selftest"}}')
+    [ "$L" = "$SET $EXP $SELF" ] || fail "$TAG: labels '$L', want '$SET $EXP $SELF' (P9)"
+fi
+OUT=$(docker run --rm --network none --memory 256m --cpus 1 "$TAG" 2>&1 || :)
+case $OUT in
+    *"/etc/$NAME/"*) echo "binary runs: its own refusal without a configuration" >>"$REC" ;;
+    *) fail "$TAG: the binary did not print its refusal: $(echo "$OUT" | tail -n 1)" ;;
+esac
+say "$TAG: ok (user $U, never pushed, record $REC)"

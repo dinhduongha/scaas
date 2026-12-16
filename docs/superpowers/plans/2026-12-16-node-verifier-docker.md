@@ -31,7 +31,7 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 and 1 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
 pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
@@ -230,10 +230,10 @@ bundle up (Part C's harness).
 
 No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-entry.txt`.
 
-- [ ] **Step 1:** `scripts/vendor.sh check`; `python3 scripts/docs_check.py check`; record the commit.
-- [ ] **Step 2:** confirm F1 … F11 on the branch's tree, one line each with the file and line that shows it. A fact
+- [x] **Step 1:** `scripts/vendor.sh check`; `python3 scripts/docs_check.py check`; record the commit.
+- [x] **Step 2:** confirm F1 … F11 on the branch's tree, one line each with the file and line that shows it. A fact
   that no longer holds stops the plan at the task it feeds.
-- [ ] **Step 3:** list what each release binary needs at run time (`ldd`, files opened at start): the shared
+- [x] **Step 3:** list what each release binary needs at run time (`ldd`, files opened at start): the shared
   libraries the runtime base must hold, and that no CA bundle is needed (F8); and the verifier's health probe (it
   has no health route, F2: a TCP connect run inside the container) with the tool that runs it, and the node's
   (`/healthz` on the admin listener) with its tool. Confirm, with file and line, that the node's admin listener binds
@@ -243,11 +243,11 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   scripts' `clientkeys` signer). Tasks 1
   and 2 require the runtime base to hold the probe tools; a probe that needs a crate change stops the plan here as
   an owner question.
-- [ ] **Step 4:** run the library-hash check (`ffi-hashes.sh`, or the Nethermind Dockerfile's `ffi-export` target)
+- [x] **Step 4:** run the library-hash check (`ffi-hashes.sh`, or the Nethermind Dockerfile's `ffi-export` target)
   at the four sets on the branch's tree and record each set's hash beside its pin: the verifier links the library
   statically, so a tree whose `pqz-core` is not the reviewed one cannot build any verifier image (no `FFI_REV`
   split). A mismatch is reported before any bundle file is written, never a pin edit.
-- [ ] **Step 5:** settle P20 with one `docker compose config` and one run of a throwaway service under the temp
+- [x] **Step 5:** settle P20 with one `docker compose config` and one run of a throwaway service under the temp
   directory: a file secret's owner and mode in the container are the host file's. Record how the service's uid
   meets the file (the README's `chown` to the image's uid, or the service's user from a variable whose default is
   the image's: the implementer's, under P20), with these three facts written beside the choice: an unprivileged
@@ -257,25 +257,25 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   documented restart policy, or from a run on an isolated daemon of the harness's own (its own data root and socket
   under the temp directory), never by restarting the shared daemon (Global Constraints: the live testnet runs on
   it); the record names which source settled it.
-- [ ] **Step 6:** commit the record.
+- [x] **Step 6:** commit the record.
 
 ### Task 1: The node image (P3, P5, P8, P14, P15)
 
-- [ ] **Step 1 (red):** write in `docker/test_bundle.py` the static tests of P8 (every `FROM` and the frontend by
+- [x] **Step 1 (red):** write in `docker/test_bundle.py` the static tests of P8 (every `FROM` and the frontend by
   digest; the Rust digest equal to the Nethermind Dockerfile's, read from that file), P3 (the ignore file starts
   from `*`; every re-admitted path is one the Dockerfile copies) and P14 (the build script's cap, job count and its
   refusal inside `capped` and `timeout`), and the image tests of P5 (user) and P15. Run: they fail, no file exists.
-- [ ] **Step 2:** write the Dockerfile and its ignore file. Required: a build stage on the pinned Rust image that
+- [x] **Step 2:** write the Dockerfile and its ignore file. Required: a build stage on the pinned Rust image that
   checks the compiler line and the vendor core group before cargo, builds `scaas-node` `--release --locked -j 2`;
   a runtime stage on a digest-pinned base of the same distribution release as the build image, holding the binary,
   the licence, a fixed numeric user, no shell script of ours, no package manager run without a pinned snapshot; the
   default command is the node with a configuration path under a mounted directory; labels for the commit and the
   toolchain. The same image runs `store init`, `addresses` and `keystore new` as one-off commands.
-- [ ] **Step 3:** write `docker/build.sh` for the node: the context (the root, or a checked copy when `vendor/`
+- [x] **Step 3:** write `docker/build.sh` for the node: the context (the root, or a checked copy when `vendor/`
   holds links, F10), the capped build, then the checks: the labels, empty `RepoDigests`, the user, `--version`
   runs, the record.
-- [ ] **Step 4:** build once; G-static, G-image green; G-fmt.
-- [ ] **Step 5:** the task's mutants: a `FROM` by tag only; another Rust digest; the compiler check removed; the
+- [x] **Step 4:** build once; G-static, G-image green; G-fmt.
+- [x] **Step 5:** the task's mutants: a `FROM` by tag only; another Rust digest; the compiler check removed; the
   vendor check removed; `USER` removed; the ignore file's `*` removed; the memory cap removed from the build line;
   `-j 2` removed. Each killed by the test of its property.
 - [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record.

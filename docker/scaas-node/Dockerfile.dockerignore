@@ -1,0 +1,23 @@
+# context = the repository root; only what docker/scaas-node/Dockerfile copies (P3)
+*
+!LICENSE
+!rust-toolchain.toml
+!scripts/vendor.sh
+!vendor/falcon-rs-0.3.1
+!vendor/falcon-rs-0.4.0
+!vendor/openzeppelin-contracts-5.7.0
+!vendor/forge-std-1.17.0
+!smartcontracts/evm/lib
+!clients/scaas-rpc
+!clients/ua-rs
+!scaas-node
+!smartcontracts/vectors/governance/governance_bits.json
+!smartcontracts/algorand/artifacts.json
+!smartcontracts/evm/chain-uids.json
+!smartcontracts/evm/release-data/PqChatStore.json
+# never in a context, even under an admitted directory
+**/target
+**/runs
+**/.env
+**/.env.*
+**/node_modules
