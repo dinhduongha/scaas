@@ -696,7 +696,9 @@ contract PqzNormalTest is PqzFixture {
 
     /// W-B / CTR-ZTH-0020: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
     /// verifier gets tokens whose verdicts come from `PqzSafety.PQZ` only, for PQZL or PQZH only, after the self-test
-    /// (the init check is the second line).
+    /// (the init check is the second line). The first line, the pool release's publication, refuses a verifier not
+    /// bound to `PqzSafety.PQZ` (PWR-0016's Change of 2026-12-16, `PqzPoolPublishOrder.t.sol`): to reach the init check,
+    /// the fake answers `PqzSafety.PQZ` while the release is published and its own address after.
     function test_initPinsThePrecompile() public {
         assertEq(factory.tokenEnvOf(IOpenFactory.TokenKind.NORMAL_PQZ, 1).deps[0], address(pqv));
         address fake = address(0xFA4E);
@@ -706,6 +708,8 @@ contract PqzNormalTest is PqzFixture {
         for (uint256 i; i < 3; ++i) {
             address fv = address(new FakePqzVerifier(pre[i], ids[i]));
             OpenFactory g = EnvKit.factory(registrar, PQZ_UID, 0);
+            bytes memory bound = abi.encodeWithSignature("PRECOMPILE()");
+            vm.mockCall(fv, bound, abi.encode(PQZ));
             Catalogue.release(
                 g,
                 IOpenFactory.TokenKind.NORMAL_PQZ,
@@ -713,6 +717,7 @@ contract PqzNormalTest is PqzFixture {
                 pqzEnv(address(g), PQZ_UID, address(reg), fv),
                 type(NormalPqzToken).creationCode
             );
+            vm.mockCall(fv, bound, abi.encode(pre[i])); // its own answer again
             vm.prank(registrar);
             g.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ, true, EnvKit.uidOf(address(g)));
             if (i == 2) vm.mockCall(PQZ, hex"0600000000", abi.encode(bytes32(0))); // the real pair, self-test failing

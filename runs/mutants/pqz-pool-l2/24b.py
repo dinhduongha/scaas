@@ -1,26 +1,24 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Task 24b's mutants (PWR-0016, the publish order on-chain): the kind 4 / 5 release's `validateEnv` asks op 6, then
-op 15. Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling.
+"""Task 24b's mutants (PWR-0016, the publish order on-chain): the kind 4 / 5 release's `validateEnv` asks op 6 (until
+T24b-7), then op 15. Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling.
 
-`publish-op15-unchecked` drops op 15; `publish-op6-unchecked` drops op 6's word; `publish-failed-read-as-absent` names a
-failed op 6 as no precompile; `publish-selftest-boolean` makes op 6's check through `PqzSafety.selfTest` (one boolean for
-two rows); `publish-failed-op15-accepted` takes a failed (starved) op 15 for the schedule; `publish-entered-without-verifier`,
+`publish-op15-unchecked` drops op 15; `publish-failed-op15-accepted` takes a failed (starved) op 15 for the schedule; `publish-entered-without-verifier`,
 `publish-entered-for-regulated` and `publish-entered-without-pool` drop one condition of the entry each (the last also
 sets the lane's `PqzSet.HAS_POOL` to false, the set without a pool, where its test runs: the lane's copy only, never the
 work tree's generated file); `publish-check-in-factory` moves a check into `OpenFactory` (a precompile-address check that adds no local:
-the deploy entry is at the stack limit)."""
+the deploy entry is at the stack limit).
+
+T24b-7 (owner 2026-12-16, PWR-0016's Change: op 6 dropped from `validateEnv`, the env verifier's `PRECOMPILE()` read
+instead) retired the three op 6 mutants `publish-op6-unchecked`, `publish-failed-read-as-absent` and
+`publish-selftest-boolean`; their outcomes stay in runs/2026-12-05-pqz-pool-l2-24b-mutants.txt at their commit. The
+verifier read's mutants are 24b7.py's."""
 
 LIB = "smartcontracts/evm/src/pqz/PqzStateLib.sol"
 SET = "smartcontracts/evm/src/pqz/PqzSet.sol"
 FAC = "smartcontracts/evm/src/factory/OpenFactory.sol"
 T = "test/pqz/pool/PqzPoolPublishOrder.t.sol"
-OP6 = (
-    "        (bool ok, bytes32 w) = _ask(6);\n"
-    "        if (!ok) revert IPqzToken.PublishPrecompileUnread();\n"
-    "        if (w != PqzSafety.SELFTEST) revert IPqzToken.PublishEnvVerifierNoPrecompile();\n"
-)
 OP15 = (
-    "        (ok, w) = _ask(15);\n"
+    "        (bool ok, bytes32 w) = _ask(15);\n"
     "        if (!ok) revert IPqzToken.PublishPrecompileUnread();\n"
     "        if (w != PqzSet.POOL_SELFTEST) revert IPqzToken.PublishPoolScheduleNotInForce();\n"
 )
@@ -37,46 +35,12 @@ def m(name, edits, test):
 MUTANTS = [
     m("publish-op15-unchecked", (LIB, OP15, ""), "test_publishOnChain_beforeSchedule_reverts"),
     m(
-        "publish-op6-unchecked",
-        (
-            LIB,
-            OP6,
-            "        (bool ok, bytes32 w) = _ask(6);\n        if (!ok) revert IPqzToken.PublishPrecompileUnread();\n",
-        ),
-        "test_publishOnChain_noPrecompile_reverts",
-    ),
-    m(
-        "publish-failed-read-as-absent",
-        (
-            LIB,
-            OP6,
-            (
-                "        (bool ok, bytes32 w) = _ask(6);\n"
-                "        if (!ok) revert IPqzToken.PublishEnvVerifierNoPrecompile();\n"
-                "        if (w != PqzSafety.SELFTEST) revert IPqzToken.PublishEnvVerifierNoPrecompile();\n"
-            ),
-        ),
-        "test_publishOnChain_precompileUnread_reverts",
-    ),
-    m(
-        "publish-selftest-boolean",
-        (
-            LIB,
-            OP6,
-            (
-                "        if (!PqzSafety.selfTest(PqzSafety.PQZ)) revert IPqzToken.PublishEnvVerifierNoPrecompile();\n"
-                "        (bool ok, bytes32 w) = (true, bytes32(0));\n"
-            ),
-        ),
-        "test_publishOnChain_precompileUnread_reverts",
-    ),
-    m(
         "publish-failed-op15-accepted",
         (
             LIB,
             OP15,
             (
-                "        (ok, w) = _ask(15);\n"
+                "        (bool ok, bytes32 w) = _ask(15);\n"
                 "        if (!ok) return;\n"
                 "        if (w != PqzSet.POOL_SELFTEST) revert IPqzToken.PublishPoolScheduleNotInForce();\n"
             ),

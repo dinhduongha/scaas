@@ -38,9 +38,10 @@ library PqzStateLib {
     ///         wrong one refuses only pool tokens), never Hedera, a registry with code. The mode is never inferred from a
     ///         missing dependency.
     ///         PWR-0016, the publish order on-chain: a kind 4 / 5 release under an env with a verifier, in a build with a
-    ///         pool, publishes only where the precompile answers op 6 with the set's `SELFTEST` and op 15 with its
-    ///         `POOL_SELFTEST`; each call's success and data read apart (`_publishOrder`). Kinds 12 and 13 share this
-    ///         function and never enter it.
+    ///         pool, publishes only where the env's verifier is bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; its
+    ///         constructor ran the set's self-test and the `R_REG` probe on this chain, so op 6 is not asked: PWR-0016's
+    ///         Change, owner 2026-12-16) and the precompile answers op 15 with the set's `POOL_SELFTEST`; each call's
+    ///         success and data read apart (`_publishOrder`). Kinds 12 and 13 share this function and never enter it.
     function validateEnv(address[] calldata d, bool hedera, address registry, uint8 kind) public view {
         if (
             d.length == 0 || d.length > 2 || hedera
@@ -53,18 +54,24 @@ library PqzStateLib {
             PqzSet.HAS_POOL && d[ENV_PQZ_VERIFIER] != address(0)
                 && (kind == TokenStore.KIND_NORMAL_PQZ || kind == TokenStore.KIND_WRAPPED_PQZ)
         ) {
-            _publishOrder();
+            _publishOrder(d[ENV_PQZ_VERIFIER]);
         }
     }
 
-    /// @dev Op 6, then op 15 (PWR-0016's rows): a failed call `PublishPrecompileUnread` (a starved one too: never an
-    ///      acceptance); op 6 answering anything but one `SELFTEST` word `PublishEnvVerifierNoPrecompile`, op 15 not asked;
-    ///      op 15 answering anything but one `POOL_SELFTEST` word `PublishPoolScheduleNotInForce`.
-    function _publishOrder() private view {
-        (bool ok, bytes32 w) = _ask(6);
-        if (!ok) revert IPqzToken.PublishPrecompileUnread();
-        if (w != PqzSafety.SELFTEST) revert IPqzToken.PublishEnvVerifierNoPrecompile();
-        (ok, w) = _ask(15);
+    /// @dev The verifier's binding, then op 15 (PWR-0016's rows and Change of 2026-12-16): `verifier.PRECOMPILE()`
+    ///      failing or answering anything but one word `PqzSafety.PQZ` `PublishEnvVerifierNoPrecompile`, op 15 not asked;
+    ///      op 15 failing `PublishPrecompileUnread` (a starved call too: never an acceptance), answering anything but one
+    ///      `POOL_SELFTEST` word `PublishPoolScheduleNotInForce`.
+    function _publishOrder(address verifier) private view {
+        address pqz = PqzSafety.PQZ;
+        bool bound;
+        assembly ("memory-safe") {
+            mstore(0, shl(224, 0x0709d0b1)) // PqzKeyVerifier.PRECOMPILE()
+            bound := staticcall(gas(), verifier, 0, 4, 0, 0x20)
+            bound := and(bound, and(eq(returndatasize(), 0x20), eq(mload(0), pqz)))
+        }
+        if (!bound) revert IPqzToken.PublishEnvVerifierNoPrecompile();
+        (bool ok, bytes32 w) = _ask(15);
         if (!ok) revert IPqzToken.PublishPrecompileUnread();
         if (w != PqzSet.POOL_SELFTEST) revert IPqzToken.PublishPoolScheduleNotInForce();
     }

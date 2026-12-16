@@ -21,14 +21,17 @@ import {PqzPoolFixture} from "./PqzPoolFixture.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
 
 /// @notice pqz-pool L2 Task 24b (PWR-0016, the publish order on-chain): a kind 4 / 5 pool release publishes only where the
-///         chain's precompile answers both self-tests, op 6 the set's `SELFTEST` and op 15 its `POOL_SELFTEST`; the check is
-///         the release's `validateEnv`, which the factory reaches by `staticcall` at every `deployTokenImplementation`.
+///         env's `PqzKeyVerifier` is bound to the precompile's address (its `PRECOMPILE()` read; owner 2026-12-16, T24b-7:
+///         op 6 dropped, the verifier's constructor ran the set's self-test and the `R_REG` probe on this chain) and the
+///         precompile answers op 15 with the set's `POOL_SELFTEST`; the check is the release's `validateEnv`, which the
+///         factory reaches by `staticcall` at every `deployTokenImplementation`.
 ///         Entered only for kinds 4 and 5, in a build with a pool, under an env with a verifier. Every deploy here goes
 ///         through the factory, on the priced stand-in at the precompile's address. UNAUDITED.
 contract PqzPoolPublishOrderTest is PqzPoolFixture {
     uint256 internal constant PRICE = 1 << 24;
     bytes internal constant OP6 = hex"0600000000";
     bytes internal constant OP15 = hex"0f00000000";
+    bytes internal constant BOUND = hex"0709d0b1"; // PqzKeyVerifier.PRECOMPILE()
     /// `OpenFactory`'s init and runtime code (the artifact's hex strings, library placeholders included) at the task's
     /// parent commit: the check is the release's, the factory does not move.
     bytes32 internal constant FACTORY_INIT = 0x1c52e6aa821121805b13035155b96b1fc943aa8e3f318108a2bbe282a2f28760;
@@ -148,7 +151,7 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
         return _calls(vm.stopAndReturnStateDiff(), data);
     }
 
-    /// `r` refused `PublishEnvVerifierNoPrecompile()`, op 15 not asked.
+    /// `r` refused `PublishEnvVerifierNoPrecompile()`, op 15 not asked (`_calls` sees the stand-in's op 15, never a mock).
     function _refusedNoOp15(Rel memory r) internal {
         vm.startStateDiffRecording();
         try this.deployExt(r, admin) {
@@ -165,13 +168,14 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
 
     // ------------------------------------------------------------------ the rows
 
-    /// Both words: published; one op 6 and one op 15 at the precompile's address per deploy: two of each over the
-    /// test's two deploys (`_rel` calls nothing there; op 6 is the fixture's mock, which a state-diff record does not
-    /// show, and a published deploy's record is too large to decode here).
+    /// The verifier bound and op 15's word: published; per deploy one `PRECOMPILE()` read of the env's verifier and one
+    /// op 15 at the precompile's address, no op 6 (T24b-7): two reads, two op 15 and no op 6 over the test's two deploys
+    /// (`_rel` calls neither).
     function test_publishOnChain_scheduleInForce_published() public {
         vm.skip(!PqzSet.HAS_POOL);
         pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
-        vm.expectCall(PqzSafety.PQZ, OP6, 2);
+        vm.expectCall(address(pqv), BOUND, 2);
+        vm.expectCall(PqzSafety.PQZ, OP6, 0);
         vm.expectCall(PqzSafety.PQZ, OP15, 2);
         for (uint256 i; i < 2; ++i) {
             Rel memory r = _rel(_kinds()[i]);
@@ -213,33 +217,53 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
         }
     }
 
-    /// Op 6 succeeding with no data, or with another set's word while op 15 answers this set's `POOL_SELFTEST`:
-    /// `PublishEnvVerifierNoPrecompile()`, op 15 not asked. The control: the same chain answering `PqzSet.SELFTEST`.
+    /// The env's verifier not bound to the precompile's address while op 15 answers this set's `POOL_SELFTEST`: its
+    /// `PRECOMPILE()` read answering 0, another address, a short, a dirty or a longer word, or failing (with any data,
+    /// the bound word too):
+    /// `PublishEnvVerifierNoPrecompile()`, op 15 not asked. The control: the verifier's own answer publishes.
     function test_publishOnChain_noPrecompile_reverts() public {
         vm.skip(!PqzSet.HAS_POOL);
         pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
         for (uint256 i; i < 2; ++i) {
             Rel memory r = _rel(_kinds()[i]);
-            vm.mockCall(PqzSafety.PQZ, OP6, "");
+            vm.mockCall(address(pqv), BOUND, abi.encode(address(0)));
             _refusedNoOp15(r);
-            vm.mockCall(PqzSafety.PQZ, OP6, abi.encode(keccak256("another set's SELFTEST")));
+            vm.mockCall(address(pqv), BOUND, abi.encode(address(uint160(PqzSafety.PQZ) + 1)));
             _refusedNoOp15(r);
-            vm.mockCall(PqzSafety.PQZ, OP6, abi.encode(PqzSet.SELFTEST));
+            vm.mockCall(address(pqv), BOUND, abi.encodePacked(PqzSafety.PQZ));
+            _refusedNoOp15(r);
+            vm.mockCall(address(pqv), BOUND, abi.encode(uint256(uint160(PqzSafety.PQZ)) | (1 << 160)));
+            _refusedNoOp15(r);
+            vm.mockCall(address(pqv), BOUND, abi.encode(PqzSafety.PQZ, uint256(0)));
+            _refusedNoOp15(r);
+            vm.mockCallRevert(address(pqv), BOUND, "the read fails");
+            _refusedNoOp15(r);
+            vm.mockCallRevert(address(pqv), BOUND, abi.encode(PqzSafety.PQZ));
+            _refusedNoOp15(r);
+            vm.clearMockedCalls();
             this.deployExt(r, admin);
             assertEq(f.latestVersion(r.kind), r.version, "the control publishes");
         }
     }
 
-    /// Op 6 failing; then op 6 answering its word and op 15 failing: `PublishPrecompileUnread()` in both, never either
-    /// other name.
+    /// Op 15 failing: `PublishPrecompileUnread()`, never either other name. Op 6 not asked (T24b-7): with op 6 failing
+    /// or answering no data, the release publishes.
     function test_publishOnChain_precompileUnread_reverts() public {
         vm.skip(!PqzSet.HAS_POOL);
         for (uint256 i; i < 2; ++i) {
+            vm.clearMockedCalls(); // the last iteration's op 15 mock (mocks outlive `revertToState`)
             Rel memory r = _rel(_kinds()[i]);
+            uint256 snap = vm.snapshotState();
+            pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
             vm.mockCallRevert(PqzSafety.PQZ, OP6, "op 6 fails");
-            vm.expectRevert(_err(IPqzToken.PublishPrecompileUnread.selector));
             this.deployExt(r, admin);
-            vm.mockCall(PqzSafety.PQZ, OP6, abi.encode(PqzSet.SELFTEST));
+            assertEq(f.latestVersion(r.kind), r.version, "op 6 failing: published");
+            vm.revertToState(snap);
+            pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+            vm.mockCall(PqzSafety.PQZ, OP6, "");
+            this.deployExt(r, admin);
+            assertEq(f.latestVersion(r.kind), r.version, "op 6 answering no data: published");
+            vm.revertToState(snap);
             vm.mockCallRevert(PqzSafety.PQZ, OP15, "op 15 fails");
             vm.expectRevert(_err(IPqzToken.PublishPrecompileUnread.selector));
             this.deployExt(r, admin);
@@ -318,10 +342,10 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
 
     // ------------------------------------------------------------------ the gas note (Step 4)
 
-    /// Op 6 and op 15 on the SCaaS testnet schedule (the plan's figures), added by arithmetic to the deploy measured with
-    /// both calls answered at no price (op 6 the fixture's mock, op 15 the stand-in at price 0): a frame's figure does
-    /// not show a priced stand-in's burn in full (measured: 1.34 M of op 15's 2.44 M at kind 4), so the price is added.
-    uint256 internal constant OP6_GAS = 2_232_000;
+    /// Op 15 on the SCaaS testnet schedule (the plan's figure), added by arithmetic to the deploy measured with op 15
+    /// answered at no price (the stand-in at price 0): a frame's figure does not show a priced stand-in's burn in full
+    /// (measured: 1.34 M of op 15's 2.44 M at kind 4), so the price is added. Op 6 (2,232,000 on that schedule) is no
+    /// longer asked (T24b-7); the verifier's `PRECOMPILE()` read is in the measured frame.
     uint256 internal constant OP15_GAS = 2_439_000;
     uint256 internal constant TX_CAP = 1 << 24; // EIP-7825: regular gas only (ARCH-POS-0033)
     uint256 internal constant SCAAS_BLOCK = 200_000_000;
@@ -341,9 +365,9 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
     }
 
     /// Kind 4 and kind 5 release deploys through the factory, the frame's regular and state gas (`isolate = true`, the
-    /// forge run's figures, no calibration): without the two calls (the zero-dependency env) and with them (a verifier
-    /// env, both calls at no price, `OP6_GAS + OP15_GAS` added); both held to `_fits` on the SCaaS testnet's block. The other
-    /// chain profiles' blocks are compared in the commit from the logged figures.
+    /// forge run's figures, no calibration): without the check (the zero-dependency env) and with it (a verifier env, the
+    /// `PRECOMPILE()` read and op 15 at no price, `OP15_GAS` added); both held to `_fits` on the SCaaS testnet's block.
+    /// The other chain profiles' blocks are compared in the commit from the logged figures.
     function test_publishOnChain_gasNote() public {
         vm.skip(!PqzSet.HAS_POOL);
         pq.setPoolSelftest(PqzSet.POOL_SELFTEST, 0);
@@ -354,12 +378,12 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
             (uint256 r0, uint256 s0) = _deployGas(_rel(k, z));
             vm.revertToState(snap);
             (uint256 r1, uint256 s1) = _deployGas(_rel(k));
-            r1 += OP6_GAS + OP15_GAS;
+            r1 += OP15_GAS;
             console.log(i == 0 ? "kind 4 release deploy" : "kind 5 release deploy");
-            console.log("  without the calls: regular, state", r0, s0);
-            console.log("  with op 6 + op 15: regular, state", r1, s1);
+            console.log("  without the check: regular, state", r0, s0);
+            console.log("  with the read + op 15: regular, state", r1, s1);
             console.log("  with: regular + state", r1 + s1);
-            assertGe(r1, r0 + OP6_GAS + OP15_GAS, "the calls are added");
+            assertGe(r1, r0 + OP15_GAS, "op 15 is added");
             assertTrue(_fits(r0, s0, SCAAS_BLOCK), "without the calls");
             assertTrue(_fits(r1, s1, SCAAS_BLOCK), "with the calls");
             vm.revertToState(snap);

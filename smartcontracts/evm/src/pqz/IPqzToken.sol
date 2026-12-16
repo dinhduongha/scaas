@@ -191,8 +191,9 @@ interface IPqzToken is IConfidentialToken {
 
     error BadInit();
     /// @notice PWR-0016, the publish order on-chain (a kind 4 / 5 pool release's `validateEnv` under an env with a
-    ///         verifier): op 6 answered with anything but the set's `SELFTEST`; op 6 or op 15 failing (a starved call
-    ///         too); op 15 answered with anything but the set's `POOL_SELFTEST`.
+    ///         verifier): the env's verifier not bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; op 6 is not asked,
+    ///         PWR-0016's Change of 2026-12-16); op 15 failing (a starved call too); op 15 answered with anything but
+    ///         the set's `POOL_SELFTEST`.
     error PublishEnvVerifierNoPrecompile();
     error PublishPrecompileUnread();
     error PublishPoolScheduleNotInForce();
