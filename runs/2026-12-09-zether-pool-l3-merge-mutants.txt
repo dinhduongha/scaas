@@ -33,3 +33,24 @@ A8-second-load-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped car
 # rv mutants at commit 40dd9227c (name | outcome | test)
 cxf5-contract-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody attesting_rows
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 5d64f1622 (name | outcome | test)
+E5-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+E5-check-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+E5-door-structures-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+E5-current-structure-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 21 mutants at commit 5d64f1622 (name | outcome | test)
+imp-returns-position-and-v-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_scan
+scan-version-of-first-tried | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_scan
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25 mutants at commit 5d64f1622 (name | outcome | test)
+uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
+uaqt-custody-check-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25b mutants at commit 5d64f1622 (name | outcome | test)
+list-row-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'custody_rows'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
