@@ -50,4 +50,7 @@ gateway; Docker files beside the crates would spread one bundle over three direc
 in the verifier process only. Owner 2026-12-16: two containers and two images; every Docker file under `docker/`; the
 compose file named `docker-compose.yml`; a profile per service, so that the verifier also runs alone; `PQZ_SET` as the verifier's build argument; images built locally only. Owner 2026-12-16, on the plan's three
 questions: the library check of (d) as planned, the binary's own pin later; the stock image of (h); the password
-from a secret file as in (c), a change in `scaas-pqz-verifier` that the plan builds.
+from a secret file as in (c), a change in `scaas-pqz-verifier` that the plan builds. Owner 2026-12-16, on the plan's review: the
+bundle's node sample runs gateway + submit on the legacy pull path as built, with the admin listener and `/healthz`
+as its health check; the end-to-end test runs a stand-in pull endpoint as a harness process, not a compose service;
+no node edit.

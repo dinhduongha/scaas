@@ -26,8 +26,8 @@ runner; the Nethermind copy of the [Docker plan](2026-12-16-node-verifier-docker
 (the keystore rules at start); [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md),
 [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md).
 
-**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; one
-owner question open (OQ-2, the gas of a relayed debit with three `mldsa65` signers). VS-0014 is **SPECIFIED**. Everything this plan builds is
+**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; its
+one owner question ruled the same day (owner ruling 7: a relayed debit's signers). VS-0014 is **SPECIFIED**. Everything this plan builds is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 
 **Branch:** its own worktree from `dev`, or `docker-bundle` if the owner runs the two plans as one round. Commits
@@ -82,7 +82,7 @@ that run's chain for its gas rows.
 | Q7 | **Normal mode refuses a non-post-quantum key**: a `secp256k1` key without the allowing setting stops the service at start with a named refusal, before the listener binds; with the setting it starts and its start line names the kind and the setting; the setting is a key of the configuration file, never an environment variable; an `mldsa65` key and an `mldsa44` key start without any setting; a kind the contract refuses as a verifier is a named refusal | crate | 3 |
 | Q8 | **The control still signs**: under the setting, the `secp256k1` path gives byte for byte today's verdict for a fixed request and clock (the built suites, unchanged in what they assert) | crate | 1, 3 |
 | Q9 | **An `mldsa65` verdict is accepted by an `OFFCHAIN` token**: on a local chain without the precompile (the cached key) the token accepts the service's verdict; the same verdict with one signature byte changed is refused `PqzVerdictRejected()` (a registered record without its cached key does not arise on a chain, F2; where a test wants it, it is a controlled state change after the positive control, as `UARegistryPq.t.sol` does, never this chain test) | chain | 5 |
-| Q10 | **It fits the cap**: on the stock Nethermind copy the gas of a debit with an `mldsa65` verdict is recorded per shape, named by its signer kinds (direct: holder, verifier; relayed: envelope signer, holder, verifier), regular and state gas apart; before the run each shape says whether it is expected to fit (the checks at their caps, each with its hold, against 2^24): `mldsa65` holder + `mldsa65` verifier and classical envelope + `mldsa65` holder + `mldsa65` verifier are expected to fit; three `mldsa65` signers cannot (17,850,000 at the caps, owner question OQ-2) and are recorded as refused, not worked around | run | 5 |
+| Q10 | **It fits the cap**: on the stock Nethermind copy the gas of a debit with an `mldsa65` verdict is recorded per shape, named by its signer kinds (direct: holder, verifier; relayed: envelope signer, holder, verifier), regular and state gas apart; before the run each shape says whether it is expected to fit (the checks at their caps, each with its hold, against 2^24): `mldsa65` holder + `mldsa65` verifier and classical envelope + `mldsa65` holder + `mldsa65` verifier are expected to fit; three `mldsa65` signers cannot (17,850,000 at the caps; a known limit, owner ruling 7) and are recorded as refused, not worked around; the shapes with an `fndsa512` or an `slhdsa128s` verifier are measured when the `pqz-pool-l2` verifier-kinds Change lands (owner ruling 7) | run | 5 |
 | Q11 | **The verifier is usable before it serves** (controller call 3): at start the service reads its own UA's record at the pinned registry; a derived UA that is not registered with this key, or, on a chain whose verifier for the kind has no precompile, has no cached key, stops the service with a named refusal that prints the UA id and the kind (both public). The check guards an RPC answer, not a chain state: on a chain only "not registered" and "another kind configured" arise; "another key" and "no cached key" are a lying node's answers, tested on the chain stub; on a chain whose verifier uses a precompile no cache is asked and the service starts | crate, chain | 4 |
 | Q12 | **Bounds hold for a long signature**: the service's result, the node's answer bound and the built callers take an `mldsa65` `UASig` (3,309 bytes) without a refusal, and each caller that checks the signature checks it against the stored key with empty `keyData`; a signature above the kind's length is never produced | crate, inventory | 0, 1 |
 | Q13 | **A signing failure fails closed**: a failure of the `ua-rs` signature at request time (its randomness, `Error::Rng`) answers `VERIFIER_FAULT` with no signature and no fall back to another key or kind | crate | 1 |
@@ -278,7 +278,7 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   verifier: for each shape, named by its signer kinds, with its expected fit written before the run (a PQZ holder
   is always a PQ kind, [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016); the direct debit: an `mldsa65` holder, the `mldsa65` verifier; the relayed one
   through the node: a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier; three `mldsa65`
-  signers, expected refused, OQ-2), record regular and state gas from the receipt or the refusal, and whether it was
+  signers, expected refused: a known limit, owner ruling 7), record regular and state gas from the receipt or the refusal, and whether it was
   included. Record `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt` (`shape | expected | regular |
   state | cap 16,777,216 | included`). A shape that is refused for gas is reported to the owner with these numbers;
   no cap, pin or test is edited to pass.
@@ -334,18 +334,15 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
    signatures differ across honest replicas): Q14, Task 4b.
 6. **The verifier kinds widen in the contract** (ruling 4's note): a separate contract Change on `pqz-pool-l2`.
 
-## Owner question (open, from the review of 2026-12-16)
-
-**OQ-2. A relayed debit with three `mldsa65` signers does not fit 2^24 without the precompile** (Q10; review row
-D-2). Cached caps ([CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)'s per-kind rows): `mldsa44` 4,250,000
-(4.11 M measured), `mldsa65` 5,950,000 (5.80 M), `mldsa87` 8,850,000 (8.86 M), `fndsa512` 2,500,000 (2.27–2.35 M),
-`fndsa1024` 5,250,000 provisional (4.73 M), `slhdsa128s` 1,400,000 (0.79–1.32 M); a classical check about 6 k. Each
-check holds its cap plus a 64th. A relayed debit checks three signatures (the envelope's signer, the holder, the
-verifier): three `mldsa65` are 17,850,000 at the caps (17.4 M measured), above 16,777,216; an `mldsa44` verifier
-beside two `mldsa65` is 16,150,000 (about 16.41 M with the holds), no room for the debit. A classical envelope
-signer with an `mldsa65` holder and verifier is about 11.9 M (12.09 M with the holds), as is the direct debit:
-expected to fit. With the widened kinds, an `fndsa512` verifier beside two `mldsa65` is 14,400,000 (about 2.15 M
-left), an `slhdsa128s` one 13,300,000 (about 3.27 M left): to be measured. Options: (a) a known limit beside
-CTR-UA-0023's two (a PQ holder relays through a classical envelope signer, as the cached `mldsa87` rollover row
-already says); (b) a cheaper verifier kind from the `pqz-pool-l2` contract Change, measured there; (c) both.
-Recommended: (c), (a) now and (b) measured when the contract Change lands.
+7. **A relayed debit's signers without the ML-DSA precompile** (Q10; review row D-2). Each check holds its cap
+   plus cap / 63. A relayed debit checks three signatures (the envelope's signer, the holder, the verifier); at the
+   cached caps ([CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)'s per-kind rows: `mldsa44` 4,250,000,
+   `mldsa65` 5,950,000, `fndsa512` 2,500,000, `slhdsa128s` 1,400,000; a classical check about 6 k) three `mldsa65`
+   are 17,850,000 (17.4 M measured), above 2^24 = 16,777,216, and an `mldsa44` verifier beside two `mldsa65` is
+   16,150,000 (about 16.41 M with the holds), with no room for the debit. Ruled: **(a)** this is a known limit,
+   recorded now: a post-quantum holder relays through a classical envelope signer, as the cached `mldsa87`
+   rollover row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says (a classical envelope signer
+   with an `mldsa65` holder and verifier is about 11.9 M, 12.09 M with the holds, as is the direct debit); **(b)**
+   the shapes with a cheaper verifier, an `fndsa512` verifier beside two `mldsa65` (14,400,000 at the caps, about
+   2.15 M left) and an `slhdsa128s` one (13,300,000, about 3.27 M left), are measured when the contract Change on
+   `pqz-pool-l2` that widens the verifier kinds lands.

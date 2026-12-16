@@ -1037,7 +1037,9 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   or `node,verifier`). Neither service waits for or requires the other. The store is created once, before the first start, by the node's own
   `store init` run as a one-off container; the node never creates it. The node needs its `[external_pull]` endpoint
   today: the gateway needs `submit`, `submit` the legacy pull path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), and the node
-  reads that endpoint before its listeners bind (a node without it: an open owner question of the plan).
+  reads that endpoint before its listeners bind. The bundle's node sample therefore runs gateway + submit on the
+  legacy pull path, with the admin listener and `/healthz` as its health check (owner 2026-12-16,
+  [ARCH-POS-0045](../decisions/ARCH-POS-0045.md)).
 - **Configuration.** Each service reads its own file, mounted read-only: the node's `node.toml`
   ([node.example.toml](../../scaas-node/node.example.toml)), the verifier's `pqz-verifier.toml`
   ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC

@@ -32,9 +32,9 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; two
-owner questions open: OQ-1 (the node without the pull path, controller call 3) and OQ-2 (a relayed debit's gas
-with three `mldsa65` signers, P18). The rule is **SPECIFIED**; Parts A to C are this round;
+**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
+pull path; a relayed debit's signers). The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Task 1a changes the verifier's start-up (how the keystore password is read), nothing of its checks or its signing;
 the two services stay **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), and a bundle around them does not change that label.
@@ -78,7 +78,7 @@ needs; Part D does not block it.
   requires `[external_pull]` at load (`config.rs`, the legacy rule, [NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010)); the gateway requires `submit` (`main.rs`:
   "gateway needs the submit module"); with `submit` on, the EVM arm reads the pull endpoint's `node_config` before any
   listener binds. A node that serves the gateway therefore needs a pull endpoint that answers at start: a gateway-only
-  node without the pull path does not start as built (review row A-1; the sample's shape is owner question OQ-1).
+  node without the pull path does not start as built (review row A-1; the sample's shape: owner ruling 4).
 - **F5.** The node refuses `gateway_auth = "none"` on a non-loopback bind; inside a container the gateway binds all
   interfaces, so it needs `bearer` or `hmac` and a secret variable.
 - **F6.** The node never creates its store: `scaas-node store init` does, once.
@@ -122,7 +122,7 @@ bundle up (Part C's harness).
 | P19 | **The password from a file** (owner ruling 3): when the `…_FILE` form names a file, the service's password is that file's bytes; both forms set, or the file missing, unreadable, empty or above its byte bound, is a named refusal at start that prints neither the password nor the file's content; the env form alone works as before; in the bundle the verifier uses the file form, and `docker inspect` of the running verifier container (its environment, its configuration, its labels) holds no byte string equal to the password | crate tests, run | 1a, 5, 6 |
 | P20 | **Secret files readable by their service only**: Compose mounts a file secret by bind mount with the host file's owner and mode (the `uid`, `gid` and `mode` keys are ignored for a file source); each secret file on the host is owned by the uid its service runs as, with mode 0400; the run refuses a secret file with any group or other permission bit before `up`; the README states the owner and the mode | static, run | 0, 5, 6 |
 | P21 | **No weakening setting in the bundle**: no file under `docker/` sets the verifier's two weakening settings (a key that is not post-quantum; a seed in a plain variable, [VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014)) or names a seed variable; the compose file passes the verifier no variable but the paths of its secret files | static | 5 |
-| P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly (an `mldsa65` holder, an `mldsa65` verifier) and once through the node's gateway (a classical envelope signer, an `mldsa65` holder, an `mldsa65` verifier: the shape with three `mldsa65` signers cannot fit 2^24, owner question OQ-2); a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
+| P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly (an `mldsa65` holder, an `mldsa65` verifier) and once through the node's gateway (a classical envelope signer, an `mldsa65` holder, an `mldsa65` verifier: the shape with three `mldsa65` signers cannot fit 2^24, a known limit by owner ruling 5); a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
 
 ## Global Constraints
 
@@ -176,10 +176,10 @@ bundle up (Part C's harness).
    calls: the file's bytes are the password exactly, with no trimming (the password may be any bytes, as today; the
    README says to write the file without a trailing newline); the file is read within a byte bound before anything
    is allocated for it; both forms set is a refusal, never a preference.
-3. **The node's sample configuration and its health check: owner question OQ-1, open** (F4, review row A-1). A
-   gateway-only node without the pull path does not start as built. Until the owner rules, Task 6's node stages
-   (stage 3's node files, the node modes of stage 4) and Task 7's rows through the node are not started; the
-   verifier's rows run.
+3. **(Owner ruling 4.) The node's sample runs gateway + submit on the legacy pull path as built** (F4, review row
+   A-1): `[external_pull]` names the operator's pull endpoint, the admin listener is on and `/healthz` is the
+   node's health check. Part C runs a stand-in pull endpoint as a process of the harness, never a compose service
+   (P16), and lists the test token in what it serves. No node edit.
 4. **The node's sample configuration names the bundle's verifier** as one `[pqz_verifier] endpoints` entry, by its
    service name. With the profile `verifier` off, that endpoint does not answer and the node behaves as built (F7).
    The README says so and shows the line to remove for a node that never serves `OFFCHAIN` tokens.
@@ -373,7 +373,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   3. the run-time files outside the repository: the verifier's configuration (the copy's RPC as a one-entry list,
      the chain id, `chain_uid`, the registry and its generation, the release of the token → the set), its keystore
      and its password file, each owned by the verifier's uid at mode 0400 (P20); the node's configuration (controller
-     call 3, owner question OQ-1, and call 4), its lane keystore funded with gas only, its gateway secret; `store
+     calls 3 and 4: gateway + submit, `[external_pull]` naming the harness's stand-in pull endpoint, which the
+     harness starts here as its own process and stops at teardown), its lane keystore funded with gas only, its
+     gateway secret; `store
      init` as a one-off container. The record names the RPC address the two services use on the copy and its proxy's
      limit (10 requests a second per address, `nginx-rpc.conf`);
   4. the three modes in turn, each `up --wait` then `down`: verifier alone (P16: healthy, no node container),
@@ -404,9 +406,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   - **Positive, direct:** a proof-carrying debit by an `mldsa65` holder on the `OFFCHAIN` token built by the on-chain
     scripts' own prover; its verdict asked of the bundle's verifier over HTTP (the request of `scaas-pqz-verifier/README.md`),
     placed in the call; the token accepts it; the record shows the transaction hash and the verifier's UA.
-  - **Positive, through the node** (owner question OQ-1 first): the same kind of debit as a relayed operation sent
+  - **Positive, through the node:** the same kind of debit as a relayed operation sent
     to the node's gateway with no verdict, its envelope signed by a classical signer, its holder and the verifier
-    `mldsa65` (three `mldsa65` signers cannot fit 2^24 without the precompile, owner question OQ-2); the node asks the bundle's verifier (F7) and the token accepts. This row is the bundle's own.
+    `mldsa65` (three `mldsa65` signers cannot fit 2^24 without the precompile: a known limit, owner ruling 5); the node asks the bundle's verifier (F7) and the token accepts. This row is the bundle's own.
   - **Negative 1 (the token refuses):** the direct positive's verdict, same fields, signed by a second throwaway
     key that is not the token's verifier (the scripts' own signer, as the built `pqoff` negative does): the token
     reverts `PqzVerdictRejected()`. One change against the direct positive.
@@ -462,9 +464,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
 ## Open points
 
 1. **P9's reading** (controller call 1): ruled; the binary's own pin is D5.
-2. **The node without the pull path** (F4, controller call 3): owner question OQ-1 (review row A-1), open. The
-   gateway needs `submit`, and `submit` needs `[external_pull]` answering at start; a node without the pull path is
-   a node change, not this plan's.
+2. **The node without the pull path** (F4, controller call 3): ruled (owner ruling 4); a node that runs without the
+   pull path is a node change for the node's own round, not this plan's.
 3. **The password** (F3, controller call 2): ruled; Task 1a.
 4. **What the stock copy lacks beyond the PQZ precompile** (controller call 5): Task 6's stage 2 is where it shows.
    If the deploy or the `OFFCHAIN` token needs a precompile the stock image has not (ML-DSA, Falcon), the task
@@ -473,19 +474,6 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
    starts at 3 GB; a kill is reported with its numbers.
 6. **ARCH-POS-0045's id** was free on every local and remote-tracking branch on 2026-12-16; a branch that takes the
    same number before this one merges renumbers the later one.
-
-## Owner questions (open, from the review of 2026-12-16)
-
-- **OQ-1. The node without the pull path** (F4; review row A-1). As built, the gateway needs `submit`, `submit` needs
-  `[external_pull]`, and the node reads the pull endpoint before any listener binds. Options: (a) the bundle's node
-  sample is gateway + submit on the legacy pull path as built (the admin listener on, `/healthz` the probe), and
-  Part C runs a pull-path stand-in as a harness process, never a third compose service (P16); no node edit. (b) A
-  node change so that gateway + submit run without `[external_pull]` (the node's own queue). (c) Part C without its
-  node half until (b). Recommended: (a).
-- **OQ-2. A relayed debit with three `mldsa65` signers** (P18; the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s
-  Q10; review row D-2): without the ML-DSA precompile the envelope's signer, the holder and the verifier at the
-  cached cap 5,950,000 each are 17,850,000 gas (measured 3 × 5.80 M), above 2^24 = 16,777,216. Options and figures
-  are in that plan's open questions.
 
 ## Owner rulings (2026-12-16, on this plan's three questions)
 
@@ -501,3 +489,15 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
    is not visible in `docker inspect` of the verifier container when the file form is used.
 
 ARCH-POS-0045 is confirmed `owner: yes`.
+
+## Owner rulings (2026-12-16, on the review's two questions)
+
+4. **The node's sample on the legacy pull path** (review row A-1): the bundle's node sample runs gateway + submit on
+   the legacy pull path as built, with the admin listener and `/healthz` as its health check; Part C runs a stand-in
+   pull endpoint as a harness process, not a compose service; no node edit.
+5. **A relayed debit's signers without the ML-DSA precompile** (review row D-2): a relayed debit whose envelope
+   signer, holder and verifier are all `mldsa65` checks 3 × 5,950,000 = 17,850,000 gas at the cached caps, above
+   2^24, and is a known limit: a post-quantum holder relays through a classical envelope signer (as the cached
+   `mldsa87` rollover row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says). The shapes with a
+   cheaper verifier (`fndsa512`, `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens
+   the verifier kinds lands. P18's relayed positive uses a classical envelope signer.

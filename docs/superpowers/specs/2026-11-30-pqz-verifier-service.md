@@ -306,8 +306,11 @@ for an `msig` `msigOf`).
   debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
   with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
   `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
-  [CTR-UA-0023](../../contracts/accounts.md#mldsa-cache-known-limits)'s two known limits; it went to the owner on
-  2026-12-16 (open). With a classical envelope signer, or directly, an `mldsa65` holder and verifier are about 11.9 M.
+  [CTR-UA-0023](../../contracts/accounts.md#mldsa-cache-known-limits)'s two known limits. Owner 2026-12-16: it is a
+  known limit; a post-quantum holder relays through a classical envelope signer, as the cached `mldsa87` rollover
+  row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says (with a classical envelope signer, or
+  directly, an `mldsa65` holder and verifier are about 11.9 M). The shapes with a cheaper verifier (`fndsa512`,
+  `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens the verifier kinds lands.
 - **Callers.** A verdict of a stored-key kind carries empty `keyData`; a caller checks it against the key in the
   registry record. The node passes the verifier's `UASig` through. The SDK's reader is fixed by the plan (it requires
   the stored key in `keyData` today, so an `mldsa65` verdict is `VerdictRefused` on its direct transport until then).
