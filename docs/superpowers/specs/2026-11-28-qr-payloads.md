@@ -971,7 +971,8 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   call). The first payment goes on `payLane(entryRef)` at nonce 0. A further payment (a top-up, or a payment in another
   allowed token) takes its own explicit confirmation and another lane at nonce 0, and lands beside a payment still
   pending; the review then names the pending one. It is offered only where the token's pay-meta entry accepts another
-  lane, which the client reads from the chain profile's per-family capability `pay_meta_any_lane` (true on the EVM;
+  lane, which the client reads from the chain profile's per-family capability `pay_meta_any_lane`
+  ([NET-ALL-0024](../../networks/README.md#NET-ALL-0024); true on the EVM;
   false on every other family until its `ua-<family>` round sets it, PLANNED); where it is false the review offers no
   further payment and says why (controller call). For a `bls12381-multi` group the further payment's lane is a named
   input of the prepared request that the coordinator gives every member (controller call). One confirmation yields one
@@ -979,19 +980,26 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   tap) reuses the same signed bytes, lane and nonce included, so at most one copy settles. No nonce is read to choose or
   check the lane; the SDK's freshness check still reads the prepared lane's nonce before signing
   ([CLI-SDK-0008](../../clients/scaas-sdk.md#CLI-SDK-0008)): a used lane is `PreparedStale`, nothing signed, and the
-  client offers another lane. A payment the node reads `consumed`
-  ([NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009)) with no `UAPaymentSettled` on its own lane (another
-  device paid first on the same lane) is shown as not paid; only a new explicit confirmation pays again, on another
-  lane, never an automatic re-sign (controller call). A later scan of the request by the same payer account shows the
+  client offers another lane only where `pay_meta_any_lane` holds, as a further payment with its own explicit
+  confirmation, its review saying the lane was already used and naming the earlier payment or cancel where the client
+  holds it (re-review 9, RR9-4). A payment the node reads `consumed`
+  ([NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009)) while no executed event carries its own signed digest
+  (`UAMetaTransactionExecuted` on the UA path, `MetaTransactionExecuted` on the EOA path, the family's equivalent
+  elsewhere; the `digest` of the node's normalized event,
+  [indexer-feeds.md](../../node/indexer-feeds.md#event-normalization)) is shown as not paid: another device paid first
+  on the same lane with other bytes. It is never matched by lane, which a settlement does not carry (re-review 9,
+  RR9-1). Only a new explicit confirmation pays again, on another lane, never an automatic re-sign (controller call). A later scan of the request by the same payer account shows the
   information line "paid N times, last on <date>", with no Caution and no block: N counts every finalized
   `UAPaymentSettled` with this payer, payee and `entryRef`, whether or not this device's history holds it, over the
   tokens the policy allows (`exact`: its token; `listed`: each row's; `free`: the tokens of the client's own history and
   the chain profile's listed tokens), never a lane nonce, so a cancelled nonce counts nothing (controller call);
   `<date>` is the block time of the last counted settlement; with N = 0 the line is not shown, and while the client's
   read of the settlements is incomplete (a restore still scanning, a node failed) it reads "paid at least N times"
-  (re-review 8, PR-36, Opus PR-31). A payment still pending is shown as pending beside the count. SPECIFIED: the built
-  signers and the SDK's `prepare_pay` sign the first payment on `payLane(entryRef)` at nonce 0; another lane for a
-  further payment is a later code task. On NEAR, Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos, whose pay-meta
+  (re-review 8, PR-36, Opus PR-31); under `free` it always reads "paid at least N times", since a settlement in a token
+  outside both sets can be missed (re-review 9, RR9-7). A payment still pending is shown as pending beside the count.
+  SPECIFIED: the built signers and the SDK's `prepare_pay` sign the first payment on `payLane(entryRef)` at nonce 0;
+  another lane for a further payment is a later code task (`TODO.md`, "Recorded, not scheduled": "Pay-request lanes,
+  code"; re-review 9, RR9-10). On NEAR, Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos, whose pay-meta
   entries fix `payLane(pay_ref)` at nonce 0, a further payment waits for the family's round (PLANNED, each family's
   pay-meta row; the EVM contract is unchanged). The review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
@@ -1106,7 +1114,8 @@ settlement read incomplete the line reads "paid at least". `checkPayment` given 
 the client's own prepared ones (a server's) is refused with zero signatures, the client's own the control; it accepts a
 first payment on `payLane(entryRef)` and a further one on another lane alike. The SDK's freshness check on a used lane
 gives `PreparedStale` with zero signatures, a fresh lane the control. Two devices confirm a first payment at once: one
-lands, the other reads `consumed`, is shown as not paid, and the count reads 1. On a family whose `pay_meta_any_lane` is
+lands, the other reads `consumed` with no executed event carrying its digest, is shown as not paid, and the count reads
+1; one signed payment sent from both devices (the same bytes, one digest) is shown paid on both, the control. On a family whose `pay_meta_any_lane` is
 false no further payment is offered and the review says why, the EVM the control. A `bls12381-multi` group's members
 given the coordinator's lane for a further payment get one digest and the aggregate lands; a member given another lane
 gives a partial that does not aggregate. Second-payment fixtures on NEAR, Algorand, Sui, Aptos, Soroban, Solana, TON and

@@ -37,7 +37,9 @@ Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos each from its PLANNED `ua-
 stays only as an optional client convention for a further payment's lane
 ([metatx.md](../contracts/metatx.md#per-payment-lane)).
 Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
-on the same lane) and that the node reads `consumed` with no `UAPaymentSettled` on its own lane is shown as not paid;
+on the same lane) and that the node reads `consumed` while no executed event carries its own signed digest
+(`UAMetaTransactionExecuted` on the UA path, `MetaTransactionExecuted` on the EOA path, the family's equivalent
+elsewhere; never matched by lane, which a settlement does not carry; re-review 9, RR9-1) is shown as not paid;
 only a new explicit confirmation pays again, on another lane, never an automatic re-sign. (2) The client reads whether
 a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
 (true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where

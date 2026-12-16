@@ -172,7 +172,9 @@ the EVM now, each other family from its PLANNED round, recorded as the owner's f
 used lane fails on chain, and the payer's client switches lanes for another payment
 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), [QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
 Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
-on the same lane) and that the node reads `consumed` with no `UAPaymentSettled` on its own lane is shown as not paid;
+on the same lane) and that the node reads `consumed` while no executed event carries its own signed digest
+(`UAMetaTransactionExecuted` on the UA path, `MetaTransactionExecuted` on the EOA path, the family's equivalent
+elsewhere; never matched by lane, which a settlement does not carry; re-review 9, RR9-1) is shown as not paid;
 only a new explicit confirmation pays again, on another lane, never an automatic re-sign. (2) The client reads whether
 a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
 (true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
@@ -181,4 +183,4 @@ it is false, the review saying why. (3) The client itself chooses the lane and n
 server is never taken. This is the client's choice, not a forced lane. (4) A `bls12381-multi` group's further payment
 takes its lane as a named input of the prepared request that the coordinator gives every member. (5) "Paid N times" counts every finalized matching settlement, whether or not this device's history holds it;
 `<date>` is the last counted settlement's block time; N = 0 shows no line; an incomplete read shows "paid at least N
-times".
+times", and so does every read under `free`, whose counted tokens can miss one (re-review 9, RR9-7).
