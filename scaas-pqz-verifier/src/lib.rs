@@ -29,7 +29,10 @@ use abi::{
 };
 use chain::{Block, Chain, ChainError};
 
-pub use key::{password_from_env, VerdictKey};
+pub use key::{
+    load_keystore, password_from_env, PqVerdictKey, VerdictKey, VerdictSigner, MLDSA44, MLDSA65,
+    SECP256K1,
+};
 pub use pqz_ffi::{Word, INVALID, VALID};
 
 /// pqz-ffi's verdict on a precompile input `u8(op) ‖ be32(len) ‖ statement ‖ proof`; in production [`offchain`].
@@ -131,6 +134,10 @@ pub struct Config {
     pub keystore: PathBuf,
     /// the name of the environment variable that holds the keystore's password
     pub keystore_password_env: String,
+    /// the verdict key's kind (VS-0014): `mldsa65` (the default) or `mldsa44`; `secp256k1`, today's native key, the
+    /// control. The keystore's 32 bytes do not say their kind: this names it (CTR-PQZ-0028's Change of 2026-12-16).
+    #[serde(default = "default_key_kind")]
+    pub key_kind: String,
     pub valid_minutes: u64,
     pub concurrency: usize,
     pub queue: usize,
@@ -153,9 +160,26 @@ pub enum RpcPolicy {
     StrictMajority,
 }
 
+fn default_key_kind() -> String {
+    "mldsa65".into()
+}
+
 impl Config {
+    /// [`Config::key_kind`]'s UA kind: `mldsa65`, `mldsa44`, `secp256k1`; any other name has no signer here (VS-0014).
+    pub fn key_kind(&self) -> anyhow::Result<u16> {
+        match self.key_kind.as_str() {
+            "mldsa65" => Ok(MLDSA65),
+            "mldsa44" => Ok(MLDSA44),
+            "secp256k1" => Ok(SECP256K1),
+            k => anyhow::bail!(
+                "key_kind {k}: this service has no signer for it (VS-0014: mldsa65, mldsa44, secp256k1)"
+            ),
+        }
+    }
+
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let c: Self = toml::from_str(s)?;
+        c.key_kind()?;
         anyhow::ensure!(!c.releases.is_empty(), "no release configured");
         anyhow::ensure!(!c.rpc_urls.is_empty(), "rpc_urls: at least one");
         anyhow::ensure!(
@@ -788,7 +812,7 @@ impl Keys {
 pub struct Service {
     chain: Arc<dyn Chain>,
     pqz: Pqz,
-    signer: VerdictKey,
+    signer: Box<dyn VerdictSigner>,
     ua: B256,
     chain_id: u64,
     chain_uid: B256,
@@ -842,12 +866,17 @@ fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
 }
 
 impl Service {
-    pub fn new(chain: Arc<dyn Chain>, pqz: Pqz, signer: VerdictKey, cfg: &Config) -> Self {
+    pub fn new(
+        chain: Arc<dyn Chain>,
+        pqz: Pqz,
+        signer: impl VerdictSigner + 'static,
+        cfg: &Config,
+    ) -> Self {
         Self {
             chain: chain.clone(),
             pqz,
-            ua: signer.address().into_word(),
-            signer,
+            ua: signer.ua(),
+            signer: Box::new(signer),
             chain_id: cfg.chain_id,
             chain_uid: cfg.chain_uid,
             registry: cfg.registry,
@@ -875,9 +904,14 @@ impl Service {
         }
     }
 
-    /// The verifier UA: the signer's address as a native id.
+    /// The verifier UA: the signer's address as a native id (`secp256k1`), else `uaOf(kind, pk)`.
     pub fn ua(&self) -> B256 {
         self.ua
+    }
+
+    /// The verdict key's UA kind.
+    pub fn kind(&self) -> u16 {
+        self.signer.kind()
     }
 
     async fn read<C: SolCall>(&self, at: At<'_>, to: Address, c: C) -> Result<C::Return, Refusal> {
@@ -1630,8 +1664,10 @@ impl Service {
         self.sign(t, psid, statement_hash, proof_hash, epoch).await
     }
 
-    /// The verdict, its `UAAuth` digest built locally from the pinned chain id, `chainUid` and registry (never a hash an
-    /// RPC returned: Fable C-1), the 65-byte low-s signature; logged with the token and both hashes. The only signing path.
+    /// The verdict and its `UASig` by the signing seam ([`VerdictSigner`]): a native key over the `UAAuth` digest built
+    /// locally from the pinned chain id, `chainUid` and registry (never a hash an RPC returned: Fable C-1), a post-quantum key
+    /// through `ua-rs` over the verdict digest (VS-0014); logged with the token and both hashes. The only signing path; a
+    /// failure of the key is `VERIFIER_FAULT`, nothing signed (Q13).
     async fn sign(
         &self,
         t: &Token,
@@ -1652,21 +1688,15 @@ impl Service {
             pqzVerifierEpoch: epoch,
             validUntil: now + self.valid_secs,
         };
-        let auth = verdict_auth_digest(
-            &self.registry_domain,
-            self.ua,
-            verdict_digest(&v, self.chain_uid),
-        );
-        let sig = self.signer.sign_hash(&auth);
+        let sig = self
+            .signer
+            .sign_verdict(&self.registry_domain, verdict_digest(&v, self.chain_uid))
+            .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
         tracing::info!(token = %t.at, statement_hash = %statement_hash, proof_hash = %proof_hash, epoch,
             valid_until = v.validUntil, "pqz verdict signed");
         Ok(Signed {
             pqz_verdict: v,
-            pqz_verdict_sig: WireSig {
-                key_data: Bytes::new(),
-                signature: sig.to_vec().into(),
-                members: vec![],
-            },
+            pqz_verdict_sig: sig,
         })
     }
 }

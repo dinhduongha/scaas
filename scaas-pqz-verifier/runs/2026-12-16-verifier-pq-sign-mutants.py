@@ -15,6 +15,10 @@ from mutants_lib import main
 CAP = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked"
 UA_SIGNER = f"cd clients/ua-rs && {CAP} --no-default-features --features wallet,vectors --test mldsa_signer"
 M = "clients/ua-rs/src/wallet/mldsa_signer.rs"
+SVC = f"cd scaas-pqz-verifier && {CAP.replace('../../', '../')} -j2"
+PQ_KEY = f"{SVC} --test pq_key"
+KEY = "scaas-pqz-verifier/src/key.rs"
+LIB = "scaas-pqz-verifier/src/lib.rs"
 
 TASKS = {
     "0a": [
@@ -62,6 +66,63 @@ TASKS = {
             [(M, "if !self.purposes.contains(purpose) {", "if false {")],
             UA_SIGNER,
             "PolicyRefused",
+        ),
+    ],
+    # Task 1: the seam. Not run: "the zeroing of the seed removed" (no test of the crate reads a buffer after the key is
+    # built, today's key tests included: not testable, listed in the record).
+    "1": [
+        (
+            "1 the PQ message's kind tag dropped before signing",
+            [
+                (
+                    "clients/ua-rs/src/wallet/pqsign.rs",
+                    "let m = signed_message(kind, ua_msg);",
+                    "let m = ua_msg.to_vec();",
+                )
+            ],
+            PQ_KEY,
+            "mldsa65_from_the_keystore_signs_the_verdict",
+        ),
+        (
+            "1 the secp256k1 key used when the configuration says mldsa65",
+            [
+                (
+                    KEY,
+                    (
+                        "MLDSA44 | MLDSA65 => Box::new(PqVerdictKey::from_secret(\n"
+                        "            kind,\n"
+                        "            keystore_secret(path.as_ref(), password)?,\n"
+                        "        )?),"
+                    ),
+                    "MLDSA44 | MLDSA65 => Box::new(VerdictKey::decrypt_keystore(path, password)?),",
+                )
+            ],
+            PQ_KEY,
+            "mldsa65_from_the_keystore_signs_the_verdict",
+        ),
+        (
+            "1 keyData filled",
+            [
+                (
+                    KEY,
+                    "key_data: Bytes::new(),\n            signature: sig.into(),",
+                    "key_data: self.key_data().into(),\n            signature: sig.into(),",
+                )
+            ],
+            PQ_KEY,
+            "mldsa65_from_the_keystore_signs_the_verdict",
+        ),
+        (
+            "1 a signing failure answered with another key's signature",
+            [
+                (
+                    LIB,
+                    '.map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;',
+                    ".unwrap_or_else(|_| WireSig { key_data: Bytes::new(), signature: vec![0x1b; 65].into(), members: vec![] });",
+                )
+            ],
+            f"{SVC} --test service signing_failure_fails_closed",
+            "signing_failure_fails_closed",
         ),
     ],
 }

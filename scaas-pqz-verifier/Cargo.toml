@@ -34,6 +34,9 @@ pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqz
 # the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
 scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
 pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
+# the post-quantum verdict key (VS-0014, verifier-pq-sign Task 1): ua-rs signs it (its per-key ML-DSA signer, no signing
+# code here); `wallet` for the signer and the BIP-39 derivation, `mlock` for its arena, never `vectors`
+scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["wallet", "mlock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }

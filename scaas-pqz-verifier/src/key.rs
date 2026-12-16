@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The verdict key (owner 2026-11-28, CTR-PQZ-0028 Change): the verifier signs every `PqzVerdict` with k256 0.14
-//! (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed), never through alloy's `PrivateKeySigner` (k256 0.13, crypto-bigint 0.5.5).
+//! The verdict key behind one signing seam ([`VerdictSigner`]). Its kind is named by the configuration (VS-0014): a
+//! post-quantum key (`mldsa65` by default, `mldsa44`) is `ua-rs`'s per-key ML-DSA signer built from the keystore's 32 bytes
+//! (the seed ξ), with no signing code here; `secp256k1` (owner 2026-11-28, CTR-PQZ-0028 Change), the control, signs with
+//! k256 0.14 (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed), never through alloy's `PrivateKeySigner` (k256 0.13,
+//! crypto-bigint 0.5.5). UNAUDITED.
 //! The secret is read raw from the encrypted JSON keystore (eth-keystore, alloy's own reader) after the file's size and
-//! KDF parameters are bounded here, held in `Zeroizing` only until the k256 key is built, and never logged or put in an
+//! KDF parameters are bounded here, held in `Zeroizing` only until the key is built, and never logged or put in an
 //! error; no error carries the password or the file's content. Signing is RFC 6979, deterministic, low s, v in {27, 28}:
 //! byte-identical to the alloy path for every prehash below n, so for every keccak256 digest (tests/verdict_key.rs). A
 //! prehash >= n (probability about 2^-128 for a digest) gets another valid signature: k256 0.13 fed it unreduced to
@@ -10,9 +13,127 @@
 
 use std::path::Path;
 
-use alloy::primitives::{keccak256, Address, B256};
+use alloy::primitives::{keccak256, Address, Bytes, B256};
+use alloy::sol_types::Eip712Domain;
 use k256::ecdsa::SigningKey;
+use scaas_ua::wallet::MlDsaSigner;
 use zeroize::Zeroizing;
+
+use crate::WireSig;
+
+/// `secp256k1` (`UAKinds.SECP256K1`): today's native verdict key, the control (VS-0014).
+pub const SECP256K1: u16 = 0x0108;
+/// `mldsa44` (`UAKinds.MLDSA44`).
+pub const MLDSA44: u16 = 0x0130;
+/// `mldsa65` (`UAKinds.MLDSA65`): the default kind of a verifier UA (VS-0014).
+pub const MLDSA65: u16 = 0x0131;
+
+/// The service's one signing seam (VS-0014): the verifier UA, its kind and the `UASig` of a `PqzVerdict` digest. The native
+/// `secp256k1` key ([`VerdictKey`]) signs the registry's `UAAuth` digest; a post-quantum key ([`PqVerdictKey`]) signs through
+/// `ua-rs` (`uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)`), with no signing code here. An error is a fault of the key:
+/// nothing is signed and nothing else signs in its place.
+pub trait VerdictSigner: Send + Sync {
+    /// The verifier UA: a native id for `secp256k1`, `uaOf(kind, pk)` for a derived kind.
+    fn ua(&self) -> B256;
+    /// The UA kind (`0x0108`, `0x0130`, `0x0131`).
+    fn kind(&self) -> u16;
+    /// The `UASig` of the `PqzVerdict` digest `digest` (the token's domain), `registry` the registry's `UAAuth` domain.
+    fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig>;
+}
+
+impl VerdictSigner for Box<dyn VerdictSigner> {
+    fn ua(&self) -> B256 {
+        (**self).ua()
+    }
+    fn kind(&self) -> u16 {
+        (**self).kind()
+    }
+    fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
+        (**self).sign_verdict(registry, digest)
+    }
+}
+
+impl VerdictSigner for VerdictKey {
+    fn ua(&self) -> B256 {
+        self.address.into_word()
+    }
+    fn kind(&self) -> u16 {
+        SECP256K1
+    }
+    /// The 65-byte signature of the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, built locally; `signature`
+    /// only (a native EOA).
+    fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
+        let auth = crate::verdict_auth_digest(registry, self.ua(), digest);
+        Ok(WireSig {
+            key_data: Bytes::new(),
+            signature: self.sign_hash(&auth).to_vec().into(),
+            members: vec![],
+        })
+    }
+}
+
+/// A post-quantum verdict key (VS-0014): one ML-DSA key in `ua-rs`'s per-key signer, built for `PURPOSE_PQZ_VERDICT` alone.
+pub struct PqVerdictKey(MlDsaSigner);
+
+impl PqVerdictKey {
+    /// The key of ML-DSA kind `kind` (`mldsa44`, `mldsa65`) from its 32-byte seed ξ, dropped (zeroed) before this returns;
+    /// another kind or length is a named error without the bytes.
+    pub fn from_secret(kind: u16, secret: Zeroizing<Vec<u8>>) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            matches!(kind, MLDSA44 | MLDSA65),
+            "the verifier key: kind {kind:#06x} is not mldsa44 or mldsa65"
+        );
+        let k = MlDsaSigner::from_seed(kind, &secret, &[crate::purpose_pqz_verdict().0])
+            .map_err(|_| anyhow::anyhow!("the verifier key: not a 32-byte ML-DSA seed"))?;
+        drop(secret);
+        Ok(Self(k))
+    }
+
+    /// The public key (FIPS 204 `pkEncode`), the registry's stored key.
+    pub fn key_data(&self) -> Vec<u8> {
+        self.0.key_data()
+    }
+}
+
+impl VerdictSigner for PqVerdictKey {
+    fn ua(&self) -> B256 {
+        self.0.ua().into()
+    }
+    fn kind(&self) -> u16 {
+        self.0.kind()
+    }
+    /// The ML-DSA signature of `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` by `ua-rs`; `keyData` empty (the registry
+    /// holds the key), no `members`.
+    fn sign_verdict(&self, _registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
+        let sig = self
+            .0
+            .sign_ua(&crate::purpose_pqz_verdict().0, &digest.0)
+            .map_err(|e| anyhow::anyhow!("the verifier key: {e} (nothing signed)"))?;
+        Ok(WireSig {
+            key_data: Bytes::new(),
+            signature: sig.into(),
+            members: vec![],
+        })
+    }
+}
+
+/// The verdict key of kind `kind` from the keystore at `path` (the same v3 file and bounds for every kind; its 32 bytes are
+/// a `secp256k1` scalar or an ML-DSA seed ξ, the configuration naming which, CTR-PQZ-0028's Change of 2026-12-16). A kind
+/// this service has no signer for is a named error.
+pub fn load_keystore(
+    path: impl AsRef<Path>,
+    password: impl AsRef<[u8]>,
+    kind: u16,
+) -> anyhow::Result<Box<dyn VerdictSigner>> {
+    Ok(match kind {
+        SECP256K1 => Box::new(VerdictKey::decrypt_keystore(path, password)?),
+        MLDSA44 | MLDSA65 => Box::new(PqVerdictKey::from_secret(
+            kind,
+            keystore_secret(path.as_ref(), password)?,
+        )?),
+        _ => anyhow::bail!("the verifier key: kind {kind:#06x} has no signer in this service"),
+    })
+}
 
 /// A secp256k1 signing key and its native address (the verifier UA). k256's `SigningKey` zeroes its scalar on drop.
 pub struct VerdictKey {
@@ -108,6 +229,20 @@ fn check_keystore(path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The keystore's 32 secret bytes, its size and KDF parameters bounded first (`check_keystore`), held in `Zeroizing`. The
+/// file is read twice (here, then by eth-keystore): it is the operator's own, read once at start.
+fn keystore_secret(path: &Path, password: impl AsRef<[u8]>) -> anyhow::Result<Zeroizing<Vec<u8>>> {
+    check_keystore(path)?;
+    let secret = eth_keystore::decrypt_key(path, password).map_err(|e| match e {
+        eth_keystore::KeystoreError::MacMismatch => {
+            anyhow::anyhow!("the keystore: MAC mismatch (wrong password or a damaged file)")
+        }
+        // the other errors (IO, JSON, KDF parameters) are fixed text: none may quote the file
+        _ => anyhow::anyhow!("the keystore: not decryptable"),
+    })?;
+    Ok(Zeroizing::new(secret))
+}
+
 impl VerdictKey {
     /// From the 32 secret bytes, dropped (zeroed) before this returns; another length or an invalid scalar (0, >= n) is a
     /// named error without the bytes.
@@ -129,16 +264,7 @@ impl VerdictKey {
         path: impl AsRef<Path>,
         password: impl AsRef<[u8]>,
     ) -> anyhow::Result<Self> {
-        let path = path.as_ref();
-        check_keystore(path)?;
-        let secret = eth_keystore::decrypt_key(path, password).map_err(|e| match e {
-            eth_keystore::KeystoreError::MacMismatch => {
-                anyhow::anyhow!("the keystore: MAC mismatch (wrong password or a damaged file)")
-            }
-            // the other errors (IO, JSON, KDF parameters) are fixed text: none may quote the file
-            _ => anyhow::anyhow!("the keystore: not decryptable"),
-        })?;
-        Self::from_secret(Zeroizing::new(secret))
+        Self::from_secret(keystore_secret(path.as_ref(), password)?)
     }
 
     pub fn address(&self) -> Address {
