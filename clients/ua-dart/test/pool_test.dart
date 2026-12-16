@@ -585,6 +585,40 @@ void main() {
     _shownRefused(poolShown('ragequit', asp, f(asp)), 'aspRoot shown as a ragequit');
   });
 
+  // cx-F-9 (ZAP-0075, ZAP-0053 role 1): a built struct is a snapshot. Its maps and bytes cannot be changed after the digest
+  // was taken, nor through the caller's own maps; role 1's payee is compared with the signed recordDigest.
+  test('built_structs_are_snapshots', () {
+    final c = _T['custody'] as Map;
+    final r1 = (c['rows'] as List)[0] as Map;
+    final payee = Map.of(r1['depositRecord']['payee'] as Map), m1 = r1['message'] as Map;
+    final dep = poolTypedDepositPublic(_dom(), _depositPublic());
+    final cus = poolTypedCustodyDeposit(_b(m1['msig']), _b(m1['member']), dep, payee);
+    final other = _with(payee, ['recipient'], _zeros(32)) as Map;
+    final shown = {'fields': cus.signed, 'payee': payee};
+    // the caller's payee map changed after building: the record holds what was built
+    payee['recipient'] = _zeros(32);
+    _shownOk(
+      poolShown('custody', cus, {...shown, 'payee': r1['depositRecord']['payee']}),
+      _hx(cus.signedDigest!),
+      'kept',
+    );
+    for (final (what, change) in <(String, void Function())>[
+      ('record', () => cus.record!['recipient'] = _zeros(32)),
+      ('record cleared', () => cus.record!.clear()),
+      ('signed', () => cus.signed!['role'] = 2),
+      ('digest', () => cus.signedDigest![0] ^= 1),
+      ('nested fields', () => (_row('depositHidden/delivery').signed!['statement'] as Map).clear()),
+    ]) {
+      expect(change, throwsUnsupportedError, reason: what);
+    }
+    _shownRefused(poolShown('custody', cus, {...shown, 'payee': other}), 'another payee');
+    _shownOk(
+      poolShown('custody', cus, {...shown, 'payee': r1['depositRecord']['payee']}),
+      _hx(cus.signedDigest!),
+      'after',
+    );
+  });
+
   // No secret in Dart (ZAP-0076's Change of 2026-12-14): the exported names, read from the library's source, hold no
   // signing, derivation, KEM, seal, open, proving or reading call and no call with a seed, key or secret parameter; the
   // dependency list holds no KEM, AEAD or signature package. A scratch export of one such call is the positive control.

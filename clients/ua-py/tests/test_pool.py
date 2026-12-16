@@ -136,6 +136,33 @@ class PoolRows(TW.Case):
 
 
 class WalletPool(PoolRows):
+    def test_door_one_call_and_typed_slots(self):
+        # review B-6: an answer past POOL_OUT is UABuffer after one call, never the command run again at the asked size
+        calls = []
+
+        def fake(*a):
+            calls.append(a)
+            a[-1]._obj.value = W.POOL_OUT + 1
+            return W.ERR_BUFFER
+
+        with self.assertRaises(W.WalletError) as e:
+            W._pool_run(fake, (), "poolCommitment", "{}", None)
+        self.assertEqual((e.exception.code, len(calls)), ("UABuffer", 1))
+        # review B-7: a handle of another type in a slot is UAArgument, before any call
+        w = self.w(D["seeds"][0]["id"])
+        k = self.keep(w.import_native_key("evm", bytearray(kk(b"custody.key.A"))))
+        for h in (
+            W.PoolHandles(ua_key=w),
+            W.PoolHandles(signers=[w]),
+            W.PoolHandles(signers=[None]),
+            W.PoolHandles(zether_key=k),
+            W.PoolHandles(payment_kem_key=k),
+        ):
+            with self.assertRaises(W.WalletError) as e:
+                W._pool_run(fake, (), "poolCommitment", "{}", h)
+            self.assertEqual(e.exception.code, "UAArgument", h)
+        self.assertEqual(len(calls), 1)
+
     def test_status_codes_44_to_51(self):
         names = [
             "UAPoolTranscript",
@@ -216,7 +243,7 @@ class WalletPoolRelease(PoolRows):
             if st_ == "":
                 self.assertEqual(o["digest"], r["digest"], r["circuitId"])
                 n += 1
-        self.assertGreater(n, 0)
+        self.assertEqual(n, len(rows))  # review B-9: every row's digest, none skipped
 
     def test_release_ragequits_accepted(self):
         for c in (16, 17):
@@ -414,7 +441,7 @@ class PoolDerivations(PoolRows):
 
     def test_view_key_malformed_rows(self):
         rows, accepted = D["viewKeyMalformed"], 0
-        self.assertEqual(len(rows), 56)
+        self.assertEqual(len(rows), 61)
         for r in rows:
             st_, o = vcall("viewKeyParse", {"bytes": r["bytes"]})
             if "accept" in r:
@@ -422,7 +449,7 @@ class PoolDerivations(PoolRows):
                 accepted += 1
             else:
                 self.assertEqual((st_, o), ("UA" + r["error"], None), r["name"])
-        self.assertEqual(accepted, 9)
+        self.assertEqual(accepted, 10)
 
 
 class PoolDelivery(PoolRows):
@@ -433,13 +460,26 @@ class PoolDelivery(PoolRows):
 
     def test_request_rows(self):
         rows = self.S["requests"]
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 29)
         for r in rows:
             body = {"request": r["fields"], "chainUid": r["paying"]["chainUid"], "token": r["paying"]["token"]}
             st_, o = self.free_call("poolRequestCheck", body)
             self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
             if st_ == "":
                 self.assertEqual((str(o["kemVersion"]), o["k"], o["aK"]), (r["kemVersion"], r["k"], r["aK"]), r["name"])
+            else:
+                self.assertIsNone(o, r["name"])
+
+    def test_asp_rows(self):
+        # review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code
+        rows = json.loads((POOL / "trees.json").read_text())["asp"]["rows"]
+        self.assertEqual(len(rows), 6)
+        for r in rows:
+            body = {"list": r["list"], **({"label": r["label"]} if "label" in r else {})}
+            st_, o = self.free_call("poolAspTree", body)
+            self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+            if st_ == "":
+                self.assertEqual((o["root"], o["path"]), (r["root"], r["path"]), r["name"])
             else:
                 self.assertIsNone(o, r["name"])
 
@@ -487,7 +527,7 @@ class PoolDelivery(PoolRows):
 
     def test_opening_rows(self):
         rows = self.S["openings"]
-        self.assertEqual(len(rows), 13)
+        self.assertEqual(len(rows), 25)
         for r in rows:
             mode = r["mode"]
             if mode == "delivery":
@@ -912,7 +952,7 @@ class PoolPayment(PoolRows):
         a_k = D["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in D["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 16)
+        self.assertEqual(len(rows), 19)
         for r in rows:
             body = {"words": r["words"], "code": r["code"], "chainUid": s["chainUid"], "payee": r["payee"]}
             body.update({"token": s["token"], "seq": r["seq"], "agreed": r["agreed"]})
@@ -1026,12 +1066,15 @@ class PoolEntryRows(PoolRows):
 
 
 class PoolStateRead(PoolRows):
-    """One reading call against state.json: history `import_lines`, page set `unspent` read at the pinned layout
-    (namespaces.json `zetherPool`); b's handle scans the two deposits for it, each nullifier among page set `full`'s spends;
-    a's handle finds nothing."""
+    """Review C-10 (ZAP-0079): every page set of state.json read at the pinned layout (namespaces.json `zetherPool`) and
+    scanned by each handle its `expect` names: the answer is the page set's `expect` (the notes the forge writer stored
+    from the prover's sealed notes, each nullifier the page set published), the counts asserted. Read page by page
+    as the door takes a run (one page of PAGE leaves and its records), each call handed the box the one before returned
+    (review C-10, controller call 1: `many_imports` does not fit one command)."""
 
     S = json.loads((POOL / "state.json").read_text())
     ROOT_ = json.loads((ROOT / "smartcontracts" / "evm" / "test" / "v2" / "layout" / "namespaces.json").read_text())
+    PAGE = 100
 
     def field(self, n):
         return b(self.ROOT_["zetherPool"]["root"])[:31] + bytes([n])
@@ -1040,41 +1083,49 @@ class PoolStateRead(PoolRows):
     def at(i, slot):
         return kk(i.to_bytes(32, "big") + slot)
 
-    def page_set(self, name):
-        h = next(x for x in self.S["histories"] if x["name"] == "import_lines")
-        ps = next(x for x in h["pageSets"] if x["name"] == name)
+    def records_of(self, ps):
+        """The page set's leaves and delivery records, read from its words and code."""
         words = {w[0]: w[1] for w in ps["words"]}
         code = {c[0].lower(): c[1] for c in ps["code"]}
-        return h, ps, (lambda slot: b(words.get(hx(slot), "0x" + "00" * 32))), code
-
-    def test_scan_unspent(self):
-        h, ps, word, code = self.page_set("unspent")
+        word = lambda slot: b(words.get(hx(slot), "0x" + "00" * 32))
         leaves = [hx(word(self.at(i, self.field(68)))) for i in range(ps["nextIndex"])]
         records = []
         for i in range(ps["deliveryFirst"], ps["deliveryEnd"]):
             w = word(self.at(i, self.field(75)))
             records.append({"leafIndex": int.from_bytes(w[28:], "big"), "code": code[hx(w[8:28]).lower()]})
-        self.assertEqual(len(records), 2, "the public and the hidden deposit for b")
-        run = {"start": 0, "pages": [leaves], "nextIndex": ps["nextIndex"], "deliveries": records}
-        body = {"versions": [1], "creator": False, "run": run, "entries": []}
+        return leaves, records
 
-        def scan(mid):
-            zk = self.keep(self.w(mid).zether_key(60, 0, 7))
-            s = self.keep(self.w(mid).pool_spend(zk.public()[1], b(h["chainUid"]), b(h["token"])))
-            return self.spend_cmd(s, "poolScan", body)
+    def scan(self, h, e, leaves, records):
+        """The handle's poolScan page by page (the door's run: one page of PAGE leaves and its records), each call handed
+        the box the one before returned: every call's notes, and the last box."""
+        s = self.keep(self.w(e["seed"]).pool_spend(b(e["ua"]), b(h["chainUid"]), b(h["token"])))
+        notes, kept = [], []
+        for start in range(0, len(leaves), self.PAGE):
+            page = {"start": start, "pages": [leaves[start : start + self.PAGE]], "nextIndex": len(leaves)}
+            page["deliveries"] = [r for r in records if start <= r["leafIndex"] < start + self.PAGE]
+            body = {"versions": [1], "creator": h["creator"], "run": page, "entries": kept}
+            st_, o = self.spend_cmd(s, "poolScan", body)
+            self.assertEqual((st_, o and o["stale"]), ("", []), f"{h['name']} {e['seed']} {e['ua']} page {start}")
+            notes, kept = notes + o["notes"], o["kept"]
+        return notes, kept
 
-        st_, o = scan("bip39_test")
-        self.assertEqual(st_, "")
-        self.assertEqual([n["position"] for n in o["notes"]], [r["leafIndex"] for r in records])
-        for n, k in zip(o["notes"], (1, 2)):
-            self.assertEqual((n["v"], n["k"], n["kemVersion"], n["passed"]), (1000, k, 1, False))
-        self.assertEqual((len(o["kept"]), o["stale"]), (2, []))
-        _, _, fword, _ = self.page_set("full")
-        n_spends = int.from_bytes(fword(self.field(5))[8:16], "big")
-        spent = {hx(fword(self.at(i, self.field(71)))) for i in range(n_spends)}
-        for n in o["notes"]:
-            self.assertIn(n["nullifier"], spent, n["position"])
-        self.assertEqual(scan("pq_kat"), ("", {"notes": [], "kept": [], "stale": []}))
+    def test_every_page_set(self):
+        sets = handles = notes = 0
+        for h in self.S["histories"]:
+            for ps in h["pageSets"]:
+                leaves, records = self.records_of(ps)
+                for e in ps["expect"]:
+                    f = f"{h['name']}/{ps['name']} {e['seed']} {e['ua']}"
+                    got_notes, kept = self.scan(h, e, leaves, records)
+                    self.assertEqual(len(got_notes), len(e["notes"]), f)
+                    for n, x in zip(got_notes, e["notes"]):
+                        got = {k: n[k] for k in ("position", "v", "label", "k", "kemVersion", "passed")}
+                        got["nullifier"] = None if x["nullifier"] is None else n["nullifier"]
+                        self.assertEqual(got, x, f)
+                    self.assertEqual(len(kept), len(got_notes), f)
+                    handles, notes = handles + 1, notes + len(e["notes"])
+                sets += 1
+        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (17, 28, 118, 1061))
 
 
 if __name__ == "__main__":

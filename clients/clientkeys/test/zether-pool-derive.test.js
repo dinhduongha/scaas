@@ -322,7 +322,7 @@ test("the view-key wire form: fields, check, big-endian integers (ZAP-0087)", ()
 
 test("the malformed wire forms and their accept twins (ZAP-0087)", () => {
   const rows = file.viewKeyMalformed;
-  assert.equal(rows.length, 56, "viewKeyMalformed: every row run (RFP-0004)");
+  assert.equal(rows.length, 61, "viewKeyMalformed: every row run (RFP-0004)");
   const by = Object.fromEntries(rows.map((r) => [r.name, r]));
   for (const r of rows) {
     let got;
@@ -353,6 +353,10 @@ test("the malformed wire forms and their accept twins (ZAP-0087)", () => {
     ["scope1/known-versions", "genuine/version"],
     ["check/v1", "genuine/shared"],
     ["known/changed-under-original-check", "genuine/shared"],
+    ["tier/0", "genuine/shared"],
+    ["tier/3", "tier/2"],
+    ["tier2/scope1", "genuine/version"],
+    ["scope/2", "genuine/version"],
   ];
   for (const [bad, ok] of twins) {
     assert.equal(by[bad].error, "Argument", bad);

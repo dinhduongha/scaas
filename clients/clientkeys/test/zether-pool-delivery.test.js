@@ -112,7 +112,7 @@ test("each sealed row opens again from its key and AAD; each kemCt decapsulates 
 });
 
 test("the openings: the right key opens; another version's key, token, chain word, family and order do not", () => {
-  assert.equal(S.openings.length, 13, "openings: every row run (RFP-0004)");
+  assert.equal(S.openings.length, 25, "openings: every row run (RFP-0004)");
   for (const r of S.openings) {
     let got;
     if (r.mode === "delivery") {
@@ -151,12 +151,19 @@ test("the openings: the right key opens; another version's key, token, chain wor
   const [a, b] = ["right-key", "leaf/other"].map((n) => S.openings.find((r) => r.name === n));
   assert.equal(a.leaf, b.leaf);
   assert.deepEqual([by["memo/passed"], by["memo/passed0"], by["memo/other-token"]], ["accept", "accept", "Aead"]);
+  // C-1: the malformed forms ua-rs refuses, refused here too (a passed byte 2, a word + r; lengths and leaf >= r first)
+  assert.deepEqual(
+    ["passed/2", "passed/2-unpassed", "label/+r", "rho/+r", "memo/passed2"].map((n) => by[n]),
+    ["LeafMismatch", "LeafMismatch", "LeafMismatch", "LeafMismatch", "Aead"],
+  );
+  for (const n of ["kemCt/1599", "kemCt/1601", "sealedNote/92", "sealedNote/94", "leaf/r", "memo/48", "memo/50"])
+    assert.equal(by[n], "Argument", n);
 });
 
 const fieldsOf = (f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, B(v)]));
 
 test("the payment request and the resend: fixed lengths before any parse, a_k < r, the key's hash, the pool", () => {
-  assert.equal(S.requests.length, 25, "requests: every row run (RFP-0004)");
+  assert.equal(S.requests.length, 29, "requests: every row run (RFP-0004)");
   assert.equal(S.resends.length, 14, "resends: every row run (RFP-0004)");
   for (const r of S.requests)
     assert.equal(
@@ -180,6 +187,8 @@ test("the payment request and the resend: fixed lengths before any parse, a_k < 
   assert.equal(by["foreign/token"].outcome, "AnonRequestForeign");
   assert.equal(by["foreign/chain"].outcome, "AnonRequestForeign");
   assert.equal(by.genuine.outcome, "accept");
+  for (const n of ["family/2", "family/0", "fields/missing-aK", "fields/extra"])
+    assert.equal(by[n].outcome, "Argument", n);
   assert.equal(by["kemVersion/0x0102030405060708"].kemVersion, 0x0102030405060708n.toString());
   const rs = Object.fromEntries(S.resends.map((r) => [r.name, r]));
   for (const [n] of zp.RESEND)

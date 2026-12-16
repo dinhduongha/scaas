@@ -88,11 +88,35 @@ TestCase {
         eq(pj(UaWallet.poolCall("poolTypeString", "{}", "[999999]", -1))[0], "UAArgument", "an id no handle has")
     }
 
+    // review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code
+    // a list nested two objects deep reaches QML from the vectors loader as an object keyed "0", "1", ...: its items
+    function items(x) {
+        const out = []
+        for (let i = 0; x[i] !== undefined; ++i)
+            out.push(x[i])
+        return out
+    }
+    function test_asp_rows() {
+        const rows = pvec("trees.json").asp.rows
+        eq(rows.length, 6, "asp rows")
+        for (const r of rows) {
+            const body = {list: r.list}
+            if (r.label !== undefined)
+                body.label = r.label
+            const [st, got] = call("poolAspTree", body)
+            eq(outcome(st), r.outcome, r.name)
+            if (st === "")
+                eq([got.root, got.path], [r.root, r.path === null ? null : {position: r.path.position, siblings: items(r.path.siblings)}], r.name)
+            else if (got !== null)
+                errs.push(r.name + ": an answer beside a refusal")
+        }
+    }
+
     // --- delivery.json `sealing`: the payer's checks (the open is the C++ side's) ---
 
     function test_delivery_rows() {
         const sl = pvec("delivery.json").sealing
-        eq(sl.requests.length, 25, "requests")
+        eq(sl.requests.length, 29, "requests")
         for (const r of sl.requests) {
             const [st, got] = call("poolRequestCheck", {request: r.fields, chainUid: r.paying.chainUid, token: r.paying.token})
             eq(outcome(st), r.outcome, r.name)
@@ -368,7 +392,7 @@ TestCase {
         const aK = d.seeds[0].versions[0].addresses[0].a
         const pk = d.paymentKem[0].versions
         const hashes = [fixture.keccakHex(pk[0].kemPk), fixture.keccakHex(pk[1].kemPk)]
-        eq(s.rows.length, 16, "published rows")
+        eq(s.rows.length, 19, "published rows")
         for (const r of s.rows) {
             const body = merge(pick(r, ["words", "code", "payee", "seq", "agreed"]), {chainUid: s.chainUid, token: s.token})
             const [st, got] = call("poolPublishedRequestCheck", body)

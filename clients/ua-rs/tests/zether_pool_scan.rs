@@ -315,34 +315,107 @@ fn positions(n: &[ScanNote]) -> Vec<u64> {
     n.iter().map(|n| n.position).collect()
 }
 
+/// The answer of `out` beside `expect`'s notes `x` of one handle (review C-10): the same count, each note's position,
+/// `v`, `label`, `k`, `kemVersion`, `passed`, and its nullifier where `x` names one (a spend the page set published).
+fn answers(out: &ScanOut, x: &Value, what: &str) {
+    let x = x.as_array().unwrap();
+    assert_eq!(out.notes.len(), x.len(), "{what}: the notes");
+    for (n, e) in out.notes.iter().zip(x) {
+        let got = json!({"position": n.position, "v": n.v, "label": h0x(&n.label), "k": n.k,
+            "kemVersion": n.kem_version, "passed": n.passed,
+            "nullifier": if e["nullifier"].is_null() { Value::Null } else { json!(h0x(&n.nullifier.unwrap())) }});
+        assert_eq!(&got, e, "{what}");
+    }
+    assert_eq!(
+        out.kept.len(),
+        out.notes.len(),
+        "{what}: one kept entry per note"
+    );
+    assert!(out.stale.is_empty(), "{what}: nothing stale");
+}
+
+/// `state.json`'s histories, page sets, `expect` handles and expected notes (review C-10).
+const SETS: usize = 28;
+const HANDLES: usize = 118;
+const NOTES: usize = 1061;
+
+/// Review C-10 (ZAP-0079): every page set of every history scanned whole by each handle its `expect` names (versions
+/// `[1]`, the history's `creator`, no kept entries): the notes the writer stored from the prover's sealed notes, each
+/// nullifier the page set published; the list's counts asserted.
 #[test]
-fn received_notes_found_and_followed_by_their_nullifiers() {
-    let h = history("import_lines");
-    let (b, a) = (wallet(B), wallet(A));
-    let pb = Pages::of(&set(&h, "unspent"));
-    let records: Vec<u64> = pb.records.iter().map(|r| r.0).collect();
-    assert_eq!(records.len(), 2, "the public and the hidden deposit for b");
-    let out = scan(&spend(b, &h), &pb, false, &[]);
-    assert_eq!(positions(&out.notes), records);
-    for (n, k) in out.notes.iter().zip([1, 2]) {
-        assert_eq!((n.v, n.k, n.kem_version, n.passed), (1_000, k, 1, false));
-        assert!(n.nullifier.is_some());
+fn every_page_set_answers_its_expect() {
+    let all = read("vectors/zether-pool/state.json");
+    let hs = all["histories"].as_array().unwrap();
+    let (mut sets, mut handles, mut notes) = (0, 0, 0);
+    for h in hs {
+        let (c, t) = pool(h);
+        for s in h["pageSets"].as_array().unwrap() {
+            let p = Pages::of(&set(h, s["name"].as_str().unwrap()));
+            for e in s["expect"].as_array().unwrap() {
+                let sp = wallet(e["seed"].as_str().unwrap())
+                    .zether_pool_spend(w32(&e["ua"]), c, t)
+                    .unwrap();
+                let what = format!("{}/{} {} {}", h["name"], s["name"], e["seed"], e["ua"]);
+                answers(
+                    &scan(&sp, &p, h["creator"].as_bool().unwrap(), &[]),
+                    &e["notes"],
+                    &what,
+                );
+                (handles, notes) = (handles + 1, notes + e["notes"].as_array().unwrap().len());
+            }
+            sets += 1;
+        }
     }
-    assert_eq!(out.kept.len(), 2, "one reopenable entry per note");
-    assert!(out.stale.is_empty());
-    // both notes are spent in `full`: their nullifiers are among its spend records
-    let spent = set(&h, "full").spends();
-    for n in &out.notes {
-        assert!(
-            spent.contains(&n.nullifier.unwrap()),
-            "note {} spent",
-            n.position
-        );
+    assert_eq!((hs.len(), sets, handles, notes), (17, SETS, HANDLES, NOTES));
+}
+
+/// Controller call 1 of C-10: `many_imports` read as the wrappers read it through the door (a run there is one page of
+/// `PAGE_MAX` leaves and its delivery records, `POOL_RUN_PAGES`), each call handed the box the one before returned: the
+/// union of the calls' notes equals the whole read's, the last box holds every note, and the page set's `expect`.
+#[test]
+fn many_imports_in_parts_equals_the_whole_read() {
+    const PAGE: usize = 100;
+    let h = history("many_imports");
+    let whole = Pages::of(&set(&h, "final"));
+    let e = h["pageSets"][0]["expect"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| !e["notes"].as_array().unwrap().is_empty())
+        .unwrap();
+    let (c, t) = pool(&h);
+    let sp = wallet(e["seed"].as_str().unwrap())
+        .zether_pool_spend(w32(&e["ua"]), c, t)
+        .unwrap();
+    let (mut kept, mut union, mut parts) = (Vec::<String>::new(), ScanOut::default(), 0);
+    for (i, page) in whole.leaves.chunks(PAGE).enumerate() {
+        let start = (i * PAGE) as u64;
+        let d: Vec<DeliveryRecord<'_>> = whole
+            .records
+            .iter()
+            .filter(|(at, _)| (start..start + PAGE as u64).contains(at))
+            .map(|(at, code)| DeliveryRecord {
+                leaf_index: *at,
+                code,
+            })
+            .collect();
+        let p = PoolPages {
+            start,
+            leaves: page,
+            next_index: whole.next,
+            deliveries: &d,
+        };
+        let out = sp.pool_scan(&[1], false, &p, &kept).unwrap();
+        assert!(out.stale.is_empty());
+        union.notes.extend(out.notes);
+        kept = out.kept;
+        parts += 1;
     }
-    assert!(set(&h, "unspent").spends().is_empty());
-    // the depositor's own handle: records for another UA skipped, no output
-    let none = scan(&spend(a, &h), &pb, false, &[]);
-    assert_eq!(none, ScanOut::default());
+    assert_eq!(parts, 11, "1,026 leaves in pages of 100");
+    let all = scan(&sp, &whole, false, &[]);
+    assert_eq!(union.notes, all.notes, "the parts' union is the whole read");
+    union.kept = kept;
+    answers(&union, &e["notes"], "many_imports in parts");
 }
 
 #[test]
@@ -363,6 +436,8 @@ fn incoming_handle_returns_no_nullifier_in_both_modes() {
     for (name, page_set, creator) in [
         ("import_lines", "unspent", false),
         ("creator_bundle", "final", true),
+        // review D-4: CREATOR on a COMPACT token
+        ("creator_compact", "final", true),
     ] {
         let h = history(name);
         let w = wallet(B);

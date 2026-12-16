@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { abiEncode, concatBytes, fromHex, hex, keccak_256, utf8ToBytes } from "../src/bytes.js";
 import * as zp from "../src/zether-pool.js";
+import { gcmsiv } from "@noble/ciphers/aes.js";
 import { fixture } from "./zether-pool-derive-vectors.mjs";
 
 const OUT = process.argv[2] ?? fileURLToPath(new URL("../../../smartcontracts/vectors/zether-pool/", import.meta.url));
@@ -191,7 +192,7 @@ function sealingRows() {
     return { kemCt: d.kemCt, sealedNote: d.sealedNote };
   })();
   const kemKey = (i) => zp.paymentKem(x.kemSeeds[i]).key;
-  const open = (name, i, kemCt, sealedNote, chainUid = x.chainUid, token = x.token) => ({
+  const open = (name, i, kemCt, sealedNote, chainUid = x.chainUid, token = x.token, at = leaf) => ({
     name,
     mode: "delivery",
     kemSeed: hex(x.kemSeeds[i]),
@@ -199,10 +200,18 @@ function sealingRows() {
     sealedNote: hex(sealedNote),
     chainUid: hex(chainUid),
     token: hex(token),
-    leaf: L.leaf,
+    leaf: fr(at),
     owner: L.owner,
     ...outcome(() => {
-      const n = zp.openDelivery({ kemKey: kemKey(i), kemCt, sealedNote, chainUid, token, leaf, addressOf: () => x.a });
+      const n = zp.openDelivery({
+        kemKey: kemKey(i),
+        kemCt,
+        sealedNote,
+        chainUid,
+        token,
+        leaf: at,
+        addressOf: () => x.a,
+      });
       return { note: { v: dec(n.v), label: fr(n.label), rho: fr(n.rho), passed: n.passed, k: n.k } };
     }),
   });
@@ -223,7 +232,7 @@ function sealingRows() {
       ...outcome(() => ({ plaintext: hex(zp.aeadOpen(fromHex(L.key), aad, sn)) })),
     };
   };
-  const memoRow = (name, of, token) => {
+  const memoRow = (name, of, token, memo = fromHex(by[of].creatorMemo.memo)) => {
     const r = by[of];
     const leafR = BigInt(r.leaf);
     return {
@@ -233,13 +242,47 @@ function sealingRows() {
       chainUid: hex(x.chainUid),
       token: hex(token),
       leaf: r.leaf,
-      memo: r.creatorMemo.memo,
+      memo: hex(memo),
       ...outcome(() => {
-        const o = zp.openCreatorMemo(x.fvk, x.chainUid, token, leafR, fromHex(r.creatorMemo.memo));
+        const o = zp.openCreatorMemo(x.fvk, x.chainUid, token, leafR, memo);
         return { owner: fr(o.a), passed: o.passed };
       }),
     };
   };
+  // C-1 (ZAP-0055, as ua-rs): malformed plaintexts under tags that verify, each refused where the right key's twin
+  // ("right-key", "memo/passed") opens. A passed byte 2 (anchor: the passed = 1 leaf, and "passed/2-unpassed" the
+  // passed = 0 leaf, which a reader reading 2 as 0 would rebuild), a label or rho word + r (anchor: the reduced leaf)
+  // rebuild no leaf (LeafMismatch); the creator memo's passed byte 2 is Aead.
+  const n0 = note();
+  const plain = (at, bytes) => {
+    const p = zp.notePlain(n0);
+    p.set(bytes, at);
+    return p;
+  };
+  const sealRaw = (p, anchor) =>
+    zp.sealDelivery({
+      kemPk: zp.paymentKem(x.kemSeeds[0]).kemPk,
+      m: x.m,
+      e: x.e,
+      chainUid: x.chainUid,
+      token: x.token,
+      leaf: anchor,
+      plain: p,
+    });
+  const passed2 = zp.leafOf({ ...n0, passed: 1 }, x.a);
+  const bad = {
+    passed2: sealRaw(plain(72, [2]), passed2),
+    passed2Unpassed: sealRaw(plain(72, [2]), leaf),
+    label: sealRaw(plain(8, zp.fr32(n0.label + zp.R)), leaf),
+    rho: sealRaw(plain(40, zp.fr32(n0.rho + zp.R)), leaf),
+  };
+  const P = by["creator/passed"];
+  const memoPassed2 = gcmsiv(
+    zp.creatorMemoKey(x.fvk, x.chainUid, x.token, BigInt(P.leaf)),
+    new Uint8Array(12),
+    zp.creatorMemoAad(x.chainUid, x.token, BigInt(P.leaf)),
+  ).encrypt(concatBytes(zp.fr32(x.a), Uint8Array.of(2)));
+  const pm = fromHex(P.creatorMemo.memo);
   const openings = [
     open("right-key", 0, ct, sn),
     open("other-version-key", 1, ct, sn),
@@ -254,6 +297,18 @@ function sealingRows() {
     memoRow("memo/passed", "creator/passed", x.token),
     memoRow("memo/passed0", "creator/passed0", x.token),
     memoRow("memo/other-token", "creator/passed", x.token2),
+    open("passed/2", 0, bad.passed2.kemCt, bad.passed2.sealedNote, x.chainUid, x.token, passed2),
+    open("passed/2-unpassed", 0, bad.passed2Unpassed.kemCt, bad.passed2Unpassed.sealedNote),
+    open("label/+r", 0, bad.label.kemCt, bad.label.sealedNote),
+    open("rho/+r", 0, bad.rho.kemCt, bad.rho.sealedNote),
+    open("kemCt/1599", 0, ct.subarray(0, 1599), sn),
+    open("kemCt/1601", 0, concatBytes(ct, new Uint8Array(1)), sn),
+    open("sealedNote/92", 0, ct, sn.subarray(0, 92)),
+    open("sealedNote/94", 0, ct, concatBytes(sn, new Uint8Array(1))),
+    open("leaf/r", 0, ct, sn, x.chainUid, x.token, zp.R),
+    memoRow("memo/passed2", "creator/passed", x.token, memoPassed2),
+    memoRow("memo/48", "creator/passed", x.token, pm.subarray(0, 48)),
+    memoRow("memo/50", "creator/passed", x.token, concatBytes(pm, new Uint8Array(1))),
   ];
   // ZAP-0076's wire forms
   const kem = zp.paymentKem(x.kemSeeds[0]);
@@ -294,6 +349,12 @@ function sealingRows() {
     reqRow("foreign/token", req, { ...paying, token: x.token2 }),
     reqRow("foreign/chain", req, { ...paying, chainUid: x.chainUid2 }),
     reqRow("kemVersion/0x0102030405060708", { ...req, kemVersion: zp.u64be(0x0102030405060708n) }),
+    // C-3 (ZAP-0076: family 1 only; Zether is not PQZ): every other field right, twin "genuine"
+    reqRow("family/2", { ...req, family: zp.u8(2) }),
+    reqRow("family/0", { ...req, family: zp.u8(0) }),
+    // every named field, no other (before any parse)
+    reqRow("fields/missing-aK", Object.fromEntries(Object.entries(req).filter(([n]) => n !== "aK"))),
+    reqRow("fields/extra", { ...req, extra: zp.u8(0) }),
   ];
   const rs = {
     chainUid: x.chainUid,

@@ -394,6 +394,75 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _readAll(p, 1);
         _row("secp256k1/substituted-kemPk-and-key-data-of-another-ua", "AnonRequestUnverified", false, p, 1, false);
         vm.revertToState(snap);
+        _isolatingRows(p);
+    }
+
+    /// The code of the pointer read since the last `_clear` of length `n` whose byte `at` is `b` (`at` 0: any).
+    function _ptrOf(uint256 n, uint256 at, bytes1 b) internal view returns (address a, bytes memory c) {
+        for (uint256 i; i < ptrs.length; ++i) {
+            c = ptrs[i].code;
+            if (c.length == n && (at == 0 || c[at] == b)) return (ptrs[i], c);
+        }
+        revert("no such pointer");
+    }
+
+    function _put(bytes memory c, uint256 at, bytes memory b) internal pure {
+        for (uint256 i; i < b.length; ++i) {
+            c[at + i] = b[i];
+        }
+    }
+
+    /// Review C-2 (ZAP-0076's published-request check, 11b): rows each refused by one check alone, the forged pointer code a
+    /// node serves (`vm.etch` on a snapshot); twin `secp256k1/honest`. (1) The payment KEM record's stored signature one
+    /// byte off. (2) The blob holds another secp256k1 key's data; the KEM record and the request are signed by that key
+    /// over the payee's id: every signature verifies under the served key data, only the key data hashed whole against the
+    /// id refuses it.
+    function _isolatingRows(Payee memory p) internal {
+        uint256 snap = vm.snapshotState();
+        _readAll(p, 1);
+        (address kp, bytes memory kc) = _ptrOf(KEM_LEN, 1, 0x01);
+        kc[KEM_LEN - 1] ^= 0x01;
+        vm.etch(kp, kc);
+        _row("secp256k1/kem-record-signature-one-byte-off", "AnonRequestUnverified", false, p, 1, false);
+        vm.revertToState(snap);
+        _readAll(p, 1);
+        (uint256 k, bytes memory kd) = _secpKey("scaas.vectors.payment-request-state.served-key");
+        _serveKey(p.ua, kd);
+        bytes memory kem = _signKem(p.ua, k);
+        _signRequest(p.ua, kem, k);
+        _row("secp256k1/another-key-signs-for-the-payee", "AnonRequestUnverified", false, p, 1, false);
+        vm.revertToState(snap);
+    }
+
+    uint256 internal constant KEM_LEN = 1 + 1601 + 65;
+
+    /// The payee's blob `abi.encode(keyRest, ...)` (keyRest at 0x40 + 32, 64 bytes: byte 97 of the code) with `kd`.
+    function _serveKey(bytes32 ua, bytes memory kd) internal {
+        for (uint256 i; i < ptrs.length; ++i) {
+            bytes memory c = ptrs[i].code;
+            if (c.length > 33 && uint256(bytes32(_slice(c, 1, 32))) == 0x40) {
+                require(UAKinds.uaOf(SECP, _slice(c, 97, 64)) == ua, "the payee's blob");
+                _put(c, 97, kd);
+                vm.etch(ptrs[i], c);
+                return;
+            }
+        }
+        revert("no blob");
+    }
+
+    /// The KEM record's signature by `k` over the payee's id; returns the record's key.
+    function _signKem(bytes32 ua, uint256 k) internal returns (bytes memory kem) {
+        (address kp, bytes memory kc) = _ptrOf(KEM_LEN, 1, 0x01);
+        kem = _slice(kc, 1, 1601);
+        _put(kc, 1 + 1601, _kemSig(SECP, UAKinds.paymentKemRecordDigest(ua, 1, 1, kem), k).signature);
+        vm.etch(kp, kc);
+    }
+
+    /// The request's (seq 1, `kemPkHash` of `kem`) signature by `k` over the payee's id.
+    function _signRequest(bytes32 ua, bytes memory kem, uint256 k) internal {
+        (address rp_, bytes memory rc) = _ptrOf(1 + 65, 0, 0);
+        _put(rc, 1, _kemSig(SECP, _reqDigest(ua, 1, keccak256(kem), aK1), k).signature);
+        vm.etch(rp_, rc);
     }
 
     /// The msig G (alice, bob; threshold 1): never updated; and M, whose records landed at version 0 before an `updateMsig`.
@@ -415,6 +484,15 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _row("msig/version-0-record-at-version-1/one-node", "AnonRequestUnverified", false, p, 0, false);
         _readAll(p, 0);
         _row("msig/version-0-record-at-version-1/agreed", "built", true, p, 0, false);
+        // review C-2: the version-1 blob served as the largest version's, its pointer to itself (twin: the row above)
+        uint256 snap = vm.snapshotState();
+        _readAll(p, 0);
+        (address bp, bytes memory bc) = _ptrOf(1 + 4 + 72 + 60, 0, 0);
+        _put(bc, 1 + 76 + 32, abi.encodePacked(type(uint64).max));
+        _put(bc, 1 + 76 + 40, abi.encodePacked(bp));
+        vm.etch(bp, bc);
+        _row("msig/largest-version-blob/agreed", "AnonRequestUnverified", true, p, 0, false);
+        vm.revertToState(snap);
         _erc1271Row();
     }
 

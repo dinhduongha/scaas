@@ -574,42 +574,42 @@ typedef struct {
 #define SCAAS_UA_ERR_WEBAUTHN_TOO_LONG 43
 
 /**
- * "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_POOL_TRANSCRIPT 44
 
 /**
- * "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_POOL_CIRCUIT 45
 
 /**
- * "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_POOL_KEY_MISMATCH 46
 
 /**
- * "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_POOL_PROOF 47
 
 /**
- * "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_KEM_HASH_MISMATCH 48
 
 /**
- * "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_ANON_REQUEST_FOREIGN 49
 
 /**
- * "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_LEAF_MISMATCH 50
 
 /**
- * "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 6 kept).
+ * "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED 51
 
@@ -1866,7 +1866,7 @@ ScaasUaStatus scaas_ua_zether_open_balance_cache(const ScaasUaZetherKey *k,
 
 /**
  * The pool's proving keys from the transcript's bytes (`srs/eip4844-2p15.json`'s extracted transcript, Task 15): once per
- * process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_ARGUMENT.
+ * process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_POOL_TRANSCRIPT.
  */
 ScaasUaStatus scaas_ua_pool_keys_load(const uint8_t *transcript,
                                       size_t transcript_len);

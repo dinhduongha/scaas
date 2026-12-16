@@ -221,14 +221,14 @@ stay as above: `ua-py`, `ua-go`, `ua-cs` and `ua-dart` keep their own ports as t
 
 | Binding | Reaches `ua-rs` by | Handles and load check | Secrets |
 |---|---|---|---|
-| `ua-c` | the C ABI; `vectors` does not compile | caller frees each handle once; `scaas_ua_abi_version`, `scaas_ua_features` | caller memory, the caller zeroizes |
+| `ua-c` | the C ABI; the feature `vectors` builds only the test runner's library (debug builds: a release build refuses it at compile time), apart in `target/vectors`, exporting `scaas_ua_vectors_pool_call` (not in the header; zether-pool L3 controller call 25d) | caller frees each handle once; `scaas_ua_abi_version`, `scaas_ua_features`; `ua-py`, `ua-go`, `ua-cs` and `ua-cxx` refuse a library built with `vectors` by its feature bit (`tests/refuse_vectors.rs`) | caller memory, the caller zeroizes |
 | `ua-cxx` | a second `cxx` bridge over the Rust API | move-only classes, `scaas::ua::load()`, `UAAbiMismatch` | `Secret`, zeroized in Rust before the call returns |
-| `ua-qt` | singleton `UaWallet` over `ua-cxx` | QML holds an id, never a handle | public data, seal to a public key, sign by id; no decaps, open, raw digest, typed `Any` or export in QML; wraps neither facade |
+| `ua-qt` | singleton `UaWallet` over `ua-cxx` | QML holds an id, never a handle | public data, seal to a public key, sign by id; no decaps, open, raw digest, typed `Any` or export in QML; no Zether or PQZ facade handle in QML; the Zether pool's free door only (controller call 25n), its spend and view doors through `ua-cxx`'s C++ API |
 | `ua-dart-frb` | `flutter_rust_bridge`, a hand Dart facade `lib/src/wallet.dart` | opaque handles, `UAAbiMismatch` | Rust-owned `SecretBytes`, never the bridge's codec ([CLI-UAL-0005](#CLI-UAL-0005)); no web build |
 | `ua-py` | `scaas_ua.wallet`, ctypes over `libscaas_ua_c` | one class per handle, close waits for calls in flight | bytes-like in (a `str` is refused), `bytearray` out, `wipe()` |
 | `ua-go` | subpackage `clients/ua-go/wallet`, cgo (the identity port stays cgo-free) | `Close` under a write lock, a finalizer | `[]byte`, `Wipe`; each call on a locked OS thread |
 | `ua-cs` | `Scaas.Ua/Wallet.cs`, P/Invoke with `SafeHandle` | `IDisposable`, freed once | pinned arrays, `CryptographicOperations.ZeroMemory` |
-| `ua-dart` | identity only, no signing | — | — |
+| `ua-dart` | identity; the Zether pool's builders, digests and display check (ZAP-0076's Change of 2026-12-14); no signing | — | no secret on the Dart heap |
 | wasm-bindgen browser binding (PLANNED) | `ua-rs` compiled to wasm32; from JS directly, from Dart compiled to the web through `dart:js_interop` | opaque handles | a secret stays in the wasm linear memory behind its handle; only public data crosses the JS or Dart boundary (owner 2026-12-14) |
 
 Stated gaps: no binding wraps the C calls of the PQZ seed backup ([CLI-SGN-0047](signers-clientkeys.md#CLI-SGN-0047): `scaas_ua_pqz_seed_backup`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`,
@@ -664,15 +664,29 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   (T15 `bfcb7a5f2`), `poolVerifyRagequit` (T3 `c1a4a44df`), the deposits (T16 `4899f5a97`, `0487df9a3`, `c19f1f970`; the
   routes of `PURPOSE_ZETHER_POOL` closed to every generic signer), the withdraws (T17 `386120412`, `480976501`), the ragequit
   (T18 `f1451984d`), the remaining signatures with their shown terms (T19 `fe9a26fa0`, `6095293ca`, `bcae4c300`). No nonce
-  from a caller; each signature refused when a shown term differs from the struct.
+  from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
+  `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
+  hash and the signer's group; they do not run the cosigner's custody check themselves: they follow the caller's
+  `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
+  record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`.
 - **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
   `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
-  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20).
+  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page
+  set and handle is the file's `expect`, from the notes the prover sealed, read whole by `ua-rs` and through the door page by
+  page by every wrapper (review C-10).
 - **The commands, the closed surface and the wrappers** ([ZAP-0076](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)):
   the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
-  `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt (the free door in QML), ua-dart-frb); ua-dart the builders, digests and
-  display check only (T25b `972118fee`). A view key's bytes never cross a JSON answer or field: `poolViewKeyExport` answers
+  `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt, ua-dart-frb). ua-qt's QML door is the free door (controller call 25n); the
+  spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, and ua-qt's own build runs ua-cxx's
+  readers of the four lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
+  point" for it. ua-dart the builders, digests and display check only (T25b `972118fee`), the one wrapper whose pool lists
+  name another reader (ua-dart-frb's). The display check exists twice and compares different inputs, so no one shared
+  list feeds both (review C-5): ua-dart compares each shown term with the struct's decoded named field, as ZAP-0076's
+  Change of 2026-12-14 defines it (rows: `ua-dart` `test/pool_test.dart` `display_rows`); `ua-rs` compares the terms its
+  own signing call takes (amount, fee, auditor choice, the payee's five terms, the group terms, the attesting member;
+  ZAP-0075's table) and builds the struct from them inside the call (rows: `tests/zether_pool_display.rs`); ua-dart-frb
+  signs through `ua-rs`'s check. A view key's bytes never cross a JSON answer or field: `poolViewKeyExport` answers
   its terms, and the bytes leave by `pool_view_key_export` and enter by `pool_view_import`'s own argument, through each
   binding's secret route (ua-c `scaas_ua_pool_{spend,view}_view_key_export`, its capacity
   `SCAAS_UA_POOL_VIEW_KEY_MAX` checked before the export, and the key argument of `scaas_ua_pool_view_import`; ua-cxx

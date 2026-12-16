@@ -28,3 +28,21 @@ target_link_libraries(tst_ua PRIVATE scaas_ua_qml_module Qt6::QuickTest Qt6::Qml
 # tests/tst_*.qml: UaKinds (tst_ua.qml), UaWallet (tst_wallet.qml), the pool's free door (tst_pool.qml, zether-pool L3 Task 25)
 add_test(NAME tst_ua COMMAND tst_ua -input ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 set_tests_properties(tst_ua PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Review D-2 (ZAP-0076's Change of 2026-12-14: no wrapper but ua-dart answers "no entry point" for a pool list): a Qt app
+# reaches the pool's spend and view doors through ua-cxx's C++ API, compiled into this build. ua-cxx's own readers of the
+# four lists the QML door does not reach (viewKeyMalformed, viewKeyImport, sealing.openings, custody.attesting) run here
+# against this build's ua-cxx and Rust, each list's count asserted; the secret rows through ua-c's test-only library
+# (controller call 25d: clients/ua-c/target/vectors/debug, or SCAAS_UA_C_VECTORS_LIB), opened by dlopen in the test. Review
+# C-10: state_read, every page set of zether-pool/state.json scanned through the spend door against its `expect`.
+include(FetchContent)
+# nlohmann/json v3.12.0, pinned by its commit (as ua-cxx's)
+FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG 55f93686c01528224f448c19128836e7df245f72)
+FetchContent_MakeAvailable(json)
+add_executable(tst_pool_cxx ../ua-cxx/tests/pool_test.cpp)
+target_include_directories(tst_pool_cxx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../ua-cxx/include)
+target_link_libraries(tst_pool_cxx PRIVATE scaas_ua_qml_module nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_compile_definitions(tst_pool_cxx PRIVATE SCAAS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
+foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read)
+    add_test(NAME pool_cxx_${t} COMMAND tst_pool_cxx ${t})
+endforeach()

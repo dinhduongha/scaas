@@ -26,8 +26,22 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 use zether_pool::plonk::VerifyingKey;
 use zether_pool::poseidon::tag;
-use zether_pool::sigma::verify_withdraw_bytes;
+use zether_pool::sigma::{verify_withdraw_bytes, SigmaError};
 use zether_pool::tree::words::hash2_word;
+
+/// Review F-5: the word `w + r` (BLS12-381's scalar order), the same scalar mod `r` and not canonical (ZAP-0036).
+fn plus_r(w: &[u8]) -> [u8; 32] {
+    let r =
+        hex::decode("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001").unwrap();
+    let (mut out, mut carry) = ([0u8; 32], 0u16);
+    for i in (0..32).rev() {
+        let s = u16::from(w[i]) + u16::from(r[i]) + carry;
+        out[i] = s as u8;
+        carry = s >> 8;
+    }
+    assert_eq!(carry, 0, "w + r fits 32 bytes");
+    out
+}
 
 fn read(name: &str) -> Value {
     let p = format!(
@@ -159,7 +173,19 @@ fn rows_reproduced() {
                 .or_insert_with(|| vk(row.circuit_id));
             let verdict = verify_withdraw_bytes(vk, row.circuit_id, &row.statement, &row.out);
             match e.get("refusedBy") {
-                None => assert_eq!(verdict, Ok(()), "{name}: verified"),
+                None => {
+                    assert_eq!(verdict, Ok(()), "{name}: verified");
+                    // review F-5: an evaluation word + r (the same scalar mod r) is refused at the decoding
+                    let mut out = row.out.clone();
+                    let at = 13 * 128;
+                    let w = plus_r(&out.proof[at..at + 32]);
+                    out.proof[at..at + 32].copy_from_slice(&w);
+                    assert_eq!(
+                        verify_withdraw_bytes(vk, row.circuit_id, &row.statement, &out),
+                        Err(SigmaError::Input("proof: a scalar")),
+                        "{name}: a non-canonical evaluation word"
+                    );
+                }
                 Some(by) => assert_eq!(
                     Some(format!("{:?}", verdict.expect_err(&name))),
                     by.as_str().map(String::from),

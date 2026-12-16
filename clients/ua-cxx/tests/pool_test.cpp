@@ -551,7 +551,7 @@ static void derivation_secret_rows() {
         EQ(json::array({g["key"], g["aad"]}), json::array({r["key"], r["aad"]}), r.dump());
     }
     int accepted = 0;
-    EQ(D["viewKeyMalformed"].size(), 56, "malformed");
+    EQ(D["viewKeyMalformed"].size(), 61, "malformed");
     for (auto &r : D["viewKeyMalformed"]) {
         Out o = vcall("viewKeyParse", {{"bytes", r["bytes"]}});
         if (r.contains("accept")) {
@@ -561,14 +561,31 @@ static void derivation_secret_rows() {
             EQ(o, Out("UA" + r["error"].get<std::string>(), nullptr), r["name"]);
         }
     }
-    EQ(accepted, 9, "accepted");
+    EQ(accepted, 10, "accepted");
 }
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
+// Review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code.
+static void asp_rows() {
+    json rows = pvec("trees.json")["asp"]["rows"];
+    EQ(rows.size(), 6, "asp rows");
+    for (auto &r : rows) {
+        json body = {{"list", r["list"]}};
+        if (r.contains("label"))
+            body["label"] = r["label"];
+        auto [st, got] = free_call("poolAspTree", body);
+        EQ(outcome_of(st), r["outcome"], r["name"]);
+        if (st.empty())
+            EQ(json::array({got["root"], got["path"]}), json::array({r["root"], r["path"]}), r["name"]);
+        else if (!got.is_null())
+            FAIL(r["name"].get<std::string>() + ": an answer beside a refusal");
+    }
+}
+
 static void delivery_rows() {
     json sl = pvec("delivery.json")["sealing"];
-    EQ(sl["requests"].size(), 25, "requests");
+    EQ(sl["requests"].size(), 29, "requests");
     for (auto &r : sl["requests"]) {
         json p = r["paying"];
         auto [st, got] = free_call("poolRequestCheck",
@@ -625,7 +642,7 @@ static void delivery_secret_rows() {
             EQ(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"]);
         }
     }
-    EQ(sl["openings"].size(), 13, "openings");
+    EQ(sl["openings"].size(), 25, "openings");
     for (auto &r : sl["openings"]) {
         std::string mode = r["mode"].get<std::string>(), name = r["name"].get<std::string>();
         if (mode == "delivery") {
@@ -1089,7 +1106,7 @@ static void payment_rows() {
     json aK = D["seeds"][0]["versions"][0]["addresses"][0]["a"];
     json pk = D["paymentKem"][0]["versions"];
     std::string hashes[2] = {hx(keccak256(bytes(pk[0]["kemPk"]))), hx(keccak256(bytes(pk[1]["kemPk"])))};
-    EQ(s["rows"].size(), 16, "published rows");
+    EQ(s["rows"].size(), 19, "published rows");
     for (auto &r : s["rows"]) {
         std::string name = r["name"].get<std::string>();
         json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}),
@@ -1155,7 +1172,7 @@ static void entry_rows() {
     }
 }
 
-// --- one reading call against state.json ---
+// --- every page set of state.json (review C-10) ---
 
 static Bytes be32(uint64_t i) {
     Bytes b(32);
@@ -1171,8 +1188,12 @@ static uint64_t be_int(const Bytes &b, size_t from, size_t to) {
 }
 
 static void state_read() {
-    // history import_lines, page set unspent at the pinned layout (namespaces.json zetherPool): b's handle scans the two
-    // deposits for it, each nullifier among page set full's spends; a's handle finds nothing
+    // ZAP-0079: every page set read at the pinned layout (namespaces.json zetherPool) and scanned by each handle its
+    // expect names: the answer is the page set's expect (the notes the forge writer stored from the prover's sealed
+    // notes, each nullifier the page set published), the counts asserted. Read page by page as the door takes a run (one
+    // page of `page` leaves and its records), each call handed the box the one before returned (controller call 1:
+    // many_imports does not fit one command).
+    const uint64_t page = 100;
     json st = pvec("state.json");
     Bytes root =
         bytes(json::parse(read_file(repo("smartcontracts/evm/test/v2/layout/namespaces.json")))["zetherPool"]["root"]);
@@ -1186,75 +1207,79 @@ static void state_read() {
         b.insert(b.end(), slot.begin(), slot.end());
         return keccak256(b);
     };
-    json h;
-    for (auto &x : st["histories"])
-        if (x["name"] == "import_lines")
-            h = x;
-    struct Set {
-        json ps;
-        std::map<std::string, std::string> words;
-        std::map<std::string, json> code;
-        Bytes word(const Bytes &slot) const {
-            auto it = words.find(hx(slot));
-            return it == words.end() ? Bytes(32) : bytes(json(it->second));
+    size_t sets = 0, handles = 0, notes = 0;
+    for (auto &h : st["histories"]) {
+        for (auto &ps : h["pageSets"]) {
+            std::map<std::string, std::string> words;
+            std::map<std::string, json> code;
+            for (auto &w : ps["words"])
+                words[w[0].get<std::string>()] = w[1].get<std::string>();
+            for (auto &c : ps["code"]) {
+                std::string a = c[0].get<std::string>();
+                for (auto &ch : a)
+                    ch = char(std::tolower(ch));
+                code[a] = c[1];
+            }
+            auto word = [&](const Bytes &slot) {
+                auto it = words.find(hx(slot));
+                return it == words.end() ? Bytes(32) : bytes(json(it->second));
+            };
+            uint64_t next = ps["nextIndex"].get<uint64_t>();
+            json leaves = json::array();
+            for (uint64_t i = 0; i < next; ++i)
+                leaves.push_back(hx(word(at(i, field(68)))));
+            json records = json::array();
+            for (uint64_t i = ps["deliveryFirst"].get<uint64_t>(); i < ps["deliveryEnd"].get<uint64_t>(); ++i) {
+                Bytes w = word(at(i, field(75)));
+                records.push_back(
+                    {{"leafIndex", be_int(w, 28, 32)}, {"code", code[hx(Bytes(w.begin() + 8, w.begin() + 28))]}});
+            }
+            for (auto &e : ps["expect"]) {
+                std::string ctx = h["name"].get<std::string>() + "/" + ps["name"].get<std::string>() + " " +
+                                  e["seed"].get<std::string>() + " " + e["ua"].get<std::string>();
+                auto s =
+                    W(e["seed"].get<std::string>()).poolSpend(bytes(e["ua"]), bytes(h["chainUid"]), bytes(h["token"]));
+                json got = json::array(), kept = json::array();
+                for (uint64_t start = 0; start < next; start += page) {
+                    json d = json::array();
+                    for (auto &r : records)
+                        if (r["leafIndex"].get<uint64_t>() >= start && r["leafIndex"].get<uint64_t>() < start + page)
+                            d.push_back(r);
+                    json part(leaves.begin() + long(start), leaves.begin() + long(std::min(start + page, next)));
+                    json body = {
+                        {"versions", {1}},
+                        {"creator", h["creator"]},
+                        {"entries", kept},
+                        {"run",
+                         {{"start", start}, {"pages", json::array({part})}, {"nextIndex", next}, {"deliveries", d}}}};
+                    auto [st1, out] = spend_cmd(s, "poolScan", body);
+                    EQ(json::array({st1, out["stale"]}), json::array({"", json::array()}),
+                       ctx + " page " + std::to_string(start));
+                    for (auto &n : out["notes"])
+                        got.push_back(n);
+                    kept = out["kept"];
+                }
+                const json &want = e["notes"];
+                EQ(got.size(), want.size(), ctx + ": the notes");
+                for (size_t i = 0; i < std::min(got.size(), want.size()); ++i) {
+                    const json &n = got[i], &x = want[i];
+                    json g = {{"position", n["position"]},
+                              {"v", n["v"]},
+                              {"label", n["label"]},
+                              {"k", n["k"]},
+                              {"kemVersion", n["kemVersion"]},
+                              {"passed", n["passed"]},
+                              {"nullifier", x["nullifier"].is_null() ? json(nullptr) : n["nullifier"]}};
+                    EQ(g, x, ctx);
+                }
+                EQ(kept.size(), got.size(), ctx + ": one kept entry per note");
+                ++handles;
+                notes += want.size();
+            }
+            ++sets;
         }
-    };
-    auto page_set = [&](const std::string &name) {
-        Set s;
-        for (auto &x : h["pageSets"])
-            if (x["name"] == name)
-                s.ps = x;
-        for (auto &w : s.ps["words"])
-            s.words[w[0].get<std::string>()] = w[1].get<std::string>();
-        for (auto &c : s.ps["code"]) {
-            std::string a = c[0].get<std::string>();
-            for (auto &ch : a)
-                ch = char(std::tolower(ch));
-            s.code[a] = c[1];
-        }
-        return s;
-    };
-    Set ps = page_set("unspent");
-    uint64_t next = ps.ps["nextIndex"].get<uint64_t>();
-    json leaves = json::array();
-    for (uint64_t i = 0; i < next; ++i)
-        leaves.push_back(hx(ps.word(at(i, field(68)))));
-    json records = json::array();
-    for (uint64_t i = ps.ps["deliveryFirst"].get<uint64_t>(); i < ps.ps["deliveryEnd"].get<uint64_t>(); ++i) {
-        Bytes w = ps.word(at(i, field(75)));
-        records.push_back(
-            {{"leafIndex", be_int(w, 28, 32)}, {"code", ps.code[hx(Bytes(w.begin() + 8, w.begin() + 28))]}});
     }
-    EQ(records.size(), 2, "the public and the hidden deposit for b");
-    json body = {{"versions", {1}},
-                 {"creator", false},
-                 {"entries", json::array()},
-                 {"run", {{"start", 0}, {"pages", {leaves}}, {"nextIndex", next}, {"deliveries", records}}}};
-    auto scan = [&](const std::string &mid) {
-        auto zk = W(mid).zetherKey(60, 0, 7);
-        auto s = W(mid).poolSpend(zk.ua(), bytes(h["chainUid"]), bytes(h["token"]));
-        return spend_cmd(s, "poolScan", body);
-    };
-    auto [s1, got] = scan("bip39_test");
-    EQ(s1, "", "scan");
-    json notes = got["notes"];
-    EQ(notes.size(), 2, "notes");
-    for (size_t i = 0; i < notes.size(); ++i) {
-        json n = notes[i];
-        EQ(json::array({n["position"], n["v"], n["k"], n["kemVersion"], n["passed"]}),
-           json::array({records[i]["leafIndex"], 1000, i + 1, 1, false}), std::to_string(i));
-    }
-    EQ(json::array({got["kept"].size(), got["stale"]}), json::array({2, json::array()}), "kept, stale");
-    Set full = page_set("full");
-    uint64_t n_spends = be_int(full.word(field(5)), 8, 16);
-    std::set<std::string> spent;
-    for (uint64_t i = 0; i < n_spends; ++i)
-        spent.insert(hx(full.word(at(i, field(71)))));
-    for (auto &n : notes)
-        if (!spent.count(n["nullifier"].get<std::string>()))
-            FAIL(n["position"].dump() + ": the nullifier is not among the spends");
-    EQ(scan("pq_kat"), Out("", {{"notes", json::array()}, {"kept", json::array()}, {"stale", json::array()}}),
-       "a's scan");
+    EQ(json::array({st["histories"].size(), sets, handles, notes}), json::array({17, 28, 118, 1061}), "counts");
 }
 
 // --- the proving keys (each ctest test is its own process: keys_through_the_abi's refusals see an empty slot) ---
@@ -1269,15 +1294,15 @@ static void load_release() {
 static void release_proofs() {
     load_release();
     int n = 0;
-    for (auto &r : json::parse(read_file(repo("smartcontracts/vectors/zether-pool/keys-release.json")))) {
+    json keys = json::parse(read_file(repo("smartcontracts/vectors/zether-pool/keys-release.json")));
+    for (auto &r : keys) {
         auto [st, got] = free_call("poolKeyDigest", {{"circuitId", r["circuitId"]}});
         if (st.empty()) {
             EQ(got["digest"], r["digest"], r["circuitId"]);
             ++n;
         }
     }
-    if (n == 0)
-        FAIL("no key digest");
+    EQ(n, keys.size(), "key digests"); // review B-9: every row's digest, none skipped
     json pr = pvec("proofs-release.json")["rows"];
     auto verify = [](int c, const json &r) {
         std::string pub = "0x";
@@ -1335,6 +1360,7 @@ int main(int argc, char **argv) {
         {"derivation_rows", derivation_rows},
         {"view_key_rows", view_key_rows},
         {"derivation_secret_rows", derivation_secret_rows},
+        {"asp_rows", asp_rows},
         {"delivery_rows", delivery_rows},
         {"delivery_secret_rows", delivery_secret_rows},
         {"typed_rows", typed_rows},

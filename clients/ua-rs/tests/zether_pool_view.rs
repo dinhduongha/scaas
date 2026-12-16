@@ -123,8 +123,11 @@ fn recs(v: &Value) -> Vec<KemRecordPair> {
         })
         .collect()
 }
-/// The import of a `viewKeyImport` row, as the row names it.
+/// The import of a `viewKeyImport` row, as the row names it. Unlocks the `vectors` build's handles itself, so a test
+/// that makes no wallet runs alone too.
 fn import(r: &Value) -> scaas_ua::wallet::Result<ViewKeyImported> {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     zether_pool_view_import(
         &bytes(&r["bytes"]),
         &named(&r["named"]),
@@ -361,7 +364,7 @@ fn import_rows() {
 #[test]
 fn malformed_rows() {
     let all = rows()["viewKeyMalformed"].as_array().unwrap().clone();
-    assert_eq!(all.len(), 56);
+    assert_eq!(all.len(), 61);
     let mut accepted = 0;
     for r in &all {
         let got = code(scaas_ua::wallet::vectors_view_key_parse(&bytes(
@@ -375,7 +378,7 @@ fn malformed_rows() {
         };
         assert_eq!(got, want, "{}", r["name"]);
     }
-    assert_eq!(accepted, 9);
+    assert_eq!(accepted, 10);
 }
 
 /// `known_versions_rows`: the genuine rows with `knownVersions` import and return the list; the spend handle's export of

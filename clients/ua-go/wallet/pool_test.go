@@ -11,6 +11,7 @@ package wallet
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -488,7 +489,7 @@ func TestPoolDerivationSecretRows(t *testing.T) {
 		eq(t, r, []any{got["key"], got["aad"]}, []any{r["key"], r["aad"]})
 	}
 	mal, accepted := rows(f.d["viewKeyMalformed"]), 0
-	eq(t, "malformed", len(mal), 56)
+	eq(t, "malformed", len(mal), 61)
 	for _, r := range mal {
 		st, got := vcall(t, "viewKeyParse", obj{"bytes": r["bytes"]}, nil, nil)
 		if _, ok := r["accept"]; ok {
@@ -498,16 +499,35 @@ func TestPoolDerivationSecretRows(t *testing.T) {
 			eq(t, r["name"], []any{st, got}, []any{"UA" + r["error"].(string), nil})
 		}
 	}
-	eq(t, "accepted", accepted, 9)
+	eq(t, "accepted", accepted, 10)
 }
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
+
+// Review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code.
+func TestPoolAspRows(t *testing.T) {
+	asp := rows(o(poolVec(t, "trees.json")["asp"])["rows"])
+	eq(t, "asp rows", len(asp), 6)
+	for _, r := range asp {
+		body := obj{"list": r["list"]}
+		if l, has := r["label"]; has {
+			body["label"] = l
+		}
+		st, got := freeCall("poolAspTree", body)
+		eq(t, r["name"], outcomeOf(st), r["outcome"])
+		if st == "" {
+			eq(t, r["name"], []any{o(got)["root"], o(got)["path"]}, []any{r["root"], r["path"]})
+		} else if got != nil {
+			t.Errorf("%v: an answer beside a refusal", r["name"])
+		}
+	}
+}
 
 func TestPoolDeliveryRows(t *testing.T) {
 	f := newPool(t)
 	sl := o(poolVec(t, "delivery.json")["sealing"])
 	req := rows(sl["requests"])
-	eq(t, "requests", len(req), 25)
+	eq(t, "requests", len(req), 29)
 	for _, r := range req {
 		p := o(r["paying"])
 		st, got := freeCall("poolRequestCheck", obj{"request": r["fields"], "chainUid": p["chainUid"], "token": p["token"]})
@@ -565,7 +585,7 @@ func TestPoolDeliverySecretRows(t *testing.T) {
 		}
 	}
 	op := rows(sl["openings"])
-	eq(t, "openings", len(op), 13)
+	eq(t, "openings", len(op), 25)
 	for _, r := range op {
 		switch r["mode"] {
 		case "delivery":
@@ -1031,7 +1051,7 @@ func TestPoolPaymentRows(t *testing.T) {
 	pk := rows(rows(f.d["paymentKem"])[0]["versions"])
 	hashes := []string{hx(kk(b(pk[0]["kemPk"]))), hx(kk(b(pk[1]["kemPk"])))}
 	sr := rows(s["rows"])
-	eq(t, "published rows", len(sr), 16)
+	eq(t, "published rows", len(sr), 19)
 	for _, r := range sr {
 		body := merge(pick(r, "words", "code", "payee", "seq", "agreed"), obj{"chainUid": s["chainUid"], "token": s["token"]})
 		st, got := freeCall("poolPublishedRequestCheck", body)
@@ -1098,11 +1118,15 @@ func TestPoolEntryRows(t *testing.T) {
 	}
 }
 
-// --- one reading call against state.json ---
+// --- every page set of state.json (review C-10) ---
 
 func TestPoolStateRead(t *testing.T) {
-	// history import_lines, page set unspent at the pinned layout (namespaces.json zetherPool): b's handle scans the two
-	// deposits for it, each nullifier among page set full's spends; a's handle finds nothing
+	// ZAP-0079: every page set read at the pinned layout (namespaces.json zetherPool) and scanned by each handle its
+	// expect names: the answer is the page set's expect (the notes the forge writer stored from the prover's sealed
+	// notes, each nullifier the page set published), the counts asserted. Read page by page as the door takes a run (one
+	// page of `page` leaves and its records), each call handed the box the one before returned (controller call 1:
+	// many_imports does not fit one command).
+	const page = 100
 	f := newPool(t)
 	st := poolVec(t, "state.json")
 	root := b(o(vec(t, "smartcontracts/evm/test/v2/layout/namespaces.json")["zetherPool"])["root"])
@@ -1110,78 +1134,68 @@ func TestPoolStateRead(t *testing.T) {
 	at := func(i int, slot []byte) []byte {
 		return kk(append(new(big.Int).SetInt64(int64(i)).FillBytes(make([]byte, 32)), slot...))
 	}
-	var h obj
-	for _, x := range rows(st["histories"]) {
-		if x["name"] == "import_lines" {
-			h = x
-		}
-	}
-	pageSet := func(name string) (obj, func([]byte) []byte, map[string]any) {
-		var ps obj
-		for _, x := range rows(h["pageSets"]) {
-			if x["name"] == name {
-				ps = x
+	sets, handles, notes := 0, 0, 0
+	for _, h := range rows(st["histories"]) {
+		for _, ps := range rows(h["pageSets"]) {
+			words, code := map[string]string{}, map[string]any{}
+			for _, w := range ps["words"].([]any) {
+				words[w.([]any)[0].(string)] = w.([]any)[1].(string)
 			}
-		}
-		words, code := map[string]string{}, map[string]any{}
-		for _, w := range ps["words"].([]any) {
-			words[w.([]any)[0].(string)] = w.([]any)[1].(string)
-		}
-		for _, c := range ps["code"].([]any) {
-			code[strings.ToLower(c.([]any)[0].(string))] = c.([]any)[1]
-		}
-		return ps, func(slot []byte) []byte {
-			if v, ok := words[hx(slot)]; ok {
-				return b(v)
+			for _, c := range ps["code"].([]any) {
+				code[strings.ToLower(c.([]any)[0].(string))] = c.([]any)[1]
 			}
-			return make([]byte, 32)
-		}, code
-	}
-	ps, wordOf, cd := pageSet("unspent")
-	next := int(ps["nextIndex"].(float64))
-	leaves := []any{}
-	for i := 0; i < next; i++ {
-		leaves = append(leaves, hx(wordOf(at(i, field(68)))))
-	}
-	records := []any{}
-	for i := int(ps["deliveryFirst"].(float64)); i < int(ps["deliveryEnd"].(float64)); i++ {
-		w := wordOf(at(i, field(75)))
-		records = append(records, obj{"leafIndex": new(big.Int).SetBytes(w[28:]).Int64(), "code": cd[hx(w[8:28])]})
-	}
-	eq(t, "the public and the hidden deposit for b", len(records), 2)
-	body := obj{"versions": []any{1}, "creator": false, "entries": []any{},
-		"run": obj{"start": 0, "pages": []any{leaves}, "nextIndex": next, "deliveries": records}}
-	scan := func(mid string) (string, any) {
-		zk := must(f.w(mid).ZetherKey(60, 0, 7))
-		t.Cleanup(zk.Close)
-		_, id, err := zk.Public()
-		must0(err)
-		s := must(f.w(mid).PoolSpend(id, b32(h["chainUid"]), b20(h["token"])))
-		t.Cleanup(s.Close)
-		return spendCmd(s, "poolScan", body, nil)
-	}
-	s, got := scan("bip39_test")
-	eq(t, "scan", s, "")
-	notes := rows(o(got)["notes"])
-	eq(t, "notes", len(notes), 2)
-	for i, n := range notes {
-		eq(t, i, []any{n["position"], n["v"], n["k"], n["kemVersion"], n["passed"]},
-			[]any{o(records[i])["leafIndex"], 1000, i + 1, 1, false})
-	}
-	eq(t, "kept, stale", []any{len(o(got)["kept"].([]any)), o(got)["stale"]}, []any{2, []any{}})
-	_, fword, _ := pageSet("full")
-	nSpends := int(new(big.Int).SetBytes(fword(field(5))[8:16]).Int64())
-	spent := map[string]bool{}
-	for i := 0; i < nSpends; i++ {
-		spent[hx(fword(at(i, field(71))))] = true
-	}
-	for _, n := range notes {
-		if !spent[n["nullifier"].(string)] {
-			t.Errorf("%v: the nullifier is not among the spends", n["position"])
+			wordOf := func(slot []byte) []byte {
+				if v, ok := words[hx(slot)]; ok {
+					return b(v)
+				}
+				return make([]byte, 32)
+			}
+			next := int(ps["nextIndex"].(float64))
+			leaves := []any{}
+			for i := 0; i < next; i++ {
+				leaves = append(leaves, hx(wordOf(at(i, field(68)))))
+			}
+			records := []obj{}
+			for i := int(ps["deliveryFirst"].(float64)); i < int(ps["deliveryEnd"].(float64)); i++ {
+				w := wordOf(at(i, field(75)))
+				records = append(records, obj{"leafIndex": new(big.Int).SetBytes(w[28:]).Int64(), "code": code[hx(w[8:28])]})
+			}
+			for _, e := range rows(ps["expect"]) {
+				ctx := fmt.Sprintf("%v/%v %v %v", h["name"], ps["name"], e["seed"], e["ua"])
+				s := must(f.w(e["seed"].(string)).PoolSpend(b32(e["ua"]), b32(h["chainUid"]), b20(h["token"])))
+				t.Cleanup(s.Close)
+				got, kept := []obj{}, []any{}
+				for start := 0; start < next; start += page {
+					d := []any{}
+					for _, r := range records {
+						if li := r["leafIndex"].(int64); li >= int64(start) && li < int64(start+page) {
+							d = append(d, r)
+						}
+					}
+					body := obj{"versions": []any{1}, "creator": h["creator"], "entries": kept,
+						"run": obj{"start": start, "pages": []any{leaves[start:min(start+page, next)]}, "nextIndex": next, "deliveries": d}}
+					st1, out := spendCmd(s, "poolScan", body, nil)
+					eq(t, fmt.Sprintf("%s page %d", ctx, start), []any{st1, o(out)["stale"]}, []any{"", []any{}})
+					got, kept = append(got, rows(o(out)["notes"])...), o(out)["kept"].([]any)
+				}
+				want := rows(e["notes"])
+				eq(t, ctx+": the notes", len(got), len(want))
+				for i := range min(len(got), len(want)) {
+					n, x := got[i], want[i]
+					g := obj{"position": n["position"], "v": n["v"], "label": n["label"], "k": n["k"],
+						"kemVersion": n["kemVersion"], "passed": n["passed"], "nullifier": nil}
+					if x["nullifier"] != nil {
+						g["nullifier"] = n["nullifier"]
+					}
+					eq(t, ctx, g, x)
+				}
+				eq(t, ctx+": one kept entry per note", len(kept), len(got))
+				handles, notes = handles+1, notes+len(want)
+			}
+			sets++
 		}
 	}
-	s, got = scan("pq_kat")
-	eq(t, "a's scan", []any{s, got}, []any{"", obj{"notes": []any{}, "kept": []any{}, "stale": []any{}}})
+	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{17, 28, 118, 1061})
 }
 
 // --- the proving keys (loaded once a process: after TestPoolKeysThroughTheABI) ---
@@ -1203,9 +1217,7 @@ func TestPoolReleaseProofs(t *testing.T) {
 			n++
 		}
 	}
-	if n == 0 {
-		t.Error("no key digest")
-	}
+	eq(t, "key digests", n, len(keys)) // review B-9: every row's digest, none skipped
 	pr := rows(poolVec(t, "proofs-release.json")["rows"])
 	verify := func(c int, r obj) (string, any) {
 		pub := "0x"
@@ -1253,5 +1265,14 @@ func TestPoolProvingEndToEnd(t *testing.T) {
 	bad := merge(args, obj{"opening": obj{"deposit": merge(opening, obj{"v": 999})}})
 	if st, _ := spendCmd(s, "poolRagequit", obj{"args": bad, "shown": rq}, nil); st == "" {
 		t.Error("a changed opening proved")
+	}
+}
+
+// Review B-7: a nil signer is UAArgument at the door, never a nil dereference (C++ and Python answer the same).
+func TestPoolNilSignerRefused(t *testing.T) {
+	_, err := PoolCall("poolCommands", "{}", &PoolHandles{Signers: []*Key{nil}})
+	var e *Error
+	if !errors.As(err, &e) || e.Code != "UAArgument" {
+		t.Fatalf("a nil signer: %v", err)
 	}
 }

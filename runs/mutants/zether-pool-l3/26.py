@@ -113,9 +113,71 @@ _PS = f"{_V}/ua/payment_request_state.json"
 _EVERY = "every reader red"
 # the last row of each list and what follows it in its file (the appended row: a name, a valid outcome, no other field)
 _D_LAST = '      "name": "list/one-version-two-chains",\n      "accept": true,\n'
-_DL_TAIL = '6d194a79b6176d79216d5c171904d71e59941e3e0d2a4537c08e647d832fb06f"\n   }\n  ],\n  "resends": ['
+_DL_TAIL = '"outcome": "Argument"\n   }\n  ],\n  "resends": ['
 _T_TAIL = '    "outcome": "Argument"\n   }\n  ],\n  "attesting": ['
 _PS_TAIL = "]]}\n]\n}"
+
+
+def _resends(n=None):
+    return _readers(
+        "--features zether,vectors --test zether_pool_wire resend_rows",
+        "test/zether-pool-delivery.test.js",
+        "PoolDelivery.test_resend_rows",
+        "PoolDelivery.test_resend_rows",
+        "^TestPoolDeliveryRows$",
+        "DeliveryRows",
+        "delivery_rows",
+        "test_delivery_rows",
+        "delivery_rows",
+        n,
+    )
+
+
+def _openings(n=None):
+    # ua-qt's reader is ua-cxx's delivery_secret_rows in its own build (CMake), run here as ua-cxx's
+    return _readers(
+        "--features zether,vectors --test zether_pool_delivery opening_rows",
+        "test/zether-pool-delivery.test.js",
+        "PoolDelivery.test_opening_rows",
+        "PoolDelivery.test_opening_rows",
+        "^TestPoolDeliverySecretRows$",
+        "DeliverySecretRows",
+        "delivery_secret_rows",
+        None,
+        "delivery_secret_rows",
+        n,
+    )
+
+
+def _attesting(n=None):
+    return _readers(
+        "--features zether,vectors --test zether_pool_custody attesting_rows",
+        None,
+        "PoolCustodyAttest.test_attesting_rows",
+        "PoolCustodyAttest.test_attesting_rows",
+        "^TestPoolCustodyAttestRows$",
+        "CustodyAttestRows",
+        "custody_attest_rows",
+        None,
+        "custody_attest_rows",
+        n,
+    )
+
+
+def _imports(n=None):
+    return _readers(
+        "--features zether,vectors --test zether_pool_view import_rows",
+        "test/zether-pool-derive.test.js",
+        "PoolDerivations.test_view_key_import_rows",
+        "PoolDerivations.test_view_key_import_rows",
+        "^TestPoolViewKeyRows$",
+        "ViewKeyRows",
+        "view_key_rows",
+        None,
+        "view_key_rows",
+        n,
+    )
+
 
 TASKS["26"] = [
     (
@@ -139,7 +201,7 @@ TASKS["26"] = [
     (
         "rfp-derivations-unknown-row",
         [(_D, _D_LAST, '      "name": "unknown/shape",\n      "error": "Argument"\n    },\n    {\n' + _D_LAST)],
-        all_red(_derivations(56)),
+        all_red(_derivations(61)),
         _EVERY,
     ),
     (
@@ -154,10 +216,10 @@ TASKS["26"] = [
             (
                 _DL,
                 _DL_TAIL,
-                '6d194a79b6176d79216d5c171904d71e59941e3e0d2a4537c08e647d832fb06f"\n   },\n   {"name": "unknown/shape", "outcome": "Argument"}\n  ],\n  "resends": [',
+                '"outcome": "Argument"\n   },\n   {"name": "unknown/shape", "outcome": "Argument"}\n  ],\n  "resends": [',
             )
         ],
-        all_red(_requests(25)),
+        all_red(_requests(29)),
         _EVERY,
     ),
     (
@@ -199,7 +261,7 @@ TASKS["26"] = [
     (
         "rfp-published-unknown-row",
         [(_PS, _PS_TAIL, ']]},\n{"name": "unknown/shape", "outcome": "AnonRequestUnverified"}\n]\n}')],
-        all_red(_published(16)),
+        all_red(_published(19)),
         _EVERY,
     ),
     (
@@ -208,8 +270,8 @@ TASKS["26"] = [
         [
             (
                 "clients/ua-rs/src/facade/zether_pool/wire.rs",
-                "    if family[0] != 1 || arr::<32>(&a) >= R {",
-                "    if family[0] != 1 || arr::<32>(&a) >= { let mut m = R; m[31] -= 1; m } {",
+                "    if family[0] != 1 || arr::<32>(&a) >= R || k == [0; 4] {",
+                "    if family[0] != 1 || arr::<32>(&a) >= { let mut m = R; m[31] -= 1; m } || k == [0; 4] {",
             )
         ],
         ua_test("--test zether_pool_wire request_rows"),
@@ -228,5 +290,54 @@ TASKS["26"] = [
         [("scripts/vector_refusals.py", 'f"{_GO}::TestPoolPaymentRows"', 'f"{_GO}::TestPoolPaymentRowz"')],
         "python3 scripts/vector_refusals.py --check",
         "ua-go: reader 'TestPoolPaymentRowz' does not occur in clients/ua-go/wallet/pool_test.go (point 4)",
+    ),
+    # review D-6: one outcome replaced under every reader of the four lists Task 26 left out
+    (
+        "rfp-resends-outcome-replaced",
+        [
+            (
+                _DL,
+                '"outcome": "accept",\n    "leafIndex": "41",\n    "kemVersion": "72623859790382856"\n   }\n  ],\n  "control"',
+                '"outcome": "Argument",\n    "leafIndex": "41",\n    "kemVersion": "72623859790382856"\n   }\n  ],\n  "control"',
+            )
+        ],
+        all_red(_resends()),
+        _EVERY,
+    ),
+    (
+        "rfp-openings-outcome-replaced",
+        [
+            (
+                _DL,
+                '"outcome": "Argument"\n   }\n  ],\n  "requests": [',
+                '"outcome": "Aead"\n   }\n  ],\n  "requests": [',
+            )
+        ],
+        all_red(_openings()),
+        _EVERY,
+    ),
+    (
+        "rfp-attesting-outcome-replaced",
+        [
+            (
+                _T,
+                '"outcome": "Argument"\n   }\n  ],\n  "depositRecord"',
+                '"outcome": "Aead"\n   }\n  ],\n  "depositRecord"',
+            )
+        ],
+        all_red(_attesting()),
+        _EVERY,
+    ),
+    (
+        "rfp-imports-outcome-replaced",
+        [
+            (
+                _D,
+                '"error": "Argument"\n    },\n    {\n      "name": "substituted/seed-key"',
+                '"error": "Aead"\n    },\n    {\n      "name": "substituted/seed-key"',
+            )
+        ],
+        all_red(_imports()),
+        _EVERY,
     ),
 ]

@@ -29,6 +29,10 @@ pub const SCAAS_UA_ABI_VERSION: u32 = 8;
 // The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
 // apart (`--target-dir target/vectors`), never a shipped one; tests/refuse_vectors.rs proves that a build turning on
 // scaas-ua's `vectors` without it still stops here.
+// Review B-4: that test feature builds a debug library only; a release build with it (the product's file name) does not
+// compile, since a C or C++ caller has no load check of its own.
+#[cfg(all(feature = "vectors", not(debug_assertions)))]
+compile_error!("ua-c's feature `vectors` is test-only: never in a release build");
 #[cfg(not(feature = "vectors"))]
 const _: () = assert!(
     !ua::build::VECTORS,
@@ -132,21 +136,21 @@ pub const SCAAS_UA_ERR_KEY_IN_USE: ScaasUaStatus = 42;
 /// "UAWebAuthnTooLong": an assertion whose authData and clientDataJSON together exceed 1,024 bytes (owner 2026-11-19, G3:
 /// appended, ABI 6 kept).
 pub const SCAAS_UA_ERR_WEBAUTHN_TOO_LONG: ScaasUaStatus = 43;
-/// "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_POOL_TRANSCRIPT: ScaasUaStatus = 44;
-/// "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_POOL_CIRCUIT: ScaasUaStatus = 45;
-/// "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_POOL_KEY_MISMATCH: ScaasUaStatus = 46;
-/// "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_POOL_PROOF: ScaasUaStatus = 47;
-/// "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_KEM_HASH_MISMATCH: ScaasUaStatus = 48;
-/// "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_ANON_REQUEST_FOREIGN: ScaasUaStatus = 49;
-/// "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_LEAF_MISMATCH: ScaasUaStatus = 50;
-/// "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 6 kept).
+/// "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED: ScaasUaStatus = 51;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
@@ -3521,7 +3525,7 @@ fn with_pool_handles<T>(
 }
 
 /// The pool's proving keys from the transcript's bytes (`srs/eip4844-2p15.json`'s extracted transcript, Task 15): once per
-/// process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_ARGUMENT.
+/// process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_POOL_TRANSCRIPT.
 #[no_mangle]
 pub extern "C" fn scaas_ua_pool_keys_load(
     transcript: *const u8,

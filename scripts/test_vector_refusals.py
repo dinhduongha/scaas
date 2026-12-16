@@ -82,6 +82,22 @@ class VectorRefusals(unittest.TestCase):
         table[0]["readers"]["ua-go"] = ""
         self.assertIn("neither a reader test nor 'no entry point'", "\n".join(self.errs(table)))
 
+    def test_reader_named_only_in_passing(self):
+        # review C-7 (c): a name found inside another test's name (or a comment) is no reader: point 4 matches a definition
+        table = copy.deepcopy(V.TABLE)
+        table[0]["readers"]["ua-go"] = "wallet/pool_test.go::TestPoolDerivation"
+        self.assertIn("reader 'TestPoolDerivation' does not occur", "\n".join(self.errs(table)))
+
+    def test_closed_words_are_closed(self):
+        # review C-7 (b): a list of words and named codes takes no other identifier
+        self.edit("zether-pool/typed.json", lambda d: d["custody"]["checks"][0].update(outcome="verfied"))
+        self.assertIn("outcome 'verfied' outside its vocabulary (point 1)", "\n".join(self.errs()))
+
+    def test_delivery_rows_declared(self):
+        # review C-7 (a): delivery.json's mixed list `rows` is a line of the table
+        self.edit("zether-pool/delivery.json", lambda d: d["rows"][0].pop("result"))
+        self.assertIn("zether-pool/delivery.json rows row empty: no outcome field 'result' (point 1)", self.errs())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,8 +11,10 @@ The check fails when (RFP-0008 points 1-4):
 2. a list of the table is not in its file;
 3. a list with a refusal name (refus, reject, negativ, invalid, fail, error; any case) is not in the table, in the
    files the table covers (FILES);
-4. a line names, for a signer, neither a reader test nor "no entry point", or a reader test that does not occur in
-   that signer's tree (`<path under clients/<signer>/>::<name>`, the name found in that file).
+4. a line names, for a signer, neither a reader test nor "no entry point", or a reader test that is not defined in
+   that signer's tree (`<path under clients/<signer>/>::<name>`; the name found as a definition in that file: `def`,
+   `fn`, `func`, `function`, `void` + name + `(`, `test(` + a quoted title starting with it, or a name of a CMake
+   `foreach(t ...)` list of tests; a name inside another name or a comment is none).
 
 Scope today (zether-pool L3 Task 26, controller call 26a): the lists of the zether-pool L3 layer. S6's own round adds
 the lines of every other file and then widens FILES to the whole tree (outside legacy/). Its self-test:
@@ -41,7 +43,16 @@ SIGNERS = (
 NONE = "no entry point"
 CODE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\([^()]*\))?")
 TRIPWIRE = re.compile(r"refus|reject|negativ|invalid|fail|error", re.I)
-ABSENT = object()  # the accepted marker "the field absent"
+
+
+class _Absent:
+    """The accepted marker "the field absent": one object, kept by copy.deepcopy (a copied table still matches it)."""
+
+    def __deepcopy__(self, memo):
+        return self
+
+
+ABSENT = _Absent()
 
 
 def vocab(codes=True, words=(), accepted=()):
@@ -49,10 +60,10 @@ def vocab(codes=True, words=(), accepted=()):
     return {"codes": codes, "words": set(words), "accepted": set(accepted) if accepted is not ABSENT else {ABSENT}}
 
 
-# The readers that ua-qt's QML door does not reach: controller call 25n (the free door only; the spend and view doors
-# reach Qt apps through ua-cxx's C++ API, read by ua-cxx's pool_test). ua-dart holds the builders, the digests and the
-# display check only (ZAP-0076's Change of 2026-12-14): its readers of these lists are ua-dart-frb's.
-QT_NONE = NONE + " (the QML door is the free door; the C++ API is ua-cxx's reader)"
+# ua-dart holds the builders, the digests and the display check only (ZAP-0076's Change of 2026-12-14, the one "no entry
+# point" it allows): its readers of these lists are ua-dart-frb's. ua-qt's QML door is the free door (controller call
+# 25n); the spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, whose readers of those
+# lists run in ua-qt's own build (CMakeLists.txt: tst_pool_cxx, review D-2).
 DART_NONE = NONE + " (builders, digests and the display check only; ua-dart-frb reads it)"
 ZP_NONE = NONE + " (the pool's wallet calls are ua-rs')"
 
@@ -74,7 +85,7 @@ def readers(rs, ck, c, cxx, qt, cs, py, go, frb):
     }
 
 
-_C, _PY, _GO = "tests/test_vectors.py", "tests/test_pool.py", "wallet/pool_test.go"
+_C, _PY, _GO, _QTC = "tests/test_vectors.py", "tests/test_pool.py", "wallet/pool_test.go", "CMakeLists.txt"
 _CS, _CXX, _QT, _FRB = "Scaas.Ua.Tests/PoolTests.cs", "tests/pool_test.cpp", "tests/tst_pool.qml", "test/pool_test.dart"
 _REQ = (
     f"{_C}::test_request_rows",
@@ -101,7 +112,7 @@ TABLE = [
             "test/zether-pool-derive.test.js::the malformed wire forms and their accept twins (ZAP-0087)",
             f"{_C}::test_view_key_malformed_rows",
             f"{_CXX}::derivation_secret_rows",
-            QT_NONE,
+            f"{_QTC}::derivation_secret_rows",
             f"{_CS}::DerivationSecretRows",
             f"{_PY}::test_view_key_malformed_rows",
             f"{_GO}::TestPoolDerivationSecretRows",
@@ -118,12 +129,24 @@ TABLE = [
             "test/zether-pool-derive.test.js::the import's rows (ZAP-0087; U-3, U-18)",
             f"{_C}::test_view_key_import_rows",
             f"{_CXX}::view_key_rows",
-            QT_NONE,
+            f"{_QTC}::view_key_rows",
             f"{_CS}::ViewKeyRows",
             f"{_PY}::test_view_key_import_rows",
             f"{_GO}::TestPoolViewKeyRows",
             f"{_FRB}::view_key_rows",
         ),
+    },
+    {
+        # ZAP-0055's length rule, the contract's (forge PoolDelivery.t.sol reads it): no wallet call takes a delivery's
+        # well-formedness on its own; the openings' length rows are the wallet's (review C-7)
+        "file": "zether-pool/delivery.json",
+        "path": "rows",
+        "class": "mixed",
+        "fields": {"result": vocab(codes=False, words=("DeliveryMalformed",), accepted=("ok",))},
+        "readers": {
+            **readers(*([NONE + " (the contract's length rule; the wallet's lengths: sealing.openings)"] * 9)),
+            "clientkeys": "test/zether-pool-delivery.test.js::well-formedness: the populated rows pass",
+        },
     },
     {
         "file": "zether-pool/delivery.json",
@@ -135,7 +158,7 @@ TABLE = [
             "test/zether-pool-delivery.test.js::the openings: the right key opens",
             f"{_C}::test_opening_rows",
             f"{_CXX}::delivery_secret_rows",
-            QT_NONE,
+            f"{_QTC}::delivery_secret_rows",
             f"{_CS}::DeliverySecretRows",
             f"{_PY}::test_opening_rows",
             f"{_GO}::TestPoolDeliverySecretRows",
@@ -181,7 +204,8 @@ TABLE = [
         "file": "zether-pool/typed.json",
         "path": "custody.checks",
         "class": "mixed",
-        "fields": {"outcome": vocab(words=("verified", "notVerified"))},
+        # closed: the two answers and the one refusal (review C-7)
+        "fields": {"outcome": vocab(codes=False, words=("verified", "notVerified", "Argument"))},
         "readers": readers(
             "tests/zether_pool_custody.rs::cosigner_check_rows",
             "test/zether-pool-typed.test.js::custody: the cosigner's check gives every row's outcome",
@@ -198,17 +222,36 @@ TABLE = [
         "file": "zether-pool/typed.json",
         "path": "custody.attesting",
         "class": "mixed",
-        "fields": {"outcome": vocab(accepted=("signed",))},
+        "fields": {"outcome": vocab(codes=False, words=("Argument",), accepted=("signed",))},
         "readers": readers(
             "tests/zether_pool_custody.rs::attesting_rows",
-            "test/zether-pool-typed.test.js::custody: the attesting call's records",
+            # review C-8: clientkeys signs no attestation; its test compares the rows' names and outcomes with its own table
+            NONE + " (no attesting call: the signers are ua-rs' and its wrappers')",
             f"{_C}::test_attesting_rows",
             f"{_CXX}::custody_attest_rows",
-            QT_NONE,
+            f"{_QTC}::custody_attest_rows",
             f"{_CS}::CustodyAttestRows",
             f"{_PY}::test_attesting_rows",
             f"{_GO}::TestPoolCustodyAttestRows",
             f"{_FRB}::custody_attest_rows",
+        ),
+    },
+    {
+        # review C-6: the ASP calls' rows (L3 Task 2's duplicate-position refusal beside its twin), through poolAspTree
+        "file": "zether-pool/trees.json",
+        "path": "asp.rows",
+        "class": "mixed",
+        "fields": {"outcome": vocab(accepted=("accept",))},
+        "readers": readers(
+            "tests/zether_pool_cmd.rs::asp_rows_through_the_door",
+            NONE + " (no ASP tree: the tree calls are ua-rs')",
+            f"{_C}::test_asp_rows",
+            f"{_CXX}::asp_rows",
+            f"{_QT}::test_asp_rows",
+            f"{_CS}::AspRows",
+            f"{_PY}::test_asp_rows",
+            f"{_GO}::TestPoolAspRows",
+            f"{_FRB}::asp_rows",
         ),
     },
     {
@@ -254,6 +297,17 @@ def lists(doc, path=()):
             yield from lists(r, path)
 
 
+def defined(name, text):
+    """`name` defined in `text` as a test: a function of that name, a test title starting with it, or a CMake test list
+    entry (point 4)."""
+    n = re.escape(name)
+    return (
+        re.search(rf"\b(def|fn|func|function|void)\s+{n}\s*\(", text) is not None
+        or re.search(rf"""\btest\(\s*["']{n}""", text) is not None
+        or re.search(rf"foreach\(t\b[^)]*\s{n}[\s)]", text) is not None
+    )
+
+
 def in_vocab(v, voc):
     if v in voc["accepted"] or (isinstance(v, str) and v in voc["words"]):
         return True
@@ -297,7 +351,7 @@ def check(vectors, clients, table=TABLE, files=None):
             src = clients / s / rel
             if not test or not src.is_file():
                 errs.append(f"{where}: {s}: neither a reader test nor {NONE!r}: {cell!r} (point 4)")
-            elif test not in src.read_text():
+            elif not defined(test, src.read_text()):
                 errs.append(f"{where}: {s}: reader {test!r} does not occur in clients/{s}/{rel} (point 4)")
     for f, doc in docs.items():
         for p, _ in lists(doc):

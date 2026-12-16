@@ -165,7 +165,7 @@ jobs:
       - name: ua-dart dependencies
         if: steps.wrap.outputs.ua_dart == 'true'
         working-directory: clients/ua-dart
-        run: dart pub get
+        run: dart pub get --enforce-lockfile
       # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names, or
       # the text of a scripts/*.py it names (zether-pool L3 T28: scripts/check_test_features.py runs cargo tree over its
       # ARTIFACTS, offline)

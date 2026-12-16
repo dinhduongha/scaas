@@ -81,6 +81,18 @@ fn check_bytes(
         .ok_or(Check::Verify)
 }
 
+/// [`proof_from`] after ZAP-0036's `< r` check of the evaluation words, before any point (review F-5): the decoding of
+/// the bytes entries (`verify_deposit_bytes`, `verify_withdraw_bytes`). A word `>= r` is `Scalar`.
+pub(crate) fn proof_canonical(proof: &[u8]) -> Result<Proof, Check> {
+    if words(&proof[13 * 128..])
+        .iter()
+        .any(|w| fr_from_be32(w).is_none())
+    {
+        return Err(Check::Scalar);
+    }
+    proof_from(proof)
+}
+
 /// ZAP-0070's proof of a length the caller checked (`proof_len`, at least one evaluation word past the ten): the 13
 /// points by ZAP-0036's decoding (the first failed check), the evaluation words reduced mod `r`.
 pub(crate) fn proof_from(proof: &[u8]) -> Result<Proof, Check> {

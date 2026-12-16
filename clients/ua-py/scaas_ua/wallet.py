@@ -1161,16 +1161,31 @@ class _PoolHandlesC(C.Structure):
     _fields_ = [("signers", C.POINTER(P)), ("n_signers", sz), ("ua_key", P), ("zether_key", P), ("payment_kem_key", P)]
 
 
+def _pool_slot(v, kind):
+    """A handle slot of ``PoolHandles``: None or a ``kind`` (review B-7: another handle type is ``UAArgument``, never a pointer
+    of the wrong type in C)."""
+    if v is not None and not isinstance(v, kind):
+        raise WalletError(ERR_ARGUMENT, "UAArgument", f"a pool handle slot takes a {kind.__name__}")
+    return v
+
+
 def _pool_run(fn, first, cmd, request, handles):
-    """One door call: ``first`` the door's handle (or none), ``handles`` a ``PoolHandles`` (or None); its JSON answer."""
+    """One door call: ``first`` the door's handle (or none), ``handles`` a ``PoolHandles`` (or None); its JSON answer, in one
+    call into ``POOL_OUT`` bytes (review B-6: a size query would run the command again, a proof or a signature made again;
+    an answer past it is ``UABuffer``)."""
     h = handles or PoolHandles()
-    signers = list(h.signers)
+    signers = [_pool_slot(k, Key) for k in h.signers]
+    if None in signers:
+        raise WalletError(ERR_ARGUMENT, "UAArgument", "a pool signer is None")
+    _pool_slot(h.ua_key, Key), _pool_slot(h.zether_key, ZetherKey), _pool_slot(h.payment_kem_key, PaymentKemKey)
     with _hold(*first, *signers, h.ua_key, h.zether_key, h.payment_kem_key) as ps:
         lead, rest = ps[: len(first)], ps[len(first) :]
         sp, ua_key, zk, pk = rest[: len(signers)], *rest[len(signers) :]
         arr = (P * max(len(sp), 1))(*sp)
         hc = _PoolHandlesC(C.cast(arr, C.POINTER(P)), len(sp), ua_key, zk, pk)
-        return _str(fn, *lead, _text(cmd), _text(request), C.byref(hc), cap=POOL_OUT)
+        n, buf = sz(POOL_OUT), C.create_string_buffer(POOL_OUT)
+        _ok(fn(*lead, _text(cmd), _text(request), C.byref(hc), buf, C.byref(n)))
+        return buf.raw[: n.value - 1].decode()  # *out_len counts the NUL
 
 
 def pool_keys_load(transcript):

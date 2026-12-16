@@ -9,6 +9,7 @@
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
@@ -753,7 +754,7 @@ void main() {
       eq([g['key'], g['aad']], [r['key'], r['aad']], canon(r));
     }
     var accepted = 0;
-    count(D['viewKeyMalformed'], 56, 'malformed');
+    count(D['viewKeyMalformed'], 61, 'malformed');
     for (final r in D['viewKeyMalformed'] as List) {
       final o_ = vcall('viewKeyParse', {'bytes': r['bytes']});
       if (r.containsKey('accept')) {
@@ -763,7 +764,26 @@ void main() {
         eq(out(o_), ['UA${r['error']}', null], r['name']);
       }
     }
-    eq(accepted, 9, 'accepted');
+    eq(accepted, 10, 'accepted');
+    done();
+  });
+
+  // review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code
+  test('asp_rows', () async {
+    final rows = pvec('trees.json')['asp']['rows'] as List;
+    count(rows, 6, 'asp rows');
+    for (final r in rows) {
+      final (st, got) = await freeCall('poolAspTree', {
+        'list': r['list'],
+        if (r.containsKey('label')) 'label': r['label'],
+      });
+      eq(outcome(st), r['outcome'], r['name']);
+      if (st.isEmpty) {
+        eq([got['root'], got['path']], [r['root'], r['path']], r['name']);
+      } else if (got != null) {
+        fail_('${r['name']}: an answer beside a refusal');
+      }
+    }
     done();
   });
 
@@ -771,7 +791,7 @@ void main() {
 
   test('delivery_rows', () async {
     final sl = pvec('delivery.json')['sealing'];
-    count(sl['requests'], 25, 'requests');
+    count(sl['requests'], 29, 'requests');
     for (final r in sl['requests'] as List) {
       final p = r['paying'];
       final (st, got) = await freeCall('poolRequestCheck', {
@@ -843,7 +863,7 @@ void main() {
         eq(vok('creatorMemoSeal', body)['memo'], m['memo'], r['name']);
       }
     }
-    count(sl['openings'], 13, 'openings');
+    count(sl['openings'], 25, 'openings');
     for (final r in sl['openings'] as List) {
       final mode = r['mode'] as String, name = r['name'];
       if (mode == 'delivery') {
@@ -1227,7 +1247,7 @@ void main() {
     final aK = D['seeds'][0]['versions'][0]['addresses'][0]['a'];
     final pk = D['paymentKem'][0]['versions'];
     final hashes = [hx(keccak(bytes(pk[0]['kemPk']))), hx(keccak(bytes(pk[1]['kemPk'])))];
-    count(s['rows'], 16, 'published rows');
+    count(s['rows'], 19, 'published rows');
     for (final r in s['rows'] as List) {
       final name = r['name'] as String;
       final body = merge(pick(r, ['words', 'code', 'payee', 'seq', 'agreed']), {
@@ -1298,74 +1318,84 @@ void main() {
     done();
   });
 
-  // --- one reading call against state.json ---
+  // --- every page set of state.json (review C-10) ---
 
   test('state_read', () async {
-    // history import_lines, page set unspent at the pinned layout (namespaces.json zetherPool): b's handle scans the two
-    // deposits for it, each nullifier among page set full's spends; a's handle finds nothing
+    // ZAP-0079: every page set read at the pinned layout (namespaces.json zetherPool) and scanned by each handle its
+    // expect names: the answer is the page set's expect (the notes the forge writer stored from the prover's sealed
+    // notes, each nullifier the page set published), the counts asserted. Read page by page as the door takes a run (one
+    // page of `page` leaves and its records), each call handed the box the one before returned (controller call 1:
+    // many_imports does not fit one command).
+    const page = 100;
     final st = pvec('state.json');
     final root = bytes(readJson('smartcontracts/evm/test/v2/layout/namespaces.json')['zetherPool']['root'] as String);
     List<int> field(int n) => [...root.sublist(0, 31), n];
     String at(int i, List<int> slot) => hx(keccak([...be32(i), ...slot]));
-    final h = (st['histories'] as List).firstWhere((x) => x['name'] == 'import_lines');
-    (Map, Map<String, String>, Map<String, Object?>) pageSet(String name) {
-      final ps = (h['pageSets'] as List).firstWhere((x) => x['name'] == name) as Map;
-      final words = {for (final w in ps['words'] as List) w[0] as String: w[1] as String};
-      final code = {for (final c in ps['code'] as List) (c[0] as String).toLowerCase(): c[1]};
-      return (ps, words, code);
+    var (sets, handles, notes) = (0, 0, 0);
+    for (final h in st['histories'] as List) {
+      for (final ps in h['pageSets'] as List) {
+        final words = {for (final w in ps['words'] as List) w[0] as String: w[1] as String};
+        final code = {for (final c in ps['code'] as List) (c[0] as String).toLowerCase(): c[1]};
+        Uint8List wordAt(String slot) => bytes(words[slot] ?? zeros(32));
+        final next = ps['nextIndex'] as int;
+        final leaves = [for (var i = 0; i < next; ++i) hx(wordAt(at(i, field(68))))];
+        final records = <Map>[];
+        for (var i = ps['deliveryFirst'] as int; i < (ps['deliveryEnd'] as int); ++i) {
+          final w = wordAt(at(i, field(75)));
+          records.add({'leafIndex': beInt(w, 28, 32), 'code': code[hx(w.sublist(8, 28))]});
+        }
+        for (final e in ps['expect'] as List) {
+          final ctx = '${h['name']}/${ps['name']} ${e['seed']} ${e['ua']}';
+          final w = await W(e['seed'] as String);
+          final s = await w.poolSpend(ua: bytes(e['ua']), chainUid: bytes(h['chainUid']), token: bytes(h['token']));
+          final got = [];
+          Object kept = [];
+          for (var start = 0; start < next; start += page) {
+            final body = {
+              'versions': [1],
+              'creator': h['creator'],
+              'entries': kept,
+              'run': {
+                'start': start,
+                'pages': [leaves.sublist(start, min(start + page, next))],
+                'nextIndex': next,
+                'deliveries': [
+                  for (final r in records)
+                    if ((r['leafIndex'] as int) >= start && (r['leafIndex'] as int) < start + page) r,
+                ],
+              },
+            };
+            final (st1, o) = await spendCmd(s, 'poolScan', body);
+            eq([st1, o?['stale']], ['', []], '$ctx page $start');
+            got.addAll(o['notes'] as List);
+            kept = o['kept'];
+          }
+          final want = e['notes'] as List;
+          eq(got.length, want.length, '$ctx: the notes');
+          for (var i = 0; i < min(got.length, want.length); ++i) {
+            final (n, x) = (got[i], want[i]);
+            eq(
+              {
+                'position': n['position'],
+                'v': n['v'],
+                'label': n['label'],
+                'k': n['k'],
+                'kemVersion': n['kemVersion'],
+                'passed': n['passed'],
+                'nullifier': x['nullifier'] == null ? null : n['nullifier'],
+              },
+              x,
+              ctx,
+            );
+          }
+          eq((kept as List).length, got.length, '$ctx: one kept entry per note');
+          handles++;
+          notes += want.length;
+        }
+        sets++;
+      }
     }
-
-    Uint8List wordAt(Map<String, String> words, String slot) => bytes(words[slot] ?? zeros(32));
-    final (ps, words, code) = pageSet('unspent');
-    final next = ps['nextIndex'] as int;
-    final leaves = [for (var i = 0; i < next; ++i) hx(wordAt(words, at(i, field(68))))];
-    final records = [];
-    for (var i = ps['deliveryFirst'] as int; i < (ps['deliveryEnd'] as int); ++i) {
-      final w = wordAt(words, at(i, field(75)));
-      records.add({'leafIndex': beInt(w, 28, 32), 'code': code[hx(w.sublist(8, 28))]});
-    }
-    eq(records.length, 2, 'the public and the hidden deposit for b');
-    final body = {
-      'versions': [1],
-      'creator': false,
-      'entries': [],
-      'run': {
-        'start': 0,
-        'pages': [leaves],
-        'nextIndex': next,
-        'deliveries': records,
-      },
-    };
-    Future<Out> scan(String mid) async {
-      final w = await W(mid);
-      final zk = await w.zetherKey(coin: 60, account: 0, keyUse: 7);
-      final s = await w.poolSpend(ua: zk.uaId(), chainUid: bytes(h['chainUid']), token: bytes(h['token']));
-      return spendCmd(s, 'poolScan', body);
-    }
-
-    final (s1, got) = await scan('bip39_test');
-    eq(s1, '', 'scan');
-    final notes = got['notes'] as List;
-    eq(notes.length, 2, 'notes');
-    for (var i = 0; i < notes.length; ++i) {
-      final n = notes[i];
-      eq(
-        [n['position'], n['v'], n['k'], n['kemVersion'], n['passed']],
-        [records[i]['leafIndex'], 1000, i + 1, 1, false],
-        '$i',
-      );
-    }
-    eq([(got['kept'] as List).length, got['stale']], [2, []], 'kept, stale');
-    final (_, fwords, _) = pageSet('full');
-    final nSpends = beInt(wordAt(fwords, hx(field(5))), 8, 16);
-    final spent = {for (var i = 0; i < nSpends; ++i) hx(wordAt(fwords, at(i, field(71))))};
-    for (final n in notes) {
-      if (!spent.contains(n['nullifier'])) fail_('${n['position']}: the nullifier is not among the spends');
-    }
-    eq(out(await scan('pq_kat')), [
-      '',
-      {'notes': [], 'kept': [], 'stale': []},
-    ], "a's scan");
+    eq([(st['histories'] as List).length, sets, handles, notes], [17, 28, 118, 1061], 'counts');
     done();
   });
 
@@ -1376,14 +1406,15 @@ void main() {
   test('release_proofs', () async {
     await loadRelease();
     var n = 0;
-    for (final r in pvec('keys-release.json') as List) {
+    final keys = pvec('keys-release.json') as List;
+    for (final r in keys) {
       final (st, got) = await freeCall('poolKeyDigest', {'circuitId': r['circuitId']});
       if (st.isEmpty) {
         eq(got['digest'], r['digest'], r['circuitId']);
         ++n;
       }
     }
-    if (n == 0) fail_('no key digest');
+    eq(n, keys.length, 'key digests'); // review B-9: every row's digest, none skipped
     final pr = pvec('proofs-release.json')['rows'] as List;
     Future<Out> verify(int c, Map r) => freeCall('poolVerifyRagequit', {
       'circuitId': c,

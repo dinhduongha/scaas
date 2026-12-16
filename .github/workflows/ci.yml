@@ -118,13 +118,15 @@
 #                          cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build (tests/pool_test.cpp opens ua-c's test-only library)
 #   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift, release refuses vectors); cc ... tests/smoke.c (C99 smoke); cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings; cargo build --locked --features vectors --target-dir target/vectors (the test-only library, never shipped); python3 -m unittest -v tests.test_vectors;
 #                          tests/asan-smoke.sh (smoke.c and the staticlib under AddressSanitizer: RUSTC_BOOTSTRAP=1 for -Zsanitizer, test build in target/asan only, owner 2026-11-06)
-#   clients/ua-qt:         cmake -S . -B build -G Ninja (QMAKE, CMAKE_PREFIX_PATH set) && cmake --build build && QT_QPA_PLATFORM=offscreen ctest
+#   clients/ua-qt:         (cd ../ua-c && cargo build --locked --features vectors --target-dir target/vectors);
+#                          cmake -S . -B build -G Ninja (QMAKE, CMAKE_PREFIX_PATH set) && cmake --build build && QT_QPA_PLATFORM=offscreen ctest
+#                          (tst_pool_cxx: ua-cxx's readers of four pool lists over this build, review D-2)
 #   clients/scaas-ct:      cargo clippy --locked --all-targets --features vectors -- -D warnings; cargo test --locked; cargo test --locked --features vectors
 #                          (secret_mul's own tests: ua-rs and zether-prover only build the crate; ua-rs-sign T15o)
 #   clients/ua-dart-frb:   dart pub get --enforce-lockfile; cargo build --locked --manifest-path rust/Cargo.toml; cargo test --locked --manifest-path rust/Cargo.toml
 #                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); (cd ../ua-c && cargo build
 #                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test
-#   clients/ua-dart:       dart pub get; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
+#   clients/ua-dart:       dart pub get --enforce-lockfile; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
@@ -1743,6 +1745,10 @@ jobs:
           version: 6.12.1
           cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+      # review D-2: tst_pool_cxx (ua-cxx's readers of the pool's secret rows over this build) opens ua-c's test-only library
+      - name: libscaas_ua_c (test-only, feature vectors)
+        working-directory: clients/ua-c
+        run: cargo build --locked --features vectors --target-dir target/vectors
       - name: Build
         working-directory: clients/ua-qt
         run: |
@@ -1926,7 +1932,8 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.14.1
-      - run: dart pub get
+      # review D-7: the committed lockfile pins test's transitive packages
+      - run: dart pub get --enforce-lockfile
       - run: dart analyze
       - run: dart test
       - run: dart test -p node

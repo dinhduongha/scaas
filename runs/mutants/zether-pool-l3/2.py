@@ -32,7 +32,7 @@ TASKS["2"] = [
         "tree-asp-duplicate-position-accepted",
         [(_POOL, "if level.windows(2).any(|w| w[0].0 == w[1].0) {", "if false {")],
         _T,
-        "asp_duplicate_position_refused",
+        "asp_rows_with_their_outcome",
     ),
     (
         "tree-asp-dense",
