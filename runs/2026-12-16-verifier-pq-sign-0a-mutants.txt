@@ -1,0 +1,8 @@
+# 0a mutants at commit ed9376b99 (name | outcome | test)
+0a the source wallet's wipe removed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+0a the per-key store shares the wallet's | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+0a the kind ignored (the seed read as mldsa65) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+0a the derived path ignores the account | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+0a the derived path ignores the index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+0a the purpose check removed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked --no-default-features --features wallet,vectors --test mldsa_signer
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
