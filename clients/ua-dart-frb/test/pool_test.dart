@@ -1349,14 +1349,15 @@ void main() {
   test('release_proofs', () async {
     await loadRelease();
     var n = 0;
-    for (final r in pvec('keys-release.json') as List) {
+    final keys = pvec('keys-release.json') as List;
+    for (final r in keys) {
       final (st, got) = await freeCall('poolKeyDigest', {'circuitId': r['circuitId']});
       if (st.isEmpty) {
         eq(got['digest'], r['digest'], r['circuitId']);
         ++n;
       }
     }
-    if (n == 0) fail_('no key digest');
+    eq(n, keys.length, 'key digests'); // review B-9: every row's digest, none skipped
     final pr = pvec('proofs-release.json')['rows'] as List;
     Future<Out> verify(int c, Map r) => freeCall('poolVerifyRagequit', {
       'circuitId': c,

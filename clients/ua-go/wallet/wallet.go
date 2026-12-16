@@ -1550,6 +1550,9 @@ func poolRun(lead *handle, cmd, request string, h *PoolHandles,
 		hs[3] = &h.PaymentKemKey.h
 	}
 	for _, k := range h.Signers {
+		if k == nil { // review B-7: UAArgument, as C++ and Python answer, never a nil dereference
+			return "", &Error{Status: errArgument, Code: "UAArgument", Detail: "a pool signer is nil"}
+		}
 		hs = append(hs, &k.h)
 	}
 	var a args
@@ -1563,10 +1566,17 @@ func poolRun(lead *handle, cmd, request string, h *PoolHandles,
 		}
 		hc := C.ScaasUaPoolHandles{signers: &arr[0], n_signers: C.size_t(n), ua_key: kp(ps[1]),
 			zether_key: (*C.ScaasUaZetherKey)(ps[2]), payment_kem_key: (*C.ScaasUaPaymentKemKey)(ps[3])}
-		s, err = outStr(PoolOut, func(o unsafe.Pointer, n *C.size_t) C.ScaasUaStatus {
-			return f(ps[0], a.str(cmd), a.str(request), &hc, (*C.char)(o), n)
-		})
-		return err
+		// review B-6: one call into PoolOut bytes; an answer past it is UABuffer, never the command run again at the size
+		// asked (a proof or a signature made again)
+		buf := make([]byte, PoolOut)
+		on := C.size_t(PoolOut)
+		if err := call(func() C.ScaasUaStatus {
+			return f(ps[0], a.str(cmd), a.str(request), &hc, (*C.char)(unsafe.Pointer(&buf[0])), &on)
+		}); err != nil {
+			return err
+		}
+		s = string(buf[:on-1]) // on counts the NUL
+		return nil
 	}, hs...)
 	return
 }

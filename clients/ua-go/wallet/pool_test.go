@@ -11,6 +11,7 @@ package wallet
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -1185,9 +1186,7 @@ func TestPoolReleaseProofs(t *testing.T) {
 			n++
 		}
 	}
-	if n == 0 {
-		t.Error("no key digest")
-	}
+	eq(t, "key digests", n, len(keys)) // review B-9: every row's digest, none skipped
 	pr := rows(poolVec(t, "proofs-release.json")["rows"])
 	verify := func(c int, r obj) (string, any) {
 		pub := "0x"
@@ -1235,5 +1234,14 @@ func TestPoolProvingEndToEnd(t *testing.T) {
 	bad := merge(args, obj{"opening": obj{"deposit": merge(opening, obj{"v": 999})}})
 	if st, _ := spendCmd(s, "poolRagequit", obj{"args": bad, "shown": rq}, nil); st == "" {
 		t.Error("a changed opening proved")
+	}
+}
+
+// Review B-7: a nil signer is UAArgument at the door, never a nil dereference (C++ and Python answer the same).
+func TestPoolNilSignerRefused(t *testing.T) {
+	_, err := PoolCall("poolCommands", "{}", &PoolHandles{Signers: []*Key{nil}})
+	var e *Error
+	if !errors.As(err, &e) || e.Code != "UAArgument" {
+		t.Fatalf("a nil signer: %v", err)
 	}
 }

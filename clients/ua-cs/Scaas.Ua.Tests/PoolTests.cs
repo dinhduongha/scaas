@@ -284,14 +284,15 @@ public class PoolTests : IDisposable
     {
         Assert.True(KeysLoaded.Value);
         var n = 0;
-        foreach (var r in Rows(Vec("smartcontracts/vectors/zether-pool/keys-release.json")))
+        var keys = Rows(Vec("smartcontracts/vectors/zether-pool/keys-release.json"));
+        foreach (var r in keys)
         {
             var (st, got) = Free("poolKeyDigest", new JsonObject { ["circuitId"] = C(r!["circuitId"]) });
             if (st != "") continue;
             Eq(r["circuitId"]!, got!["digest"], r["digest"]);
             n++;
         }
-        Assert.NotEqual(0, n);
+        Assert.Equal(keys.Count, n); // review B-9: every row's digest, none skipped
         var pr = Rows(PV("proofs-release.json")["rows"]);
         (string, JsonNode?) Verify(int c, JsonNode r) => Free("poolVerifyRagequit", new JsonObject
         {

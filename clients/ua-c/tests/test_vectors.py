@@ -3578,7 +3578,7 @@ class WalletPool(WalletCase):
             if st_ == "":
                 self.assertEqual(o["typeString"], row["typeString"], row["name"])
                 n += 1
-        self.assertGreater(n, 0)
+        self.assertEqual(n, len(typed["structs"]))  # review B-9: every struct's type string, none skipped
 
     def test_pool_refusals_at_the_door(self):
         # an unknown field, a too-deep object, an oversized body, an unknown command: SCAAS_UA_ERR_ARGUMENT
@@ -3619,7 +3619,7 @@ class WalletPool(WalletCase):
             if st_ == "":
                 self.assertEqual(o["digest"], r["digest"], r["circuitId"])
                 n += 1
-        self.assertGreater(n, 0)
+        self.assertEqual(n, len(rows))  # review B-9: every row's digest, none skipped
 
 
 # zether-pool L3 controller call 25d: the rows that need a secret, fixed randomness or the test string, read through the

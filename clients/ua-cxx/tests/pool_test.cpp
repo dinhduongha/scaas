@@ -1256,15 +1256,15 @@ static void load_release() {
 static void release_proofs() {
     load_release();
     int n = 0;
-    for (auto &r : json::parse(read_file(repo("smartcontracts/vectors/zether-pool/keys-release.json")))) {
+    json keys = json::parse(read_file(repo("smartcontracts/vectors/zether-pool/keys-release.json")));
+    for (auto &r : keys) {
         auto [st, got] = free_call("poolKeyDigest", {{"circuitId", r["circuitId"]}});
         if (st.empty()) {
             EQ(got["digest"], r["digest"], r["circuitId"]);
             ++n;
         }
     }
-    if (n == 0)
-        FAIL("no key digest");
+    EQ(n, keys.size(), "key digests"); // review B-9: every row's digest, none skipped
     json pr = pvec("proofs-release.json")["rows"];
     auto verify = [](int c, const json &r) {
         std::string pub = "0x";

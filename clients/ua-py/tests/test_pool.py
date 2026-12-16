@@ -136,6 +136,33 @@ class PoolRows(TW.Case):
 
 
 class WalletPool(PoolRows):
+    def test_door_one_call_and_typed_slots(self):
+        # review B-6: an answer past POOL_OUT is UABuffer after one call, never the command run again at the asked size
+        calls = []
+
+        def fake(*a):
+            calls.append(a)
+            a[-1]._obj.value = W.POOL_OUT + 1
+            return W.ERR_BUFFER
+
+        with self.assertRaises(W.WalletError) as e:
+            W._pool_run(fake, (), "poolCommitment", "{}", None)
+        self.assertEqual((e.exception.code, len(calls)), ("UABuffer", 1))
+        # review B-7: a handle of another type in a slot is UAArgument, before any call
+        w = self.w(D["seeds"][0]["id"])
+        k = self.keep(w.import_native_key("evm", bytearray(kk(b"custody.key.A"))))
+        for h in (
+            W.PoolHandles(ua_key=w),
+            W.PoolHandles(signers=[w]),
+            W.PoolHandles(signers=[None]),
+            W.PoolHandles(zether_key=k),
+            W.PoolHandles(payment_kem_key=k),
+        ):
+            with self.assertRaises(W.WalletError) as e:
+                W._pool_run(fake, (), "poolCommitment", "{}", h)
+            self.assertEqual(e.exception.code, "UAArgument", h)
+        self.assertEqual(len(calls), 1)
+
     def test_status_codes_44_to_51(self):
         names = [
             "UAPoolTranscript",
@@ -216,7 +243,7 @@ class WalletPoolRelease(PoolRows):
             if st_ == "":
                 self.assertEqual(o["digest"], r["digest"], r["circuitId"])
                 n += 1
-        self.assertGreater(n, 0)
+        self.assertEqual(n, len(rows))  # review B-9: every row's digest, none skipped
 
     def test_release_ragequits_accepted(self):
         for c in (16, 17):
