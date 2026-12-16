@@ -180,8 +180,8 @@ executed event seen before that being pending; not paid once every attempt has e
 (`Consumed` or `Expired`; a collision, another device paying first on the same lane with other bytes, is one possible
 cause, the user's cancel another); a node's `consumed` before that is shown as pending, and no replacement payment is
 offered for it, the user's own further payment staying allowed; never matched by lane, which a settlement does not
-carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3; re-review 11, RR11-1 to RR11-3, F11-1, F11-2). Only a new explicit confirmation pays again, on another
-lane, never an automatic re-sign. (2) The client reads whether
+carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3; re-review 11, RR11-1 to RR11-3, F11-1, F11-2). Only a new explicit confirmation pays again, never an
+automatic re-sign: after `Consumed` on another lane, after `Expired` on the same unspent lane too (re-review 12, F12-2). (2) The client reads whether
 a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
 (true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
 it is false, the review saying why. (3) The client itself chooses the lane and nonce when it prepares the payment

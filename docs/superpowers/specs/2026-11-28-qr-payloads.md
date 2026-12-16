@@ -994,7 +994,7 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   passed); a node's `consumed` ([NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009)) before that is shown as
   pending, and no replacement payment is offered for it; the user's own further payment stays allowed. It is never
   matched by lane, which a settlement does not carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3; re-review 11,
-  RR11-1 to RR11-3, F11-1, F11-2). Only a new explicit confirmation pays again, on another lane, never an automatic re-sign (controller call). A later scan of the request by the same payer account shows the
+  RR11-1 to RR11-3, F11-1, F11-2). Only a new explicit confirmation pays again, never an automatic re-sign (controller call): after `Consumed` on another lane, after `Expired` on the same unspent lane too (re-review 12, F12-2). A later scan of the request by the same payer account shows the
   information line "paid N times, last on <date>", with no Caution and no block: N counts every finalized
   `UAPaymentSettled` with this payer, payee and `entryRef`, whether or not this device's history holds it, over the
   tokens the policy allows (`exact`: its token; `listed`: each row's; `free`: the tokens of the client's own history and
@@ -1128,7 +1128,7 @@ reads 1; one signed payment sent from both devices (the same bytes, one digest) 
 bound payment whose relayer stays silent, then its unbound fallback: with the original landing, and separately the
 fallback landing, the payment is shown paid once and the count reads 1; another device's payment landing first on the
 same lane leaves both attempts `Consumed` and the payment not paid, the control (re-review 10, RR10-2, RR10-3). The
-own attempt's executed event returned by a non-decisive endpoint (a `discovered` one, or a lagging feed) shows the
+own attempt's executed event returned by a non-decisive endpoint (a `discovered` one; the node's feed is not yet final past it, re-review 12, F12-4) shows the
 payment pending; the decisive read at the final block shows it paid, the control (re-review 11, RR11-2). Under
 `free`, one payment counted and another device's payment in a token outside the client's history and the profile's
 listed tokens: a complete read shows "paid at least 1 time"; the same request under `exact`, one payment, read

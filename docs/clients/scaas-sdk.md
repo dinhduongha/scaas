@@ -344,7 +344,7 @@ expiry ledger (it signs no time), a pay also when the read ledger's close time i
 transaction when the close time its status names is past its `max_time` and that endpoint still keeps the ledger it was sent at;
 never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, `a_pay_expires_on_the_chains_time`,
 `a_native_send_expires_on_the_chains_time_within_its_history`, `a_discovered_endpoint_decides_nothing`,
-`an_own_landing_between_the_reads_is_never_consumed`).
+`an_own_landing_between_the_reads_is_never_consumed`). A pay ending `landed` on its spent entries alone is BUILT; matching the token's emitted op digest, which a payment verdict keys on ([CLI-QR-0002](../decisions/CLI-QR-0002.md)), is PLANNED with the `ua-soroban` round (re-review 12, F12-3).
 
 ## 6. Confidential tokens
 
