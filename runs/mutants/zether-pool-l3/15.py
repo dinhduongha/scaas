@@ -23,7 +23,8 @@ TASKS["15"] = [
     ),
     (
         "pk-circuit-19-proved",
-        [(_K, "            CIRCUIT_LEGO => return Err(Error::PoolCircuit),\n", "")],
+        # re-anchored (controller call 2026-12-16 1): the check sits in `built` since A-9
+        [(_K, "            CIRCUIT_LEGO => Err(Error::PoolCircuit),\n", "")],
         ua_test("--features vectors --test zether_pool_keys circuit_19_refused"),
         "circuit_19_refused stdout",
     ),

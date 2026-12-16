@@ -169,7 +169,8 @@ TASKS["10"] = [
         [
             (
                 _K,
-                "        for (e, s) in opened.iter().zip(entries) {\n            let at = e.position;",
+                # re-anchored (controller call 2026-12-16 1): the loop is enumerated since the review fixes
+                "        for (i, (e, s)) in opened.iter().zip(entries).enumerate() {\n            let at = e.position;",
                 "        for (i, (e, s)) in opened.iter().zip(entries).enumerate() {\n"
                 "            let at = positions.get(i).copied().unwrap_or(e.position);",
             )

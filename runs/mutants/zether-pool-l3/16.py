@@ -9,9 +9,11 @@ _ZA = "clients/zether-prover/src/api.rs"
 _DIG = ua_test("--test zether_pool_routes digest_routes_refuse_the_pool_purpose")
 _FIX = ua_test("--test zether_pool_routes fixed_routes_sign_under_their_own_purpose")
 _REC = ua_test("--test zether_pool_routes record_routes_refuse_the_payment_records")
-_QUORUM = "    no_payment_record(record)?;\n    msig_build(first, current, inner, purpose, digest, slots, || {\n"
-_SLOT = "    no_payment_record(record)?;\n    let ua = derive_ua(MSIG, first, false)?;\n"
-_BY_PURPOSE = "    if *purpose == crate::ua_portable::purpose_payment_kem() {\n        no_payment_record(record)?;\n    }\n"
+# re-anchored (controller call 2026-12-16 1): no_payment_record takes the purpose since E-3 (5b5355d31)
+_NPR = "    no_payment_record(purpose, record)?;\n"
+_QUORUM = _NPR + "    msig_build(first, current, inner, purpose, digest, slots, || {\n"
+_SLOT = _NPR + "    let ua = derive_ua(MSIG, first, false)?;\n"
+_BY_PURPOSE = "    if *purpose == crate::ua_portable::purpose_payment_kem() {\n    " + _NPR + "    }\n"
 
 TASKS["16"] = [
     # class (b): one per check site (sign_ua, ua_sig on a UA key, the JSON key form and webauthn share ua_request's)
@@ -50,8 +52,8 @@ TASKS["16"] = [
         [
             (
                 _U,
-                "    check_told_purpose(purpose)?;\n    no_payment_record(record)?;",
-                "    super::sign::check_purpose(purpose)?;\n    no_payment_record(record)?;",
+                "    check_told_purpose(purpose)?;\n" + _NPR,
+                "    super::sign::check_purpose(purpose)?;\n" + _NPR,
             )
         ],
         _DIG,
@@ -149,25 +151,25 @@ TASKS["16"] = [
     # the record routes (R4-1): the check removed; (R5-5): the check made only under PURPOSE_PAYMENT_KEM
     (
         "record-route-signs-payment-kem-quorum",
-        [(_U, _QUORUM, _QUORUM.replace("    no_payment_record(record)?;\n", ""))],
+        [(_U, _QUORUM, _QUORUM.replace(_NPR, ""))],
         _REC,
         "under payment-kem, quorum",
     ),
     (
         "record-route-signs-payment-kem-slot",
-        [(_U, _SLOT, _SLOT.replace("    no_payment_record(record)?;\n", ""))],
+        [(_U, _SLOT, _SLOT.replace(_NPR, ""))],
         _REC,
         "under payment-kem, slot",
     ),
     (
         "record-route-checks-by-purpose-quorum",
-        [(_U, _QUORUM, _QUORUM.replace("    no_payment_record(record)?;\n", _BY_PURPOSE))],
+        [(_U, _QUORUM, _QUORUM.replace(_NPR, _BY_PURPOSE))],
         _REC,
         "under pop v2, quorum",
     ),
     (
         "record-route-checks-by-purpose-slot",
-        [(_U, _SLOT, _SLOT.replace("    no_payment_record(record)?;\n", _BY_PURPOSE))],
+        [(_U, _SLOT, _SLOT.replace(_NPR, _BY_PURPOSE))],
         _REC,
         "under pop v2, slot",
     ),

@@ -42,8 +42,9 @@ TASKS["13"] = [
         [
             (
                 _C,
-                '        if h2(tag::PAIR, &owner, &rho)? != w("rightPair")? {\n            return Err(Error::Argument);\n        }\n',
-                "        let _ = (h2, tag::PAIR, rho);\n",
+                # re-anchored (controller call 2026-12-16 1): the tag is PAIR or PASSED since cx-F-3
+                '        if h2(tag, &owner, &rho)? != w("rightPair")? {\n            return Err(Error::Argument);\n        }\n',
+                "        let _ = (h2, tag, rho);\n",
             )
         ],
         _T13,

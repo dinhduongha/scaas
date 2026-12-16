@@ -288,8 +288,10 @@ TASKS["22"] += [
         [
             (
                 _R,
-                "        loop {\n            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
-                "        loop {\n"
+                # re-anchored (controller call 2026-12-16 1): the walk is bounded by the spend records since A-1
+                "        for _ in 0..=input.spends.len() {\n"
+                "            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
+                "        for _ in 0..=input.spends.len() {\n"
                 "            if n.known && n.note.v == 0 && !line.spends.is_empty() {\n"
                 "                line.end = LineEnd::Live(n.at);\n"
                 "                return self.stop(line, out, handed, &n, input);\n"
