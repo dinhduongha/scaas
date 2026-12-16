@@ -698,3 +698,16 @@ TASKS["rv"] += [
         "role1/C-not-in-the-current-structure",
     ),
 ]
+
+# Review B-8 (controller call 2026-12-16 2): the ragequit's signing row in ua-dart-frb's signing_path: a signature over
+# another proof's hash does not verify over ua-dart's digest of the same named fields
+TASKS["rv"] += [
+    (
+        "B8-ragequit-signs-another-proof",
+        [(_RQ, "    let td = typed::ragequit(domain, ragequit)?\n",
+          '    let mut other = ragequit.clone();\n    other["proof"] = serde_json::json!("0x00");\n'
+          "    let td = typed::ragequit(domain, &other)?\n")],
+        uafrb_test("signing_path"),
+        "ragequit: over ua-dart's digest",
+    ),
+]

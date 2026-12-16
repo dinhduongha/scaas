@@ -1500,8 +1500,8 @@ void main() {
   // zether-pool L3 Task 25b: the signing path. For each signing call, the digest ua-dart builds in pure Dart from the
   // same named fields is the digest this binding's call signs: the signature it returns recovers to the signer's key over
   // ua-dart's digest, and over ua-dart's digest of the fields with one term changed on the Dart side only it does not.
-  // (The hidden deposit's Zether signature follows a proof and the ragequit's a landed label record: their digests are
-  // the typed rows' builders, read in both packages.)
+  // (The hidden deposit's Zether signature follows a proof: its digest is the typed rows' builder, read in both
+  // packages.)
   test('signing_path', () async {
     final w = await W('pq_kat');
     final key = await w.uaKey(kind: 0x0108, account: 0, index: 0);
@@ -1648,6 +1648,32 @@ void main() {
       d['signature']['ua']['signature'] as String,
     );
     eq(hx(dart_ua.poolTypedDepositPublic(pd, fields).signedDigest!), d['digest'], 'depositPublic digest');
+    // the ragequit of that deposit, signed by its depositor (review B-8, controller call 2026-12-16 2): the label is
+    // the landed deposit's record's (depositor, source 2, nonce 3); the struct carries the proof's hash only, so a
+    // proof's bytes need no proving run here
+    final rq = {
+      'label': d['label'],
+      'leafIndex': 0,
+      'amount': 1000,
+      'nullifier': kk('rq.nullifier'),
+      'validUntilBlock': 1,
+      'proof': hx(utf8.encode('a proof\'s bytes')),
+    };
+    final (st7, g) = await freeCall('poolSignRagequit', {
+      'domain': pdom,
+      'record': {'depositor': ua, 'source': 2, 'nonce': 3},
+      'shown': {'depositor': ua, 'value': 1000},
+      'ragequit': rq,
+      'by': {'ua': 0},
+    }, h);
+    eq(st7, '', 'ragequit');
+    verifies(
+      'ragequit',
+      zp,
+      dart_ua.poolTypedRagequit(pd, rq).signedDigest!,
+      dart_ua.poolTypedRagequit(pd, merge(rq, {'proof': hx(utf8.encode('another proof'))})).signedDigest!,
+      g['ua']['signature'] as String,
+    );
     done();
   });
 }
