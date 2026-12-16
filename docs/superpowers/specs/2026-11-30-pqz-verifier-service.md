@@ -288,7 +288,9 @@ for an `msig` `msigOf`).
   "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
   with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
   lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
-  `secp256k1` is not detected at start, its verdicts are refused by every token, and its start line prints its UA.
+  `secp256k1` is not detected at start; it signs as a native UA of its own, only for a token that names that UA (a
+  token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`), and its start line prints its UA for the operator's
+  compare against the token's verifier.
 - **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
   the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
   entropy, and the configuration names the kind. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
@@ -299,7 +301,9 @@ for an `msig` `msigOf`).
   seed in a plain variable is accepted only under an explicit local-test setting and refused otherwise; that setting
   and the one below are keys of the configuration file, never environment variables. Two sources named, a
   bad checksum, a word count other than 24, or a file missing, empty or above its bound is a named refusal at
-  start; no error or log line carries a word of the seed or a byte of the password.
+  start; so is a password file or a seed file with any group or other permission bit, checked before the read (a
+  controller call of the [Docker plan](../plans/2026-12-16-node-verifier-docker.md), its P20; the owner may
+  override it); no error or log line carries a word of the seed or a byte of the password.
 - **The seed is the verifier's own.** It is made for this role and used for nothing else; it is never a person's
   wallet seed, and never the node's lane mnemonic.
 - **A non-post-quantum key is refused in normal mode.** `secp256k1` (today's native key) stays for local tests and
@@ -322,7 +326,9 @@ for an `msig` `msigOf`).
   A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
   2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
   verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
-  and the group's answer with the median `validUntil` is returned.
+  and the group's answer with the median `validUntil` is returned. An answer counts only if its `pqzVerdict` is an
+  object with a readable `validUntil`; any other 2xx answer is malformed and never a vote, so answers without
+  `pqzVerdict` never agree as empty content.
 
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.
