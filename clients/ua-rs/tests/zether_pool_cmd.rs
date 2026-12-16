@@ -9,8 +9,8 @@
 //! UNAUDITED.
 use scaas_ua::facade::zether::CMD_MAX;
 use scaas_ua::facade::zether_pool::cmd::{
-    pool_call, pool_view_import, PoolCommand, PoolHandles, FREE, FULL, INCOMING, POOL_COMMANDS,
-    POOL_RUN_PAGES, POOL_RUN_RECORDS, SPEND,
+    pool_call, pool_commands_json, pool_view_import, PoolCommand, PoolHandles, FREE, FULL,
+    INCOMING, POOL_COMMANDS, POOL_RUN_PAGES, POOL_RUN_RECORDS, SPEND,
 };
 use scaas_ua::facade::zether_pool::{tree, typed};
 use scaas_ua::wallet::{
@@ -472,4 +472,21 @@ fn door_answers_equal_the_calls() {
         ),
         "nested domain: one field more",
     );
+}
+
+/// Review B-10: one text of the command list for every binding (`ua-c`, `ua-cxx`, `ua-dart-frb` call it): it parses as
+/// JSON, one row per `POOL_COMMANDS` entry, in order, with its name, doors and fields.
+#[test]
+fn pool_commands_json_lists_every_command() {
+    let v: Value = serde_json::from_str(&pool_commands_json()).unwrap();
+    let rows = v.as_array().unwrap();
+    assert_eq!(rows.len(), POOL_COMMANDS.len());
+    for (r, c) in rows.iter().zip(POOL_COMMANDS) {
+        assert_eq!(
+            r,
+            &json!({"name": c.name, "doors": c.doors, "fields": c.fields}),
+            "the row of {}",
+            c.name
+        );
+    }
 }

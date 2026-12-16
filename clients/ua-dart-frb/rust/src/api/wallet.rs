@@ -1351,20 +1351,7 @@ pub fn pool_keys_load(transcript: Vec<u8>) -> R<()> {
 }
 /// The pool's commands: JSON `[{name, doors, fields}]`, ua-rs's `POOL_COMMANDS` (doors: 1 free, 2 spend, 4 and 8 view).
 pub fn pool_commands() -> String {
-    let q = |s: &&str| format!("\"{s}\"");
-    let list: Vec<String> = pool::POOL_COMMANDS
-        .iter()
-        .map(|c| {
-            let f: Vec<String> = c.fields.iter().map(q).collect();
-            format!(
-                "{{\"name\":\"{}\",\"doors\":{},\"fields\":[{}]}}",
-                c.name,
-                c.doors,
-                f.join(",")
-            )
-        })
-        .collect();
-    format!("[{}]", list.join(","))
+    pool::pool_commands_json()
 }
 /// A free pool command (door 1): JSON in, JSON out.
 pub fn pool_call(cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {

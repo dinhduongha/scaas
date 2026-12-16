@@ -3544,20 +3544,7 @@ pub extern "C" fn scaas_ua_pool_keys_load(
 /// `scaas_ua_pool_commands`' answer; names and fields are ASCII identifiers, so no escape is needed.
 #[cfg(feature = "zether")]
 fn pool_commands_json() -> String {
-    let q = |s: &&str| format!("\"{s}\"");
-    let list: Vec<String> = ua::facade::zether_pool::cmd::POOL_COMMANDS
-        .iter()
-        .map(|c| {
-            let f: Vec<String> = c.fields.iter().map(q).collect();
-            format!(
-                "{{\"name\":\"{}\",\"doors\":{},\"fields\":[{}]}}",
-                c.name,
-                c.doors,
-                f.join(",")
-            )
-        })
-        .collect();
-    format!("[{}]", list.join(","))
+    ua::facade::zether_pool::cmd::pool_commands_json()
 }
 
 /// The pool's commands (JSON `[{name, doors, fields}]`, `doors` the bits 1 free (`scaas_ua_pool_call`), 2 spend

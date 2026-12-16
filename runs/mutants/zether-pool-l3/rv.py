@@ -24,6 +24,8 @@ _RECT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover ch
 _NONT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window")
 _SCT = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock")
 _F8T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated")
+_CMD = f"{UA}/src/facade/zether_pool/cmd.rs"
+_B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json")
 _HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
@@ -171,5 +173,12 @@ TASKS["rv"] = [
         [(_SCAN, "            let e = opened.get(n.entry).ok_or(Error::Argument)?;", "            let e = opened.iter().find(|e| e.position == n.position && e.mark == n.mark).ok_or(Error::Argument)?;")],
         _F8T,
         "the validated entry shown",
+    ),
+    # B-10: one command list text for every binding
+    (
+        "B10-fields-dropped",
+        [(_CMD, "                f.join(\",\")\n", "                String::new()\n")],
+        _B10T,
+        "the row of",
     ),
 ]
