@@ -224,6 +224,8 @@ MUT_GUARD = "scripts/mutant_guard.py"
 MUT_WF = ".github/workflows/mutants.yml"
 SESSION = "pqz-core/nethermind/test-session.sh"
 MUT_TESTS = "python3 -I runs/test_mutants_lib.py"
+MUT_TESTS_FILE = "runs/test_mutants_lib.py"
+RUNNER_SELF = "runs/2026-12-14-fndsa-multi-mutants.py"
 # review A-1: the ignored test of a valid proof at count 1,024 through the export, over the k10 inputs of a corpus
 # (FNDSA_MULTI_CORPUS at run time, e.g. the calibration corpus fndsa-multi-vectors --corpus wrote)
 A1_TEST = (
@@ -447,7 +449,8 @@ TASKS = {
         ),
         (
             "the common-salt frame accepted",
-            [(FLIB, "    if proof.starts_with(MAGIC_PCS) {", "    if proof.starts_with(MAGIC_PCS) || true {")],
+            # review RR1-2: check_frame (Task 13) replaced the magic test; the salt mode's match is the refusal now
+            [(FLIB, "        Ok((SaltMode::PerRecord, records)) if records == count => Ok(()),", "        Ok((_, records)) if records == count => Ok(()),")],
             crate(VERIFY, "the_common_salt_frame_is_bad_frame"),
             "the_common_salt_frame_is_bad_frame ... FAILED",
         ),
@@ -636,7 +639,7 @@ TASKS = {
         ),
         (
             "the fuzz target's -max_len below the longest kat input",
-            [(FUZZ_RUN, "fndsa_multi) ML=552340 ;;", "fndsa_multi) ML=65536 ;;")],
+            [(FUZZ_RUN, "fndsa_multi) ML=1032250 ;;", "fndsa_multi) ML=65536 ;;")],  # review RR1-2: Task 19's limit
             FUZZ_MUTANT,
             "longer than -max_len=65536",
         ),
@@ -713,7 +716,7 @@ TASKS = {
         (
             "a missing row accepted",
             [(SCHED_CS, '            if (FnDsaMulti.Count != n) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: '
-              'fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 9");\n', "")],
+              'fndsaMulti holds {FnDsaMulti.Count} rows, not the {n} of k 3 .. 10");\n', "")],  # review RR1-2: k 3 .. 10
             plugin_test("FnDsaMulti_schedule_parsed_strictly"),
             "  Failed FnDsaMulti_schedule_parsed_strictly",
         ),
@@ -912,13 +915,14 @@ TASKS = {
         ),
         (
             "a row not the run's (k 6 one step lower)",
-            [(INSTALLED, '"k": 6,\n          "gas": 3548000', '"k": 6,\n          "gas": 3547000')],
+            # review RR1-2: the three rows retargeted to Task 23's schedule 2 (Task 17's left the file)
+            [(INSTALLED, '"k": 6,\n          "gas": 3499000', '"k": 6,\n          "gas": 3498000')],
             plugin_test("Installed_schedule_activates_fndsa_multi"),
             "  Failed Installed_schedule_activates_fndsa_multi",
         ),
         (
             "a self-test price not the run's",
-            [(INSTALLED, '"fndsaMultiSelftestGas": 2347000', '"fndsaMultiSelftestGas": 2346000')],
+            [(INSTALLED, '"fndsaMultiSelftestGas": 3060000', '"fndsaMultiSelftestGas": 3059000')],
             plugin_test("Installed_schedule_activates_fndsa_multi"),
             "  Failed Installed_schedule_activates_fndsa_multi",
         ),
@@ -930,7 +934,7 @@ TASKS = {
         ),
         (
             "the schedule at the pool schedule's timestamp",
-            [(INSTALLED, '"timestamp": "0x6b202ea0"', '"timestamp": "0x6b1e8d70"')],
+            [(INSTALLED, '"timestamp": "0x6b2221d8"', '"timestamp": "0x6b1e8d70"')],
             plugin_test("Installed_schedule_activates_fndsa_multi"),
             "  Failed Installed_schedule_activates_fndsa_multi",
         ),
@@ -1438,15 +1442,91 @@ TASKS = {
         ),
         (
             "B-3: one pass file given twice",
-            [(ADD_SCHED, "    if len(set(real)) != 3 or os.path.realpath(out) in real:", "    if os.path.realpath(out) in real:")],
+            # review RR1-4: retargeted to the pairs compared by device and inode
+            [(ADD_SCHED, "    pairs = [(passes[i], passes[j]) for i in range(3) for j in range(i + 1, 3)] + [(out, p) for p in passes]\n", "    pairs = [(out, p) for p in passes]\n")],
             SCHED_CHECK,
             "AssertionError: --max-of-passes one pass file twice",
         ),
         (
             "B-3: the output one of the pass files",
-            [(ADD_SCHED, "    if len(set(real)) != 3 or os.path.realpath(out) in real:", "    if len(set(real)) != 3:")],
+            [(ADD_SCHED, "    pairs = [(passes[i], passes[j]) for i in range(3) for j in range(i + 1, 3)] + [(out, p) for p in passes]\n",
+              "    pairs = [(passes[i], passes[j]) for i in range(3) for j in range(i + 1, 3)]\n")],
             SCHED_CHECK,
             "AssertionError: --max-of-passes the output a pass file",
+        ),
+        # re-review 1 (codex-rr1.md, fable-rr1.md): the checks the P3 fixes added
+        (
+            "RR1-4: pass files compared by path, not by device and inode",
+            [(ADD_SCHED, "            return os.path.samefile(a, b)\n", "            return os.path.realpath(a) == os.path.realpath(b)\n")],
+            SCHED_CHECK,
+            "AssertionError: --max-of-passes one pass file twice, by a hard link",
+        ),
+        (
+            "RR1-2: the shard's check step dropped",
+            [(MUT_WF, '          python3 "$RUNNER" check\n', "          true\n")],
+            MUT_TESTS,
+            "FAIL: test_the_workflow_prepares_before_the_run",
+        ),
+        (
+            "RR1-2: Task 9 without its wasm32 preparation",
+            [(RUNNER_SELF, '        PREP_WASM32 if "backends.sh wasm32" in cmds else None,\n', "")],
+            MUT_TESTS,
+            "FAIL: test_wasm32_tasks_prepare_cis_bindgen",
+        ),
+        (
+            "RR1-2: wasm-bindgen unpinned",
+            [(RUNNER_SELF, "cargo install wasm-bindgen-cli --version =0.2.130 --locked\"\n", "cargo install wasm-bindgen-cli --locked\"\n")],
+            MUT_TESTS,
+            "FAIL: test_wasm32_tasks_prepare_cis_bindgen",
+        ),
+        (
+            "RR1-3: a process left after the wait read as stopped",
+            [(SESSION, '        alive "$p" && exit 1\n', "")],
+            MUT_TESTS,
+            "FAIL: test_a_test_not_confirmed_stopped_aborts",
+        ),
+        (
+            "RR1-3: no pid file read as stopped",
+            [(SESSION, '    [ -s "$f" ] || exit 1\n', '    [ -s "$f" ] || exit 0\n')],
+            MUT_TESTS,
+            "FAIL: test_a_stop_without_a_pid_file_aborts",
+        ),
+        (
+            "RR1-3: a failed stop leaves the session",
+            [(SESSION, '    docker rm -f "$PQZ_TEST_SESSION" >/dev/null 2>&1 || :\n', "")],
+            MUT_TESTS,
+            "FAIL: test_a_failed_stop_aborts_and_removes_the_session",
+        ),
+        (
+            "RR1-3: a test in a gone session run",
+            [(SESSION, '        docker exec "$PQZ_TEST_SESSION" true >/dev/null 2>&1 || {\n', "        {\n")],
+            MUT_TESTS,
+            "FAIL: test_a_gone_session_aborts",
+        ),
+        (
+            "RR1-3: an ABORT line read as a killed mutant",
+            [(MUT_LIB, '                    if "[mutants] ABORT" in text:', "                    if False:")],
+            MUT_TESTS,
+            "FAIL: test_an_abort_line_stops_the_run",
+        ),
+        (
+            "RR1-1: the step's env applied over an inherited CAPPED_PASSTHROUGH",
+            [(MUT_TESTS_FILE, '        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "1", "CAPPED_PASSTHROUGH": ""}):\n',
+              '        with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "1"}):\n')],
+            MUT_TESTS,
+            "FAIL: test_the_suite_under_the_ci_step_env",
+        ),
+        (
+            "FR1-4: a control not loaded recorded as killed",
+            [(MUT_LIB, '                    controls["broken"] += 1\n', '                    outcome = "killed (expected to survive)"\n')],
+            MUT_TESTS,
+            "FAIL: test_expected_survivor_scored_apart",
+        ),
+        (
+            "FR1-4: the pid file left after a normal end",
+            [(SESSION, '        rm -f "$HOME/pqz-session-test.pid"\n', "")],
+            MUT_TESTS,
+            "FAIL: test_a_passing_test_runs_to_its_end",
         ),
         (
             "B-4: Task 23's third pass file taken out of the change selector",
@@ -1485,6 +1565,10 @@ PREP_PLUGIN = (
 )
 
 
+# Task 9's wasm32 run (backends.sh wasm32): the target and the pinned wasm-bindgen CLI, as ci.yml installs them (review RR1-2)
+PREP_WASM32 = "rustup target add wasm32-unknown-unknown && cargo install wasm-bindgen-cli --version =0.2.130 --locked"
+
+
 def prep_corpus(var, ks):
     return (
         f"C=$RUNNER_TEMP/corpus-{var} && cd pqz-core/fndsa-multi && for k in {ks}; do CARGO_BUILD_JOBS=2 cargo run --locked "
@@ -1498,6 +1582,7 @@ def prepare(mutants):
     cmds = " ".join(m[2] for m in mutants)
     parts = [
         PREP_PLUGIN if "run-tests.sh" in cmds or "test-session.sh test" in cmds else None,
+        PREP_WASM32 if "backends.sh wasm32" in cmds else None,
         prep_corpus("FNDSA_MULTI_CORPUS_BASE", "3 4 5 6 7 8 9") if "FNDSA_MULTI_CORPUS_BASE" in cmds else None,
         prep_corpus("FNDSA_MULTI_CORPUS", "10") if "${FNDSA_MULTI_CORPUS:?" in cmds else None,
     ]

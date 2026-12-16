@@ -22,30 +22,38 @@ PROJ=Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj
 PQZ_SET=${PQZ_SET:-n2304-kmax4096}
 
 # review CX-5: the test inside the session's container, stopped and killed with every descendant (each stopped before its
-# children are read, so none forks after), then waited for (at most 4 s); its shell's pid is in $HOME/pqz-session-test.pid
-# (the container's HOME). A signal to this script's process group reaches `docker exec`, never the container's process.
+# children are read, so none forks after), then waited for (at most 3 s, inside the guard's 5 s); its shell's pid is in $HOME/pqz-session-test.pid
+# (the container's HOME, removed when the test ends). A signal to this script's process group reaches `docker exec`, never
+# the container's process. Review RR1-3: a stop not confirmed (no pid file yet, a process left after the wait, the exec
+# failed) removes the whole session and prints `[mutants] ABORT` (runs/mutants_lib.py stops the run there); a `test` in a
+# session that is gone is refused the same way, never read as a failing test.
+ABORT="[mutants] ABORT"
 stop_test() {
     docker exec "$PQZ_TEST_SESSION" sh -c '
     f=$HOME/pqz-session-test.pid
-    [ -s "$f" ] || exit 0
+    [ -s "$f" ] || exit 1
     all=
     walk() {
         kill -STOP "$1" 2>/dev/null || return 0
         all="$all $1"
         for c in $(cat /proc/"$1"/task/*/children 2>/dev/null); do walk "$c"; done
     }
-    walk "$(cat "$f")"
+    root=$(cat "$f")
+    walk "$root"
     kill -KILL $all 2>/dev/null
     alive() { [ -e /proc/"$1" ] && ! grep -q "^State:[[:space:]]*Z" /proc/"$1"/status 2>/dev/null; }
     i=0
-    for p in $all; do
-        while alive "$p" && [ "$i" -lt 40 ]; do
+    for p in $root $all; do
+        while alive "$p" && [ "$i" -lt 30 ]; do
             sleep 0.1
             i=$((i + 1))
         done
+        alive "$p" && exit 1
     done
     rm -f "$f"
-    echo "[session] the test stopped (pids$all)" >&2' >&2 || :
+    echo "[session] the test stopped (pids$all)" >&2' >&2 && return 0
+    echo "$ABORT: the test in $PQZ_TEST_SESSION not confirmed stopped; the session is removed" >&2
+    docker rm -f "$PQZ_TEST_SESSION" >/dev/null 2>&1 || :
 }
 
 case "${1:-}" in
@@ -82,6 +90,10 @@ case "${1:-}" in
             echo "test-session.sh test: no session (run it under test-session.sh run)" >&2
             exit 2
         }
+        docker exec "$PQZ_TEST_SESSION" true >/dev/null 2>&1 || {
+            echo "$ABORT: the session $PQZ_TEST_SESSION is gone"
+            exit 2
+        }
         OUT=runs/$(date +%F)-session-test-$PQZ_SET${PQZ_TEST_FILTER:+-filtered}.log
         docker exec -e PQZ_SET="$PQZ_SET" ${PQZ_FFI_DIR:+-e PQZ_FFI_DIR="$PQZ_FFI_DIR"} ${PQZ_CORPUS:+-e PQZ_CORPUS="$PQZ_CORPUS"} \
             ${PQZ_POOL_CORPUS:+-e PQZ_POOL_CORPUS="$PQZ_POOL_CORPUS"} ${PQZ_HOOKS_DIR:+-e PQZ_HOOKS_DIR="$PQZ_HOOKS_DIR"} \
@@ -91,6 +103,7 @@ case "${1:-}" in
         dotnet test '"$PROJ"' -c Release -m:2 --no-restore -p:PqzSet="$PQZ_SET" ${PQZ_TEST_FILTER:+--filter "$PQZ_TEST_FILTER"} --logger "console;verbosity=normal"
         rc=$?
         echo "rc=$rc"
+        rm -f "$HOME/pqz-session-test.pid"
         exit $rc' >"$OUT" 2>&1 &
         tp=$!
         trap 'stop_test; exit 143' TERM

@@ -9,7 +9,8 @@ byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (t
 `not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
 pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
 nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
-(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). Last line: `N mutants, K killed, S survived, L not loaded`.
+(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). A mutant's output holding `[mutants] ABORT` (test-session.sh:
+its session could not be kept clean) stops the run there (rc 2, nothing written, the files restored; review RR1-3). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
 differs from HEAD refuses the run (rc 2: a leftover mutation); every mutated file is restored and checked in a `finally`, on
@@ -56,7 +57,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     rows, counts = [], {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0}
-    controls = {"survived (expected)": 0, "killed (expected to survive)": 0}
+    controls = {"survived (expected)": 0, "killed (expected to survive)": 0, "broken": 0}
     with log.open("w") as lg:
         lg.write(f"# {task} mutants at commit {sha}\n")
         sel = [m for m in mutants if not only or m[0] in only]
@@ -91,6 +92,10 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                     text = p.stdout + p.stderr
                     lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
+                    if "[mutants] ABORT" in text:  # review RR1-3: the run's environment is not clean (a session gone)
+                        print(f"[mutants] {task}: FAIL {name}: the run aborted, nothing written: "
+                              f"{text[text.index('[mutants] ABORT'):].splitlines()[0]}")
+                        return 2
                     if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
                         print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
                         return 2
@@ -107,8 +112,14 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
             finally:
                 G.restore(files)
             if ex[1:2] == ["survives"]:  # a control, not scored
-                outcome = "survived (expected)" if outcome == "survived" else "killed (expected to survive)"
-                controls[outcome] += 1
+                if outcome == "survived":
+                    outcome = "survived (expected)"
+                elif outcome == "killed" or outcome.startswith("killed ("):
+                    outcome = "killed (expected to survive)"
+                else:  # review FR1-4: not loaded or killed elsewhere keeps its name, never `killed`, and fails the run
+                    controls["broken"] += 1
+                if outcome in controls:
+                    controls[outcome] += 1
             else:
                 counts[G.counted(outcome)] += 1
             rows.append(f"{name} | {outcome} | {cmd.split('&&')[-1].strip()}")
@@ -120,9 +131,11 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
         summary += f"; {controls['survived (expected)']} control survived as expected"
         if controls["killed (expected to survive)"]:
             summary += f", {controls['killed (expected to survive)']} killed (expected to survive)"
+        if controls["broken"]:
+            summary += f", {controls['broken']} not run as a control (not loaded or killed elsewhere)"
     out.write_text(f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n")
     print(summary)
-    return 0 if counts["killed"] == total and not controls["killed (expected to survive)"] else 1
+    return 0 if counts["killed"] == total and not controls["killed (expected to survive)"] and not controls["broken"] else 1
 
 
 def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
