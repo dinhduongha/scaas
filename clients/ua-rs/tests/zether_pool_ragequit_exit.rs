@@ -899,3 +899,110 @@ fn msig_depositor_ragequit_by_threshold() {
     assert!(check(&pool).is_ok(), "{:?}", check(&pool));
     assert!(check(&purpose_tag("metatx").unwrap()).is_err());
 }
+
+/// T21 L82 (as `wallet_custody`'s): runs `op` on its own thread, paused (the `vectors` hook) where it holds its copy of a
+/// store secret, before it uses the copy; `lock()` from a second thread meanwhile must not return (a bounded wait, no loop)
+/// until `op` ended. `op`'s result.
+fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
+    use std::sync::mpsc;
+    let (in_tx, in_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let (locked_tx, locked_rx) = mpsc::channel();
+    std::thread::scope(|s| {
+        let a = s.spawn(move || {
+            scaas_ua::wallet::vectors_pause_after_copy(move || {
+                in_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+            });
+            op()
+        });
+        in_rx.recv().expect("the operation reached no leased copy");
+        let locker = s.spawn(move || {
+            w.lock();
+            locked_tx.send(()).unwrap();
+        });
+        // read, not asserted here: a failed assert inside the scope would leave `op` waiting for `go` forever
+        let early = locked_rx
+            .recv_timeout(std::time::Duration::from_millis(500))
+            .is_ok();
+        go_tx.send(()).unwrap();
+        let r = a.join().unwrap();
+        locker.join().unwrap();
+        assert!(!early, "lock() returned while the operation used its copy");
+        r
+    })
+}
+
+/// Review cx-F-6 (CLI-UAL-0009; T21 L82, owner 2026-11-16): `lock()` while the pool's ragequit, withdraw and delivery
+/// open hold their copies of the seed's secrets (`ask`, `nk`, `ρ`, the opened note) waits for each; each result is whole
+/// (the ragequit's proof verifies, the withdrawal is built, the note opens to its value); after `lock()` the next call is
+/// `KeyRevoked`. One wallet per call: `lock()` is the wallet's.
+#[test]
+fn lock_waits_for_the_pools_leased_secrets() {
+    let (d, from) = (domain(), TreeState::empty());
+    // the ragequit
+    let w = wallet();
+    let u = ua(&w, 0);
+    let h = spend(&w, u);
+    let l = deposit(&h, None, 13, false);
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let shown = RagequitShown {
+        depositor: u,
+        value: V,
+    };
+    let a = args(&d, &from, &pages, 0, own(&l), record(u, &l), false);
+    let rq = lock_during(&w, || h.ragequit(keys(), &a, &shown)).unwrap();
+    accepted(&rq);
+    assert_eq!(
+        h.ragequit(keys(), &a, &shown).err(),
+        Some(Error::KeyRevoked),
+        "ragequit after lock()"
+    );
+    // the withdraw
+    let w = wallet();
+    let u = ua(&w, 0);
+    let h = spend(&w, u);
+    let l = deposit(&h, None, 14, false);
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let wa = WithdrawArgs {
+        domain: &d,
+        creator: false,
+        auditor_link: false,
+        auditor: None,
+        index: 0,
+        from: &from,
+        pages: &pages,
+        opening: own(&l),
+        association: None,
+        payout: WithdrawPayout::Public { leg: 0 },
+        recipient: small(0x4e1b),
+        amount: 600,
+        relayer: small(0x4e1a),
+        fee: 5,
+        valid_until_block: 1_000_000,
+        payee: None,
+    };
+    let x = lock_during(&w, || h.withdraw(keys(), &wa, None));
+    assert!(x.is_ok(), "the withdrawal whole: {:?}", x.err());
+    assert_eq!(
+        h.withdraw(keys(), &wa, None).err(),
+        Some(Error::KeyRevoked),
+        "withdraw after lock()"
+    );
+    // the delivery open
+    let w = wallet();
+    let req = request(&w);
+    let (payer, payee) = (spend(&w, ua(&w, 0)), spend(&w, ua(&w, 1)));
+    let l = deposit(&payer, Some(&req), 15, false);
+    let dl = &l.fields["delivery"];
+    let (kem_ct, sealed) = (bytes(&dl["kemCt"]), bytes(&dl["sealedNote"]));
+    let o = lock_during(&w, || payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)).unwrap();
+    assert_eq!(o.v, V);
+    assert_eq!(
+        payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed).err(),
+        Some(Error::KeyRevoked),
+        "delivery open after lock()"
+    );
+}

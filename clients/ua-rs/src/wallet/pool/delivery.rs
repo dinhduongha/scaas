@@ -387,7 +387,10 @@ impl ZetherPoolSpend {
         kem_ct: &[u8],
         sealed_note: &[u8],
     ) -> Result<Opened> {
+        // review cx-F-6 (T21 L82): the opened note (its `ρ`) is a copy used after the key's guard, through its keep
+        let _lease = self.secret.lease();
         let (note, owner) = self.open_raw(version, leaf, kem_ct, sealed_note)?;
+        crate::wallet::store::copied();
         let entry = self.keep(super::kept::POOL_MARK_REOPENABLE, leaf_index, &note, &owner)?;
         Ok(Opened {
             position: leaf_index,
@@ -408,6 +411,8 @@ impl ZetherPoolSpend {
         sealed_note: &[u8],
     ) -> Result<(Note, Word)> {
         opening_inputs(kem_ct, sealed_note, leaf)?;
+        // review cx-F-6: the decapsulation's shared secret and the note are copies after the key's guard
+        let _lease = self.secret.lease();
         let key = payment_kem_key_of(&self.secret, self.ua, 1, version)?;
         key_used();
         open_note(

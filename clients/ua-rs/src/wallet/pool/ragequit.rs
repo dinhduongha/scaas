@@ -175,6 +175,8 @@ impl ZetherPoolSpend {
         args: &RagequitArgs<'_>,
         shown: &RagequitShown,
     ) -> Result<Ragequit> {
+        // review cx-F-6 (T21 L82): the witness's copies of `ask`, `nk`, `ρ` are proved after the guard: leased throughout
+        let _lease = self.secret.lease();
         let dm = args.domain;
         if dm.chain_uid != self.chain_uid || dm.contract != self.token {
             return Err(Error::Argument);
@@ -216,6 +218,7 @@ impl ZetherPoolSpend {
             };
             Ok((wit, h2(tag::NF, &nk, &pos)?))
         })?;
+        crate::wallet::store::copied();
         prove(
             keys,
             dm,

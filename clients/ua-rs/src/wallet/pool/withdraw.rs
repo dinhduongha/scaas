@@ -318,6 +318,9 @@ impl ZetherPoolSpend {
         prover: WithdrawProver<'_>,
         memo: MemoHook<'_>,
     ) -> Result<Withdrawal> {
+        // review cx-F-6 (T21 L82, CLI-UAL-0009): `ask`, `nk` and `ρ` are copied out of the seed's guard and proved after
+        // it; the lease, taken before the first guard, keeps `lock()` waiting until the proof and the copies' wipe
+        let _lease = self.secret.lease();
         let dm = args.domain;
         if dm.chain_uid != self.chain_uid || dm.contract != self.token {
             return Err(Error::Argument);
@@ -358,6 +361,7 @@ impl ZetherPoolSpend {
             };
             Ok((self.ask(ps)?, nk, rho2, free))
         })?;
+        crate::wallet::store::copied();
         let sealed = match args.payee {
             Some(req) => {
                 let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));

@@ -26,6 +26,8 @@ _SCT = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_a
 _F8T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated")
 _CMD = f"{UA}/src/facade/zether_pool/cmd.rs"
 _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json")
+_WD = f"{UA}/src/wallet/pool/withdraw.rs"
+_F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
 _HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
@@ -180,5 +182,24 @@ TASKS["rv"] = [
         [(_CMD, "                f.join(\",\")\n", "                String::new()\n")],
         _B10T,
         "the row of",
+    ),
+    # cx-F-6 (T21 L82, CLI-UAL-0009): the pool's secret copies are leased until their last use
+    (
+        "cxF6-ragequit-unleased",
+        [(_RQ, "        let _lease = self.secret.lease();\n", "")],
+        _F6T,
+        "lock() returned while the operation used its copy",
+    ),
+    (
+        "cxF6-withdraw-unleased",
+        [(_WD, "        let _lease = self.secret.lease();\n", "")],
+        _F6T,
+        "lock() returned while the operation used its copy",
+    ),
+    (
+        "cxF6-delivery-open-unleased",
+        [(_DEL, "        let _lease = self.secret.lease();\n        let (note, owner) = self.open_raw(", "        let (note, owner) = self.open_raw(")],
+        _F6T,
+        "lock() returned while the operation used its copy",
     ),
 ]
