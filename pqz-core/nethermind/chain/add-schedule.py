@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """P6-ANON S8: add-schedule.py <chainspec.json> <calib-engine-pqz.json> <timestamp> <out.json> [--ops 7] [--id pqzl] [--selftest]
         [--pool] [--fndsa-multi]
+    add-schedule.py --max-of-passes <out-engine-pqz.json> <pass1> <pass2> <pass3>
 
 Path A on a chain that already has engine.Pqz (RUNBOOK "Two activation paths"): writes <out> = <chainspec> with one more
 schedule at <timestamp> (decimal or 0x hex, after the last one): a copy of the last schedule whose rows of the given ops
@@ -33,6 +34,11 @@ and the self-test price a positive integer, else refused; without --ops it impor
 last schedule kept). fndsaMulti[k=10] at 8,000,000, the test fixtures' placeholder (spec §9 item 21), is refused by name
 (PQ_PLACEHOLDER_ROW, patch-chainspec.py's rule) in the chainspec read, the calibration file and the result, before
 anything is written.
+--max-of-passes (plan 2026-12-13-fndsa-multi-l01 Task 23; spec §9 items 15, 16's Change of 2026-12-16, 21) writes the
+eight-row file --fndsa-multi reads from three Calibrate --fndsa-multi pass files: per k the highest gas of the three,
+fndsaMultiSelftestGas the smallest of those rows. Nothing is written, and the numbers go to the owner, for a pass file
+missing (a pass that stopped wrote none), a pass file that is not one schedule of eight rows, a row[10] at or above
+8,000,000 (the placeholder) or a row[10] below the smallest of the other seven rows (k 3 .. 9; equal passes).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
 import copy
@@ -138,6 +144,40 @@ def fndsa_price(table, kind):
     if type(v) is not int or v <= 0:
         sys.exit(f"{table}: {kind} {v!r} is not a positive integer gas figure")
     return v
+
+
+def max_of_passes(out, *passes):
+    """--max-of-passes: the eight-row file from three pass files (the module docstring), or exit with the stop's text and
+    nothing written"""
+    if len(passes) != 3:
+        sys.exit(f"--max-of-passes: {len(passes)} pass files, not 3")
+    rows = {}
+    for p in passes:
+        if not os.path.isfile(p):
+            sys.exit(
+                f"FNDSA_MULTI_STOP {p}: no pass file (a pass that stopped writes none): nothing written, to the owner"
+            )
+        css = json.load(open(p))["schedules"]
+        if len(css) != 1 or (why := multi_refusal(css[0].get("fndsaMulti"), css[0].get("fndsaMultiSelftestGas"))):
+            sys.exit(f"{p}: not one schedule of eight rows: {why if len(css) == 1 else len(css)}")
+        for r in css[0]["fndsaMulti"]:
+            rows[r["k"]] = max(rows.get(r["k"], 0), r["gas"])
+    r10, low = rows[10], min(g for k, g in rows.items() if k != 10)
+    if r10 >= _pcm.PLACEHOLDER:
+        sys.exit(f"FNDSA_MULTI_STOP row[10] {r10}: at or above {_pcm.PLACEHOLDER}: nothing written, to the owner")
+    if r10 < low:
+        sys.exit(f"FNDSA_MULTI_STOP row[10] {r10}: below the smallest other row {low}: nothing written, to the owner")
+    m = [{"k": k, "gas": rows[k]} for k in MULTI_K]
+    with open(out, "w") as f:
+        json.dump(
+            {"schedules": [{"timestamp": "0x0", "fndsaMulti": m, "fndsaMultiSelftestGas": min(rows.values())}]},
+            f,
+            indent=2,
+        )
+    print(
+        f"{out}: fndsaMulti {[r['gas'] for r in m]} selftest {min(rows.values())} (the highest of {len(passes)} passes)"
+    )
+    return m
 
 
 def main(src, cal, ts, out, *flags):
@@ -574,8 +614,74 @@ def check():
         )
         g = main(src, cal, later(), out, "--ops", "1,2")
         assert sorted(r["gas"] for r in g["engine"]["Pqz"]["schedules"][1]["pqz"]) == [3, 8, 9], g
+        # --max-of-passes (plan Task 23 Step 3): made-up passes (fixture values, not prices); each row's highest in another
+        # pass, row[10]'s in the second, so taking the lowest, the first or the last pass shows; a tie gives its figure.
+        # The file it writes installs (--fndsa-multi); a stop writes nothing, so nothing installs.
+        pas = [os.path.join(d, f"pass{i}.json") for i in (1, 2, 3)]
+        eight = os.path.join(d, "eight.json")
+        base = [3_060_000, 3_134_000, 3_384_000, 3_438_000, 3_651_000, 4_434_000, 5_312_000]  # k 3 .. 9
+
+        def passes(r10s, d3=(0, -20_000, -40_000)):
+            for f, r10, dd in zip(pas, r10s, d3):
+                rr = [{"k": k, "gas": g + (dd if k != 4 else -dd)} for k, g in zip(MULTI_K, base)] + [
+                    {"k": 10, "gas": r10}
+                ]
+                json.dump(
+                    {
+                        "schedules": [
+                            {"timestamp": "0x0", "fndsaMulti": rr, "fndsaMultiSelftestGas": min(x["gas"] for x in rr)}
+                        ]
+                    },
+                    open(f, "w"),
+                )
+
+        def combined(r10s, want, d3=(0, -20_000, -40_000)):
+            passes(r10s, d3)
+            open(eight, "w").write("before")
+            try:
+                m = max_of_passes(eight, *pas)
+            except SystemExit as e:
+                assert want and isinstance(e.code, str) and e.code.startswith(want), (r10s, e.code)
+                assert open(eight).read() == "before", f"{r10s}: the file written"
+                print(f"  stopped (--max-of-passes {r10s}): {e.code[:90]}")
+                return None
+            assert not want, (r10s, want)
+            return m
+
+        m = combined((6_100_000, 6_300_000, 6_200_000), None)
+        assert [r["gas"] for r in m] == [3_060_000, 3_134_000 + 40_000] + base[2:] + [6_300_000], m
+        chainspec([sched])
+        g = main(src, eight, later(), out, "--fndsa-multi")
+        assert g["engine"]["Pqz"]["schedules"][-1]["fndsaMulti"] == m, "the eight-row file installs"
+        assert g["engine"]["Pqz"]["schedules"][-1]["fndsaMultiSelftestGas"] == 3_060_000, "the smallest row"
+        m = combined((6_344_000,) * 3, None, (0, 0, 0))
+        assert m[-1]["gas"] == 6_344_000 and [r["gas"] for r in m[:-1]] == base, "a tie: that figure"
+        # the bounds: row[10] one step below the other rows' smallest (3,060,000) stops, equal installs; 8,000,000 stops,
+        # 7,999,000 installs (and 8,001,000 stops); a missing pass file stops
+        stop = "FNDSA_MULTI_STOP row[10] "
+        combined((3_000_000, 3_059_000, 3_000_000), stop)
+        assert combined((3_000_000, 3_060_000, 3_000_000), None)[-1]["gas"] == 3_060_000
+        combined((7_000_000, 8_000_000, 7_000_000), stop)
+        combined((7_000_000, 8_001_000, 7_000_000), stop)
+        assert combined((7_000_000, 7_999_000, 7_000_000), None)[-1]["gas"] == 7_999_000
+        main(src, eight, later(), out, "--fndsa-multi")  # 7,999,000 installs
+        passes((6_100_000, 6_300_000, 6_200_000))
+        os.remove(pas[1])
+        open(eight, "w").write("before")
+        try:
+            max_of_passes(eight, *pas)
+            raise AssertionError("a missing pass file")
+        except SystemExit as e:
+            assert isinstance(e.code, str) and e.code.startswith(f"FNDSA_MULTI_STOP {pas[1]}: no pass file"), e.code
+            assert open(eight).read() == "before", "a missing pass: the file written"
+            print(f"  stopped (--max-of-passes, a missing pass file): {e.code[:72]}")
     print(f"add-schedule --check ({SET}, pqzl {IDS['pqzl'][:10]}…): ok")
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["--check"] else main(*sys.argv[1:])
+    if sys.argv[1:] == ["--check"]:
+        check()
+    elif sys.argv[1:2] == ["--max-of-passes"]:
+        max_of_passes(*sys.argv[2:])
+    else:
+        main(*sys.argv[1:])

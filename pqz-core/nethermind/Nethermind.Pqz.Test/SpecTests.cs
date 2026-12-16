@@ -419,8 +419,7 @@ public class SpecTests
         JsonObject run = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json")))!["schedules"]![0]!.AsObject();
         JsonObject table = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t30-pq-prices.json")))!.AsObject();
         JsonArray sch = file["schedules"]!.AsArray();
-        // Task 17 of the fndsa-multi plan installed a third, Task 20 took it out until Task 23 (Installed_schedule_activates_fndsa_multi);
-        // this test reads schedule 1
+        // the fndsa-multi plan's schedule 2 follows (Installed_schedule_activates_fndsa_multi); this test reads schedule 1
         Assert.That(sch.Count, Is.GreaterThanOrEqualTo(2), "the genesis schedule and the one installed after it");
         JsonObject prev = sch[0]!.AsObject(), now = sch[1]!.AsObject();
         ChainSpec cs = Load(g => g["engine"]!["Pqz"] = file.DeepClone());
@@ -475,48 +474,74 @@ public class SpecTests
         Assert.That(now.Select(x => x.Key), Is.EquivalentTo(prev.Select(x => x.Key).Union(["poolSelftestGas", .. MerkleFields, .. added])), "the keys");
     }
 
-    /// <summary>Plan 2026-12-13-fndsa-multi-l01 Task 20 (CTR-PQZ-0053, spec §9 item 21): the installed
-    /// <c>chain/engine-pqz.json</c> holds no <c>fndsaMulti</c> key until Task 23 calibrates <c>row[10]</c>: two schedules,
-    /// neither <c>fndsaMulti</c> nor <c>fndsaMultiSelftestGas</c> in any. What Task 17's test checked on the installed
-    /// schedule 2 it checks on a fixture built here and loaded directly (no chainspec tool writes it): the installed list
-    /// and after it schedule 1 with the seven rows and the self-test price of Task 17's combined file
-    /// (<c>runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json</c>) and <c>row[10]</c> at 7,999,999.
-    /// A first activation; every other key the preceding schedule's; keep and no rise; <c>FNDSA_MULTI</c> a precompile
-    /// from the activation on and not before; <c>OP_SELFTEST</c>'s price; the self-test price the smallest row.</summary>
+    /// <summary>Task 23's three committed calibration passes (the owner's of 2026-12-16).</summary>
+    static readonly string[] FnDsaMultiPasses = [.. Enumerable.Range(1, 3).Select(i => $"2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json")];
+
+    /// <summary>Spec §9 item 15: per <c>k</c> the highest gas over the passes (each pass file's one schedule).</summary>
+    public static System.Collections.Generic.Dictionary<int, long> HighestOfPasses(System.Collections.Generic.IEnumerable<JsonObject> passes) =>
+        passes.SelectMany(p => p["fndsaMulti"]!.AsArray()).GroupBy(r => (int)r!["k"]!).ToDictionary(g => g.Key, g => g.Max(r => (long)r!["gas"]!));
+
+    /// <summary>Plan Task 23 Step 3: the selection the test of the installed schedule uses, on made-up passes (the real
+    /// three may tie after the rounding to the thousand): <c>row[10]</c> highest in the second pass, the other rows'
+    /// highest in the first or the third, so taking the lowest, the first or the last pass shows; three equal figures give
+    /// that figure.</summary>
+    [Test]
+    public void Highest_of_passes_takes_each_rows_highest()
+    {
+        static JsonObject Pass(params long[] gas) => new()
+        {
+            ["fndsaMulti"] = new JsonArray([.. gas.Select((g, i) => (JsonNode)new JsonObject { ["k"] = 3 + i, ["gas"] = g })]),
+        };
+        System.Collections.Generic.Dictionary<int, long> got = HighestOfPasses([Pass(3_100_000, 3_000_000, 6_100_000), Pass(3_000_000, 3_050_000, 6_300_000), Pass(3_050_000, 3_200_000, 6_200_000)]);
+        Assert.That(got, Is.EquivalentTo(new System.Collections.Generic.Dictionary<int, long> { [3] = 3_100_000, [4] = 3_200_000, [5] = 6_300_000 }));
+        Assert.That(HighestOfPasses([Pass(6_344_000), Pass(6_344_000), Pass(6_344_000)]), Is.EquivalentTo(new System.Collections.Generic.Dictionary<int, long> { [3] = 6_344_000 }), "a tie");
+    }
+
+    /// <summary>Plan 2026-12-13-fndsa-multi-l01 Task 23 (CTR-PQZ-0053; spec §9 items 15, 16's Change of 2026-12-16, 21):
+    /// <c>chain/engine-pqz.json</c>'s schedule 2 is schedule 1 with exactly <c>fndsaMulti</c> and
+    /// <c>fndsaMultiSelftestGas</c> added. Every row <c>k</c> = 3 to 10 is the highest gas of Task 23's three committed
+    /// pass files and the self-test price the smallest row (the owner's ruling of 2026-12-16: all eight rows from these
+    /// passes); the eight-row file the install read holds the same; <c>row[10]</c> lies in the stops (not below the other
+    /// seven rows' smallest, below the placeholder); keep and no rise over the whole list; a first activation:
+    /// <c>FNDSA_MULTI</c> a precompile from the activation on and not before; <c>OP_SELFTEST</c>'s price.</summary>
     [Test]
     public void Installed_schedule_activates_fndsa_multi()
     {
         if (Repo.Set != "n2304-kmax4096") Assert.Ignore("engine-pqz.json is the default set's");
-        JsonObject file = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!.AsObject();
-        JsonObject run = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        static JsonObject Read(params string[] p) => JsonNode.Parse(File.ReadAllText(Repo.Path_(p)))!.AsObject();
+        JsonObject file = Read("pqz-core", "nethermind", "chain", "engine-pqz.json");
+        System.Collections.Generic.Dictionary<int, long> want = HighestOfPasses(FnDsaMultiPasses.Select(f =>
+        {
+            JsonArray one = Read("pqz-core", "nethermind", "runs", f)["schedules"]!.AsArray();
+            Assert.That(one.Count, Is.EqualTo(1), f);
+            return one[0]!.AsObject();
+        }));
+        Assert.That(want.Keys.Order(), Is.EqualTo(Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)), "eight rows");
         JsonArray sch = file["schedules"]!.AsArray();
-        Assert.That(sch.Count, Is.EqualTo(2), "the installed file: genesis and the pool schedule, no FNDSA_MULTI schedule until Task 23");
-        foreach (JsonNode? x in sch)
-            Assert.That(x!.AsObject().ContainsKey("fndsaMulti") || x.AsObject().ContainsKey("fndsaMultiSelftestGas"), Is.False, $"schedule {x["timestamp"]}: no fndsaMulti key installed");
-        // the fixture: the installed list, then schedule 1 plus the seven calibrated rows, row[10] at 7,999,999 and the
-        // calibrated self-test price
-        Assert.That(run.Select(x => x.Key).Order(), Is.EqualTo(new[] { "fndsaMulti", "fndsaMultiSelftestGas", "timestamp" }));
-        JsonArray rows = run["fndsaMulti"]!.DeepClone().AsArray();
-        Assert.That(rows.Select(r => (int)r!["k"]!), Is.EqualTo(Enumerable.Range(3, 7)), "Task 17's seven rows");
-        rows.Add(new JsonObject { ["k"] = 10, ["gas"] = PqzChainSpecEngineParameters.PlaceholderRow - 1 });
-        JsonObject prev = sch[1]!.AsObject(), now = prev.DeepClone().AsObject();
-        ulong t = Convert.ToUInt64((string)prev["timestamp"]!, 16) + 3_600;
-        now["timestamp"] = $"0x{t:x}";
-        now["fndsaMulti"] = rows;
-        now["fndsaMultiSelftestGas"] = run["fndsaMultiSelftestGas"]!.DeepClone();
-        JsonObject fixture = file.DeepClone().AsObject();
-        fixture["schedules"]!.AsArray().Add(now);
-        Assert.That((long)now["fndsaMultiSelftestGas"]!, Is.EqualTo(rows.Min(r => (long)r!["gas"]!)), "the smallest row");
-        ChainSpec cs = Load(g => g["engine"]!["Pqz"] = fixture.DeepClone());
+        Assert.That(sch.Count, Is.EqualTo(3), "genesis, the pool schedule and the FNDSA_MULTI schedule");
+        JsonObject prev = sch[1]!.AsObject(), now = sch[2]!.AsObject();
+        JsonArray rows = now["fndsaMulti"]!.AsArray();
+        Assert.That(rows.Select(r => ((int)r!["k"]!, (long)r!["gas"]!)), Is.EqualTo(want.OrderBy(x => x.Key).Select(x => (x.Key, x.Value))), "the rows: the highest of the three passes");
+        Assert.That((long)now["fndsaMultiSelftestGas"]!, Is.EqualTo(want.Values.Min()), "the self-test price: the smallest row");
+        JsonObject eight = Read("pqz-core", "nethermind", "runs", "2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json")["schedules"]![0]!.AsObject();
+        Assert.That(JsonNode.DeepEquals(eight["fndsaMulti"], rows) && JsonNode.DeepEquals(eight["fndsaMultiSelftestGas"], now["fndsaMultiSelftestGas"]), "the eight-row file: the installed rows");
+        Assert.That(want[10], Is.GreaterThanOrEqualTo(want.Where(x => x.Key < 10).Min(x => x.Value)).And.LessThan(PqzChainSpecEngineParameters.PlaceholderRow), "row[10] within the stops");
+        Assert.That(prev.ContainsKey("fndsaMulti") || prev.ContainsKey("fndsaMultiSelftestGas"), Is.False, "a first activation");
+        JsonObject rest = now.DeepClone().AsObject();
+        rest.Remove("fndsaMulti");
+        rest.Remove("fndsaMultiSelftestGas");
+        rest["timestamp"] = prev["timestamp"]!.DeepClone();
+        Assert.That(JsonNode.DeepEquals(rest, prev), "every other key: the preceding schedule's");
+        ChainSpec cs = Load(g => g["engine"]!["Pqz"] = file.DeepClone());
         PqzChainSpecEngineParameters p = cs.EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
-        Assert.That(p.Schedules.Count, Is.EqualTo(3));
-        Assert.That(p.Schedules[2].Timestamp, Is.EqualTo(t));
+        ulong t = p.Schedules[2].Timestamp;
+        Assert.That(t, Is.GreaterThan(p.Schedules[1].Timestamp));
         Assert.DoesNotThrow(() => p.CheckKeys(), "keep, no rise");
-        Assert.That(p.Schedules[2].FnDsaMultiGas(10), Is.EqualTo(PqzChainSpecEngineParameters.PlaceholderRow - 1), "row[10]"); // read after CheckKeys (Validate fills the rows)
+        Assert.That(p.Schedules[2].FnDsaMultiGas(10), Is.EqualTo(want[10]), "row[10]"); // read after CheckKeys (Validate fills the rows)
         ISpecProvider sp = Provider(cs);
         Assert.That(Set(sp, t - 1).Contains(PqzAddresses.FnDsaMulti), Is.False, "no precompile before the activation");
         Assert.That(Set(sp, t).Contains(PqzAddresses.FnDsaMulti), Is.True, "a precompile from the activation");
-        Assert.That(FnDsaMultiPrecompile.Gas([2], p.Schedules[2]), Is.EqualTo((ulong)(long)run["fndsaMultiSelftestGas"]!), "OP_SELFTEST's price");
+        Assert.That(FnDsaMultiPrecompile.Gas([2], p.Schedules[2]), Is.EqualTo((ulong)want.Values.Min()), "OP_SELFTEST's price");
     }
 
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block

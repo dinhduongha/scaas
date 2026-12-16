@@ -310,9 +310,17 @@ RUNS_READ = {
     ],  # guard.rs erc1271_floor_covers_forge_minimum
     # CLI-UPR-0032: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
     "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
-    # plan 2026-12-13-fndsa-multi-l01 Task 20: the seven calibrated rows of Task 17, the fixture of the plugin's test of
-    # the installed schedule (Installed_schedule_activates_fndsa_multi)
-    "pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json": ["nethermind-plugin"],
+    # plan 2026-12-13-fndsa-multi-l01 Task 23 (owner ruling 2026-12-16): the three calibration passes and the eight-row file
+    # built from them, which the plugin's test of the installed schedule reads (Installed_schedule_activates_fndsa_multi)
+    **{
+        f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json": [
+            "nethermind-plugin"
+        ]
+        for i in (1, 2, 3)
+    },
+    "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
+        "nethermind-plugin"
+    ],
 }
 
 
@@ -598,11 +606,18 @@ if __name__ == "__main__":
     for p in ("pqz-core/fndsa-multi/src/lib.rs", "smartcontracts/vectors/fndsa-multi/vectors.json"):
         assert needed([p])["nethermind-plugin"], p
     # plan Task 20 (spec §9 item 21): copygen's --check runs in the pqz job's chain self-checks, so copygen alone selects
-    # pqz (and docs) only; Task 17's combined file, which the plugin's test of the installed schedule reads, alone selects
-    # nethermind-plugin (and docs) only; copy-genesis.py (copy.sh init's genesis step) is a chain script with a --check
+    # pqz (and docs) only; copy-genesis.py (copy.sh init's genesis step) is a chain script with a --check
     assert needed(["smartcontracts/evm/script/onchain/copygen.py"])["pqz"]
-    combined = "pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json"
-    assert needed([combined]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, needed([combined])
+    # plan Task 23 Step 3: the three pass files and the eight-row file, which the plugin's test of the installed schedule
+    # reads, each alone select nethermind-plugin (and docs) only
+    for p in (
+        *(
+            f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json"
+            for i in (1, 2, 3)
+        ),
+        "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
+    ):
+        assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
     assert needed(["pqz-core/nethermind/chain/copy-genesis.py"])["pqz"]
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}

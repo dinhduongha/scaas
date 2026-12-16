@@ -915,9 +915,17 @@ missing or duplicate `k` or `k` = 11 refuses the start and `add-schedule.py --fn
 `PQ_PLACEHOLDER_ROW fndsaMulti[k=10] <timestamp>` at start-up (`PQZ-REFUSE`), and `add-schedule.py`,
 `patch-chainspec.py`, `smartcontracts/evm/script/onchain/copygen.py` and `copy.sh init` (its genesis step,
 `copy-genesis.py`) refuse to write it, from the chainspec they read or the result, whatever the chain id or
-`--testnet-reset`. No flag lifts it. **No installed schedule holds `FNDSA_MULTI` until Task 23** calibrates `row[10]`:
-`engine-pqz.json` is back to its two schedules (genesis and the pool schedule at `0x6b1e8d70`); Task 17's seven
-calibrated rows and self-test price stay in `runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`.
+`--testnet-reset`. No flag lifts it. **Schedule 2 activates `FNDSA_MULTI`** (plan Task 23; owner ruling 2026-12-16,
+spec §9 item 16's Change): `engine-pqz.json`'s schedule 2 at `0x6b2221d8` (2026-12-16T05:30:00Z) is the pool schedule
+with the eight rows and the self-test price of `runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json`.
+That file is `add-schedule.py --max-of-passes <out> <pass1> <pass2> <pass3>` over the three pass files of
+2026-12-16: per `k` the highest gas, the self-test price the smallest row; it writes nothing for a missing pass file,
+a `row[10]` at or above 8,000,000, or a `row[10]` below the smallest of the other seven rows. The install is Task 17
+Step 2's path: `patch-chainspec.py scaas-testnet/genesis.json engine-pqz.json 0 <tmp>/p0.json --testnet-reset`, then
+`add-schedule.py <tmp>/p0.json <eight-row file> <timestamp> <tmp>/new.json --fndsa-multi`, and `engine.Pqz` of the
+result written back (indent 2). Task 17's seven rows
+(`runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`) are the record of its run and install
+nothing.
 
 **The live testnet keeps its image.** Its chainspec ([`scaas-testnet/genesis.json`](scaas-testnet/genesis.json), reset 5's
 schedules) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin

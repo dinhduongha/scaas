@@ -175,6 +175,19 @@ def plugin_test(name):
         return f"PQZ_TEST_FILTER=Name={name} pqz-core/nethermind/test-session.sh test"
     return f"PQZ_TEST_FILTER=Name={name} scripts/capped pqz-core/nethermind/run-tests.sh"
 LOCK_CHECK = "scripts/aerie_lock_check.py"
+# Task 23
+SPEC_TESTS = "pqz-core/nethermind/Nethermind.Pqz.Test/SpecTests.cs"
+EIGHT = "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json"
+MAX_ROW = '            rows[r["k"]] = max(rows.get(r["k"], 0), r["gas"])\n'
+SCHED_CHECK = "python3 -I pqz-core/nethermind/chain/add-schedule.py --check"
+# the install path again (Task 17 Step 2), on a mktemp -d directory: the eight-row file appended as a later schedule (equal
+# rows: no rise); a placeholder row is refused by the calibration file's read, before any rule
+INSTALL_AGAIN = (
+    "bash -c 'T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && cd pqz-core/nethermind && python3 -I chain/patch-chainspec.py "
+    "chain/scaas-testnet/genesis.json chain/engine-pqz.json 0 $T/p0.json --testnet-reset >/dev/null && "
+    f"python3 -I chain/add-schedule.py $T/p0.json {EIGHT.removeprefix('pqz-core/nethermind/')} "
+    "$(($(date +%s) + 86400)) $T/new.json --fndsa-multi'"
+)
 
 
 def ffi_test(name, test="fndsa_multi"):
@@ -1191,6 +1204,54 @@ TASKS = {
             [(MULTI_CS, "        if (!IsSelftest(input) && Row(input, s) is null) return new byte[32];\n", "")],
             plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
             "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+    ],
+    # Task 23 Step 3 (owner ruling 2026-12-16: all eight rows from Task 23's three passes): schedule 2 installed from the
+    # eight-row file; the selection of the highest pass (the plugin test's, on made-up passes and on the real ones; the
+    # tool's, on its --check's made-up passes); the tool's stops
+    "t23": [
+        (
+            "row[10] one step off the highest, on the installed file",
+            [(INSTALLED, '"k": 10,\n          "gas": 6344000', '"k": 10,\n          "gas": 6343000')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        *(
+            (
+                f"the test's selection taking {what} ({test.split('_')[0]})",
+                [(SPEC_TESTS, "g => g.Max(r => (long)r![\"gas\"]!)", new)],
+                plugin_test(test),
+                f"  Failed {test}",
+            )
+            for what, new in (
+                ("the lowest pass", "g => g.Min(r => (long)r![\"gas\"]!)"),
+                ("the first pass", "g => (long)g.First()![\"gas\"]!"),
+                ("the last pass", "g => (long)g.Last()![\"gas\"]!"),
+            )
+            for test in ("Highest_of_passes_takes_each_rows_highest", "Installed_schedule_activates_fndsa_multi")
+        ),
+        *(
+            (f"add-schedule.py --max-of-passes taking {what}", [(ADD_SCHED, MAX_ROW, new)], SCHED_CHECK, "AssertionError")
+            for what, new in (
+                ("the lowest pass", '            rows[r["k"]] = min(rows.get(r["k"], r["gas"]), r["gas"])\n'),
+                ("the first pass", '            rows.setdefault(r["k"], r["gas"])\n'),
+                ("the last pass", '            rows[r["k"]] = r["gas"]\n'),
+            )
+        ),
+        (
+            "8,000,000 given as row[10] in the eight-row file (control 7,999,999: by hand, the commit)",
+            [(EIGHT, '"k": 10,\n          "gas": 6344000', '"k": 10,\n          "gas": 8000000')],
+            INSTALL_AGAIN,
+            "PQ_PLACEHOLDER_ROW fndsaMulti[k=10] ",
+        ),
+        ("the upper stop at 8,000,001", [(ADD_SCHED, "    if r10 >= _pcm.PLACEHOLDER:", "    if r10 > _pcm.PLACEHOLDER:")], SCHED_CHECK, "AssertionError"),
+        ("the lower stop dropped", [(ADD_SCHED, "    if r10 < low:", "    if False:")], SCHED_CHECK, "AssertionError"),
+        ("the lower stop refusing equality", [(ADD_SCHED, "    if r10 < low:", "    if r10 <= low:")], SCHED_CHECK, "AssertionError"),
+        (
+            "a missing pass file skipped",
+            [(ADD_SCHED, "        if not os.path.isfile(p):\n", "        if not os.path.isfile(p):\n            continue\n")],
+            SCHED_CHECK,
+            "AssertionError",
         ),
     ],
 }
