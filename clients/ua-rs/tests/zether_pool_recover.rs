@@ -1210,6 +1210,43 @@ fn creator_lines_whole_run() {
         assert_eq!(changes(l), ch, "{root}");
         assert_eq!(l.end, LineEnd::Live(*ch.last().unwrap_or(&root)));
     }
+    #[cfg(feature = "vectors")]
+    foreign_unpassed_successor(&h, &s, &p["passed"]);
+}
+
+/// ZAP-0033's `passed = 0` for another owner (allowed; only ZAP-0059's wallet rule sets 1, review cx-F-3): the `passed`
+/// line's creator memo resealed under a's key as `(b, unpassed)`, as a depositor that marks it so writes it (above the
+/// bound no rebuild reads the leaf). a's line: outgoing, its first spend b's: successor `not followed` (`ρ′_free` is
+/// b's), no head, no fault.
+#[cfg(feature = "vectors")]
+fn foreign_unpassed_successor(h: &Value, s: &Set, ps: &[u64]) {
+    use scaas_ua::wallet::{vectors_creator_memo_open, vectors_creator_memo_seal};
+    let a = wallet(A);
+    let sp = spend(a, h);
+    let (c, t) = pool(h);
+    let fvk = sp.vectors_chain().unwrap().fvk_seed;
+    let leaf = s.leaves()[ps[0] as usize];
+    let mut records = Pages::of(s).records;
+    let code = &mut records.iter_mut().find(|r| r.0 == ps[0]).unwrap().1;
+    let at = code.len()
+        - vectors_creator_memo_seal(&fvk, &c, &t, &leaf, &[0; 32], false)
+            .unwrap()
+            .len();
+    let (b, passed) = vectors_creator_memo_open(&fvk, &c, &t, &leaf, &code[at..]).unwrap();
+    assert!(passed, "the wallet's memo: passed");
+    code.truncate(at);
+    code.extend(vectors_creator_memo_seal(&fvk, &c, &t, &leaf, &b, false).unwrap());
+    let o = Opt {
+        delivery: Some((Some(s.first), Some(s.count), records)),
+        ..Opt::default()
+    };
+    let out = run_over(a, &sp, h, s, true, false, true, &[], &o);
+    let l = line_at(&out, ps[0]);
+    assert_eq!(
+        (l.outcome, l.passed, changes(l), l.end),
+        (LineRoot::Outgoing, false, vec![ps[1]], LineEnd::NotFollowed)
+    );
+    assert!(kept_of(&out, l.root).is_empty(), "no head past b's spend");
 }
 
 /// R5-2, R6-1 (the runs) and R5-3 (`creator_lines`): every line of more than one spend followed in runs of one spend
@@ -1746,7 +1783,9 @@ fn public_opening(h: &Value, dep: &Word, d: &PoolDepositRecord) -> (u64, [u8; 16
     )
 }
 
-/// The outgoing entry (R3-1) the depositor's handle `by` keeps for its public deposit `d` paid to `owner` at `k`.
+/// The outgoing entry (R3-1) the depositor's handle `by` keeps for its public deposit `d` paid to `owner` at `k`; `passed`
+/// the deposit's (ZAP-0059's wallet rule, review cx-F-3: set on a `CREATOR` deposit for another owner), so the entry's
+/// leaf is the deposit's.
 #[cfg(feature = "vectors")]
 fn outgoing_entry(
     h: &Value,
@@ -1754,6 +1793,7 @@ fn outgoing_entry(
     d: &PoolDepositRecord,
     owner: &Word,
     k: u32,
+    passed: bool,
 ) -> String {
     let (n, salt, v) = public_opening(h, &by.ua(), d);
     let rho = by.vectors_rho(2, n, &salt, owner).unwrap();
@@ -1763,7 +1803,7 @@ fn outgoing_entry(
         v,
         &d.label,
         &rho,
-        false,
+        passed,
         k,
         owner,
     )
@@ -1775,7 +1815,8 @@ fn outgoing_entry(
 /// (the outgoing entries of its two payments: on A's request of M, and to a's Zether UA) shows both `Outgoing`, its own
 /// self-deposit own and A's self-deposit `Unattributed` (never outgoing); without the box both payments are
 /// `Unattributed`. The group-key UA G's self-deposit, built by a, is `Unattributed` in b's restore. On `creator_groups`
-/// (`CREATOR`) B's creator memo attributes both payments with no box; A's self-deposit stays `Unattributed` there too.
+/// (`CREATOR`) B's box (its entries passed, as the deposits: review cx-F-3) attributes both payments, and so does B's
+/// creator memo with no box; A's self-deposit stays `Unattributed` there too.
 #[cfg(feature = "vectors")]
 #[test]
 fn group_outgoing_by_box_and_by_creator_memo() {
@@ -1802,7 +1843,7 @@ fn group_outgoing_by_box_and_by_creator_memo() {
         ];
         let boxed: Vec<String> = payments
             .iter()
-            .map(|(d, owner)| outgoing_entry(&h, &bm, d, owner, 1))
+            .map(|(d, owner)| outgoing_entry(&h, &bm, d, owner, 1, creator))
             .collect();
         let with = recover(b, &bm, &h, &s, creator, true, false, &boxed);
         assert_eq!(
