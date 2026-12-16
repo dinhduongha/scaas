@@ -195,6 +195,15 @@ fn payment_kem_record_signed() {
         k.sign_payment_kem_record(&other, &shown(&other)).err(),
         Some(Error::Argument)
     );
+    // review cx-F-2 (ZAP-0054, CLI-UAL-0014): another seed's key for this same UA (its own record, its own hash shown)
+    // is not this UA's key: refused, as registration refuses it
+    let theirs = wallet("bip39_test").payment_kem_key(ua, 1, 1).unwrap();
+    assert_ne!(theirs.kem_pk_hash(), pk.kem_pk_hash());
+    assert_eq!(
+        k.sign_payment_kem_record(&theirs, &shown(&theirs)).err(),
+        Some(Error::Argument),
+        "another seed's key for the same UA"
+    );
 }
 
 /// `lock()` revokes the payment KEM key's handle: its secret is unreadable after it (`KeyRevoked`).

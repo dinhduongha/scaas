@@ -453,14 +453,19 @@ pub(crate) fn kem_shown(
 impl UaKey {
     /// The signature of this UA's payment KEM record `key` under `PURPOSE_PAYMENT_KEM` (ZAP-0054; the record's own
     /// signature, also a registration entry's), once `shown` equals the record (ZAP-0075): `Argument`, nothing signed,
-    /// for a shown term that differs, a key of another UA, or a key handle with no UA (a MuSig2 participant, a
-    /// `bls12381-multi` member: their group signs, `sign_group_kem_record` under feature `zether`).
+    /// for a shown term that differs, a key of another UA or not this wallet's own key of `(ua, family, version)` (review
+    /// cx-F-2, ZAP-0054: registration's own-key check; another seed's key for the same UA is no key this UA can recover),
+    /// or a key handle with no UA (a MuSig2 participant, a `bls12381-multi` member: their group signs,
+    /// `sign_group_kem_record` under feature `zether`).
     pub fn sign_payment_kem_record(
         &self,
         key: &PaymentKemKey,
         shown: &KemVersionShown,
     ) -> Result<Vec<u8>> {
         if self.ua != Some(key.ua) {
+            return Err(Error::Argument);
+        }
+        if self.own_payment_kem(key.family, key.version)?.kem_pk_hash() != key.kem_pk_hash() {
             return Err(Error::Argument);
         }
         kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;
