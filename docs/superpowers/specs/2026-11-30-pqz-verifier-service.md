@@ -262,8 +262,9 @@ fields (VS-0001). A verifier's only key is its verdict signing key, named on cha
 for an `msig` `msigOf`).
 
 <a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
-[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **SPECIFIED**, nothing built; plan
-[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md)).
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **BUILT** on branch `verifier-pq-sign`, **UNAUDITED**; plan
+[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md); tests:  `scaas-pqz-verifier` (`pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs`; opt-in `anvil.rs` `mldsa65_verdict_lands_on_anvil`, `verifier_ua_usable_before_it_serves`), `ua-rs` `tests/mldsa_signer.rs`, `scaas-sdk` `confidential_pqz.rs` `verdict_of_a_stored_key`, `scaas-rpc` `tests/node.rs`; the
+per-shape gas below **PENDING**, Q10 with the Docker plan's Part C).
 
 - **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
   `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
@@ -312,7 +313,8 @@ for an `msig` `msigOf`).
   line.
 - **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
   key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
-  measured 5.80 M). The per-verdict gas of a debit there is measured per shape, named by its signer kinds, and a
+  measured 5.80 M). The per-verdict gas of a debit there is measured per shape (**PENDING**: Q10, run with the Docker
+  plan's Part C; no figure until then), named by its signer kinds, and a
   debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
   with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
   `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
@@ -322,8 +324,9 @@ for an `msig` `msigOf`).
   directly, an `mldsa65` holder and verifier are about 11.9 M). The shapes with a cheaper verifier (`fndsa512`,
   `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens the verifier kinds lands.
 - **Callers.** A verdict of a stored-key kind carries empty `keyData`; a caller checks it against the key in the
-  registry record. The node passes the verifier's `UASig` through. The SDK's reader is fixed by the plan (it requires
-  the stored key in `keyData` today, so an `mldsa65` verdict is `VerdictRefused` on its direct transport until then).
+  registry record. The node passes the verifier's `UASig` through. The SDK's reader takes a stored-key kind's key from
+  the record, requires the answer's `keyData` empty and attaches it empty (the native-id and derived `secp256k1` paths
+  unchanged).
   A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
   2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
   verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),

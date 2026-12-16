@@ -262,6 +262,13 @@ kept as bytes, and a revert is a refusal by name, never a signature (owner 2026-
 operator trusts that fewer than ⌊n/2⌋ + 1 endpoints lie together (`n = 2` detects one liar and tolerates no failure; tolerance of
 one needs `n ≥ 3`).
 
+**A list of verifiers** (the caller's side, `node::VerifierClient`; owner 2026-12-16,
+[VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014) "Callers"; **BUILT** on branch `verifier-pq-sign`,
+UNAUDITED, `tests/node.rs`). Under `strict_majority` both routes, `verdict` and `probe`, compare an answer by its `pqzVerdict`
+without `validUntil`, never by its signature bytes (an ML-DSA signature is randomized, so honest replicas of one key differ), and
+return the group's answer with the median `validUntil`; an answer whose `pqzVerdict` lacks a field of the `PqzVerdict` type or holds
+one unreadable as its type is `AnswerMalformed`, never a vote.
+
 ## 8. Errors
 
 Named, stable codes; the names shared with the app's endpoint lists are the same names.

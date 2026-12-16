@@ -1,5 +1,5 @@
-# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the keystore's path
-# and the NAME of the environment variable that holds its password.
+# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the key's kind, the
+# keystore's path and the NAMES of the environment variables that hold its password or name the seed file.
 
 # the HTTP listener: POST /v1/pqz-verdict, POST /v1/pqz-verdict/probe
 bind = "127.0.0.1:8547"
@@ -34,7 +34,9 @@ key_kind = "mldsa65"
 # or (b) a BIP-39 seed of 24 words in the secret file the variable <mnemonic_env>_FILE names (here
 # SCAAS_PQZ_VERIFIER_MNEMONIC_FILE; the same file rules as the password file below; a seed in the plain variable
 # <mnemonic_env> is refused), derived by the UA PQ rule at account / index (0 / 0 by default), empty BIP-39 passphrase.
-# Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed
+# Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed, never the
+# node's lane mnemonic. Before a token names the verifier, cache its expanded key where the chain needs it, then register
+# its UA (README, "Before a token names the verifier"); the service refuses to start until then
 keystore = "/etc/scaas-pqz-verifier/verifier.json"
 # mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
 # account = 0
