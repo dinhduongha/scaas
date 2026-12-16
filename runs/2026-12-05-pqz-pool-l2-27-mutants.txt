@@ -18,3 +18,4 @@ publisher-rust-off-the-list | killed | python3 -I smartcontracts/evm/script/test
 mldsa-on-kind5-asked-first | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
 mldsa-on-key-after-kind5 | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
 18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rerun at commit a9a1ca3e8 (the closure pin counts a shared address): closure-omits-hash-lib | killed | test_closure_poolRelease_kinds_4_5_12_13
