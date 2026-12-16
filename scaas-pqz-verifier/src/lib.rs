@@ -345,13 +345,15 @@ pub fn selftest_hash() -> String {
 /// read by the configured policy as a request's reads are (ARCH-POS-0015, review CX-4): `failover`, the first node that
 /// answers, at its head (a node that does not answer is passed over); `strict_majority`, the reads agreed by ⌊n/2⌋ + 1 nodes
 /// at one block, by hash. The record: registered (`kindOf` not 0), of the signer's kind, holding the signer's key
-/// (`keyOf`), and, where the verifier the registry checks it with has no precompile (`PRECOMPILE()` answering 0, as the
-/// registry's `noPrecompile`; a revert is its "has one"), with every part of its expanded key cached (`expandedKeyOf`: one
-/// part for `mldsa44`, two for `mldsa65`). That verifier (review CX-3) is the holding generation's (`holderOf`), unless the
-/// kind is verify-only at the pinned registry, which then checks it with its own (`requireAuthorized`). Each failure is a
-/// named refusal printing the UA id and the kind (both public); an RPC failure is that node's, never a skipped check. A
-/// native key (`secp256k1`, the control) reads nothing. The endpoints' identity pins stay `Rpc::connect_pinned` and
-/// [`check_pins`], on every node.
+/// (`keyOf`), and, where the registry checks it with the cache, with every part of its expanded key cached at the
+/// generation holding the record (`expandedKeyOf` at `holderOf`'s holder, as `UAStore.cacheAt`: one part for `mldsa44`,
+/// two for `mldsa65`). The registry checks it with the cache where the holding generation's verifier (review CX-3) has no
+/// precompile (`PRECOMPILE()` answering 0, as the registry's `noPrecompile`; a revert is its "has one"), or, where the kind
+/// is verify-only at the pinned registry (which then checks it with its own verifier, `requireAuthorized`), where that
+/// verifier's `KEY_FORM()` is 1 (re-review FR1-1, CTR-UA-0060). Each failure is a named refusal printing the UA id and the
+/// kind (both public); an RPC failure is that node's, never a skipped check; `strict_majority` over fewer than two nodes is
+/// a named refusal (re-review RR1-B-2). A native key (`secp256k1`, the control) reads nothing. The endpoints' identity
+/// pins stay `Rpc::connect_pinned` and [`check_pins`], on every node.
 pub async fn check_verifier_ua(
     chain: &dyn Chain,
     signer: &dyn VerdictSigner,
@@ -366,7 +368,7 @@ pub async fn check_verifier_ua(
         RpcPolicy::StrictMajority => {
             agree(
                 chain,
-                &strict_pool(chain.nodes()),
+                &strict_pool(chain.nodes())?,
                 registry,
                 &Usable(signer, registry),
             )
@@ -406,39 +408,48 @@ async fn usable_at(
     let held = read_at(at, registry, IUARegistry::holderOfCall { ua })
         .await?
         .holder;
-    let home = if held == registry
-        || held == Address::ZERO
-        || read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?
-    {
+    // the generation holding the record (this one where none other does): its cache is the one checked
+    // (`UAStore.cacheAt(h, …)`; re-review FR1-2)
+    let holder = if held == Address::ZERO {
         registry
     } else {
         held
     };
-    let verifier = read_at(at, home, IUARegistry::verifierOfCall { kind }).await?;
-    // the registry's own probe: no precompile iff PRECOMPILE() answers one word, zero; a revert answers "has one"
-    let no_precompile = match at
-        .chain
-        .call(
-            node,
-            at.block,
-            verifier,
-            abi::IUAVerifyOnlyVerifier::PRECOMPILECall {}
-                .abi_encode()
-                .into(),
-        )
-        .await
-    {
-        Ok(out) => out.len() == 32 && out.iter().all(|b| *b == 0),
-        Err(ChainError::Revert(_)) => false,
-        Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),
+    let verify_only =
+        holder != registry && read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?;
+    let needs_cache = if verify_only {
+        // re-review FR1-1 (CTR-UA-0060): this generation's verify-only verifier is handed the holder's complete cache iff
+        // its key form is 1, the word's, equal to the verifier's `KEY_FORM()` (`_kindRule`, `_voCheck`); no `PRECOMPILE()`
+        let verifier = read_at(at, registry, IUARegistry::verifierOfCall { kind }).await?;
+        read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1
+    } else {
+        let verifier = read_at(at, holder, IUARegistry::verifierOfCall { kind }).await?;
+        // the registry's own probe: no precompile iff PRECOMPILE() answers one word, zero; a revert answers "has one"
+        match at
+            .chain
+            .call(
+                node,
+                at.block,
+                verifier,
+                abi::IUAVerifyOnlyVerifier::PRECOMPILECall {}
+                    .abi_encode()
+                    .into(),
+            )
+            .await
+        {
+            Ok(out) => out.len() == 32 && out.iter().all(|b| *b == 0),
+            Err(ChainError::Revert(_)) => false,
+            Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),
+        }
     };
-    if no_precompile {
-        let parts = read_at(at, registry, IUARegistry::expandedKeyOfCall { ua }).await?;
+    if needs_cache {
+        let parts = read_at(at, holder, IUARegistry::expandedKeyOfCall { ua }).await?;
         let n = if kind == MLDSA44 { 1 } else { 2 };
         if !parts[..n].iter().all(|p| !p.is_zero()) {
             return Err(no(format!(
-                ": no cached expanded key (cacheExpandedKey, {n} part(s)) and the chain's verifier for the kind has \
-                 no precompile"
+                ": no cached expanded key (cacheExpandedKey, {n} part(s)) at the generation holding the record {holder}, \
+                 and the registry checks the kind with that cache (its verifier has no precompile, or is verify-only of \
+                 key form 1)"
             )));
         }
     }
@@ -1179,15 +1190,16 @@ async fn read_at<C: SolCall>(at: At<'_>, to: Address, c: C) -> Result<C::Return,
         .map_err(|e| refuse("CHAIN_READ_FAILED", format!("{}: {e}", C::SIGNATURE)))
 }
 
-/// The `strict_majority` pool over `n` named endpoints (T13 S11: pinned by `Rpc::connect_pinned`).
-fn strict_pool(n: usize) -> scaas_rpc::pool::Pool {
+/// The `strict_majority` pool over `n` named endpoints (T13 S11: pinned by `Rpc::connect_pinned`); fewer than two is the
+/// named refusal `Config::parse` makes too.
+fn strict_pool(n: usize) -> anyhow::Result<scaas_rpc::pool::Pool> {
     scaas_rpc::pool::Pool::of_classes(
         &vec![scaas_rpc::Class::Named; n],
         scaas_rpc::Policy::StrictMajority,
         scaas_rpc::endpoint::READ_TIMEOUT_MS,
         true,
     )
-    .expect("strict_majority: two rpc_urls or more (Config::parse)")
+    .map_err(|_| anyhow::anyhow!("rpc_policy strict_majority: two rpc_urls or more"))
 }
 
 fn chain_refusal(what: &str, e: ChainError) -> Refusal {
@@ -1255,7 +1267,7 @@ impl Service {
             work: Semaphore::new(cfg.concurrency),
             keys: Mutex::default(),
             strict: (cfg.rpc_policy == RpcPolicy::StrictMajority)
-                .then(|| strict_pool(chain.nodes())),
+                .then(|| strict_pool(chain.nodes()).expect("Config::parse: two rpc_urls or more")),
         }
     }
 
@@ -1394,8 +1406,8 @@ impl Service {
         self.request(&Req::Verdict(&req, &plan, binding)).await
     }
 
-    /// One request by the configured policy: `failover` (today's path, [`Service::on_nodes`]) or `strict_majority` (the
-    /// request's reads agreed first, then checked from the agreed values: [`Service::agreed`]).
+    /// One request by the configured policy: `failover` (today's path, [`on_nodes`]) or `strict_majority` (the request's
+    /// reads agreed first, then checked from the agreed values: [`agree`]).
     async fn request(&self, req: &Req<'_>) -> Result<Signed, Refusal> {
         match &self.strict {
             None => on_nodes(&*self.chain, |at| self.request_at(at, req)).await,

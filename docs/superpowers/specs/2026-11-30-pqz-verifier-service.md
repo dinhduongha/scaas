@@ -290,9 +290,10 @@ Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil 
   same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record,
   by its RPC policy as a request's reads ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): the first node that
   answers under failover, the reads a majority agrees at one block under strict majority), and refuses to start
-  unless the UA is registered with this key and, on a chain whose verifier for the kind has no precompile (the
-  verifier `requireAuthorized` uses: the holding generation's, or the pinned registry's for a kind verify-only there),
-  its expanded key is stored; the refusal names the UA id and the kind (both public). On a chain only
+  unless the UA is registered with this key and, where the registry checks it with the cache, its expanded key is stored
+  at the generation holding the record (`UAStore.cacheAt`): where the verifier `requireAuthorized` uses has no
+  precompile (the holding generation's), or, for a kind verify-only at the pinned registry, where that registry's
+  verifier has key form 1 (`KEY_FORM()`, CTR-UA-0060); the refusal names the UA id and the kind (both public). On a chain only
   "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
   with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
   lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! verifier-pq-sign Task 4 (Q11, controller call 3): the verifier is usable before it serves. At start the service reads
-//! its own UA's record at the pinned registry on every node: not registered, a record of another kind under this id, a
-//! record holding another key, or (where the kind's verifier has no precompile) no complete cached expanded key, each
-//! stops the start with a named refusal printing the UA id and the kind. On a chain whose verifier uses a precompile no
-//! cache is asked. A `secp256k1` control reads nothing. Here on a chain stub, which may answer what a chain cannot (a
+//! its own UA's record at the pinned registry by `rpc_policy` (review CX-4): not registered, a record of another kind under
+//! this id, a record holding another key, or (where the verifier the registry checks it with reads the cache: no
+//! precompile, or a verify-only verifier of key form 1) no complete cached expanded key at the generation holding the
+//! record, each stops the start with a named refusal printing the UA id and the kind. Otherwise no cache is asked. A `secp256k1` control reads nothing. Here on a chain stub, which may answer what a chain cannot (a
 //! lying node, F2); the "not registered" case and a registered key also run on anvil (tests/anvil.rs). UNAUDITED.
 
 use std::sync::Mutex;
@@ -31,11 +31,14 @@ struct View {
     key: Vec<u8>,
     precompile: Address,
     parts: [Address; 3],
-    /// the generation `holderOf` names (`REGISTRY`: held here), whether the kind is verify-only at `REGISTRY`, and the
-    /// holder's verifier's `PRECOMPILE()`
+    /// the generation `holderOf` names (`REGISTRY`: held here), whether the kind is verify-only at `REGISTRY`, the
+    /// holder's verifier's `PRECOMPILE()`, the holder's own cache (`expandedKeyOf` at `HOLDER`), and the `KEY_FORM()` of
+    /// `REGISTRY`'s verifier (re-review FR1-1, FR1-2)
     holder: Address,
     verify_only: bool,
     holder_precompile: Address,
+    holder_parts: [Address; 3],
+    key_form: u8,
     /// the node does not answer at all, or not `PRECOMPILE()`
     dead: bool,
     precompile_dead: bool,
@@ -63,6 +66,8 @@ impl View {
             holder: REGISTRY,
             verify_only: false,
             holder_precompile: Address::ZERO,
+            holder_parts: [Address::ZERO; 3],
+            key_form: 0,
             dead: false,
             precompile_dead: false,
         }
@@ -146,6 +151,12 @@ impl Chain for Stub {
         } else if to == REGISTRY && sel == IUARegistry::expandedKeyOfCall::SELECTOR {
             asked.push("expandedKeyOf");
             IUARegistry::expandedKeyOfCall::abi_encode_returns(&v.parts)
+        } else if to == HOLDER && sel == IUARegistry::expandedKeyOfCall::SELECTOR {
+            asked.push("holder expandedKeyOf");
+            IUARegistry::expandedKeyOfCall::abi_encode_returns(&v.holder_parts)
+        } else if to == VERIFIER && sel == IUAVerifyOnlyVerifier::KEY_FORMCall::SELECTOR {
+            asked.push("KEY_FORM");
+            IUAVerifyOnlyVerifier::KEY_FORMCall::abi_encode_returns(&v.key_form)
         } else if sel == IUAVerifyOnlyVerifier::PRECOMPILECall::SELECTOR
             && (to == VERIFIER || to == HOLDER_VERIFIER)
         {
@@ -313,10 +324,13 @@ async fn an_unanswered_precompile_probe_is_no_answer() {
 }
 
 /// Review CX-3: a record another generation holds is checked by that generation's verifier (`requireAuthorized`), unless
-/// the kind is verify-only at the pinned registry: the probe asks that verifier.
+/// the kind is verify-only at the pinned registry: the probe asks that verifier. The cache read is the holder's own
+/// (re-review FR1-2, as `UAStore.cacheAt(h, …)`). Verify-only (re-review FR1-1, CTR-UA-0060): no `PRECOMPILE()` asked (the
+/// registry requires that verifier to have one); the holder's complete cache required iff its `KEY_FORM()` is 1.
 #[tokio::test]
 async fn the_holding_generation_s_verifier_is_probed() {
     let k = key(MLDSA65);
+    let cached = View::registered(&k).parts;
     // the pinned registry's verifier has a precompile, the holder's has none, no part cached
     let held = View {
         precompile: Address::repeat_byte(0x0a),
@@ -325,13 +339,68 @@ async fn the_holding_generation_s_verifier_is_probed() {
         ..View::registered(&k)
     };
     refused(&Stub::from(held.clone()), &k, "no cached expanded key").await;
-    // verify-only here: the pinned registry's verifier (a precompile), no cache asked
-    let s = Stub::from(View {
+    // the holder's cache is read, not the pinned registry's answer
+    check(
+        &Stub::from(View {
+            holder_parts: cached,
+            ..held.clone()
+        }),
+        &k,
+        RpcPolicy::Failover,
+    )
+    .await
+    .expect("the holder's cache complete: starts");
+    refused(
+        &Stub::from(View {
+            parts: cached,
+            ..held.clone()
+        }),
+        &k,
+        "no cached expanded key",
+    )
+    .await;
+    // verify-only here, key form 0: the pinned registry's verifier, no cache and no PRECOMPILE() asked
+    let vo = View {
         verify_only: true,
         ..held
-    });
+    };
+    let s = Stub::from(vo.clone());
     check(&s, &k, RpcPolicy::Failover).await.unwrap();
-    assert!(!s.asked.lock().unwrap().contains(&"holder verifierOf"));
+    let asked = s.asked.lock().unwrap().clone();
+    assert!(!asked.contains(&"holder verifierOf"), "{asked:?}");
+    assert!(!asked.contains(&"PRECOMPILE"), "{asked:?}");
+    assert!(asked.contains(&"KEY_FORM"), "{asked:?}");
+    // verify-only, key form 1: the holder's complete cache required
+    let vo1 = View { key_form: 1, ..vo };
+    refused(&Stub::from(vo1.clone()), &k, "no cached expanded key").await;
+    check(
+        &Stub::from(View {
+            holder_parts: cached,
+            ..vo1
+        }),
+        &k,
+        RpcPolicy::Failover,
+    )
+    .await
+    .expect("verify-only, key form 1, the holder's cache complete: starts");
+}
+
+/// Re-review RR1-B-2: `strict_majority` over one node is a named refusal of `check_verifier_ua` (a caller with no
+/// `Config::parse`), never a panic.
+#[tokio::test]
+async fn strict_majority_over_one_node_is_refused() {
+    let k = key(MLDSA65);
+    let e = check(
+        &Stub::from(View::registered(&k)),
+        &k,
+        RpcPolicy::StrictMajority,
+    )
+    .await
+    .expect_err("one node, strict_majority");
+    assert!(
+        format!("{e:#}").contains("strict_majority: two rpc_urls or more"),
+        "{e:#}"
+    );
 }
 
 /// Review CX-4 (B-3): the start check reads by the configured policy (ARCH-POS-0015). Failover: a node that does not answer

@@ -185,9 +185,11 @@ alloy::sol! {
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
     }
 
-    /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`).
+    /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`);
+    /// a verify-only verifier's key form, 1 for the holder's cache (`IUAVerifier.KEY_FORM`, re-review FR1-1).
     interface IUAVerifyOnlyVerifier {
         function PRECOMPILE() external view returns (address);
+        function KEY_FORM() external view returns (uint8);
     }
     interface IUARegistry {
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);

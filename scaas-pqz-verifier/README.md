@@ -59,9 +59,10 @@ nothing else). Per key source:
 
 **At start, once,** the service reads its own UA's record at the pinned registry, by `rpc_policy` as a request's reads
 (`failover`: the first node that answers; `strict_majority`: the reads agreed by a majority at one block), and refuses to start
-unless the UA is registered with this key and of this kind and, on a chain whose verifier for the kind has no
-precompile (the verifier of the generation holding the record), every part of its expanded key is cached; the refusal
-names the UA id and the kind. A keystore's 32 bytes do
+unless the UA is registered with this key and of this kind and, where the registry checks it with the cache, every part
+of its expanded key is cached at the generation holding the record: where that generation's verifier for the kind has no
+precompile, or, for a kind verify-only at the pinned registry (checked there by its own verifier), where that verifier's
+key form is 1 (`KEY_FORM()`); `strict_majority` with one node is refused. The refusal names the UA id and the kind. A keystore's 32 bytes do
 not say their kind: under a post-quantum kind a wrong one derives another UA (`uaOf(kind, pk)`), refused at start as not
 registered. Under the `secp256k1` setting nothing is read at start and a wrong kind is not detected: the keystore signs
 as a native UA of its own, its verdicts and ordinary probes only for a token that names that UA, and the token meant for
