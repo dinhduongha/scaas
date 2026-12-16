@@ -202,8 +202,10 @@ fn trees_body() -> Value {
 
 /// Zether pool L3 Task 2 (ZAP-0026, ZAP-0079; Codex L3L4 A-5): an ASP list in non-deposit order at sparse positions,
 /// its root rebuilt densely (an empty leaf at every position the list leaves out), a member's position and siblings,
-/// the path the same labels in deposit order would give (which does not verify against the ASP's root), and a list
-/// naming one position twice (refused) beside the same list without it (accepted, its root).
+/// the path the same labels in deposit order would give (which does not verify against the ASP's root), and `rows`
+/// (review C-6, RFP-0001, RFP-0008: a mixed list every reader runs through the call `poolAspTree`): each a call's
+/// `list` and optional `label` with its outcome, the root and the label's path (`null` for a label the list does not
+/// name) when accepted; a list naming one position twice is refused (`Argument`) beside the same list without it.
 fn asp_body() -> Value {
     let labels = [0x1abe1u64, 0x1abe2, 0x1abe3, 0x1abe4, 0x1abe5].map(f);
     let list = [
@@ -238,6 +240,38 @@ fn asp_body() -> Value {
     }
     let (dsib, _) = by_deposit.path(1).unwrap();
     let dup = [(9u32, labels[3]), (2, labels[0]), (9, labels[2])];
+    let path = |position: u32, sib: &[Fr]| json!({"position": position, "siblings": sib.iter().map(fr).collect::<Vec<_>>()});
+    let accept = |name: &str, list: &[(u32, Fr)], label: Option<Fr>, root: &Value, at: Value| {
+        let mut r = json!({"name": name, "list": entries(list), "outcome": "accept", "root": root, "path": at});
+        if let Some(l) = label {
+            r["label"] = json!(fr(&l));
+        }
+        r
+    };
+    let last = last_position_body();
+    let last_label = f(0x1abe6);
+    let last_sib: Vec<Fr> = zeros()[..DEPTH].to_vec();
+    let root = json!(fr(&t.root()));
+    let rows = vec![
+        accept("member", &list, Some(member.1), &root, path(member.0, &sib)),
+        accept("unnamed-label", &list, Some(labels[2]), &root, Value::Null),
+        accept("no-label", &list, None, &root, Value::Null),
+        json!({"name": "duplicate", "list": entries(&dup), "outcome": "Argument"}),
+        accept(
+            "duplicateTwin",
+            &dup[..2],
+            None,
+            &json!(fr(&dense(&dup[..2]).root())),
+            Value::Null,
+        ),
+        accept(
+            "lastPosition",
+            &[(u32::MAX, last_label)],
+            Some(last_label),
+            &last["root"],
+            path(u32::MAX, &last_sib),
+        ),
+    ];
     json!({
         "list": entries(&list),
         "root": fr(&t.root()),
@@ -245,9 +279,8 @@ fn asp_body() -> Value {
             "bits": bits},
         "depositOrder": {"label": fr(&labels[1]), "position": 1, "siblings": dsib.iter().map(fr).collect::<Vec<_>>(),
             "note": "the deposit-order path of the member's label: it does not verify against the ASP's root"},
-        "duplicate": {"list": entries(&dup), "error": "Argument"},
-        "duplicateTwin": {"list": entries(&dup[..2]), "root": fr(&dense(&dup[..2]).root())},
-        "lastPosition": last_position_body(),
+        "rows": rows,
+        "lastPosition": last,
     })
 }
 

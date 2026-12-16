@@ -516,6 +516,23 @@ public class PoolTests : IDisposable
         Assert.Equal(10, accepted);
     }
 
+    // Review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code.
+    [Fact]
+    public void AspRows()
+    {
+        var asp = Rows(PV("trees.json")["asp"]!["rows"]);
+        Assert.Equal(6, asp.Count);
+        foreach (var r in asp)
+        {
+            var body = new JsonObject { ["list"] = C(r!["list"]) };
+            if (Has(r, "label")) body["label"] = C(r["label"]);
+            var (st, got) = Free("poolAspTree", body);
+            Same(r["name"]!, Outcome(st), r["outcome"]);
+            if (st == "") Eq(r["name"]!, A(got!["root"], got["path"]), A(r["root"], r["path"]));
+            else Assert.Null(got);
+        }
+    }
+
     // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
     [Fact]

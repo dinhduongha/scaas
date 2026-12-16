@@ -486,6 +486,25 @@ func TestPoolDerivationSecretRows(t *testing.T) {
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
+// Review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code.
+func TestPoolAspRows(t *testing.T) {
+	asp := rows(o(poolVec(t, "trees.json")["asp"])["rows"])
+	eq(t, "asp rows", len(asp), 6)
+	for _, r := range asp {
+		body := obj{"list": r["list"]}
+		if l, has := r["label"]; has {
+			body["label"] = l
+		}
+		st, got := freeCall("poolAspTree", body)
+		eq(t, r["name"], outcomeOf(st), r["outcome"])
+		if st == "" {
+			eq(t, r["name"], []any{o(got)["root"], o(got)["path"]}, []any{r["root"], r["path"]})
+		} else if got != nil {
+			t.Errorf("%v: an answer beside a refusal", r["name"])
+		}
+	}
+}
+
 func TestPoolDeliveryRows(t *testing.T) {
 	f := newPool(t)
 	sl := o(poolVec(t, "delivery.json")["sealing"])

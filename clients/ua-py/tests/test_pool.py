@@ -459,6 +459,19 @@ class PoolDelivery(PoolRows):
             else:
                 self.assertIsNone(o, r["name"])
 
+    def test_asp_rows(self):
+        # review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code
+        rows = json.loads((POOL / "trees.json").read_text())["asp"]["rows"]
+        self.assertEqual(len(rows), 6)
+        for r in rows:
+            body = {"list": r["list"], **({"label": r["label"]} if "label" in r else {})}
+            st_, o = self.free_call("poolAspTree", body)
+            self.assertEqual(outcome_of(st_), r["outcome"], r["name"])
+            if st_ == "":
+                self.assertEqual((o["root"], o["path"]), (r["root"], r["path"]), r["name"])
+            else:
+                self.assertIsNone(o, r["name"])
+
     def test_resend_rows(self):
         rows = self.S["resends"]
         self.assertEqual(len(rows), 14)

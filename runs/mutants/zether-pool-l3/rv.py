@@ -239,4 +239,48 @@ TASKS["rv"] = [
         ua_test("--features zether,vectors --test zether_pool_deposit_hidden signed_after_proving"),
         "proof: a scalar",
     ),
+    # C-6: trees.json asp.rows through the door (the duplicate-position refusal, the label's path)
+    (
+        "c6-duplicate-position-kept",
+        [
+            (
+                "clients/zether-prover/pool/src/tree.rs",
+                "        if level.windows(2).any(|w| w[0].0 == w[1].0) {",
+                "        if level.windows(2).any(|w| w[0].0 == w[1].0 && false) {",
+            )
+        ],
+        ua_test("--features zether --test zether_pool_cmd asp_rows_through_the_door"),
+        "duplicate",
+    ),
+    (
+        "c6-door-path-position",
+        [
+            (
+                "clients/ua-rs/src/facade/zether_pool/cmd.rs",
+                'json!({"position": p.position,',
+                'json!({"position": p.position & 0xffff,',
+            )
+        ],
+        ua_test("--features zether --test zether_pool_cmd asp_rows_through_the_door"),
+        "lastPosition",
+    ),
+    # D-4: the histories by name; CREATOR on both layouts through recovery
+    (
+        "d4-history-renamed",
+        [(f"smartcontracts/vectors/zether-pool/state.json", '"name":"creator_compact"', '"name":"creator_compacted"')],
+        ua_test("--features zether,vectors --test zether_pool_recover state_histories_and_page_sets"),
+        "creator_compacted",
+    ),
+    (
+        "d4-ragequit-end-dropped",
+        [
+            (
+                "clients/ua-rs/src/wallet/pool/recover.rs",
+                "                line.end = LineEnd::Ragequit;",
+                "                line.end = LineEnd::NotFollowed;",
+            )
+        ],
+        ua_test("--features zether,vectors --test zether_pool_recover creator_lines_on_bundle_and_compact"),
+        "creator_bundle",
+    ),
 ]

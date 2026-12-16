@@ -237,6 +237,24 @@ TABLE = [
         ),
     },
     {
+        # review C-6: the ASP calls' rows (L3 Task 2's duplicate-position refusal beside its twin), through poolAspTree
+        "file": "zether-pool/trees.json",
+        "path": "asp.rows",
+        "class": "mixed",
+        "fields": {"outcome": vocab(accepted=("accept",))},
+        "readers": readers(
+            "tests/zether_pool_cmd.rs::asp_rows_through_the_door",
+            NONE + " (no ASP tree: the tree calls are ua-rs')",
+            f"{_C}::test_asp_rows",
+            f"{_CXX}::asp_rows",
+            f"{_QT}::test_asp_rows",
+            f"{_CS}::AspRows",
+            f"{_PY}::test_asp_rows",
+            f"{_GO}::TestPoolAspRows",
+            f"{_FRB}::asp_rows",
+        ),
+    },
+    {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",
         "path": "rows",

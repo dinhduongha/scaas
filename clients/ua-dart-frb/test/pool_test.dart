@@ -740,6 +740,25 @@ void main() {
     done();
   });
 
+  // review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code
+  test('asp_rows', () async {
+    final rows = pvec('trees.json')['asp']['rows'] as List;
+    count(rows, 6, 'asp rows');
+    for (final r in rows) {
+      final (st, got) = await freeCall('poolAspTree', {
+        'list': r['list'],
+        if (r.containsKey('label')) 'label': r['label'],
+      });
+      eq(outcome(st), r['outcome'], r['name']);
+      if (st.isEmpty) {
+        eq([got['root'], got['path']], [r['root'], r['path']], r['name']);
+      } else if (got != null) {
+        fail_('${r['name']}: an answer beside a refusal');
+      }
+    }
+    done();
+  });
+
   // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
   test('delivery_rows', () async {

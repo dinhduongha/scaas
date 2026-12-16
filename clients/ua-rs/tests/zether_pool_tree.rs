@@ -231,18 +231,35 @@ fn asp_rows() {
     );
 }
 
-/// A list naming one position twice is refused (`error` of the row), the same list without it accepted (the twin).
+/// Every `asp.rows` row with its outcome (review C-6, RFP-0004: the count, the exact code; RFP-0006: the twin): a list
+/// naming one position twice is refused (`Argument`), the same list without it accepted; each accepted row's root and
+/// its label's path (none for a label the list does not name). The door's reader: `zether_pool_cmd.rs`.
 #[test]
-fn asp_duplicate_position_refused() {
+fn asp_rows_with_their_outcome() {
     let t = rows();
-    let a = &t["asp"];
-    assert_eq!(a["duplicate"]["error"], "Argument");
-    assert_eq!(
-        asp_tree(&asp_list(&a["duplicate"]["list"]), None),
-        Err(Error::Argument)
-    );
-    let (root, _) = asp_tree(&asp_list(&a["duplicateTwin"]["list"]), None).unwrap();
-    assert_eq!(root, w(&a["duplicateTwin"]["root"]));
+    let rows = t["asp"]["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 6);
+    let mut refused = 0;
+    for r in rows {
+        let name = r["name"].as_str().unwrap();
+        let label = r.get("label").map(w);
+        match asp_tree(&asp_list(&r["list"]), label.as_ref()) {
+            Err(e) => {
+                assert_eq!(format!("{e:?}"), r["outcome"].as_str().unwrap(), "{name}");
+                refused += 1;
+            }
+            Ok((root, at)) => {
+                assert_eq!(r["outcome"], "accept", "{name}");
+                assert_eq!(root, w(&r["root"]), "{name}");
+                let want = (!r["path"].is_null()).then(|| AspPath {
+                    position: r["path"]["position"].as_u64().unwrap() as u32,
+                    siblings: sibs(&r["path"]["siblings"]),
+                });
+                assert_eq!(at, want, "{name}");
+            }
+        }
+    }
+    assert_eq!(refused, 1);
 }
 
 /// A path under an older root of the ring, from the pages as they stood at that root: it verifies against that root,

@@ -359,6 +359,8 @@ fn incoming_handle_returns_no_nullifier_in_both_modes() {
     for (name, page_set, creator) in [
         ("import_lines", "unspent", false),
         ("creator_bundle", "final", true),
+        // review D-4: CREATOR on a COMPACT token
+        ("creator_compact", "final", true),
     ] {
         let h = history(name);
         let w = wallet(B);

@@ -473,3 +473,36 @@ fn door_answers_equal_the_calls() {
         "nested domain: one field more",
     );
 }
+
+/// Every `trees.json` `asp.rows` row through the free door's `poolAspTree` (review C-6, RFP-0004: the count, the exact
+/// code; position 2^32 − 1 through the JSON path): the refused row's code, each accepted row's root and path.
+#[test]
+fn asp_rows_through_the_door() {
+    let t = load("zether-pool/trees.json");
+    let rows = t["asp"]["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 6);
+    let mut refused = 0;
+    for r in rows {
+        let name = r["name"].as_str().unwrap();
+        let mut body = json!({"list": r["list"]});
+        if let Some(l) = r.get("label") {
+            body["label"] = l.clone();
+        }
+        match pool_call(
+            "poolAspTree",
+            body.to_string().as_bytes(),
+            &PoolHandles::default(),
+        ) {
+            Err(e) => {
+                assert_eq!(format!("{e:?}"), r["outcome"].as_str().unwrap(), "{name}");
+                refused += 1;
+            }
+            Ok(o) => {
+                let o: Value = serde_json::from_str(&o).unwrap();
+                assert_eq!(r["outcome"], "accept", "{name}");
+                assert_eq!((&o["root"], &o["path"]), (&r["root"], &r["path"]), "{name}");
+            }
+        }
+    }
+    assert_eq!(refused, 1);
+}

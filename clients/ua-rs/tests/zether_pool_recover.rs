@@ -2074,3 +2074,85 @@ fn runs_of_one_page_equal_the_whole_run() {
     };
     assert_eq!(by_root(&got), by_root(&whole));
 }
+
+/// Review D-4 (RFP-0004 item 1 in spirit): `state.json`'s 17 histories and each one's page sets, by name, in order: a
+/// history added or dropped by the writer is noticed here.
+#[test]
+fn state_histories_and_page_sets() {
+    let got: Vec<(String, Vec<String>)> = read("vectors/zether-pool/state.json")["histories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| {
+            let sets = h["pageSets"].as_array().unwrap();
+            let names = sets.iter().map(|s| s["name"].as_str().unwrap().to_string());
+            (h["name"].as_str().unwrap().to_string(), names.collect())
+        })
+        .collect();
+    let want = [
+        ("lineage_bundle", &["final"][..]),
+        ("creator_bundle", &["final"][..]),
+        ("lineage_compact", &["final"][..]),
+        ("creator_compact", &["final"][..]),
+        ("bound_bundle", &["final"][..]),
+        ("dummy_lineage", &["unspent", "spent"][..]),
+        ("replaced_leaf", &["first", "second"][..]),
+        ("group_uas", &["final"][..]),
+        (
+            "import_lines",
+            &["unspent", "full", "lastAbsent", "importedAbsent"][..],
+        ),
+        (
+            "creator_lines",
+            &["run1", "run2", "full", "withheld", "shortened", "replaced"][..],
+        ),
+        ("memo_unopened", &["final"][..]),
+        ("no_deliveries", &["final"][..]),
+        ("delivery_above_change", &["final"][..]),
+        ("zero_line", &["zeroLive", "zeroSpent"][..]),
+        ("creator_groups", &["final"][..]),
+        ("many_imports", &["final"][..]),
+        ("link_lineage", &["final"][..]),
+    ];
+    let want: Vec<(String, Vec<String>)> = want
+        .iter()
+        .map(|(h, s)| (h.to_string(), s.iter().map(|n| n.to_string()).collect()))
+        .collect();
+    assert_eq!(got.len(), 17);
+    assert_eq!(got, want);
+}
+
+/// Review D-4 (plan Task 20 "on a BUNDLE and on a COMPACT token"): the `CREATOR` histories through `poolRecover` on
+/// both layouts. b's received line (a's public deposit for b, version 1, `k` 1): b's partial withdraw of 400 with its
+/// change at the next position, then the change's ragequit (600) by the label's depositor; the line ends `Ragequit`.
+#[test]
+fn creator_lines_on_bundle_and_compact() {
+    let b = wallet(B);
+    for name in ["creator_bundle", "creator_compact"] {
+        let h = history(name);
+        let s = set(&h, "final");
+        let out = recover(b, &spend(b, &h), &h, &s, true, false, false, &[]);
+        assert_eq!(out.lines.len(), 1, "{name}: {out:?}");
+        let l = &out.lines[0];
+        assert_eq!(
+            (l.outcome, l.v, l.passed, l.k),
+            (
+                LineRoot::Received { kem_version: 1 },
+                PoolAmount::Value(V),
+                false,
+                1
+            ),
+            "{name}"
+        );
+        assert_eq!(
+            ws(l),
+            vec![(1, PoolAmount::Value(400)), (2, PoolAmount::Value(V - 400))],
+            "{name}"
+        );
+        assert_eq!(
+            (l.spends[0].change_index, l.end),
+            (l.root + 1, LineEnd::Ragequit),
+            "{name}"
+        );
+    }
+}

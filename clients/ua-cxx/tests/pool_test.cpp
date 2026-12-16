@@ -553,6 +553,23 @@ static void derivation_secret_rows() {
 
 // --- delivery.json `sealing` (`rows` has no ua-rs reader: controller call 25e) ---
 
+// Review C-6 (RFP-0004): trees.json asp.rows through the free door's poolAspTree, the count and the exact code.
+static void asp_rows() {
+    json rows = pvec("trees.json")["asp"]["rows"];
+    EQ(rows.size(), 6, "asp rows");
+    for (auto &r : rows) {
+        json body = {{"list", r["list"]}};
+        if (r.contains("label"))
+            body["label"] = r["label"];
+        auto [st, got] = free_call("poolAspTree", body);
+        EQ(outcome_of(st), r["outcome"], r["name"]);
+        if (st.empty())
+            EQ(json::array({got["root"], got["path"]}), json::array({r["root"], r["path"]}), r["name"]);
+        else if (!got.is_null())
+            FAIL(r["name"].get<std::string>() + ": an answer beside a refusal");
+    }
+}
+
 static void delivery_rows() {
     json sl = pvec("delivery.json")["sealing"];
     EQ(sl["requests"].size(), 29, "requests");
@@ -1322,6 +1339,7 @@ int main(int argc, char **argv) {
         {"derivation_rows", derivation_rows},
         {"view_key_rows", view_key_rows},
         {"derivation_secret_rows", derivation_secret_rows},
+        {"asp_rows", asp_rows},
         {"delivery_rows", delivery_rows},
         {"delivery_secret_rows", delivery_secret_rows},
         {"typed_rows", typed_rows},
