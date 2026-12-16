@@ -789,10 +789,9 @@ fn signer<'a>(h: &PoolHandles<'a>, v: &Value) -> Result<&'a dyn Signer> {
     h.signers.get(i).copied().ok_or(Error::Argument)
 }
 
-/// An `msig`'s public structures as `msig_slot_sig_current` reads them: `structures` `[{id, version (null: the first),
-/// keyData, enabled, tag}]`, `inner` `[{id, keyData}]`, the slot `{index, signer}` or `{index, members: [{index,
+/// An `msig`'s public structures as `msig_slot_sig_current` reads them: `structures` ([`structures`]), `inner` `[{id, keyData}]`, the slot `{index, signer}` or `{index, members: [{index,
 /// signer}]}` (the signers by position in [`PoolHandles::signers`]).
-/// One structure: the id, its version (`None`: the first), key data, `enabled` word, version tag.
+/// One structure: the id, its version (`None`: the current one), key data, `enabled` word, version tag.
 type Structure = (Word, Option<u64>, Vec<u8>, Word, u64);
 
 struct Msig<'a> {
@@ -802,9 +801,13 @@ struct Msig<'a> {
     slot: Slot<'a>,
 }
 
-/// `structures` `[{id, version (null: the first), keyData, enabled, tag}]`.
+/// `structures` `[{id, version, keyData, enabled, tag}]`, [`MsigAt`]'s answers (CTR-UA-0074): `version` null is the
+/// `msig`'s current structure, `tag` its version (0 or none listed: never updated, the first with every slot); a number
+/// is that version's. Re-review RR1-4: an `msig` with a numbered structure and no current one, or two structures of one
+/// `(id, version)`, is `Argument` (never read as "not updated").
 fn structures(f: &F<'_>) -> Result<Vec<Structure>> {
-    f.list("structures", MEMBERS_MAX)?
+    let ss: Vec<Structure> = f
+        .list("structures", MEMBERS_MAX)?
         .iter()
         .map(|s| {
             let s = of(s, &["id", "version", "keyData", "enabled", "tag"])?;
@@ -816,7 +819,16 @@ fn structures(f: &F<'_>) -> Result<Vec<Structure>> {
                 s.u64("tag")?,
             ))
         })
-        .collect()
+        .collect::<Result<_>>()?;
+    // ponytail: O(n²) over at most MEMBERS_MAX entries
+    for (i, s) in ss.iter().enumerate() {
+        if ss.iter().take(i).any(|t| (t.0, t.1) == (s.0, s.1))
+            || (s.1.is_some() && !ss.iter().any(|t| t.0 == s.0 && t.1.is_none()))
+        {
+            return Err(Error::Argument);
+        }
+    }
+    Ok(ss)
 }
 
 /// The [`MsigAt`] read of `structures`: the structure of `(id, version)`, its `enabled` word and version tag.

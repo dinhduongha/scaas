@@ -119,13 +119,22 @@ function signerId(a) {
     .find((x) => (x.kind === 1 ? x.keyData === evmAddress(full).toLowerCase() : x.keyData === hx(full.subarray(1))));
   return m?.id;
 }
-/** Review E-5: the member ids of the msig's current structure (the row's `structures`, none: `scenario.first`); null when
- *  `first` is not the msig's. ponytail: every slot taken as enabled (the rows' `enabled` are all ones). */
+/** Review E-5: the member ids of the msig's current structure (the row's `structures`, none: `scenario.first`), its enabled
+ *  slots only (re-review RR1-5, CTR-UA-0044: an update keeps every slot and disables by the `enabled` word, bit i = slot i);
+ *  null when `first` is not the msig's, or (re-review RR1-4) the structures name a numbered version with no current one
+ *  (`version` null) or two of one `(id, version)`. */
 function structureIds(row) {
   const sc = custody.scenario;
   if (hx(deriveUA(0x0120, fh(sc.first))) !== sc.msig) return null;
-  const cur = (row.structures ?? []).find((x) => x.id === sc.msig && x.version === null && x.tag !== 0);
-  return msigStructure(cur ? cur.keyData : sc.first).members.map((x) => x.id);
+  const ss = row.structures ?? [];
+  const same = (x, y) => x.id === y.id && x.version === y.version;
+  if (ss.some((x, i) => ss.slice(0, i).some((y) => same(x, y)))) return null;
+  if (ss.some((x) => x.version !== null && !ss.some((y) => y.id === x.id && y.version === null))) return null;
+  const cur = ss.find((x) => x.id === sc.msig && x.version === null && x.tag !== 0);
+  const en = cur ? BigInt(cur.enabled) : (1n << 256n) - 1n;
+  return msigStructure(cur ? cur.keyData : sc.first)
+    .members.filter((_, i) => ((en >> BigInt(i)) & 1n) === 1n)
+    .map((x) => x.id);
 }
 function cosignerCheck(row) {
   const { message: m } = row.attestation;
@@ -171,7 +180,7 @@ test("custody: Task 4's rows unchanged, roles 2 and 3 appended", () => {
 });
 
 test("custody: the cosigner's check gives every row's outcome", () => {
-  assert.equal(custody.checks.length, 21);
+  assert.equal(custody.checks.length, 25);
   for (const row of custody.checks) {
     assert.equal(cosignerCheck(row), row.outcome, row.name);
     if (row.outcome === "verified") assert.equal(row.member, signerId(row.attestation), row.name);

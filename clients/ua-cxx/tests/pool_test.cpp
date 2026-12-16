@@ -937,10 +937,10 @@ static void custody_rows() {
         if (r["recordDigest"] == r["depositDigest"])
             FAIL(r["name"].get<std::string>() + ": the record's digest is the deposit's");
     }
-    // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+    // the cosigner's check, 25 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
     // first); the members as read (the row's `membersRead` when it names them) give key data only
     json sc = c["scenario"];
-    EQ(c["checks"].size(), 21, "checks");
+    EQ(c["checks"].size(), 25, "checks");
     for (auto &r : c["checks"]) {
         json members = json::array();
         for (auto &m : r.contains("membersRead") ? r["membersRead"] : sc["members"])

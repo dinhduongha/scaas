@@ -875,7 +875,7 @@ class PoolTyped(PoolRows):
 
     def test_custody_check_rows(self):
         rows = self.T["custody"]["checks"]
-        self.assertEqual(len(rows), 21)
+        self.assertEqual(len(rows), 25)
         for r in rows:
             st_, o = self.free_call("poolCustodyCheck", self.check_body(r))
             if r["outcome"] == "verified":

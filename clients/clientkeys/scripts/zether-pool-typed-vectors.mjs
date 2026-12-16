@@ -490,6 +490,12 @@ const custodyStructure = (names) =>
         .sort((x, y) => (x.id < y.id ? -1 : 1)),
     ),
   );
+/** The `enabled` word (big-endian, bit i = slot i) of the first structure with slot `name` off, every other on. */
+const enabledWithout = (name) => {
+  const ids = ["A", "B", "C"].map((n) => custodyMember(n, CUSTODY_KINDS[n]).id).sort((x, y) => (x < y ? -1 : 1));
+  const i = ids.indexOf(custodyMember(name, CUSTODY_KINDS[name]).id);
+  return "0x" + ((1n << 256n) - 1n - (1n << BigInt(i))).toString(16).padStart(64, "0");
+};
 function custodyScenario() {
   const first = custodyStructure(["A", "B", "C"]);
   const msig = hex(deriveUA(0x0120, fromHex(first)));
@@ -663,6 +669,30 @@ export function custodyVectors(rows) {
         { id: sc.msig, version: null, keyData: custodyStructure(["A", "B"]), enabled: "0x" + "ff".repeat(32), tag: 1 },
       ],
     }),
+    // re-review RR1-5 (CTR-UA-0044: an update keeps every slot and disables by the enabled word): C's slot kept, its bit
+    // cleared (Argument), then set again by the next version (verified, the control)
+    check("role1/C-disabled-in-the-current-structure", 1, depA, attest(C, msg(C, 1, self1)), "Argument", {
+      ...p1(null),
+      structures: [{ id: sc.msig, version: null, keyData: sc.first, enabled: enabledWithout("C"), tag: 1 }],
+    }),
+    check("role1/C-re-enabled", 1, depA, attest(C, msg(C, 1, self1)), "verified", {
+      ...p1(null, { member: C.id }),
+      structures: [{ id: sc.msig, version: null, keyData: sc.first, enabled: "0x" + "ff".repeat(32), tag: 2 }],
+    }),
+    // re-review RR1-4 (CTR-UA-0074's msigAt: version null is the current structure, tag its version; a number is that
+    // version): a numbered structure with no current one, or two of one (id, version), is refused, never read as "no
+    // update" (the first, every slot)
+    check("structures/numbered-without-current", 1, depA, attest(C, msg(C, 1, self1)), "Argument", {
+      ...p1(null),
+      structures: [{ id: sc.msig, version: 1, keyData: sc.first, enabled: enabledWithout("C"), tag: 1 }],
+    }),
+    check("structures/two-current", 1, depA, attest(A, msg(A, 1, self1)), "Argument", {
+      ...p1(null),
+      structures: [
+        { id: sc.msig, version: null, keyData: sc.first, enabled: "0x" + "ff".repeat(32), tag: 2 },
+        { id: sc.msig, version: null, keyData: sc.first, enabled: enabledWithout("C"), tag: 1 },
+      ],
+    }),
   ];
   // the attesting call (E-2) on seed A's handle for the msig: the record built by seed A is signed, seed B's refused
   const att = (name, role, input, outcome, recordDigest) => ({
@@ -696,7 +726,7 @@ export function custodyVectors(rows) {
       "UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two " +
       "building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
       "kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its " +
-      "structures (the msig's current structure, as poolCustodyCheck reads it) are none otherwise; outcome verified with the member shown, Argument, " +
+      "structures (as poolCustodyCheck reads them: version null the current structure, tag its version, a number that version; a numbered one without the current, or two of one (id, version): Argument) are none otherwise; outcome verified with the member shown, Argument, " +
       "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +
       "Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
     domain: PORTABLE_DOMAIN,

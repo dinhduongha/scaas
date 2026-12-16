@@ -902,11 +902,11 @@ public class PoolTests : IDisposable
             Eq(r["name"]!, x["signed"]!["message"]!["recordDigest"], r["recordDigest"]);
             Assert.False(JsonNode.DeepEquals(r["recordDigest"], r["depositDigest"]), $"{r["name"]}: the record's digest is the deposit's");
         }
-        // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+        // the cosigner's check, 25 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
         // first); the members as read (the row's `membersRead` when it names them) give key data only
         var sc = c["scenario"]!;
         var checks = Rows(c["checks"]);
-        Assert.Equal(21, checks.Count);
+        Assert.Equal(25, checks.Count);
         foreach (var r in checks)
         {
             var members = new JsonArray(Rows(r!["membersRead"] ?? sc["members"]).Select(m => (JsonNode?)Pick(m!, "kind", "id", "keyData")).ToArray());

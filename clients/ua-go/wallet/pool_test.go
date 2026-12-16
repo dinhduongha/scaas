@@ -867,11 +867,11 @@ func TestPoolCustodyRows(t *testing.T) {
 			t.Errorf("%v: the record's digest is the deposit's", r["name"])
 		}
 	}
-	// the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
+	// the cosigner's check, 25 rows; review E-5: the msig's first structure and its current ones (the row's, none: the
 	// first); the members as read (the row's `membersRead` when it names them) give key data only
 	sc := o(c["scenario"])
 	checks := rows(c["checks"])
-	eq(t, "checks", len(checks), 21)
+	eq(t, "checks", len(checks), 25)
 	for _, r := range checks {
 		read, ok := r["membersRead"]
 		if !ok {

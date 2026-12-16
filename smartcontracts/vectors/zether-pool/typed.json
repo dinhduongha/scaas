@@ -155,7 +155,7 @@
   }
  ],
  "custody": {
-  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its structures (the msig's current structure, as poolCustodyCheck reads it) are none otherwise; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
+  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its structures (as poolCustodyCheck reads them: version null the current structure, tag its version, a number that version; a numbered one without the current, or two of one (id, version): Argument) are none otherwise; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
   "domain": {
    "name": "SCaaS UA Portable",
    "version": "1"
@@ -843,6 +843,118 @@
       "version": null,
       "keyData": "0x0002000200010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
       "enabled": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "tag": 1
+     }
+    ],
+    "outcome": "Argument"
+   },
+   {
+    "name": "role1/C-disabled-in-the-current-structure",
+    "role": 1,
+    "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "attestation": {
+     "message": {
+      "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "member": "0x0000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9",
+      "role": 1,
+      "recordDigest": "0x65f81d9947b0ed2a8c178b6d95aa673a8c3c3b302250708eba9adeea3725bd69"
+     },
+     "signerKind": 1,
+     "signature": "0xb4714fcdac8167047d27fd52980ed3c694a875da8a0c87c7b0f27abf443b37312036ec6f57c972d1f7b1bb40802bdf283821b9730e5b46e5cb896003dc6857e91c"
+    },
+    "payee": null,
+    "structures": [
+     {
+      "id": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "version": null,
+      "keyData": "0x0002000300010000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9000100010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
+      "enabled": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+      "tag": 1
+     }
+    ],
+    "outcome": "Argument"
+   },
+   {
+    "name": "role1/C-re-enabled",
+    "role": 1,
+    "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "attestation": {
+     "message": {
+      "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "member": "0x0000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9",
+      "role": 1,
+      "recordDigest": "0x65f81d9947b0ed2a8c178b6d95aa673a8c3c3b302250708eba9adeea3725bd69"
+     },
+     "signerKind": 1,
+     "signature": "0xb4714fcdac8167047d27fd52980ed3c694a875da8a0c87c7b0f27abf443b37312036ec6f57c972d1f7b1bb40802bdf283821b9730e5b46e5cb896003dc6857e91c"
+    },
+    "payee": null,
+    "member": "0x0000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9",
+    "structures": [
+     {
+      "id": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "version": null,
+      "keyData": "0x0002000300010000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9000100010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
+      "enabled": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "tag": 2
+     }
+    ],
+    "outcome": "verified"
+   },
+   {
+    "name": "structures/numbered-without-current",
+    "role": 1,
+    "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "attestation": {
+     "message": {
+      "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "member": "0x0000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9",
+      "role": 1,
+      "recordDigest": "0x65f81d9947b0ed2a8c178b6d95aa673a8c3c3b302250708eba9adeea3725bd69"
+     },
+     "signerKind": 1,
+     "signature": "0xb4714fcdac8167047d27fd52980ed3c694a875da8a0c87c7b0f27abf443b37312036ec6f57c972d1f7b1bb40802bdf283821b9730e5b46e5cb896003dc6857e91c"
+    },
+    "payee": null,
+    "structures": [
+     {
+      "id": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "version": 1,
+      "keyData": "0x0002000300010000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9000100010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
+      "enabled": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+      "tag": 1
+     }
+    ],
+    "outcome": "Argument"
+   },
+   {
+    "name": "structures/two-current",
+    "role": 1,
+    "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "attestation": {
+     "message": {
+      "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
+      "role": 1,
+      "recordDigest": "0x65f81d9947b0ed2a8c178b6d95aa673a8c3c3b302250708eba9adeea3725bd69"
+     },
+     "signerKind": 1,
+     "signature": "0xa3bd1e0ed0923cdced06b5e3a756e72e3408b76d28c55011a051d62fdf8462d766d9c824fa21085697f6cd15e6177dca11ae773ef7c4b83b3d598a72f3f272ed1b"
+    },
+    "payee": null,
+    "structures": [
+     {
+      "id": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "version": null,
+      "keyData": "0x0002000300010000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9000100010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
+      "enabled": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "tag": 2
+     },
+     {
+      "id": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "version": null,
+      "keyData": "0x0002000300010000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9000100010000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89000101088da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba0001",
+      "enabled": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
       "tag": 1
      }
     ],

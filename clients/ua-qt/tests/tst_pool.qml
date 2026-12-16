@@ -303,10 +303,10 @@ TestCase {
             if (r.recordDigest === r.depositDigest)
                 errs.push(r.name + ": the record's digest is the deposit's")
         }
-        // the cosigner's check, 21 rows; review E-5: the msig's first structure and its current ones (the row's, none:
+        // the cosigner's check, 25 rows; review E-5: the msig's first structure and its current ones (the row's, none:
         // the first); the members as read (the row's membersRead when it names them) give key data only
         const sc = c.scenario
-        eq(c.checks.length, 21, "checks")
+        eq(c.checks.length, 25, "checks")
         for (const r of c.checks) {
             const members = (r.membersRead || sc.members).map(m => pick(m, ["kind", "id", "keyData"]))
             const att = merge(r.attestation.message, {signature: r.attestation.signature})

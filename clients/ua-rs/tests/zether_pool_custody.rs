@@ -146,13 +146,21 @@ fn structures(row: &Value) -> Vec<Structure> {
         })
         .unwrap_or_default()
 }
-/// The cosigner's check over the scenario's `msig`, its structure read from `ss`.
+/// The cosigner's check over the scenario's `msig`, its structure read from `ss` as the door reads them (re-review
+/// RR1-4: a numbered structure with no current one, or two of one `(id, version)`, `Argument`).
 fn check(
     ss: &[Structure],
     ms: &[CustodyMember],
     asked: &CustodyAsked<'_>,
     a: &CustodyAttestation,
 ) -> scaas_ua::wallet::Result<CustodyVerdict> {
+    for (i, s) in ss.iter().enumerate() {
+        if ss[..i].iter().any(|t| (t.0, t.1) == (s.0, s.1))
+            || (s.1.is_some() && !ss.iter().any(|t| t.0 == s.0 && t.1.is_none()))
+        {
+            return Err(scaas_ua::wallet::Error::Argument);
+        }
+    }
     let at = |id: Word, v: Option<u64>| {
         ss.iter()
             .find(|s| s.0 == id && s.1 == v)
@@ -255,7 +263,7 @@ fn outcome(r: scaas_ua::wallet::Result<CustodyVerdict>) -> (String, Option<Word>
 #[test]
 fn cosigner_check_rows() {
     let rows = typed()["custody"]["checks"].as_array().unwrap().clone();
-    assert_eq!(rows.len(), 21);
+    assert_eq!(rows.len(), 25);
     let ms = members();
     for r in &rows {
         let (o, m) = outcome(run_check(r, &ms));
