@@ -14,7 +14,7 @@ The check fails when (RFP-0008 points 1-4):
 4. a line names, for a signer, neither a reader test nor "no entry point", or a reader test that is not defined in
    that signer's tree (`<path under clients/<signer>/>::<name>`; the name found as a definition in that file: `def`,
    `fn`, `func`, `function`, `void` + name + `(`, `test(` + a quoted title starting with it, or a name of a CMake
-   `foreach(t ...)` list of tests; a name inside another name or a comment is none).
+   `foreach(t ...)` list of tests; a name inside another name, a comment or a string is none, by the file's language).
 
 Scope today (zether-pool L3 Task 26, controller call 26a): the lists of the zether-pool L3 layer. S6's own round adds
 the lines of every other file and then widens FILES to the whole tree (outside legacy/). Its self-test:
@@ -207,7 +207,9 @@ TABLE = [
         # closed: the two answers and the one refusal (review C-7)
         "fields": {"outcome": vocab(codes=False, words=("verified", "notVerified", "Argument"))},
         "readers": readers(
-            "tests/zether_pool_custody.rs::cosigner_check_rows",
+            # re-review RR3-1: the reader running all 25 rows through the door (`cosigner_check_rows`, the API's, skips
+            # the two `structures/` rows an `MsigAt` cannot express, by name and count)
+            "tests/zether_pool_custody.rs::door_check_rows",
             "test/zether-pool-typed.test.js::custody: the cosigner's check gives every row's outcome",
             f"{_C}::test_custody_check_rows",
             f"{_CXX}::custody_rows",
@@ -297,16 +299,79 @@ def lists(doc, path=()):
             yield from lists(r, path)
 
 
-def defined(name, text):
-    """`name` defined in `text` as a test: a function of that name, a test title starting with it, or a CMake test list
-    entry (point 4); a line that starts as a comment (`//`, `#`, `/*`, `*`) defines nothing (re-review RR1-6), nor does a
-    block comment, the rest of a line after `//`, or a triple-quoted string (re-review RR2-5), whichever opens first."""
+# per file suffix (re-review RR3-2): the line comment, block comments `/* */` (nesting or not; None: none) and the string
+# openers, longest first
+_C_LIKE = ("//", False, ('"', "'"))
+LANGS = {
+    ".rs": ("//", True, ('"',)),  # and r"..", r#".."#, char literals (a lifetime is none)
+    ".py": ("#", None, ('"""', "'''", '"', "'")),
+    ".txt": ("#", None, ('"',)),  # CMakeLists.txt
+    ".dart": ("//", True, ('"""', "'''", '"', "'")),
+    ".js": ("//", False, ('"', "'", "`")),
+    ".qml": ("//", False, ('"', "'", "`")),
+    ".go": ("//", False, ('"', "'", "`")),
+}
+_RS_RAW = re.compile(r'(?<!\w)b?r(#*)"([\s\S]*?)"\1')
+_RS_CHAR = re.compile(r"'(?:\\[^'\n]{1,10}|[^'\\\n])'")
+
+
+def strip(text, lang):
+    """`text` without its comments, each string literal replaced by `"<i>"`, and the literals' contents (RFP-0008 point 4;
+    re-review RR3-2). Limits, each one a removal at most (fail closed: a reader lost, never one made): escapes are read
+    in every string but Rust's raw ones (a Python, Dart or C# raw or verbatim string ending in a backslash runs on); a
+    JS template's `${...}` is string; a regex literal, CMake's `#[[ ]]`, C#'s triple-quoted raw strings and code under `#if 0` are not
+    known; an unclosed comment or string runs to the end."""
+    line, nest, quotes = LANGS.get(lang, _C_LIKE)
+    out, strs, i, n = [], [], 0, len(text)
+    starts = re.compile(
+        "|".join([re.escape(x) for x in (line, "/*", *quotes)] + ([r'(?<!\w)b?r#*"', "'"] * (lang == ".rs")))
+    )
+    while i < n:
+        m = starts.search(text, i)
+        out.append(text[i : m.start() if m else n])
+        if not m:
+            break
+        i = m.start()
+        q = next((q for q in quotes if text.startswith(q, i)), None)
+        raw = _RS_RAW.match(text, i) if lang == ".rs" else None
+        if text.startswith(line, i):
+            i = n if (j := text.find("\n", i)) < 0 else j
+        elif nest is not None and text.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                step = "/*" if nest and text.startswith("/*", i) else "*/" if text.startswith("*/", i) else ""
+                depth += {"/*": 1, "*/": -1}.get(step, 0)
+                i += len(step) or 1
+            out.append(" ")
+        elif raw or q:
+            if raw:
+                body, i = raw.group(2), raw.end()
+            else:
+                j = i + len(q)
+                while j < n and not text.startswith(q, j):
+                    j += 2 if text[j] == "\\" else 1
+                body, i = text[i + len(q) : j], j + len(q)
+            out.append(f'"{len(strs)}"')
+            strs.append(body)
+        elif lang == ".rs" and (c := _RS_CHAR.match(text, i)):
+            out.append("' '")
+            i = c.end()
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out), strs
+
+
+def defined(name, text, lang):
+    """`name` defined in `text`, a file of suffix `lang`, as a test: a function of that name, a test title starting with it,
+    or a CMake test list entry (point 4); comments and strings by the language define nothing ([`strip`]; re-review
+    RR1-6, RR2-5, RR3-2), nor a line starting as a comment (`//`, `#`, `/*`, `*`)."""
     n = re.escape(name)
-    text = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*|\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''", "", text)
+    text, strs = strip(text, lang)
     text = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith(("//", "#", "/*", "*")))
     return (
         re.search(rf"\b(def|fn|func|function|void)\s+{n}\s*\(", text) is not None
-        or re.search(rf"""\btest\(\s*["']{n}""", text) is not None
+        or any(strs[int(k)].startswith(name) for k in re.findall(r'\btest\(\s*"(\d+)"', text))
         or re.search(rf"foreach\(t\b[^)]*\s{n}[\s)]", text) is not None
     )
 
@@ -354,7 +419,7 @@ def check(vectors, clients, table=TABLE, files=None):
             src = clients / s / rel
             if not test or not src.is_file():
                 errs.append(f"{where}: {s}: neither a reader test nor {NONE!r}: {cell!r} (point 4)")
-            elif not defined(test, src.read_text()):
+            elif not defined(test, src.read_text(), src.suffix):
                 errs.append(f"{where}: {s}: reader {test!r} does not occur in clients/{s}/{rel} (point 4)")
     for f, doc in docs.items():
         for p, _ in lists(doc):

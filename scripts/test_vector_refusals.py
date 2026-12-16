@@ -91,27 +91,72 @@ class VectorRefusals(unittest.TestCase):
     def test_commented_definition_is_no_reader(self):
         # zether-pool L3 re-review RR1-6: a definition inside a comment is no reader; the same line uncommented is one
         for text in (
-            "// fn read_rows() {}\n",
-            "# def read_rows():\n",
-            "  /* void read_rows() */\n",
-            " * fn read_rows()\n",
+            ("// fn read_rows() {}\n", ".rs"),
+            ("# def read_rows():\n", ".py"),
+            ("  /* void read_rows() */\n", ".c"),
+            (" * fn read_rows()\n", ".rs"),
         ):
-            self.assertFalse(V.defined("read_rows", text), text)
-        for text in ("fn read_rows() {}\n", "def read_rows():\n", "    func read_rows() {\n"):
-            self.assertTrue(V.defined("read_rows", text), text)
+            self.assertFalse(V.defined("read_rows", *text), text)
+        for text in (
+            ("fn read_rows() {}\n", ".rs"),
+            ("def read_rows():\n", ".py"),
+            ("    func read_rows() {\n", ".go"),
+        ):
+            self.assertTrue(V.defined("read_rows", *text), text)
 
     def test_comment_regions_are_no_reader(self):
         # zether-pool L3 re-review RR2-5 (= FR2-2): a definition inside a multi-line block comment, after an inline `//`,
         # or inside a docstring is no reader; one beside a closed comment is
         for text in (
-            "/*\n fn read_rows() {}\n*/\n",
-            "let x = 1; // fn read_rows() {}\n",
-            '"""\ndef read_rows():\n"""\n',
-            "'''\ndef read_rows():\n'''\n",
+            ("/*\n fn read_rows() {}\n*/\n", ".rs"),
+            ("let x = 1; // fn read_rows() {}\n", ".rs"),
+            ('"""\ndef read_rows():\n"""\n', ".py"),
+            ("'''\ndef read_rows():\n'''\n", ".py"),
         ):
-            self.assertFalse(V.defined("read_rows", text), text)
-        for text in ("/* a note */ fn read_rows() {}\n", "fn read_rows() {} // a note\n"):
-            self.assertTrue(V.defined("read_rows", text), text)
+            self.assertFalse(V.defined("read_rows", *text), text)
+        for text in (("/* a note */ fn read_rows() {}\n", ".rs"), ("fn read_rows() {} // a note\n", ".rs")):
+            self.assertTrue(V.defined("read_rows", *text), text)
+
+    def test_full_custody_reader_removed(self):
+        # zether-pool L3 re-review RR3-1: custody.checks' ua-rs reader is the test running every row (door_check_rows);
+        # its definition removed from a scratch copy of the readers, the check is red
+        clients = self.vec / "clients"
+        for line in V.TABLE:
+            for s, cell in line["readers"].items():
+                src = self.clients / s / cell.partition("::")[0]
+                if not cell.startswith(V.NONE) and src.is_file():
+                    (clients / s / src.relative_to(self.clients / s)).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(src, clients / s / src.relative_to(self.clients / s))
+        self.assertEqual(V.check(self.vec, clients, V.TABLE, V.FILES), [], "the copy before the removal")
+        f = clients / "ua-rs" / "tests" / "zether_pool_custody.rs"
+        f.write_text(f.read_text().replace("fn door_check_rows(", "fn door_check_rows_gone("))
+        self.assertIn(
+            "zether-pool/typed.json custody.checks: ua-rs: reader 'door_check_rows' does not occur in"
+            " clients/ua-rs/tests/zether_pool_custody.rs (point 4)",
+            V.check(self.vec, clients, V.TABLE, V.FILES),
+        )
+
+    def test_strings_and_language_comments_are_no_reader(self):
+        # zether-pool L3 re-review RR3-2 (= FR3-2): comments and strings by the file's language; a definition after a
+        # string holding `//` is one
+        for text, lang in (
+            ("/* outer /* nested */ fn read_rows() {} */\n", ".rs"),
+            ("x = 1 # def read_rows():\n", ".py"),
+            ('let s = "fn read_rows() {}";\n', ".rs"),
+            ('let s = r#"fn read_rows() {}"#;\n', ".rs"),
+            ("const s = `function read_rows() {}`;\n", ".js"),
+            ("s = 'def read_rows():'\n", ".py"),
+            ('# test("read_rows")\n', ".txt"),
+        ):
+            self.assertFalse(V.defined("read_rows", text, lang), text)
+        for text, lang in (
+            ('let u = "https://x"; fn read_rows() {}\n', ".rs"),
+            ("fn f<'a>(x: &'a str) {} fn read_rows() {}\n", ".rs"),
+            ("let q = '\"'; fn read_rows() {}\n", ".rs"),
+            ("test('read_rows gives every row', () => {});\n", ".js"),
+            ('test("read_rows", () {});\n', ".dart"),
+        ):
+            self.assertTrue(V.defined("read_rows", text, lang), text)
 
     def test_closed_words_are_closed(self):
         # review C-7 (b): a list of words and named codes takes no other identifier

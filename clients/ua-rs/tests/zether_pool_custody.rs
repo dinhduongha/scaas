@@ -278,7 +278,10 @@ fn door_check_rows() {
     let pick =
         |m: &Value| serde_json::json!({"kind": m["kind"], "id": m["id"], "keyData": m["keyData"]});
     let h = scaas_ua::facade::zether_pool::cmd::PoolHandles::default();
-    for r in t["custody"]["checks"].as_array().unwrap() {
+    // re-review RR3-1: the table's reader of `custody.checks` runs every row, the two `structures/` rows too
+    let rows = t["custody"]["checks"].as_array().unwrap();
+    assert_eq!(rows.len(), 25);
+    for r in rows {
         let read = r.get("membersRead").unwrap_or(&sc["members"]);
         let a = &r["attestation"];
         let mut att = a["message"].clone();
