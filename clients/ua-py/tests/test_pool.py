@@ -901,7 +901,7 @@ class PoolPayment(PoolRows):
         a_k = D["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in D["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 16)
+        self.assertEqual(len(rows), 19)
         for r in rows:
             body = {"words": r["words"], "code": r["code"], "chainUid": s["chainUid"], "payee": r["payee"]}
             body.update({"token": s["token"], "seq": r["seq"], "agreed": r["agreed"]})

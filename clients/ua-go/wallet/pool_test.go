@@ -1013,7 +1013,7 @@ func TestPoolPaymentRows(t *testing.T) {
 	pk := rows(rows(f.d["paymentKem"])[0]["versions"])
 	hashes := []string{hx(kk(b(pk[0]["kemPk"]))), hx(kk(b(pk[1]["kemPk"])))}
 	sr := rows(s["rows"])
-	eq(t, "published rows", len(sr), 16)
+	eq(t, "published rows", len(sr), 19)
 	for _, r := range sr {
 		body := merge(pick(r, "words", "code", "payee", "seq", "agreed"), obj{"chainUid": s["chainUid"], "token": s["token"]})
 		st, got := freeCall("poolPublishedRequestCheck", body)

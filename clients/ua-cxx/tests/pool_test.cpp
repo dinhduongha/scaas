@@ -1076,7 +1076,7 @@ static void payment_rows() {
     json aK = D["seeds"][0]["versions"][0]["addresses"][0]["a"];
     json pk = D["paymentKem"][0]["versions"];
     std::string hashes[2] = {hx(keccak256(bytes(pk[0]["kemPk"]))), hx(keccak256(bytes(pk[1]["kemPk"])))};
-    EQ(s["rows"].size(), 16, "published rows");
+    EQ(s["rows"].size(), 19, "published rows");
     for (auto &r : s["rows"]) {
         std::string name = r["name"].get<std::string>();
         json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}),

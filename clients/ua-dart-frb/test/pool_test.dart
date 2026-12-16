@@ -1200,7 +1200,7 @@ void main() {
     final aK = D['seeds'][0]['versions'][0]['addresses'][0]['a'];
     final pk = D['paymentKem'][0]['versions'];
     final hashes = [hx(keccak(bytes(pk[0]['kemPk']))), hx(keccak(bytes(pk[1]['kemPk'])))];
-    count(s['rows'], 16, 'published rows');
+    count(s['rows'], 19, 'published rows');
     for (final r in s['rows'] as List) {
       final name = r['name'] as String;
       final body = merge(pick(r, ['words', 'code', 'payee', 'seq', 'agreed']), {

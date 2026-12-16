@@ -368,7 +368,7 @@ TestCase {
         const aK = d.seeds[0].versions[0].addresses[0].a
         const pk = d.paymentKem[0].versions
         const hashes = [fixture.keccakHex(pk[0].kemPk), fixture.keccakHex(pk[1].kemPk)]
-        eq(s.rows.length, 16, "published rows")
+        eq(s.rows.length, 19, "published rows")
         for (const r of s.rows) {
             const body = merge(pick(r, ["words", "code", "payee", "seq", "agreed"]), {chainUid: s.chainUid, token: s.token})
             const [st, got] = call("poolPublishedRequestCheck", body)

@@ -101,7 +101,7 @@ fn every_row_with_its_outcome() {
     let d = load("zether-pool/derivations.json");
     let a_k = b32(&d["seeds"][0]["versions"][0]["addresses"][0]["a"]);
     let hash = |i: usize| scaas_ua::keccak256(&bytes(&d["paymentKem"][0]["versions"][i]["kemPk"]));
-    assert_eq!(s.rows.len(), 16);
+    assert_eq!(s.rows.len(), 19);
     for r in &s.rows {
         let name = r["name"].as_str().unwrap();
         let got = check(&s, r, &words(r), &ptrs(r));
