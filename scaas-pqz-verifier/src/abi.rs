@@ -200,6 +200,9 @@ alloy::sol! {
         function keyOf(bytes32 ua) external view returns (bytes);
         function verifierOf(uint16 kind) external view returns (address);
         function expandedKeyOf(bytes32 ua) external view returns (address[3]);
+        // review CX-3: the generation holding the record, and whether this one verifies the kind for it (`requireAuthorized`)
+        function holderOf(bytes32 ua) external view returns (address holder, uint16 kind, address pqzHome);
+        function verifyOnly(uint16 kind) external view returns (bool);
         function registrationOf(bytes32 ua) external view
             returns (uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop);
         function portableRecordDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash)

@@ -29,8 +29,9 @@ async fn main() -> anyhow::Result<()> {
     // T13 S11: block 0 of every node derives the pinned chain_uid (NET-ALL-0022)
     let rpc = Rpc::connect_pinned(&cfg.rpc_urls, cfg.chain_id, cfg.chain_uid).await?;
     scaas_pqz_verifier::check_pins(&rpc, &cfg).await?;
-    // Q11: the verifier's own UA is registered with this key (and, without a precompile, its key cached) before it serves
-    scaas_pqz_verifier::check_verifier_ua(&rpc, &*signer, cfg.registry).await?;
+    // Q11: the verifier's own UA is registered with this key (and, without a precompile, its key cached) before it serves,
+    // read by the configured policy (review CX-4)
+    scaas_pqz_verifier::check_verifier_ua(&rpc, &*signer, cfg.registry, cfg.rpc_policy).await?;
     let chain_id = cfg.chain_id;
     let svc = Arc::new(Service::new(
         Arc::new(rpc),

@@ -630,7 +630,9 @@ async fn register_pq(rpc: &str, registry: Address, pop: &scaas_ua::wallet::MlDsa
 #[tokio::test]
 #[ignore]
 async fn verifier_ua_usable_before_it_serves() {
-    use scaas_pqz_verifier::{check_verifier_ua, PqVerdictKey, VerdictSigner, MLDSA44, MLDSA65};
+    use scaas_pqz_verifier::{
+        check_verifier_ua, PqVerdictKey, RpcPolicy, VerdictSigner, MLDSA44, MLDSA65,
+    };
     let (_anvil, rpc) = start_anvil().await;
     let dep = deploy(&rpc);
     let registry: Address = dep["ua_registry"].as_str().unwrap().parse().unwrap();
@@ -651,7 +653,7 @@ async fn verifier_ua_usable_before_it_serves() {
         );
     };
     refused(
-        check_verifier_ua(&nodes, &k, registry)
+        check_verifier_ua(&nodes, &k, registry, RpcPolicy::Failover)
             .await
             .expect_err("not registered: refused"),
         &k,
@@ -661,14 +663,14 @@ async fn verifier_ua_usable_before_it_serves() {
     let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0]).unwrap();
     let ua = register_pq(&rpc, registry, &pop).await;
     assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
-    check_verifier_ua(&nodes, &k, registry)
+    check_verifier_ua(&nodes, &k, registry, RpcPolicy::Failover)
         .await
         .expect("registered and cached: starts");
     // the same seed named mldsa44: another id, no record
     let k44 = PqVerdictKey::from_secret(MLDSA44, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
     assert_ne!(k44.ua(), k.ua());
     refused(
-        check_verifier_ua(&nodes, &k44, registry)
+        check_verifier_ua(&nodes, &k44, registry, RpcPolicy::Failover)
             .await
             .expect_err("mldsa44: refused"),
         &k44,
