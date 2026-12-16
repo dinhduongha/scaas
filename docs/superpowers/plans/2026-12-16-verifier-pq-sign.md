@@ -277,7 +277,9 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
 ### Task 4b: Strict-majority probes compare content (Q14; owner ruling 6)
 
 - [ ] **Step 1 (red):** tests in `clients/scaas-rpc`, the built probe fixtures (`{serves, epoch}`, not the
-  verifier's answer) replaced by the verifier's signed-answer shape (`pqzVerdict`, `pqzVerdictSig`): the control
+  verifier's answer) and the built verdict-route controls (epoch and expiry only, `tests/node.rs`; re-review 4,
+  RR4-1) replaced by the verifier's signed-answer shape (`pqzVerdict` with every field of its type, `pqzVerdictSig`),
+  their median and signature assertions kept: the control
   (three equal answers reach a majority); three honest replicas with one `mldsa65` key and three clocks answer with
   different signatures and different `validUntil` and reach a majority, the answer returned carrying the middle
   `validUntil`; a replica whose other verdict fields differ does not count; on each route, two 2xx answers without
