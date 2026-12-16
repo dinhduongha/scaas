@@ -10,6 +10,7 @@
 //! pool crate's prover (the authorization is the contract's, ZAP-0028's G6); a change note's ragequit from the live
 //! note's index. The generic route's negative for `ZetherPoolRagequit` is `zether_pool_routes`'s (Task 16). UNAUDITED.
 
+use scaas_ua::facade::zether_pool::cmd::{pool_call, vectors_pool_keys_test_string, PoolHandles};
 use scaas_ua::facade::zether_pool::keys::PoolKeys;
 use scaas_ua::facade::zether_pool::ragequit::pool_verify_ragequit;
 use scaas_ua::facade::zether_pool::tree::TreeState;
@@ -64,6 +65,10 @@ fn domain() -> PoolDomain {
         chain_id: 22779,
         chain_uid: CHAIN_UID,
     }
+}
+/// [`domain`] as a command's `domain`.
+fn domain_json() -> Value {
+    json!({"contract": hw(&TOKEN), "chainId": 22779, "chainUid": hw(&CHAIN_UID)})
 }
 fn registry(chain_uid: Word, registry: [u8; 20]) -> Domain {
     Domain {
@@ -708,6 +713,32 @@ fn creator_line_passed_and_the_depositors_ragequit() {
         .expect("the depositor's ragequit of the root");
     assert_eq!(rq.circuit_id, 17);
     accepted(&rq);
+    // re-review FR1-3: the same ragequit through the door's `created` opening
+    vectors_pool_keys_test_string();
+    let body = json!({"args": {"domain": domain_json(), "creator": true, "index": 0, "pages": [[hw(&l.leaf)]],
+        "opening": {"created": {"v": V, "label": hw(&l.label), "source": 2, "nonce": 14, "salt": hw(&l.salt),
+            "creatorMemo": hw(&memo)}},
+        "record": {"depositor": hw(&dep), "source": 2, "nonce": 14}, "validUntilBlock": 1_000_000},
+        "shown": {"depositor": hw(&dep), "value": V}});
+    let o: Value = serde_json::from_str(
+        &payer
+            .pool_call(
+                "poolRagequit",
+                body.to_string().as_bytes(),
+                &PoolHandles::default(),
+            )
+            .expect("the door's created opening"),
+    )
+    .unwrap();
+    assert_eq!(
+        (&o["circuitId"], &o["public"]),
+        (&json!(17), &json!(hw(&rq.public))),
+        "the door's created ragequit"
+    );
+    assert_eq!(
+        pool_verify_ragequit(keys(), 17, &rq.public, &bytes(&o["fields"]["proof"])),
+        Ok(())
+    );
     // the payee's partial withdraw of the passed note
     let (amount, fee) = (400, 0);
     let wd = |h: &ZetherPoolSpend, opening, pages: &[&[u8]], index| {
@@ -885,6 +916,38 @@ fn msig_depositor_ragequit_by_threshold() {
             panic!("{who}: the msig slot not signed: {r:?}");
         };
         assert_eq!(c.count(), 1, "{who}");
+        // re-review FR1-3: the door's `poolSignRagequit` by the slot, no attestation and no members (a ragequit has
+        // no custody record); the shown terms still bite there
+        let door = |value: u64| {
+            let body = json!({"domain": domain_json(), "ragequit": rq.fields,
+                "record": {"depositor": hw(&msig), "source": 2, "nonce": l.nonce},
+                "shown": {"depositor": hw(&msig), "value": value},
+                "by": {"msig": {"first": hw(&kd), "structures": [], "inner": [],
+                    "slot": {"index": index(&id), "signer": 0},
+                    "registry": {"generation": 1, "chainId": 22779, "registry": hw(&[0x11; 20]),
+                        "chainUid": hw(&CHAIN_UID)}}}});
+            let signers: [&dyn Signer; 1] = [&c];
+            pool_call(
+                "poolSignRagequit",
+                body.to_string().as_bytes(),
+                &PoolHandles {
+                    signers: &signers,
+                    ..PoolHandles::default()
+                },
+            )
+        };
+        assert_eq!(
+            (door(V - 1).err(), c.count()),
+            (Some(Error::Argument), 1),
+            "{who}: the door, another value shown"
+        );
+        let o: Value =
+            serde_json::from_str(&door(V).expect("the door's msig ragequit signature")).unwrap();
+        assert!(
+            o["member"].is_object(),
+            "{who}: the door's member signature: {o}"
+        );
+        assert_eq!(c.count(), 2, "{who}: the door signed once");
         sigs.push(m);
     }
     let sig = msig_combine(&kd, &|_, _| None, &sigs).unwrap();

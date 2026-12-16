@@ -898,8 +898,8 @@ const MSIG_BY: &[&str] = &[
 ];
 
 /// `by` of a deposit, a ragequit or an ASP root: exactly one of `{ua: signer}`, `{native: {signer, registry}}`,
-/// `{group: {signer, keyData}}`, `{msig: {first, structures, inner, slot, registry, attestation, members}}`; then `f`
-/// with the signer.
+/// `{group: {signer, keyData}}`, `{msig: {first, structures, inner, slot, registry, attestation, members}}` (`attestation`
+/// and `members` read by a cosigned deposit only, optional elsewhere); then `f` with the signer.
 fn with_deposit_signer<T>(
     h: &PoolHandles<'_>,
     v: &Value,
@@ -931,12 +931,26 @@ fn with_deposit_signer<T>(
     let m = b.obj("msig", MSIG_BY)?;
     let ms = msig(h, &m)?;
     let registry = m.opt("registry").map(registry_domain).transpose()?;
-    let attestation = attestation(m.v("attestation")?)?;
-    let members = m
-        .list("members", MEMBERS_MAX)?
-        .iter()
-        .map(custody_member)
-        .collect::<Result<Vec<_>>>()?;
+    // re-review FR1-3: a ragequit or an ASP root has no custody record, so `attestation` and `members` may be absent;
+    // absent, a cosigned deposit's custody check refuses (no attestation of the msig verifies)
+    let attestation = match m.opt("attestation") {
+        Some(a) => attestation(a)?,
+        None => CustodyAttestation {
+            msig: [0; 32],
+            member: [0; 32],
+            role: 0,
+            record_digest: [0; 32],
+            signature: vec![],
+        },
+    };
+    let members = match m.opt("members") {
+        Some(_) => m
+            .list("members", MEMBERS_MAX)?
+            .iter()
+            .map(custody_member)
+            .collect::<Result<Vec<_>>>()?,
+        None => vec![],
+    };
     let (at, inner) = (ms.at(), ms.inner());
     f(&DepositSigner::Msig {
         first: &ms.first,
