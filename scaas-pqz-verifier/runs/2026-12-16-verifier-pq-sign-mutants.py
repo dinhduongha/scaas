@@ -22,6 +22,10 @@ LIB = "scaas-pqz-verifier/src/lib.rs"
 SECRET = f"{SVC} --test secret_file"
 SEEDF = f"{SVC} --test seed_file"
 NORMAL = f"{SVC} --test normal_mode"
+USABLE = f"{SVC} --test usable"
+ANVIL_Q11 = (
+    f"export PATH=$HOME/.foundry/bin:$PATH && {SVC} --test anvil verifier_ua_usable_before_it_serves -- --ignored"
+)
 
 TASKS = {
     "0a": [
@@ -296,6 +300,51 @@ TASKS = {
             [(LIB, "k => anyhow::bail!(", "_k if true => return Ok(SECP256K1),\n            k => anyhow::bail!(")],
             NORMAL,
             "no signer",
+        ),
+    ],
+    # Task 4: usable before it serves (Q11); "not registered" is killed on anvil (G-anvil), the others on the stub
+    "4": [
+        (
+            "4 the not-registered refusal removed",
+            [(LIB, "            k != 0,\n", "            true || k != 0,\n")],
+            ANVIL_Q11,
+            "not registered",
+        ),
+        (
+            "4 the another-key refusal removed",
+            [(LIB, "stored.as_ref() == signer.key_data().as_slice(),", "true || stored.is_empty(),")],
+            USABLE,
+            "another key",
+        ),
+        (
+            "4 the no-cached-key refusal removed",
+            [(LIB, "parts[..n].iter().all(|p| !p.is_zero()),", "true || parts.is_empty(),")],
+            USABLE,
+            "no cached expanded key",
+        ),
+        (
+            "4 the another-kind refusal removed",
+            [(LIB, "            k == kind,\n", "            true || k == kind,\n")],
+            USABLE,
+            "a record of kind 0x0130: not refused",
+        ),
+        (
+            "4 the cached-key check asked on a chain with a precompile",
+            [(LIB, "if no_precompile {", "if true || no_precompile {")],
+            USABLE,
+            "precompile_asks_no_cache",
+        ),
+        (
+            "4 the UA id left out of the refusal",
+            [
+                (
+                    LIB,
+                    'let who = format!("the verifier UA {ua} (kind {kind:#06x})");',
+                    'let who = format!("the verifier UA (kind {kind:#06x})");',
+                )
+            ],
+            USABLE,
+            "the UA id in",
         ),
     ],
 }

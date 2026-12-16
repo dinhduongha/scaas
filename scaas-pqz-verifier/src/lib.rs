@@ -334,6 +334,98 @@ pub fn selftest_hash() -> String {
         .unwrap_or_default()
 }
 
+/// Q11 (VS-0014, controller call 3): the verifier is usable before it serves. On every node, at its head, the registry's
+/// record of the signer's own UA: registered (`kindOf` not 0), of the signer's kind, holding the signer's key (`keyOf`),
+/// and, where the kind's verifier has no precompile (`PRECOMPILE()` answering 0, as the registry's `noPrecompile`), with
+/// every part of its expanded key cached (`expandedKeyOf`: one part for `mldsa44`, two for `mldsa65`). Each failure is a
+/// named refusal printing the UA id and the kind (both public). A native key (`secp256k1`, the control) reads nothing.
+pub async fn check_verifier_ua(
+    chain: &dyn Chain,
+    signer: &dyn VerdictSigner,
+    registry: Address,
+) -> anyhow::Result<()> {
+    let kind = signer.kind();
+    if kind == SECP256K1 {
+        return Ok(());
+    }
+    let ua = signer.ua();
+    let who = format!("the verifier UA {ua} (kind {kind:#06x})");
+    for node in 0..chain.nodes() {
+        let block = chain
+            .head(node)
+            .await
+            .map_err(|e| anyhow::anyhow!("rpc_urls[{node}]: eth_blockNumber: {e:?}"))?;
+        let call =
+            |to: Address, data: Vec<u8>| chain.call(node, Block::Number(block), to, data.into());
+        let read = |to: Address, data: Vec<u8>, name: &'static str| {
+            let f = call(to, data);
+            async move {
+                f.await
+                    .map_err(|e| anyhow::anyhow!("rpc_urls[{node}]: {name}: {e:?}"))
+            }
+        };
+        let out = read(
+            registry,
+            IUARegistry::kindOfCall { ua }.abi_encode(),
+            "kindOf",
+        )
+        .await?;
+        let k = IUARegistry::kindOfCall::abi_decode_returns(&out)?;
+        anyhow::ensure!(
+            k != 0,
+            "{who} is not registered at registry {registry} (rpc_urls[{node}]); not started"
+        );
+        anyhow::ensure!(
+            k == kind,
+            "{who}: the registry holds a record of kind {k:#06x} under this id (rpc_urls[{node}]); not started"
+        );
+        let out = read(
+            registry,
+            IUARegistry::keyOfCall { ua }.abi_encode(),
+            "keyOf",
+        )
+        .await?;
+        let stored = IUARegistry::keyOfCall::abi_decode_returns(&out)?;
+        anyhow::ensure!(
+            stored.as_ref() == signer.key_data().as_slice(),
+            "{who}: the registry's record holds another key (rpc_urls[{node}]); not started"
+        );
+        let out = read(
+            registry,
+            IUARegistry::verifierOfCall { kind }.abi_encode(),
+            "verifierOf",
+        )
+        .await?;
+        let verifier = IUARegistry::verifierOfCall::abi_decode_returns(&out)?;
+        // the registry's own probe: no precompile iff PRECOMPILE() answers one word, zero
+        let no_precompile = match call(
+            verifier,
+            abi::IUAVerifyOnlyVerifier::PRECOMPILECall {}.abi_encode(),
+        )
+        .await
+        {
+            Ok(out) => out.len() == 32 && out.iter().all(|b| *b == 0),
+            Err(_) => false,
+        };
+        if no_precompile {
+            let out = read(
+                registry,
+                IUARegistry::expandedKeyOfCall { ua }.abi_encode(),
+                "expandedKeyOf",
+            )
+            .await?;
+            let parts = IUARegistry::expandedKeyOfCall::abi_decode_returns(&out)?;
+            let n = if kind == MLDSA44 { 1 } else { 2 };
+            anyhow::ensure!(
+                parts[..n].iter().all(|p| !p.is_zero()),
+                "{who}: no cached expanded key (cacheExpandedKey, {n} part(s)) and the chain's verifier for the kind has \
+                 no precompile (rpc_urls[{node}]); not started"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// [`check_pins`] against the self-test hash `selftest`. Fable F-4 (F-CPZ-2's class): first `OP_SELFTEST`, which builds
 /// every relation's specialised-verifier tables (`sv_setup_all`), runs the KAT and the `R_REG` proofs; a fault or another
 /// hash refuses to start, never a service that answers every proof of a broken relation "invalid".

@@ -37,6 +37,10 @@ pub trait VerdictSigner: Send + Sync {
     fn ua(&self) -> B256;
     /// The UA kind (`0x0108`, `0x0130`, `0x0131`).
     fn kind(&self) -> u16;
+    /// The key the registry stores for a derived kind (`keyOf`); empty for a native key.
+    fn key_data(&self) -> Vec<u8> {
+        Vec::new()
+    }
     /// The `UASig` of the `PqzVerdict` digest `digest` (the token's domain), `registry` the registry's `UAAuth` domain.
     fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig>;
 }
@@ -47,6 +51,9 @@ impl VerdictSigner for Box<dyn VerdictSigner> {
     }
     fn kind(&self) -> u16 {
         (**self).kind()
+    }
+    fn key_data(&self) -> Vec<u8> {
+        (**self).key_data()
     }
     fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
         (**self).sign_verdict(registry, digest)
@@ -101,6 +108,9 @@ impl VerdictSigner for PqVerdictKey {
     }
     fn kind(&self) -> u16 {
         self.0.kind()
+    }
+    fn key_data(&self) -> Vec<u8> {
+        self.0.key_data()
     }
     /// The ML-DSA signature of `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` by `ua-rs`; `keyData` empty (the registry
     /// holds the key), no `members`.

@@ -86,6 +86,7 @@ mod t {
         struct UAPaymentKemAttrT { uint8 family; uint64 version; KemKeyT kem; UASig sig; }
         struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; UAPaymentKemAttrT[] paymentKems; }
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32 ua);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function registrationDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash, bytes32 pqzPopHash)
             external pure returns (bytes32);
@@ -115,7 +116,15 @@ mod t {
     }
 }
 
-struct Anvil(Child);
+/// An anvil process, killed at drop; the one on `CHAIN_ID`'s port holds [`ON_CHAIN_ID`] until then.
+struct Anvil(
+    Child,
+    #[allow(dead_code)] Option<tokio::sync::MutexGuard<'static, ()>>,
+);
+
+/// One test at a time on `CHAIN_ID`'s port and deploy book (the tests run in parallel; two anvils on one port, or two
+/// deploy scripts on one broadcast record, break each other).
+static ON_CHAIN_ID: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 impl Drop for Anvil {
     fn drop(&mut self) {
@@ -151,6 +160,7 @@ fn now() -> u64 {
 }
 
 async fn start_anvil() -> (Anvil, String) {
+    let guard = ON_CHAIN_ID.lock().await;
     let child = Command::new("anvil")
         .args([
             "--chain-id",
@@ -181,7 +191,7 @@ async fn start_anvil() -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    (Anvil(child, Some(guard)), rpc)
 }
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
@@ -524,6 +534,134 @@ impl Holder {
             .as_bytes()
             .to_vec()
     }
+}
+
+/// verifier-pq-sign Task 4 (Q11): the verifier's start check on anvil (no ML-DSA precompile: the cached key). An
+/// `mldsa65` verdict key not registered is refused with its UA id and kind; once its expanded key is cached
+/// (`cacheExpandedKey`, both parts) and it is registered with its PoP, it starts; the same seed named `mldsa44` is
+/// another id with no record, the same refusal; a native `secp256k1` control reads no record and starts.
+#[tokio::test]
+#[ignore]
+async fn verifier_ua_usable_before_it_serves() {
+    use scaas_pqz_verifier::{check_verifier_ua, PqVerdictKey, VerdictSigner, MLDSA44, MLDSA65};
+    let (_anvil, rpc) = start_anvil().await;
+    let dep = deploy(&rpc);
+    let registry: Address = dep["ua_registry"].as_str().unwrap().parse().unwrap();
+    let nodes = Rpc::connect(&[rpc.parse().unwrap()], CHAIN_ID)
+        .await
+        .unwrap();
+    let xi = [0x5du8; 32];
+    let k = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
+    let refused = |e: anyhow::Error, key: &dyn VerdictSigner| {
+        let t = format!("{e:#}");
+        assert!(t.contains("not registered"), "{t}");
+        assert!(
+            t.contains(&key.ua().to_string()) && t.contains(&format!("{:#06x}", key.kind())),
+            "{t}"
+        );
+    };
+    refused(
+        check_verifier_ua(&nodes, &k, registry)
+            .await
+            .expect_err("not registered: refused"),
+        &k,
+    );
+    // register it: the cache (both parts), then `register` with its PoP (no PQZ key, no KEM key)
+    let pk = k.key_data();
+    let ua = view(
+        &rpc,
+        registry,
+        t::uaOfCall {
+            kind: MLDSA65,
+            keyData: pk.clone().into(),
+        },
+    )
+    .await;
+    assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
+    for part in 0..2u64 {
+        send(
+            &rpc,
+            registry,
+            t::cacheExpandedKeyCall {
+                kind: MLDSA65,
+                pk: pk.clone().into(),
+                part: U256::from(part),
+            }
+            .abi_encode(),
+        )
+        .await;
+    }
+    let no_kem = KemKey {
+        scheme: 0,
+        mlkemEk: Bytes::new(),
+        x25519: B256::ZERO,
+    };
+    let krh = view(
+        &rpc,
+        registry,
+        IUARegistry::kemRecordHashCall {
+            ua,
+            version: 0,
+            kem: no_kem,
+        },
+    )
+    .await;
+    let rd = view(
+        &rpc,
+        registry,
+        t::registrationDigestCall {
+            ua,
+            kind: MLDSA65,
+            pqzKeyHash: B256::ZERO,
+            kemRecordHash: krh,
+            pqzPopHash: B256::ZERO,
+        },
+    )
+    .await;
+    let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+    let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0])
+        .unwrap()
+        .sign_ua(&pop_tag.0, &rd.0)
+        .unwrap();
+    send(
+        &rpc,
+        registry,
+        t::registerCall {
+            kind: MLDSA65,
+            keyData: pk.into(),
+            attrs: t::UAAttrsT {
+                pqzKey: Bytes::new(),
+                pqzPopHash: B256::ZERO,
+                kem: t::KemKeyT {
+                    scheme: 0,
+                    mlkemEk: Bytes::new(),
+                    x25519: B256::ZERO,
+                },
+                kemPkHash: B256::ZERO,
+                paymentKems: vec![],
+            },
+            pop: pop.into(),
+            pqzPop: Bytes::new(),
+        }
+        .abi_encode(),
+    )
+    .await;
+    check_verifier_ua(&nodes, &k, registry)
+        .await
+        .expect("registered and cached: starts");
+    // the same seed named mldsa44: another id, no record
+    let k44 = PqVerdictKey::from_secret(MLDSA44, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
+    assert_ne!(k44.ua(), k.ua());
+    refused(
+        check_verifier_ua(&nodes, &k44, registry)
+            .await
+            .expect_err("mldsa44: refused"),
+        &k44,
+    );
+    // the native control
+    check_verifier_ua(&nodes, &verdict_key(&deployer()), registry)
+        .await
+        .expect("secp256k1: no record read");
 }
 
 /// The typed `PqzAuth` digest of a debit statement and its proof (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
@@ -1065,7 +1203,7 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    (Anvil(child, None), rpc)
 }
 
 /// CLI-RPC-0012 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
