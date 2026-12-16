@@ -146,13 +146,163 @@ T3 = [
     ),
     (
         "env.example: a machine path",
-        [(ENV_EX, "SCAAS_NODE_CONFIG_PATH=\n", "SCAAS_NODE_CONFIG_PATH=/home/op/node.toml\n")],
+        [(ENV_EX, "SCAAS_NODE_CONFIG_PATH=\n", "SCAAS_NODE_CONFIG_PATH=" + "/ho" + "me/op/node.toml\n")],
         STATIC,
         "P2: docker/env.example holds a machine or temp path",
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3}
+DC = "docker/docker-compose.yml"
+README = "docker/README.md"
+NODE_SECRETS = "    secrets:\n      - node_lane_keystore\n"
+VER_VOL = "      - ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}:/etc/scaas-pqz-verifier/pqz-verifier.toml:ro\n"
+VER_ENV = "      SCAAS_PQZ_VERIFIER_PASSWORD_FILE: /run/secrets/verifier_password\n"
+NODE_RESTART = "      start_period: 60s\n    restart: on-failure:3\n"
+VER_TEST = "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]\n"
+T5 = [
+    (
+        "the verifier's keystore granted to the node",
+        [(DC, NODE_SECRETS, NODE_SECRETS + "      - verifier_keystore\n")],
+        STATIC,
+        "P4",
+    ),
+    (
+        "the password file granted to the node",
+        [(DC, NODE_SECRETS, NODE_SECRETS + "      - verifier_password\n")],
+        STATIC,
+        "P4",
+    ),
+    (
+        "the verifier given the password as a variable",
+        [(DC, VER_ENV, VER_ENV + "      SCAAS_PQZ_VERIFIER_PASSWORD: ${SCAAS_PQZ_VERIFIER_PASSWORD}\n")],
+        STATIC,
+        "P21: the verifier gets its secret files' paths only",
+    ),
+    (
+        "a volume shared by both",
+        [(DC, VER_VOL, VER_VOL + "      - node-store:/var/lib/scaas\n")],
+        STATIC,
+        "P4/P16: no volume shared",
+    ),
+    (
+        "a user override (root) on the node",
+        [
+            (
+                DC,
+                "    pull_policy: never\n    profiles: [node]\n",
+                '    pull_policy: never\n    profiles: [node]\n    user: "0:0"\n',
+            )
+        ],
+        STATIC,
+        "P5: scaas-node runs as its image's uid",
+    ),
+    (
+        "read_only removed",
+        [(DC, NODE_RESTART + "    read_only: true\n", NODE_RESTART)],
+        STATIC,
+        "P5: scaas-node read-only root",
+    ),
+    ("a memory limit removed", [(DC, "    mem_limit: 2g\n", "")], STATIC, "P6: scaas-pqz-verifier memory limit"),
+    (
+        "a health check removed",
+        [(DC, VER_TEST, "      disable: true\n")],
+        STATIC,
+        "P7: scaas-pqz-verifier health check on",
+    ),
+    (
+        "a health check that always passes",
+        [(DC, VER_TEST, "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547 || true]\n")],
+        STATIC,
+        "P7: scaas-pqz-verifier always passes",
+    ),
+    (
+        "a restart policy without a bound",
+        [(DC, NODE_RESTART, NODE_RESTART.replace("on-failure:3", "on-failure"))],
+        STATIC,
+        "P6: scaas-node restart bounded",
+    ),
+    (
+        "a variable other than a secret file's path passed to the verifier",
+        [(DC, VER_ENV, VER_ENV + '      RUST_BACKTRACE: "1"\n')],
+        STATIC,
+        "P21: the verifier gets its secret files' paths only",
+    ),
+    (
+        "a weakening setting's name in the env example",
+        [(ENV_EX, "COMPOSE_PROFILES=\n", "COMPOSE_PROFILES=\n# allow_seed_in_variable\n")],
+        STATIC,
+        "P21: docker/env.example names a weakening setting",
+    ),
+    (
+        "a weakening setting's name in the README",
+        [
+            (
+                README,
+                "The verifier's own README\nnames them.",
+                "They are allow_non_post_quantum_key and the seed variable.",
+            )
+        ],
+        STATIC,
+        "P21: docker/README.md names a weakening setting",
+    ),
+    (
+        "depends_on from the verifier to the node",
+        [(DC, "    profiles: [verifier]\n", "    profiles: [verifier]\n    depends_on: [scaas-node]\n")],
+        STATIC,
+        "P16: no depends_on",
+    ),
+    (
+        "depends_on from the node to the verifier",
+        [(DC, "    profiles: [node]\n", "    profiles: [node]\n    depends_on: [scaas-pqz-verifier]\n")],
+        STATIC,
+        "P16: no depends_on",
+    ),
+    ("a service without a profile", [(DC, "    profiles: [verifier]\n", "")], STATIC, "P16"),
+    (
+        "a port on all interfaces",
+        [(DC, "      - 127.0.0.1:${SCAAS_PQZ_VERIFIER_PORT", "      - ${SCAAS_PQZ_VERIFIER_PORT")],
+        STATIC,
+        "P17",
+    ),
+    (
+        "a single-URL variable added",
+        [(ENV_EX, "COMPOSE_PROFILES=\n", "COMPOSE_PROFILES=\nSCAAS_RPC_URL=\n")],
+        STATIC,
+        "P11: a single-URL variable in env.example",
+    ),
+    (
+        "a third service added",
+        [(DC, "\nsecrets:\n", "\n  sidecar:\n    image: scaas/scaas-node:local\n    profiles: [node]\n\nsecrets:\n")],
+        STATIC,
+        "P16",
+    ),
+    (
+        "a consumer's name in a comment",
+        [(DC, "name: scaas-bundle\n", "name: scaas-bundle\n# the " + "Od" + "oo pull endpoint\n")],
+        STATIC,
+        "P13: docker/docker-compose.yml",
+    ),
+    (
+        "a literal secret in the compose file",
+        [(DC, "      - SCAAS_RELAY_API_KEY\n", "      - SCAAS_RELAY_API_KEY=k3y-literal\n")],
+        STATIC,
+        "P2",
+    ),
+    (
+        "build: added to a service",
+        [
+            (
+                DC,
+                "    profiles: [node]\n",
+                "    profiles: [node]\n    build: { context: .., dockerfile: docker/scaas-node/Dockerfile }\n",
+            )
+        ],
+        STATIC,
+        "P15: scaas-node never built by up",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")

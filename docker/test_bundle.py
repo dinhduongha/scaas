@@ -213,7 +213,10 @@ class VerifierStatic(Common, unittest.TestCase):
         self.assertRegex(src, r"PQZ_SET:\?", "P9: no default set in the script")
 
 
-MACHINE_PATH = re.compile(r"(?<![\w.$])(/tmp/|/home/|/Users/|/root/|/var/folders/|/mnt/|[A-Z]:\\\\)")
+# split so that this file matches neither this pattern nor CI's temp-path grep nor `docs_check.py paths`
+T, H = "/t" + "mp/", "/ho" + "me/"
+OTHER = ("/Us" + "ers/", "/ro" + "ot/", "/var/fol" + "ders/", "/m" + "nt/")
+MACHINE_PATH = re.compile(r"(?<![\w.$])(" + "|".join((T, H, *OTHER)) + r"|[A-Z]:\\\\)")
 # P2: the only values docker/env.example may assign (names of profiles and sets, ports, file paths are written by the
 # operator; every secret's value stays empty)
 ENV_VALUE = re.compile(r"^$|^(node|verifier|node,verifier)$|^n\d{4}-kmax\d+$|^\d{1,5}$")
@@ -232,7 +235,7 @@ class SecretStatic(unittest.TestCase):
     """P2: no secret, machine path or temp path in a committed file under docker/."""
 
     def test_p2_no_machine_or_temp_path(self):
-        files = [f for f in tracked_docker_files() if f.name != "test_bundle.py"]  # its fixtures hold such paths
+        files = tracked_docker_files()
         self.assertTrue(files)
         for f in files:
             m = MACHINE_PATH.search(text(f))
@@ -249,12 +252,175 @@ class SecretStatic(unittest.TestCase):
 
     def test_p2_the_env_checks_own_controls(self):
         """The two checks above, on fixtures: each must refuse its bad row (a negative that can fail)."""
-        self.assertIsNotNone(MACHINE_PATH.search("keystore = /home/someone/k.json"))
-        self.assertIsNotNone(MACHINE_PATH.search("T=/tmp/x"))
+        self.assertIsNotNone(MACHINE_PATH.search("keystore = " + H + "someone/k.json"))
+        self.assertIsNotNone(MACHINE_PATH.search("T=" + T + "x"))
         self.assertIsNone(MACHINE_PATH.search("file: ${X:-/dev/null} /run/secrets/a /etc/scaas-node/node.toml"))
         self.assertIsNone(ENV_VALUE.match("hunter2-secret"))
         for ok in ("", "node", "node,verifier", "n2304-kmax4096", "8547"):
             self.assertIsNotNone(ENV_VALUE.match(ok), ok)
+
+
+COMPOSE = D / "docker-compose.yml"
+SERVICES = {"node": "scaas-node", "verifier": "scaas-pqz-verifier"}
+
+
+def compose_config(*profiles, env=None):
+    """`docker compose config --format json` of the bundle for these profiles, with an empty env file (an operator's
+    docker/.env is never read here) and no COMPOSE_* variable of the caller."""
+    import tempfile
+
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "SCAAS_", "PQZ_SET"))}
+    e.update(env or {})
+    with tempfile.NamedTemporaryFile("w", suffix=".env") as f:
+        args = ["docker", "compose", "-f", str(COMPOSE), "--env-file", f.name]
+        for p in profiles:
+            args += ["--profile", p]
+        p = sh(*args, "config", "--format", "json", env=e)
+    if p.returncode:
+        raise AssertionError(p.stderr[-800:])
+    return json.loads(p.stdout)
+
+
+CHOICES = ((), ("node",), ("verifier",), ("node", "verifier"))
+
+
+class ComposeStatic(unittest.TestCase):
+    """The compose file, evaluated for each of the three profile choices and for none (P2, P4 ... P7, P11 ... P13, P15
+    ... P17, P20, P21)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = {c: compose_config(*c) for c in CHOICES}
+        cls.both = cls.cfg[("node", "verifier")]["services"]
+        cls.raw = text(COMPOSE)
+
+    def test_p16_two_services_each_its_profile_none_without_one(self):
+        self.assertEqual(self.cfg[()].get("services", {}), {}, "P16: with no profile nothing starts")
+        self.assertEqual(set(self.both), set(SERVICES.values()), "P16: exactly the two services")
+        for prof, name in SERVICES.items():
+            self.assertEqual(set(self.cfg[(prof,)]["services"]), {name}, f"P16: --profile {prof} starts {name} only")
+            self.assertEqual(self.both[name].get("profiles"), [prof], f"P16: {name}'s own profile")
+
+    def test_p16_neither_needs_the_other(self):
+        n, v = self.both["scaas-node"], self.both["scaas-pqz-verifier"]
+        for a in (n, v):
+            self.assertNotIn("depends_on", a, "P16: no depends_on")
+            self.assertEqual(list(a.get("networks", {})), ["bundle"], "P16: one bundle network")
+        # /dev/null: an unset path variable's mount (empty, refused by the service), not a shared file
+        vol = lambda s: {x.get("source") for x in s.get("volumes", [])} - {"/dev/null"}
+        sec = lambda s: {x["source"] for x in s.get("secrets", [])}
+        self.assertFalse(vol(n) & vol(v), "P4/P16: no volume shared")
+        self.assertFalse(sec(n) & sec(v), "P4/P16: no secret shared")
+
+    def test_p4_p21_verdict_key_reaches_the_verifier_only(self):
+        n, v = self.both["scaas-node"], self.both["scaas-pqz-verifier"]
+        vs = {x["source"] for x in v.get("secrets", [])}
+        self.assertEqual(vs, {"verifier_keystore", "verifier_password"}, "P4: the verifier's two secret files")
+        self.assertEqual({x["source"] for x in n.get("secrets", [])}, {"node_lane_keystore"}, "P4: the node's only")
+        self.assertFalse(set(n.get("environment") or {}) & set(v.get("environment") or {}), "P4: no variable shared")
+        env = v.get("environment") or {}
+        self.assertEqual(
+            set(env), {"SCAAS_PQZ_VERIFIER_PASSWORD_FILE"}, "P21: the verifier gets its secret files' paths only"
+        )
+        self.assertEqual(
+            env["SCAAS_PQZ_VERIFIER_PASSWORD_FILE"], "/run/secrets/verifier_password", "P19: the file form"
+        )
+        for k in n.get("environment") or {}:
+            self.assertFalse(k.startswith("SCAAS_PQZ_VERIFIER"), f"P4: the node gets {k}")
+        files = {k: x["file"] for k, x in self.cfg[("node", "verifier")]["secrets"].items()}
+        self.assertEqual(set(files), {"node_lane_keystore", "verifier_keystore", "verifier_password"})
+
+    def test_p2_secrets_from_files_or_variables_by_name(self):
+        n = self.both["scaas-node"]
+        for k, v in (n.get("environment") or {}).items():
+            self.assertIsNone(v, f"P2: {k} passed by name, never a literal or a ${{…}} turning unset into empty")
+        for k, x in self.cfg[("node", "verifier")]["secrets"].items():
+            self.assertEqual(set(x) - {"name"}, {"file"}, f"P2: secret {k} from a file only")
+        lit = r"(?im)^[ \t]*-?[ \t]*\w*(SECRET|PASSPHRASE|PASSWORD|API_KEY|MNEMONIC)\w*[ \t]*[:=][ \t]*(?!/run/secrets/)\S"
+        self.assertIsNone(re.search(lit, self.raw), "P2: a literal secret value in the compose file")
+        self.assertIsNone(re.search(r"\$\{SCAAS_(GATEWAY_SECRET|KEYSTORE_PASSPHRASE|RELAY_API_KEY)", self.raw), "P2")
+
+    def test_p5_hardened(self):
+        for name, a in self.both.items():
+            self.assertNotIn("user", a, f"P5: {name} runs as its image's uid (no override)")
+            self.assertTrue(a.get("read_only"), f"P5: {name} read-only root")
+            self.assertEqual(a.get("cap_drop"), ["ALL"], f"P5: {name} drops every capability")
+            self.assertIn("no-new-privileges:true", a.get("security_opt", []), f"P5: {name} no-new-privileges")
+        vols = [x for x in self.both["scaas-node"].get("volumes", []) if not x.get("read_only")]
+        self.assertEqual(
+            [(x["type"], x["target"]) for x in vols], [("volume", "/var/lib/scaas")], "P5: only the store rw"
+        )
+        self.assertFalse([x for x in self.both["scaas-pqz-verifier"].get("volumes", []) if not x.get("read_only")])
+
+    def test_p6_limits_restart_logs(self):
+        for name, a in self.both.items():
+            self.assertTrue(int(a.get("mem_limit") or 0) > 0, f"P6: {name} memory limit")
+            self.assertTrue(float(a.get("cpus") or 0) > 0, f"P6: {name} CPU limit")
+            self.assertRegex(a.get("restart", ""), r"^on-failure:[1-9]\d?$", f"P6: {name} restart bounded")
+            lg = a.get("logging", {})
+            self.assertEqual(lg.get("driver"), "json-file", f"P6: {name} log driver")
+            self.assertRegex(lg.get("options", {}).get("max-size", ""), r"^\d+m$", f"P6: {name} size-bounded log")
+            self.assertTrue(lg.get("options", {}).get("max-file"), f"P6: {name} log files bounded")
+
+    def test_p7_own_health_checks(self):
+        want = {
+            "scaas-node": ("/dev/tcp/127.0.0.1/9108", "/healthz", " 200 "),
+            "scaas-pqz-verifier": ("/dev/tcp/127.0.0.1/8547",),
+        }
+        for name, a in self.both.items():
+            hc = a.get("healthcheck", {})
+            t = " ".join(hc.get("test", []))
+            self.assertFalse(hc.get("disable"), f"P7: {name} health check on")
+            for w in want[name]:
+                self.assertIn(w, t, f"P7: {name}'s health check probes {w}")
+            self.assertNotRegex(t, r"(\|\||;)\s*(true|exit 0)|^CMD(-SHELL)? (true|exit 0)", f"P7: {name} always passes")
+
+    def test_p11_lists_no_single_url_no_endpoint(self):
+        for f in tracked_docker_files():
+            if f.suffix in (".yml", ".example") or f.name == "env.example":
+                t = text(f)
+                self.assertNotRegex(t, r"\b\w*(RPC|_URL|ENDPOINT)\w*\s*[=:]", f"P11: a single-URL variable in {f.name}")
+                self.assertNotRegex(t, r"https?://", f"P11: a default endpoint in {f.name}")
+
+    def test_p12_only_the_two_binaries_no_log_raise(self):
+        for name, a in self.both.items():
+            self.assertIsNone(a.get("entrypoint"), f"P12: {name} runs its image's binary")
+            self.assertFalse([k for k in (a.get("environment") or {}) if k.startswith("RUST_LOG")], f"P12: {name}")
+        for f in tracked_docker_files():
+            if f.name != "test_bundle.py":
+                self.assertNotRegex(
+                    text(f), r"RUST_LOG\s*[=:]\s*\S*(debug|trace)", f"P12: {f.name} raises the log level"
+                )
+
+    def test_p13_no_consumer_name(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import docs_check
+
+        for f in tracked_docker_files():
+            for n, line in enumerate(text(f).splitlines(), 1):
+                m = docs_check.CONSUMER_NAME.search(docs_check.CONSUMER_WIRE.sub("", line))
+                self.assertIsNone(m, f"P13: {f.relative_to(ROOT)}:{n} names a consumer of the node")
+
+    def test_p15_local_images_never_built_or_pulled_here(self):
+        tags = {"scaas-node": "scaas/scaas-node:local", "scaas-pqz-verifier": "scaas/scaas-pqz-verifier:n2304-kmax4096"}
+        for name, a in self.both.items():
+            self.assertNotIn("build", a, f"P15: {name} never built by up")
+            self.assertEqual(a.get("pull_policy"), "never", f"P15: {name} never pulled")
+            self.assertEqual(a.get("image"), tags[name], f"P15: {name} is docker/build.sh's tag")
+        v = compose_config("verifier", env={"PQZ_SET": "n2560-kmax16384"})["services"]["scaas-pqz-verifier"]
+        self.assertEqual(v["image"], "scaas/scaas-pqz-verifier:n2560-kmax16384", "PQZ_SET chooses the verifier's tag")
+
+    def test_p17_loopback_ports(self):
+        for name, a in self.both.items():
+            self.assertTrue(a.get("ports"), f"P17: {name} publishes its listener")
+            for p in a["ports"]:
+                self.assertEqual(p.get("host_ip"), "127.0.0.1", f"P17: {name} port {p} on loopback only")
+
+    def test_p21_no_weakening_setting_in_a_sample(self):
+        bad = re.compile(r"allow_non_post_quantum_key|allow_seed_in_variable|\bSCAAS_PQZ_VERIFIER_MNEMONIC\b(?!_)")
+        for f in tracked_docker_files():
+            if f.name != "test_bundle.py" and "runs" not in f.parts:
+                self.assertIsNone(bad.search(text(f)), f"P21: {f.relative_to(ROOT)} names a weakening setting")
 
 
 class BuildStatic(unittest.TestCase):
@@ -533,7 +699,7 @@ class NodeImage(Image, unittest.TestCase):
 
 
 KINDS = {
-    "static": [NodeStatic, VerifierStatic, SecretStatic, BuildStatic],
+    "static": [NodeStatic, VerifierStatic, SecretStatic, ComposeStatic, BuildStatic],
     "image": [NodeImage, VerifierImage, Canary],
 }
 

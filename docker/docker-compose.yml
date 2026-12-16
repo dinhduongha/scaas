@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The node + verifier service bundle (ARCH-POS-0045; docker/README.md). Two services, each under its own profile, neither
+# needing the other: from the repository root
+#   docker compose -f docker/docker-compose.yml --profile node up -d --wait          the node alone
+#   docker compose -f docker/docker-compose.yml --profile verifier up -d --wait      the verifier alone
+#   docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait   both
+# or COMPOSE_PROFILES in docker/.env (from docker/env.example). The images are docker/build.sh's local tags, never pulled
+# and never built here. Every secret comes from a `secrets:` file or a variable passed by name: no value in this file.
+# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy).
+# Two trust roles (ARCH-POS-0039): the verdict key reaches the verifier only, the lane key the node only. UNAUDITED.
+name: scaas-bundle
+
+services:
+  scaas-node:
+    image: scaas/scaas-node:local
+    pull_policy: never
+    profiles: [node]
+    # node.toml (read-only) and the lane keystore (a secret); the store on the node's own volume (`store init` first)
+    command: ["--config", "/etc/scaas-node/node.toml"]
+    volumes:
+      - ${SCAAS_NODE_CONFIG_PATH:-/dev/null}:/etc/scaas-node/node.toml:ro
+      - node-store:/var/lib/scaas
+    secrets:
+      - node_lane_keystore
+    # the node's secret variables, by name only (unset stays unset: the node refuses to start)
+    environment:
+      - SCAAS_GATEWAY_SECRET
+      - SCAAS_KEYSTORE_PASSPHRASE
+      - SCAAS_RELAY_API_KEY
+    ports:
+      - 127.0.0.1:${SCAAS_NODE_GATEWAY_PORT:-8547}:8547
+    # healthy once the admin listener answers /healthz: it binds after the store, the registry line and the pull
+    # endpoint's node_config were read (node.toml: admin_bind = "127.0.0.1:9108")
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/9108 && printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: on-failure:3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    cpus: 2
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    networks: [bundle]
+
+  scaas-pqz-verifier:
+    image: scaas/scaas-pqz-verifier:${PQZ_SET:-n2304-kmax4096}
+    pull_policy: never
+    profiles: [verifier]
+    # pqz-verifier.toml (read-only; bind = "0.0.0.0:8547"); the keystore and its password file (secrets): the
+    # environment holds the password file's path, never the password (P19)
+    command: ["/etc/scaas-pqz-verifier/pqz-verifier.toml"]
+    volumes:
+      - ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}:/etc/scaas-pqz-verifier/pqz-verifier.toml:ro
+    secrets:
+      - verifier_keystore
+      - verifier_password
+    environment:
+      SCAAS_PQZ_VERIFIER_PASSWORD_FILE: /run/secrets/verifier_password
+    ports:
+      - 127.0.0.1:${SCAAS_PQZ_VERIFIER_PORT:-8550}:8547
+    # no health route (F2): the listener binds only after the key, the pinned chain_id, the self-test and the
+    # registry's checks passed, so an accepted connection is a start that passed
+    healthcheck:
+      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    restart: on-failure:3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    cpus: 2
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    networks: [bundle]
+
+secrets:
+  node_lane_keystore:
+    file: ${SCAAS_NODE_LANE_KEYSTORE_PATH:-/dev/null}
+  verifier_keystore:
+    file: ${SCAAS_PQZ_VERIFIER_KEYSTORE_PATH:-/dev/null}
+  verifier_password:
+    file: ${SCAAS_PQZ_VERIFIER_PASSWORD_PATH:-/dev/null}
+
+volumes:
+  node-store: {}
+
+networks:
+  bundle: {}

@@ -561,6 +561,9 @@ if __name__ == "__main__":
         "runs/top.txt",
     ):
         assert needed([p]) == only_docs, p
+    # docker/ (ARCH-POS-0045): its static tests run in `docs`; no job builds an image
+    for p in ("docker/docker-compose.yml", "docker/scaas-node/Dockerfile", "docker/test_bundle.py"):
+        assert needed([p]) == only_docs, p
     for p in (
         "smartcontracts/evm/runs/2026-11-04-gov-smoke-7622.sh",
         "pqz-core/ffi/vectors/runs/probe/kat.json",

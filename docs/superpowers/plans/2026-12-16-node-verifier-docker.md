@@ -31,7 +31,7 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 3 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 3 and 5 done, Task 4 (group end A) building; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
 pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
@@ -329,21 +329,21 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 
 ### Task 5: The compose file (P2, P4 … P7, P11 … P13, P15 … P17)
 
-- [ ] **Step 1 (red):** write the static tests of P2, P4, P5, P6, P7, P11, P12, P13, P15, P16, P17, P20 and P21 against
+- [x] **Step 1 (red):** write the static tests of P2, P4, P5, P6, P7, P11, P12, P13, P15, P16, P17, P20 and P21 against
   `docker compose -f docker/docker-compose.yml config --format json`, evaluated for each of the three profile
   choices and for none. Run: they fail, no compose file exists.
-- [ ] **Step 2:** write `docker/docker-compose.yml`. Required, beyond the properties' rows: its own project name;
+- [x] **Step 2:** write `docker/docker-compose.yml`. Required, beyond the properties' rows: its own project name;
   the images by the tags `docker/build.sh` writes, never built by `up`; each service's configuration file mounted
   read-only from a path a variable names; the verifier's keystore as a `secrets:` file granted to the verifier
   only, its password as a second one, also the verifier's only, with the `…_FILE` variable set to its mounted path
   (P19); the node's lane keystore as a secret granted to the node only; each service's secret variables listed on
   that service only and passed through by name, never a `${…}` value that turns an unset variable into an empty one; the node's store on a named volume of the node only; one bundle network; `PQZ_SET` choosing the
   verifier's image tag.
-- [ ] **Step 3:** write `docker/env.example` (F9: this name): `COMPOSE_PROFILES`, `PQZ_SET`, the paths of the two
+- [x] **Step 3:** write `docker/env.example` (F9: this name): `COMPOSE_PROFILES`, `PQZ_SET`, the paths of the two
   configuration files and of the secret files, the names of the secret variables with empty values (the node's:
   the gateway secret, the lane keystore's passphrase, the pull path's API key of F4). Check
   `git check-ignore` says the example is tracked and `docker/.env` ignored.
-- [ ] **Step 4:** write `docker/README.md`: the three commands
+- [x] **Step 4:** write `docker/README.md`: the three commands
   (`docker compose -f docker/docker-compose.yml --profile node up -d --wait`, the same with `--profile verifier`,
   and with both), `COMPOSE_PROFILES` as the alternative; the build; the one-off `store init`; the files an operator
   writes, their owner and mode (P20), and who may read them; that the verifier's seed file is clear text at rest
@@ -361,8 +361,8 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
   that names that UA (the token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`; a proposal probe signs the
   fixed probe statement whatever verifier the token names, as for every kind); the start line prints the UA, the operator's check
   against the token's verifier; a key's bytes are never reused under another kind); **UNAUDITED**.
-- [ ] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
-- [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
+- [x] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
+- [x] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
   to the node; the verifier given the password as a variable instead of the file; a volume shared by both; `user` removed; `read_only` removed; a memory limit removed; a health check
   removed; a health check that always passes; a restart policy without a bound; a variable other than a secret
   file's path passed to the verifier (P21's allowlist); a weakening setting's name written into the env example or
