@@ -109,18 +109,19 @@ def ml(purpose, d):
 m0, m1 = (e2e.UA(kind=e2e.MLDSA65, seed=b"", ua=bytes(31) + bytes([i])) for i in (1, 2))
 sg = e2e.Signed(TOK, m0, PQ, R, 0)
 assert sg.e[4] == 0, "no fee, no fee mode"
-sg.send("RollOver", [A, 1], "x")
-d = e2e.typed_digest("UARollOver", at, sg.e, [A, 1])
-assert R.sent == e2e.named_cd("UARollOver", sg.e, [A, 1], [b"", ml(e2e.P_METATX, d), []])
+ro = [A, e2e.kv_of(m0), 1]  # `RollOver` is (ua, keyVersion, n) since 455f3e047; m0 never rotated, version 0
+sg.send("RollOver", ro, "x")
+d = e2e.typed_digest("UARollOver", at, sg.e, ro)
+assert R.sent == e2e.named_cd("UARollOver", sg.e, ro, [b"", ml(e2e.P_METATX, d), []])
 sg.send("Shield", [A, 7], "x")  # `mtxShield` takes a `UASig` (R47)
 d = e2e.typed_digest("UAShield", at, sg.e, [A, 7])
 assert R.sent == e2e.named_cd("UAShield", sg.e, [A, 7], [b"", ml(e2e.P_METATX, d), []])
 ms = e2e.UA(kind=e2e.MSIG, ua=bytes(31) + b"\x09", members=[m0, m1])
 sg = e2e.Signed(TOK, ms, PQ, R, 0)
-sg.send("RollOver", [A, 1], "x")
-d = e2e.typed_digest("UARollOver", at, sg.e, [A, 1])
+sg.send("RollOver", ro, "x")
+d = e2e.typed_digest("UARollOver", at, sg.e, ro)
 md = e2e.kc(ms.ua, e2e.ua_msg(e2e.MSIG, e2e.P_METATX, d))
 assert R.sent == e2e.named_cd(
-    "UARollOver", sg.e, [A, 1], [b"", b"", [[0, b"", ml(e2e.P_MEMBER, md)], [1, b"", ml(e2e.P_MEMBER, md)]]]
+    "UARollOver", sg.e, ro, [b"", b"", [[0, b"", ml(e2e.P_MEMBER, md)], [1, b"", ml(e2e.P_MEMBER, md)]]]
 )
 print("ok")

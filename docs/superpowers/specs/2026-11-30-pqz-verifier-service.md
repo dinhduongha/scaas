@@ -261,6 +261,77 @@ nowhere.
 fields (VS-0001). A verifier's only key is its verdict signing key, named on chain by the token (`pqzVerifyConfig().verifier`,
 for an `msig` `msigOf`).
 
+<a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **SPECIFIED**, nothing built; plan
+[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md)).
+
+- **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
+  `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
+  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. An `msig` member's part
+  follows the same rule for the member's own key.
+- **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change here). The verifier kinds are
+  the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table; `mldsa65` is one of
+  them as built, and the default. The owner's ruling of 2026-12-16 widens the contract's list (`fndsa512`,
+  `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within a 2^24 bound) by a separate contract Change on `pqz-pool-l2`.
+  The service signs with the kinds it has a signer for: `mldsa44` and `mldsa65` (and `secp256k1` only under its
+  setting, below); any other kind, in the contract's list or not, is a named refusal at start until a signer for it
+  exists. The
+  token's check is the registry's `requireAuthorized`: on a chain whose `mldsa65` verifier has no precompile it runs
+  on the UA's cached expanded key (the registry's cache, [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)),
+  which `register` itself requires there.
+- **Registration is not the service's.** Before a token names a derived verifier UA, on a chain whose verifier for
+  the kind has no precompile every part of its expanded key is cached, and then the UA is registered (the registry
+  accepts no other order). Those writes are signed by a wallet that holds the same key (any `ua-rs` signer from the
+  same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record
+  and refuses to start unless the UA is registered with this key and, on a chain whose verifier for the kind has no
+  precompile, its expanded key is stored; the refusal names the UA id and the kind (both public). On a chain only
+  "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
+  with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
+  lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
+  `secp256k1` is not detected at start; it signs as a native UA of its own, its verdicts and ordinary probes only for a
+  token that names that UA (a token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`; a proposal probe signs
+  the fixed probe statement whatever verifier the token names, as for every kind), and its start line prints its UA for the operator's
+  compare against the token's verifier.
+- **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
+  the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
+  entropy, and the configuration names the kind. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
+  variable names; the key is derived through `ua-rs` by the UA PQ rule (`HKDF-SHA256(BIP-39 seed,
+  "scaas.ua.pq.v1", kind tag ‖ u32 account ‖ u32 index)`,
+  [signers](../../clients/signers-clientkeys.md)), so it is the key a wallet derives from that seed; the configuration
+  names the kind, the account and the index, account 0 and index 0 by default, with an empty BIP-39 passphrase. A
+  seed in a plain variable is accepted only under an explicit local-test setting and refused otherwise; that setting
+  and the one below are keys of the configuration file, never environment variables. Two sources named, a
+  bad checksum, a word count other than 24, or a file missing, empty or above its bound is a named refusal at
+  start; so is a password file or a seed file with any group or other permission bit, checked before the read (a
+  controller call of the [Docker plan](../plans/2026-12-16-node-verifier-docker.md), its P20; the owner may
+  override it); no error or log line carries a word of the seed or a byte of the password.
+- **The seed is the verifier's own.** It is made for this role and used for nothing else; it is never a person's
+  wallet seed, and never the node's lane mnemonic.
+- **A non-post-quantum key is refused in normal mode.** `secp256k1` (today's native key) stays for local tests and
+  as the control of the tests; the service starts with it only under an explicit setting, and says so in its start
+  line.
+- **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
+  key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
+  measured 5.80 M). The per-verdict gas of a debit there is measured per shape, named by its signer kinds, and a
+  debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
+  with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
+  `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
+  [CTR-UA-0023](../../contracts/accounts.md#mldsa-cache-known-limits)'s two known limits. Owner 2026-12-16: it is a
+  known limit; a post-quantum holder relays through a classical envelope signer, as the cached `mldsa87` rollover
+  row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says (with a classical envelope signer, or
+  directly, an `mldsa65` holder and verifier are about 11.9 M). The shapes with a cheaper verifier (`fndsa512`,
+  `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens the verifier kinds lands.
+- **Callers.** A verdict of a stored-key kind carries empty `keyData`; a caller checks it against the key in the
+  registry record. The node passes the verifier's `UASig` through. The SDK's reader is fixed by the plan (it requires
+  the stored key in `keyData` today, so an `mldsa65` verdict is `VerdictRefused` on its direct transport until then).
+  A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
+  2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
+  verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
+  and the group's answer with the median `validUntil` is returned. An answer counts only if its `pqzVerdict` is an
+  object with every field of the `PqzVerdict` type (§2) present and readable as its type; any other 2xx answer is
+  malformed and never a vote, so answers without `pqzVerdict`, or holding only its `validUntil`, never agree as empty
+  content.
+
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.
 
@@ -296,7 +367,8 @@ request is signed and useless.
 `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
 `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
 today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
-member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle), the
+member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle; the
+key's kind and its other sources: VS-0014), the
 record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
 or 3. Nothing in it is a secret.
 

@@ -1,6 +1,6 @@
 # Zether anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
+**Status:** SPECIFIED; ZAP-0010's sender counter is not built. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
 and the on-chain group are that plan's Tasks 31, 32 and 36, not built; [zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); the BLS12-381 verifiers, the CP construction and the Σ links are new code,
 **UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
@@ -240,10 +240,16 @@ pool verifier set" (ZAP-0002) is the fifth dependency present. Only a Zether rel
 is the release's, so each of its clones holds the five, whatever its `mode`; every other kind's env is unchanged.
 
 <a id="ZAP-0010"></a>**ZAP-0010 — Deposit records**, keyed by `label` (ZAP-0024): `depositor (bytes32) ‖ ref (bytes32) ‖ leafIndex (u32) ‖
-depositIndex (u32, the label's position in `depositLabels`, ZAP-0012) ‖ source (u8: 1 hidden, 2 public) ‖ excluded (bool)`,
-three slots; `ref` is the
-`entryRef` of a hidden deposit (its salt is `t.salt`, kept in its record `R`) and `denomination (u64) ‖ salt (bytes16)`
+depositIndex (u32, the label's position in `depositLabels`, ZAP-0012) ‖ source (u8: 1 hidden, 2 public) ‖ excluded (bool) ‖
+sendCounter (u64)`,
+three slots. `ref` is the `entryRef` of a hidden deposit (its salt is `t.salt`, kept in its record `R`) and `denomination (u64) ‖ salt (bytes16)`
 of a public one. A label already present reverts `LabelTaken`.
+
+**Sender counter (SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
+label and `entryRef`, before the sender's increment. On a public deposit the field is zero. Only `source`
+distinguishes the two, since a hidden deposit can use counter zero. The field fits after `excluded` in slot
+three (byte offset 10). Both `poolDeposit` and the ordered `poolDeposits` page return it as a named field.
+Neither the transfer record `R` nor the label derivation changes.
 
 <a id="ZAP-0011"></a>**ZAP-0011 — Delivery records**, in state by SSTORE2: `deliveryCount`, `deliveries[i] = (leafIndex, pointer)`; the data is
 `kemScheme ‖ kemCt ‖ sealedNote ‖ creatorMemo` (ZAP-0055; `creatorMemo` empty under `LINEAGE`). No field names the recipient.
@@ -931,8 +937,9 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   controller call 64) and the pool's own fields (for the Zether pool the chain word and the token among them, ZAP-0055);
   the payer refuses a key whose `keccak256` is not `kemPkHash` (ZAP-0056); the key's match to the payee's registry record
   is the issuing wallet's check (ZAP-0053), and the request's integrity covers `kemPk` as it covers the recipient UA (spec
-  review A-14). One request serves many payers and many payments: it has no amount and no expiry, and may be public
-  (a QR code, a website, a message). **The payer reads nothing secret of the payee** (controller call 64 as restated
+  review A-14). One request can serve many payers and payments without expiry and may be public.
+  Only the [off-chain envelope](2026-11-28-qr-payloads.md#payment-requests) may suggest an amount.
+  The registry request carries no amount. **The payer reads nothing secret of the payee** (controller call 64 as restated
   by the owner 2026-12-02; owner: yes): no secret key material keyed by the payee (nothing of the payee is secret on
   chain anyway); public data keyed by the payee (its `kemPk`, a published request, registry records) may be read. A
   lookup is not a privacy defect: a wallet may read many UAs' receiving data, cache it and spread its reads over its
@@ -1205,7 +1212,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
 
-<a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** A payment request (off chain, one request for many payers and payments, no amount, no expiry, possibly public; a QR payload kind is PLANNED; or published in the registry, ZAP-0054) carries `(chainUid, token,
+<a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
+or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,
 recipient UA, family 1, payment KEM version, kemPkHash, kemPk, k, a_k)` (ZAP-0054). `a_k` derives from the chain word and the
 token (ZAP-0053), so the payer's wallet shows both and refuses, before building, a request whose `chainUid` or token is not
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the

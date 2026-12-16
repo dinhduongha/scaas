@@ -204,6 +204,7 @@ in code font is the error answered, with nothing written or sent.
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed (BUILT); a call that held it in memory does not write or send it afterwards (OPL-0005 (a), SPECIFIED: not built, a `resume`, `resend` or `submit` in flight can today write it again and send it) | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
+| `revise` (SPECIFIED; a pool withdraw that carries a chosen change, [PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093), [ZAP-0059](2026-11-30-zether-anonymity-sdk.md#ZAP-0059); re-review 7, L6-15; re-review 8, Z-25, Z-27, L6-22, L6-23) | — | — (an unsigned pool entry is Ready once proved and written ahead, OPL-0001's Change of 2026-12-09, so is never Pending; for a relayer-bound PQZ withdraw handed to the gateway without a verdict, the `OFFCHAIN` verdict is the bound relayer's, asked after intake, [PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170), not a state of the SDK's operation) | no job of the operation read `dead`, no attempt landed and a relayer of the list holds no live job of it: the next attempt with the caller's revised change or payout, an operation object quoted, confirmed and submitted in the same group; every relayer of the list holding a live job of it ([ZAP-0060](2026-11-30-zether-anonymity-sdk.md#ZAP-0060), [PQP-0092](2026-11-30-pqz-anonymity-sdk.md#PQP-0092)): `NoFreeRelayer`, zero proofs and zero posts, the kept choice unchanged; else `Argument`. Its `submit` checks the same again: a job read `dead` or an attempt landed since gives `Argument`, zero posts, the kept choice unchanged and no attempt added | as Ready | as Ready | `Argument` |
 
 Tests: `pending_verdict_path_change_refused`, `path_change_persists_the_quote`,
 `hand_off_of_a_confidential_debit_refused`, `pending_verdict_expiry_by_the_chain_head`,
@@ -213,7 +214,9 @@ loop of its own.
 Two states have no column of their own:
 
 - **Imported** (BUILT): `follow_imported` makes the row Sent and reads and sends nothing; before it, `resend` and
-  `drop_unsent` answer `Argument` and `resume` passes the row by. After
+  `drop_unsent` answer `Argument`, `revise` answers `Argument` with zero reads, proofs and sends, and `resume` passes
+  the row by; after it, `revise` on an operation whose sealed chosen change is absent (an export carries none) is
+  `Argument` too (re-review 8, P4-34, L6-23). After
   `follow_imported` the row is in the Sent column, with one difference: a `resend` that self-relays a gateway
   operation needs `Op::resend_imported` (`ConfirmationMissing` otherwise).
 - **Committed** (SPECIFIED, OPL-0005): every cell is Pending's, except `drop_unsent`: `Argument`.

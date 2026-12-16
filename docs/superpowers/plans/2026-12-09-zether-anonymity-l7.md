@@ -6,8 +6,8 @@
 **Status:** PLAN, not started (2026-12-09), and **its `scaas-tui` tasks (Part B) do not start now** (owner
 2026-12-08: no `scaas-tui` work now): they start only when the owner resumes the TUI **and** branch `scaas-tui` is
 merged into `dev`. The plan is written now so the layer's frame is complete. The spec is SPECIFIED, scaas-app's
-screens and the browser PLANNED; nothing of the pool is built in any client. No review round of this plan has run
-(owner 2026-12-08: every pool plan is written first). Everything cryptographic below this layer is **UNAUDITED**
+screens and the browser PLANNED; nothing of the pool is built in any client.
+Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool; the PQZ
 pool's L7 has its own plan.
 
@@ -20,7 +20,8 @@ only what this repository holds of it: what its view-model contract must carry f
 there); nothing for the browser (PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md)); nothing in
 scaas-app's default build (it links no SDK); no pool operation in the console and dApp (§23.16 question 6); no
 notification, no background scan, no summed figure and no download display until §23.16's questions are answered;
-nothing for a payment request carried as a PqChat message or a QR payload (PLANNED); no cryptography, transport or
+nothing for a payment request carried as a PqChat message or a QR payload
+(SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081), outside this plan); no cryptography, transport or
 byte format in a client ([CLI-TUI-0017](../../clients/scaas-tui.md#CLI-TUI-0017)); nothing of the PQZ pool.
 
 **Architecture:** `scaas-tui` links `scaas-sdk` as a crate and draws what the SDK gives: a prepared value's review
