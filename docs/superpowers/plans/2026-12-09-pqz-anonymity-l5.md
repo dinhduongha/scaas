@@ -3,8 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built. No review round of this plan
-has run (owner 2026-12-08: every pool plan is written first). Everything cryptographic below this layer is
+**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L5 is [its own plan](2026-12-09-zether-anonymity-l5.md).
 

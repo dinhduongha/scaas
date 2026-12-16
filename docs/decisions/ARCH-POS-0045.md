@@ -12,7 +12,7 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
   root (the crates need `clients/`, `pqz-core/`, `vendor/`). The crate directories hold no Docker file.
 - (b) **One flag, three modes.** Run from the repository root with `-f docker/docker-compose.yml`. Each service has
   its own compose profile, `node` and `verifier`: `--profile node` starts the node alone, `--profile verifier` the
-  verifier alone (an operator who only verifies for `OFFCHAIN` tokens), both profiles start both; `COMPOSE_PROFILES`
+  verifier alone (an operator who only verifies for `OFFCHAIN` tokens), both compose profiles start both; `COMPOSE_PROFILES`
   in a git-ignored `docker/.env` made from the committed example may hold `node`, `verifier` or `node,verifier`.
   Neither service requires the other: no `depends_on` between them, each with its own RPC node list and its own
   health check, each healthy alone; together they share the bundle's network. The node's sample runs on the legacy
@@ -51,7 +51,7 @@ with the real service signing the verdicts.
 gateway; Docker files beside the crates would spread one bundle over three directories.
 **Source.** Owner 2026-12-14: one compose bundle and one configuration flag start both; two processes; the verdict key
 in the verifier process only. Owner 2026-12-16: two containers and two images; every Docker file under `docker/`; the
-compose file named `docker-compose.yml`; a profile per service, so that the verifier also runs alone; `PQZ_SET` as the verifier's build argument; images built locally only. Owner 2026-12-16, on the plan's three
+compose file named `docker-compose.yml`; a compose profile per service, so that the verifier also runs alone; `PQZ_SET` as the verifier's build argument; images built locally only. Owner 2026-12-16, on the plan's three
 questions: the library check of (d) as planned, the binary's own pin later; the stock image of (h); the password
 from a secret file as in (c), a change in `scaas-pqz-verifier` that the plan builds. Owner 2026-12-16, on the plan's review: the
 bundle's node sample runs gateway + submit on the legacy pull path as built, with the admin listener and `/healthz`
