@@ -157,12 +157,13 @@ TASKS["rv"] = [
         _NONT,
         "a window past it",
     ),
-    # A-3 (ZAP-0053): a locked handle's scan is KeyRevoked, never "no note"
+    # A-3 (ZAP-0053): a locked handle's scan is KeyRevoked, never "no note" (the open's own KeyRevoked arm needs a lock
+    # between two opens to be told apart from the check before the records: no mutant for it)
     (
         "A3-lock-unchecked-before-records",
         [(_SCAN, "        self.with_branch(|_| Ok(()))?;\n", "")],
         _SCT,
-        "a locked handle's scan",
+        "a locked handle's scan of no record",
     ),
     # cx-F-8 (ZAP-0074): the display reads the entry kept_read validated
     (

@@ -1105,7 +1105,8 @@ fn resend_under_creator_without_an_entry() {
 }
 
 /// Review A-3 (ZAP-0053: `lock()` revokes; CLI-UAL-0009): after the wallet's lock a scan with no kept entry answers
-/// `KeyRevoked`, never "no note"; the same scan before the lock finds the two notes (the control).
+/// `KeyRevoked`, never "no note", with records to open and with none; the same scan before the lock finds the two notes
+/// (the control).
 #[test]
 fn scan_after_lock_is_revoked() {
     let h = history("import_lines");
@@ -1118,6 +1119,13 @@ fn scan_after_lock_is_revoked() {
         pb.with(|pp| s.pool_scan(&[1], false, pp, &[])).err(),
         Some(Error::KeyRevoked),
         "a locked handle's scan"
+    );
+    // no record to open: the lock is still read before the records, never "no note"
+    let none = built(pb.leaves.clone(), vec![]);
+    assert_eq!(
+        none.with(|pp| s.pool_scan(&[1], false, pp, &[])).err(),
+        Some(Error::KeyRevoked),
+        "a locked handle's scan of no record"
     );
 }
 
