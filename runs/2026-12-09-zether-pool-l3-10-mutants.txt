@@ -27,3 +27,6 @@ record-aad-without-type | killed | CARGO_INCREMENTAL=0 ../../scripts/capped carg
 record-aad-without-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
 record-key-is-the-box-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
 22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 10 mutants at commit 1ea83bbac (name | outcome | test)
+dummy-sealed-to-own-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

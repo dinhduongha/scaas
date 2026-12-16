@@ -491,7 +491,10 @@ TASKS["rv"] += [
                 "        return _str(fn, *lead, _text(cmd), _text(request), C.byref(hc), cap=POOL_OUT)",
             )
         ],
-        "cd clients/ua-py && python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
+        "cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+        " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+        " --target-dir target/vectors && cd ../ua-py && SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so"
+        " ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
         "('UABuffer', 2) != ('UABuffer', 1)",
     ),
     (
@@ -503,7 +506,10 @@ TASKS["rv"] += [
                 "    if False:",
             )
         ],
-        "cd clients/ua-py && python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
+        "cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+        " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+        " --target-dir target/vectors && cd ../ua-py && SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so"
+        " ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots",
         "test_door_one_call_and_typed_slots",
     ),
     (
@@ -515,8 +521,10 @@ TASKS["rv"] += [
                 "\t\tif k == nil && false { // review B-7",
             )
         ],
-        "cd clients/ua-go && LD_LIBRARY_PATH=$PWD/../ua-c/target/release ../../scripts/capped"
-        " go test -count=1 -run TestPoolNilSignerRefused ./wallet/",
+        "cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline"
+        " && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline --features vectors"
+        " --target-dir target/vectors && cd ../ua-go && UC=$PWD/../ua-c/target/debug"
+        " && CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run TestPoolNilSignerRefused ./wallet/",
         "--- FAIL: TestPoolNilSignerRefused",
     ),
     # B-4: the test feature builds a debug library only

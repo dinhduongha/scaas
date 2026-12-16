@@ -99,7 +99,7 @@ TASKS["10"] = [
             (
                 _D,
                 "        let kem_pk = kem_pk_of(&*seed)?;",
-                "        let kem_pk = payment_kem_key_of(&self.secret, self.ua, 1, 1)?.kem_pk();",
+                "        let kem_pk = crate::wallet::kem::payment_kem_key_of(&self.secret, self.ua, 1, 1)?.kem_pk();",
             )
         ],
         _T10,
