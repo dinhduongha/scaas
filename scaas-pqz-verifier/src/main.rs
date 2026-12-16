@@ -21,12 +21,11 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|| "pqz-verifier.toml".into());
     let cfg =
         Config::parse(&std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?)?;
-    // the password (its bytes, no value in any error) and the key's secret bytes are zeroed copies, kept only until the
-    // key is built (CTR-PQZ-0028 Change); the process environment keeps its own copy of the password. The keystore's 32
-    // bytes are read as the configured kind (VS-0014: mldsa65 by default, through ua-rs)
-    let password = scaas_pqz_verifier::password_from_env(&cfg.keystore_password_env)?;
-    let signer = scaas_pqz_verifier::load_keystore(&cfg.keystore, &password[..], cfg.key_kind()?)?;
-    drop(password);
+    // one key source (VS-0014): the keystore (its password from a variable or a file) or the seed file; the password,
+    // the seed and the key's secret bytes are zeroed copies, kept only until the key is built (CTR-PQZ-0028 Change); the
+    // process environment keeps its own copy of a password given as a variable. The key is the configured kind
+    // (mldsa65 by default, through ua-rs)
+    let signer = cfg.verdict_key()?;
     // T13 S11: block 0 of every node derives the pinned chain_uid (NET-ALL-0022)
     let rpc = Rpc::connect_pinned(&cfg.rpc_urls, cfg.chain_id, cfg.chain_uid).await?;
     scaas_pqz_verifier::check_pins(&rpc, &cfg).await?;

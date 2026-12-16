@@ -30,8 +30,8 @@ use abi::{
 use chain::{Block, Chain, ChainError};
 
 pub use key::{
-    load_keystore, password_from_env, read_secret_file, PqVerdictKey, VerdictKey, VerdictSigner,
-    MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
+    load_keystore, load_mnemonic_file, password_from_env, read_secret_file, PqVerdictKey,
+    VerdictKey, VerdictSigner, MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
 };
 pub use pqz_ffi::{Word, INVALID, VALID};
 
@@ -131,9 +131,21 @@ pub struct Config {
     pub registry: Address,
     /// that registry's generation (1 to 16, CTR-UA-0070): its domain's version
     pub registry_generation: u8,
-    pub keystore: PathBuf,
-    /// the name of the environment variable that holds the keystore's password
+    /// key source (a) (VS-0014): the keystore's path; exactly one of this and the seed file `<mnemonic_env>_FILE`
+    #[serde(default)]
+    pub keystore: Option<PathBuf>,
+    /// the name of the environment variable that holds the keystore's password (or `<name>_FILE`, a file holding it)
+    #[serde(default = "default_password_env")]
     pub keystore_password_env: String,
+    /// key source (b) (VS-0014): `<mnemonic_env>_FILE` names a secret file holding a BIP-39 seed of 24 words; the plain
+    /// variable `<mnemonic_env>` is refused
+    #[serde(default = "default_mnemonic_env")]
+    pub mnemonic_env: String,
+    /// the seed's derivation path (VS-0014, owner ruling 2): account and index, 0 and 0 by default
+    #[serde(default)]
+    pub account: u32,
+    #[serde(default)]
+    pub index: u32,
     /// the verdict key's kind (VS-0014): `mldsa65` (the default) or `mldsa44`; `secp256k1`, today's native key, the
     /// control. The keystore's 32 bytes do not say their kind: this names it (CTR-PQZ-0028's Change of 2026-12-16).
     #[serde(default = "default_key_kind")]
@@ -164,7 +176,47 @@ fn default_key_kind() -> String {
     "mldsa65".into()
 }
 
+fn default_password_env() -> String {
+    "SCAAS_PQZ_VERIFIER_PASSWORD".into()
+}
+
+fn default_mnemonic_env() -> String {
+    "SCAAS_PQZ_VERIFIER_MNEMONIC".into()
+}
+
 impl Config {
+    /// The verdict key from exactly one source (VS-0014): the keystore with its password, or the seed file
+    /// `<mnemonic_env>_FILE`; both named, neither, or a seed in the plain variable `<mnemonic_env>` is a named refusal.
+    pub fn verdict_key(&self) -> anyhow::Result<Box<dyn VerdictSigner>> {
+        let kind = self.key_kind()?;
+        let file_var = format!("{}_FILE", self.mnemonic_env);
+        if std::env::var_os(&self.mnemonic_env).is_some() {
+            anyhow::bail!(
+                "the verifier key: env {} holds a seed in a plain variable: refused (name a file with {file_var})",
+                self.mnemonic_env
+            );
+        }
+        match (&self.keystore, std::env::var_os(&file_var)) {
+            (Some(_), Some(_)) => anyhow::bail!(
+                "the verifier key: keystore and env {file_var} both named (one source only)"
+            ),
+            (Some(ks), None) => {
+                let password = password_from_env(&self.keystore_password_env)?;
+                load_keystore(ks, &password[..], kind)
+            }
+            (None, Some(f)) => load_mnemonic_file(
+                std::path::Path::new(&f),
+                &format!("the seed file (env {file_var})"),
+                kind,
+                self.account,
+                self.index,
+            ),
+            (None, None) => anyhow::bail!(
+                "the verifier key: neither keystore nor env {file_var} named (one source)"
+            ),
+        }
+    }
+
     /// [`Config::key_kind`]'s UA kind: `mldsa65`, `mldsa44`, `secp256k1`; any other name has no signer here (VS-0014).
     pub fn key_kind(&self) -> anyhow::Result<u16> {
         match self.key_kind.as_str() {

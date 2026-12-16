@@ -23,8 +23,18 @@ registry = "0x0000000000000000000000000000000000000000"
 # the registry's generation (1 to 16, CTR-UA-0070): the version of its EIP-712 domain
 registry_generation = 1
 
-# the verifier's own key (a native EOA verifier UA): an encrypted JSON keystore, never a lane key, never the node's
+# the verifier's own key, never a lane key, never the node's; its kind (VS-0014): "mldsa65" (the default), "mldsa44",
+# or "secp256k1" (today's native key, the control)
+key_kind = "mldsa65"
+# exactly one key source: (a) an encrypted JSON keystore (its 32 bytes the ML-DSA seed xi, or the secp256k1 secret),
+# or (b) a BIP-39 seed of 24 words in the secret file the variable <mnemonic_env>_FILE names (here
+# SCAAS_PQZ_VERIFIER_MNEMONIC_FILE; the same file rules as the password file below; a seed in the plain variable
+# <mnemonic_env> is refused), derived by the UA PQ rule at account / index (0 / 0 by default), empty BIP-39 passphrase.
+# Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed
 keystore = "/etc/scaas-pqz-verifier/verifier.json"
+# mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
+# account = 0
+# index = 0
 # the password: the bytes of this variable, or of the file the variable <name>_FILE names (here
 # SCAAS_PQZ_VERIFIER_PASSWORD_FILE), exactly, nothing trimmed: write the file without a trailing newline. One of the
 # two only (both set is refused). The file: a regular file of 1 to 1024 bytes, no group or other permission bit

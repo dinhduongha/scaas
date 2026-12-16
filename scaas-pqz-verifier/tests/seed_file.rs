@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! verifier-pq-sign Task 2 (VS-0014 key source (b); Q2, Q3, Q4, Q5): the verdict key from a BIP-39 seed of 24 words in a
+//! secret file the variable `<mnemonic_env>_FILE` names, read by Task 1b's reader, parsed and checked by `ua-rs`, the
+//! count of 24 the service's own; the key derived by the UA PQ rule at the configured account and index (0/0 by
+//! default, empty BIP-39 passphrase). Q2 against `ua-rs`'s wallet and `keys.json`'s `pq_kat` rows (clientkeys'); Q3 and Q4
+//! as named refusals, the positive control first; Q5 a whole-word search of every refusal for each word of a test seed
+//! of 24 distinct words, its planted-word control first. UNAUDITED.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use alloy::primitives::B256;
+use serde_json::Value;
+
+use scaas_pqz_verifier::{load_mnemonic_file, Config, VerdictSigner, MLDSA44, MLDSA65, SECP256K1};
+
+/// A valid 24-word seed of distinct words, none a word of the service's refusal texts (Q5's seed; its checksum: the
+/// 24th word is one of the eight the first 23 allow).
+const SEED: &str = "zebra walnut tobacco squirrel quantum pyramid oyster nephew mosquito lobster kangaroo jaguar \
+                    hamster giraffe eagle dolphin cactus buffalo avocado vintage ugly lizard pelican laundry";
+
+fn words() -> Vec<&'static str> {
+    SEED.split(' ').collect()
+}
+
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!(
+        "scaas-pqz-verifier-seed-file-{}-{name}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn file(d: &Path, name: &str, bytes: &[u8], mode: u32) -> PathBuf {
+    let p = d.join(name);
+    std::fs::write(&p, bytes).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
+    p
+}
+
+fn load(
+    path: &Path,
+    kind: u16,
+    account: u32,
+    index: u32,
+) -> anyhow::Result<Box<dyn VerdictSigner>> {
+    load_mnemonic_file(path, "the seed file (test)", kind, account, index)
+}
+
+/// Every refusal text of this file's cases, display and debug, for Q5's search.
+static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// `r`'s refusal, which must name `want`; kept for Q5.
+fn refused(r: anyhow::Result<Box<dyn VerdictSigner>>, want: &str) -> String {
+    let e = r.err().unwrap_or_else(|| panic!("{want}: not refused"));
+    let text = format!("{e:#} | {e:?}");
+    SEEN.lock().unwrap().push(text.clone());
+    assert!(text.contains(want), "want `{want}`, got: {text}");
+    text
+}
+
+/// The whole words of `text` (letters only, lower case).
+fn whole_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// The seed words `text` holds as whole words.
+fn seed_words_in(text: &str) -> Vec<String> {
+    let seed = words();
+    whole_words(text)
+        .into_iter()
+        .filter(|w| seed.contains(&w.as_str()))
+        .collect()
+}
+
+fn keys() -> Value {
+    let p = format!(
+        "{}/../smartcontracts/vectors/ua/keys.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
+}
+
+/// Q2: `keys.json`'s `pq_kat` seed in a file gives, at 0/0 (the default), 1/0 and 0/1, the key data and UA of its
+/// committed rows (clientkeys') and of `ua-rs`'s wallet; `mldsa44` at 0/0 likewise.
+#[test]
+fn same_seed_same_key() {
+    let k = keys();
+    let m = k["mnemonics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "pq_kat")
+        .unwrap();
+    let phrase = m["words"].as_str().unwrap();
+    assert_eq!(m["passphrase"], "");
+    let d = dir("q2");
+    let f = file(&d, "seed", format!("{phrase}\n").as_bytes(), 0o400);
+    let w = scaas_ua::wallet::Wallet::from_mnemonic(phrase, "").unwrap();
+    for (kind, account, index) in [
+        (MLDSA65, 0u32, 0u32),
+        (MLDSA65, 1, 0),
+        (MLDSA65, 0, 1),
+        (MLDSA44, 0, 0),
+    ] {
+        let at = format!("kind {kind:#06x} {account}/{index}");
+        let row = k["ua"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| {
+                r["mnemonic"] == "pq_kat"
+                    && r["kind"] == kind
+                    && r["account"] == account
+                    && r["index"] == index
+            })
+            .unwrap_or_else(|| panic!("{at}: no row"));
+        let s = load(&f, kind, account, index).unwrap_or_else(|e| panic!("{at}: {e:#}"));
+        let wk = w.ua_key(kind, account, index).unwrap();
+        assert_eq!(s.kind(), kind, "{at}");
+        assert_eq!(
+            s.ua(),
+            row["ua"].as_str().unwrap().parse::<B256>().unwrap(),
+            "{at}: the row's UA"
+        );
+        assert_eq!(Some(s.ua().0), wk.ua(), "{at}: the wallet's UA");
+    }
+}
+
+/// Q3: one change each against the control (the seed with a trailing newline loads).
+#[test]
+fn a_seed_is_checked() {
+    q3("q3");
+}
+
+fn q3(tag: &str) {
+    let d = dir(tag);
+    let ok = file(&d, "ok", format!("{SEED}\n").as_bytes(), 0o400);
+    assert!(load(&ok, MLDSA65, 0, 0).is_ok(), "control");
+    let ws = words();
+    let mut bad_sum = ws.clone();
+    bad_sum[23] = "lemon";
+    refused(
+        load(
+            &file(&d, "sum", bad_sum.join(" ").as_bytes(), 0o400),
+            MLDSA65,
+            0,
+            0,
+        ),
+        "bad checksum",
+    );
+    let mut outside = ws.clone();
+    outside[4] = "qwerty";
+    let t = refused(
+        load(
+            &file(&d, "out", outside.join(" ").as_bytes(), 0o400),
+            MLDSA65,
+            0,
+            0,
+        ),
+        "word 5 is not in the BIP-39 English list",
+    );
+    assert!(!t.contains("qwerty"), "the word itself in: {t}");
+    for n in [23usize, 25, 12] {
+        let mut v: Vec<&str> = ws.iter().copied().cycle().take(n).collect();
+        if n == 25 {
+            v[24] = "abandon";
+        }
+        refused(
+            load(
+                &file(&d, &format!("n{n}"), v.join(" ").as_bytes(), 0o400),
+                MLDSA65,
+                0,
+                0,
+            ),
+            &format!("{n} words, want 24"),
+        );
+    }
+    // a valid 12-word seed (`ua-rs` takes it): the service's own count refuses it
+    let twelve = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+    assert!(scaas_ua::wallet::Wallet::from_mnemonic(twelve, "").is_ok());
+    refused(
+        load(&file(&d, "twelve", twelve.as_bytes(), 0o400), MLDSA65, 0, 0),
+        "12 words, want 24",
+    );
+    refused(load(&file(&d, "empty", b"", 0o400), MLDSA65, 0, 0), "empty");
+    let big = format!("{SEED} ").repeat(8);
+    refused(
+        load(
+            &file(&d, "big", &big.as_bytes()[..1025], 0o400),
+            MLDSA65,
+            0,
+            0,
+        ),
+        "above 1024 bytes",
+    );
+    let mut not_utf8 = SEED.as_bytes().to_vec();
+    not_utf8.push(0xff);
+    refused(
+        load(&file(&d, "utf8", &not_utf8, 0o400), MLDSA65, 0, 0),
+        "not UTF-8",
+    );
+    refused(load(&d.join("missing"), MLDSA65, 0, 0), "cannot open");
+    let sub = d.join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    refused(load(&sub, MLDSA65, 0, 0), "not a regular file");
+    refused(
+        load(&file(&d, "mode", SEED.as_bytes(), 0o440), MLDSA65, 0, 0),
+        "group or other permission",
+    );
+    refused(load(&ok, SECP256K1, 0, 0), "no signer from a seed");
+}
+
+/// The configuration of `pqz-verifier.example.toml` with no keystore and the seed variable `var`.
+fn config(var: &str) -> Config {
+    let p = format!("{}/pqz-verifier.example.toml", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(p)
+        .unwrap()
+        .replace(
+            "chain_uid = \"0x0000000000000000000000000000000000000000000000000000000000000000\"",
+            "chain_uid = \"0x0000000000000000000000000000000000000000000000000000000000000001\"",
+        )
+        .replace(
+            "registry = \"0x0000000000000000000000000000000000000000\"",
+            "registry = \"0x0000000000000000000000000000000000000001\"",
+        );
+    let mut c = Config::parse(&text).unwrap();
+    c.keystore = None;
+    c.mnemonic_env = var.into();
+    c
+}
+
+/// `cfg.verdict_key()` with the seed variables set as given, both removed after (one name per call).
+fn start(
+    cfg: &Config,
+    plain: Option<&str>,
+    file: Option<&Path>,
+) -> anyhow::Result<Box<dyn VerdictSigner>> {
+    let file_var = format!("{}_FILE", cfg.mnemonic_env);
+    if let Some(v) = plain {
+        std::env::set_var(&cfg.mnemonic_env, v);
+    }
+    if let Some(p) = file {
+        std::env::set_var(&file_var, p);
+    }
+    let r = cfg.verdict_key();
+    std::env::remove_var(&cfg.mnemonic_env);
+    std::env::remove_var(&file_var);
+    r
+}
+
+/// Q4: one source per run; a seed in a plain variable is refused (no setting yet: Task 3's).
+#[test]
+fn one_source_per_run() {
+    q4("Q4");
+}
+
+/// Q4's cases, under variable names with `tag` (tests run in parallel and share the process environment).
+fn q4(tag: &str) {
+    let d = dir(tag);
+    let f = file(&d, "seed", SEED.as_bytes(), 0o400);
+    let config = |v: &str| config(&format!("SCAAS_PQZ_VERIFIER_T2_{tag}_{v}"));
+    let c = config("CTL");
+    let s = start(&c, None, Some(&f)).expect("control: the seed file alone");
+    assert_eq!(s.kind(), MLDSA65);
+    let mut both = config("BOTH");
+    both.keystore = Some(d.join("keystore.json"));
+    refused(start(&both, None, Some(&f)), "both named");
+    refused(start(&config("NEITHER"), None, None), "neither");
+    refused(start(&config("PLAIN"), Some(SEED), None), "plain variable");
+    refused(
+        start(&config("PLAIN_FILE"), Some(SEED), Some(&f)),
+        "plain variable",
+    );
+    let mut ks = config("PLAIN_KS");
+    ks.keystore = Some(d.join("keystore.json"));
+    refused(start(&ks, Some(SEED), None), "plain variable");
+}
+
+/// Q5: no refusal of Q3's and Q4's cases holds a word of the seed, as a whole word. The search's control first: a
+/// refusal text with one word planted is found.
+#[test]
+fn refusals_hold_no_seed_word() {
+    assert_eq!(
+        seed_words_in("the seed file: word 5 (pelican) is not in the list"),
+        ["pelican"]
+    );
+    assert!(seed_words_in("the seed file: not a regular file, 23 words, want 24").is_empty());
+    // Q3's and Q4's cases once more here (the tests run in any order)
+    q3("q5-q3");
+    q4("Q5");
+    let seen = SEEN.lock().unwrap().clone();
+    assert!(seen.len() >= 16, "{} refusals", seen.len());
+    for t in &seen {
+        assert!(seed_words_in(t).is_empty(), "a seed word in: {t}");
+    }
+}

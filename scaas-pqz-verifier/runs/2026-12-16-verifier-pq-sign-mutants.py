@@ -20,6 +20,7 @@ PQ_KEY = f"{SVC} --test pq_key"
 KEY = "scaas-pqz-verifier/src/key.rs"
 LIB = "scaas-pqz-verifier/src/lib.rs"
 SECRET = f"{SVC} --test secret_file"
+SEEDF = f"{SVC} --test seed_file"
 
 TASKS = {
     "0a": [
@@ -172,6 +173,73 @@ TASKS = {
             [(KEY, "if mode & 0o077 != 0 {", "if false {")],
             SECRET,
             "group or other permission",
+        ),
+    ],
+    # Task 2: the seed from a secret file (Q2 to Q5)
+    "2": [
+        (
+            "2 the checksum check skipped (ua-rs)",
+            [
+                (
+                    "clients/ua-rs/src/wallet/mod.rs",
+                    "parse_in_normalized(bip39::Language::English, &joined)",
+                    "parse_in_normalized_without_checksum_check(bip39::Language::English, &joined)",
+                )
+            ],
+            SEEDF,
+            "bad checksum: not refused",
+        ),
+        ("2 the word-count check removed", [(KEY, "if n != 24 {", "if false {")], SEEDF, "words, want 24"),
+        (
+            "2 both sources resolved by preference (the keystore wins)",
+            [
+                (LIB, "(Some(_), Some(_)) => anyhow::bail!(", "(Some(_), Some(_)) if false => anyhow::bail!("),
+                (LIB, "(Some(ks), None) => {", "(Some(ks), _) => {"),
+            ],
+            SEEDF,
+            "both named",
+        ),
+        (
+            "2 the plain-variable seed accepted without the setting",
+            [(LIB, "if std::env::var_os(&self.mnemonic_env).is_some() {", "if false {")],
+            SEEDF,
+            "plain variable",
+        ),
+        (
+            "2 a word of the seed put into a refusal's text",
+            [
+                (
+                    KEY,
+                    'anyhow::bail!("{what}: {n} words, want 24");',
+                    'anyhow::bail!("{what}: {n} words, want 24: {text}");',
+                )
+            ],
+            SEEDF,
+            "a seed word in",
+        ),
+        (
+            "2 the account ignored",
+            [
+                (
+                    KEY,
+                    "        account,\n        index,\n        &[crate::purpose",
+                    "        0,\n        index,\n        &[crate::purpose",
+                )
+            ],
+            SEEDF,
+            "1/0",
+        ),
+        (
+            "2 the index ignored",
+            [
+                (
+                    KEY,
+                    "        account,\n        index,\n        &[crate::purpose",
+                    "        account,\n        0,\n        &[crate::purpose",
+                )
+            ],
+            SEEDF,
+            "0/1",
         ),
     ],
 }

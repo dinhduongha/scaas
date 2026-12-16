@@ -117,6 +117,51 @@ impl VerdictSigner for PqVerdictKey {
     }
 }
 
+/// The verdict key from a BIP-39 seed of 24 words in the secret file at `path` (VS-0014 key source (b)): read by
+/// [`read_secret_file`] (`what` names it in every refusal), UTF-8, exactly 24 words (the service's own count; `ua-rs` takes
+/// 12 to 24), each in the BIP-39 English list, its checksum `ua-rs`'s; the key `ua-rs` derives at `kind` / `account` /
+/// `index` by the UA PQ rule with an empty BIP-39 passphrase, into its per-key signer (the source wallet dropped there).
+/// Refusals name the reason and a word's position, never a word. Post-quantum kinds only (`mldsa65`, `mldsa44`).
+pub fn load_mnemonic_file(
+    path: &Path,
+    what: &str,
+    kind: u16,
+    account: u32,
+    index: u32,
+) -> anyhow::Result<Box<dyn VerdictSigner>> {
+    if !matches!(kind, MLDSA44 | MLDSA65) {
+        anyhow::bail!(
+            "kind {kind:#06x}: no signer from a seed in this service (VS-0014: mldsa65, mldsa44)"
+        );
+    }
+    let raw = read_secret_file(path, what)?;
+    let text = std::str::from_utf8(&raw).map_err(|_| anyhow::anyhow!("{what}: not UTF-8"))?;
+    let n = text.split_whitespace().count();
+    if n != 24 {
+        anyhow::bail!("{what}: {n} words, want 24");
+    }
+    if let Some(i) = text
+        .split_whitespace()
+        .position(|w| !scaas_ua::wallet::bip39_word_in_list(w))
+    {
+        anyhow::bail!("{what}: word {} is not in the BIP-39 English list", i + 1);
+    }
+    let signer = MlDsaSigner::from_mnemonic(
+        text,
+        "",
+        kind,
+        account,
+        index,
+        &[crate::purpose_pqz_verdict().0],
+    )
+    .map_err(|e| match e {
+        // 24 words of the list: ua-rs's only refusal left is the checksum
+        scaas_ua::wallet::Error::Argument => anyhow::anyhow!("{what}: bad checksum (BIP-39)"),
+        e => anyhow::anyhow!("{what}: no key derived ({e:?})"),
+    })?;
+    Ok(Box::new(PqVerdictKey(signer)))
+}
+
 /// The verdict key of kind `kind` from the keystore at `path` (the same v3 file and bounds for every kind; its 32 bytes are
 /// a `secp256k1` scalar or an ML-DSA seed ξ, the configuration naming which, CTR-PQZ-0028's Change of 2026-12-16). A kind
 /// this service has no signer for is a named error.

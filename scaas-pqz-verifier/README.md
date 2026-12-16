@@ -56,6 +56,14 @@ the user the verifier runs as); its type and mode are checked before it is read,
 at start, with no byte of the file in the error. The password buffer is zeroed after the key is built. The same reader
 serves the verifier's seed file. UNAUDITED.
 
+**The key from a seed file** ([VS-0014](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014), key source
+(b)): instead of `keystore`, the variable `<mnemonic_env>_FILE` (`SCAAS_PQZ_VERIFIER_MNEMONIC_FILE` by default) names a
+secret file holding a BIP-39 seed of exactly 24 English words (a trailing newline is fine), under the password file's
+rules (a regular file of 1 to 1,024 bytes, mode 0400). `ua-rs` checks the words and the checksum and derives the key of
+`key_kind` at `account` / `index` (0 / 0 by default) by the UA PQ rule with an empty BIP-39 passphrase, the key a wallet
+derives from that seed. Exactly one source per run: the keystore and the seed file both named, or neither, is refused;
+so is a seed in the plain variable `<mnemonic_env>`. No refusal carries a word of the seed. UNAUDITED.
+
 ## Operator rule: trusted nodes, or a majority
 
 **Under `rpc_policy = "failover"` (the default) every `rpc_urls` endpoint must be a node the verifier's operator trusts**
