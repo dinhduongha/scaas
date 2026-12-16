@@ -969,7 +969,7 @@ rate_per_minute = 1000
     scaas_pqz_verifier::check_verifier_ua(&rpc_nodes, &*key, cfg.registry, cfg.rpc_policy)
         .await
         .expect("the verifier UA is usable (Q11)");
-    let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, key, &cfg));
+    let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, key, &cfg).unwrap());
     let app = http::router(svc.clone(), &cfg);
 
     // the OFFCHAIN token naming the service's UA
@@ -1367,7 +1367,7 @@ async fn strict_majority_on_three_anvils(
         let nodes = Rpc::connect(&cfg.rpc_urls, CHAIN_ID).await.unwrap();
         let pqz: Pqz = Arc::new(|_: &[u8]| Ok(VALID));
         http::router(
-            Arc::new(Service::new(Arc::new(nodes), pqz, verdict_key(signer), cfg)),
+            Arc::new(Service::new(Arc::new(nodes), pqz, verdict_key(signer), cfg).unwrap()),
             cfg,
         )
     }

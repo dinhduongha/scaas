@@ -689,6 +689,18 @@ TASKS = {
             "strict_majority_over_one_node_is_refused",
         ),
         (
+            "RR1-B-2's class: Service::new panics on strict_majority over one node",
+            [
+                (
+                    LIB,
+                    "RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),",
+                    'RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes()).expect("strict")),',
+                )
+            ],
+            f"{SVC} --test service strict_majority_over_one_node_is_refused_by_the_constructor",
+            "one node, strict_majority: refused, not a panic",
+        ),
+        (
             "FR1-2 the cache read at the pinned registry",
             [
                 (

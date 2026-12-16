@@ -1242,13 +1242,19 @@ fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
 }
 
 impl Service {
+    /// The service over `chain` with the verdict key `signer` and the configuration `cfg`; `strict_majority` over fewer than
+    /// two nodes is the named refusal `Config::parse` makes (re-review RR1-B-2's class: a hand-built `Config` too).
     pub fn new(
         chain: Arc<dyn Chain>,
         pqz: Pqz,
         signer: impl VerdictSigner + 'static,
         cfg: &Config,
-    ) -> Self {
-        Self {
+    ) -> anyhow::Result<Self> {
+        let strict = match cfg.rpc_policy {
+            RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),
+            RpcPolicy::Failover => None,
+        };
+        Ok(Self {
             chain: chain.clone(),
             pqz,
             ua: signer.ua(),
@@ -1266,9 +1272,8 @@ impl Service {
             valid_secs: cfg.valid_minutes * 60,
             work: Semaphore::new(cfg.concurrency),
             keys: Mutex::default(),
-            strict: (cfg.rpc_policy == RpcPolicy::StrictMajority)
-                .then(|| strict_pool(chain.nodes()).expect("Config::parse: two rpc_urls or more")),
-        }
+            strict,
+        })
     }
 
     /// The verifier UA: the signer's address as a native id (`secp256k1`), else `uaOf(kind, pk)`.

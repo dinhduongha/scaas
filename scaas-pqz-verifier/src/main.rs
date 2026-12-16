@@ -38,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(scaas_pqz_verifier::offchain),
         signer,
         &cfg,
-    ));
+    )?);
     tracing::info!(verifier = %svc.ua(), key = %cfg.start_note(), set = pqz_ffi::stmt::SET, chain_id, registry = %cfg.registry,
         bind = %cfg.bind, "scaas-pqz-verifier");
     let listener = tokio::net::TcpListener::bind(cfg.bind).await?;

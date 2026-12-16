@@ -440,7 +440,7 @@ fn service(w: World, pqz: Pqz) -> Svc {
 fn service_with(w: World, pqz: Pqz, key: impl VerdictSigner + 'static) -> Svc {
     let fake = Arc::new(Fake(Mutex::new(w)));
     let cfg = Config::parse(&CONFIG).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, key, &cfg));
+    let svc = Arc::new(Service::new(fake.clone(), pqz, key, &cfg).unwrap());
     Svc {
         app: http::router(svc, &cfg),
         fake,
@@ -1534,7 +1534,8 @@ async fn silent_node_times_out_and_fails_over() {
         all_valid(),
         signer(),
         &Config::parse(&CONFIG).unwrap(),
-    );
+    )
+    .unwrap();
     let r = tokio::time::timeout(
         bound,
         svc.probe(ProbeRequest {
@@ -1881,7 +1882,7 @@ fn strict_service(w: World, pqz: Pqz) -> Svc {
         ..w
     })));
     let cfg = Config::parse(&strict_config()).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
+    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg).unwrap());
     Svc {
         app: http::router(svc, &cfg),
         fake,
@@ -2105,5 +2106,35 @@ async fn the_classifier_is_the_crates() {
     assert!(
         matches!(call(3).await, Err(ChainError::Rpc(_))),
         "Nethermind's own timeout"
+    );
+}
+
+/// Re-review RR1-B-2's class: `Service::new` on a hand-built `Config` (no `Config::parse`) with `strict_majority` over one
+/// node is the named refusal, never a panic; the control: two nodes build.
+#[test]
+fn strict_majority_over_one_node_is_refused_by_the_constructor() {
+    let mut cfg = Config::parse(&CONFIG).unwrap();
+    cfg.rpc_policy = scaas_pqz_verifier::RpcPolicy::StrictMajority;
+    let chain = |nodes| {
+        Arc::new(Fake(Mutex::new(World {
+            nodes,
+            ..World::default()
+        })))
+    };
+    let r = std::panic::catch_unwind(|| {
+        Service::new(chain(1), all_valid(), signer(), &cfg)
+            .err()
+            .map(|e| format!("{e:#}"))
+    });
+    assert_eq!(
+        r.ok(),
+        Some(Some(
+            "rpc_policy strict_majority: two rpc_urls or more".into()
+        )),
+        "one node, strict_majority: refused, not a panic"
+    );
+    assert!(
+        Service::new(chain(2), all_valid(), signer(), &cfg).is_ok(),
+        "control: two nodes"
     );
 }
