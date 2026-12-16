@@ -74,7 +74,7 @@
 #                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
-#   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 scripts/test_deps_current.py (ARCH-POS-0030's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
@@ -854,6 +854,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: checker self-test
         run: python3 scripts/test_docs_check.py
+      # the runner self-test checks that every fndsa-multi mutant loads, some on Aerie and Akita (group core, ARCH-POS-0024)
+      - name: vendor/ group core at its pins
+        run: |
+          scripts/vendor.sh install core
+          scripts/vendor.sh check core
       - name: shared mutant runner self-test (review CX56 X-3)
         run: python3 -I runs/test_mutants_lib.py
       - name: register, links, lint, diagrams (C1-C11)

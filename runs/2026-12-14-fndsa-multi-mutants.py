@@ -444,8 +444,11 @@ TASKS = {
         (
             "the count comparison skipped (Aerie RecordCount)",
             [(TRANSPORT, "    if public_keys.len() != records {", "    if false {")],
-            crate(VERIFY, "frames_other_than_the_round3_per_record_frame_are_bad_frame"),
-            "frames_other_than_the_round3_per_record_frame_are_bad_frame ... FAILED",
+            # CI run 49784225822: since Task 15 A-1 (0cb294556) check_frame refuses records != count before Aerie's
+            # verify runs, so no fndsa-multi test reaches this check; Aerie's own test of it does
+            upstream("aerie-falcon", "--lib",
+                     "protocol::transport::tests::verifier_rejects_setup_record_mismatch_before_body_decode"),
+            "verifier_rejects_setup_record_mismatch_before_body_decode ... FAILED",
         ),
         (
             "the common-salt frame accepted",
@@ -1052,7 +1055,7 @@ TASKS = {
             "add-schedule.py accepting eight rows without k = 10 (k 11 beside k 9)",
             [(ADD_SCHED, 'sorted(r["k"] for r in m) != list(MULTI_K)', 'sorted(r["k"] for r in m)[:7] != list(MULTI_K)[:7]')],
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
-            "AssertionError: --fndsa-multi k 11",
+            "AssertionError: --fndsa-multi k 10 absent, k 11 beside k 9",  # CI run 49784225822: the case that kills it
         ),
         (
             "k computed so that 513 to 1,024 fall on row[9]",
@@ -1574,6 +1577,11 @@ PREP_PLUGIN = (
 
 # Task 9's wasm32 run (backends.sh wasm32): the target and the pinned wasm-bindgen CLI, as ci.yml installs them (review RR1-2)
 PREP_WASM32 = "rustup target add wasm32-unknown-unknown && cargo install wasm-bindgen-cli --version =0.2.130 --locked"
+# Task 10's fuzz rows (fuzz/build.sh): clang-18 and libFuzzer, as ci.yml's pqz job installs them (CI run 49784225822:
+# t10's baseline rc 127 without them)
+PREP_FUZZ = (
+    "sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 lld-18 libclang-rt-18-dev"
+)
 
 
 def prep_corpus(var, ks):
@@ -1590,6 +1598,7 @@ def prepare(mutants):
     parts = [
         PREP_PLUGIN if "run-tests.sh" in cmds or "test-session.sh test" in cmds else None,
         PREP_WASM32 if "backends.sh wasm32" in cmds else None,
+        PREP_FUZZ if "fuzz/build.sh" in cmds else None,
         prep_corpus("FNDSA_MULTI_CORPUS_BASE", "3 4 5 6 7 8 9") if "FNDSA_MULTI_CORPUS_BASE" in cmds else None,
         prep_corpus("FNDSA_MULTI_CORPUS", "10") if "${FNDSA_MULTI_CORPUS:?" in cmds else None,
     ]

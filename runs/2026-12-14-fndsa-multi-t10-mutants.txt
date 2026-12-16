@@ -1,4 +1,4 @@
-# t10 mutants at commit 935a8d7e6 (name | outcome | test)
+# t10 mutants at commit 87f6033f0 (name | outcome | test)
 the fuzz oracle's honest-input match inverted (a kat input counted as edited) | killed | pqz-core/fuzz/run.sh fndsa_multi 10 ../../build/fuzz-mutant/log'
 the fuzz seeds' honest file written without its first kat input | killed | python3 -I pqz-core/fuzz/seeds.py $T'
 the fuzz target's -max_len below the longest kat input | killed | pqz-core/fuzz/run.sh fndsa_multi 10 ../../build/fuzz-mutant/log'

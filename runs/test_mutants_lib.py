@@ -433,6 +433,33 @@ class FndsaRunner(unittest.TestCase):
             self.assertIn("rustup target add wasm32-unknown-unknown", r.PREPARE[t] or "", t)
             self.assertIn(pin, r.PREPARE[t] or "", t)
 
+    def test_fuzz_tasks_prepare_cis_clang(self):
+        # fndsa-multi CI t10: fuzz/build.sh links with clang-18 and libFuzzer, which ci.yml's pqz job installs and a fresh
+        # mutants runner lacks (baseline rc 127)
+        apt = re.search(r"sudo apt-get install [^\n]*clang-18[^\n]*", (ROOT / ".github/workflows/ci.yml").read_text()).group(0)
+        spec = importlib.util.spec_from_file_location("fndsa_runner", self.RUNNER)
+        r = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(r)
+        fuzz = [t for t, ms in r.TASKS.items() if any("fuzz/build.sh" in m[2] for m in ms)]
+        self.assertIn("t10", fuzz)
+        for t in fuzz:
+            self.assertIn(apt, r.PREPARE[t] or "", t)
+
+    def test_docs_job_installs_the_runners_vendor_groups(self):
+        # fndsa-multi CI docs: test_every_task_loads reads the runner's targets under vendor/; ci.yml's docs job (which
+        # runs this suite) installs every vendor.sh group holding one (no group named: all)
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        docs = re.split(r"\n  [\w-]+:\n", ci.split("\n  docs:\n", 1)[1], maxsplit=1)[0]
+        inst = re.search(r"scripts/vendor\.sh install([^\n]*)", docs)
+        self.assertIsNotNone(inst, "the docs job installs no vendor/ package")
+        pins = (ROOT / "scripts/vendor.sh").read_text().split("\nPINS='\n", 1)[1].split("\n'", 1)[0]
+        group = dict(ln.split("|")[1::-1] for ln in pins.splitlines())
+        want = set(inst[1].split()) or set(group.values())
+        dirs = set(re.findall(r'"vendor/([^/"]+)/', self.RUNNER.read_text()))
+        self.assertTrue(dirs, "the runner names no vendor/ target (the test reads nothing)")
+        for d in sorted(dirs):
+            self.assertIn(group[d], want, f"vendor/{d} (group {group[d]}) not installed by the docs job")
+
 
 class ListTasks(unittest.TestCase):
     def setUp(self):
