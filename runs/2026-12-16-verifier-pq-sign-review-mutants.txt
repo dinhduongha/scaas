@@ -1,7 +1,6 @@
-# review mutants at commit 9b7ba1f73 (name | outcome | test)
+# review mutants at commit fe351a030 (name | outcome | test)
 CX-8 the path's range check removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
 CX-1 the declared kdf's shape not required | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
-CX-2 the keystore read again for the decrypt | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 CX-2 the MAC check removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 CX-7 the secret file opened blocking | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --lib a_fifo_is_opened_without_blocking
 CX-3 an unanswered PRECOMPILE() read as a precompile | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
@@ -19,4 +18,4 @@ E-2 ml-dsa's zeroize feature off | killed | CARGO_INCREMENTAL=0 ../../scripts/ca
 F-3 another name of ua-rs in the service | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test pq_key names_only_the_signer_of_ua_rs
 CX-10 the seed logged by tracing | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file the_binary_s_output_holds_no_seed_word
 B-5 account and index beside the keystore allowed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
-20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded
+19 mutants, 19 killed, 0 survived (0 killed elsewhere), 0 not loaded

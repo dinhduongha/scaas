@@ -22,3 +22,20 @@ scripts/format.sh --check (all languages; pinned tools: forge, Dart 3.14.1) | a7
 docs_check check / paths | a75bcb9d8 | 0 | 0 errors (8 budget warnings, as before) / 0 machine paths
 decisions_split --check | a75bcb9d8 | 0 | 1382 entry files, 0 problems
 chain_profile_rename_check | a75bcb9d8 | 0 | 0 hits
+
+# re-review 1 fixes 05b1e4052..fe351a030 (source edits: scaas-pqz-verifier only; no Cargo.toml or Cargo.lock moved, so no
+# deny / audit rerun; ua-rs, scaas-rpc, scaas-sdk sources untouched). Gates at fe351a030.
+G-svc default: cargo test --locked (every suite) | fe351a030 | 0 | 14 suites ok: service 45, keystore 8, usable 7, pq_key 6, secret_file 6, seed_file 5, verdict_key 4, lib 4, normal_mode 3, bounds 2, verdict_fixture 1, others; anvil 3 ignored
+G-svc default: cargo clippy --locked --all-targets -D warnings | fe351a030 | 0 | clean
+G-svc n2048-kmax1024: test --no-default-features --features set-<set> --bins --lib --test service | fe351a030 | 0 | lib 4, service 45
+G-svc n2560-kmax16384: same | fe351a030 | 0 | lib 4, service 45
+G-svc n2816-kmax65536: same | fe351a030 | 0 | lib 4, service 45
+G-anvil: cargo test --test anvil -- --ignored (foundry's anvil) | fe351a030 | 0 | 3 passed (verdict_lands_on_anvil, mldsa65_verdict_lands_on_anvil, verifier_ua_usable_before_it_serves)
+mutants rr1 (12, one per re-review 1 check) | fe351a030 | 0 | 12 killed
+mutants 0a (RR1-A-1: the shared-store mutant repaired) | fe351a030 | 0 | 6 killed
+mutants 4 (on the usable_at rewrite) | fe351a030 | 0 | 6 killed
+mutants review (19; CX-2's read-again dropped as equivalent since FR1-3) | fe351a030 | 0 | 19 killed
+scripts/format.sh --check (all languages; pinned tools: forge, Dart 3.14.1) | fe351a030 | 0 | ok
+docs_check check / paths | fe351a030 | 0 | 0 errors (8 budget warnings, as before) / 0 machine paths
+decisions_split --check | fe351a030 | 0 | 1382 entry files, 0 problems
+chain_profile_rename_check | fe351a030 | 0 | 0 hits
