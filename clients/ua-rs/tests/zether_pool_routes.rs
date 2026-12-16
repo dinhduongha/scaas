@@ -39,9 +39,9 @@ use scaas_ua::ua_portable::{
 };
 use scaas_ua::wallet::{
     msig_sig, msig_sig_app, msig_sig_current, msig_slot_sig_current, registration_typed_data,
-    scaas_typed_data, sign_scaas, sign_scaas_bls_multi, ua_sig, ua_sig_app, webauthn_challenge,
-    Error, Expect, KeyRef, NativeKey, Network, SignRequest, Signer, Slot, TypedData, UaKey,
-    UaSigRequest, Wallet,
+    scaas_typed_data, sign_scaas, sign_scaas_bls_multi, sign_typed_by, ua_sig, ua_sig_app,
+    webauthn_challenge, Error, Expect, KeyRef, NativeKey, Network, SignRequest, Signer, Slot,
+    TypedData, UaKey, UaSigRequest, Wallet,
 };
 use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
@@ -431,6 +431,18 @@ fn generic_route_refuses_the_pool_structs() {
                 "{name}: sign_scaas, {who}: control"
             );
         }
+        // review A-4 (call 13 (a)): the generic typed route under a checked expectation signs no pool struct either
+        let c = Counted::new(&nat);
+        assert_eq!(
+            sign_typed_by(&c, &td, ex.clone()).err(),
+            Some(Error::Argument),
+            "{name}: sign_typed_by, native key"
+        );
+        assert_eq!(c.count(), 0, "{name}: sign_typed_by: nothing signed");
+        assert!(
+            sign_typed_by(&c, &other, other_ex.clone()).is_ok(),
+            "{name}: sign_typed_by: control"
+        );
         let c = Counted::new(&bls[0]);
         assert_eq!(
             sign_scaas_bls_multi(&c, &d, &td, ex.clone()).err(),

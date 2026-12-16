@@ -659,8 +659,13 @@ impl NativeKey {
     }
 }
 
-/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy).
+/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy). The pool's
+/// four statements and `UAZetherPoolExclude` are `Argument` under a checked expectation (review A-4, plan call 13 (a):
+/// only the pool's checked calls sign them); `Expect::Any` signs the value as supplied (class (d)).
 pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result<Vec<u8>> {
+    if pool_struct(td) && !matches!(expect, Expect::Any(_)) {
+        return Err(Error::Argument);
+    }
     let req = eip712::request(td)?;
     let SignRequest::Eip712 {
         domain_separator,
