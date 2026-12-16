@@ -1104,7 +1104,7 @@ void main() {
   });
 
   test('custody_attest_rows', () async {
-    // typed.json `attesting` (6) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
+    // typed.json `attesting` (7) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
     // keccak256("custody.key.A")) through the spend door: the own three each the cosigner row's; another seed's refused
     final tv = pvec('typed.json'), c = tv['custody'], sc = c['scenario'];
     final w = await W(sc['seeds']['A'] as String);
@@ -1117,14 +1117,14 @@ void main() {
     final h = await handles();
     h.pushSigner(k: a);
     final reg = hx(keccak(bytes(sc['kemRecords']['A1']['kemPk'])));
-    count(c['attesting'], 6, 'attesting');
+    count(c['attesting'], 7, 'attesting');
     for (final r in c['attesting'] as List) {
       final role = r['role'] as int, name = r['name'];
       final twin = (c['checks'] as List).firstWhere((x) => x['name'] == 'role$role/native');
       final Map rec;
       if (role == 1) {
         rec = {
-          'deposit': {'domain': typedDom(tv), 'deposit': r['deposit'], 'payee': null, 'delivery': r['delivery']},
+          'deposit': {'domain': typedDom(r as Map), 'deposit': r['deposit'], 'payee': null, 'delivery': r['delivery']},
         };
       } else if (role == 2) {
         rec = {

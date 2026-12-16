@@ -383,8 +383,8 @@ impl Signer for Counting<'_> {
     }
 }
 
-fn pool_domain() -> PoolDomain {
-    let d = &typed()["domain"];
+/// A row's EIP-712 domain as the pool's (review cx-F-5: a role-1 attesting row names its deposit's domain).
+fn domain_of(d: &Value) -> PoolDomain {
     PoolDomain {
         contract: b20(&d["verifyingContract"]),
         chain_id: num(&d["chainId"]),
@@ -409,17 +409,17 @@ fn registered_a1() -> Word {
 }
 
 /// Every `attesting` row on seed A's handle, signed by member A: the own three signed (their digests the rows', their
-/// signatures the cosigner rows' attestations, each verified by the check), the three of seed B refused with nothing
-/// signed.
+/// signatures the cosigner rows' attestations, each verified by the check), the three of seed B and the own deposit on
+/// another contract's domain (review cx-F-5) refused with nothing signed.
 #[test]
 fn attesting_rows() {
     let s = scene();
     let t = typed();
     let rows = t["custody"]["attesting"].as_array().unwrap();
-    assert_eq!(rows.len(), 6);
-    let dom = pool_domain();
+    assert_eq!(rows.len(), 7);
     let reg = registered_a1();
     for r in rows {
+        let dom = r.get("domain").map(domain_of);
         let key = Counting(&s.a, AtomicUsize::new(0));
         let (kem, req) = (
             r.get("record").map(kem_record_or_none),
@@ -427,7 +427,7 @@ fn attesting_rows() {
         );
         let rec = match num(&r["role"]) {
             1 => CustodyRecord::Deposit {
-                domain: &dom,
+                domain: dom.as_ref().unwrap(),
                 deposit: &r["deposit"],
                 payee: None,
                 delivery: &r["delivery"],
@@ -474,7 +474,7 @@ fn ua_member_attests_by_ua_message() {
         s.h.custody_attest(
             &s.b,
             CustodyRecord::Deposit {
-                domain: &pool_domain(),
+                domain: &domain_of(&r["domain"]),
                 deposit: &r["deposit"],
                 payee: None,
                 delivery: &r["delivery"],
@@ -500,7 +500,7 @@ fn attesting_call_takes_no_digest() {
     let s = scene();
     let t = typed();
     let r = &t["custody"]["attesting"][0];
-    let dom = pool_domain();
+    let dom = domain_of(&r["domain"]);
     let call = |dep: &Value| {
         let key = Counting(&s.a, AtomicUsize::new(0));
         let c = code(s.h.custody_attest(
@@ -538,7 +538,7 @@ fn role1_payee_deposit_attested_for_its_payee_only() {
     let t = typed();
     let x = payee(&t["custody"]["scenario"]["payees"]["X"]).unwrap();
     let r = &t["custody"]["attesting"][0];
-    let dom = pool_domain();
+    let dom = domain_of(&r["domain"]);
     let call = |dep: &Value, p: Option<&PayeeTerms>| {
         s.h.custody_attest(
             &s.a,

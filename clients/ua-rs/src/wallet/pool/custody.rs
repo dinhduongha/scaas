@@ -400,7 +400,10 @@ impl ZetherPoolSpend {
     ) -> Result<TypedData> {
         check_named(DEPOSIT_FIELDS, deposit)?;
         let w = |k: &str| word_of("bytes32", get(deposit, k)?);
+        // review cx-F-5 (ZAP-0053 role 1: this seed built what the record commits to): the deposit's domain is this
+        // handle's token, as its chain word and depositor are the handle's
         if d.chain_uid != self.chain_uid
+            || d.contract != self.token
             || w("chainUid")? != self.chain_uid
             || w("depositor")? != self.ua
         {

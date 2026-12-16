@@ -155,7 +155,7 @@
   }
  ],
  "custody": {
-  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds; checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed).",
+  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds; checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
   "domain": {
    "name": "SCaaS UA Portable",
    "version": "1"
@@ -363,16 +363,16 @@
    {
     "name": "role1/native",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
       "role": 1,
-      "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332"
+      "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9"
      },
      "signerKind": 1,
-     "signature": "0xc241a56f3367555442c4032623b64bd123a3ff57299eba449d7af737d8e2001e589f0e9b65d9fc3283aa6c02e16e416ac351875e4f83afda9d74568e7f1d6be91b"
+     "signature": "0x2dd789930cc4694e3ece02d561074678fd06791c252e1469c1fa066bd608b1a17c745292fbbf8a9a2f20fe0b8a6b97ad3c25596188e18ac19497a348a6b86b051c"
     },
     "payee": null,
     "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
@@ -381,16 +381,16 @@
    {
     "name": "role1/ua",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x8da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba",
       "role": 1,
-      "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332"
+      "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9"
      },
      "signerKind": 264,
-     "signature": "0x64cd2f70833d4f24e40a62793dfcc0476eb401c62b7c064db10bc7cfb11c1f1607a74f700b5dd9a70485f5beb39ec4046d25b253deb98501b13b0c5228d7bfe91c"
+     "signature": "0x970d050e0d7840b9da91b4c78001ca66ff12074966c812c0ee5224b28bf2b3072fe3984a15e6f5b1b249f6ea239e097f09ca2000cc1470d2ddd1935cb5a5998a1b"
     },
     "payee": null,
     "member": "0x8da5bec35af0c54828bc946d20d694001fc59fc2895adef0d140573546ee8aba",
@@ -461,16 +461,16 @@
    {
     "name": "names-C-signed-by-A",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002b16adf230e245cdbb2ff7c0df060ef386845de9",
       "role": 1,
-      "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332"
+      "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9"
      },
      "signerKind": 1,
-     "signature": "0xc57f60f81b5146d5157fbcc7bd63d9726446def9dc9b8b9d277899c30bfc352b3321e554c1091a39b07393a1bdff0ef57e53e4346c80acafc10e694b3f701b231b"
+     "signature": "0x4b776c584916caac20f3f88acc376c55abdb34880a1a1088cc0089efb71befc44f44cc80a6cd0380b2905cf1512b821a3667ae701490670ffc133aa8b10c10221b"
     },
     "payee": null,
     "outcome": "Argument"
@@ -478,16 +478,16 @@
    {
     "name": "not-a-member",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x000000000000000000000000512d52805c8b1bf56799fb3b9dd438a454be9819",
       "role": 1,
-      "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332"
+      "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9"
      },
      "signerKind": 1,
-     "signature": "0x36ed39ce6498018b0c08510635b4a9717ef2450c83193076772d99a0ad5a7ecf7006140480d48a81ebcbef62d181016ad3ce5f89997b11990fe8cc9a548c3da61b"
+     "signature": "0x08ed45ad8f254a771b03d48058701f7f5cd6e6b6ab2321d9da32feecbd87e4b814be117ad17e906cb1ff16cbd5dacfda53290f7cf32a79947e442e5d3f6fb8931b"
     },
     "payee": null,
     "outcome": "Argument"
@@ -495,7 +495,7 @@
    {
     "name": "another-record-digest",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
@@ -676,16 +676,16 @@
    {
     "name": "role1/payee-X",
     "role": 1,
-    "asked": "0xe57abd7e210aced0a8c816c2ab253591e1b5f31b72f2a0d16eae4a7c81cc7e7a",
+    "asked": "0x5041b2b23a078ceb27f26d37c03ca7a87943fed93b25109a6d6387f7d5d97bf4",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
       "role": 1,
-      "recordDigest": "0x1fdbf33a04ab63eef464be476225d084b21fe486cea1b93e31e30a78993d45b8"
+      "recordDigest": "0x6df431d475b0a054853dce58c45f063bae8d21617c25dc32d6bcba0f6644f400"
      },
      "signerKind": 1,
-     "signature": "0x38e776330504515cb31398e6876a14ae1ed48333ec61845b065dd60d024b948721638dd3eed53ce34a37048b43c65b0e19729e795f487165070f5691f354fd4a1c"
+     "signature": "0x5428e9aab8e7c3d408fb78ac14426c8de53b146e881a2303bffa2c89f9eacfa1394e8eb83bd14b71e5c349d539d920e00d2637ab5d889cb0e45ffa5ae10848e21c"
     },
     "payee": {
      "recipient": "0xb276c9623081b2eedafdc5e9cb94da49bcb3fd00ab73d67c36dcf3df62180552",
@@ -700,16 +700,16 @@
    {
     "name": "role1/payee-X-beside-Y",
     "role": 1,
-    "asked": "0xe57abd7e210aced0a8c816c2ab253591e1b5f31b72f2a0d16eae4a7c81cc7e7a",
+    "asked": "0x5041b2b23a078ceb27f26d37c03ca7a87943fed93b25109a6d6387f7d5d97bf4",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
       "role": 1,
-      "recordDigest": "0x1fdbf33a04ab63eef464be476225d084b21fe486cea1b93e31e30a78993d45b8"
+      "recordDigest": "0x6df431d475b0a054853dce58c45f063bae8d21617c25dc32d6bcba0f6644f400"
      },
      "signerKind": 1,
-     "signature": "0x38e776330504515cb31398e6876a14ae1ed48333ec61845b065dd60d024b948721638dd3eed53ce34a37048b43c65b0e19729e795f487165070f5691f354fd4a1c"
+     "signature": "0x5428e9aab8e7c3d408fb78ac14426c8de53b146e881a2303bffa2c89f9eacfa1394e8eb83bd14b71e5c349d539d920e00d2637ab5d889cb0e45ffa5ae10848e21c"
     },
     "payee": {
      "recipient": "0xfbd3fb84540b129beaa99ab310b45ccc678d3551efc6bbcf1a9f31a2ebf70eee",
@@ -723,16 +723,16 @@
    {
     "name": "role1/payee-X-beside-self",
     "role": 1,
-    "asked": "0xe57abd7e210aced0a8c816c2ab253591e1b5f31b72f2a0d16eae4a7c81cc7e7a",
+    "asked": "0x5041b2b23a078ceb27f26d37c03ca7a87943fed93b25109a6d6387f7d5d97bf4",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
       "role": 1,
-      "recordDigest": "0x1fdbf33a04ab63eef464be476225d084b21fe486cea1b93e31e30a78993d45b8"
+      "recordDigest": "0x6df431d475b0a054853dce58c45f063bae8d21617c25dc32d6bcba0f6644f400"
      },
      "signerKind": 1,
-     "signature": "0x38e776330504515cb31398e6876a14ae1ed48333ec61845b065dd60d024b948721638dd3eed53ce34a37048b43c65b0e19729e795f487165070f5691f354fd4a1c"
+     "signature": "0x5428e9aab8e7c3d408fb78ac14426c8de53b146e881a2303bffa2c89f9eacfa1394e8eb83bd14b71e5c349d539d920e00d2637ab5d889cb0e45ffa5ae10848e21c"
     },
     "payee": null,
     "outcome": "Argument"
@@ -740,16 +740,16 @@
    {
     "name": "role1/self-beside-X",
     "role": 1,
-    "asked": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+    "asked": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
     "attestation": {
      "message": {
       "msig": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
       "member": "0x0000000000000000000000002d1857bde4a4875321f6333baac70a00acfd2a89",
       "role": 1,
-      "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332"
+      "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9"
      },
      "signerKind": 1,
-     "signature": "0xc241a56f3367555442c4032623b64bd123a3ff57299eba449d7af737d8e2001e589f0e9b65d9fc3283aa6c02e16e416ac351875e4f83afda9d74568e7f1d6be91b"
+     "signature": "0x2dd789930cc4694e3ece02d561074678fd06791c252e1469c1fa066bd608b1a17c745292fbbf8a9a2f20fe0b8a6b97ad3c25596188e18ac19497a348a6b86b051c"
     },
     "payee": {
      "recipient": "0xb276c9623081b2eedafdc5e9cb94da49bcb3fd00ab73d67c36dcf3df62180552",
@@ -766,6 +766,13 @@
     "name": "role1/own",
     "role": 1,
     "seed": "pq_kat",
+    "domain": {
+     "name": "SCaaS ZetherToken",
+     "version": "1",
+     "chainId": 22779,
+     "verifyingContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+     "salt": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+    },
     "deposit": {
      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
      "depositor": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
@@ -784,9 +791,9 @@
      "creatorMemo": "0x"
     },
     "outcome": "signed",
-    "recordDigest": "0x543eccbeb31be4203ccf0614028dce92f52cc59e0e00ebe26edd312eb9e7f332",
+    "recordDigest": "0x4082558737ecc04c5d7798bc0d5ce1b494202daeb6b9d4b9e0bcb24de7fa03f9",
     "depositRecord": {
-     "depositDigest": "0xc27672671ef0a8f5c902dc19cd3dc652f4b55c79b00c7c26611cb40ca45c2f4d",
+     "depositDigest": "0x51d251632da1064be9765b77c6f77abb1141e6a30d626f4d0cae6b0a874844f6",
      "payee": null
     }
    },
@@ -794,11 +801,48 @@
     "name": "role1/another-seed",
     "role": 1,
     "seed": "pq_kat",
+    "domain": {
+     "name": "SCaaS ZetherToken",
+     "version": "1",
+     "chainId": 22779,
+     "verifyingContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+     "salt": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+    },
     "deposit": {
      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
      "depositor": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
      "denomination": 1000000,
      "rightPair": "0x4574fb9906eeb1d74dcab4bfb443f5cabb154db0e8757b7f742bb7439080ebd2",
+     "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+     "nonce": 4,
+     "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "validUntilBlock": 998000
+    },
+    "request": null,
+    "delivery": {
+     "kemScheme": 0,
+     "kemCt": "0x",
+     "sealedNote": "0x",
+     "creatorMemo": "0x"
+    },
+    "outcome": "Argument"
+   },
+   {
+    "name": "role1/another-contract",
+    "role": 1,
+    "seed": "pq_kat",
+    "domain": {
+     "name": "SCaaS ZetherToken",
+     "version": "1",
+     "chainId": 22779,
+     "verifyingContract": "0x7a11ce0000000000000000000000000000000001",
+     "salt": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+    },
+    "deposit": {
+     "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+     "depositor": "0x8ab7d4bf99858cad5f2abb07d15c6e0f4a41cd461fa45ec7ad1a5b6347ee7a3c",
+     "denomination": 1000000,
+     "rightPair": "0x2e4796cafe4c589539160d16a34d66a5d2fbe8eb842a013122ef422b18e5a51b",
      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
      "nonce": 4,
      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",

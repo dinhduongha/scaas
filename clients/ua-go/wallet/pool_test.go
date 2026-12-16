@@ -910,7 +910,7 @@ func TestPoolCustodyRows(t *testing.T) {
 }
 
 func TestPoolCustodyAttestRows(t *testing.T) {
-	// typed.json `attesting` (6) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
+	// typed.json `attesting` (7) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
 	// keccak256("custody.key.A")) through the spend door: the own three each the cosigner row's; another seed's refused
 	f, tv := newPool(t), poolVec(t, "typed.json")
 	c := o(tv["custody"])
@@ -923,7 +923,7 @@ func TestPoolCustodyAttestRows(t *testing.T) {
 	h := &PoolHandles{Signers: []*Key{a}}
 	reg := hx(kk(b(o(o(sc["kemRecords"])["A1"])["kemPk"])))
 	at := rows(c["attesting"])
-	eq(t, "attesting", len(at), 6)
+	eq(t, "attesting", len(at), 7)
 	for _, r := range at {
 		role := n32(r["role"])
 		var twin obj
@@ -935,7 +935,7 @@ func TestPoolCustodyAttestRows(t *testing.T) {
 		var rec obj
 		switch role {
 		case 1:
-			rec = obj{"deposit": obj{"domain": typedDom(tv), "deposit": r["deposit"], "payee": nil, "delivery": r["delivery"]}}
+			rec = obj{"deposit": obj{"domain": typedDom(r), "deposit": r["deposit"], "payee": nil, "delivery": r["delivery"]}}
 		case 2:
 			rec = obj{"kemRecord": merge(o(r["record"]), obj{"kemPkHash": hx(kk(b(o(r["record"])["kemPk"])))})}
 		default:

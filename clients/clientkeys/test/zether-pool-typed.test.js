@@ -186,6 +186,7 @@ test("custody: the attesting call's records, seed A's signed and seed B's refuse
     [
       ["role1/own", "signed"],
       ["role1/another-seed", "Argument"],
+      ["role1/another-contract", "Argument"],
       ["role2/own", "signed"],
       ["role2/another-seed", "Argument"],
       ["role3/own", "signed"],
@@ -203,6 +204,12 @@ test("custody: the attesting call's records, seed A's signed and seed B's refuse
   const [own, other] = custody.attesting.slice(0, 2).map((r) => r.deposit);
   assert.notEqual(own.rightPair, other.rightPair);
   assert.deepEqual({ ...own, rightPair: 0 }, { ...other, rightPair: 0 });
+  // review cx-F-5: role 1 names its deposit's domain, the scenario token's; the other contract's row differs in it alone
+  const [ownRow, , contract] = custody.attesting;
+  assert.equal(ownRow.domain.verifyingContract, sc.token);
+  assert.equal(contract.domain.verifyingContract, file.domain.verifyingContract);
+  assert.notEqual(contract.domain.verifyingContract, sc.token);
+  assert.deepEqual([contract.deposit, contract.delivery], [ownRow.deposit, ownRow.delivery]);
 });
 
 // Task 7's follow-up (spec fix of 2026-12-14, the Codex full read, C-1, controller call 298; ZAP-0053 "Role 1 binds the

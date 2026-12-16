@@ -974,7 +974,7 @@ static void custody_rows() {
 }
 
 static void custody_attest_rows() {
-    // typed.json `attesting` (6) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
+    // typed.json `attesting` (7) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
     // keccak256("custody.key.A")) through the spend door: the own three each the cosigner row's; another seed's refused
     json tv = pvec("typed.json"), c = tv["custody"], sc = c["scenario"];
     const Wallet &w = W(sc["seeds"]["A"].get<std::string>());
@@ -984,7 +984,7 @@ static void custody_attest_rows() {
     PoolHandles h;
     h.signers = {&a};
     std::string reg = hx(keccak256(bytes(sc["kemRecords"]["A1"]["kemPk"])));
-    EQ(c["attesting"].size(), 6, "attesting");
+    EQ(c["attesting"].size(), 7, "attesting");
     for (auto &r : c["attesting"]) {
         int role = r["role"].get<int>();
         std::string name = r["name"].get<std::string>();
@@ -995,7 +995,7 @@ static void custody_attest_rows() {
         json rec;
         if (role == 1)
             rec = {{"deposit",
-                    {{"domain", typed_dom(tv)},
+                    {{"domain", typed_dom(r)},
                      {"deposit", r["deposit"]},
                      {"payee", nullptr},
                      {"delivery", r["delivery"]}}}};

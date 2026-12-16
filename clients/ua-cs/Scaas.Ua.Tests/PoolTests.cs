@@ -937,7 +937,7 @@ public class PoolTests : IDisposable
     [Fact]
     public void CustodyAttestRows()
     {
-        // typed.json `attesting` (6) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
+        // typed.json `attesting` (7) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
         // keccak256("custody.key.A")) through the spend door: the own three each the cosigner row's; another seed's refused
         var tv = PV("typed.json");
         var c = tv["custody"]!;
@@ -948,14 +948,14 @@ public class PoolTests : IDisposable
         var h = new PoolHandles(Signers: [a]);
         var reg = Hx(Kk(B(sc["kemRecords"]!["A1"]!["kemPk"])));
         var at = Rows(c["attesting"]);
-        Assert.Equal(6, at.Count);
+        Assert.Equal(7, at.Count);
         foreach (var r in at)
         {
             var role = I(r!["role"]);
             var twin = Rows(c["checks"]).First(x => S(x!["name"]) == $"role{role}/native")!;
             JsonObject rec = role switch
             {
-                1 => new() { ["deposit"] = new JsonObject { ["domain"] = Dom(tv), ["deposit"] = C(r["deposit"]), ["payee"] = null, ["delivery"] = C(r["delivery"]) } },
+                1 => new() { ["deposit"] = new JsonObject { ["domain"] = Dom(r), ["deposit"] = C(r["deposit"]), ["payee"] = null, ["delivery"] = C(r["delivery"]) } },
                 2 => new() { ["kemRecord"] = Merge(r["record"]!, new JsonObject { ["kemPkHash"] = Hx(Kk(B(r["record"]!["kemPk"]))) }) },
                 _ => new() { ["request"] = new JsonObject { ["record"] = C(r["record"]), ["registered"] = reg } },
             };

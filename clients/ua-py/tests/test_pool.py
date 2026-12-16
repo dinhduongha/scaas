@@ -730,8 +730,8 @@ class PoolTyped(PoolRows):
 
     T = json.loads((POOL / "typed.json").read_text())
 
-    def dom(self):
-        d = self.T["domain"]
+    def dom(self, src=None):
+        d = (src or self.T)["domain"]
         return {"contract": d["verifyingContract"], "chainId": d["chainId"], "chainUid": d["salt"]}
 
     def test_typehashes(self):
@@ -967,7 +967,7 @@ class PoolPayment(PoolRows):
 
 
 class PoolCustodyAttest(PoolRows):
-    """typed.json `attesting` (6) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
+    """typed.json `attesting` (7) on seed A's handle for the scenario's msig, signed by member A (its native key imported,
     `keccak256("custody.key.A")`) through the spend door: the own three each the cosigner row's; another seed's refused."""
 
     T, dom = PoolTyped.T, PoolTyped.dom
@@ -980,13 +980,18 @@ class PoolCustodyAttest(PoolRows):
         h = W.PoolHandles(signers=[a])
         reg = hx(kk(b(sc["kemRecords"]["A1"]["kemPk"])))
         rows = self.T["custody"]["attesting"]
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 7)
         for r in rows:
             role = r["role"]
             twin = next(x for x in self.T["custody"]["checks"] if x["name"] == f"role{role}/native")
             if role == 1:
                 rec = {
-                    "deposit": {"domain": self.dom(), "deposit": r["deposit"], "payee": None, "delivery": r["delivery"]}
+                    "deposit": {
+                        "domain": self.dom(r),
+                        "deposit": r["deposit"],
+                        "payee": None,
+                        "delivery": r["delivery"],
+                    }
                 }
             elif role == 2:
                 rec = {"kemRecord": {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}}

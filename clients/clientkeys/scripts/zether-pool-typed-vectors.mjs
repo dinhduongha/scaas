@@ -565,9 +565,11 @@ export function custodyVectors(rows) {
   ];
   const kd = (r) => hex(paymentKemRecordDigest(r));
   const rd = (r) => hex(paymentRequestDigest(r));
+  // review cx-F-5 (ZAP-0053 role 1): the msig's deposits are signed on the scenario token's domain
+  const tokenDomain = { ...DOMAIN, verifyingContract: sc.token };
   const ownDeposit = sc.deposit("A");
-  const depA = digest(DOMAIN, "ZetherPoolDepositPublic", ownDeposit);
-  const depAX = digest(DOMAIN, "ZetherPoolDepositPublic", sc.deposit("A", PAYEES.X));
+  const depA = digest(tokenDomain, "ZetherPoolDepositPublic", ownDeposit);
+  const depAX = digest(tokenDomain, "ZetherPoolDepositPublic", sc.deposit("A", PAYEES.X));
   const [X, Y] = [termsOf(PAYEES.X), termsOf(PAYEES.Y)];
   const self1 = depositRecord(depA, null);
   const [kemA1, kemB1, kemB7] = [sc.kemRecord("A", 1n), sc.kemRecord("B", 1n), sc.kemRecord("B", 7n)];
@@ -645,9 +647,12 @@ export function custodyVectors(rows) {
     ...(outcome === "signed" ? { recordDigest } : {}),
     ...(outcome === "signed" && role === 1 ? { depositRecord: { depositDigest: depA, payee: null } } : {}),
   });
+  const role1 = (deposit, domain = tokenDomain) => ({ domain, deposit, request: null, delivery: sc.empty });
   const attesting = [
-    att("role1/own", 1, { deposit: ownDeposit, request: null, delivery: sc.empty }, "signed", self1),
-    att("role1/another-seed", 1, { deposit: sc.deposit("B"), request: null, delivery: sc.empty }, "Argument"),
+    att("role1/own", 1, role1(ownDeposit), "signed", self1),
+    att("role1/another-seed", 1, role1(sc.deposit("B")), "Argument"),
+    // review cx-F-5: the own deposit on another contract's domain (the typed rows' domain, not the token's)
+    att("role1/another-contract", 1, role1(ownDeposit, DOMAIN), "Argument"),
     att("role2/own", 2, { record: kemA1 }, "signed", kd(kemA1)),
     att("role2/another-seed", 2, { record: kemB1 }, "Argument"),
     att("role3/own", 3, { record: reqA1 }, "signed", rd(reqA1)),
@@ -666,7 +671,7 @@ export function custodyVectors(rows) {
       "building seeds; checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
       "kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, " +
       "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +
-      "Argument with nothing signed).",
+      "Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
     domain: PORTABLE_DOMAIN,
     typeString,
     typehash: hex(keccak_256(utf8ToBytes(typeString))),

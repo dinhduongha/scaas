@@ -668,7 +668,9 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
   hash and the signer's group; they do not run the cosigner's custody check themselves: they follow the caller's
   `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
-  record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`.
+  record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
+  building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
+  handle's token (review cx-F-5).
 - **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
   `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
   (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page

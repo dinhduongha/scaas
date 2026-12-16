@@ -663,3 +663,13 @@ TASKS["rv"] += [
         "A-8: a second load of other bytes",
     ),
 ]
+
+# Review cx-F-5 (ZAP-0053 role 1): the deposit's domain is the handle's token
+TASKS["rv"] += [
+    (
+        "cxf5-contract-unchecked",
+        [(_CUS, "            || d.contract != self.token\n", "")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_custody attesting_rows"),
+        "role1/another-contract",
+    ),
+]
