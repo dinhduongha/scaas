@@ -65,7 +65,8 @@ agree across ≥ `quorum` endpoints on every family ([NODE-IDX-0001](indexer-fee
 object (every family): `{event, contract, block_number, block_hash, tx_hash, log_index, from, to, amount, fee,
 fee_recipient, entry_ref | digest}` (`digest`: the family's canonical operation digest the executed event
 carries, which a client reproduces to tell its own executed payment apart: on the EVM the signed digest of a
-`MetaTransactionExecuted` or `UAMetaTransactionExecuted`, BUILT (`indexer.rs`, `executed_carries_the_digest`); on
+`MetaTransactionExecuted` or `UAMetaTransactionExecuted`, BUILT (`indexer.rs`; tested for `MetaTransactionExecuted`, `executed_carries_the_digest`; the
+`UAMetaTransactionExecuted` digest test PLANNED with the client use, re-review 11, F11-3); on
 native Soroban the emitted op digest, not the host authorization hash ([NET-SOR-0016](../networks/soroban.md#NET-SOR-0016));
 its use for a client's payment verdict SPECIFIED; re-review 9, RR9-1; re-review 10, RR10-4, F10-3)
 with addresses in the **family's canonical form**

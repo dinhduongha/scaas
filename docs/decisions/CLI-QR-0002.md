@@ -171,12 +171,16 @@ payment (a top-up) goes on another lane the client chooses at prepare, where the
 the EVM now, each other family from its PLANNED round, recorded as the owner's for all eight families. A payment on a
 used lane fails on chain, and the payer's client switches lanes for another payment
 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane), [QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)).
-Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
-on the same lane with other bytes) is judged per confirmation, over every digest the client signed for it (the original
-and a bound payment's unbound fallback): paid once any has its executed event, not paid only when each ends `Consumed`
-under [CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018) (the decisive read at the final block); a node's `consumed`
-before that is shown as pending, with no further payment offered for it; never matched by lane, which a settlement does
-not carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3). Only a new explicit confirmation pays again, on another
+Controller calls with it (owner: no, owner may override): (1) a first payment is judged per confirmation, over each
+attempt the client signed for it (the original and a bound payment's unbound fallback) by the attempt's canonical
+operation digest, which the client reproduces ([NODE-LANE-0006](../node/submit-lanes.md#NODE-LANE-0006)), not the hash
+it signed (the two differ on native Soroban, [NET-SOR-0016](../networks/soroban.md#NET-SOR-0016)): paid once any attempt
+ends `Landed` under [CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018) (the decisive read at the final block), an
+executed event seen before that being pending; not paid once every attempt has ended without its executed event
+(`Consumed` or `Expired`; a collision, another device paying first on the same lane with other bytes, is one possible
+cause, the user's cancel another); a node's `consumed` before that is shown as pending, and no replacement payment is
+offered for it, the user's own further payment staying allowed; never matched by lane, which a settlement does not
+carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3; re-review 11, RR11-1 to RR11-3, F11-1, F11-2). Only a new explicit confirmation pays again, on another
 lane, never an automatic re-sign. (2) The client reads whether
 a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
 (true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
