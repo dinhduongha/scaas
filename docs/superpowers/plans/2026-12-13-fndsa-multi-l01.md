@@ -764,7 +764,7 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
 - [ ] **Review:** `scaas-review` on the revision by a fresh Fable agent (areas: core, precompile, contracts,
   cross-layer, cryptography, adversarial), then Codex; each P0 to P2 verified by a fresh agent before its fix
   ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); loop until none is open.
-- [ ] **Docs when built:** the figures of the revision table move into CTR-PQZ-0045 to 0055 and into the build
+- [x] **Docs when built:** the figures of the revision table move into CTR-PQZ-0045 to 0055 and into the build
   record of §9.8, each old → new, and the table goes; the crate's README and the Change lines of the decision
   entries get their status; CTR-UA-0077's status says what Task 21 built. `python3 scripts/docs_check.py check`
   and `paths`, `scripts/decisions_split.py --check`.

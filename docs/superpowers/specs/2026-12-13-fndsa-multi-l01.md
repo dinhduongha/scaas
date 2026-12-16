@@ -130,7 +130,7 @@ not Amsterdam's.)
 
 - **From L1:** the address and the input layout of CTR-PQZ-0052; `OP_SELFTEST` and its constant, so a verifier
   contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 1,024 signers
-  ([the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
+  ([§9.8, the cap of 1,024](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024); its figures stand in the rules).
 - **L2's own duties:** the bitmap, the threshold and the order rule of CTR-PQZ-0045; who may change the member
   list; which message the members sign, bound to the group and to the state of its list as `bls12381-multi` binds
   `memberDigest` ([CTR-UA-0048](../../decisions/CTR-UA-0048.md)); the owner's exception to ARCH-POS-0018 (§10
@@ -154,7 +154,7 @@ part, measured by Task 21]:
 |---|---|---|
 | the precompile's row | 5,312,000 (calibrated, Task 23; was 4,553,000, Task 17) | 6,344,000 (calibrated, Task 23; was the estimate 4.6 to 6.2 M) |
 | its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
-| memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 (the harness's span: 625,756) | 2,112,673 (2,113,887) |
+| memory, one region for the input (548,410 / 1,028,154 B), the harness's span (the figure the total takes; the formula `3·w + ⌊w²/512⌋` gives 625,068 and 2,112,673) | 625,756 | 2,113,887 |
 | the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,207 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,775 (estimate 3,417,088 + 43,520 = 3,460,608) |
 | calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
 | the transaction's base and the call | 50,000 | 50,000 |
@@ -303,7 +303,7 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
    any other length. With `op` = 1 and `count` = 512 that is the band up to 548,410 B and a miss from 548,411 to
    1,028,154 B; with another `op` every one of these lengths is a miss. The tests hold both ends of each interval,
    548,244 and 548,245 B among them, and an `op` that is not 1 at the same length (the plan's Task 20;
-   [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
+   [CTR-PQZ-0052](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0052)).
 7. **The list of member keys builds the precompile's `keys`** (CTR-UA-0077): for the N = 64 and N = 513 vector rows,
    the bytes the library copies for a list of those rows' keys are the row's `keys`, byte for byte, for the full
    bitmap and for a bitmap with gaps; a blob the registry did not write for that UA cannot enter a list, whether
@@ -521,8 +521,8 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
     for the key as written: per row `k` and for `fndsaMultiSelftestGas`, with the keep rule. It is not narrowed,
     although no L2 contract holds a cap for the key yet (CTR-PQZ-0052, CTR-PQZ-0053).
 13. **At most 1,024 signers a proof** (ruled 2026-12-15). The cap rises from 512 to 1,024 (`k` ≤ 10) in this
-    branch, before it merges, and not in a later round. The figures are
-    [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024).
+    branch, before it merges, and not in a later round. The figures stand in the rules CTR-PQZ-0045 to 0055
+    ([§9.8, the cap of 1,024](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)).
 14. **A key blob per member, and a member list in a fixed order** (ruled 2026-12-15). Each member's key is read
     from an SSTORE2 blob of its own, never from a blob per group, because a group adds and removes members. A
     change of membership touches that member's entry and the group's list only. A blob is never edited or deleted.
@@ -546,7 +546,7 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
 
 | Subject | Where |
 |---|---|
-| `count`, `k`, `MAX_BODY`, `FNDSA_MULTI_MAX_INPUT`, `hi(count)`, the eight rows, the `k` = 10 price, the schedule, the vectors, the corpus | [the revision table](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024), with the built figure beside each |
+| `count`, `k`, `MAX_BODY`, `FNDSA_MULTI_MAX_INPUT`, `hi(count)`, the eight rows, the `k` = 10 price, the schedule, the vectors, the corpus | the rules CTR-PQZ-0045 to 0055 ([§9.8, the cap of 1,024](../../contracts/pq-zero-knowledge.md#fndsa-multi-1024)), each figure old → new (the revision table went at Task 25) |
 | The budget of one use at 512 and at 1,024; what L2 gets | §7 |
 | The list of member keys | [CTR-UA-0077](../../decisions/CTR-UA-0077.md) |
 | The tests that carry the revision; `test-hooks` | §8 items 5 to 8 |
@@ -629,3 +629,5 @@ use 1,773,207 at 512 and 3,542,775 at 1,024 (was 1,773,119 and 3,542,599), the t
 ceiling (was 1,220,884); the regular gas of a change that reads an untouched page 300 to 400 lower.
 Review CX-6: a call fits a 12 M block when its sum is at most 12 M and it settles with 12 M as its gas limit, so the largest contiguous join at the deepest line is 87
 (was 88 by the sum alone) and the largest contiguous replacement there 71 (was 72); a test holds the 87 / 88 boundary.
+Review D-2: §7's memory row leads with the harness's span, the figure the totals take (625,756 and 2,113,887; the
+formula's 625,068 and 2,112,673 in its label).

@@ -3273,9 +3273,10 @@ execution. The setter decrypts nothing and reacts to no ciphertext. Threat and r
 
 ### <a id="fndsa-multi"></a>9.8 Precompile `FNDSA_MULTI` and its core (`fndsa512-multi`)
 
-**Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, with two exceptions:** the full gate,
-CI's arm64 job and the runs at the other three sets are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item); and the registry kind itself (L2: the contract, the member list, the bitmap, the threshold) is not built.
-**The cap of 1,024 signers (owner 2026-12-15) is SPECIFIED and not built:** the code holds 512, and [the revision table](#fndsa-multi-1024) below is the rule for each figure it names.
+**Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, the cap of 1,024 signers included
+([below](#fndsa-multi-1024)), with two exceptions:** the full gate, CI's arm64 job and the runs at the other three sets
+are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item); and the registry kind itself (L2: the contract, the bitmap,
+the threshold) is not built. The member list's library is built, linked into no contract ([CTR-UA-0077](../decisions/CTR-UA-0077.md)).
 Ruling: [CTR-UA-0076](../decisions/CTR-UA-0076.md). These rules moved here from "the spec",
 [2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), on 2026-12-14; the spec keeps the
 fact about `HashToPoint` (its §0), the tests the plan holds (§8), the controller calls (§9) and the owner items (§10),
@@ -3293,40 +3294,22 @@ the relation nor the wire grammar.
 [repo] = read in this repository; [functional] = measured by the spike under load, an indication and not a
 calibration; [derived] = computed by a committed test; [estimate]; [inference].
 
-#### <a id="fndsa-multi-1024"></a>Revision 2026-12-15: at most 1,024 signers (SPECIFIED; not built)
+#### <a id="fndsa-multi-1024"></a>The cap of 1,024 signers (owner 2026-12-15; BUILT)
 
-Owner 2026-12-15: the cap of a proof rises from 512 to 1,024 signers (`k` ≤ 10) before this branch merges. **Until the
-build (the plan's Tasks 18 to 25) the rules below state what the code does, at 512; this table is the rule for each
-figure it names.** When the build is done the figures move into the rules and this table goes. Nothing else in a rule
-changes: no transcript, relation, frame, identifier or `proofSystemId` moves, so no proof made at `k` ≤ 9 changes.
-Nothing in the source stands against it [pin]: `count` is 16 bits on the wire here and the frame's record count is
-`LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every padded batch from 8 to `2^16` at Falcon-512
-(`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of every setup already covers every
-challenge family of the two installed catalogs: 12 combinations of ring dimension and weights, nine of them outside
-Akita's production ladder and checked by the exact-integer patch ([CTR-PQZ-0051](#CTR-PQZ-0051)), three on the ladder
-and checked against its table of integers, among them (128, 31, 0), which `k` = 10 uses, and (256, 23, 0)
-(`akita-challenges` `config.rs`); the bound `δ` of [CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
-
-| Rule | Figure | Built (512) | Revision (1,024) |
-|---|---|---|---|
-| [CTR-PQZ-0045](#CTR-PQZ-0045) | the key list | 1 ≤ N ≤ 512 | 1 ≤ N ≤ 1,024 |
-| [CTR-PQZ-0047](#CTR-PQZ-0047) | padding | `k` is 3 to 9 | `k` is 3 to 10 |
-| CTR-PQZ-0047 | `MAX_BODY`, one figure for every `k` | 68,438 B, the largest at `k` = 9 | **68,604 B**, the largest at `k` = 10. Derived as before from the wire grammar: the commitments 512 B, the fixed PIOP parts 3,392 B, the Rice section at its cap 1,471 B, every work nonce at its widest 124 B, the `LE64` length 8 B, Akita's schedule bound for the selected row 63,097 B. The same figure at N = 513 and at N = 1,024 [a run of `tests/max_body.rs` with its range extended, 2026-12-15, not committed; the committed test derives it in Task 18]. An honest body at N = 1,024 was 63,307 B in that run |
-| [CTR-PQZ-0051](#CTR-PQZ-0051) | `FNDSA_MULTI_MAX_INPUT` | `35 + 512·897 + 27 + 512·40 + MAX_BODY` = 548,244 B | `35 + 1,024·897 + 27 + 1,024·40 + MAX_BODY` = **1,028,154 B** |
-| CTR-PQZ-0051 | the verifier's peak memory | 14,288 KB at N = 512 | measured at N = 1,024 by Task 18; the bound stays the input limit |
-| CTR-PQZ-0051 | the Akita setup | one per `k` = 3 to 9, built at first use | one per `k` = 3 to 10, built at first use; the cold first call and the peak memory at `k` = 10 are measured by the calibration (Task 23). The open point of [CTR-PQZ-0055](#CTR-PQZ-0055), whether start-up builds the setups, covers `k` = 4 to 10 |
-| [CTR-PQZ-0052](#CTR-PQZ-0052) | `count` | 1 to 512 | 1 to 1,024 |
-| CTR-PQZ-0052 | `hi(count)` | `FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`; `hi(512)` is the limit | `FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`; `hi(1,024)` is the limit, and `hi(1,024) + 1` bytes is the failed call. `lo(count)` does not change. `hi(count)` is 166 B higher for every `count`, because `MAX_BODY` is one figure: the band is the 166 B above the built `hi(count)` (a body of 68,439 to 68,604 B at `k` ≤ 9). Built: at `count` = 512 a length in it (548,245 to 548,410 B) is above the limit, so it is the failed call; at `count` below 512 it is a miss. Revision: at every `count` it pays `row[k]` and the length term, reaches `pqz-ffi` and is refused with status 0 and the zero word. The diagnostic follows the content: `BAD_KEY` (a key that is not canonical, checked before the frame), `BAD_FRAME` (the frame's lengths do not agree), `REJECTED` (a frame whose lengths agree, refused by the opening check). **The limit itself also moves, from 548,244 to 1,028,154 B:** every length from 548,245 to 1,028,154 B is the failed call in the built code, whatever `op` and `count` say, and in the revision is judged like any other length. With `op` = 1 and `count` = 512 that is the band up to 548,410 B and a miss (the smallest row and the length term, the zero word, no library call) from 548,411 to 1,028,154 B; at a `count` below 512, or with another `op`, all of it is a miss |
-| [CTR-PQZ-0053](#CTR-PQZ-0053) | the priced range | 1 ≤ `count` ≤ 512 | 1 ≤ `count` ≤ 1,024 |
-| CTR-PQZ-0053 | the scan a caller must pay for first | up to 512 keys (262,144 coefficients) | up to 1,024 keys (524,288 coefficients) |
-| CTR-PQZ-0053 | the schedule | all seven rows `k` = 3 to 9 and the self-test price, or none | all eight rows `k` = 3 to 10 and the self-test price, or none |
-| CTR-PQZ-0053 | the prices | `k` = 3 to 9 as calibrated on 2026-12-15 | all eight rows `k` = 3 to 10 from the three passes of Task 23 (2026-12-16), each the highest gas of the three, and `fndsaMultiSelftestGas` the smallest of them (owner ruling 2026-12-16, spec §9 item 16's Change: Task 17's rows were not monotone in `k` and six of seven below this measurement; was "`k` = 3 to 9 unchanged, `fndsaMultiSelftestGas` unchanged (2,347,000)"). `row[10]` by the same formula from `t_10` at N = 1,024 (spec §9 item 15). Built 2026-12-16: 3,060,000 / 3,148,000 / 3,384,000 / 3,499,000 / 3,651,000 / 4,434,000 / 5,312,000 / 6,344,000, self-test 3,060,000. Until that run no schedule a chain reads holds a `k` = 10 row: `chain/engine-pqz.json` holds no `fndsaMulti` key from Task 20 to Task 23. 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name, `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode (spec §9 item 21). [estimate] 4.6 to 6.2 M, from a median of 12.3 ms |
-| CTR-PQZ-0053 | where the rows enter | schedule 2 of `chain/engine-pqz.json` at `0x6b202ea0`, seven rows | the same schedule 2 with eight rows, by the same tool path at a new timestamp; no schedule 3 (spec §9 item 16). It leaves the file at Task 20, when a seven-row schedule is refused, and is installed at Task 23 with the calibrated `row[10]` (spec §9 item 21). Built: schedule 2 at `0x6b2221d8` (2026-12-16T05:30Z) |
-| CTR-PQZ-0053 | what stops the build | a `t_k` above 60 ms | the same, and a `row[10]` at or above 8,000,000 (a p99 of about 21.3 ms or more): to the owner with the numbers, because one use at 1,024 signers must fit 2^24 (spec §7). The calibration tool writes no schedule file for such a pass, so the stop comes before any file holds the figure (a pass can round to exactly 8,000,000). And a `row[10]` below the smallest of the other seven new rows `k` = 3 to 9 (equal passes): to the owner, nothing installed, because `fndsaMultiSelftestGas` is the smallest row (was: below 2,347,000, Task 17's smallest row, before the owner's ruling of 2026-12-16) |
-| [CTR-PQZ-0054](#CTR-PQZ-0054) | known answers | N = 1, 8, 9, 64 | and N = 513 (padded to 1,024) |
-| CTR-PQZ-0054 | the `BAD_COUNT` rows | `count` = 0; `count` = 513 | `count` = 0; `count` = 1,025 |
-| CTR-PQZ-0054 | the calibration corpus | `k` = 3 to 9, 231 inputs | `k` = 3 to 10, 264 inputs |
-| [CTR-PQZ-0055](#CTR-PQZ-0055) | pending runs | the full gate, the arm64 job, the fuzz run | the same, on the tree of this revision (the plan's Tasks 24 and 25); the calibration of `row[10]` (Task 23) |
+Owner 2026-12-15: the cap of a proof rose from 512 to 1,024 signers (`k` ≤ 10) before this branch merges. It is built
+(the plan's Tasks 18 to 23, 2026-12-15 and 2026-12-16), and each figure it moved stands in its rule below, old → new:
+`count` and the key list (CTR-PQZ-0045, CTR-PQZ-0052), `k` and `MAX_BODY` (CTR-PQZ-0047), `FNDSA_MULTI_MAX_INPUT`, the
+peak memory and the setups (CTR-PQZ-0051), `hi(count)` (CTR-PQZ-0052), the eight rows and their stops (CTR-PQZ-0053), the
+vectors and the corpus (CTR-PQZ-0054), and the build record. The revision table that held them while the code held 512
+is gone (Task 25). Nothing else in a rule changed: no transcript, relation, frame, identifier or `proofSystemId`
+moved, so no proof made at `k` ≤ 9 changed. Nothing in the source stands against it [pin]: `count` is 16 bits on the
+wire here and the frame's record count is `LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every
+padded batch from 8 to `2^16` at Falcon-512 (`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of
+every setup already covers every challenge family of the two installed catalogs: 12 combinations of ring dimension and
+weights, nine of them outside Akita's production ladder and checked by the exact-integer patch
+([CTR-PQZ-0051](#CTR-PQZ-0051)), three on the ladder and checked against its table of integers, among them (128, 31,
+0), which `k` = 10 uses, and (256, 23, 0) (`akita-challenges` `config.rs`); the bound `δ` of
+[CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
 
 What L2 gets from it, and the list of member keys it reads them from, are in the spec's §7 and in
 [CTR-UA-0077](../decisions/CTR-UA-0077.md).
@@ -3334,7 +3317,7 @@ What L2 gets from it, and the list of member keys it reads them from, are in the
 #### L0: the statement and the adaptation
 
 <a id="CTR-PQZ-0045"></a>**CTR-PQZ-0045 — The statement (BUILT; UNAUDITED).** Public inputs: one 32-byte message
-`m`, an ordered list of N keys `pk_i`, 1 ≤ N ≤ 512, and N salts `r_i` (40 B each) carried with the proof. `pk_i` is
+`m`, an ordered list of N keys `pk_i`, 1 ≤ N ≤ 1,024 (was 512 before the cap of 2026-12-15), and N salts `r_i` (40 B each) carried with the proof. `pk_i` is
 the registry's `fndsa512` key, 897 B, `0x09 ‖ h_i` (512 × 14 bits, each `< q`). Record `i` is `(pk_i, m)`: L0 has the
 statement L1 checks and no message per record (in Aerie's record digest every record carries the same `m`). A hashed
 target takes 72 B and a hashed key 897 B, so the signature hash and the key hash never take the same input. The proof
@@ -3450,13 +3433,15 @@ restated here.
 - **Refused:** the common-salt frame (it needs a signer that signs at a target the aggregator chose, with no known
   reduction [pin: `README.md` "Signers"]), the degree byte `10`, upstream's magics, a record count that differs from
   the statement's, trailing bytes.
-- **Padding.** Aerie pads N to `2^k` rows, `k = max(3, ⌈log2 N⌉)`; here `k` is 3 to 9.
+- **Padding.** Aerie pads N to `2^k` rows, `k = max(3, ⌈log2 N⌉)`; here `k` is 3 to 10 (was 3 to 9).
 - **Size.** Measured frames [functional], salts included: 63,337 / 66,239 / 73,095 / 83,653 B at N = 64 / 128 / 256 /
-  512, so 60,777 to 63,173 B without the salts. **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 68,438`
-  [derived: `pqz-core/fndsa-multi/tests/max_body.rs`]. The body holds a variable-length Rice section, so the maximum
-  comes from the wire grammar: the fixed parts, the Rice section at its cap, every work nonce at its widest and Akita's
-  schedule bound for the selected row; the largest is at `k = 9` (65,491 B at `k = 3`). It replaced the estimate
-  65,536 before any vector was made.
+  512, so 60,777 to 63,173 B without the salts; an honest body at N = 1,024 is 63,307 B [derived, Task 18].
+  **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 68,604` (was 68,438, the largest at `k` = 9, before the
+  cap of 1,024) [derived: `pqz-core/fndsa-multi/tests/max_body.rs`]. The body holds a variable-length Rice section, so
+  the maximum comes from the wire grammar: the commitments 512 B, the fixed PIOP parts 3,392 B, the Rice section at its
+  cap 1,471 B, every work nonce at its widest 124 B, the `LE64` length 8 B and Akita's schedule bound for the selected
+  row 63,097 B; the largest is at `k = 10`, the same figure at N = 513 and at N = 1,024 (65,491 B at `k = 3`). One figure
+  holds for every `k`. It replaced the estimate 65,536 before any vector was made.
 
 <a id="CTR-PQZ-0048"></a>**CTR-PQZ-0048 — Parameters and their source (BUILT; UNAUDITED).** No parameter is ours. The core
 runs Aerie's Falcon-512 parameter set at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
@@ -3547,7 +3532,9 @@ with the existing `scripts/vendor.sh` and no new tool:
     the timing stays a metric. The proof is the run: both entry points complete on `wasm32-unknown-unknown`.
 - Functional figures at N = 64 / 512, one thread: native prove 0.23 / 0.47 s; wasm32 prove 1.23 / 2.32 s and verify
   52 / 73 ms [functional: the spike's, an indication; nothing was timed in the build]. Peak resident memory, measured
-  (`backends.sh peak`), at N = 1 / 64 / 512: verify 12,120 / 13,176 / 14,288 KB, prove 34,084 / 40,188 / 77,420 KB.
+  (`backends.sh peak`), at N = 1 / 64 / 512 / 1,024: verify 12,096 / 13,372 / 14,588 / 15,452 KB, prove 34,992 /
+  40,452 / 78,176 / 94,432 KB (Task 18; was, at N = 1 / 64 / 512 by Task 9: verify 12,120 / 13,176 / 14,288 KB, prove
+  34,084 / 40,188 / 77,420 KB).
 - No node, SDK or wallet integration here: that is L3 and above.
 
 #### L1: the FFI boundary and the precompile
@@ -3585,16 +3572,20 @@ precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_p
     result equals the float check's on the nine catalog families and on the tested grid of the dimensions the
     run-time dispatch covers (64 to 2,048); it is not claimed for other dimensions, where the float can accept a
     support the exact test refuses. After the patch the path holds no float instruction.
-- **Bounded.** The input limit is exported by the library, `FNDSA_MULTI_MAX_INPUT = 35 + 512·897 + 27 + 512·40 +
-  MAX_BODY` (548,244 B); memory is bounded by it; the verifier's measured peak at N = 512 is 14,288 KB. The decoder
-  checks every length before any allocation that depends on it.
+- **Bounded.** The input limit is exported by the library, `FNDSA_MULTI_MAX_INPUT = 35 + 1,024·897 + 27 + 1,024·40 +
+  MAX_BODY` (1,028,154 B; was `35 + 512·897 + 27 + 512·40 + MAX_BODY` = 548,244 B before the cap of 1,024); memory is
+  bounded by it; the verifier's measured peak at N = 1,024 is 15,452 KB (14,588 KB at N = 512). The decoder checks
+  every length before any allocation that depends on it. A valid proof at `count` = 1,024 through the export gives
+  status 0 and `…01` (`pqz-core/ffi/tests/fndsa_multi.rs`, an ignored test that reads the calibration corpus; the
+  vectors stop at N = 513).
 - **Set-independent.** The call reads no PQZ set constant; the four sets' libraries carry the same code.
 - **Verifier setup.** Aerie's verifier setup has two parts [pin]: the derived Akita setup, and a wrapper that holds
   the live record count and refuses any other count with `SetupSize` before decoding
   (`crates/aerie-falcon/src/protocol/pcs/setup.rs:99-103`, `protocol/transport.rs:163-169`). N = 1 and N = 8 share
   `k = 3`, so the wrapper is never kept: it is built for the call's N on every call, over the Akita setup
-  (`FalconVerifierSetup::from_derived_setup`, `setup.rs:147-157`). Only the Akita setup is kept, one per `k`, built at
-  its first use. The verdict never depends on the calls that came before, the self-test included; the plan tests
+  (`FalconVerifierSetup::from_derived_setup`, `setup.rs:147-157`). Only the Akita setup is kept, one per `k` = 3 to 10
+  (was 3 to 9), built at its first use; the cold first call and the peak memory at every `k` are the calibration's
+  (CTR-PQZ-0053). The verdict never depends on the calls that came before, the self-test included; the plan tests
   first that the Akita setup of `2^k` serves every N of that `k`.
 
 The core returns a named refusal for diagnostics and tests; on chain every one of them is the word `…00`:
@@ -3614,7 +3605,7 @@ Input, fixed offsets, every field named:
 | Field | Bytes | Value |
 |---|---|---|
 | `op` | 1 | `1` = `OP_VERIFY_512`; `2` = `OP_SELFTEST`; anything else `…00` |
-| `count` | 2, big-endian | N, 1 to 512 |
+| `count` | 2, big-endian | N, 1 to 1,024 (was 1 to 512) |
 | `message` | 32 | the one message every record carries |
 | `keys` | 897 · N | the signers' `fndsa512` keys in record order |
 | `proof` | the rest | the frame of CTR-PQZ-0047 |
@@ -3624,13 +3615,16 @@ Input, fixed offsets, every field named:
 - **An input longer than `FNDSA_MULTI_MAX_INPUT` is a failed call:** it consumes the call's gas and returns no
   output, as the `PQZ` precompile's over-limit input does (CTR-PQZ-0010, status 1). This rule comes first, for every
   `op` and `count`, and it is the only failed call; the plugin applies it from the length alone, with no library
-  call. Every rule below is about an input within the limit. So at `count = 512`, where
-  `hi(512) = FNDSA_MULTI_MAX_INPUT`, an input of `hi(512) + 1` bytes is a failed call and never a miss.
+  call. Every rule below is about an input within the limit. So at `count = 1,024`, where
+  `hi(1,024) = FNDSA_MULTI_MAX_INPUT`, an input of `hi(1,024) + 1` bytes is a failed call and never a miss. (Before the
+  cap of 1,024 the limit was 548,244 B: every length from 548,245 to 1,028,154 B was the failed call, and is now judged
+  like any other length; at `count` = 512 that is a priced call up to `hi(512)` = 548,410 B, the 166 B by which
+  `MAX_BODY` rose, and a miss above.)
 - **Length bounds of the whole input,** for a `count`: `lo(count) = 35 + 897·count + 27 + 40·count + 1` and
   `hi(count) = 35 + 897·count + 27 + 40·count + MAX_BODY`, that is the prefix and the keys, then a proof inside the
-  bound of CTR-PQZ-0047. `hi(count) = FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`: the plugin needs the one exported
-  limit.
-- **Checked by the plugin before the charge:** `op`, `1 ≤ count ≤ 512` and `lo(count) ≤ len(input) ≤ hi(count)`.
+  bound of CTR-PQZ-0047. `hi(count) = FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`: the plugin needs the one exported
+  limit. `lo(count)` did not move with the cap; `hi(count)` is 166 B higher for every `count`.
+- **Checked by the plugin before the charge:** `op`, `1 ≤ count ≤ 1,024` and `lo(count) ≤ len(input) ≤ hi(count)`.
   It reads the three header bytes and the length, and no other byte; it parses no key and no frame. An input
   within the limit that fails here is a miss (CTR-PQZ-0053).
 - **Checked in `pqz-ffi` after the charge, before any cryptography:** the same three again, each key's header `0x09`
@@ -3652,7 +3646,7 @@ decoding a longer body.
 
 ```
 gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
-            when 1 ≤ count ≤ 512 and lo(count) ≤ len(input) ≤ hi(count)
+            when 1 ≤ count ≤ 1,024 and lo(count) ≤ len(input) ≤ hi(count)
 gas(op 2) = fndsaMultiSelftestGas
 gas(miss) = min(row) + 3·⌈len(input)/32⌉      every other input within the limit
 row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
@@ -3660,12 +3654,17 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
 
 - **The price reads `op`, `count` and `len(input)`, and nothing else.** Two inputs equal in those three cost the
   same, valid or not ("gas never depends on validity", CTR-PQZ-0011). A bad key, a bad frame and a false proof pay
-  their row and are refused inside `pqz-ffi`, after the charge: no caller makes a node scan up to 512 keys
-  (262,144 coefficients) before it has paid for the call.
+  their row and are refused inside `pqz-ffi`, after the charge: no caller makes a node scan up to 1,024 keys
+  (524,288 coefficients; was 512 keys, 262,144) before it has paid for the call.
 - A miss returns `…00` and never reaches `pqz-ffi`. An input over `FNDSA_MULTI_MAX_INPUT` is not a miss and has no
   price: the call fails with all its gas (CTR-PQZ-0052).
 - The schedule gains `fndsaMulti: [{k, gas}]` and `fndsaMultiSelftestGas`, parsed strictly. A schedule holds all
-  seven rows and the self-test price, or none.
+  eight rows `k` = 3 to 10, each once, and the self-test price, or none (was seven rows, `k` = 3 to 9); every row and
+  the self-test price is an integer from 1 to `2^63 − 1`, and the self-test price is the smallest row.
+- **The placeholder.** 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it
+  would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name,
+  `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode, and whether the row is a JSON number
+  or a string the plugin reads as that number (spec §9 item 21).
 - **Later schedules: keep and no rise** ([ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 5, as written). Each
   schedule is checked against the one before it, over the whole list in timestamp order, at start-up
   (`PQZ-REFUSE`) and by the schedule tool, the two with the same verdict:
@@ -3691,8 +3690,11 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
 - **The calibration is L1's exit gate; it ran on 2026-12-15** (the plan's Task 17) **and, at `k` = 3 to 10, on
   2026-12-16** (Task 23). The owner schedules it; no agent runs a timing. Its inputs are the
   calibration corpus of CTR-PQZ-0054, not the committed vectors. It also records the cold
-  cost of the verifier setup per `k` and the verifier's peak memory. A `t_k` above the 60 ms row limit of CTR-PQZ-0011
-  stops the build and goes to the owner with the numbers.
+  cost of the verifier setup per `k` and the verifier's peak memory. What stops it and goes to the owner with the
+  numbers, nothing installed: a `t_k` above the 60 ms row limit of CTR-PQZ-0011; a `row[10]` at or above 8,000,000 (a
+  p99 of about 21.3 ms or more), because one use at 1,024 signers must fit 2^24 (spec §7), and the calibration tool
+  writes no schedule file for such a pass, so the stop comes before any file holds the figure; a `row[10]` below the
+  smallest of the other seven rows. Task 23 stopped at none: `t_10`'s p99 at most 17.010 ms, `row[10]` 6,344,000.
 
 #### Vectors and negatives
 
@@ -3700,7 +3702,7 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
 generator in `pqz-core/fndsa-multi` with a `--check` mode, read by the crate's tests, the `pqz-ffi` tests, the wasm32
 run and the plugin's tests. Editing one reader alone is a defect.
 
-- **Known answers:** N = 1 (padded to 8), 8, 9 (padded to 16), 64. Each row: the keys, the message, the 666-byte
+- **Known answers:** N = 1 (padded to 8), 8, 9 (padded to 16), 64, 513 (padded to 1,024; added with the cap of 1,024). Each row: the keys, the message, the 666-byte
   signatures (made once by `falcon-rs` round-3 and fixed in the file), the proof, the precompile input, the expected word. The
   signatures of each row are also checked by `FnDsa.sol` in a forge test, so the two paths agree on the same bytes.
 - **Negatives.** Each row is one change to a valid row, names the refusal it must produce, and sits beside its
@@ -3717,12 +3719,12 @@ run and the plugin's tests. Editing one reader alone is a defect.
 | upstream's magic `aerie/falcon/v1p` | `BAD_FRAME` |
 | the common-salt frame; the degree byte `10` | `BAD_FRAME` |
 | one trailing byte; the body cut by one byte | `BAD_FRAME` or `REJECTED`, named per row |
-| `count` = 0; `count` = 513 | `BAD_COUNT` |
+| `count` = 0; `count` = 1,025 (was 513) | `BAD_COUNT` |
 | **a proof made by the unpatched pin over the same keys and message, with `fn-dsa` signatures** | `BAD_FRAME`; with its magic rewritten to ours, `REJECTED` |
 | prover side: one signature valid only under FN-DSA framing | `prove` refuses, naming the index |
 | prover side: one signature with a non-canonical body (`−0`, a coefficient of 2,048, a non-zero tail) | `prove` refuses, naming the index |
 
-- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 9, 32
+- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 10 (was 3 to 9), 32
   independent valid inputs at N = 2^k (each with its own keys, messages and salts, drawn by the generator from a
   fixed seed; the known answers stop at N = 64), and one more valid input with a long encoding: its body is at
   least as long as each of the 32. **Calibration prices valid inputs only** (spec §9 item 12): `t_k` is the p99 over
@@ -3780,11 +3782,12 @@ run and the plugin's tests. Editing one reader alone is a defect.
      dispatched on the branch before the merge ([ARCH-POS-0043](../decisions/ARCH-POS-0043.md)), as does the
      plugin suite at the other three sets (CI's job `nethermind-plugin`). Locally only the build check for
      `aarch64-unknown-linux-gnu` passed.
-  3. **The calibration** (CTR-PQZ-0053, the plan's Task 17; the owner's run): done 2026-12-15. The seven rows and
-     the self-test price are installed; the cold cost of the verifier setup per `k` (first-call p99 71.5 to 85.9 ms)
-     and the peak memory (175.3 to 185.2 MiB) are in the pass files; the plugin suite at the four sets under the new
-     schedule is `runs/2026-12-15-fndsa-multi-t17-summary.txt`. Open: whether start-up builds the setups of `k` = 4
-     to 9, decided from the cold column.
+  3. **The calibration** (CTR-PQZ-0053; the owner's runs): done 2026-12-15 (the plan's Task 17, seven rows) and
+     2026-12-16 (Task 23, the eight rows `k` = 3 to 10 that are installed). The cold cost of the verifier setup per
+     `k` (first-call 84.7 to 105.1 ms; was 71.5 to 85.9 ms at `k` ≤ 9 by Task 17) and the peak memory (210.3 to
+     217.9 MiB; was 175.3 to 185.2 MiB) are in the pass files; the plugin suite at the four sets under the new
+     schedule is `runs/2026-12-16-fndsa-multi-t23-summary.txt`. Open: whether start-up builds the setups of `k` = 4
+     to 10, decided from the cold column.
   4. **One longer run of the fuzz target** before the merge; the recorded run is 120 s (5,087 inputs, no finding).
 
 #### Build record and measured figures
@@ -3794,10 +3797,10 @@ path says otherwise. "Estimate" is what the spec held before the build.
 
 | Figure | Estimate | Measured | Record |
 |---|---|---|---|
-| `MAX_BODY` | 65,536 B | **68,438 B** (at `k` = 9); per `k` = 3 to 9: 65,491 / 65,657 / 65,823 / 65,989 / 66,371 / 68,194 / 68,438 | `2026-12-14-fndsa-multi-t6-summary.txt`; `pqz-core/fndsa-multi/tests/max_body.rs` |
-| `FNDSA_MULTI_MAX_INPUT` = `hi(512)` | 545,342 B | **548,244 B** | the same |
-| Proof body (the frame less its 27-byte header and the salts) | 60,750 / 61,092 / 62,828 / 63,146 B at N = 64 / 128 / 256 / 512 [functional, the spike's frames] | the 33 valid inputs per `k` of the calibration corpus, shortest to longest: `k` = 3: 60,166 to 60,211; 4: 60,346 to 60,400; 5: 60,497 to 60,586; 6: 60,679 to 60,770; 7: 61,040 to 61,141; 8: 62,814 to 62,886; 9: 63,079 to 63,146 | `2026-12-14-fndsa-multi-t8-summary.txt` |
-| Peak resident memory, N = 1 / 64 / 512 | none | verify 12,120 / 13,176 / 14,288 KB; prove 34,084 / 40,188 / 77,420 KB | `2026-12-14-fndsa-multi-t9-summary.txt` |
+| `MAX_BODY` | 65,536 B | **68,604 B** (at `k` = 10; was 68,438 B at `k` = 9 before the cap of 1,024); per `k` = 3 to 10: 65,491 / 65,657 / 65,823 / 65,989 / 66,371 / 68,194 / 68,438 / 68,604 | `2026-12-14-fndsa-multi-t6-summary.txt`, `2026-12-15-fndsa-multi-t18-summary.txt`; `pqz-core/fndsa-multi/tests/max_body.rs` |
+| `FNDSA_MULTI_MAX_INPUT` = `hi(1,024)` | 545,342 B (at 512) | **1,028,154 B** (was `hi(512)` = 548,244 B) | the same |
+| Proof body (the frame less its 27-byte header and the salts) | 60,750 / 61,092 / 62,828 / 63,146 B at N = 64 / 128 / 256 / 512 [functional, the spike's frames] | the 33 valid inputs per `k` of the calibration corpus, shortest to longest: `k` = 3: 60,166 to 60,211; 4: 60,346 to 60,400; 5: 60,497 to 60,586; 6: 60,679 to 60,770; 7: 61,040 to 61,141; 8: 62,814 to 62,886; 9: 63,079 to 63,146; 10: 63,238 to 63,327 | `2026-12-14-fndsa-multi-t8-summary.txt`, `2026-12-15-fndsa-multi-t19-summary.txt` |
+| Peak resident memory, N = 1 / 64 / 512 / 1,024 | none | verify 12,096 / 13,372 / 14,588 / 15,452 KB; prove 34,992 / 40,452 / 78,176 / 94,432 KB (was, N = 1 / 64 / 512, Task 9: verify 12,120 / 13,176 / 14,288 KB; prove 34,084 / 40,188 / 77,420 KB) | `2026-12-14-fndsa-multi-t9-summary.txt`, `2026-12-15-fndsa-multi-t18-summary.txt` |
 | The vector file | N = 1, 8, 9, 64 and the negatives of CTR-PQZ-0054 | `vectors.json` 3,615,036 B: 4 known answers, 16 negatives, 5 prover rows; `unpatched.json` 135,587 B (the pristine pin's proof) | `2026-12-14-fndsa-multi-t8-summary.txt` |
 | The calibration corpus | 7 × 33 valid inputs | 231 inputs; in the calibration image, without a clock read, each returns `…01` | `2026-12-14-fndsa-multi-t8-summary.txt`, `-t14-summary.txt` |
 | Upstream's suite (34 test binaries) | passes with three kinds of test edit | control tree 460 passed, 0 failed, 9 ignored; round-3 tree before the test edits 427 / 33 / 9 (24 fixture, 1 framing, 8 identifier); after them 460 / 0 / 9; 16 pins moved old → new, the four large-batch ones among them | `2026-12-14-fndsa-multi-t3-aerie-suite-summary.txt`, `-t5-aerie-suite-summary.txt`, `-t5-pins.txt` |
