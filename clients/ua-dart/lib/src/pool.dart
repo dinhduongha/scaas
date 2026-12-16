@@ -248,9 +248,18 @@ final Uint8List paymentKemPurpose = _k([_utf8('scaas.ua.purpose.payment-kem.v1')
 /// The BLS12-381 group order `r` (a proof's `ctx = digest mod r`, ZAP-0085).
 final _r = BigInt.parse('73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001', radix: 16);
 
+/// A deep, unmodifiable copy: a built struct is a snapshot of what its digests were taken over (cx-F-9).
+T? _frozen<T>(T? v) => switch (v) {
+  Uint8List b => Uint8List.fromList(b).asUnmodifiableView(),
+  Map m => Map.unmodifiable({for (final e in m.entries) e.key: _frozen(e.value)}),
+  List l => List.unmodifiable(l.map(_frozen)),
+  _ => v,
+} as T?;
+
 /// What a builder gives: the statement struct, its digest and `ctx` (a statement struct only); the signed struct, its
 /// struct hash, digest and the purpose it is signed under (a signed struct only); [record] role 1's
-/// `ZetherPoolCustodyDeposit`; [token] the domain's contract (the ASP root's shown token).
+/// `ZetherPoolCustodyDeposit`; [token] the domain's contract (the ASP root's shown token). Every map and byte string is an
+/// unmodifiable copy taken when it is built.
 class PoolTyped {
   final String? statementType, signedType;
   final Map? statement, signed, record;
@@ -258,16 +267,24 @@ class PoolTyped {
   final BigInt? ctx;
   PoolTyped._({
     this.statementType,
-    this.statement,
-    this.statementDigest,
+    Map? statement,
+    Uint8List? statementDigest,
     this.signedType,
-    this.signed,
-    this.structHash,
-    this.signedDigest,
-    this.purpose,
-    this.record,
-    this.token,
-  }) : ctx = statementDigest == null ? null : BigInt.parse(_hex(statementDigest).substring(2), radix: 16) % _r;
+    Map? signed,
+    Uint8List? structHash,
+    Uint8List? signedDigest,
+    Uint8List? purpose,
+    Map? record,
+    Uint8List? token,
+  }) : statement = _frozen(statement),
+       statementDigest = _frozen(statementDigest),
+       signed = _frozen(signed),
+       structHash = _frozen(structHash),
+       signedDigest = _frozen(signedDigest),
+       purpose = _frozen(purpose),
+       record = _frozen(record),
+       token = _frozen(token),
+       ctx = statementDigest == null ? null : BigInt.parse(_hex(statementDigest).substring(2), radix: 16) % _r;
 }
 
 Map _withChainUid(PoolDomain d, Map f, List<String> names) => {
@@ -489,17 +506,19 @@ bool _fieldsShown(PoolTyped t, Map s) => _same(_hashStruct(t.signedType!, s['fie
 
 bool _only(Map s, List<String> keys) => s.length == keys.length && keys.every(s.containsKey);
 
-/// Role 1 shows the payee its record binds (the five terms, or `null`: "self"); roles 2 and 3 the record's digest.
+/// Role 1 shows the payee its record binds (the five terms, or `null`: "self"), each compared through the signed
+/// `recordDigest`, never through the record alone; roles 2 and 3 the record's digest.
 bool _custodyShown(PoolTyped t, Map s) {
   if (t.signed!['role'] != 1) return _only(s, const ['fields']) && _fieldsShown(t, s);
   final rec = t.record, p = s['payee'];
   if (rec == null) return false;
+  final signed = _sized(t.signed!['recordDigest'], 32);
   Uint8List h(Map terms) => _hashStruct('ZetherPoolCustodyDeposit', {...rec, ...terms});
-  final self = _same(h(_noPayee), h(const {}));
+  final self = _same(h(_noPayee), signed);
   return _only(s, const ['fields', 'payee']) &&
       _fieldsShown(t, s) &&
       (p == null) == self &&
-      _same(h(p == null ? _noPayee : _named(p, _payeeNames)), h(const {}));
+      _same(h(p == null ? _noPayee : _named(p, _payeeNames)), signed);
 }
 
 const _payeeNames = ['recipient', 'kemVersion', 'kemPkHash', 'k', 'aK'];
