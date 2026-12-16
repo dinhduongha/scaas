@@ -1,0 +1,7 @@
+# 1b mutants at commit 5fb808375 (name | outcome | test)
+1b the both-forms refusal removed (the env value wins) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
+1b the bound removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
+1b the empty-file refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
+1b the file's content put into the error text | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
+1b the permission-bit refusal removed (P20) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test secret_file
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
