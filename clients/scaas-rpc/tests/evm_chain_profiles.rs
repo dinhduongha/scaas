@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! SDK plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet
-//! and testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032, its chain id 61 kept here as the
+//! and testnet each; Hoodi, Ethereum's second testnet, owner 2026-12-16, NET-EVM-0020; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032, its chain id 61 kept here as the
 //! other chain of Ethereum's block 0), and the chains-arweave plan's T2 and T11 (Avalanche C-Chain and Fuji, which share block
 //! 0; the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22); Moonbeam and Moonbase Alpha), each with the values its row and its `src/chains/<key>/chain-profile.json` pin, against
 //! in-process fake nodes: the chain pair check drops an endpoint of the other chain (NET-ALL-0025: Ethereum and ETC share block 0,
@@ -13,9 +13,10 @@ use scaas_rpc::{Endpoint, NodeList, Policy, Purpose, RpcError};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
-const KEYS: [&str; 14] = [
+const KEYS: [&str; 15] = [
     "ethereum-mainnet",
     "ethereum-testnet",
+    "ethereum-hoodi",
     "op-mainnet",
     "op-testnet",
     "arbitrum-mainnet",

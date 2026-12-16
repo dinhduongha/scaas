@@ -160,7 +160,7 @@ their first step, and do not start without it.
   fix is committed, then the mutants run again; the last commit, `<title>: mutants`, holds the record only.
 - **Plans state properties, not signatures** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)): a task gives what
   a call must do and the tests that show it; names of functions, commands, files and tests are the build's unless a
-  spec fixes them (`poolScan`, `poolRecover`, `poolImport`, `zetherPoolLinkRead`, `poolVerifyRagequit`,
+  spec fixes them (`poolScan`, `poolRecover`, `poolImport`, `zetherPoolDepositRead`, `zetherPoolLinkRead`, `poolVerifyRagequit`,
   `poolViewKeyExport`, `poolViewKeyImport`, the error codes).
 - Every report on this code says **UNAUDITED**.
 
@@ -223,7 +223,7 @@ the path in the same commit, with the script's own test (on `dev` the pool direc
 1. **A refusal that is only the wallet's.** ZAP-0087 says so itself: a view handle's refusals bind the API, not the
    exported bytes. The review checks that each is a property of the handle's type (no proving, signing or
    `poolRecover` call exists on it), never a runtime flag a caller sets.
-2. **A reading call as a decryption oracle.** `zetherPoolLinkRead` and the scan decrypt words a third party wrote:
+2. **A reading call as a decryption oracle.** the deposit and spend readers and the scan decrypt words a third party wrote:
    the epoch check before the key (Task 23), the record's proof checked on chain before the words existed, one
    refusal code, the key unused on every refusal.
 3. **A payment made to an address the payee cannot rebuild.** The chain word, token, version and `k` of a request
@@ -1280,7 +1280,7 @@ is `Argument`, no proof.
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0075 "A withdraw's in-pool payee is compared too". Required properties: under `CREATOR` the proving call of the public and of the hidden-amount
 withdraw takes the shown payee (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; at the first proof, made
-before the review, the terms proposed for it; at a proof made again the approved terms kept with the operation; re-read 3, Z-5) and the amount it receives under that build's fee (a build at another fee: the amount that fee leaves; fix re-read 4, Z-13)
+before the review, the terms proposed for it; at a proof made again the approved terms kept with the operation; re-read 3, Z-5) and the amount it receives under that build's fee (a build at another fee: the amount that fee leaves; fix re-read 4, Z-13; with the payer's chosen change, `q` on every build, ZAP-0059; re-review 4, Z-16)
 as named fields and compares them with the request its delivery is sealed to (Task 10) and the change it builds;
 one that differs is `Argument`, no proof, nothing sealed. Tests, each for both withdraws:
 `withdraw_refused_on_replaced_kem_key` (the request's `kemPk` and matching `kemPkHash` replaced, the confirmed
@@ -1292,7 +1292,9 @@ terms unchanged), `withdraw_refused_on_replaced_k`, `withdraw_refused_on_another
   count asserted against the count on `dev` (8, 3, 7, 1, 2, 2; a loop over an empty list is a failure), a row made
   with a forgery (`forge`) giving the refusal the row carries; a product
   proof per variant bit accepted by the pool crate's verifier; two hidden withdraws of one note with different `w`
-  give different masks (R-1); the auditor link built exactly when the token has one, and the hidden withdraw's copy
+  at one fixed fee give different masks (R-1); the equal-change retry as its control (a note of 100, `w = 91` at fee 2
+  and `w = 88` at fee 5, change 7 both, the same payee): equal change leaves and equal masks, `wMemo₁ − wMemo₂ = fee₂ − fee₁`
+  (3 here), the public fee difference, as ZAP-0064 allows (re-review 5, Z-18; re-review 6, Opus Z-22); the auditor link built exactly when the token has one, and the hidden withdraw's copy
   following the caller's `auditorCopy` under `OPTIONAL`; a withdraw asked of a view handle does not compile; the
   nonces of the credit's and the auditor link's Σ proofs (plan review U-23; ZAP-0068): two proofs of one statement
   share no nonce in any coordinate, checked by the core's draw log as for the deposit's; a received note whose
@@ -1389,7 +1391,8 @@ layer checks the terms and returns the decoded fields.
 `test/zether/ZetherStateVectors.t.sol` writes `smartcontracts/vectors/zether/state.json`) and
 `smartcontracts/vectors/zether-pool/state.json`
 
-**Reads:** L2 Tasks 19–22, 24, 26 (merged). No file under `src/` is edited. **Waits for:** Task 5 (the wallets'
+**Reads:** L2 Tasks 19–22, 24, 26 (merged). No file under `src/` is edited. **Waits for:** the
+[L2 Task 18 follow-up](2026-12-05-zether-anonymity-l2.md) for ZAP-0010, Task 5 (the wallets'
 seeds), Tasks 16–18 and G2's end (plan review U-14; R2-4): the history's notes are the seeds' own, so its deposits, withdraws and
 ragequits are proved by those tasks' calls under `vectors` and landed by the writer, in the fixture passes L2's
 entry rows use (forge writes the state a proof is made over, the prover proves, forge lands it).
@@ -1438,6 +1441,11 @@ partial withdraw, nothing else); a pool whose first delivery record lies above a
 in-pool transfer whose delivery record has valid lengths and a creator memo that does not open under the
 spender's creator memo key, on the above-bound line and on the line under the bound. The pages of a continuation
 run name the leaf word at the head's position and the leaf word at the change's position apart, by their indices.
+
+**Auditor rows for Task 23.** On BUNDLE and COMPACT tokens include a hidden deposit at sender counter
+zero and another after unrelated sender transfers. Include the ordered deposit words, transfer and
+`entryAuditorEpoch` words and epoch keys across a key replacement. Cover a valid optional omission and copies
+of zero, the device's maximum recoverable amount and that amount plus one.
 
 **Required properties of the rows:** from one fixed history on a BUNDLE and on a COMPACT token (ZAP-0053's recovery
 list: a hidden and a public self-deposit, two partial withdraws, one hidden-amount, a ragequit, a received note, a
@@ -1506,8 +1514,14 @@ either form with an in-pool transfer: the request the payer kept for that operat
 a change's (the owner the request's `a_k`, `v′` by the landed record's `fee`, `ρ′` by its rule), the leaf required
 equal to the leaf at the landed spend record's `changeIndex` in the pages of the call before anything is sealed; an
 attempt that did not land gives `Argument`, nothing sealed. Tests: `resend_of_an_in_pool_change_imports` (a
-public-amount and a hidden-amount withdraw, after a restart); `resend_of_a_losing_attempt_refused` (fees 2 and 5,
-the second landed: the fee-5 opening resent, the fee-2 one `Argument`); the deposit's resend as the control. Mutant:
+public-amount and a hidden-amount withdraw, after a restart); `resend_of_a_losing_attempt_refused` (fees 2 and 5
+at one payout, so the changes differ, the second landed: the fee-5 opening resent, the fee-2 one `Argument`);
+`resend_after_an_equal_change_retry` (re-review 5, Z-18: `w = 91` at fee 2 and `w = 88` at fee 5, change 7 both, the
+second landed: the two attempts' openings are one opening, which the landed leaf accepts and the payee imports; which
+attempt landed is read from the landed spend record compared with each attempt's kept build in ZAP-0077's fields,
+its `fee`, on the public form its `amount`, on the hidden form its credit record and `wMemo`, and the change's delivery
+record, never a `relayer` (no spend record holds one) and never the change leaf alone, the change leaf still required
+equal; the fixture serves no logs, re-review 6, Z-20); the deposit's resend as the control. Mutant:
 `resend-change-leaf-unchecked`, killed by the fee-2 case.
 
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;
@@ -1832,11 +1846,16 @@ opening `kemVersion` as `poolScan`'s does (Task 21).
 **Closes:** ZAP-0053's recovery (the computation); ZAP-0074's `poolRecover`. The log-less node, its request record
 and ZAP-0056's privacy check are L4's test.
 
-### Task 23: `zetherPoolLinkRead` (ZAP-0074; ZAP-0013, ZAP-0040, ZAP-0065)
+### Task 23: `zetherPoolDepositRead` and `zetherPoolLinkRead` (ZAP-0074; ZAP-0013, ZAP-0040, ZAP-0065)
 
-**Files:** Modify the pool facade; Test `tests/no_oracle.rs` and a new `tests/` file reading `state.json`
+**Files:** Modify the pool facade and the validated state reader in `clients/zether-prover/src/`.
+Test `tests/no_oracle.rs` and a new `tests/` file reading `state.json`.
 
-**Required properties:** the auditor's handle; the call takes a spend record's location, its raw words and SSTORE2
+**Hidden deposits.** Consume Task 20's rows through [ZAP-0074's deposit reader](../specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read).
+Reuse the transfer layout and role checks. Preserve the typed search result inside the validated reader.
+Never infer it from a string or retry `openDisclosure`. Use `secret_mul` as for the spend reader.
+
+**Spend records.** On the auditor's handle `zetherPoolLinkRead` takes a spend record's location, its raw words and SSTORE2
 bytes (the link with its `keyEpoch`, for a hidden-amount withdraw the credit record with its `keyEpoch`) and the
 labels of the `poolDeposits` pages the caller holds. **The link and the credit are present independently** (plan
 review U-12; ZAP-0074 on `dev`, Codex L3L4 A-4, C-4: the contract keeps the link only when the token's
@@ -1850,7 +1869,11 @@ device's bound (Task 22's rule). Never `x_a` or a pad. The products of `x_a` wit
 go through the prover's existing constant-time multiplication for a secret scalar (`zether-prover`'s
 `secret_mul`), as do the secret products of Tasks 21 and 22 (plan review U-23).
 
-- [ ] **Step 1: tests** (in `no_oracle.rs`'s form): a link and a credit of another `keyEpoch` refused with the key
+- [ ] **Step 1: tests** (in `no_oracle.rs`'s form): check Task 20's deposit rows for `absent` (no key use),
+  zero, the maximum and `above bound`. Starting from a valid copy, change the counter, label, reference,
+  sink, epoch or key separately. Also try a half copy and an omission under `FULL`. Each gives `Argument`
+  with no key use. The ordinary disclosure call still refuses omission and bound exhaustion as `Argument`.
+  For spends, a link and a credit of another `keyEpoch` refused with the key
   unused (the arena's use counter), the landed records read as the positive control; a non-zero payout without the
   copy returned `absent`, a genuine zero payout with it returned as 0 (Codex T-9); a bare ciphertext with no location
   refused; the refusal rows through RFP-0009's reader (one code, the key unused); `state.json`'s kind-3 spend with
@@ -1858,15 +1881,17 @@ go through the prover's existing constant-time multiplication for a secret scala
   covers both: the zero link's epoch refuses the call); the same spend with the credit's `keyEpoch` of another
   epoch refused with the key unused; an all-zero link beside a present link of another epoch (refused): absence is
   read from the record, not from a failed epoch; a `w` above the bound returned `above bound`.
-- [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle.
-- [ ] **Step 5: Mutants** (`ZPL3_TASK=23`): `link-epoch-unchecked`; `link-epoch-checked-after-key`;
+- [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle, G-zp.
+- [ ] **Step 5: Mutants** (`ZPL3_TASK=23`): omit the deposit reference comparison, skip the deposit epoch
+  check, or map bound exhaustion to absence. Kill each with its corresponding row. Spend mutants include
+  `link-epoch-unchecked`; `link-epoch-checked-after-key`;
   `link-absent-as-zero`; `link-second-refusal-code`; `link-absent-link-epoch-checked` (the epoch rule applied to
   an absent link) killed by the credit-without-link row; `link-credit-epoch-from-link` (the credit read under the
   link's epoch) killed by the other-epoch credit row; `link-above-bound-as-absent` killed by the above-bound row;
   each of the others killed by its test.
-- [ ] **Step 6: Commit** `zether-pool L3 T23: zetherPoolLinkRead`.
+- [ ] **Step 6: Commit** `zether-pool L3 T23: auditor reads`.
 
-**Closes:** ZAP-0074's `zetherPoolLinkRead`.
+**Closes:** ZAP-0074's `zetherPoolDepositRead` and `zetherPoolLinkRead`.
 
 ## Part F — the surface, the wrappers, the round
 
@@ -1933,7 +1958,7 @@ FN-DSA gate's harness.
 digests, the signing calls, the derivations, the delivery's seal and open, the proving calls, the reading calls, the
 view-key calls), with custody and the ABI only and no cryptography of its own
 ([CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)); `ua-py`, `ua-go`, `ua-cs` and `ua-qt` reach them
-through `ua-c` (controller call 11). No wrapper answers "no entry point" for a pool list: each reads ZAP-0079's
+through `ua-c` (controller call 11). Each of these seven wrappers reads ZAP-0079's
 typed, derivation and delivery rows and every pool refusal list in its own test, by RFP-0004 and RFP-0005 (every
 row, the count, the exact code through the language's one code table, nothing produced); a secret never crosses a
 binding's codec (the existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a library built
@@ -1999,9 +2024,7 @@ package has **no** call that takes, returns or derives a secret (a seed, a deriv
 key) and none that signs, derives, seals, opens, proves or decrypts; it gains no Poseidon, KEM or AEAD code. **The
 path through `ua-dart-frb`:** for every signing row, the digest `ua-dart` builds from the row's named fields is the
 digest `ua-dart-frb`'s signing call signs for the same fields (the signature that call returns verifies under the
-row's key over `ua-dart`'s digest); the derivation, delivery, proving and reading rows are read by `ua-dart-frb`'s
-readers of Task 25 and by none in `ua-dart`. `ua-dart`'s line in RFP-0008's table for such a list says "no entry
-point" and names `ua-dart-frb`'s reader (the exception ZAP-0076's Change of 2026-12-14 allows).
+row's key over `ua-dart`'s digest). Task 26 records the readers for both packages under RFP-0008.
 
 **Added (spec fix of 2026-12-14, the Codex full read, A-3).** ZAP-0076's Change of 2026-12-14: the Dart builders and both digests also cover the two
 payment records ZAP-0074's table signs, `UAPaymentKemRecord` and `UAPaymentRequestRecord` (public records; rows
@@ -2040,15 +2063,20 @@ over them). Mutant: one on the request record's `kemPkHash` word, killed by the 
 
 **Files:** Modify `scripts/vector_refusals.py` (its table) when it exists; `runs/` (the record)
 
-**Required properties:** every refusal list and mixed list this plan added (`derivations.json`, `delivery.json`,
-`typed.json`'s custody list, `ua/payment_request.json`'s published-request list, `state.json` if it holds one) has
-its line: the file, the list's path, its class, its outcome field and vocabulary, and per signer its reader test
-(RFP-0008; for a pool list no signer is "no entry point", ZAP-0076's Change of 2026-12-09, but `ua-dart` on the
-derivation, delivery, signature, proving and reading lists, whose reader is `ua-dart-frb`'s (ZAP-0076's Change of
-2026-12-14; its builder, digest and display readers have their lines)); every boundary row
-has its twin (RFP-0006).
+**Required properties:** record every refusal list and mixed list this plan added, including Task 2's ASP list
+in `trees.json`, `derivations.json`, `delivery.json`, `typed.json`'s custody list, `ua/payment_request.json`'s
+published-request list and any such list in `state.json`. Each line gives the file, list path, class, outcome
+field and vocabulary, and each signer's reader test (RFP-0004, RFP-0008). Every boundary row has its twin
+(RFP-0006).
 
-- [ ] **Step 1:** list this plan's lists with their readers from the tree (not from this plan's text).
+Only `ua-dart` has a narrower surface under [ZAP-0076's Change of 2026-12-14](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076).
+For each public struct builder, digest and display check, name Task 25b's own Dart reader. For every other pool
+operation record `no entry point` for `ua-dart` and name Task 25's `ua-dart-frb` reader. This includes the ASP
+tree calculation with its duplicate-position refusal and acceptance twin.
+
+- [ ] **Step 1:** identify the lists and their readers in the tree. For the ASP list, check that the
+  `ua-dart-frb` reader runs both the duplicate-position refusal and its acceptance twin. Keep the
+  `ua-dart` display checks as a control with their own reader.
 - [ ] **Step 2:** S6 §6's rows for one list of each file, through the mutant runner: one outcome replaced (every
   reader red), one outcome removed (the check and every reader red), one row of an unknown shape appended (every
   reader's count assertion red), one boundary check made a step stricter in `ua-rs` (the twin red).

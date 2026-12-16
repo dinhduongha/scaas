@@ -529,6 +529,7 @@ the contract, the record and the envelope do not change.
 | `type` | Fields (besides the common ones) | Target |
 |---|---|---|
 | `text` | `mediaType` `text/plain` or `text/markdown`, 1–64 B (as in topics, topics spec P35), absent = `text/plain`; `body` 1–16,000 B (a longer text goes as a `file`) | — |
+| `paymentRequest` | `parts` for one request in an encrypted session, subject to the encoding and sender limit in [PqChat §1.1](../../clients/pqchat-core.md#payment-request) (SPECIFIED) | — |
 | `file` | `mediaType` 1–64 B; `name` 1–255 B; `size` (plaintext bytes, 1 to 2^36 − 32); `sha256`; `ctSha256`; `key` 32 B; `store` or `url`, at least one (below) | — |
 | `edit` | `target`; `mediaType` as `text`; `body` 1–16,000 B, the new body | `target` = the `messageId` of the original `text` (never of an edit); the newest edit in display order (P19) is shown |
 | `redact` | `target`; `reason` optional, 0–512 B | `target` = the `messageId` of any message of the sender (a `text`, a `file`, a `react`, …) |

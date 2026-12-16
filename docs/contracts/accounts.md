@@ -3339,13 +3339,37 @@ member handed to gen 1 — it includes reading the member's key bytes from its r
 | `bls12381-multi` | 160 (key data stored: `228 + 194·n` B) | inside the check, `verify` / `verifyMinimal` (measured, `UAGas.t.sol`): (n, k) (2, 2) 164,205 / 164,291; (16, 8) 183,855 / 183,941; (64, 1) 185,318; (64, 32) 251,689; (64, 33) 252,478 / 252,564 (subtract); (64, 64) 221,848 | ~6 k + EXTCODECOPY of `p` | 330 k (`CHECK_GAS` 300 k) |
 | `msig` k-of-n | 4 + 36n + Σ member sig (no member key data, CTR-UA-0033) | Σ member verifies (≤ `c` members, stop at threshold) + ~2 k; each member's key read from its record (EXTCODECOPY) | ~5 k | Σ of the `c` largest member caps + `c` × `MSIG_MEMBER_GAS` ≤ `verifyBudget` |
 | `ed25519` | 32 + 64 | ~170 k (measured: 168 k valid, 171 k worst; SHA-512 30 k per block; early reject 2.7 k) | ~6 k (measured) | 210 k |
-| `mldsa44` | 2 420 sig | EIP-8355-class precompile / 11.4 M Solidity on the FIPS 204 key (never a registry path since 2026-11-15); worst accepting input on the cache 4,187,757 least working; on the cached expanded key `verifyCached` 4.11 M (measured P6c; `requireAuthorized` of the vector row 4,117,867) | ~7 k (one part pointer, no `pk` read) | 4,250,000 (P6c); ≈ 20 k with a precompile |
-| `mldsa65` | 3 309 sig | 9 k-class precompile / 18.9 M Solidity on the FIPS 204 key (19,299,937 as its own transaction, **over 2^24**: never a registry path, owner 2026-11-15); worst accepting input on the cache 5,910,464 least working (ω hints); cached 5.80 M (measured P6c; `requireAuthorized` 5,811,372) | ~8 k (as `mldsa44`) | 5,950,000 (P6c); 200,000 on the SCaaS testnet's precompile (P6g; `requireAuthorized` measured 301,776 incl. the transaction's intrinsic and calldata) |
-| `mldsa87` | 4 627 sig | precompile, or Solidity on the three-part cache ([CTR-UA-0039](#CTR-UA-0039), owner 2026-11-15): `verifyCached` 8.86 M as its own transaction, least working 8,772,934 at the worst accepting input (ω hints, three cold pointers); the uncached FIPS-key verify 32,553,838, **over 2^24** (never a registry path); each cache part 9.19 / 9.19 / 9.68 M regular, 33.2 / 33.2 / 34.8 M state; `register` after the cache 9,092,254 (measured 2026-11-15, `UARegistryPq.t.sol`, `PqGas.t.sol`) | ~9 k (three part pointers) | 8,850,000 on the cache; 250,000 on a precompile, **provisional estimate** (T-GAS on a chain) |
-| `fndsa1024` | 1 280 sig | 4.73 M Solidity on the UA row, 4.79–4.93 M on the NIST KAT messages (measured, research `fndsa1024-evm-gas.md`; [CTR-UA-0040](#CTR-UA-0040)) | as `fndsa512` (no cache) | 5,250,000, **provisional** until T-GAS |
-| `fndsa512` | 666 sig | 2.27–2.35 M Solidity (measured; the hash-to-point and the signature length vary with the message; `requireAuthorized` 2,343,443) | ~5 k + EXTCODECOPY ~1.5 k | 2,500,000 (P6c) |
-| `slhdsa128s` | 7 856 sig | 0.79–0.81 M valid (measured; WOTS+ steps vary with the message), 1.32 M worst; `requireAuthorized` 808,298 | ~5 k + EXTCODECOPY ~2.6 k | 1,400,000 (P6c) |
+| `mldsa44` | 2 420 sig (key 1 312, stored) | precompile 111,712 (SCaaS testnet price) / 11.4 M Solidity on the FIPS 204 key (never a registry path since 2026-11-15); worst accepting input on the cache 4,187,757 least working; on the cached expanded key `verifyCached` 4.11 M (measured P6c; `requireAuthorized` of the vector row 4,117,867) | ~7 k (one part pointer, no `pk` read) | 4,250,000 (P6c); ≈ 20 k with a precompile |
+| `mldsa65` | 3 309 sig (key 1 952, stored) | precompile 151,712 (SCaaS testnet price) / 18.9 M Solidity on the FIPS 204 key (19,299,937 as its own transaction, **over 2^24**: never a registry path, owner 2026-11-15); worst accepting input on the cache 5,910,464 least working (ω hints); cached 5.80 M (measured P6c; `requireAuthorized` 5,811,372) | ~8 k (as `mldsa44`) | 5,950,000 (P6c); 200,000 on the SCaaS testnet's precompile (P6g; `requireAuthorized` measured 301,776 incl. the transaction's intrinsic and calldata) |
+| `mldsa87` | 4 627 sig (key 2 592, stored) | precompile 203,712 (SCaaS testnet price), or Solidity on the three-part cache ([CTR-UA-0039](#CTR-UA-0039), owner 2026-11-15): `verifyCached` 8.86 M as its own transaction, least working 8,772,934 at the worst accepting input (ω hints, three cold pointers); the uncached FIPS-key verify 32,553,838, **over 2^24** (never a registry path); each cache part 9.19 / 9.19 / 9.68 M regular, 33.2 / 33.2 / 34.8 M state; `register` after the cache 9,092,254 (measured 2026-11-15, `UARegistryPq.t.sol`, `PqGas.t.sol`) | ~9 k (three part pointers) | 8,850,000 on the cache; 250,000 on a precompile, **provisional estimate** (T-GAS on a chain) |
+| `fndsa1024` | 1 280 sig, padded (key 1 793, stored) | precompile 21,904 (SCaaS testnet price) / 4.73 M Solidity on the UA row, 4.79–4.93 M on the NIST KAT messages (measured, research `fndsa1024-evm-gas.md`; [CTR-UA-0040](#CTR-UA-0040)) | as `fndsa512` (no cache) | 5,250,000, **provisional** until T-GAS |
+| `fndsa512` | 666 sig, padded (key 897, stored) | precompile 18,000 (SCaaS testnet price) / 2.27–2.35 M Solidity (measured; the hash-to-point and the signature length vary with the message; `requireAuthorized` 2,343,443) | ~5 k + EXTCODECOPY ~1.5 k | 2,500,000 (P6c) |
+| `slhdsa128s` | 7 856 sig (key 32, stored) | 0.79–0.81 M valid (measured; WOTS+ steps vary with the message), 1.32 M worst; `requireAuthorized` 808,298 | ~5 k + EXTCODECOPY ~2.6 k | 1,400,000 (P6c) |
 | `zether-*` | — (proof path); owner op `R ‖ z` | unchanged ([zether.md](zether.md#gas-measured)); owner op 58.7 k BLS12-381, cold (measured, `UARegistryZether.t.sol --isolate`; re-measured in UA-6 through `requireAuthorized`) | ~5 k (`kindOf`) | 50 k / 70 k (as `schnorr-*`) |
+
+"SCaaS testnet price" is the price of one call of the chain's PQ precompile, calibrated 2026-12-13 and installed in
+`pqz-core/nethermind/chain/engine-pqz.json` ([CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#calibration-raise); the pricing rule
+and the input sizes in [pq-zero-knowledge.md §9.2](pq-zero-knowledge.md#fndsa-precompiles) and its paragraph on the PQ verify
+keys). A verify through the registry adds the verifier wrapper, the key read and the call (`mldsa65` through `MldsaVerifier`
+≈ 236 k). The caps on the precompile path are those of [the deploy rule](#fndsa-precompile-path): Falcon keeps its Solidity
+caps until `FndsaVerifier.verify` is measured through the precompile. `slhdsa128s` has no precompile. Sizes are bytes; a
+PQ key is stored at registration and is not in a verify's calldata.
+
+<a id="pq-kind-summary"></a>
+**PQ kinds at a glance** (bytes and gas; figures from the rows above and the sections they cite; "—" none):
+
+| Kind | Key (stored) | Signature | Precompile price | Precompile-path cap | Solidity verify, uncached | Solidity verify, cached expanded key | Solidity cap | Expanded-key cache |
+|---|---|---|---|---|---|---|---|---|
+| `mldsa44` | 1,312 | 2,420 | 111,712 | 200,000 | 11.4 M (never a registry path) | 4.11 M (worst 4,187,757) | 4,250,000 | 12.76 M, one transaction |
+| `mldsa65` | 1,952 | 3,309 | 151,712 | 200,000 | 18.9 M; 19,299,937 as its own transaction, over 2^24 | 5.80 M (worst 5,910,464) | 5,950,000 | 9.58 M + 13.41 M, two transactions |
+| `mldsa87` | 2,592 | 4,627 | 203,712 | 250,000 (provisional) | 32,553,838, over 2^24 | 8.86 M (worst 8,772,934) | 8,850,000 | three parts, one transaction each ([CTR-UA-0039](#CTR-UA-0039)) |
+| `fndsa512` | 897 | 666 (padded) | 18,000 | 2,500,000 (the Solidity cap until measured) | 2.27–2.35 M | — (no cache) | 2,500,000 | — |
+| `fndsa1024` | 1,793 | 1,280 (padded) | 21,904 | 5,250,000 (the Solidity cap until measured) | 4.73 M (4.79–4.93 M on the NIST KAT messages) | — (no cache) | 5,250,000 (provisional) | — |
+| `slhdsa128s` | 32 | 7,856 | — (no precompile) | — | 0.79–0.81 M valid, 1.32 M worst | — (no cache) | 1,400,000 | — |
+
+The precompile price is one call of the chain's precompile; a registry verify on that path adds the wrapper, the key
+read and the call (`mldsa65` through `MldsaVerifier` ≈ 236 k). The rows above, the deploy rule and the sections they
+link stay the source of each figure.
 
 The `bls12381-minsig` figure is ~159 k as measured in UA-2a (forge, the verifier with its bounded self-call). An earlier
 estimate from the private chain with EIP-2537 live gave ≈ 120 k (precompile costs: `MAP_FP_TO_G1` (0x10) × 2 = 11,682;

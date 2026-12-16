@@ -504,6 +504,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 
 ### Recorded, not scheduled
 
+- [ ] **Pay-request lanes, code** (owner 2026-12-16; QR spec §9 and §10 "Repeat payments", [CLI-SGN-0005](docs/decisions/CLI-SGN-0005.md), [CTR-MTX-0010](docs/contracts/metatx.md#per-payment-lane), [NET-ALL-0024](docs/networks/README.md#NET-ALL-0024); re-review 9, RR9-10): the SDK `prepare_pay` lane and nonce input for a further payment, `checkPayment` and the `ua-rs` policy binding the client's own prepared lane and nonce (and the `listed` / `free` token policy), the chain profile's `pay_meta_any_lane`, the collision shown as not paid by digest; the EVM first, each other family with its `ua-<family>` round.
 - [ ] **User profiles wave 2** (branch `user-profiles`, plan `docs/superpowers/plans/2026-11-27-user-profiles.md` "Wave 2"): the chain-profile rename, the CLI's profile commands, the pqchat-core and pqvault-core store adapters, platform unlock, the SDK's key-lock calls, TUI T15, scaas-app's pickers, the bindings of the `user_profile` surface including `UserProfile::lock` (it closes the SDK; `Sdk::close` leaves `tests/binding.rs`'s Rust-only list if it must be bound), the two-instance PqChat e2e and the per-profile Matrix e2e.
 - [ ] **Family redeploys carry the formatted build** (code-format round, 2026-11-18): the family contracts' Rust was formatted (rustfmt); panic locations moved, so these artifacts differ from the deployed ones: Cosmos `scaas_mandate`, `scaas_relayfee`, `scaas_token` (docs/networks/cosmos.md §8); Solana `scaas.so` (docs/networks/solana.md §12); NEAR `scaas_near_token`, `scaas_near_dex`, `scaas_near_relayfee` (docs/networks/near.md §12). No hash of them is pinned.
 - [ ] **A gen-1 UA registry without `zether-bls12381` can never add it** (found 2026-10-31 on the SCaaS testnet, branch
@@ -754,13 +755,18 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **scaas-node docker-compose** (owner 2026-10-12: after node streams P2 + P3 + P4 + P6): standalone, not tied to an
-  ERP's docker — multi-stage Dockerfile (Rust 1.100.1), `scaas-node` + one-shot `store-init`, store volume, `.env` for
-  secrets / chain RPC / chain_uid; default gateway-only config, a second sample with submit + indexer for an ERP by URL
-  (legacy pull path until the push cutover). Full note in COMPLETED.md.
-- [ ] **Node + verifier service, one deploy bundle** (owner 2026-12-14; later, not this round): one compose bundle
-  and one config flag start `scaas-node` and `scaas-pqz-verifier` together; they stay two processes, and the verdict key
-  stays in the verifier process only. The node and the verifier service keep separate specs (owner 2026-12-01).
+- [ ] **Node + verifier service, one deploy bundle** (owner 2026-10-12: a standalone `scaas-node` docker-compose, not
+  tied to an ERP's docker, multi-stage Dockerfile, one-shot `store init`, store volume, `.env`, its note in COMPLETED.md;
+  owner 2026-12-14; owner 2026-12-16: two images, two containers, everything under `docker/`, ready before the next SCaaS testnet reset;
+  [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
+  `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
+  container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
+  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); until the
+  cutover it is the 2026-10-12 row's second sample on the pull path (there submit + indexer), not dropped (NODE-JOB-0010; a controller call, the owner
+  may override it); after the cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a
+  second sample runs submit + indexer on that queue (the plan's Part D, D3). Plans written, reviewed, not started:
+  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
+  [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

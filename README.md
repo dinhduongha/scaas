@@ -364,7 +364,7 @@ exist on EVM alone. Aptos, Sui and Solana have no token of their own: they run o
 
 | Family | Chains | Language | Token | Mandate and DEX | Relay fee | Accounts | Universal Account |
 |---|---|---|---|---|---|---|---|
-| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | Solidity | `MetaTokenBase` kinds (ERC-20) | `MandateWallet`, `SCaaSDex` (order book, exchange path) | `RelayFeeRouter` and `RelayFeeExecutor` | ERC-1271, passkey, native | registry and ledger |
+| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia**, **Hoodi** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | Solidity | `MetaTokenBase` kinds (ERC-20) | `MandateWallet`, `SCaaSDex` (order book, exchange path) | `RelayFeeRouter` and `RelayFeeExecutor` | ERC-1271, passkey, native | registry and ledger |
 | [Cosmos](docs/networks/cosmos.md) | CosmWasm chains | Rust (CosmWasm) | `token` (CW20) + `metaop` | `mandate`, `dex` (two-leg) | `relayfee` + `relayexec` | ADR-036 secp256k1, passkey | none: base contracts only |
 | [Soroban](docs/networks/soroban.md) | Stellar, Pi Network | Rust (WASM) | `token` (SEP-41) | `mandate`, `dex` (two-leg, partial fills) | `relay-fee` + `relay-executor` | `smart-key-account` with `__check_auth` | `ua-registry` and a UA ledger, on a local network |
 | [Aptos](docs/networks/aptos.md) | Aptos | Move | no token: any fungible asset, `meta` | `mandate`, `dex` (two-leg) | `relayfee` wrappers | `auth`, `p256` | none: base contracts only |
@@ -936,7 +936,7 @@ SCaaS groups chains into **eight families** (the owner's taxonomy, [docs/network
 
 | Family | Chains | Execution | How the meta-transaction is done |
 |---|---|---|---|
-| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | EVM (Solidity) | EIP-712 intent inside the token |
+| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia**, **Hoodi** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | EVM (Solidity) | EIP-712 intent inside the token |
 | [Cosmos](docs/networks/cosmos.md) | CosmWasm chains | CosmWasm (Rust) | `Relay{payload, auth}` to the contract |
 | [Soroban](docs/networks/soroban.md) | Stellar, Pi Network | Soroban WASM (Rust) | native authorization entries |
 | Move | [Aptos](docs/networks/aptos.md), [Sui](docs/networks/sui.md) | Move VM | an account object per subject, lanes inside |
@@ -948,7 +948,7 @@ SCaaS groups chains into **eight families** (the owner's taxonomy, [docs/network
 **EVM chains come in three tiers** ([NET-EVM-0020](docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26; tier 1 in bold, tier 3 in
 italics):
 
-1. **Tier 1, supports Glamsterdam: the SCaaS testnet and Sepolia.** The contract set deploys today.
+1. **Tier 1, supports Glamsterdam: the SCaaS testnet, Sepolia and Hoodi (owner 2026-12-16).** The contract set deploys today.
 2. Tier 2, a block gas limit large enough for every kind, deployable once the chain raises its code size (its Glamsterdam
    fork): Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, and by the same measure Base Sepolia, Linea and
    Moonbeam.
