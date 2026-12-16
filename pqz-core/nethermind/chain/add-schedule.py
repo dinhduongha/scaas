@@ -516,6 +516,8 @@ def check():
                 raise AssertionError(f"--fndsa-multi {name}")
             except SystemExit as e:
                 assert isinstance(e.code, str) and e.code.startswith(f"{cal}: fndsaMulti"), (name, e.code)
+                # review CX-2: refused by the bound itself, not by a later rule (B-2's smallest row)
+                assert "2^63" not in name or "1 .. 2^63 - 1" in e.code, (name, e.code)
                 print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
         mcal()
         main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)

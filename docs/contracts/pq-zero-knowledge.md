@@ -3274,8 +3274,9 @@ execution. The setter decrypts nothing and reacts to no ciphertext. Threat and r
 ### <a id="fndsa-multi"></a>9.8 Precompile `FNDSA_MULTI` and its core (`fndsa512-multi`)
 
 **Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, the cap of 1,024 signers included
-([below](#fndsa-multi-1024)), with two exceptions:** the full gate, CI's arm64 job and the runs at the other three sets
-are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item); and the registry kind itself (L2: the contract, the bitmap,
+([below](#fndsa-multi-1024)), with two exceptions:** CI's arm64 job, the plugin suite at the other three sets on CI
+and one longer fuzz run are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item; the full gate passed at the four
+sets); and the registry kind itself (L2: the contract, the bitmap,
 the threshold) is not built. The member list's library is built, linked into no contract ([CTR-UA-0077](../decisions/CTR-UA-0077.md)).
 Ruling: [CTR-UA-0076](../decisions/CTR-UA-0076.md). These rules moved here from "the spec",
 [2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), on 2026-12-14; the spec keeps the
@@ -3744,7 +3745,7 @@ run and the plugin's tests. Editing one reader alone is a defect.
 
 #### Gates
 
-<a id="CTR-PQZ-0055"></a>**CTR-PQZ-0055 — Gates (BUILT: the step, the CI jobs, the fuzz target, the review; PENDING: the runs named in the last item).**
+<a id="CTR-PQZ-0055"></a>**CTR-PQZ-0055 — Gates (BUILT: the step, the CI jobs, the fuzz target, the review, the full gate; PENDING: the runs named in the last item).**
 
 - **A new step `fndsa-multi` in `pqz-core/gate.sh`,** in five resumable parts: the lock comparison and the
   `akita-*` source check of CTR-PQZ-0049 on every workspace that builds the crate; the crate's tests, the negatives
@@ -3774,10 +3775,10 @@ run and the plugin's tests. Editing one reader alone is a defect.
   re-review of the fix diff by a fresh Fable agent and by Codex left no P0 to P2. Codex found the security
   statement clean under its stated model. A review is not an audit round: every label stays `UNAUDITED`.
 - **Pending runs.** None of these is a claim of this section until its record is committed:
-  1. **The full gate:** `pqz-gate.yml` on the final core tree, not run. An earlier run on an older tree was a scout
-     and is no evidence. It carries the per-set `ffi` step at the three sets other than `n2304-kmax4096`; locally
-     that step and the plugin suite ran at `n2304-kmax4096` only. Its table and URL go to
-     `runs/<date>-pqz-gate-<sets>-summary.txt`.
+  1. **The full gate:** done 2026-12-16 (the plan's Task 24): `pqz-gate.yml` on the final core tree `cf011476c`, every
+     step at the four sets, PASS, the per-set `ffi` step and the `fndsa-multi` step among them;
+     `runs/2026-12-16-pqz-gate-all-summary.txt`. Task 25's review fixes after it change no core source (one
+     `pqz-ffi` test added, ignored by default).
   2. **CI's job `fndsa-multi-arm64`** (the NEON row of CTR-PQZ-0051): not run; it runs with the full CI run
      dispatched on the branch before the merge ([ARCH-POS-0043](../decisions/ARCH-POS-0043.md)), as does the
      plugin suite at the other three sets (CI's job `nethermind-plugin`). Locally only the build check for

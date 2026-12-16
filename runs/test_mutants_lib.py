@@ -266,6 +266,7 @@ class SessionDeadline(unittest.TestCase):
             '[ "$1" = exec ] || exit 2\nshift\n'
             "while :; do case $1 in -e) export \"$2\"; shift 2 ;; -w) cd \"$2\" || exit 2; shift 2 ;; *) break ;; esac; done\n"
             "shift\n"  # the container's name
+            "sleep 0.5\n"  # a real docker exec's latency: a stop that the guard's KILL would cut short
             'setsid "$@" &\nwait $!\n'
         )
         (b / "dotnet").write_text(
@@ -375,6 +376,7 @@ class ListTasks(unittest.TestCase):
         self.assertFalse(env_file.exists(), "prepared without a PREPARE entry")
         p = prep("multi-mutants.py", "2")
         self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertTrue(env_file.exists(), "task 2 prepared nothing")
         self.assertEqual(env_file.read_text(), "x\n")
         r.write_text(r.read_text().replace("cat t.txt", "false"))
         self.assertNotEqual(prep("multi-mutants.py", "2").returncode, 0, "a failed preparation passed")
