@@ -1,0 +1,8 @@
+# 4 mutants at commit 98dde92c7 (name | outcome | test)
+4 the not-registered refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test anvil verifier_ua_usable_before_it_serves -- --ignored
+4 the another-key refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+4 the no-cached-key refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+4 the another-kind refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+4 the cached-key check asked on a chain with a precompile | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+4 the UA id left out of the refusal | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
