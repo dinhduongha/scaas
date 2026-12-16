@@ -1409,6 +1409,14 @@ TASKS = {
             "AssertionError: --fndsa-multi gas 2^63",
         ),
         (
+            # CI round-end (P3): the refusal matched by its whole text; the prefix `fndsaMulti` also took B-2's refusal
+            # of the same input, so this mutant survived add-schedule --check
+            "a gas-0 row accepted by the shape rule (B-2's smallest-row refusal standing in)",
+            [(ADD_SCHED, '        or any(not 0 < r["gas"] <= GAS_MAX for r in m)\n', '        or any(not r["gas"] <= GAS_MAX for r in m)\n')],
+            SCHED_CHECK,
+            "AssertionError: ('gas 0', ",
+        ),
+        (
             "CX-2: a self-test price above 2^63 - 1 accepted",
             [(ADD_SCHED, "        or not 0 < mst <= GAS_MAX\n", "        or mst <= 0\n")],
             SCHED_CHECK,

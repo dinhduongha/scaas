@@ -497,9 +497,10 @@ def check():
         for name, bad in (
             ("a missing row", dict(fndsaMulti=mrows[:-1])),
             ("a duplicate k", dict(fndsaMulti=mrows[:-1] + [mrows[0]])),
-            ("k 11", dict(fndsaMulti=mrows[:-1] + [{"k": 11, "gas": 1}])),
             # spec §9 item 16 (k = 10, owner 2026-12-15): eight rows or none
             ("the seven rows k 3 .. 9", dict(fndsaMulti=mrows[:-1])),
+            # (the case "k 11" with gas 1 went: B-2's smallest-row rule refused it, not this one; at a valid price it is
+            # this case)
             ("k 10 absent, k 11 beside k 9", dict(fndsaMulti=mrows[:-1] + [{"k": 11, "gas": 1011}])),
             ("gas 0", dict(fndsaMulti=[dict(mrows[0], gas=0)] + mrows[1:])),
             ("no self-test price", dict(fndsaMultiSelftestGas=None)),
@@ -522,7 +523,14 @@ def check():
                 main(src, cal, later(), out, "--fndsa-multi")
                 raise AssertionError(f"--fndsa-multi {name}")
             except SystemExit as e:
-                assert isinstance(e.code, str) and e.code.startswith(f"{cal}: fndsaMulti"), (name, e.code)
+                # the rule's own text over the values the file holds (a prefix also took B-2's
+                # `fndsaMultiSelftestGas … is not its smallest row's gas`, which let a gas-0 row through: CI round-end)
+                c = json.load(open(cal))["schedules"][0]
+                want = (
+                    f"{cal}: fndsaMulti {c.get('fndsaMulti')!r} / fndsaMultiSelftestGas {c.get('fndsaMultiSelftestGas')!r}: "
+                    "not eight rows k 3 .. 10 each once with a gas and a self-test price in 1 .. 2^63 - 1"
+                )
+                assert e.code == want, (name, e.code)
                 # review CX-2: refused by the bound itself, not by a later rule (B-2's smallest row)
                 assert "2^63" not in name or "1 .. 2^63 - 1" in e.code, (name, e.code)
                 print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
