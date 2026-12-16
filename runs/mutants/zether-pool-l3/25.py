@@ -14,6 +14,9 @@ def uac_test(cls):
             f" --target-dir target/vectors && python3 -m unittest tests.test_vectors.{cls}")
 
 
+# the openings' last row (memo/50, Argument), followed by the requests: one row's outcome replaced (review D-6: the
+# LeafMismatch anchor occurs once per C-1 row now)
+_MEMO50 = '"outcome": "Argument"\n   }\n  ],\n  "requests": ['
 TASKS["25"] = [
     (
         "uac-request-outcome-replaced",
@@ -23,9 +26,9 @@ TASKS["25"] = [
     ),
     (
         "uac-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uac_test("PoolDelivery"),
-        "'LeafMismatch' != 'Aead'",
+        "'Argument' != 'Aead'",
     ),
     (
         "uac-custody-check-outcome-replaced",
@@ -99,9 +102,9 @@ TASKS["25"] += [
     (
         # a row read through ua-c's test-only library
         "uapy-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uapy_test("PoolDelivery.test_opening_rows"),
-        "'LeafMismatch' != 'Aead'",
+        "'Argument' != 'Aead'",
     ),
     (
         "uapy-published-outcome-replaced",
@@ -144,9 +147,9 @@ TASKS["25"] += [
     (
         # a row read through ua-c's test-only library
         "uago-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uago_test("TestPoolDeliverySecretRows$"),
-        'got "LeafMismatch", want "Aead"',
+        'got "Argument", want "Aead"',
     ),
     (
         "uago-published-outcome-replaced",
@@ -191,9 +194,9 @@ TASKS["25"] += [
     (
         # a row read through ua-c's test-only library
         "uacs-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uacs_test("DeliverySecretRows"),
-        "got LeafMismatch, want Aead",
+        "got Argument, want Aead",
     ),
     (
         "uacs-published-outcome-replaced",
@@ -237,9 +240,9 @@ TASKS["25"] += [
     (
         # a row read through ua-c's test-only library
         "uacxx-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uacxx_test("delivery_secret_rows"),
-        'got "LeafMismatch", want "Aead"',
+        'got "Argument", want "Aead"',
     ),
     (
         "uacxx-published-outcome-replaced",
@@ -335,9 +338,9 @@ TASKS["25"] += [
     (
         # a row read through ua-c's test-only library
         "uafrb-opening-outcome-replaced",
-        [(f"{_V}/zether-pool/delivery.json", '"outcome": "LeafMismatch"', '"outcome": "Aead"')],
+        [(f"{_V}/zether-pool/delivery.json", _MEMO50, _MEMO50.replace("Argument", "Aead", 1))],
         uafrb_test("delivery_secret_rows"),
-        'got "LeafMismatch", want "Aead"',
+        'got "Argument", want "Aead"',
     ),
     (
         "uafrb-published-outcome-replaced",
@@ -355,5 +358,90 @@ TASKS["25"] += [
           '    format!("[{}]", list.join(",")).replace("{\\"name\\":\\"poolScan\\",", "{\\"name\\":\\"poolScanDropped\\",")')],
         uafrb_test("commands_are_the_facade_list"),
         "the list: got",
+    ),
+]
+
+# Review D-6 (ARCH-POS-0023): the guards a wrapper owns, shown to fail. Per wrapper the load-time refusal of a test
+# build (feature `vectors`, controller call 25d) and one status code of 44-51 (call 25c): the name of 51 replaced where
+# the wrapper takes it (ua-c's status names for ua-c, ua-py, ua-go, ua-cs; ua-rs' code for ua-cxx and ua-dart-frb).
+_UCLIB = "clients/ua-c/src/lib.rs"
+_N51 = '        SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED => c"UAAnonRequestUnverified",'
+_N51_TO = '        SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED => c"UAInternal",'
+_RSERR = "clients/ua-rs/src/wallet/mod.rs"
+_RS51 = '            Error::AnonRequestUnverified => "AnonRequestUnverified",'
+_RS51_TO = '            Error::AnonRequestUnverified => "Internal",'
+TASKS["25"] += [
+    (
+        "d6-py-test-build-loaded",
+        [(f"{_PY}/scaas_ua/wallet.py", '    if features & FEATURE["vectors"]:', "    if False:")],
+        uapy_test("WalletPool.test_binding_refuses_the_test_only_library"),
+        "LibraryMismatch not raised",
+    ),
+    (
+        "d6-go-test-build-loaded",
+        [(f"{_GO}/wallet/wallet.go", "\tif features&FeatureVectors != 0 {", "\tif false {")],
+        uago_test("^TestPoolBindingRefusesTheTestOnlyLibrary$"),
+        "the test-only library's features accepted",
+    ),
+    (
+        "d6-cs-test-build-loaded",
+        [
+            (
+                f"{_CS}/Scaas.Ua/Wallet.cs",
+                "        if ((features & FeatureVectors) != 0) throw",
+                "        if (false) throw",
+            )
+        ],
+        uacs_test("BindingRefusesTheTestOnlyLibrary"),
+        "Assert.Throws() Failure",
+    ),
+    (
+        "d6-cxx-test-build-loaded",
+        [(f"{_CXX}/src/wallet.cpp", " || (f & feature::kVectors))", " || false)")],
+        uacxx_test("binding_refuses_the_test_only_library"),
+        "the test-only library's features",
+    ),
+    (
+        "d6-frb-test-build-loaded",
+        [
+            (
+                "clients/ua-dart-frb/lib/src/wallet.dart",
+                " || f & BigInt.from(UaFeature.vectors) != BigInt.zero) {",
+                ") {",
+            )
+        ],
+        uafrb_test("binding_refuses_the_test_only_library"),
+        "the test-only library's features",
+    ),
+    (
+        "d6-c-status-51-renamed",
+        [(_UCLIB, _N51, _N51_TO)],
+        uac_test("PoolPayment"),
+        "'Internal' != 'AnonRequestUnverified'",
+    ),
+    (
+        "d6-py-status-51-renamed",
+        [(_UCLIB, _N51, _N51_TO)],
+        uapy_test("WalletPool.test_status_codes_44_to_51"),
+        "UAInternal",
+    ),
+    (
+        "d6-go-status-51-renamed",
+        [(_UCLIB, _N51, _N51_TO)],
+        uago_test("^TestPoolStatusCodes44To51$"),
+        'got "UAInternal"',
+    ),
+    ("d6-cs-status-51-renamed", [(_UCLIB, _N51, _N51_TO)], uacs_test("StatusCodes44To51"), "UAInternal"),
+    (
+        "d6-cxx-status-51-renamed",
+        [(_RSERR, _RS51, _RS51_TO)],
+        uacxx_test("payment_rows"),
+        'got "Internal", want "AnonRequestUnverified"',
+    ),
+    (
+        "d6-frb-status-51-renamed",
+        [(_RSERR, _RS51, _RS51_TO)],
+        uafrb_test("payment_rows"),
+        'got "Internal", want "AnonRequestUnverified"',
     ),
 ]
