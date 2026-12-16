@@ -12,3 +12,6 @@ cus-native-member-any-signer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped
 cus-ua-key-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
 cus-role1-delivery-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
 12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit 8ceec86a1 (name | outcome | test)
+cus-role1-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

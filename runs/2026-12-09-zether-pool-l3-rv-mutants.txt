@@ -1,10 +1,43 @@
-# rv mutants at commit b9d7fdf47 (name | outcome | test)
+# rv mutants at commit 5ec1aa163 (name | outcome | test)
+cxF3-public-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-hidden-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden creator_deposit
+cxF3-passed-under-lineage | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-resend-rebuilds-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-custody-rebuilds-pair | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+cxF4-creator-opening-unused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF4-foreign-head-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+A4-typed-by-signs-pool-struct | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_routes generic_route_refuses_the_pool_structs
+cxF2-foreign-kem-key-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_payment_kem payment_kem_record_signed
+E5-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+cxF1-deposit-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet
+cxF1-hidden-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another
+cxF1-custody-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet
+E3-msig-signs-payment-kem-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+E6-msig-arm-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
+E6-depositor-compare-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
+E6-value-compare-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
+A1-change-index-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover change_index_not_above
+A2-nonce-window-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window
+A2-nonce-window-from-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window
+A3-lock-unchecked-before-records | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock
+cxF8-first-entry-of-its-position | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated
+B10-fields-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json
+cxF6-ragequit-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+cxF6-withdraw-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+cxF6-delivery-open-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+cxF7-export-bytes-in-json | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd view_key_bytes_leave
+cxF7-import-reads-json-bytes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd view_key_bytes_leave
+cxF7-ua-c-capacity-after-export | killed | python3 -m unittest tests.test_vectors -k test_view_key_rows
+A6-open-stores-every-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key
+A6-opened-key-not-stored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key
+A9-digest-builds-the-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys release_digest_without_a_build
+A9-build-unlocked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys one_build_per_key
+E9-kept-hash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan resend_rebuild_refused
+F4-open-accepts-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused
+F4-request-accepts-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused
 A7-recover-scan-bounds-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover recover_repeats_the_scan_bounds
 A7-recover-record-counts-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover recover_repeats_the_scan_bounds
 A7-words-count-past-the-cap | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd the_largest_command_fits_the_cap
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
-
-# rv mutants at commit 2e3ede039 (name | outcome | test)
 c1-js-passed-byte-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-hash2-reduces | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-leaf-unchecked | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
@@ -55,4 +88,41 @@ c10-qt-handle-dropped | killed | ctest -R pool_cxx_state_read --output-on-failur
 c10-frb-passed-flipped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
 c10-frb-nullifier-moved | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
 c10-frb-handle-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
-50 mutants, 50 killed, 0 survived (0 killed elsewhere), 0 not loaded
+A8-kem-version-zero-when-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-door-kem-version-always | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-second-load-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys second_load_checks_its_bytes
+cxf5-contract-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody attesting_rows
+E5-check-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+E5-door-structures-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+E5-current-structure-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+B8-ragequit-signs-another-proof | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'signing_path'
+RR1-2-js-open-k0 | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+RR1-2-js-request-k0 | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+RR1-2-rs-request-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_wire request_rows
+RR1-2-rs-open-k0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery opening_rows
+RR1-4-door-duplicate | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+RR1-4-door-numbered-without-current | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+RR1-4-js-duplicate | killed | ../../scripts/capped node --test test/zether-pool-typed.test.js
+RR1-4-js-numbered-without-current | killed | ../../scripts/capped node --test test/zether-pool-typed.test.js
+RR1-5-js-enabled-ignored | killed | ../../scripts/capped node --test test/zether-pool-typed.test.js
+RR1-5-rs-enabled-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+FR1-1-deposit-public-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_deposit_public
+FR1-1-deposit-hidden-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden lock_waits_deposit_hidden
+FR1-1-seal-delivery-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_seal_delivery
+FR1-1-creator-memo-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_creator_memo
+FR1-1-resend-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_resend
+FR1-1-scan-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_pool_scan
+FR1-1-import-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_pool_import
+FR1-1-recover-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_pool_recover
+FR1-1-export-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_view_key_export
+FR1-4-key-per-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
+FR1-4-recover-own-keys | not loaded | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
+FR1-4-scan-key-not-stored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_delivery scan_stores_a_key_only_after
+FR1-3-attestation-required | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit_by_threshold
+FR1-3-created-memo-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line_passed_and_the_depositors_ragequit
+RR1-6-comments-read | killed | python3 scripts/test_vector_refusals.py
+FR1-6-subset-replaces | killed | python3 -I runs/test_mutants_lib.py
+123 mutants, 122 killed, 0 survived (0 killed elsewhere), 1 not loaded
+# rv mutants at commit 8ceec86a1 (name | outcome | test)
+FR1-4-recover-own-keys | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
