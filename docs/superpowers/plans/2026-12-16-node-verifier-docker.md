@@ -31,7 +31,7 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 2 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 3 done; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
 pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
@@ -304,15 +304,15 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 
 ### Task 3: No secret in an image or a committed file (P1, P2, P3)
 
-- [ ] **Step 1 (red):** the canary test of P1: before a build, place three canaries (random strings made at run
+- [x] **Step 1 (red):** the canary test of P1: before a build, place three canaries (random strings made at run
   time) in an untracked `docker/.env`, in a keystore-shaped file under `scratchpad/`, and in the builder's
   environment; build both images; export every layer and the history; require no canary anywhere. The positive
   control comes first: a throwaway Dockerfile variant under the temp directory that copies the whole context must
   make the same scan find the canary; without that control passing the test is not trusted.
-- [ ] **Step 2 (red):** the committed-file test of P2 over every tracked file under `docker/` (names only; no value
+- [x] **Step 2 (red):** the committed-file test of P2 over every tracked file under `docker/` (names only; no value
   that is not on the fixed list; no machine or temp path).
-- [ ] **Step 3:** fix whatever the two tests find in Tasks 1 and 2's files. G-static, G-image; G-fmt.
-- [ ] **Step 4:** mutants: `.env*` re-admitted in an ignore file; `scratchpad/` re-admitted; a build argument that
+- [x] **Step 3:** fix whatever the two tests find in Tasks 1 and 2's files. G-static, G-image; G-fmt.
+- [x] **Step 4:** mutants: `.env*` re-admitted in an ignore file; `scratchpad/` re-admitted; a build argument that
   carries the environment canary; a literal value added to `docker/env.example` (written once Task 5 has the file;
   until then against a fixture).
 - [ ] **Step 5:** commit, mutants, record.

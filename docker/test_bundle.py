@@ -213,6 +213,50 @@ class VerifierStatic(Common, unittest.TestCase):
         self.assertRegex(src, r"PQZ_SET:\?", "P9: no default set in the script")
 
 
+MACHINE_PATH = re.compile(r"(?<![\w.$])(/tmp/|/home/|/Users/|/root/|/var/folders/|/mnt/|[A-Z]:\\\\)")
+# P2: the only values docker/env.example may assign (names of profiles and sets, ports, file paths are written by the
+# operator; every secret's value stays empty)
+ENV_VALUE = re.compile(r"^$|^(node|verifier|node,verifier)$|^n\d{4}-kmax\d+$|^\d{1,5}$")
+
+
+def env_assignments(src):
+    return [ln.split("=", 1) for ln in src.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def tracked_docker_files():
+    p = sh("git", "ls-files", "-co", "--exclude-standard", "docker", cwd=ROOT)
+    return [ROOT / f for f in p.stdout.split()]
+
+
+class SecretStatic(unittest.TestCase):
+    """P2: no secret, machine path or temp path in a committed file under docker/."""
+
+    def test_p2_no_machine_or_temp_path(self):
+        files = [f for f in tracked_docker_files() if f.name != "test_bundle.py"]  # its fixtures hold such paths
+        self.assertTrue(files)
+        for f in files:
+            m = MACHINE_PATH.search(text(f))
+            self.assertIsNone(m, f"P2: {f.relative_to(ROOT)} holds a machine or temp path {m and m.group(0)!r}")
+
+    def test_p2_env_example_names_only(self):
+        p = D / "env.example"
+        self.assertTrue(p.exists(), "docker/env.example (F9: not .env.example, which .gitignore holds)")
+        rows = env_assignments(text(p))
+        self.assertTrue(rows)
+        for k, v in rows:
+            self.assertRegex(k.strip(), r"^[A-Z][A-Z0-9_]*$", f"P2: {k}")
+            self.assertRegex(v.strip(), ENV_VALUE, f"P2: {k} has a value off the fixed list")
+
+    def test_p2_the_env_checks_own_controls(self):
+        """The two checks above, on fixtures: each must refuse its bad row (a negative that can fail)."""
+        self.assertIsNotNone(MACHINE_PATH.search("keystore = /home/someone/k.json"))
+        self.assertIsNotNone(MACHINE_PATH.search("T=/tmp/x"))
+        self.assertIsNone(MACHINE_PATH.search("file: ${X:-/dev/null} /run/secrets/a /etc/scaas-node/node.toml"))
+        self.assertIsNone(ENV_VALUE.match("hunter2-secret"))
+        for ok in ("", "node", "node,verifier", "n2304-kmax4096", "8547"):
+            self.assertIsNotNone(ENV_VALUE.match(ok), ok)
+
+
 class BuildStatic(unittest.TestCase):
     """P14: docker/build.sh caps every build, one at a time, never inside scripts/capped or timeout."""
 
@@ -385,14 +429,112 @@ class VerifierImage(unittest.TestCase):
             self.assertNotIn("Compiling", p.stdout + p.stderr, "P9: before any compile")
 
 
+class Canary(unittest.TestCase):
+    """P1: a canary in an untracked docker/.env, in a keystore-shaped file under scratchpad/ and in the builder's
+    environment is in no layer, history line, label or configuration of either image. The positive control first: a
+    throwaway Dockerfile that copies the two files and takes the environment's canary as a build argument must make the
+    same scan find all three (else the scan proves nothing)."""
+
+    def scan(self, tag, canaries):
+        import tarfile
+        import tempfile
+
+        found = set()
+        with tempfile.TemporaryDirectory() as d:
+            tar = Path(d) / "i.tar"
+            p = sh("docker", "image", "save", "-o", str(tar), tag)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            blobs = [tar.read_bytes()]
+            with tarfile.open(tar) as t:
+                for m in t.getmembers():
+                    if m.isfile():
+                        b = t.extractfile(m).read()
+                        blobs.append(b)
+                        if b[:2] == b"\x1f\x8b":
+                            import gzip
+
+                            blobs.append(gzip.decompress(b))
+                        else:
+                            try:
+                                with tarfile.open(fileobj=__import__("io").BytesIO(b)) as inner:
+                                    for im in inner.getmembers():
+                                        if im.isfile():
+                                            blobs.append(inner.extractfile(im).read())
+                            except tarfile.TarError:
+                                pass
+            blobs.append(sh("docker", "history", "--no-trunc", tag).stdout.encode())
+            blobs.append(sh("docker", "image", "inspect", tag).stdout.encode())
+        for c in canaries:
+            if any(c.encode() in b for b in blobs):
+                found.add(c)
+        return found
+
+    def test_p1_no_canary_in_either_image(self):
+        import secrets
+        import tempfile
+
+        c = [f"canary{i}-{secrets.token_hex(12)}" for i in range(3)]
+        env_file, sp = D / ".env", ROOT / "scratchpad" / "canary-docker-bundle"
+        self.assertFalse(env_file.exists(), "docker/.env exists: this test does not overwrite an operator's file")
+        made_sp = not (ROOT / "scratchpad").exists()
+        try:
+            env_file.write_text(f"SCAAS_CANARY={c[0]}\n")
+            sp.mkdir(parents=True, exist_ok=True)
+            (sp / "keystore.json").write_text(json.dumps({"crypto": {"ciphertext": c[1]}, "version": 3}))
+            env = dict(os.environ, SCAAS_CANARY=c[2])
+            # the positive control
+            with tempfile.TemporaryDirectory() as d:
+                df = Path(d) / "Dockerfile"
+                df.write_text(
+                    "FROM scratch\nCOPY docker/.env /a\nCOPY scratchpad/canary-docker-bundle/keystore.json /b\n"
+                    "ARG C\nLABEL c=${C}\n"
+                )
+                (Path(d) / "Dockerfile.dockerignore").write_text(
+                    "*\n!docker/.env\n!scratchpad/canary-docker-bundle/keystore.json\n"
+                )
+                tag = "scaas/canary-control:local"
+                p = sh(
+                    "docker",
+                    "build",
+                    "--resource",
+                    "memory=256m",
+                    "-f",
+                    str(df),
+                    "--build-arg",
+                    f"C={c[2]}",
+                    "-t",
+                    tag,
+                    str(ROOT),
+                    env=env,
+                )
+                self.assertEqual(p.returncode, 0, p.stderr[-500:])
+                try:
+                    self.assertEqual(self.scan(tag, c), set(c), "P1 control: the scan must find every canary")
+                finally:
+                    sh("docker", "image", "rm", "-f", tag)
+            builds = [("node", {}, "scaas/scaas-node:local")] + [
+                ("verifier", {"PQZ_SET": s}, f"scaas/scaas-pqz-verifier:{s}") for s in built_sets()
+            ]
+            for what, extra, tag in builds:
+                p = sh(str(D / "build.sh"), what, env=dict(env, **extra))
+                self.assertEqual(p.returncode, 0, (p.stdout + p.stderr)[-800:])
+                self.assertEqual(self.scan(tag, c), set(), f"P1: a canary in {tag}")
+        finally:
+            env_file.unlink(missing_ok=True)
+            (sp / "keystore.json").unlink(missing_ok=True)
+            sp.rmdir()
+            if made_sp:
+                (ROOT / "scratchpad").rmdir()
+
+
 class NodeImage(Image, unittest.TestCase):
     NAME, TAG = "scaas-node", "scaas/scaas-node:local"
     REFUSAL = "read /etc/scaas-node/node.toml"
 
 
 KINDS = {
-    "static": [NodeStatic, VerifierStatic, BuildStatic],
-    "image": [NodeImage, VerifierImage],
+    "static": [NodeStatic, VerifierStatic, SecretStatic, BuildStatic],
+    "image": [NodeImage, VerifierImage, Canary],
 }
 
 if __name__ == "__main__":

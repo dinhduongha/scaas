@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runs"))
-from mutants_lib import main  # noqa: E402
+from mutants_lib import main
 
 STATIC = "python3 -I docker/test_bundle.py static"
 NODE = "docker/scaas-node/Dockerfile"
@@ -112,7 +112,47 @@ T2 = image_common(
     ),
 ]
 
-TASKS = {"1": T1, "2": T2}
+ENV_EX = "docker/env.example"
+T3 = [
+    (
+        "node ignore: docker/.env re-admitted",
+        [(NODE_IG, "\n*\n", "\n*\n!docker/.env\n")],
+        STATIC,
+        "P3: docker/.env re-admitted",
+    ),
+    (
+        "verifier ignore: .env* re-admitted",
+        [(VER_IG, "\n*\n", "\n*\n!**/.env*\n")],
+        STATIC,
+        "P3: **/.env* re-admitted",
+    ),
+    (
+        "node ignore: scratchpad/ re-admitted",
+        [(NODE_IG, "\n*\n", "\n*\n!scratchpad/\n")],
+        STATIC,
+        "P3: scratchpad/ re-admitted",
+    ),
+    (
+        "verifier ignore: scratchpad/ re-admitted",
+        [(VER_IG, "\n*\n", "\n*\n!scratchpad\n")],
+        STATIC,
+        "P3: scratchpad re-admitted",
+    ),
+    (
+        "env.example: a literal secret value",
+        [(ENV_EX, "SCAAS_GATEWAY_SECRET=\n", "SCAAS_GATEWAY_SECRET=s3cr3t-value\n")],
+        STATIC,
+        "P2: SCAAS_GATEWAY_SECRET has a value off the fixed list",
+    ),
+    (
+        "env.example: a machine path",
+        [(ENV_EX, "SCAAS_NODE_CONFIG_PATH=\n", "SCAAS_NODE_CONFIG_PATH=/home/op/node.toml\n")],
+        STATIC,
+        "P2: docker/env.example holds a machine or temp path",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")
