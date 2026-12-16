@@ -1,4 +1,6 @@
-# t25 mutants at commit accacbc1f (name | outcome | test)
-CX-1: _once reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
-CX-1: copyKeys reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# t25 mutants at commit eebad8ed9 (name | outcome | test)
+C-1: the tag of _once the same in every call | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_batch_marksOfAnEarlierCallOfTheTransaction\b'
+C-1: the call counter of _once never stored | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_batch_marksOfAnEarlierCallOfTheTransaction\b'
+C-2: a key of 898 bytes' stride (one byte past the region) | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_use_regionOfExactlyTheKeys\b'
+C-3: the N = 513 vector row not read | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_use_vectorRows\b'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

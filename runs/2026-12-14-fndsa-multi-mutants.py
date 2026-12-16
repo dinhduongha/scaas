@@ -209,6 +209,7 @@ def forge_test(test, path="test/ua/UAMemberKeys.t.sol"):
 
 MK_LIB = "smartcontracts/evm/src/ua/UAMemberKeysLib.sol"
 MK_TEST = "smartcontracts/evm/test/ua/UAMemberKeys.t.sol"
+MK_GAS = "smartcontracts/evm/test/ua/UAMemberKeysGas.t.sol"
 ABSENT = "test_absentPage_codeAtAddressZero_holdsNoEntry"
 BATCH = "test_batch_marksOfAnEarlierCallOfTheTransaction"
 
@@ -1302,6 +1303,13 @@ TASKS = {
             [(MK_TEST, "if (keys.length < 64) continue;", "if (keys.length < 64 || keys.length > 512) continue;")],
             forge_test("test_use_vectorRows"),
             "] test_use_vectorRows()",
+        ),
+        (
+            "CX-6: a call fitting the block by its accounting sum alone",
+            [(MK_GAS, "        if (reg + st > BLOCK) return (false, reg, st);\n        (ok,,) = _run(_cdFor(kind, k), BLOCK);\n"
+              "        vm.revertToState(snap);\n", "        ok = reg + st <= BLOCK;\n")],
+            forge_test("test_fit_deepestJoins_atTheBlock", "test/ua/UAMemberKeysGas.t.sol"),
+            "] test_fit_deepestJoins_atTheBlock()",
         ),
     ],
 }

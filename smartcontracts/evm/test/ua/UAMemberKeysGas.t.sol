@@ -312,12 +312,18 @@ contract UAMemberKeysGasTest is MemberKeysBase {
         return _leaveCd(_scattered(k));
     }
 
+    /// Whether the call of layout `kind` at size `k` fits: its regular gas under 2^24, or (`sum`) the block: its regular plus
+    /// state gas under 12 M and the call settling with 12 M as its gas limit (review CX-6: the sum alone is the accounting,
+    /// and a call can need more than its sum).
     function _fits(uint256 kind, uint256 k, bool sum) internal returns (bool ok, uint256 reg, uint256 st) {
         uint256 snap = vm.snapshotState();
         (ok, reg, st) = _run(_cdFor(kind, k), 1 << 32);
         vm.revertToState(snap);
         require(ok, "the call settles");
-        ok = sum ? reg + st <= BLOCK : reg <= CAP;
+        if (!sum) return (reg <= CAP, reg, st);
+        if (reg + st > BLOCK) return (false, reg, st);
+        (ok,,) = _run(_cdFor(kind, k), BLOCK);
+        vm.revertToState(snap);
     }
 
     /// The largest size in [lo, hi] that fits (0 when `lo` does not), by bisection.
@@ -373,6 +379,22 @@ contract UAMemberKeysGasTest is MemberKeysBase {
             _report(4, 1, 1024);
             _report(5, 1, 8);
         }
+    }
+
+    /// The largest contiguous join at the deepest line that fits a 12 M block, executed with 12 M as its gas limit (review
+    /// CX-6): 87 joins settle and write their page; 88, whose regular plus state gas is still below 12 M, do not settle, and
+    /// write nothing.
+    function test_fit_deepestJoins_atTheBlock() public {
+        _fixture(16, 88);
+        (bool ok, uint256 reg, uint256 st) = _fits(0, 88, true);
+        assertLt(reg + st, BLOCK, "88 joins: the sum below 12 M");
+        assertFalse(ok, "88 joins do not settle at 12 M");
+        (ok,,) = _fits(0, 87, true); // the control
+        assertTrue(ok, "87 joins settle at 12 M");
+        bytes32 before = _state(h);
+        (ok,,) = _run(_joinCd(_idx(0, 88)), BLOCK);
+        assertFalse(ok);
+        assertEq(_state(h), before, "88 joins at 12 M write nothing");
     }
 
     function test_fit_local() public {

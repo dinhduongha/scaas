@@ -248,18 +248,20 @@ part, measured by Task 21]:
   warm from generation 16 to 1, so a page of 128 joins at the deepest line is 12.90 to 13.43 M regular (estimated
   4.30 M before the walk's calls). No call of one page reaches 2^24 of regular gas; at the deepest line a full page
   of joins does not fit a 12 M block. The largest call that fits, by bisection over the count (the opt-in
-  `test_fit_local` / `test_fit_deepest`, `MEMBER_KEYS_FIT=1`):
+  `test_fit_local` / `test_fit_deepest`, `MEMBER_KEYS_FIT=1`); a call fits the block when its regular plus state gas
+  is at most 12 M and it settles with 12 M as its gas limit (the sum alone is the accounting: 88 joins at the deepest
+  line sum to 11,995,788 and do not settle; `test_fit_deepestJoins_atTheBlock` holds that boundary):
 
   | Layout | Depth | Regular ≤ 2^24 | Regular + state ≤ 12 M |
   |---|---|---|---|
   | contiguous joins into an empty list | local | 1,024, 8 pages (regular 5,370,219) | 307, 3 pages (11,976,293) |
-  | contiguous joins into an empty list | 16 | 166, 2 pages (regular 16,767,644) | 88, 1 page (11,995,788) |
+  | contiguous joins into an empty list | 16 | 166, 2 pages (regular 16,767,644) | 87, 1 page (11,864,980) |
   | joins one a page into an empty list | local | 8 (3,120,812 in all) | 8 |
   | joins one a page into an empty list | 16 | 8 (3,929,593 in all) | 8 |
-  | contiguous replacements in a full list | local | 1,024, 8 pages (regular 5,165,537) | 256, 2 pages (9,923,391) |
-  | contiguous replacements in a full list | 16 | 161, 2 pages (regular 16,702,100) | 72, 1 page (11,921,795) |
-  | replacements one a page in a full list | local | 8 | 2 (8,852,988) |
-  | replacements one a page in a full list | 16 | 8 | 2 (9,090,556) |
+  | contiguous replacements in a full list | local | 1,024, 8 pages (regular 5,165,537) | 256, 2 pages (9,923,013) |
+  | contiguous replacements in a full list | 16 | 161, 2 pages (regular 16,701,722) | 71, 1 page (11,821,965) |
+  | replacements one a page in a full list | local | 8 | 2 (8,852,610) |
+  | replacements one a page in a full list | 16 | 8 | 2 (9,090,178) |
   | contiguous leaves in a full list | local | 1,024 (regular 2,118,552) | 256, 2 pages (8,749,548) |
   | leaves one a page in a full list | local | 8 | 2 (8,292,823) |
 
@@ -625,3 +627,5 @@ agent). Review CX-1: an absent page holds no entry in `_once` and `copyKeys` wha
 use 1,773,207 at 512 and 3,542,775 at 1,024 (was 1,773,119 and 3,542,599), the totals 9,238,153 and 13,900,508 (was
 9,238,065 and 13,900,332), 7,539,063 and 2,876,708 left (was 7,539,151 and 2,876,884), 1,220,708 at the row's
 ceiling (was 1,220,884); the regular gas of a change that reads an untouched page 300 to 400 lower.
+Review CX-6: a call fits a 12 M block when its sum is at most 12 M and it settles with 12 M as its gas limit, so the largest contiguous join at the deepest line is 87
+(was 88 by the sum alone) and the largest contiguous replacement there 71 (was 72); a test holds the 87 / 88 boundary.
