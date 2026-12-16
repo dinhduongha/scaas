@@ -126,3 +126,12 @@ FR1-6-subset-replaces | killed | python3 -I runs/test_mutants_lib.py
 # rv mutants at commit 8ceec86a1 (name | outcome | test)
 FR1-4-recover-own-keys | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit c19f6f5c4 (name | outcome | test)
+FR1-1-deposit-public-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_deposit_public
+RR2-1-sign-under-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit a_signer_that_locks_the_wallet_does_not_deadlock
+RR2-1-identity-under-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit a_signer_that_locks_the_wallet_does_not_deadlock
+RR2-2-kept-read-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_kept_read
+RR2-2-outgoing-name-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_outgoing_name
+RR2-4-enabled-above-the-slots | killed | ../../scripts/capped node --test test/zether-pool-typed.test.js
+RR2-5-comment-regions-read | killed | python3 scripts/test_vector_refusals.py
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
