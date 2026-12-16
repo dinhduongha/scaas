@@ -1,0 +1,4 @@
+# A mutants at commit cc7e8561b (name | outcome | test)
+build.sh: the self-test label taken from another set | killed | PQZ_SET=n2304-kmax4096 sh docker/build.sh verifier || { tail -n 40 docker/runs/$(date +%F)-build-scaas-pqz-verifier-n2304-kmax4096.log; exit 1; }
+a build argument carrying the environment's canary (node image) | killed | PQZ_SETS=n2304-kmax4096 python3 -I docker/test_bundle.py image Canary
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

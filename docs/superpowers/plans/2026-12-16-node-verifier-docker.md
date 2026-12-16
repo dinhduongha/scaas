@@ -31,7 +31,7 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 3 and 5 done, Task 4 (group end A) building; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 5 done (group end A: docker/runs/2026-12-16-docker-bundle-group-a.txt), Part C in progress; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
 pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
@@ -319,10 +319,10 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 
 ### Task 4: Group end A
 
-- [ ] **Step 1:** the verifier image at the other three sets, one build at a time; P9 and P10 at each. A set whose
+- [x] **Step 1:** the verifier image at the other three sets, one build at a time; P9 and P10 at each. A set whose
   library hash differs from its pin is a finding reported with both hashes, never a pin edit.
-- [ ] **Step 2:** every image mutant of Tasks 1 to 3 that was deferred to the group end.
-- [ ] **Step 3:** G-static, G-image over the five images, G-fmt, G-docs; the record
+- [x] **Step 2:** every image mutant of Tasks 1 to 3 that was deferred to the group end.
+- [x] **Step 3:** G-static, G-image over the five images, G-fmt, G-docs; the record
   `docker/runs/2026-12-16-docker-bundle-group-a.txt` (`step | commit | rc | counts`, image ids, sizes, labels).
 
 ## Part B — the bundle
