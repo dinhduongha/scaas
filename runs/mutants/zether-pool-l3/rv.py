@@ -223,6 +223,6 @@ TASKS["rv"] = [
         "cxF7-ua-c-capacity-after-export",
         [(_UAC, "    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;\n", "")],
         _F7C,
-        "!= 9",
+        "FAIL: test_view_key_rows",
     ),
 ]
