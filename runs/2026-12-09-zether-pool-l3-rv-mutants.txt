@@ -1,9 +1,9 @@
-# rv mutants at commit b72c11fe1 (name | outcome | test)
+# rv mutants at commit 82594986d (name | outcome | test)
 c1-js-passed-byte-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-hash2-reduces | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-leaf-unchecked | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c1-js-memo-passed-kept | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
-c1-rs-passed-byte-kept | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_delivery opening_rows
+c1-rs-passed-byte-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_delivery opening_rows
 c3-js-family-2 | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
 c3-rs-family-2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_wire request_rows
 c4-js-tier-scope | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
@@ -19,4 +19,8 @@ b7-py-slot-untyped | killed | python3 -m unittest tests.test_pool.WalletPool.tes
 b7-go-nil-signer | killed | LD_LIBRARY_PATH=$PWD/../ua-c/target/release ../../scripts/capped go test -count=1 -run TestPoolNilSignerRefused ./wallet/
 b4-release-with-vectors | killed | ../../scripts/capped cargo test --locked --test refuse_vectors release_build_refuses_the_test_feature
 f5-proof-reduced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_deposit_hidden signed_after_proving
-20 mutants, 19 killed, 1 survived (0 killed elsewhere), 0 not loaded
+c6-duplicate-position-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_cmd asp_rows_through_the_door
+c6-door-path-position | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_cmd asp_rows_through_the_door
+d4-history-renamed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_recover state_histories_and_page_sets
+d4-ragequit-end-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_recover creator_lines_on_bundle_and_compact
+24 mutants, 24 killed, 0 survived (0 killed elsewhere), 0 not loaded
