@@ -1,4 +1,4 @@
-# 3 mutants at commit f1e7855db (name | outcome | test)
+# 3 mutants at commit beaaeeba9 (name | outcome | test)
 node ignore: docker/.env re-admitted | killed | python3 -I docker/test_bundle.py static
 verifier ignore: .env* re-admitted | killed | python3 -I docker/test_bundle.py static
 node ignore: scratchpad/ re-admitted | killed | python3 -I docker/test_bundle.py static

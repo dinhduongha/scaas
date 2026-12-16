@@ -370,7 +370,7 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
   to the node, and the reverse; a
   service without a profile; a port published on all interfaces; a single-URL variable added; a third service
   added; a consumer's name in a comment; a literal secret in the compose file; `build:` added to a service.
-- [ ] **Step 7:** commit, mutants, record.
+- [x] **Step 7:** commit, mutants, record.
 
 ## Part C — the run beside the Nethermind copy
 
