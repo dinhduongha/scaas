@@ -1,0 +1,9 @@
+# rv mutants at commit c3f94161e (name | outcome | test)
+cxF3-public-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-hidden-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden creator_deposit
+cxF3-passed-under-lineage | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-resend-rebuilds-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF3-custody-rebuilds-pair | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+cxF4-creator-opening-unused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+cxF4-foreign-head-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
