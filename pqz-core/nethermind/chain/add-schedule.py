@@ -157,8 +157,15 @@ def max_of_passes(out, *passes):
     nothing written"""
     if len(passes) != 3:
         sys.exit(f"--max-of-passes: {len(passes)} pass files, not 3")
-    real = [os.path.realpath(p) for p in passes]
-    if len(set(real)) != 3 or os.path.realpath(out) in real:  # review B-3: three passes, the output none of them
+
+    def same(a, b):  # one file: device and inode (a hard link too, review RR1-4); by path while one is missing
+        try:
+            return os.path.samefile(a, b)
+        except OSError:
+            return os.path.realpath(a) == os.path.realpath(b)
+
+    pairs = [(passes[i], passes[j]) for i in range(3) for j in range(i + 1, 3)] + [(out, p) for p in passes]
+    if any(same(a, b) for a, b in pairs):  # review B-3: three passes, the output none of them
         sys.exit(
             f"--max-of-passes: {out} {' '.join(passes)}: three distinct pass files and an output that is none of them"
         )
@@ -704,9 +711,17 @@ def check():
         main(src, eight, later(), out, "--fndsa-multi")  # 7,999,000 installs
         # review B-3: one pass file given twice, or the output among the passes, writes nothing (the passes unchanged)
         passes((6_100_000, 6_300_000, 6_200_000))
+        # review RR1-4: a hard link is the same file under another name (realpath keeps it distinct)
+        for f in pas:
+            if os.path.exists(f + ".link"):
+                os.remove(f + ".link")
+        os.link(pas[0], pas[0] + ".link")
+        os.link(pas[2], pas[2] + ".link")
         for name, args in (
             ("one pass file twice", (eight, pas[0], pas[0], pas[1])),
             ("the output a pass file", (pas[2], *pas)),
+            ("one pass file twice, by a hard link", (eight, pas[0], pas[0] + ".link", pas[1])),
+            ("the output a hard link of a pass file", (pas[2] + ".link", *pas)),
         ):
             before = [open(f).read() for f in pas]
             open(eight, "w").write("before")
