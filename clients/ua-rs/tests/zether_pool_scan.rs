@@ -1334,4 +1334,35 @@ fn scan_builds_each_versions_key_once() {
         3,
         "FR1-4: one key built per version and call"
     );
+    // the recovery's record loop opens through the same per-call keys
+    let before = scaas_ua::wallet::KemKeyPair::vectors_builds();
+    let out = pb
+        .with(|pp| {
+            a.pool_recover(
+                &scaas_ua::wallet::RecoverInput {
+                    creator: false,
+                    group: false,
+                    pages: PoolPages { ..*pp },
+                    delivery_first: None,
+                    delivery_count: None,
+                    deposits: &[],
+                    spends: &[],
+                    public_nonce_first: 0,
+                    public_nonces: 0,
+                    transfers: &[],
+                    credits: &[],
+                    zether_y: None,
+                    versions: &[41, 42, 43],
+                    entries: &[],
+                },
+                None,
+            )
+        })
+        .unwrap();
+    assert!(out.lines.is_empty(), "none of B's records is A's");
+    assert_eq!(
+        scaas_ua::wallet::KemKeyPair::vectors_builds() - before,
+        3,
+        "FR1-4: the recovery builds one key per version and call"
+    );
 }
