@@ -208,7 +208,9 @@ def forge_test(test, path="test/ua/UAMemberKeys.t.sol"):
 
 
 MK_LIB = "smartcontracts/evm/src/ua/UAMemberKeysLib.sol"
+MK_TEST = "smartcontracts/evm/test/ua/UAMemberKeys.t.sol"
 ABSENT = "test_absentPage_codeAtAddressZero_holdsNoEntry"
+BATCH = "test_batch_marksOfAnEarlierCallOfTheTransaction"
 
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
@@ -1276,6 +1278,30 @@ TASKS = {
             [(MK_LIB, "                        if iszero(ptr) {\n", "                        if 0 {\n")],
             forge_test(ABSENT),
             f"] {ABSENT}()",
+        ),
+        (
+            "C-1: the tag of _once the same in every call",
+            [(MK_LIB, "tag := add(tload(_SEEN), 1)", "tag := 1")],
+            forge_test(BATCH),
+            f"] {BATCH}()",
+        ),
+        (
+            "C-1: the call counter of _once never stored",
+            [(MK_LIB, "            tstore(_SEEN, tag)\n", "")],
+            forge_test(BATCH),
+            f"] {BATCH}()",
+        ),
+        (
+            "C-2: a key of 898 bytes' stride (one byte past the region)",
+            [(MK_LIB, "dst := add(dst, KEY_BYTES)", "dst := add(dst, add(KEY_BYTES, 1))")],
+            forge_test("test_use_regionOfExactlyTheKeys"),
+            "] test_use_regionOfExactlyTheKeys()",
+        ),
+        (
+            "C-3: the N = 513 vector row not read",
+            [(MK_TEST, "if (keys.length < 64) continue;", "if (keys.length < 64 || keys.length > 512) continue;")],
+            forge_test("test_use_vectorRows"),
+            "] test_use_vectorRows()",
         ),
     ],
 }

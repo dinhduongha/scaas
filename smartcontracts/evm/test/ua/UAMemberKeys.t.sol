@@ -169,6 +169,28 @@ contract UAMemberKeysTest is MemberKeysBase {
         assertEq(_entry(h, 2), _keyPtr(h, m[0]));
     }
 
+    /// Several changes in one transaction (review C-1; L2's batch): `isolate` makes every call of the test its own transaction,
+    /// so the marks of `_once` start empty there. Here a join, a leave and a join of the same key at another index run in one
+    /// transaction: the second check's tag is fresh, so the first call's mark does not refuse the key, which is in the list
+    /// once after each call; the control: a join of a key the list holds, in the same transaction, refused by name.
+    function test_batch_marksOfAnEarlierCallOfTheTransaction() public {
+        MemberKeysBatch b = new MemberKeysBatch();
+        bytes[] memory cds = new bytes[](3);
+        cds[0] = _join(_one(0), _u1(m[0]));
+        cds[1] = abi.encodeCall(MemberKeysHarness.listLeave, (G, _one(0)));
+        cds[2] = _join(_one(1), _u1(m[0]));
+        b.run(h, cds);
+        assertEq(_entry(h, 0), address(0));
+        assertEq(_entry(h, 1), _keyPtr(h, m[0]));
+        cds[0] = _join(_one(2), _u1(m[1]));
+        cds[1] = _join(_one(3), _u1(m[2]));
+        cds[2] = _join(_one(4), _u1(m[0]));
+        bytes32 before = _state(h);
+        vm.expectRevert(_twice(_keyPtr(h, m[0])));
+        b.run(h, cds);
+        assertEq(_state(h), before);
+    }
+
     // ----- leave, replace of a vacant entry, the arguments -----
 
     function test_leave_vacatesNoIndexMoves() public {
@@ -268,6 +290,18 @@ contract UAMemberKeysTest is MemberKeysBase {
         _assertKeys(input, want);
     }
 
+    /// The region holds exactly the keys of the selected entries, `897 · popcount(bitmap)` bytes at `dst` (review C-2, the
+    /// precondition of `copyKeys`): the input ends with the last key, and the count is the popcount.
+    function test_use_regionOfExactlyTheKeys() public {
+        h.listJoin(G, _idx(0, 10), _slice(m, 0, 10));
+        uint16[] memory x = new uint16[](3);
+        (x[0], x[1], x[2]) = (1, 6, 9);
+        (bytes memory input,,, uint256 count) = h.listInput(G, _bitmap(x), 35 + 897 * 3);
+        assertEq(count, 3);
+        assertEq(input.length, 35 + 897 * 3);
+        _assertKeys(input, bytes.concat(_fk(2), _fk(7), _fk(10)));
+    }
+
     /// The keys at byte 35 of the input, nothing between them, nothing written before or after.
     function _assertKeys(bytes memory input, bytes memory want) internal pure {
         bytes memory got = new bytes(want.length);
@@ -324,8 +358,7 @@ contract UAMemberKeysTest is MemberKeysBase {
         h.listInput(G, _full(5), _hi(5)); // the control
     }
 
-    /// The vector rows of `smartcontracts/vectors/fndsa-multi/vectors.json` with 64 keys or more (N = 64; N = 513 once Task 19
-    /// commits it): a list of the row's keys gives the row's `keys` byte for byte with the full bitmap, and the keys of the set
+    /// The vector rows of `smartcontracts/vectors/fndsa-multi/vectors.json` with 64 keys or more (N = 64 and N = 513): a list of the row's keys gives the row's `keys` byte for byte with the full bitmap, and the keys of the set
     /// bits in order with a bitmap that has gaps.
     function test_use_vectorRows() public {
         vm.pauseGasMetering();
@@ -369,7 +402,7 @@ contract UAMemberKeysTest is MemberKeysBase {
             assertEq(count, k);
             _assertKeys(input, gaps);
         }
-        assertGe(rows, 1, "the N = 64 row at least");
+        assertEq(rows, 2, "the rows N = 64 and N = 513");
     }
 
     /// The parts in order, in one allocation: a `bytes.concat` per part copies the whole buffer each time, so the frame's
@@ -387,6 +420,21 @@ contract UAMemberKeysTest is MemberKeysBase {
                 mcopy(add(add(out, 32), at), add(b, 32), mload(b))
             }
             at += b.length;
+        }
+    }
+}
+
+/// Runs the calls `cds` on `h` in order, in this one call (one transaction under `isolate`); a refusal reverts the whole batch
+/// with its own bytes.
+contract MemberKeysBatch {
+    function run(MemberKeysHarness h, bytes[] calldata cds) external {
+        for (uint256 i; i < cds.length; ++i) {
+            (bool ok, bytes memory ret) = address(h).call(cds[i]);
+            if (!ok) {
+                assembly ("memory-safe") {
+                    revert(add(ret, 32), mload(ret))
+                }
+            }
         }
     }
 }

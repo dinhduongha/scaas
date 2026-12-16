@@ -1,0 +1,4 @@
+# t25 mutants at commit accacbc1f (name | outcome | test)
+CX-1: _once reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
+CX-1: copyKeys reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

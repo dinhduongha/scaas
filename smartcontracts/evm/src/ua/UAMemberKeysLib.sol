@@ -215,7 +215,8 @@ library UAMemberKeysLib {
 
     /// Writes the 897-byte keys of the entries `bitmap` selects (bit `i` of word `i / 256` is member `i`), in ascending member
     /// index and with nothing between them, at memory `dst`, inside the caller's own region (allocated: below the free memory
-    /// pointer, which this leaves as it is; a page is read into the memory above it). Returns the count. A selected index at
+    /// pointer, which this leaves as it is; a page is read into the memory above it). The caller's precondition: the region
+    /// holds `897 · popcount(bitmap)` bytes from `dst` (no bound is checked here). Returns the count. A selected index at
     /// or above the length refuses (`MemberBeyondLength`), a selected vacant entry too (`MemberVacant`), an entry of a page
     /// never written included. Reads no record.
     function copyKeys(List storage l, uint256[4] memory bitmap, uint256 dst) internal view returns (uint256 count) {
