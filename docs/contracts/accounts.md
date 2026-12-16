@@ -3354,6 +3354,22 @@ keys). A verify through the registry adds the verifier wrapper, the key read and
 caps until `FndsaVerifier.verify` is measured through the precompile. `slhdsa128s` has no precompile. Sizes are bytes; a
 PQ key is stored at registration and is not in a verify's calldata.
 
+<a id="pq-kind-summary"></a>
+**PQ kinds at a glance** (bytes and gas; figures from the rows above and the sections they cite; "—" none):
+
+| Kind | Key (stored) | Signature | Precompile price | Precompile-path cap | Solidity verify, uncached | Solidity verify, cached expanded key | Solidity cap | Expanded-key cache |
+|---|---|---|---|---|---|---|---|---|
+| `mldsa44` | 1,312 | 2,420 | 111,712 | 200,000 | 11.4 M (never a registry path) | 4.11 M (worst 4,187,757) | 4,250,000 | 12.76 M, one transaction |
+| `mldsa65` | 1,952 | 3,309 | 151,712 | 200,000 | 18.9 M; 19,299,937 as its own transaction, over 2^24 | 5.80 M (worst 5,910,464) | 5,950,000 | 9.58 M + 13.41 M, two transactions |
+| `mldsa87` | 2,592 | 4,627 | 203,712 | 250,000 (provisional) | 32,553,838, over 2^24 | 8.86 M (worst 8,772,934) | 8,850,000 | three parts, one transaction each ([CTR-UA-0039](#CTR-UA-0039)) |
+| `fndsa512` | 897 | 666 (padded) | 18,000 | 2,500,000 (the Solidity cap until measured) | 2.27–2.35 M | — (no cache) | 2,500,000 | — |
+| `fndsa1024` | 1,793 | 1,280 (padded) | 21,904 | 5,250,000 (the Solidity cap until measured) | 4.73 M (4.79–4.93 M on the NIST KAT messages) | — (no cache) | 5,250,000 (provisional) | — |
+| `slhdsa128s` | 32 | 7,856 | — (no precompile) | — | 0.79–0.81 M valid, 1.32 M worst | — (no cache) | 1,400,000 | — |
+
+The precompile price is one call of the chain's precompile; a registry verify on that path adds the wrapper, the key
+read and the call (`mldsa65` through `MldsaVerifier` ≈ 236 k). The rows above, the deploy rule and the sections they
+link stay the source of each figure.
+
 The `bls12381-minsig` figure is ~159 k as measured in UA-2a (forge, the verifier with its bounded self-call). An earlier
 estimate from the private chain with EIP-2537 live gave ≈ 120 k (precompile costs: `MAP_FP_TO_G1` (0x10) × 2 = 11,682;
 `G1ADD` (0x0b) ~1,100; `expand_message_xmd` + 2 × reduced MODEXP ~4,000 (estimate); `PAIRING_CHECK` (0x0f) with k = 2
