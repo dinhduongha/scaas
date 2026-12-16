@@ -1318,6 +1318,7 @@ fn display_shows_the_validated_entry_in_both_orders() {
 
 /// Re-review FR1-4 (ZAP-0076): a scan builds each own version's payment KEM key once per call, never once per record:
 /// seed A's handle reads B's records (none of them its own) with three versions its store does not hold.
+#[cfg(feature = "vectors")]
 #[test]
 fn scan_builds_each_versions_key_once() {
     let h = history("import_lines");
