@@ -71,6 +71,9 @@ from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
 
+sys.path.insert(0, HERE)
+import publish_guard as PG  # noqa: E402  (PWR-0016's guard, the helper pq.py takes too)
+
 PQZ = "0x000000000000000000000000000000005caa0f01"
 PQZL_ID = K.PQZL_ID
 SCALE, MAXS, FEE = 10_000, 1 << 40, 3
@@ -953,6 +956,7 @@ class Deployer:
         if rpc("eth_getCode", [a, "latest"]) == "0x":
             self.s.send(CREATE2_DEPLOYER, DEPLOY_SALT + init, f"deploy {name} (CREATE2)")
         check(rpc("eth_getCode", [a, "latest"]) != "0x", f"{name} at {a} (CREATE2, salt {DEPLOY_SALT.hex()[:8]}…)")
+        log(f"      {name} at {a}")  # verify-blockscout.sh's row (its constructor arguments after the salt)
         self.addr[label] = a
         return a
 
@@ -1739,6 +1743,94 @@ def main():
     sys.exit(1 if FAILS else 0)
 
 
+SETC = PG.set_consts(K.SET)  # the build's set constants the guard reads (`HAS_POOL`, never the name)
+
+
+def code_bytes(a):
+    return bytes.fromhex(rpc("eth_getCode", [a, "latest"])[2:])
+
+
+def sink_pointer(sd, uid):
+    """PQP-0005's sink key of this chain at this set (pqz-pool L2 Task 27), as `DeployBase._poolSink` stores it: SSTORE2's
+    code by CREATE2 through the deterministic deployer under `POOL_SINK_SALT`, once per chain and set (reused when there,
+    only when its code is the expansion)."""
+    code = PG.sink_code(uid, SETC)
+    init = PG.sink_init(code)
+    a = create2_address(CREATE2_DEPLOYER, PG.POOL_SINK_SALT, init)
+    if rpc("eth_getCode", [a, "latest"]) == "0x":
+        sd.send(CREATE2_DEPLOYER, PG.POOL_SINK_SALT + init, "pool sink key (CREATE2, SSTORE2)")
+    if not check(code_bytes(a) == code, f"pool sink key at {a}: the expansion of this chain and set"):
+        raise SystemExit(f"{PG.SINK_POINTER}: {a} holds other code")
+    log(f"      PqzPoolSink at {a}")
+    return a
+
+
+def pqz_deps(pqv, sink):
+    """The PQZ releases' deps: at a set with a pool `[PqzKeyVerifier, sink]` (`[0, sink]` under --zero-dep, row 1); at the
+    set without one `[PqzKeyVerifier]` (`[0]`), as at `dev` 854e3f110."""
+    v = 0 if ZERO_DEP else pqv
+    return [v, sink] if SETC["HAS_POOL"] else [v]
+
+
+def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
+    """The release loop (RELEASES): per kind its body modules (CREATE2), env 1 (the closure, the modules, `deps_of(kind)`),
+    the release, then every kind enabled. PWR-0016 (Task 27): before anything of a PQZ kind is sent, the guard
+    (`publish_guard.check`); a refusal stops the run by name with nothing of that kind sent. Under a verifier env at a
+    set with a pool, `first_key()` (the first proven PQZ registration) is sent before kind 5's release; under --zero-dep
+    no registration is waited for."""
+    for kind, name in RELEASES:
+        if kind in SKIP_KINDS:
+            log(f"SKIP  release of kind {kind} {name} (--skip-kind): no token of it in this run")
+            continue
+        deps = deps_of(kind)
+        if kind == 5 and first_key and PG.pool_release(5, deps, SETC) and not PG._zero(deps[0]):
+            first_key()
+        refusal = PG.check(kind, deps, reg, uid, SETC, call, code_bytes) if kind else ""
+        if refusal:
+            check(False, f"{refusal}: kind {kind} {name} not published (nothing of it sent)")
+            raise SystemExit(f"{refusal}: kind {kind}")
+        require_release_gas(name)
+        code, libs = D.linked(name)
+        # T66b §4.5: the kind's body modules (CREATE2, the kind's own constructor arguments), each pinned in the env after
+        # the libraries of the closure (theirs included), and named in the release's `implArgs`
+        ms = []
+        for src, mn in kind_modules(kind):
+            require_release_gas(mn)
+            _, ml = D.linked(mn, src)
+            libs += [x for x in ml if x not in libs]
+            ms.append(D.deploy2(mn, encs(["w", "b"], [fac, core_args(kind)]), f"module {mn}", src=src))
+        libs += ms
+        hashes = [keccak256(code_bytes(a)) for a in libs]
+        env = [reg, 0, 0, deps, [], libs, hashes]
+        sd.send(
+            fac,
+            cd(f"publishTokenEnv(uint8,uint16,bytes32,{ENV_S})", ["w", "w", "w", ENV], kind, 1, uid, env),
+            f"publishTokenEnv(kind {kind}, 1)",
+        )
+        r = sd.send(
+            fac,
+            cd(
+                "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
+                ["w", "w", "w", "b", "b", "w"],
+                kind,
+                1,
+                1,
+                code,
+                impl_args(kind, ms),
+                uid,
+            ),
+            f"deployTokenImplementation(kind {kind}, 1) {name}",
+        )
+        lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower() and len(x["topics"]) == 4)
+        log(f"      {name} release at 0x{lg['topics'][3][-40:]} ({int(r['gasUsed'], 16):,} gas)")
+    for kind in [k for k, _ in RELEASES if k and k not in SKIP_KINDS]:
+        sd.send(
+            fac,
+            cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, kind, 1, uid),
+            f"setTokenKindEnabled({kind}, true)",
+        )
+
+
 def run(kd, kr, ke):
     t0 = time.time()
     bad = release_faces(os.path.join(EVM, OUT_DIR))
@@ -1885,61 +1977,11 @@ def run(kd, kr, ke):
         ),
         "configureChain",
     )
+
     # ua-mtx-merge T31 (regulated-kinds spec §6.1): the regulated PQZ kinds 12, 13 too, each on its base kind's env with
     # `RegulatedLib` in the link closure (D.linked finds it), `implArgs` = abi.encode(COMPLIANCE_REGISTRY_CODEHASH), the canonical
     # `ComplianceRegistry` runtime's code hash (F-11); this run creates no regulated token (the regulated rows are the forge
     # suites test/as/confidential/Pqz*: a token naming a registry needs one deployed with COMPLIANCE_ADMIN, plan T33)
-    for kind, name in RELEASES:
-        if kind in SKIP_KINDS:
-            log(f"SKIP  release of kind {kind} {name} (--skip-kind): no token of it in this run")
-            continue
-        require_release_gas(name)
-        code, libs = D.linked(name)
-        # T66b §4.5: the kind's body modules (CREATE2, the kind's own constructor arguments), each pinned in the env after
-        # the libraries of the closure (theirs included), and named in the release's `implArgs`
-        ms = []
-        for src, mn in kind_modules(kind):
-            require_release_gas(mn)
-            _, ml = D.linked(mn, src)
-            libs += [x for x in ml if x not in libs]
-            ms.append(D.deploy2(mn, encs(["w", "b"], [fac, core_args(kind)]), f"module {mn}", src=src))
-        libs += ms
-        hashes = [keccak256(bytes.fromhex(rpc("eth_getCode", [a, "latest"])[2:])) for a in libs]
-        # group 3f (spec §3 C6): --zero-dep publishes the PQZ kinds on deps = [0x0], where only an OFFCHAIN token can be
-        # created (a PRECOMPILE one reverts SelfTestFailed(address(0))); deps[1] the pool's sink key pointer (PQP-0005), 0:
-        # this deploy stores no key, so its tokens stay pool off (the key's store is pqz-pool L2 Task 27's)
-        env = [reg, 0, 0, ([0] if ZERO_DEP else [pqv, 0]) if kind else [], [], libs, hashes]
-        sd.send(
-            fac,
-            cd(f"publishTokenEnv(uint8,uint16,bytes32,{ENV_S})", ["w", "w", "w", ENV], kind, 1, uid, env),
-            f"publishTokenEnv(kind {kind}, 1)",
-        )
-        r = sd.send(
-            fac,
-            cd(
-                "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
-                ["w", "w", "w", "b", "b", "w"],
-                kind,
-                1,
-                1,
-                code,
-                impl_args(kind, ms),
-                uid,
-            ),
-            f"deployTokenImplementation(kind {kind}, 1) {name}",
-        )
-        lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower() and len(x["topics"]) == 4)
-        log(f"      {name} release at 0x{lg['topics'][3][-40:]} ({int(r['gasUsed'], 16):,} gas)")
-    for kind in [k for k, _ in RELEASES if k and k not in SKIP_KINDS]:
-        sd.send(
-            fac,
-            cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, kind, 1, uid),
-            f"setTokenKindEnabled({kind}, true)",
-        )
-
-    # -------------------------------------------------------------- 2. UAs
-    log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
-
     def cache_parts(kind, pk, name):
         """On the cache path (MD-11), every part of the key before its register (`cacheExpandedKey`)."""
         for part in range(ML_PARTS[kind] if mlcache.get(kind) else 0):
@@ -2036,6 +2078,22 @@ def run(kd, kr, ke):
             f"{name} kindOf {kind:#06x}",
         )
 
+    sk = lambda tag: kc("p6g-e2e-7622/", tag)  # noqa: E731  (test seeds, in this log on purpose)
+    sink = sink_pointer(sd, uid) if SETC["HAS_POOL"] else 0
+    first = []  # the first proven PQZ holder, registered before kind 5's release (PWR-0016)
+    publish_releases(
+        sd,
+        D,
+        fac,
+        reg,
+        uid,
+        lambda kind: pqz_deps(pqv, sink) if kind else [],
+        lambda: first.append(pqz_ua("alice", sk("pqz-alice"), sk("ml-alice"))),
+    )
+
+    # -------------------------------------------------------------- 2. UAs
+    log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
+
     def msig_ua(name, seed):
         """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA-65 UAs, sorted by id, `registerMsig` with their
         PoP signatures; both sign its `UASig`s. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
@@ -2072,11 +2130,14 @@ def run(kd, kr, ke):
         )
         return UA(name=name, kind=MSIG, pk=pk, s=s, e=e, ua=ua, members=ms)
 
-    sk = lambda tag: kc("p6g-e2e-7622/", tag)  # noqa: E731  (test seeds, in this log on purpose)
     log(f"test seeds: keccak256('p6g-e2e-7622/<name>')")
     ml44 = ml_ua("mldsa44-ua", MLDSA44, sk("ml44"))
     feeua = ml_ua("fee-ua", MLDSA65, sk("fee"))
-    U = {n: pqz_ua(n, sk("pqz-" + n), sk("ml-" + n)) for n in ("alice", "bob", "aud", "carol")}
+    # alice first when kind 5's release waited for her proven key (PWR-0016), else here
+    U = {
+        n: (first and n == "alice" and first[0]) or pqz_ua(n, sk("pqz-" + n), sk("ml-" + n))
+        for n in ("alice", "bob", "aud", "carol")
+    }
     alice, bob, aud, carol = U["alice"], U["bob"], U["aud"], U["carol"]
     # UA8-D5: a second KEM record, signed by the holder (real ML-DSA-65) over the portable KEM message
     kem2 = b"\x01" + (kc("kem2", alice.seed) * 50)[:1600]  # scheme 1

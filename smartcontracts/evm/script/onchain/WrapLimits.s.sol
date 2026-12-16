@@ -28,6 +28,7 @@ import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
+import {PublishGuard} from "../pqz/PublishGuard.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -619,11 +620,13 @@ contract WrapLimitsSetup is WrapLimitsKit {
         bytes memory core = k >= 8 ? abi.encode(vm.parseJsonBytes32(dj, ".compliance_registry_codehash")) : bytes("");
         address[] memory ms = _modules(k, core);
         IOpenFactory.TokenKind kind = IOpenFactory.TokenKind(k);
+        IFactoryToken.Env memory env = _env(i, e5, ms);
+        if (k != 1) PublishGuard.harnessEnv(env.deps); // PWR-0016: the PQZ kinds 5, 13 here hold no pool
         _tx(
             k1,
             address(fw),
             0,
-            abi.encodeCall(OpenFactory.publishTokenEnv, (kind, 1, fw.chainUid(), _env(i, e5, ms))),
+            abi.encodeCall(OpenFactory.publishTokenEnv, (kind, 1, fw.chainUid(), env)),
             false,
             string.concat("factory | publishTokenEnv kind ", vm.toString(k))
         );

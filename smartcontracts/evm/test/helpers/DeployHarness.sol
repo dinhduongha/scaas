@@ -328,6 +328,37 @@ contract DeployHarness is DeployBase {
         (deployPqz, pqzKeyVerifier) = (on, pqzVerifier);
     }
 
+    address internal sinkGiven;
+
+    /// Stands in for `POOL_SINK_POINTER` (the process env is shared by parallel tests); 0: `_poolSink` stores it.
+    function setPoolSinkPointer(address p) external {
+        sinkGiven = p;
+    }
+
+    function _poolSinkGiven() internal view override returns (address) {
+        return sinkGiven;
+    }
+
+    /// `_deployPqz` alone on `f` (a deploy of this harness, its admin) with the registry `reg`, on the chain of `uid_`.
+    function pqzOn(OpenFactory f, bytes32 uid_, address reg, address ska) external returns (string memory json) {
+        (salt, uid) = (keccak256("scaas.deploy.v1"), uid_);
+        _deployPqz(f, reg, ska, false);
+        json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// `_poolSink` alone on the chain of `uid_`: the pointer stored (or the given one checked).
+    function poolSinkOf(bytes32 uid_) external returns (address) {
+        uid = uid_;
+        return _poolSink();
+    }
+
+    /// The PQZ continuation (`_continuePqz`) on `f`, this harness its admin, on the chain of `uid_`.
+    function continuePqz(OpenFactory f, bytes32 uid_) external returns (string memory json) {
+        (salt, uid) = (keccak256("scaas.deploy.v1"), uid_);
+        _continuePqz(f);
+        json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
     /// MD-5: `_cacheFits` of ML-DSA kind `i` at the (stood-in) block gas limit.
     function cacheFits(uint256 i) external view returns (bool) {
         return _cacheFits(i);

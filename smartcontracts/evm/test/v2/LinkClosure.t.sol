@@ -47,6 +47,12 @@ import {ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {closureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
 import {kindModuleNames, deployKindModules, deployDexModules} from "../../script/KindModules.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
+import {PqzKeyVerifierStandIn} from "../governance/GovDeploy.t.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {Catalogue} from "../helpers/Catalogue.sol";
 
 /// @notice metatx-split task 6 (spec §4, R5, R6): a release's `Env.libs` is the transitive link closure of its
 ///         implementation, read from the artifacts' `linkReferences` (each library's own, recursively); and no closure
@@ -310,6 +316,68 @@ contract LinkClosureTest is Test {
             }
             assertTrue(lib, string.concat(impls[i], ": RegulatedLib and its code hash"));
         }
+    }
+
+    /// pqz-pool L2 Task 27 (PQP-0004, the release pin): `DeployBase`'s release of kinds 4, 5, 12, 13 (the pool schedule in
+    /// force where the set has a pool; kind 5 by the continuation once a key is on the line) pins the release closure,
+    /// the six pool libraries and both hash libraries among it, each with its code hash, the modules (module O last)
+    /// after them; each hash library one deployment per set, the same address in the four kinds' envs.
+    function test_closure_poolRelease_kinds_4_5_12_13() public {
+        DeployHarness h = new DeployHarness();
+        h.setRegulated(true);
+        h.setComplianceAdmin(address(this));
+        h.setPqz(true, address(new PqzKeyVerifierStandIn()));
+        h.forcePq(true);
+        vm.mockCall(PqzSafety.PQZ, hex"0600000000", abi.encode(PqzSafety.SELFTEST));
+        Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
+        (OpenFactory f, string memory json) = h.deploy(ZUID, false, new SmartKeyAccountFactory(ZUID).IMPLEMENTATION());
+        address reg = vm.parseJsonAddress(json, ".ua_registry");
+        vm.mockCall(reg, abi.encodeCall(IUARegistry.uaCount, (UAKinds.PQZ_MLWE)), abi.encode(uint256(1)));
+        h.continuePqz(f, ZUID); // kind 5 at a set with a pool (a fresh line holds no key)
+        Catalogue.poolScheduleOff(was);
+        string[4] memory impls =
+            ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
+        uint8[4] memory ks = [4, 5, 12, 13];
+        address[8] memory pool = [
+            address(PqzPoolInitLib),
+            address(PqzPoolDepositLib),
+            address(PqzPoolWithdrawLib),
+            address(PqzPoolExitLib),
+            address(PqzPoolViewLib),
+            address(PqzPoolStmtLib),
+            address(PqzPoolHashMds),
+            address(PqzPoolHashP2)
+        ];
+        for (uint256 i; i < 4; ++i) {
+            IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
+            IFactoryToken.Env memory e = f.tokenEnvOf(k, 1);
+            address[] memory ms = _modulesOf(f, k);
+            _assertEnvIsClosure(impls[i], impls[i], _mods(k), ms, e);
+            string[] memory names_ = _mods(k);
+            assertTrue(_endsWith(names_[names_.length - 1], "O"), string.concat(impls[i], ": module O last"));
+            for (uint256 p; p < 8; ++p) {
+                uint256 n;
+                for (uint256 j; j < e.libs.length; ++j) {
+                    if (e.libs[j] == pool[p]) {
+                        ++n;
+                        assertEq(e.libCodeHashes[j], pool[p].codehash, "the pool library's code hash");
+                    }
+                }
+                assertEq(n, 1, string.concat(impls[i], ": a pool library pinned once"));
+            }
+        }
+        assertGt(address(PqzPoolHashMds).code.length, 0, "the hash library deployed");
+        assertGt(address(PqzPoolHashP2).code.length, 0, "the hash library deployed");
+    }
+
+    function _endsWith(string memory s, string memory t) internal pure returns (bool) {
+        bytes memory a = bytes(s);
+        bytes memory b = bytes(t);
+        if (b.length > a.length) return false;
+        for (uint256 i; i < b.length; ++i) {
+            if (a[a.length - b.length + i] != b[i]) return false;
+        }
+        return true;
     }
 
     function _pins(address[] memory libs) internal view returns (bytes32[] memory h) {

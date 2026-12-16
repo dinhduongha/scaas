@@ -50,6 +50,7 @@ terminator).
    - 9.3 [Gas model](#93-gas-model)
    - 9.4 [Contracts](#94-contracts)
    - 9.5 [PQZ verifier mode (OFFCHAIN)](#pqz-verifier-mode)
+   - 9.6 [The anonymity pool: the rules it changes here](#pqz-pool)
 10. [Chain integration (Nethermind precompile on the SCaaS testnet)](#10-chain-integration-nethermind-precompile-on-the-scaas-testnet)
 11. [Provers](#11-provers)
 12. [Threats](#threats)
@@ -3294,6 +3295,47 @@ created with bit 32:
 
 No relation, statement or `proofSystemId` changes: the transfer statement already takes `pk_a` from the current auditor at
 execution. The setter decrypts nothing and reacts to no ciphertext. Threat and residual: as CTR-ZTH-0095 (spec §11).
+
+### <a id="pqz-pool"></a>9.6 The anonymity pool: the rules it changes here (BUILT on branch `pqz-pool-l2`, UNAUDITED)
+
+The pool's own rules are the PQZ anonymity spec's ([contract layer](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md), [verify layer](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md)); this section
+records, for each rule of this document that the pool changes, what is built and where. Code and tests on branch
+`pqz-pool-l2` (plan `2026-12-05-pqz-anonymity-l2`, Tasks 2–27); every item UNAUDITED.
+
+- **`ConfidentialConfig`** gains the `pqzPool` field ([PQP-0001](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001)): BUILT, `IFactoryToken.sol`;
+  tests `test/pqz/pool/PqzPoolCreate.t.sol`, `test/v2/PoolConfigField.t.sol`, the layout pin `test/v2/Layout.t.sol`.
+- **[CTR-PQZ-0007](#CTR-PQZ-0007) and the credit path:** a credit to the pool's sink is a sink record, not a pending
+  slot ([PQP-0005](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0005)); op 1's opening writer leaves the sink's `openingTo` empty
+  ([PQP-0020](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0020)): BUILT, `PqzPoolDepositLib`, module O; tests
+  `test/pqz/pool/PqzPoolDepositHidden.t.sol`, `PqzPoolStep1Base.sol`, `PqzPoolReserved.t.sol`. The sink key is
+  PQP-0005's expansion of the chain word and the set, stored once per chain and set by SSTORE2 (`DeployBase._poolSink`,
+  CREATE2 under a fixed salt; the book's `pqz_pool_sink_<set>`) and named by the release env's `deps[1]`.
+- **[CTR-PQZ-0029](#CTR-PQZ-0029):** a pool entry's verdict carries the pool's PQZH id
+  ([PQP-0061](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)): BUILT; tests `test/pqz/pool/PqzPoolOffchain.t.sol`, `PqzPoolDepositComplete.t.sol`,
+  `PqzPoolRelay.t.sol`.
+- **[CTR-PQZ-0021](#CTR-PQZ-0021) / [CTR-PQZ-0022](#CTR-PQZ-0022):** the pool's entries (module O, last in
+  `modules()`) and their relay allow-lists (`mtxSelectors`, `_uaAllowed`, the node's `typed.rs` and `guard.rs` rows):
+  BUILT; tests `test/pqz/pool/PqzPoolTyped.t.sol`, `PqzPoolRelay.t.sol`.
+- **The precompile table of [§9.1](#91-precompile-pqz):** op 13 as stated there; ops 8–12 and 14 (the pool's proofs,
+  [PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)) and op 15 (the pool self-test, [PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)) are read by the token as
+  specified; in forge by the stand-in `test/pqz/pool/PqzPoolPrecompile.sol` (`test/pqz/pool/PqzPoolVerify.t.sol`,
+  `PqzPoolCreate.t.sol`).
+- **The release** ([PQP-0004](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0004), [PQP-0120](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-0120)): kinds 4, 5, 12, 13 link the six pool
+  libraries and the set's two hash libraries, each pinned with its code hash in the env, module O last
+  (`test/v2/LinkClosure.t.sol` `test_closure_poolRelease_kinds_4_5_12_13`). The publish order of a kind 4 / 5 pool
+  release (PWR-0016) is checked on-chain by the release's `validateEnv` (`test/pqz/pool/PqzPoolPublishOrder.t.sol`)
+  and, before anything is sent, by the harnesses' guard: `script/pqz/PublishGuard.sol` (`DeployBase`) and
+  `script/pqz/publish_guard.py` (`script/pqz/e2e.py`), with one set of refusal names (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`,
+  `PUBLISH_PRECOMPILE_UNREAD`, `PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`, `PUBLISH_SINK_POINTER`,
+  `PUBLISH_KIND5_NO_PROVEN_KEY`, `PUBLISH_HARNESS_ENV`). An env that names no `PqzKeyVerifier` publishes after the
+  sink pointer check alone; kind 5 under a verifier waits for one proven PQZ key on the env's registry line (a fresh
+  deployment leaves it to the continuation, `Deploy.s.sol` `continuePqz()`). The on-chain run's three harness
+  publishers (`pq.py`, `PqzKeys.s.sol`, `WrapLimits.s.sol`) publish only the one-dependency zero env, which holds no
+  pool. At the set without a pool (`HAS_POOL` false, `n2816-kmax65536`) none of this is entered: one dependency, the
+  verifier. Tests `test/pqz/pool/PqzPoolRelease.t.sol`, `test/governance/GovDeploy.t.sol`,
+  `script/test_publishers.py` (the inventory of every publisher), `script/pqz/test_e2e_linked.py`,
+  `script/onchain/test_mldsa_on.py`. Each kind's pool creation fits the SCaaS testnet's block with a wide margin
+  (forge, op 15 unpriced: regular 1.03 M to 1.39 M, regular + state 4.3 M to 6.5 M; `PqzPoolReleaseFitTest`).
 
 ## 10. Chain integration (Nethermind precompile on the SCaaS testnet)
 

@@ -46,6 +46,7 @@ import {SCaaSDexGovernanceModule} from "../../src/dex/SCaaSDexAdmin.sol";
 import {SCaaSDexLiquidityModule} from "../../src/dex/SCaaSDexLiquidityModule.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {MockV2Factory, MockV2LiquidityPair} from "../../test/liquidity/LiquidityMocks.sol";
+import {PublishGuard} from "../pqz/PublishGuard.sol";
 
 /// @notice Group `pqzkeys` (spec 2026-11-13-pqz-three-keys §15.2, step 7c): the PQZ kinds 4, 5, 12, 13 on the local chain in
 ///         the `OFFCHAIN` verify mode (no PQZ precompile on anvil: the releases on deps `[0]`, a verifier EOA signs each
@@ -688,8 +689,10 @@ contract PqzKeysSetup is PqzKeysKit {
         address[] memory ms = _modules(k_, core);
         IOpenFactory.TokenKind kind = IOpenFactory.TokenKind(k_);
         bytes32 uid = fp.chainUid();
+        IFactoryToken.Env memory env = _envOf(k_, e, ms);
+        PublishGuard.harnessEnv(env.deps); // PWR-0016: this group's releases hold no pool (one dependency, zero)
         vm.broadcast(k1);
-        fp.publishTokenEnv(kind, 1, uid, _envOf(k_, e, ms));
+        fp.publishTokenEnv(kind, 1, uid, env);
         _implement(k_, kindImplArgs(k_, ms, core), uid);
     }
 

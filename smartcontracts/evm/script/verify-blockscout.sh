@@ -59,6 +59,7 @@ RPC="${RPC:-http://127.0.0.1:8545}"
 export FOUNDRY_PROFILE="${FOUNDRY_PROFILE:-release}"
 export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
 O=$FOUNDRY_OUT
+REL="${RELEASES_JSON:-releases.json}" # DeployBase's release list: a module's name by its address
 # cprof <artefact>: the compilation profile that built it (forge refuses a contract both profiles compiled, unnamed)
 cprof() { [ "$(jq -r '.metadata.settings.viaIR // false' "$1")" = true ] && echo via-ir || echo default; }
 CAPPED="$(git rev-parse --show-toplevel)/scripts/capped"
@@ -178,6 +179,12 @@ for B in "${bs[@]}"; do
     while IFS=$'\t' read -r name addr init; do
         [[ "$seen" == *" ${addr,,} "* ]] && continue
         seen+="${addr,,} "
+        # a contract `DeployBase._module` sends through the deterministic deployer (a body module, module O of the PQZ
+        # kinds included; pqz-pool L2 Task 27) has no name in the broadcast: its name from the release list's row
+        if [ "$name" = - ] && [ -f "$REL" ]; then
+            name="$(jq -r --arg a "${addr,,}" 'to_entries[] | select((.value | type) == "object" and ((.value.address // "") | ascii_downcase) == $a) | .key' "$REL" | head -1)"
+            [ -n "$name" ] && ls "$O"/*/"$name".json >/dev/null 2>&1 || name=-
+        fi
         if [ "$name" = - ]; then
             clone "child of $(jq -r --arg a "${addr,,}" '.transactions[] | select([.additionalContracts[]?.address | ascii_downcase] | index($a)) | .function // .contractName' "$B" | head -1)" "$addr"
         else verify "$name" "$addr" "$(ctor_tail "$name" "$init")"; fi
@@ -220,8 +227,11 @@ for log in "${logs[@]}"; do
             args="$(cast abi-encode "f(uint16,$ENV_T,bytes)" "$ev" "$env" 0x)"
             verify "$name" "$addr" "${args#0x}" "$name (release kind $kind v$v)"
             progress
-        elif ls "$O"/*/"$name".json >/dev/null 2>&1; then # a direct CREATE from the e2e deployer
-            verify "$name" "$addr" "$(ctor_tail "$name" "$(cast tx -r "$RPC" "$tx" input)")"
+        elif ls "$O"/*/"$name".json >/dev/null 2>&1; then # a direct CREATE, or a CREATE2 through the deterministic deployer
+            in="$(cast tx -r "$RPC" "$tx" input)"
+            # e2e.py's deploy2 (body modules, module O included; pqz-pool L2 Task 27): the input is salt ‖ init code
+            [ "$(cast tx -r "$RPC" "$tx" to | tr A-F a-f)" = 0x4e59b44847b379578588920ca78fbf26c0b4956c ] && in="0x${in:66}"
+            verify "$name" "$addr" "$(ctor_tail "$name" "$in")"
             progress
         else # a token: EIP-1167 clone of a release
             clone "$name" "$addr"

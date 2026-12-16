@@ -134,4 +134,96 @@ md = e2e.kc(ms.ua, e2e.ua_msg(e2e.MSIG, e2e.P_METATX, d))
 assert R.sent == e2e.named_cd(
     "UARollOver", sg.e, ro, [b"", b"", [[0, b"", ml(e2e.P_MEMBER, md)], [1, b"", ml(e2e.P_MEMBER, md)]]]
 )
+
+
+# pqz-pool L2 Task 27 (PWR-0016): the standalone run's release loop under the guard (`publish_releases`), on a fake chain
+FAC, REG, PQV = "0x" + "fa" * 20, "0x" + "4e" * 20, "0x" + "9f" * 20
+UID = bytes(31) + b"\x07"
+C = e2e.PG.set_consts("n2304-kmax4096")  # a set with a pool
+SINK = "0x" + "5e" * 20
+
+
+def sel(sig):
+    return e2e.keccak256(sig.encode())[:4]
+
+
+class Chain:
+    """The fake chain the guard reads: op 6 this set's self-test, op 15 `word`, the registry's 0x0142 list `count`."""
+
+    def __init__(self, word):
+        self.word, self.count = word, 0
+
+    def call(self, to, data):
+        if to == e2e.PG.PQZ:
+            return "0x" + (C["SELFTEST"] if data[0] == 6 else self.word).hex()
+        if data[:4] == sel("predecessor()"):
+            return "0x" + bytes(32).hex()
+        n = 1 if data[:4] == sel("kindEnabled(uint16)") else self.count
+        return "0x" + n.to_bytes(32, "big").hex()
+
+
+class Rel(FakeSession):
+    def send(self, to, data, label):
+        super().send(to, data, label)
+        return {"logs": [{"address": FAC, "topics": [0, 0, 0, "0x" + "ab" * 32]}], "gasUsed": "0x1"}
+
+
+class FakeD:
+    def linked(self, name, src=None):
+        return b"\xc0\xde", []
+
+    def deploy2(self, *a, **k):
+        return "0x" + "33" * 20
+
+
+def release_run(word, zero_dep, skip=()):
+    ch, sd = Chain(word), Rel()
+    e2e.call, e2e.code_bytes = ch.call, lambda a: e2e.PG.sink_code(UID, C) if a == SINK else b"\x01"
+    e2e.SETC, e2e.ZERO_DEP, e2e.SKIP_KINDS = C, zero_dep, skip
+    e2e.require_release_gas = e2e.compliance_registry_codehash = lambda *a: bytes(32)
+    e2e.kind_modules = lambda k: []
+
+    def first_key():
+        sd.order.append("first proven registration")
+        ch.count = 1
+
+    deps_of = lambda k: e2e.pqz_deps(PQV, SINK) if k else []  # noqa: E731
+    try:
+        e2e.publish_releases(sd, FakeD(), FAC, REG, UID, deps_of, first_key)
+    except SystemExit as x:
+        return sd.order, str(x)
+    return sd.order, ""
+
+
+def test_e2e_registers_before_kind5():
+    """The standalone run's sends in order: one holder's proven registration before kind 5's release, under the verifier
+    env; under --zero-dep no registration is waited for."""
+    order, err = release_run(C["POOL_SELFTEST"], False)
+    assert err == "", err
+    reg = order.index("first proven registration")
+    assert order.index("deployTokenImplementation(kind 4, 1) NormalPqzToken") < reg, order
+    assert (
+        reg
+        < order.index("publishTokenEnv(kind 5, 1)")
+        < order.index("deployTokenImplementation(kind 5, 1) WrappedPqzToken")
+    )
+    order, err = release_run(C["POOL_SELFTEST"], True)
+    assert err == "" and "first proven registration" not in order, order
+    assert "deployTokenImplementation(kind 5, 1) WrappedPqzToken" in order, order
+
+
+def test_publishOrder_everyPath_e2e():
+    """B-1, `e2e.py`'s release loop: in a refused row (the pre-pool schedule) nothing of kind 4 is sent and the run stops by
+    the name; the control, the complete schedule, publishes kind 4 under the env holding the pointer."""
+    order, err = release_run(bytes(32), False)
+    assert err.startswith(e2e.PG.SCHEDULE_NOT_IN_FORCE), err
+    assert not [x for x in order if "kind 4" in x], order
+    assert order[-1] == "deployTokenImplementation(kind 0, 1) NormalToken", order
+    order, err = release_run(C["POOL_SELFTEST"], False)
+    assert err == "" and "deployTokenImplementation(kind 4, 1) NormalPqzToken" in order, (err, order)
+    assert e2e.pqz_deps(PQV, SINK) == [PQV, SINK]
+
+
+test_e2e_registers_before_kind5()
+test_publishOrder_everyPath_e2e()
 print("ok")

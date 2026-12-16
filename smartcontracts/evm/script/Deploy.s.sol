@@ -64,4 +64,19 @@ contract Deploy is DeployBase {
         _writeReleases();
         console.log(out);
     }
+
+    /// The PQZ continuation (pqz-pool L2 Task 27, PWR-0016 "A fresh deployment"): `forge script script/Deploy.s.sol --sig
+    /// 'continuePqz()'` with PRIVATE_KEY (the factory's admin) and TOKEN_FACTORY (the book's `token_factory`): each PQZ kind
+    /// the factory's catalogue lacks, under the publish-order guard; kind 5 once a proven PQZ key is on the line. The book is
+    /// not rewritten: the run prints the JSON of what it published.
+    function continuePqz() external {
+        uint256 pk = vm.envUint("PRIVATE_KEY");
+        OpenFactory f = OpenFactory(vm.envAddress("TOKEN_FACTORY"));
+        _setup();
+        require(f.chainUid() == uid, "TOKEN_FACTORY: not a factory of this chain");
+        vm.startBroadcast(pk);
+        _continuePqz(f);
+        vm.stopBroadcast();
+        console.log(vm.serializeBytes32("deploy", "chain_uid", uid));
+    }
 }

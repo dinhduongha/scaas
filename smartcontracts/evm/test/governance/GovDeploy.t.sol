@@ -54,6 +54,9 @@ import {
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {PublishGuard} from "../../script/pqz/PublishGuard.sol";
 
 /// The getters `DeployBase` checks on `PQZ_KEY_VERIFIER` (a real one needs the chain's PQZ precompile in its constructor).
 contract PqzKeyVerifierStandIn {
@@ -349,10 +352,14 @@ contract GovDeployTest is Test {
     }
 
     /// Owner 2026-11-15 (`DEPLOY_PQZ`): with every flag and the `PqzKeyVerifier` `deploy.sh evm`'s first step builds on the chain
-    /// (here a stand-in with the getters `DeployBase` checks; forge has no PQZ precompile), the deploy publishes all 12 token
+    /// (here a stand-in with the getters `DeployBase` checks; forge has no PQZ precompile), the deploy publishes the 12 token
     /// kinds 0-5 and 8-13, version 1, enabled; the gen-1 registry lists `pqz-mlwe` 0x0142 on it and `mldsa87` 0x0134 (on the
     /// cache: no chain profile here, FP-9) and the gate (the chain's `PQZ` self-test forced to pass) holds; the PQZ envs: deps
-    /// `[PQZ_KEY_VERIFIER]`, the kind's link closure, the regulated ones the registry pin.
+    /// `[PQZ_KEY_VERIFIER, the sink pointer]` (one dependency at the set without a pool), the kind's link closure, the
+    /// regulated ones the registry pin. pqz-pool L2 Task 27 (PWR-0016, B-4): at a set with a pool this is row 2 on the priced
+    /// schedule (op 6 this set's, op 15 the complete schedule) with the pointer stored; the fresh line holds no proven key,
+    /// so kind 5 is left (the named line, no revert) and the continuation publishes it on the same factory and registry
+    /// after one proven registration on the line.
     function test_deployPqzPublishesEveryKind() public {
         DeployHarness h = new DeployHarness();
         h.setWrapped(true);
@@ -366,6 +373,15 @@ contract GovDeployTest is Test {
         vm.mockCall(PqzSafety.PQZ, hex"0600000000", abi.encode(PqzSafety.SELFTEST));
         Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
         (OpenFactory f, string memory json) = h.deploy(ZUID, true, ska);
+        IUARegistry reg = IUARegistry(vm.parseJsonAddress(json, ".ua_registry"));
+        if (PqzSet.HAS_POOL) {
+            assertEq(f.latestVersion(IOpenFactory.TokenKind.WRAPPED_PQZ), 0, "kind 5 left: no proven key on the line");
+            assertFalse(f.tokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_PQZ), "kind 5 not enabled");
+            // one proven registration on the line (the stand-in verifier proves nothing: the list's answer stands in)
+            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.uaCount, (UAKinds.PQZ_MLWE)), abi.encode(uint256(1)));
+            h.continuePqz(f, ZUID);
+            assertEq(f.tokenEnvOf(IOpenFactory.TokenKind.WRAPPED_PQZ, 1).registry, address(reg), "the same registry");
+        }
         Catalogue.poolScheduleOff(was);
         uint8[12] memory ks = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
         for (uint256 i; i < 12; ++i) {
@@ -373,7 +389,6 @@ contract GovDeployTest is Test {
             assertTrue(f.implementationOf(k, 1) != address(0), string.concat("release of kind ", vm.toString(ks[i])));
             assertTrue(f.tokenKindEnabled(k), string.concat("kind enabled ", vm.toString(ks[i])));
         }
-        IUARegistry reg = IUARegistry(vm.parseJsonAddress(json, ".ua_registry"));
         assertTrue(reg.kindEnabled(0x0142) && reg.kindEnabled(0x0134), "the gen-1 registry lists 0x0142 and 0x0134");
         assertEq(vm.parseJsonAddress(json, ".pqz_key_verifier"), pqv);
         assertEq(vm.parseJsonString(json, ".mldsa87_path"), "cache");
@@ -385,9 +400,13 @@ contract GovDeployTest is Test {
             IOpenFactory.TokenKind kk = IOpenFactory.TokenKind(k);
             address w = f.implementationOf(kk, 1);
             IFactoryToken.Env memory env = envClosure(f.tokenEnvOf(kk, 1), w);
-            assertEq(env.deps.length, 2, "two dependencies (pqz-pool L2 Task 7: the pool's sink pointer, PQP-0005)");
+            assertEq(
+                env.deps.length, PqzSet.HAS_POOL ? 2 : 1, "the pool's sink pointer at a set with a pool (PQP-0005)"
+            );
             assertEq(env.deps[0], pqv, "the PqzKeyVerifier");
-            assertEq(env.deps[1], address(0), "no sink key stored by this deploy (Task 27's)");
+            if (PqzSet.HAS_POOL) {
+                assertTrue(PublishGuard.sinkOk(env.deps[1], ZUID), "the sink key of this chain and set (Task 27)");
+            }
             address[] memory want = closureLibs(kk);
             assertEq(env.libs.length, want.length, "link closure");
             for (uint256 j; j < env.libs.length; ++j) {
@@ -407,18 +426,33 @@ contract GovDeployTest is Test {
         }
     }
 
-    /// `DEPLOY_PQZ` without `PQZ_KEY_VERIFIER` (a chain without the PQZ precompile: the first step built none) is refused by name;
-    /// so is a chain whose probe passes and whose registry would miss the kind. (The `mldsa87` 0x0134 cases are in
+    /// `DEPLOY_PQZ` without `PQZ_KEY_VERIFIER` (a chain without the PQZ precompile: the first step built none): at a set with a
+    /// pool PWR-0016's row 1 (pqz-pool L2 Task 27, ARCH-POS-0018): kinds 4, 5, 12, 13 published under `[0, the sink pointer]`
+    /// with no call at the precompile's address and no key asked; at the set without a pool refused by name, as at `dev`.
+    /// A chain whose probe passes and whose registry would miss the kind is refused. (The `mldsa87` 0x0134 cases are in
     /// `legacy/fndsa-precompile/`: FP-9, the chain profile decides each PQ verify kind.)
     function test_deployPqzRefusals() public {
         DeployHarness h = new DeployHarness();
         h.setPqz(true, address(0));
-        vm.expectRevert(
-            bytes(
-                "DEPLOY_PQZ: no PQZ_KEY_VERIFIER (deploy.sh evm's pq-verifiers step needs the chain's PQZ precompile)"
-            )
-        );
-        h.deploy(ZUID, false, ska);
+        if (PqzSet.HAS_POOL) {
+            vm.mockCallRevert(PqzSafety.PQZ, bytes(""), bytes("every call fails"));
+            vm.expectCall(PqzSafety.PQZ, bytes(""), 0);
+            (OpenFactory f,) = h.deploy(ZUID, false, ska);
+            for (uint8 k = 4; k <= 13; k += (k == 5 ? 7 : 1)) {
+                IFactoryToken.Env memory env = f.tokenEnvOf(IOpenFactory.TokenKind(k), 1);
+                assertEq(f.latestVersion(IOpenFactory.TokenKind(k)), 1, "row 1: published");
+                assertEq(env.deps[0], address(0), "no verifier");
+                assertTrue(PublishGuard.sinkOk(env.deps[1], ZUID), "the sink pointer");
+            }
+            vm.clearMockedCalls();
+        } else {
+            vm.expectRevert(
+                bytes(
+                    "DEPLOY_PQZ: no PQZ_KEY_VERIFIER (deploy.sh evm's pq-verifiers step needs the chain's PQZ precompile)"
+                )
+            );
+            h.deploy(ZUID, false, ska);
+        }
         h = new DeployHarness();
         h.forcePq(true);
         vm.expectRevert(

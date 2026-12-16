@@ -904,6 +904,8 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         ms.append(D.deploy2(mn, E.encs(["w", "b"], [fac2, E.core_args(4)]), f"module {mn} (factory 2)", src=src))
     libs += ms
     hashes = [E.keccak256(E.hb(_rpc0("eth_getCode", [x, "latest"]))) for x in libs]
+    deps = [0]
+    E.PG.harness_env(deps)  # PWR-0016: factory 2's release holds no pool (one dependency, zero), before any send of it
     sd.send(
         fac2,
         E.cd(
@@ -912,7 +914,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             4,
             1,
             E.CTX[1],
-            [reg, 0, 0, [0], [], libs, hashes],
+            [reg, 0, 0, deps, [], libs, hashes],
         ),
         "factory 2 publishTokenEnv(kind 4, 1), deps [0x0]",
     )
