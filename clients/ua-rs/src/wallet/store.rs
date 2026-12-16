@@ -794,6 +794,7 @@ impl Handle {
         Arc::ptr_eq(&self.store, s)
     }
 
+    #[cfg(feature = "wallet")]
     /// This handle's store as an identity only ([`super::signer::StoreId`]).
     pub(crate) fn store_id(&self) -> super::signer::StoreId {
         super::signer::StoreId(Arc::as_ptr(&self.store) as usize)
