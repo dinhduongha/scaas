@@ -316,13 +316,20 @@ const PBKDF2_C_MAX: u64 = 1 << 22;
 
 /// The file's size and the fields eth-keystore 0.5.0 would trust unchecked (`dklen` < 32 or a short `iv` panic there,
 /// a huge scrypt `n` exhausts memory, `cipher` and `kdf` are ignored), refused by name; no error quotes the file. The file
-/// is read once (review CX-2): the snapshot checked here is the one decrypted, decoded as eth-keystore's own
-/// `EthKeystore`, its `kdfparams` of the declared `kdf`'s shape (review CX-1: the crate decodes an untagged shape and runs
-/// whichever matched, never the declared name).
+/// is a regular one, opened without blocking (re-review FR1-3, CX-7's class), and read once (review CX-2): the snapshot
+/// checked here is the one decrypted, decoded from its bytes as eth-keystore's own `EthKeystore` (re-review RR1-B-1: a
+/// field twice refused, as its reader does), `version` 3, its `kdfparams` of the declared `kdf`'s shape (review CX-1: the
+/// crate decodes an untagged shape and runs whichever matched, never the declared name).
 fn check_keystore(path: &Path) -> anyhow::Result<eth_keystore::EthKeystore> {
     use std::io::Read;
     let bail = |why: &str| anyhow::anyhow!("the keystore: {why}");
-    let f = std::fs::File::open(path).map_err(|e| bail(&format!("cannot open ({})", e.kind())))?;
+    let f = open_read(path).map_err(|e| bail(&format!("cannot open ({})", e.kind())))?;
+    let m = f
+        .metadata()
+        .map_err(|e| bail(&format!("cannot read ({})", e.kind())))?;
+    if !m.file_type().is_file() {
+        return Err(bail("not a regular file"));
+    }
     let mut raw = Vec::new();
     f.take(KEYSTORE_MAX + 1)
         .read_to_end(&mut raw)
@@ -386,8 +393,12 @@ fn check_keystore(path: &Path) -> anyhow::Result<eth_keystore::EthKeystore> {
         }
         _ => return Err(bail("kdf not scrypt or pbkdf2")),
     };
-    let ks: eth_keystore::EthKeystore =
-        serde_json::from_value(v).map_err(|_| bail("not a keystore JSON"))?;
+    // the bytes again, not `v`: a `Value` keeps the last of a field given twice, the struct's decoder refuses it
+    let ks: eth_keystore::EthKeystore = serde_json::from_slice(&raw)
+        .map_err(|_| bail("a field missing, twice or of another type"))?;
+    if ks.version != 3 {
+        return Err(bail("version not 3"));
+    }
     // the parameters bounded above are the decoded variant's own fields only when its shape is the declared kdf's
     if matches!(
         ks.crypto.kdfparams,
