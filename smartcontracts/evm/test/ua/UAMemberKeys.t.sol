@@ -299,6 +299,22 @@ contract UAMemberKeysTest is MemberKeysBase {
         h.listInput(G, _bitmap(_one(200)), _hi(1));
     }
 
+    /// An absent page holds no entry, whatever code the chain has at address 0 (review CX-1): address 0's code naming a
+    /// member's blob at entry 0 neither refuses that member's join at 128 (a sparse list: page 0 absent, length 129) nor
+    /// gives a key for bit 0; the control: index 0 occupied, its key and the one at 128 in order.
+    function test_absentPage_codeAtAddressZero_holdsNoEntry() public {
+        vm.etch(address(0), abi.encodePacked(hex"00", _keyPtr(h, m[0])));
+        h.listJoin(G, _one(128), _u1(m[0]));
+        assertEq(h.listPage(G, 0), address(0), "page 0 absent");
+        assertEq(h.listLength(G), 129);
+        vm.expectRevert(_err(UAMemberKeysLib.MemberVacant.selector, 0));
+        h.listInput(G, _bitmap(_one(0)), _hi(1));
+        h.listJoin(G, _one(0), _u1(m[1]));
+        (bytes memory input,,, uint256 count) = h.listInput(G, _bitmap(_two(0, 128)), _hi(2));
+        assertEq(count, 2);
+        _assertKeys(input, bytes.concat(_fk(2), _fk(1)));
+    }
+
     function test_use_bitAtOrAboveLength_refused() public {
         h.listJoin(G, _idx(0, 5), _slice(m, 0, 5));
         vm.expectRevert(_err(UAMemberKeysLib.MemberBeyondLength.selector, 5));

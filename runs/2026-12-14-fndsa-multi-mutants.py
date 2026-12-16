@@ -202,6 +202,14 @@ FUZZ_MUTANT = (
     "pqz-core/fuzz/run.sh fndsa_multi 10 ../../build/fuzz-mutant/log'"
 )
 
+def forge_test(test, path="test/ua/UAMemberKeys.t.sol"):
+    """one forge test of smartcontracts/evm, exact name (forge on PATH)"""
+    return f"cd smartcontracts/evm && ../../scripts/capped forge test --match-path {path} --match-test '^{test}\\b'"
+
+
+MK_LIB = "smartcontracts/evm/src/ua/UAMemberKeysLib.sol"
+ABSENT = "test_absentPage_codeAtAddressZero_holdsNoEntry"
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -1252,6 +1260,22 @@ TASKS = {
             [(ADD_SCHED, "        if not os.path.isfile(p):\n", "        if not os.path.isfile(p):\n            continue\n")],
             SCHED_CHECK,
             "AssertionError",
+        ),
+    ],
+    # Task 25 (the Part C review, 2026-12-16): each fix's new check and its mutant, one row per review id
+    "t25": [
+        (
+            "CX-1: _once reading address 0's code for an absent page",
+            [(MK_LIB, "case 0 { calldatacopy(add(stored, 32), calldatasize(), _PAGE_BYTES) }",
+              "case 0 { extcodecopy(ptr, add(stored, 32), 1, _PAGE_BYTES) }")],
+            forge_test(ABSENT),
+            f"] {ABSENT}()",
+        ),
+        (
+            "CX-1: copyKeys reading address 0's code for an absent page",
+            [(MK_LIB, "                        if iszero(ptr) {\n", "                        if 0 {\n")],
+            forge_test(ABSENT),
+            f"] {ABSENT}()",
         ),
     ],
 }

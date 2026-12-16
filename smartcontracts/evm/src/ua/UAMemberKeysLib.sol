@@ -152,12 +152,18 @@ library UAMemberKeysLib {
             if (i & 127 == 0) {
                 page = img[i >> 7];
                 if (page.length == 0) {
-                    if (stored.length == 0) stored = new bytes(_PAGE_BYTES);
-                    address ptr = l.pages[i >> 7];
                     assembly ("memory-safe") {
-                        extcodecopy(ptr, add(stored, 32), 1, _PAGE_BYTES) // zeros past the blob, or without one
+                        if eq(stored, 0x60) {
+                            stored := mload(0x40) // allocated once, at the first untouched page
+                            mstore(0x40, add(stored, add(32, _PAGE_BYTES)))
+                        }
+                        let ptr := sload(add(l.slot, shr(7, i))) // `l.pages[i >> 7]`
+                        switch ptr
+                        // an absent page holds no entry: zeros, never address 0's code (review CX-1)
+                        case 0 { calldatacopy(add(stored, 32), calldatasize(), _PAGE_BYTES) }
+                        default { extcodecopy(ptr, add(stored, 32), 1, _PAGE_BYTES) } // zeros past the blob
+                        page := stored
                     }
-                    page = stored;
                 }
             }
             address a = _at(page, (i & 127) * 20);
@@ -210,7 +216,8 @@ library UAMemberKeysLib {
     /// Writes the 897-byte keys of the entries `bitmap` selects (bit `i` of word `i / 256` is member `i`), in ascending member
     /// index and with nothing between them, at memory `dst`, inside the caller's own region (allocated: below the free memory
     /// pointer, which this leaves as it is; a page is read into the memory above it). Returns the count. A selected index at
-    /// or above the length refuses (`MemberBeyondLength`), a selected vacant entry too (`MemberVacant`). Reads no record.
+    /// or above the length refuses (`MemberBeyondLength`), a selected vacant entry too (`MemberVacant`), an entry of a page
+    /// never written included. Reads no record.
     function copyKeys(List storage l, uint256[4] memory bitmap, uint256 dst) internal view returns (uint256 count) {
         uint256 len = l.length;
         uint256 pages; // the slot of `l.pages[0]`
@@ -236,7 +243,14 @@ library UAMemberKeysLib {
                     }
                     if iszero(eq(shr(7, i), page)) {
                         page := shr(7, i)
-                        extcodecopy(sload(add(pages, page)), buf, 1, _PAGE_BYTES) // zeros without a page
+                        let ptr := sload(add(pages, page))
+                        if iszero(ptr) {
+                            // an absent page: every entry vacant, never address 0's code (review CX-1)
+                            mstore(0, vacant)
+                            mstore(4, i)
+                            revert(0, 36)
+                        }
+                        extcodecopy(ptr, buf, 1, _PAGE_BYTES) // zeros past the blob
                     }
                     let a := shr(96, mload(add(buf, mul(and(i, 127), 20))))
                     if iszero(a) {

@@ -155,13 +155,13 @@ part, measured by Task 21]:
 | the precompile's row | 5,312,000 (calibrated, Task 23; was 4,553,000, Task 17) | 6,344,000 (calibrated, Task 23; was the estimate 4.6 to 6.2 M) |
 | its length term, `3·⌈len/32⌉` (17,138 / 32,130 words) | 51,414 | 96,390 |
 | memory, one region for the input (548,410 / 1,028,154 B): `3·w + ⌊w²/512⌋` | 625,068 (the harness's span: 625,756) | 2,112,673 (2,113,887) |
-| the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,119 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,599 (estimate 3,417,088 + 43,520 = 3,460,608) |
+| the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,207 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,775 (estimate 3,417,088 + 43,520 = 3,460,608) |
 | calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
 | the transaction's base and the call | 50,000 | 50,000 |
-| **total** | **9,238,065 (≈ 9.24 M)** (8,479,065 with Task 17's row; estimate 8,435,562) | **13,900,332 (≈ 13.90 M)**: 7,556,332 and the row (12.16 to 13.76 M by the row's estimate; 15,556,332 with the row at 8,000,000; estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
-| left under 2^24 = 16,777,216 | 7,539,151 (≈ 7.54 M) (8.30 M with Task 17's row; estimate 8.34 M) | 2,876,884 (≈ 2.88 M) (3.02 to 4.62 M by the row's estimate; 1,220,884 with the row at 8,000,000; estimate 3.10 to 4.70 M, 1,304,089) |
+| **total** | **9,238,153 (≈ 9.24 M)** (8,479,065 with Task 17's row; estimate 8,435,562) | **13,900,508 (≈ 13.90 M)**: 7,556,508 and the row (12.16 to 13.76 M by the row's estimate; 15,556,508 with the row at 8,000,000; estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
+| left under 2^24 = 16,777,216 | 7,539,063 (≈ 7.54 M) (8.30 M with Task 17's row; estimate 8.34 M) | 2,876,708 (≈ 2.88 M) (3.02 to 4.62 M by the row's estimate; 1,220,708 with the row at 8,000,000; estimate 3.10 to 4.70 M, 1,304,089) |
 
-- **1,024 signers fit one transaction: 13,900,332, with 2,876,884 left.** Task 21 measured the list's part (the
+- **1,024 signers fit one transaction: 13,900,508, with 2,876,708 left.** Task 21 measured the list's part (the
   copy of the keys, the pages and the memory) and Task 23 calibrated the row (6,344,000); the base and the call stay
   the guess. What is left pays L2's own work (the meta-transaction, the digest, the threshold, the events), which L2
   measures: 2.88 M at 1,024 signers and 7.54 M at 512. (With the row at the ceiling 8,000,000 it would have been
@@ -233,17 +233,17 @@ part, measured by Task 21]:
   |---|---|---|---|---|---|
   | join 1 into a list of 8 | 429,930 | 73,782 | 494,528 | 216,152 | 639,158 |
   | join 128, the page's pointer and the length fresh | 4,297,770 | 694,229 | 4,969,850 | 12,930,831 | 17,400,684 |
-  | join 128, the pointer fresh | 4,199,850 | 765,457 | 4,942,710 | 13,002,546 | 17,374,038 |
+  | join 128, the pointer fresh | 4,199,850 | 765,154 | 4,942,402 | 13,002,243 | 17,373,731 |
   | join 128, no slot fresh | 4,101,930 | 661,579 | 4,789,511 | 12,898,181 | 17,220,345 |
-  | a full build, calls 1 to 8 (each 128 joins) | 4,297,770, then 4,199,850 | 694,229 to 1,189,417 | 4,969,850 to 5,371,863 | 12,930,831 to 13,426,506 | 17,400,684 to 17,803,192 |
+  | a full build, calls 1 to 8 (each 128 joins) | 4,297,770, then 4,199,850 | 694,229 to 1,189,024 | 4,969,850 to 5,371,464 | 12,930,831 to 13,426,113 | 17,400,684 to 17,802,793 |
   | leave 2 in one page | 4,101,930 | 57,790 | 4,261,015 | 57,790 | 4,261,015 |
-  | replace 1 (the one-page floor) | 4,101,930 | 619,266 | 4,830,734 | 761,643 | 4,975,370 |
-  | replace 3 in one page | 4,101,930 | 627,672 | 4,837,943 | 960,400 | 5,175,953 |
-  | replace 3 at 0, 128 and 256 | 12,305,790 | 679,139 | 13,224,535 | 1,011,914 | 13,562,592 |
+  | replace 1 (the one-page floor) | 4,101,930 | 618,873 | 4,830,334 | 761,250 | 4,974,971 |
+  | replace 3 in one page | 4,101,930 | 627,279 | 4,837,544 | 960,007 | 5,175,553 |
+  | replace 3 at 0, 128 and 256 | 12,305,790 | 678,776 | 13,224,166 | 1,011,551 | 13,562,223 |
   | replace 8, one a page | 32,815,440 | 829,789 | 34,209,941 | 1,638,810 | 35,031,804 |
-  | replace 2 across a page boundary | 8,203,860 | 649,152 | 9,027,577 | 886,720 | 9,268,916 |
+  | replace 2 across a page boundary | 8,203,860 | 648,774 | 9,027,193 | 886,342 | 9,268,532 |
 
-  The scan costs far less than the estimate: the last call of a full build is 1,189,417 regular in all with the
+  The scan costs far less than the estimate: the last call of a full build is 1,189,024 regular in all with the
   records local (estimated 5.65 M + 0.27 M). The walk costs more than its slots: 142,370 a member cold and 95,166
   warm from generation 16 to 1, so a page of 128 joins at the deepest line is 12.90 to 13.43 M regular (estimated
   4.30 M before the walk's calls). No call of one page reaches 2^24 of regular gas; at the deepest line a full page
@@ -460,7 +460,7 @@ does not change in the revision. If the build has to touch it, that part runs it
       gas of Task 23's three committed pass files and the self-test price the smallest of those rows (item 16's
       Change).
       No row of `chain/engine-pqz.json` passes it without a committed calibration file that holds it.
-    The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,220,884 under 2^24 (§7; 1,304,089 by the
+    The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,220,708 under 2^24 (§7; 1,304,089 by the
     estimate before Task 21 measured the list's part)
     for L2's own work.
 
@@ -618,3 +618,10 @@ the list's part of a use measured (1,773,119 at 512 and 3,542,599 at 1,024, was 
 8,435,562) and 12.16 to 13.76 M at 1,024 (was 12.07 to 13.67 M), with 1,220,884 left at the row's ceiling (was
 1,304,089); the measured gas of a membership change by layout and the largest call that fits. §9 item 21's figure
 follows.
+
+**Task 25 review, 2026-12-16** (the Part C code review, `fable-{A..F}` and Codex; verified and fixed by one fresh
+agent). Review CX-1: an absent page holds no entry in `_once` and `copyKeys` whatever code the chain has at address 0
+(a selected index of a page never written refuses `MemberVacant`), so §7's measured figures move: the list's part of a
+use 1,773,207 at 512 and 3,542,775 at 1,024 (was 1,773,119 and 3,542,599), the totals 9,238,153 and 13,900,508 (was
+9,238,065 and 13,900,332), 7,539,063 and 2,876,708 left (was 7,539,151 and 2,876,884), 1,220,708 at the row's
+ceiling (was 1,220,884); the regular gas of a change that reads an untouched page 300 to 400 lower.
