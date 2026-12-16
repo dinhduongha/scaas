@@ -29,6 +29,7 @@ SDK_VERDICT = (
 VERDICT = "clients/scaas-sdk/src/confidential/verdict.rs"
 RPC_NODE = f"cd clients/scaas-rpc && {CAP} -j2 --test node verifier"
 NODE = "clients/scaas-rpc/src/node.rs"
+ANVIL_Q9 = f"export PATH=$HOME/.foundry/bin:$PATH && {SVC} --test anvil mldsa65_verdict_lands_on_anvil -- --ignored"
 ANVIL_Q11 = (
     f"export PATH=$HOME/.foundry/bin:$PATH && {SVC} --test anvil verifier_ua_usable_before_it_serves -- --ignored"
 )
@@ -371,6 +372,14 @@ TASKS = {
             [(VERDICT, "x.key_code.strip_prefix(&[0])?.to_vec()", "key_data.clone()")],
             SDK_VERDICT,
             "the stored key's verdict",
+        ),
+    ],
+    "5": [
+        (
+            "5 Q9's negative left without its change (the test can fail)",
+            [("scaas-pqz-verifier/tests/anvil.rs", "        sig[100] ^= 1;\n", "        sig[100] ^= 0;\n")],
+            ANVIL_Q9,
+            "Q9: one signature byte changed",
         ),
     ],
     "4b": [

@@ -113,6 +113,7 @@ mod t {
             PqzSignedVerdict pqzVerdict) external returns (bytes32 entryRef);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
         error PqzVerdictMismatch(uint8 field);
+        error PqzVerdictRejected();
     }
 }
 
@@ -540,6 +541,92 @@ impl Holder {
 /// `mldsa65` verdict key not registered is refused with its UA id and kind; once its expanded key is cached
 /// (`cacheExpandedKey`, both parts) and it is registered with its PoP, it starts; the same seed named `mldsa44` is
 /// another id with no record, the same refusal; a native `secp256k1` control reads no record and starts.
+/// Q11, Q9: a post-quantum verifier UA as its operator makes it, by `pop` (a `ua-rs` signer of the key, built for the PoP
+/// purpose): every part of its expanded key cached, then `register` with its PoP (no PQZ key, no KEM key). Its id.
+async fn register_pq(rpc: &str, registry: Address, pop: &scaas_ua::wallet::MlDsaSigner) -> B256 {
+    let (kind, pk) = (pop.kind(), pop.key_data());
+    let ua = view(
+        rpc,
+        registry,
+        t::uaOfCall {
+            kind,
+            keyData: pk.clone().into(),
+        },
+    )
+    .await;
+    let parts = if kind == scaas_pqz_verifier::MLDSA44 {
+        1
+    } else {
+        2
+    };
+    for part in 0..parts {
+        send(
+            rpc,
+            registry,
+            t::cacheExpandedKeyCall {
+                kind,
+                pk: pk.clone().into(),
+                part: U256::from(part),
+            }
+            .abi_encode(),
+        )
+        .await;
+    }
+    let no_kem = KemKey {
+        scheme: 0,
+        mlkemEk: Bytes::new(),
+        x25519: B256::ZERO,
+    };
+    let krh = view(
+        rpc,
+        registry,
+        IUARegistry::kemRecordHashCall {
+            ua,
+            version: 0,
+            kem: no_kem,
+        },
+    )
+    .await;
+    let rd = view(
+        rpc,
+        registry,
+        t::registrationDigestCall {
+            ua,
+            kind,
+            pqzKeyHash: B256::ZERO,
+            kemRecordHash: krh,
+            pqzPopHash: B256::ZERO,
+        },
+    )
+    .await;
+    let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+    let sig = pop.sign_ua(&pop_tag.0, &rd.0).unwrap();
+    send(
+        rpc,
+        registry,
+        t::registerCall {
+            kind,
+            keyData: pk.into(),
+            attrs: t::UAAttrsT {
+                pqzKey: Bytes::new(),
+                pqzPopHash: B256::ZERO,
+                kem: t::KemKeyT {
+                    scheme: 0,
+                    mlkemEk: Bytes::new(),
+                    x25519: B256::ZERO,
+                },
+                kemPkHash: B256::ZERO,
+                paymentKems: vec![],
+            },
+            pop: sig.into(),
+            pqzPop: Bytes::new(),
+        }
+        .abi_encode(),
+    )
+    .await;
+    ua
+}
+
 #[tokio::test]
 #[ignore]
 async fn verifier_ua_usable_before_it_serves() {
@@ -570,85 +657,10 @@ async fn verifier_ua_usable_before_it_serves() {
         &k,
     );
     // register it: the cache (both parts), then `register` with its PoP (no PQZ key, no KEM key)
-    let pk = k.key_data();
-    let ua = view(
-        &rpc,
-        registry,
-        t::uaOfCall {
-            kind: MLDSA65,
-            keyData: pk.clone().into(),
-        },
-    )
-    .await;
-    assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
-    for part in 0..2u64 {
-        send(
-            &rpc,
-            registry,
-            t::cacheExpandedKeyCall {
-                kind: MLDSA65,
-                pk: pk.clone().into(),
-                part: U256::from(part),
-            }
-            .abi_encode(),
-        )
-        .await;
-    }
-    let no_kem = KemKey {
-        scheme: 0,
-        mlkemEk: Bytes::new(),
-        x25519: B256::ZERO,
-    };
-    let krh = view(
-        &rpc,
-        registry,
-        IUARegistry::kemRecordHashCall {
-            ua,
-            version: 0,
-            kem: no_kem,
-        },
-    )
-    .await;
-    let rd = view(
-        &rpc,
-        registry,
-        t::registrationDigestCall {
-            ua,
-            kind: MLDSA65,
-            pqzKeyHash: B256::ZERO,
-            kemRecordHash: krh,
-            pqzPopHash: B256::ZERO,
-        },
-    )
-    .await;
     let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
-    let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0])
-        .unwrap()
-        .sign_ua(&pop_tag.0, &rd.0)
-        .unwrap();
-    send(
-        &rpc,
-        registry,
-        t::registerCall {
-            kind: MLDSA65,
-            keyData: pk.into(),
-            attrs: t::UAAttrsT {
-                pqzKey: Bytes::new(),
-                pqzPopHash: B256::ZERO,
-                kem: t::KemKeyT {
-                    scheme: 0,
-                    mlkemEk: Bytes::new(),
-                    x25519: B256::ZERO,
-                },
-                kemPkHash: B256::ZERO,
-                paymentKems: vec![],
-            },
-            pop: pop.into(),
-            pqzPop: Bytes::new(),
-        }
-        .abi_encode(),
-    )
-    .await;
+    let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0]).unwrap();
+    let ua = register_pq(&rpc, registry, &pop).await;
+    assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
     check_verifier_ua(&nodes, &k, registry)
         .await
         .expect("registered and cached: starts");
@@ -747,9 +759,28 @@ async fn post(app: &axum::Router, path: &str, body: String) -> (u16, Value) {
     (status, serde_json::from_slice(&b).unwrap_or(Value::Null))
 }
 
+/// Q9's verifier seed (a public test value), the operator's 24 words.
+const VERIFIER_SEED: &str = "zebra walnut tobacco squirrel quantum pyramid oyster nephew mosquito lobster kangaroo jaguar \
+                             hamster giraffe eagle dolphin cactus buffalo avocado vintage ugly lizard pelican laundry";
+
 #[tokio::test]
 #[ignore]
 async fn verdict_lands_on_anvil() {
+    verdict_lands(false).await;
+}
+
+/// Q9: an `OFFCHAIN` token naming an `mldsa65` verifier UA (its expanded key cached, then registered, by a `ua-rs` signer
+/// from the operator's seed, not by the service) accepts the verdict the service signs in normal mode from that seed's
+/// file; the same verdict with one signature byte changed is refused `PqzVerdictRejected()`.
+#[tokio::test]
+#[ignore]
+async fn mldsa65_verdict_lands_on_anvil() {
+    verdict_lands(true).await;
+}
+
+/// The service's verdict on an `OFFCHAIN` token's debit lands: under its native `secp256k1` key (`pq` false, beside the
+/// strict-majority case) or its `mldsa65` key in normal mode (`pq`, Q9).
+async fn verdict_lands(pq: bool) {
     let (_anvil, rpc) = start_anvil().await;
     let dep = deploy(&rpc);
     selectors_in_built_abi();
@@ -862,10 +893,7 @@ chain_id = {CHAIN_ID}
 chain_uid = "{uid}"
 registry = "{registry}"
 registry_generation = {generation}
-keystore = "unused-in-this-test.json"
-key_kind = "secp256k1"
-allow_non_post_quantum_key = true
-keystore_password_env = "UNUSED_IN_THIS_TEST"
+{key}
 valid_minutes = 5
 concurrency = 2
 queue = 8
@@ -873,9 +901,48 @@ rate_per_minute = 1000
 [releases]
 "{release}" = "{set}"
 "#,
-        set = pqz_ffi::stmt::SET
+        set = pqz_ffi::stmt::SET,
+        key = if pq {
+            // normal mode: a post-quantum kind, no setting; the seed from its file
+            "key_kind = \"mldsa65\"\nmnemonic_env = \"VPS_Q9_SEED\""
+        } else {
+            "keystore = \"unused-in-this-test.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\n\
+             keystore_password_env = \"UNUSED_IN_THIS_TEST\""
+        }
     ))
     .unwrap();
+    let key: Box<dyn scaas_pqz_verifier::VerdictSigner> = if pq {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("scaas-ver-anvil-q9-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("seed");
+        std::fs::write(&f, VERIFIER_SEED).unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::env::set_var("VPS_Q9_SEED_FILE", &f);
+        let k = cfg.verdict_key();
+        std::env::remove_var("VPS_Q9_SEED_FILE");
+        std::fs::remove_dir_all(&d).unwrap();
+        let k = k.expect("normal mode: the mldsa65 key from the seed file");
+        // the operator's steps before a token names it, by a ua-rs signer from the same seed
+        let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+        let pop = scaas_ua::wallet::MlDsaSigner::from_mnemonic(
+            VERIFIER_SEED,
+            "",
+            scaas_pqz_verifier::MLDSA65,
+            0,
+            0,
+            &[pop_tag.0],
+        )
+        .unwrap();
+        assert_eq!(
+            register_pq(&rpc, registry, &pop).await,
+            k.ua(),
+            "the service's UA"
+        );
+        k
+    } else {
+        Box::new(verdict_key(&signer))
+    };
     // no prover and no R_REG proof of these keys here: pqz-ffi answers …01 (tests/service.rs runs it real)
     // T-14 (Fable u3-5): the fake still answers `…01`, but only for an input the real decoder accepts: every statement the token
     // built and the service framed reaches `pqz_ffi::decode` (op byte, lengths, the id), so a framing drift fails here
@@ -892,12 +959,10 @@ rate_per_minute = 1000
     check_pins(&rpc_nodes, &cfg)
         .await
         .expect("the registry's generation() and chainUid() are the pinned ones (Fable R-4)");
-    let svc = Arc::new(Service::new(
-        Arc::new(rpc_nodes),
-        pqz,
-        verdict_key(&signer),
-        &cfg,
-    ));
+    scaas_pqz_verifier::check_verifier_ua(&rpc_nodes, &*key, cfg.registry)
+        .await
+        .expect("the verifier UA is usable (Q11)");
+    let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, key, &cfg));
     let app = http::router(svc.clone(), &cfg);
 
     // the OFFCHAIN token naming the service's UA
@@ -1049,7 +1114,9 @@ rate_per_minute = 1000
     let (status, signed) = post(&app, "/v1/pqz-verdict", req.to_string()).await;
     assert_eq!(status, 200, "verdict: {signed}");
     // plan T9 (CLI-RPC-0012): the same request under rpc_policy = "strict_majority" over three anvils of this one state
-    strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
+    if !pq {
+        strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
+    }
     let pv = &signed["pqzVerdict"];
     let verdict = t::PqzSignedVerdict {
         pqzVerdict: t::PqzVerdict {
@@ -1122,6 +1189,35 @@ rate_per_minute = 1000
         Some(t::PqzVerdictMismatch { field: 3 }.abi_encode().into()),
         "the probe verdict refused at statementHash: {e}"
     );
+    if pq {
+        // Q9's negative, one change: one byte of the signature
+        let mut bad = verdict.clone();
+        let mut sig = bad.sig.signature.to_vec();
+        sig[100] ^= 1;
+        bad.sig.signature = sig.into();
+        let call = t::mtxConfidentialTransferSingleCall {
+            t: args.clone(),
+            proof: proof.clone().into(),
+            pqzAuth: auth.clone(),
+            accHint: Bytes::new(),
+            pqzVerdict: bad,
+        }
+        .abi_encode();
+        let e = pr
+            .call(
+                TransactionRequest::default()
+                    .from(deployer().address())
+                    .to(token)
+                    .input(call.into()),
+            )
+            .await
+            .expect_err("Q9: one signature byte changed");
+        assert_eq!(
+            e.as_error_resp().and_then(|p| p.as_revert_data()),
+            Some(t::PqzVerdictRejected {}.abi_encode().into()),
+            "Q9: refused PqzVerdictRejected(): {e}"
+        );
+    }
     let rc = send(
         &rpc,
         token,
