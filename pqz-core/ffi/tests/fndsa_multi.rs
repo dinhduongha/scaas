@@ -81,6 +81,41 @@ fn over_the_limit_is_status_1_with_the_word_zeroed() {
     assert_eq!(call(&input(1_024, max)), (PQZ_FFI_OK, word(0)));
 }
 
+/// Review A-1: a valid proof at the cap, count 1,024, through the export gives status 0 and `…01` (the vectors stop at
+/// N = 513; a 1,024-signer row would be 1 MB). The inputs are the calibration corpus's `k10` files of count 1,024
+/// (`fndsa-multi-vectors --corpus DIR`, the corpus Calibrate reads), at least one, else the test fails; the control: one
+/// byte of the last proof flipped gives `…00`. Ignored by default (no corpus is committed):
+/// `FNDSA_MULTI_CORPUS=DIR cargo test --release --features fndsa-multi,test-hooks --test fndsa_multi -- --ignored`.
+#[test]
+#[ignore = "reads the generated corpus in FNDSA_MULTI_CORPUS"]
+fn a_valid_proof_at_1024_through_the_export_is_01() {
+    let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("FNDSA_MULTI_CORPUS").expect("FNDSA_MULTI_CORPUS"),
+    )
+    .join("k10");
+    let mut last = Vec::new();
+    for e in fs::read_dir(&dir).expect("the corpus's k10") {
+        let input = fs::read(e.unwrap().path()).unwrap();
+        if input.len() < 3 || u16::from_be_bytes([input[1], input[2]]) != 1_024 {
+            continue;
+        }
+        assert_eq!(call(&input), (PQZ_FFI_OK, word(1)), "count 1,024");
+        last = input;
+    }
+    assert!(
+        !last.is_empty(),
+        "no input of count 1,024 in {}",
+        dir.display()
+    );
+    *last.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        call(&last),
+        (PQZ_FFI_OK, word(0)),
+        "a flipped byte (control)"
+    );
+}
+
 #[test]
 fn bad_arguments_are_status_2_and_write_nothing() {
     let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
