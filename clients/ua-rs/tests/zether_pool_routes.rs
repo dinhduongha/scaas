@@ -276,8 +276,11 @@ fn digest_routes_refuse_the_pool_purpose() {
                 }
             };
             let inner = |_: [u8; 32]| None;
-            for purpose in [pool(), metatx()] {
-                let refused = purpose == pool();
+            // review E-3 (owner ruling 2026-12-16, ZAP-0053, ZAP-0075): `PURPOSE_PAYMENT_KEM` with no record is refused
+            // by both builders too, the UA-slot row (no native member) included; a group's records sign only through
+            // `sign_group_kem_record` / `sign_group_request` (their own tests are the control)
+            for purpose in [pool(), purpose_payment_kem(), metatx()] {
+                let refused = purpose != metatx();
                 let q = msig_sig(
                     &kd,
                     &inner,

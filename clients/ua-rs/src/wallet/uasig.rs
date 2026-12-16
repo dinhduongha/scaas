@@ -374,7 +374,7 @@ fn msig_members_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
-    no_payment_record(record)?;
+    no_payment_record(purpose, record)?;
     msig_build(first, current, inner, purpose, digest, slots, || {
         native_of(purpose, digest, domain, record)
     })
@@ -383,8 +383,14 @@ fn msig_members_current(
 /// zether-pool L3 Task 16 (R4-1, R5-5; controller call 13 (a)): a `UAPaymentKemRecord` or a published request
 /// (`UAPaymentRequestRecord`) handed to an `msig` route is refused (`Argument`), by its type and under any purpose, whether
 /// or not a native slot signs: the checked calls of Tasks 9, 12 and 13 are the only path to a member's signature over
-/// either. Every other record passes unchanged.
-fn no_payment_record(record: Option<&TypedData>) -> Result<()> {
+/// either. Every other record passes unchanged. Review E-3 (owner ruling 2026-12-16, ZAP-0053, ZAP-0075; supersedes
+/// controller call 13 (c) for an `msig`): a group KEM version or a group published request is signed only through
+/// `sign_group_kem_record` / `sign_group_request`, so the digest route refuses `PURPOSE_PAYMENT_KEM` itself, with or
+/// without a record (a slot of UA members only signs no record).
+fn no_payment_record(purpose: &[u8; 32], record: Option<&TypedData>) -> Result<()> {
+    if *purpose == crate::ua_portable::purpose_payment_kem() {
+        return Err(Error::Argument);
+    }
     match record {
         Some(r)
             if r.fields_of("UAPaymentKemRecord").is_some()
@@ -411,7 +417,7 @@ pub fn msig_slot_sig_current(
     slot: &Slot,
 ) -> Result<MemberSig> {
     check_told_purpose(purpose)?;
-    no_payment_record(record)?;
+    no_payment_record(purpose, record)?;
     let ua = derive_ua(MSIG, first, false)?;
     slot_sig(
         ua, first, current, inner, purpose, digest, domain, record, slot,
