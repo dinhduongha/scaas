@@ -625,7 +625,7 @@ _C10_NOTE = (
     '{"position":5,"v":800,"label":"0x40fd5badec3a26a1f5c8dce6cb77c5955082d30beebbe68f998b6a6450b79471","k":3,'
     '"kemVersion":1,"passed":true,"nullifier":null}'
 )
-_C10_NF = '"passed":false,"nullifier":"0x0d5e967845d105651db93d499772d2315c32a07c3aac04b87a7ae48f628fd156"'
+_C10_NF = '"passed":true,"nullifier":"0x0d5e967845d105651db93d499772d2315c32a07c3aac04b87a7ae48f628fd156"'
 _C10_HANDLE = (
     '"deliveryEnd":1025,"expect":[{"seed":"pq_kat",'
     '"ua":"0x6b2c3a205a304e7d0e102bcfcf8c44bbc144ac4af9fb025303e7af50bdfaec06","notes":[]},'
