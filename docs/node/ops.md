@@ -1042,6 +1042,9 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
   verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each
   listener is published on the host's loopback only; wider exposure is the operator's reverse proxy.
+- **The verifier's key** (SPECIFIED, [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014)) is
+  post-quantum, `mldsa65` by default, from its keystore or from a BIP-39 seed in a secret file. That seed is made
+  for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
 - **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
   into the verifier container only; the verifier's environment names the password file and never holds the
   password; the node's lane keystore and its

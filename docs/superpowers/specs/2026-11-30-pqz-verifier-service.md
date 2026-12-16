@@ -261,6 +261,43 @@ nowhere.
 fields (VS-0001). A verifier's only key is its verdict signing key, named on chain by the token (`pqzVerifyConfig().verifier`,
 for an `msig` `msigOf`).
 
+<a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **SPECIFIED**, nothing built; plan
+[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md)).
+
+- **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
+  `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
+  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. An `msig` member's part
+  follows the same rule for the member's own key.
+- **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change). A verifier is a native EOA, a
+  derived single key of kind `secp256k1`, `p256`, `webauthn-p256`, `mldsa44` or `mldsa65`, or an `msig` of these.
+  `mldsa65` is accepted as built. Two limits follow. The other post-quantum signing kinds (`mldsa87`, `fndsa512`,
+  `fndsa1024`) are refused as a verifier (`PqzVerifierKind`), so "post-quantum" here means `mldsa65`, or `mldsa44`.
+  And the token's check is the registry's `requireAuthorized`: on a chain whose `mldsa65` verifier has no precompile
+  it passes only once the UA's expanded key is stored (the registry's cache,
+  [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)); without it the token refuses every verdict
+  `PqzVerdictRejected()`.
+- **Registration is not the service's.** A derived verifier UA is registered, and its expanded key stored where the
+  chain needs it, before a token names it. Those writes are signed by a wallet that holds the same key (any
+  `ua-rs` signer from the same seed); the service signs verdicts and nothing else.
+- **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
+  the file a `…_FILE` variable names. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
+  variable names; the key is derived through `ua-rs` by the UA PQ rule (`HKDF-SHA256(BIP-39 seed,
+  "scaas.ua.pq.v1", kind tag ‖ u32 account ‖ u32 index)`,
+  [signers](../../clients/signers-clientkeys.md)), so it is the key a wallet derives from that seed. A seed in a
+  plain variable is accepted only under an explicit local-test setting and refused otherwise. Two sources named, a
+  bad checksum, a word count other than 24, or a file missing, empty or above its bound is a named refusal at
+  start; no error or log line carries a word of the seed or a byte of the password.
+- **The seed is the verifier's own.** It is made for this role and used for nothing else; it is never a person's
+  wallet seed, and never the node's lane mnemonic.
+- **A non-post-quantum key is refused in normal mode.** `secp256k1` (today's native key) stays for local tests and
+  as the control of the tests; the service starts with it only under an explicit setting, and says so in its start
+  line.
+- **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
+  key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
+  measured 5.80 M). The per-verdict gas of a debit there is measured, and a debit with its verdict must fit the
+  transaction cap (2^24 regular gas); a shape that does not fit goes to the owner with its numbers.
+
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.
 
@@ -296,7 +333,8 @@ request is signed and useless.
 `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
 `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
 today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
-member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle), the
+member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle; the
+key's kind and its other sources: VS-0014), the
 record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
 or 3. Nothing in it is a secret.
 
