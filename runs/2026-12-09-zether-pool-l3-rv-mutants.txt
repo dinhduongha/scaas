@@ -1,4 +1,3 @@
-# rv mutants at commit e2a6155e4 (name | outcome | test)
-A9-digest-builds-the-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys release_digest_without_a_build
-A9-build-unlocked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys one_build_per_key
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit 3941c9615 (name | outcome | test)
+E9-kept-hash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan resend_rebuild_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
