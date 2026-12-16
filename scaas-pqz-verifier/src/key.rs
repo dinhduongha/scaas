@@ -225,11 +225,13 @@ pub struct VerdictKey {
 /// form for the life of the process; the returned copy is zeroed on drop.
 pub fn password_from_env(name: &str) -> anyhow::Result<Zeroizing<Vec<u8>>> {
     let file_var = format!("{name}_FILE");
-    match (std::env::var_os(name), std::env::var_os(&file_var)) {
+    // review CX-6: the value's copy zeroed on every path, a refusal's too
+    let value = std::env::var_os(name).map(|v| Zeroizing::new(v.into_encoded_bytes()));
+    match (value, std::env::var_os(&file_var)) {
         (Some(_), Some(_)) => anyhow::bail!(
             "the keystore password: env {name} and {file_var} both set (one source only)"
         ),
-        (Some(v), None) => Ok(Zeroizing::new(v.into_encoded_bytes())),
+        (Some(v), None) => Ok(v),
         (None, Some(f)) => read_secret_file(
             Path::new(&f),
             &format!("the keystore password file (env {file_var})"),
@@ -269,7 +271,7 @@ pub fn read_secret_file(path: &Path, what: &str) -> anyhow::Result<Zeroizing<Vec
     };
     let m = std::fs::metadata(path).map_err(|e| bail(format!("cannot open ({})", e.kind())))?;
     check(&m)?;
-    let f = std::fs::File::open(path).map_err(|e| bail(format!("cannot open ({})", e.kind())))?;
+    let f = open_read(path).map_err(|e| bail(format!("cannot open ({})", e.kind())))?;
     // the file opened is the one checked: a swap between the two is refused, never read
     let m2 = f
         .metadata()
@@ -290,6 +292,17 @@ pub fn read_secret_file(path: &Path, what: &str) -> anyhow::Result<Zeroizing<Vec
         return Err(bail(format!("above {SECRET_FILE_MAX} bytes")));
     }
     Ok(buf)
+}
+
+/// `path` opened for reading, `O_NONBLOCK` (review CX-7: a FIFO swapped in after the path's check is opened at once, and
+/// the descriptor's check refuses it; a regular file ignores the flag). A symbolic link is followed, here as in the path's
+/// check: what is checked and read is its target.
+fn open_read(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
 }
 
 /// The largest keystore file read (a v3 keystore is under 1 KiB).
@@ -479,6 +492,32 @@ fn v_byte(rec: k256::ecdsa::RecoveryId) -> u8 {
 #[cfg(test)]
 mod tests {
     use k256::ecdsa::RecoveryId;
+
+    /// Review CX-7 / F-2: a FIFO put at a secret file's path after its check is opened without waiting for a writer (the
+    /// descriptor's check then refuses it), never a start that hangs.
+    #[test]
+    fn a_fifo_is_opened_without_blocking() {
+        let d =
+            std::env::temp_dir().join(format!("scaas-pqz-verifier-fifo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let fifo = d.join("seed");
+        assert!(std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let f = fifo.clone();
+        std::thread::spawn(move || tx.send(super::open_read(&f).is_ok()).unwrap());
+        assert_eq!(
+            rx.recv_timeout(std::time::Duration::from_secs(10)),
+            Ok(true),
+            "the open of a FIFO with no writer returned"
+        );
+        let m = super::open_read(&fifo).unwrap().metadata().unwrap();
+        assert!(!m.file_type().is_file());
+    }
 
     #[test]
     fn v_is_27_or_28_for_every_recovery_id() {

@@ -197,7 +197,10 @@ impl Config {
     pub fn verdict_key(&self) -> anyhow::Result<Box<dyn VerdictSigner>> {
         let kind = self.key_kind()?;
         let file_var = format!("{}_FILE", self.mnemonic_env);
-        if let Some(plain) = std::env::var_os(&self.mnemonic_env) {
+        // review CX-6: the plain variable's copy zeroed on every path, a refusal's too
+        if let Some(raw) = std::env::var_os(&self.mnemonic_env)
+            .map(|v| zeroize::Zeroizing::new(v.into_encoded_bytes()))
+        {
             if !self.allow_seed_in_variable {
                 anyhow::bail!(
                     "the verifier key: env {} holds a seed in a plain variable: refused (name a file with {file_var}; \
@@ -211,7 +214,6 @@ impl Config {
                     self.mnemonic_env
                 );
             }
-            let raw = zeroize::Zeroizing::new(plain.into_encoded_bytes());
             return load_mnemonic(
                 &raw,
                 &format!("the seed (env {}, a plain variable)", self.mnemonic_env),
