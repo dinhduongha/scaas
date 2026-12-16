@@ -134,8 +134,24 @@ pub fn load_mnemonic_file(
             "kind {kind:#06x}: no signer from a seed in this service (VS-0014: mldsa65, mldsa44)"
         );
     }
-    let raw = read_secret_file(path, what)?;
-    let text = std::str::from_utf8(&raw).map_err(|_| anyhow::anyhow!("{what}: not UTF-8"))?;
+    load_mnemonic(&read_secret_file(path, what)?, what, kind, account, index)
+}
+
+/// [`load_mnemonic_file`]'s checks and derivation on the seed's bytes `raw` (the file's, or a plain variable's under the
+/// local-test setting).
+pub fn load_mnemonic(
+    raw: &[u8],
+    what: &str,
+    kind: u16,
+    account: u32,
+    index: u32,
+) -> anyhow::Result<Box<dyn VerdictSigner>> {
+    if !matches!(kind, MLDSA44 | MLDSA65) {
+        anyhow::bail!(
+            "kind {kind:#06x}: no signer from a seed in this service (VS-0014: mldsa65, mldsa44)"
+        );
+    }
+    let text = std::str::from_utf8(raw).map_err(|_| anyhow::anyhow!("{what}: not UTF-8"))?;
     let n = text.split_whitespace().count();
     if n != 24 {
         anyhow::bail!("{what}: {n} words, want 24");

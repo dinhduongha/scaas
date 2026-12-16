@@ -30,8 +30,8 @@ use abi::{
 use chain::{Block, Chain, ChainError};
 
 pub use key::{
-    load_keystore, load_mnemonic_file, password_from_env, read_secret_file, PqVerdictKey,
-    VerdictKey, VerdictSigner, MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
+    load_keystore, load_mnemonic, load_mnemonic_file, password_from_env, read_secret_file,
+    PqVerdictKey, VerdictKey, VerdictSigner, MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
 };
 pub use pqz_ffi::{Word, INVALID, VALID};
 
@@ -146,6 +146,13 @@ pub struct Config {
     pub account: u32,
     #[serde(default)]
     pub index: u32,
+    /// normal mode (VS-0014): a key that is not post-quantum (`secp256k1`, the control) starts only with this on
+    #[serde(default)]
+    pub allow_non_post_quantum_key: bool,
+    /// local tests only (VS-0014): a seed in the plain variable `<mnemonic_env>` is read only with this on; a setting of
+    /// its own, never implied by the other
+    #[serde(default)]
+    pub allow_seed_in_variable: bool,
     /// the verdict key's kind (VS-0014): `mldsa65` (the default) or `mldsa44`; `secp256k1`, today's native key, the
     /// control. The keystore's 32 bytes do not say their kind: this names it (CTR-PQZ-0028's Change of 2026-12-16).
     #[serde(default = "default_key_kind")]
@@ -190,10 +197,27 @@ impl Config {
     pub fn verdict_key(&self) -> anyhow::Result<Box<dyn VerdictSigner>> {
         let kind = self.key_kind()?;
         let file_var = format!("{}_FILE", self.mnemonic_env);
-        if std::env::var_os(&self.mnemonic_env).is_some() {
-            anyhow::bail!(
-                "the verifier key: env {} holds a seed in a plain variable: refused (name a file with {file_var})",
-                self.mnemonic_env
+        if let Some(plain) = std::env::var_os(&self.mnemonic_env) {
+            if !self.allow_seed_in_variable {
+                anyhow::bail!(
+                    "the verifier key: env {} holds a seed in a plain variable: refused (name a file with {file_var}; \
+                     allow_seed_in_variable is for local tests only)",
+                    self.mnemonic_env
+                );
+            }
+            if self.keystore.is_some() || std::env::var_os(&file_var).is_some() {
+                anyhow::bail!(
+                    "the verifier key: env {} and another source both named (one source only)",
+                    self.mnemonic_env
+                );
+            }
+            let raw = zeroize::Zeroizing::new(plain.into_encoded_bytes());
+            return load_mnemonic(
+                &raw,
+                &format!("the seed (env {}, a plain variable)", self.mnemonic_env),
+                kind,
+                self.account,
+                self.index,
             );
         }
         match (&self.keystore, std::env::var_os(&file_var)) {
@@ -217,6 +241,18 @@ impl Config {
         }
     }
 
+    /// The start line's note on the key (VS-0014): its kind and every setting that is on.
+    pub fn start_note(&self) -> String {
+        let mut n = format!("kind {}", self.key_kind);
+        if self.allow_non_post_quantum_key {
+            n += "; setting allow_non_post_quantum_key on (a key that is not post-quantum: tests and the control only)";
+        }
+        if self.allow_seed_in_variable {
+            n += "; setting allow_seed_in_variable on (a seed in a plain variable: local tests only)";
+        }
+        n
+    }
+
     /// [`Config::key_kind`]'s UA kind: `mldsa65`, `mldsa44`, `secp256k1`; any other name has no signer here (VS-0014).
     pub fn key_kind(&self) -> anyhow::Result<u16> {
         match self.key_kind.as_str() {
@@ -231,7 +267,13 @@ impl Config {
 
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let c: Self = toml::from_str(s)?;
-        c.key_kind()?;
+        // normal mode (VS-0014): checked here, before the key is read, any RPC asked or the listener bound
+        if c.key_kind()? == SECP256K1 && !c.allow_non_post_quantum_key {
+            anyhow::bail!(
+                "key_kind secp256k1: not post-quantum, refused in normal mode (allow_non_post_quantum_key: tests and \
+                 the control only)"
+            );
+        }
         anyhow::ensure!(!c.releases.is_empty(), "no release configured");
         anyhow::ensure!(!c.rpc_urls.is_empty(), "rpc_urls: at least one");
         anyhow::ensure!(
@@ -1765,7 +1807,7 @@ mod tests {
             format!(
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
-                 registry_generation = 1\nkeystore = \"k.json\"\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
+                 registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
                  concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)

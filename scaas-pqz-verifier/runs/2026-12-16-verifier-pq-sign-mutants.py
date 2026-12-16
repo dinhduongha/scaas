@@ -21,6 +21,7 @@ KEY = "scaas-pqz-verifier/src/key.rs"
 LIB = "scaas-pqz-verifier/src/lib.rs"
 SECRET = f"{SVC} --test secret_file"
 SEEDF = f"{SVC} --test seed_file"
+NORMAL = f"{SVC} --test normal_mode"
 
 TASKS = {
     "0a": [
@@ -240,6 +241,61 @@ TASKS = {
             ],
             SEEDF,
             "0/1",
+        ),
+    ],
+    # Task 3: normal mode (Q4, Q7, Q8)
+    "3": [
+        (
+            "3 the refusal of a secp256k1 key removed",
+            [(LIB, "== SECP256K1 && !c.allow_non_post_quantum_key {", "== SECP256K1 && false {")],
+            NORMAL,
+            "not post-quantum: not refused",
+        ),
+        (
+            "3 the two settings merged into one",
+            [
+                (
+                    LIB,
+                    "== SECP256K1 && !c.allow_non_post_quantum_key {",
+                    "== SECP256K1 && !(c.allow_non_post_quantum_key || c.allow_seed_in_variable) {",
+                ),
+                (
+                    LIB,
+                    "if !self.allow_seed_in_variable {",
+                    "if !(self.allow_seed_in_variable || self.allow_non_post_quantum_key) {",
+                ),
+            ],
+            NORMAL,
+            "not post-quantum: not refused",
+        ),
+        (
+            "3 the refusal moved after the listener binds",
+            [
+                (LIB, "== SECP256K1 && !c.allow_non_post_quantum_key {", "== SECP256K1 && false {"),
+                (
+                    "scaas-pqz-verifier/src/main.rs",
+                    "let listener = tokio::net::TcpListener::bind(cfg.bind).await?;\n",
+                    (
+                        "let listener = tokio::net::TcpListener::bind(cfg.bind).await?;\n"
+                        "    anyhow::ensure!(cfg.key_kind()? != scaas_pqz_verifier::SECP256K1 || "
+                        'cfg.allow_non_post_quantum_key, "key_kind secp256k1: not post-quantum");\n'
+                    ),
+                ),
+            ],
+            NORMAL,
+            "binary_refuses_before_it_binds",
+        ),
+        (
+            "3 the start line silent about the setting",
+            [(LIB, "if self.allow_non_post_quantum_key {", "if false {")],
+            NORMAL,
+            "kind secp256k1",
+        ),
+        (
+            "3 the refusal of a kind without a signer removed",
+            [(LIB, "k => anyhow::bail!(", "_k if true => return Ok(SECP256K1),\n            k => anyhow::bail!(")],
+            NORMAL,
+            "no signer",
         ),
     ],
 }

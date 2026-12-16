@@ -64,6 +64,13 @@ rules (a regular file of 1 to 1,024 bytes, mode 0400). `ua-rs` checks the words 
 derives from that seed. Exactly one source per run: the keystore and the seed file both named, or neither, is refused;
 so is a seed in the plain variable `<mnemonic_env>`. No refusal carries a word of the seed. UNAUDITED.
 
+**Normal mode** (VS-0014): `mldsa65` (the default) and `mldsa44` keys start with no setting. A `secp256k1` key is
+refused at start, before any key, RPC or listener, unless `allow_non_post_quantum_key = true` (tests and the control
+only); a seed in the plain variable `<mnemonic_env>` is read only with `allow_seed_in_variable = true` (local tests
+only). The two are separate keys of the configuration file, never environment variables, and neither allows the
+other's case; the start line names the key's kind and every setting that is on. Any other kind (`p256`, `mldsa87`,
+`fndsa512`, ...) is refused with or without a setting.
+
 ## Operator rule: trusted nodes, or a majority
 
 **Under `rpc_policy = "failover"` (the default) every `rpc_urls` endpoint must be a node the verifier's operator trusts**

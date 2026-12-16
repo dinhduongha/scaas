@@ -23,9 +23,13 @@ registry = "0x0000000000000000000000000000000000000000"
 # the registry's generation (1 to 16, CTR-UA-0070): the version of its EIP-712 domain
 registry_generation = 1
 
-# the verifier's own key, never a lane key, never the node's; its kind (VS-0014): "mldsa65" (the default), "mldsa44",
-# or "secp256k1" (today's native key, the control)
+# the verifier's own key, never a lane key, never the node's; its kind (VS-0014): "mldsa65" (the default) or "mldsa44";
+# "secp256k1" (today's native key) is refused in normal mode and starts only with allow_non_post_quantum_key = true
+# (tests and the control only); any other kind is refused
 key_kind = "mldsa65"
+# allow_non_post_quantum_key = false
+# local tests only: read the seed from the plain variable <mnemonic_env> (a setting of its own)
+# allow_seed_in_variable = false
 # exactly one key source: (a) an encrypted JSON keystore (its 32 bytes the ML-DSA seed xi, or the secp256k1 secret),
 # or (b) a BIP-39 seed of 24 words in the secret file the variable <mnemonic_env>_FILE names (here
 # SCAAS_PQZ_VERIFIER_MNEMONIC_FILE; the same file rules as the password file below; a seed in the plain variable
