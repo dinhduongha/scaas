@@ -1,4 +1,4 @@
-# t25 mutants at commit c167d4084 (name | outcome | test)
+# t25 mutants at commit 432ce784a (name | outcome | test)
 CX-1: _once reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
 CX-1: copyKeys reading address 0's code for an absent page | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_absentPage_codeAtAddressZero_holdsNoEntry\b'
 C-1: the tag of _once the same in every call | killed | ../../scripts/capped forge test --match-path test/ua/UAMemberKeys.t.sol --match-test '^test_batch_marksOfAnEarlierCallOfTheTransaction\b'
@@ -25,7 +25,20 @@ B-1: the plugin's start-up check reading row[10] only as a JSON number | killed 
 B-2: a self-test price other than the smallest row installed | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
 B-3: one pass file given twice | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
 B-3: the output one of the pass files | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+RR1-4: pass files compared by path, not by device and inode | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+RR1-2: the shard's check step dropped | killed | python3 -I runs/test_mutants_lib.py
+RR1-2: Task 9 without its wasm32 preparation | killed | python3 -I runs/test_mutants_lib.py
+RR1-2: wasm-bindgen unpinned | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: a process left after the wait read as stopped | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: no pid file read as stopped | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: a failed stop leaves the session | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: a test in a gone session run | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: an ABORT line read as a killed mutant | killed | python3 -I runs/test_mutants_lib.py
+RR1-3: an ABORT quoted inside a line read as an abort | killed | python3 -I runs/test_mutants_lib.py
+RR1-1: the step's env applied over an inherited CAPPED_PASSTHROUGH | killed | python3 -I runs/test_mutants_lib.py
+FR1-4: a control not loaded recorded as killed | killed | python3 -I runs/test_mutants_lib.py
+FR1-4: the pid file left after a normal end | killed | python3 -I runs/test_mutants_lib.py
 B-4: Task 23's third pass file taken out of the change selector | killed | python3 -I .github/ci_changes.py
 CX-7: the first pass's k = 10 row deleted (not its highest) | killed | ../../scripts/capped dotnet test Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj -c Release -m:2 -p:UseSharedCompilation=false -p:PqzSet=n2304-kmax4096 --filter Name=Installed_schedule_activates_fndsa_multi; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
 CX-7: schedule 2 activated a second later | killed | ../../scripts/capped dotnet test Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj -c Release -m:2 -p:UseSharedCompilation=false -p:PqzSet=n2304-kmax4096 --filter Name=Installed_schedule_activates_fndsa_multi; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
-29 mutants, 29 killed, 0 survived (0 killed elsewhere), 0 not loaded
+42 mutants, 42 killed, 0 survived (0 killed elsewhere), 0 not loaded
