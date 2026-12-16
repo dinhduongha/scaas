@@ -1,3 +1,6 @@
-# rv mutants at commit 0d7400f55 (name | outcome | test)
-A3-lock-unchecked-before-records | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock
-1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit 7d9e95db6 (name | outcome | test)
+B10-fields-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json
+cxF6-ragequit-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+cxF6-withdraw-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+cxF6-delivery-open-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
