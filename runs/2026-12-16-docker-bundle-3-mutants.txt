@@ -1,0 +1,8 @@
+# 3 mutants at commit f1e7855db (name | outcome | test)
+node ignore: docker/.env re-admitted | killed | python3 -I docker/test_bundle.py static
+verifier ignore: .env* re-admitted | killed | python3 -I docker/test_bundle.py static
+node ignore: scratchpad/ re-admitted | killed | python3 -I docker/test_bundle.py static
+verifier ignore: scratchpad/ re-admitted | killed | python3 -I docker/test_bundle.py static
+env.example: a literal secret value | killed | python3 -I docker/test_bundle.py static
+env.example: a machine path | killed | python3 -I docker/test_bundle.py static
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -315,7 +315,7 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 - [x] **Step 4:** mutants: `.env*` re-admitted in an ignore file; `scratchpad/` re-admitted; a build argument that
   carries the environment canary; a literal value added to `docker/env.example` (written once Task 5 has the file;
   until then against a fixture).
-- [ ] **Step 5:** commit, mutants, record.
+- [x] **Step 5:** commit, mutants, record.
 
 ### Task 4: Group end A
 
