@@ -206,7 +206,7 @@ impl ZetherPoolSpend {
         o: &NoteOpening<'_>,
         index: u32,
         leaf: &Word,
-    ) -> Result<(Note, Word, Word)> {
+    ) -> Result<(Note, Word, Zeroizing<Word>)> {
         let (note, owner, version) = match *o {
             NoteOpening::Deposit {
                 v,
@@ -262,7 +262,7 @@ impl ZetherPoolSpend {
             return Err(Error::Argument);
         }
         let d = self.with_seed(|ps| self.diversifier(ps, version, note.k))?;
-        Ok((note, owner, *d))
+        Ok((note, owner, d))
     }
 
     /// The withdraw of `args` proved on this handle (module doc), the in-pool transfer's terms `shown` (`None` without
@@ -430,7 +430,7 @@ impl ZetherPoolSpend {
             w: args.amount,
             label: note.label,
             ask: *ask,
-            d,
+            d: *d,
             nk: *nk,
             rho: *note.rho,
             rho2: *rho2,

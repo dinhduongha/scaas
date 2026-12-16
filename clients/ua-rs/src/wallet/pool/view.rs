@@ -808,11 +808,11 @@ impl<T> Reader for ZetherPoolView<T> {
         self.address(version, k)
     }
     /// A full handle's `nk` (from its `fvkSeed`); an incoming handle holds none (ZAP-0087).
-    fn nk(&self) -> Result<Option<Word>> {
+    fn nk(&self) -> Result<Option<Zeroizing<Word>>> {
         if self.tier != 2 {
             return Ok(None);
         }
-        self.with_secret(|s| Ok(Some(*nk_of(s.get(..32).ok_or(Error::Argument)?)?)))
+        self.with_secret(|s| Ok(Some(nk_of(s.get(..32).ok_or(Error::Argument)?)?)))
     }
 }
 

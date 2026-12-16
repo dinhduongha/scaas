@@ -104,7 +104,7 @@ pub(super) trait Reader: Pocket {
     ) -> Result<(Note, Word)>;
     fn owner(&self, version: u64, k: u32) -> Result<Word>;
     /// `nk`, or `None` on a handle without it (incoming).
-    fn nk(&self) -> Result<Option<Word>>;
+    fn nk(&self) -> Result<Option<Zeroizing<Word>>>;
 
     /// The nullifier of `note` at `index` (ZAP-0008: `hash2(NF, ρ, pos)` under `CREATOR`, `hash2(NF, nk, pos)` under
     /// `LINEAGE`), `None` on an incoming handle in both modes (ZAP-0087).
@@ -293,8 +293,8 @@ impl Reader for ZetherPoolSpend {
     fn owner(&self, version: u64, k: u32) -> Result<Word> {
         self.address(version, k)
     }
-    fn nk(&self) -> Result<Option<Word>> {
-        self.with_seed(|ps| Ok(Some(*ZetherPoolSpend::nk(self, ps)?)))
+    fn nk(&self) -> Result<Option<Zeroizing<Word>>> {
+        self.with_seed(|ps| Ok(Some(ZetherPoolSpend::nk(self, ps)?)))
     }
 }
 

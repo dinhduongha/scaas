@@ -813,7 +813,7 @@ pub(super) trait Recover: Reader {
                 line.end = LineEnd::Waiting(ci);
                 return self.stop(line, out, handed, &n, input);
             };
-            let nsec = if creator { *n.note.rho } else { nk };
+            let nsec = Zeroizing::new(if creator { *n.note.rho } else { *nk });
             let w = if kind == 3 {
                 w_of_memo(&s.w_memo, &nsec, cl)?
             } else {

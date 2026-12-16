@@ -184,7 +184,7 @@ impl ZetherPoolSpend {
         let (_, leaf) = page_leaf(args.from, args.pages, args.index)?;
         let (note, a, d) = if args.creator {
             let (note, a) = self.creator_opening(&args.opening, args.index, &leaf)?;
-            (note, a, [0; 32])
+            (note, a, zeroize::Zeroizing::new([0; 32]))
         } else {
             self.opening(&args.opening, args.index, &leaf)?
         };
@@ -212,7 +212,7 @@ impl ZetherPoolSpend {
             let wit = RagequitWitBytes {
                 ask: *self.ask(ps)?,
                 nk: *nk,
-                d,
+                d: *d,
                 rho: *note.rho,
                 ..RagequitWitBytes::default()
             };

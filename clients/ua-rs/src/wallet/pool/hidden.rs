@@ -221,7 +221,7 @@ fn prove<Rn: RngCore + CryptoRng>(
         depositor: leg.depositor,
         entry_ref,
     };
-    let s: Word = encode_scalar::<Bls12381>(&w.s);
+    let s = zeroize::Zeroizing::new(encode_scalar::<Bls12381>(&w.s));
     let out = deposit(keys.key(18)?, &stmt, leg.v, &leg.right, &s).map_err(|_| Error::Argument)?;
     let transfer_proof = proof.encode();
     let fields = fields_of(&transfer_proof, sigma_value(Some(&out)), &out.proof);
