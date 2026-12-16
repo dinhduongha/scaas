@@ -1,14 +1,15 @@
-# rr1 mutants at commit fe351a030 (name | outcome | test)
+# rr1 mutants at commit aa1d8e83a (name | outcome | test)
 RR1-B-1 the keystore decoded from the Value (a field twice: the last taken) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 RR1-B-1 the version not required | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 FR1-3 the keystore's type check removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 FR1-3 the keystore opened blocking | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 RR1-E-1 the PBKDF2 count off by one | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test keystore
 RR1-B-2 strict_majority over one node panics | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
+RR1-B-2's class: Service::new panics on strict_majority over one node | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service strict_majority_over_one_node_is_refused_by_the_constructor
 FR1-2 the cache read at the pinned registry | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
 FR1-1 verify-only: key form 1 asks no cache (KEY_FORM() still read) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
 FR1-1 verify-only probed by PRECOMPILE() as any kind | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
 RR1-E-2 the password logged on a MAC failure | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file the_binary_s_output_holds_no_seed_word
 RR1-E-2 the password logged after the decrypt | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file the_binary_s_output_holds_no_seed_word
 FR1-5 the seed logged after the derivation | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file the_binary_s_output_holds_no_seed_word
-12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

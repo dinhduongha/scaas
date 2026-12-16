@@ -39,3 +39,11 @@ scripts/format.sh --check (all languages; pinned tools: forge, Dart 3.14.1) | fe
 docs_check check / paths | fe351a030 | 0 | 0 errors (8 budget warnings, as before) / 0 machine paths
 decisions_split --check | fe351a030 | 0 | 1382 entry files, 0 problems
 chain_profile_rename_check | fe351a030 | 0 | 0 hits
+
+# re-review 1, RR1-B-2's class (aa1d8e83a: Service::new returns Result; source edits scaas-pqz-verifier only, no dependency moved)
+G-svc default: cargo test --locked (every suite) | aa1d8e83a | 0 | 14 suites ok: service 46, keystore 8, usable 7, others as above; anvil 3 ignored
+G-svc default: cargo clippy --locked --all-targets -D warnings | aa1d8e83a | 0 | clean
+G-svc n2048-kmax1024 / n2560-kmax16384 / n2816-kmax65536: test --no-default-features --features set-<set> --bins --lib --test service | aa1d8e83a | 0 | lib 4, service 46 at each
+G-anvil: cargo test --test anvil -- --ignored | aa1d8e83a | 0 | 3 passed
+mutants rr1 (13: the 12 above and the constructor's) | aa1d8e83a | 0 | 13 killed
+scripts/format.sh --check (all languages; pinned tools) | aa1d8e83a | 0 | ok
