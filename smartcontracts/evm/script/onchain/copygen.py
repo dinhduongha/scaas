@@ -109,15 +109,16 @@ def check():
         assert open(p, "rb").read() == want, "period 2, chain id 1337: not the bytes of copygen and the runner's edit"
         print(f"  period 2, chain id 1337: byte-identical to copygen and the runner's edit ({len(want)} B)")
         for flags in ((), ("--period", "2", "--chain-id", "1337")):
-            for g10 in (pc.PLACEHOLDER - 1, pc.PLACEHOLDER):
+            # review B-1: a string hides the mark
+            for g10 in (pc.PLACEHOLDER - 1, pc.PLACEHOLDER, "0x7a1200", "8000000"):
                 json.dump(src(g10), open(p, "w"), indent=1)
                 before = open(p, "rb").read()
                 try:
                     main(d, *flags)
-                    assert g10 != pc.PLACEHOLDER, ("placeholder written", flags)
+                    assert g10 == pc.PLACEHOLDER - 1, ("placeholder written", flags)
                     assert open(p, "rb").read() != before, "the control rewritten"
                 except SystemExit as e:
-                    assert g10 == pc.PLACEHOLDER, (flags, e.code)
+                    assert g10 != pc.PLACEHOLDER - 1, (flags, e.code)
                     assert isinstance(e.code, str) and e.code.startswith(pc.PLACEHOLDER_NAME), e.code
                     assert open(p, "rb").read() == before, "the refused genesis changed"
                     print(f"  refused ({' '.join(flags) or 'no flags'}): {e.code[:60]}")

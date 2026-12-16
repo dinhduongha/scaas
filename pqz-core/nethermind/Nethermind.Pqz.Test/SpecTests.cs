@@ -514,6 +514,8 @@ public class SpecTests
         {
             JsonArray one = Read("pqz-core", "nethermind", "runs", f)["schedules"]!.AsArray();
             Assert.That(one.Count, Is.EqualTo(1), f);
+            // review CX-7: each pass complete on its own, one row for each k = 3 .. 10 (the grouped maxima hide a missing one)
+            Assert.That(one[0]!["fndsaMulti"]!.AsArray().Select(r => (int)r!["k"]!).Order(), Is.EqualTo(Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)), $"{f}: one row a k");
             return one[0]!.AsObject();
         }));
         Assert.That(want.Keys.Order(), Is.EqualTo(Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)), "eight rows");
@@ -535,6 +537,7 @@ public class SpecTests
         ChainSpec cs = Load(g => g["engine"]!["Pqz"] = file.DeepClone());
         PqzChainSpecEngineParameters p = cs.EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
         ulong t = p.Schedules[2].Timestamp;
+        Assert.That(t, Is.EqualTo(0x6b2221d8UL), "the activation of schedule 2 (Task 23, review CX-7)");
         Assert.That(t, Is.GreaterThan(p.Schedules[1].Timestamp));
         Assert.DoesNotThrow(() => p.CheckKeys(), "keep, no rise");
         Assert.That(p.Schedules[2].FnDsaMultiGas(10), Is.EqualTo(want[10]), "row[10]"); // read after CheckKeys (Validate fills the rows)
@@ -542,6 +545,32 @@ public class SpecTests
         Assert.That(Set(sp, t - 1).Contains(PqzAddresses.FnDsaMulti), Is.False, "no precompile before the activation");
         Assert.That(Set(sp, t).Contains(PqzAddresses.FnDsaMulti), Is.True, "a precompile from the activation");
         Assert.That(FnDsaMultiPrecompile.Gas([2], p.Schedules[2]), Is.EqualTo((ulong)want.Values.Min()), "OP_SELFTEST's price");
+    }
+
+    /// <summary>Review B-1 (spec §9 item 21): <c>fndsaMulti[k=10]</c>'s gas written as a string, <c>"0x7a1200"</c> or
+    /// <c>"8000000"</c>, is read as 8,000,000 and refused by name at start-up (<see cref="PqzChainSpecEngineParameters.CheckKeys"/>);
+    /// the chainspec writers refuse a string row before (<c>chain/patch-chainspec.py</c>'s <c>placeholder()</c>). Control:
+    /// <c>"0x7a11ff"</c> (7,999,999) is read and passes.</summary>
+    [Test]
+    public void FnDsaMulti_placeholder_written_as_a_string_refused()
+    {
+        static PqzChainSpecEngineParameters With(string gas10)
+        {
+            JsonObject s = Schedule(T1);
+            s["fndsaMulti"] = new JsonArray([.. Enumerable.Range(3, 7).Select(k => (JsonNode)new JsonObject { ["k"] = k, ["gas"] = 3_000_000 + k }),
+                new JsonObject { ["k"] = 10, ["gas"] = gas10 }]);
+            s["fndsaMultiSelftestGas"] = 3_000_003;
+            return WithPqz(s).EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
+        }
+        foreach (string gas10 in new[] { "0x7a1200", "8000000" })
+        {
+            PqzChainSpecEngineParameters p = With(gas10);
+            ArgumentException? e = Assert.Throws<ArgumentException>(() => p.CheckKeys(), gas10);
+            Assert.That(e!.Message, Does.StartWith($"PQ_PLACEHOLDER_ROW fndsaMulti[k=10] 0x{T1:x}:"), gas10);
+        }
+        PqzChainSpecEngineParameters c = With("0x7a11ff");
+        Assert.DoesNotThrow(() => c.CheckKeys(), "7,999,999 as a string (control)");
+        Assert.That(c.Schedules[0].FnDsaMultiGas(10), Is.EqualTo(7_999_999));
     }
 
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block

@@ -74,11 +74,15 @@ PLACEHOLDER_NAME = "PQ_PLACEHOLDER_ROW fndsaMulti[k=10]"
 
 
 def placeholder(where, schedules):
-    """the refusal of the first schedule holding fndsaMulti[k=10] at PLACEHOLDER, or None"""
+    """the refusal of the first schedule holding fndsaMulti[k=10] at PLACEHOLDER, or a fndsaMulti row whose k or gas is a
+    string (review B-1: "0x7a1200" or "8000000" is no JSON integer this check compares, and the plugin may read it as
+    8,000,000), or None"""
     for s in schedules or []:
         for r in s.get("fndsaMulti") or [] if isinstance(s, dict) else []:
             if isinstance(r, dict) and r.get("k") == 10 and r.get("gas") == PLACEHOLDER:
                 return f"{PLACEHOLDER_NAME} {where} schedule {s.get('timestamp')}: {PLACEHOLDER} is the test fixtures' placeholder, never a price"
+            if isinstance(r, dict) and (isinstance(r.get("k"), str) or isinstance(r.get("gas"), str)):
+                return f"{PLACEHOLDER_NAME} {where} schedule {s.get('timestamp')}: fndsaMulti row {r!r}: a string k or gas, which could hide {PLACEHOLDER}; JSON integers only"
     return None
 
 
@@ -351,6 +355,17 @@ def check():
                     assert isinstance(e.code, str) and e.code.startswith(PLACEHOLDER_NAME), (name, e.code)
                     assert open(out).read() == "before", f"{name}: the output written"
                     print(f"  refused ({name}): {e.code[:72]}")
+        # review B-1: a k = 10 row written as a string ("0x7a1200", "8000000") would hide the mark: refused, nothing written
+        for g10 in ("0x7a1200", "8000000"):
+            json.dump(menv(g10), open(eng, "w"))
+            open(out, "w").write("before")
+            try:
+                main(neither, eng, str(now + 900), out)
+                raise AssertionError(f"a string row {g10!r} accepted")
+            except SystemExit as e:
+                assert isinstance(e.code, str) and e.code.startswith(PLACEHOLDER_NAME), (g10, e.code)
+                assert open(out).read() == "before", f"a string row {g10!r}: the output written"
+                print(f"  refused (a string row {g10!r}): {e.code[:72]}")
         # the chainspec given holds the mark and the result would not (a reset replaces engine.Pqz)
         json.dump(menv(PLACEHOLDER - 1), open(eng, "w"))
         open(out, "w").write("before")

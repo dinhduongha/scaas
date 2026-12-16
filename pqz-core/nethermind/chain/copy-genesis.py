@@ -61,7 +61,7 @@ def check():
             f"  fixture: both files byte-identical to the inline step's ({os.path.getsize(f('s1'))} B, {os.path.getsize(f('f1'))} B)"
         )
         rows = lambda g10: [{"k": k, "gas": 3_000_000 + k} for k in range(3, 10)] + [{"k": 10, "gas": g10}]
-        for g10 in (pc.PLACEHOLDER - 1, pc.PLACEHOLDER):
+        for g10 in (pc.PLACEHOLDER - 1, pc.PLACEHOLDER, "0x7a1200", "8000000"):  # review B-1: a string hides the mark
             g = json.load(open(FIXTURE))
             g.setdefault("engine", {})["Pqz"] = {
                 "schedules": [{"timestamp": "0x0", "pqz": [], "fndsaMulti": rows(g10)}, {"timestamp": "0x1", "pqz": []}]
@@ -70,10 +70,10 @@ def check():
             out = (f(f"stock{g10}"), f(f"faithful{g10}"))
             try:
                 main(f("src.json"), out[0], low, out[1])
-                assert g10 != pc.PLACEHOLDER, "placeholder written"
+                assert g10 == pc.PLACEHOLDER - 1, "placeholder written"
                 assert all(os.path.exists(o) for o in out), "the control wrote both"
             except SystemExit as e:
-                assert g10 == pc.PLACEHOLDER, e.code
+                assert g10 != pc.PLACEHOLDER - 1, e.code
                 assert isinstance(e.code, str) and e.code.startswith(pc.PLACEHOLDER_NAME), e.code
                 assert not any(os.path.exists(o) for o in out), "a file written"
                 print(f"  refused (a marked source): {e.code[:60]}; neither file written")

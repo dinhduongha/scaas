@@ -30,14 +30,15 @@ four prices, each as the calibration file's first schedule holds it (a positive 
 selftestGas; poolSelftestGas must be the new schedule's smallest pool proof row (ops 8 .. 12, 14; controller call 39).
 --fndsa-multi (plan 2026-12-13-fndsa-multi-l01 Task 14; CTR-PQZ-0053) sets fndsaMulti and fndsaMultiSelftestGas from the
 calibration file's first schedule (Calibrate --fndsa-multi's output): exactly eight rows k 3 .. 10 each once, each gas
-and the self-test price a positive integer, else refused; without --ops it imports no PQZ row (every row and price of the
+and the self-test price an integer in 1 .. 2^63 - 1 (the plugin's long, review CX-2), else refused; without --ops it imports no PQZ row (every row and price of the
 last schedule kept). fndsaMulti[k=10] at 8,000,000, the test fixtures' placeholder (spec §9 item 21), is refused by name
 (PQ_PLACEHOLDER_ROW, patch-chainspec.py's rule) in the chainspec read, the calibration file and the result, before
 anything is written.
 --max-of-passes (plan 2026-12-13-fndsa-multi-l01 Task 23; spec §9 items 15, 16's Change of 2026-12-16, 21) writes the
 eight-row file --fndsa-multi reads from three Calibrate --fndsa-multi pass files: per k the highest gas of the three,
-fndsaMultiSelftestGas the smallest of those rows. Nothing is written, and the numbers go to the owner, for a pass file
-missing (a pass that stopped wrote none), a pass file that is not one schedule of eight rows, a row[10] at or above
+fndsaMultiSelftestGas the smallest of those rows; one pass file given twice, or an output that is one of them, is refused
+(review B-3), and --fndsa-multi refuses a self-test price other than the smallest row (review B-2). Nothing is written,
+and the numbers go to the owner, for a pass file missing (a pass that stopped wrote none), a pass file that is not one schedule of eight rows, a row[10] at or above
 8,000,000 (the placeholder) or a row[10] below the smallest of the other seven rows (k 3 .. 9; equal passes).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
@@ -79,10 +80,15 @@ _pc.loader.exec_module(_pcm)
 RESERVED = _pcm.ADDR  # one list: patch-chainspec.py's, the plugin's PqzAddresses.Reserved
 
 
+# the largest price the plugin reads (PqzSchedule's long fields, FnDsaMultiRow.Gas): above it the chainspec does not parse
+# and no node starts (review CX-2)
+GAS_MAX = 2**63 - 1
+
+
 def multi_refusal(m, mst):
     """review B-3: fndsaMulti / fndsaMultiSelftestGas as the plugin's Validate takes them, the shape first (a list of
     eight objects of exactly k and gas, each an int, never a bool or a float), then the values (k 3 .. 10 each once, gas
-    positive, the self-test price a positive int): the refusal's text, or None"""
+    and the self-test price ints in 1 .. GAS_MAX, review CX-2): the refusal's text, or None"""
     if (
         type(m) is not list
         or len(m) != len(MULTI_K)
@@ -91,11 +97,11 @@ def multi_refusal(m, mst):
             for r in m
         )
         or sorted(r["k"] for r in m) != list(MULTI_K)
-        or any(r["gas"] <= 0 for r in m)
+        or any(not 0 < r["gas"] <= GAS_MAX for r in m)
         or type(mst) is not int
-        or mst <= 0
+        or not 0 < mst <= GAS_MAX
     ):
-        return f"fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not eight rows k 3 .. 10 each once with a positive gas and a positive self-test price"
+        return f"fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not eight rows k 3 .. 10 each once with a gas and a self-test price in 1 .. 2^63 - 1"
     return None
 
 
@@ -151,6 +157,11 @@ def max_of_passes(out, *passes):
     nothing written"""
     if len(passes) != 3:
         sys.exit(f"--max-of-passes: {len(passes)} pass files, not 3")
+    real = [os.path.realpath(p) for p in passes]
+    if len(set(real)) != 3 or os.path.realpath(out) in real:  # review B-3: three passes, the output none of them
+        sys.exit(
+            f"--max-of-passes: {out} {' '.join(passes)}: three distinct pass files and an output that is none of them"
+        )
     rows = {}
     for p in passes:
         if not os.path.isfile(p):
@@ -272,6 +283,9 @@ def main(src, cal, ts, out, *flags):
     )
     if broken:
         sys.exit(broken)
+    # review B-2 (CTR-PQZ-0053, owner 2026-12-16): OP_SELFTEST's price is the smallest row, as --max-of-passes writes it
+    if multi and mst != min(r["gas"] for r in m):
+        sys.exit(f"{cal}: fndsaMultiSelftestGas {mst} is not its smallest row's gas ({min(r['gas'] for r in m)})")
     rest = lambda x: (
         {k: v for k, v in x.items() if k != "engine"} | {"engine": {k: v for k, v in x["engine"].items() if k != "Pqz"}}
     )
@@ -489,6 +503,9 @@ def check():
             ("k true", dict(fndsaMulti=[dict(mrows[0], k=True)] + mrows[1:])),
             ("gas 1.0", dict(fndsaMulti=[dict(mrows[0], gas=1.0)] + mrows[1:])),
             ("an extra key", dict(fndsaMulti=[dict(mrows[0], x=1)] + mrows[1:])),
+            # review CX-2: a price the plugin's long cannot hold (2^63) is refused, a row and the self-test price
+            ("gas 2^63", dict(fndsaMulti=[dict(mrows[-1], gas=2**63)] + mrows[:-1])),
+            ("self-test price 2^63", dict(fndsaMultiSelftestGas=2**63)),
         ):
             mcal(**bad)
             if bad.get("fndsaMultiSelftestGas", 1) is None:
@@ -502,6 +519,24 @@ def check():
                 print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
         mcal()
         main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)
+        # review CX-2's control: 2^63 - 1, the plugin's long.MaxValue, at k = 10 installs
+        mcal(fndsaMulti=mrows[:-1] + [dict(mrows[-1], gas=2**63 - 1)])
+        g = main(src, cal, later(), out, "--fndsa-multi")
+        assert g["engine"]["Pqz"]["schedules"][-1]["fndsaMulti"][-1]["gas"] == 2**63 - 1, g
+        # review B-2 (CTR-PQZ-0053, owner 2026-12-16): the self-test price is the smallest row, below it and above it
+        # refused before anything is written (a first activation: no rise does not apply); the control is the full output
+        for mst in (1002, 1004):
+            mcal(fndsaMultiSelftestGas=mst)
+            open(out, "w").write("before")
+            try:
+                main(src, cal, later(), out, "--fndsa-multi")
+                raise AssertionError(f"--fndsa-multi self-test price {mst}, the smallest row 1003")
+            except SystemExit as e:
+                assert isinstance(e.code, str) and e.code.startswith(f"{cal}: fndsaMultiSelftestGas {mst} is not"), (
+                    e.code
+                )
+                assert open(out).read() == "before", "the output written"
+                print(f"  refused (--fndsa-multi self-test price {mst}): {e.code[:80]}")
         # spec §9 item 21 (plan Task 20): fndsaMulti[k=10] at 8,000,000 refused in the chainspec read and in the
         # calibration file, before anything is written (the output byte-identical); each beside its control at 7,999,999
         mk = lambda g10, d=0: [{"k": k, "gas": 1000 + k - d} for k in range(3, 10)] + [{"k": 10, "gas": g10 - d}]
@@ -665,6 +700,35 @@ def check():
         combined((7_000_000, 8_001_000, 7_000_000), stop)
         assert combined((7_000_000, 7_999_000, 7_000_000), None)[-1]["gas"] == 7_999_000
         main(src, eight, later(), out, "--fndsa-multi")  # 7,999,000 installs
+        # review B-3: one pass file given twice, or the output among the passes, writes nothing (the passes unchanged)
+        passes((6_100_000, 6_300_000, 6_200_000))
+        for name, args in (
+            ("one pass file twice", (eight, pas[0], pas[0], pas[1])),
+            ("the output a pass file", (pas[2], *pas)),
+        ):
+            before = [open(f).read() for f in pas]
+            open(eight, "w").write("before")
+            try:
+                max_of_passes(*args)
+                raise AssertionError(f"--max-of-passes {name}")
+            except SystemExit as e:
+                assert isinstance(e.code, str) and e.code.startswith("--max-of-passes: "), (name, e.code)
+                assert open(eight).read() == "before" and [open(f).read() for f in pas] == before, f"{name}: written"
+                print(f"  stopped (--max-of-passes, {name}): {e.code[:80]}")
+        # review CX-2: a pass whose k = 9 row is 2^63 (above the plugin's long) writes nothing; 2^63 - 1 is written
+        for g9, refuse in ((2**63, True), (2**63 - 1, False)):
+            passes((6_100_000, 6_300_000, 6_200_000))
+            p2 = json.load(open(pas[1]))
+            p2["schedules"][0]["fndsaMulti"][6]["gas"] = g9
+            json.dump(p2, open(pas[1], "w"))
+            open(eight, "w").write("before")
+            try:
+                m = max_of_passes(eight, *pas)
+                assert not refuse and m[6]["gas"] == g9, (g9, m)
+            except SystemExit as e:
+                assert refuse and isinstance(e.code, str) and e.code.startswith(f"{pas[1]}: not one schedule"), e.code
+                assert open(eight).read() == "before", "a pass at 2^63: the file written"
+                print(f"  stopped (--max-of-passes, a row at 2^63): {e.code[:72]}")
         passes((6_100_000, 6_300_000, 6_200_000))
         os.remove(pas[1])
         open(eight, "w").write("before")
