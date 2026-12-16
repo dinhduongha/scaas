@@ -41,6 +41,13 @@ the two services stay **UNAUDITED**
 then `check`). Commits local, staged by explicit path, `git commit --only -- <paths>`, `git diff --cached --name-only`
 read before each commit, the session's attribution line, no `Signed-off-by`. No push and no merge: the owner says so.
 
+**The verdict key's kind and sources are not this plan's:** they are
+[VS-0014](../specs/2026-11-30-pqz-verifier-service.md#VS-0014) and its
+[plan](2026-12-16-verifier-pq-sign.md) (an `mldsa65` key by default; the keystore with its password, or a BIP-39 seed
+in a secret file). This plan mounts whatever secret files that source needs into the verifier container only, and
+its Part C runs after that plan's Tasks 1 to 4, with an `mldsa65` verifier in normal mode. Where a task below says
+"the keystore and its password file", read "the verifier's key source files".
+
 **Ready by:** the next SCaaS testnet reset (after PQZ L2 and `fndsa-multi` merge). Parts A to C are what the reset
 needs; Part D does not block it.
 
@@ -334,7 +341,9 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   1. a fresh copy (`copy.sh init`, the stock image and genesis of controller call 5, `up`), its own `COPY`
      directory under the temp directory; never a copy that is already up, never the live stack;
   2. the deploy on the copy with the deploy scripts as they are (the deploy set without the precompiles), and one
-     `OFFCHAIN` token whose verifier is the UA of a throwaway verdict key made here;
+     `OFFCHAIN` token whose verifier is the UA of a throwaway verdict key made here (an `mldsa65` UA, registered
+     and with its cached key stored, as the [verifier key plan](2026-12-16-verifier-pq-sign.md) says; this stage is
+     also where that plan's gas rows are read);
   3. the run-time files outside the repository: the verifier's configuration (the copy's RPC as a one-entry list,
      the chain id, `chain_uid`, the registry and its generation, the release of the token → the set), its keystore
      and its password file; the node's gateway-only configuration (controller calls 3 and 4), its lane keystore funded with
@@ -343,7 +352,8 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
      node alone (healthy, no verifier container), both;
   5. with both up: P4 (inspect both; the node container cannot read the keystore path or the password file),
      P19 (the password's bytes appear nowhere in `docker inspect` of the verifier container; the positive control
-     first: the same search finds a marker variable set on that container), P5 (uids, read-only root),
+     first: the same search finds a marker variable set on that container; with the seed-file source the same
+     search for the seed's words, the verifier key plan's Q6), P5 (uids, read-only root),
      P6 (limits as inspected), P17 (the node resolves and reaches the verifier by name; the published ports answer
      on loopback only);
   6. P7's negatives, one change each against the healthy control: a verifier configuration pinning another
