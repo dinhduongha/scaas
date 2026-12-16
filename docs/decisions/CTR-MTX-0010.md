@@ -37,13 +37,16 @@ Algorand, Sui, Aptos, Soroban, Solana, TON and Cosmos each from its PLANNED `ua-
 stays only as an optional client convention for a further payment's lane
 ([metatx.md](../contracts/metatx.md#per-payment-lane)).
 Controller calls with it (owner: no, owner may override): (1) a first payment that collides (another device paid first
-on the same lane) and that the node reads `consumed` while no executed event carries its own signed digest
-(`UAMetaTransactionExecuted` on the UA path, `MetaTransactionExecuted` on the EOA path, the family's equivalent
-elsewhere; never matched by lane, which a settlement does not carry; re-review 9, RR9-1) is shown as not paid;
-only a new explicit confirmation pays again, on another lane, never an automatic re-sign. (2) The client reads whether
+on the same lane with other bytes) is judged per confirmation, over every digest the client signed for it (the original
+and a bound payment's unbound fallback): paid once any has its executed event, not paid only when each ends `Consumed`
+under [CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018) (the decisive read at the final block); a node's `consumed`
+before that is shown as pending, with no further payment offered for it; never matched by lane, which a settlement does
+not carry (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3). Only a new explicit confirmation pays again, on another
+lane, never an automatic re-sign. (2) The client reads whether
 a token's pay-meta entry accepts another lane from the chain profile's per-family capability `pay_meta_any_lane`
 (true on the EVM, SPECIFIED; PLANNED on every other family until its round sets it) and offers no further payment where
 it is false, the review saying why. (3) The client itself chooses the lane and nonce when it prepares the payment
-(by default nonce 0 on the chosen lane), shows them in the review and signs exactly them; a lane or nonce supplied by a
+(nonce 0 on the chosen lane, for the first and every further payment: a client rule, no signer check; re-review 10,
+RR10-7), shows them in the review and signs exactly them; a lane or nonce supplied by a
 server is never taken. This is the client's choice, not a forced lane. (4) A `bls12381-multi` group's further payment
 takes its lane as a named input of the prepared request that the coordinator gives every member.

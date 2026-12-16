@@ -982,13 +982,13 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   ([CLI-SDK-0008](../../clients/scaas-sdk.md#CLI-SDK-0008)): a used lane is `PreparedStale`, nothing signed, and the
   client offers another lane only where `pay_meta_any_lane` holds, as a further payment with its own explicit
   confirmation, its review saying the lane was already used and naming the earlier payment or cancel where the client
-  holds it (re-review 9, RR9-4). A payment the node reads `consumed`
-  ([NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009)) while no executed event carries its own signed digest
-  (`UAMetaTransactionExecuted` on the UA path, `MetaTransactionExecuted` on the EOA path, the family's equivalent
-  elsewhere; the `digest` of the node's normalized event,
-  [indexer-feeds.md](../../node/indexer-feeds.md#event-normalization)) is shown as not paid: another device paid first
-  on the same lane with other bytes. It is never matched by lane, which a settlement does not carry (re-review 9,
-  RR9-1). Only a new explicit confirmation pays again, on another lane, never an automatic re-sign (controller call). A later scan of the request by the same payer account shows the
+  holds it (re-review 9, RR9-4). The verdict is per confirmation: it holds every digest the client signed for it
+  (the original and, after a silent bound relayer, its unbound fallback, §3.2). It is paid once any of them has its
+  executed event, and not paid (another device paid first on the same lane with other bytes) only when each ends
+  `Consumed` under [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), the decisive read at the final block; a
+  node's `consumed` ([NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009)) before that is shown as pending, and
+  no further payment is offered for it as not paid. It is never matched by lane, which a settlement does not carry
+  (re-review 9, RR9-1; re-review 10, RR10-1 to RR10-3). Only a new explicit confirmation pays again, on another lane, never an automatic re-sign (controller call). A later scan of the request by the same payer account shows the
   information line "paid N times, last on <date>", with no Caution and no block: N counts every finalized
   `UAPaymentSettled` with this payer, payee and `entryRef`, whether or not this device's history holds it, over the
   tokens the policy allows (`exact`: its token; `listed`: each row's; `free`: the tokens of the client's own history and
@@ -1114,8 +1114,15 @@ settlement read incomplete the line reads "paid at least". `checkPayment` given 
 the client's own prepared ones (a server's) is refused with zero signatures, the client's own the control; it accepts a
 first payment on `payLane(entryRef)` and a further one on another lane alike. The SDK's freshness check on a used lane
 gives `PreparedStale` with zero signatures, a fresh lane the control. Two devices confirm a first payment at once: one
-lands, the other reads `consumed` with no executed event carrying its digest, is shown as not paid, and the count reads
-1; one signed payment sent from both devices (the same bytes, one digest) is shown paid on both, the control. On a family whose `pay_meta_any_lane` is
+lands; while the node reads the other `consumed` and the feed is not yet final past it, it is pending on both devices
+and no further payment is offered; once it ends `Consumed` under CLI-SDK-0018 it is shown as not paid and the count
+reads 1; one signed payment sent from both devices (the same bytes, one digest) is shown paid on both, the control. A
+bound payment whose relayer stays silent, then its unbound fallback: with the original landing, and separately the
+fallback landing, the payment is shown paid once and the count reads 1; another device's payment landing first on the
+same lane leaves both attempts `Consumed` and the payment not paid, the control (re-review 10, RR10-2, RR10-3). Under
+`free`, one payment counted and another device's payment in a token outside the client's history and the profile's
+listed tokens: a complete read shows "paid at least 1 time"; the same request under `exact`, one payment, read
+complete, shows "paid 1 time", the control (re-review 10, RR10-8). On a family whose `pay_meta_any_lane` is
 false no further payment is offered and the review says why, the EVM the control. A `bls12381-multi` group's members
 given the coordinator's lane for a further payment get one digest and the aggregate lands; a member given another lane
 gives a partial that does not aggregate. Second-payment fixtures on NEAR, Algorand, Sui, Aptos, Soroban, Solana, TON and
