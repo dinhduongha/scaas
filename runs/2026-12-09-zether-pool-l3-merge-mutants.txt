@@ -15,3 +15,17 @@ uac-command-dropped | killed | python3 -m unittest tests.test_vectors.WalletPool
 uacxx-command-dropped | killed | ./build/pool_test commands_are_the_facade_list
 uafrb-command-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'commands_are_the_facade_list'
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit f670f217e (name | outcome | test)
+c10-rs-nullifier-moved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect
+c10-c-nullifier-moved | killed | python3 -m unittest tests.test_vectors.PoolStateRead
+c10-py-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolStateRead
+c10-go-nullifier-moved | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolStateRead$' ./wallet/
+c10-cs-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StateRead; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+c10-cxx-nullifier-moved | killed | ./build/pool_test state_read
+c10-qt-nullifier-moved | killed | ctest -R pool_cxx_state_read --output-on-failure
+c10-frb-nullifier-moved | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
+A8-kem-version-zero-when-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-door-kem-version-always | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-second-load-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys second_load_checks_its_bytes
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
