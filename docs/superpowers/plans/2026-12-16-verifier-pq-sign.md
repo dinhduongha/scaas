@@ -12,6 +12,8 @@ and without the ML-DSA precompile, within the transaction gas cap.
 the `UASig` under `PURPOSE_PQZ_VERDICT`; the service adds no signing code for a post-quantum kind. Today's native
 `secp256k1` key (`src/key.rs`) stays behind the same seam for local tests and as the control. The digest signed, the
 checks before it and the routes do not change. No contract change: `PqzCore` already accepts an `mldsa65` verifier.
+Three prerequisites outside the service, each its own task: a per-key ML-DSA signer in `ua-rs` (Task 0a), the SDK's
+verdict reader for a stored-key verifier (Task 4a), and the strict-majority probe compare in `scaas-rpc` (Task 4b).
 
 **Tech Stack:** Rust 1.100.1; `clients/ua-rs` (crate `scaas-ua`) as a new path dependency of the service; the
 crate's existing test stack (anvil and forge for the opt-in chain tests); Python 3 standard library for the mutant
@@ -24,26 +26,31 @@ runner; the Nethermind copy of the [Docker plan](2026-12-16-node-verifier-docker
 (the keystore rules at start); [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md),
 [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md).
 
-**Status:** PLAN, not started (2026-12-16), not reviewed. VS-0014 is **SPECIFIED**. Everything this plan builds is
+**Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; one
+owner question open (OQ-2, the gas of a relayed debit with three `mldsa65` signers). VS-0014 is **SPECIFIED**. Everything this plan builds is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 
 **Branch:** its own worktree from `dev`, or `docker-bundle` if the owner runs the two plans as one round. Commits
 local, by explicit path, `git commit --only -- <paths>`; no push and no merge without the owner's word.
 
 **Order with the Docker plan.** Task 1a of the [Docker plan](2026-12-16-node-verifier-docker.md) (the password from
-a file) comes first: this plan's mnemonic file reuses its file reader and its refusals. Tasks 1 to 4 here come
-before the Docker plan's Part C, whose bundle run then uses an `mldsa65` verifier in normal mode; Task 5 here uses
+a file) comes first: this plan's mnemonic file reuses its file reader and its refusals. Tasks 0a to 4 here come
+before the Docker plan's Part C (and its Task 8 reruns the image checks of its group A on this binary), whose bundle run then uses an `mldsa65` verifier in normal mode; Task 5 here uses
 that run's chain for its gas rows.
 
 ## Facts this plan rests on (read on `dev` 5d5c4d1ab; Task 0 confirms each)
 
-- **F1.** `PqzCore.verifierShape` accepts, as a verifier: a native EOA; a derived `secp256k1`, `p256`,
-  `webauthn-p256`, `mldsa44` or `mldsa65` key; an `msig` of these. `mldsa87` and the Falcon kinds are refused
-  (`PqzVerifierKind`).
+- **F1.** `PqzCore.verifierShape` accepts as a verifier the kinds of
+  [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028) (`_verifierKind`); `mldsa65` is one of them,
+  any other kind is `PqzVerifierKind`. This plan does not copy that list: the service accepts the kinds the contract
+  has. The widening the owner ruled on 2026-12-16 (`fndsa512`, `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within
+  a 2^24 bound) is a separate contract Change on `pqz-pool-l2`; `mldsa65` stays the default here.
 - **F2.** The token checks a verdict by `IUARegistry.requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)`
-  inside a `try`: any refusal is `PqzVerdictRejected()`, a starved check `UAVerifyGas`. For an ML-DSA record on a
-  verifier without a precompile and without the cached expanded key the registry's refusal is `UAKeyNotCached`,
-  which the token reports as `PqzVerdictRejected()`.
+  inside a `try`: any refusal is `PqzVerdictRejected()`, a starved check `UAVerifyGas`. Without a precompile a
+  record exists only after `register`, which needs every part of the expanded key cached first (`cacheExpandedKey`,
+  then `register`; `UARegistryCoreLib.sol`, CTR-UA-0023 MD-3), and a record's id is `uaOf(kind, pk)`: a registered
+  ML-DSA record without its cached key, or a record under this key's id holding another key, does not arise on a
+  chain.
 - **F3.** Without a precompile the registry's generation-1 cap for `mldsa65` is 5,950,000 gas on the cached key
   (measured 5.80 M). The uncached check does not fit a transaction.
 - **F4.** The service does not depend on `ua-rs` today; it signs with k256 in `src/key.rs` from a v3 keystore whose
@@ -52,29 +59,44 @@ that run's chain for its gas rows.
   index)` and signs a UA authorization for a purpose and a digest (`wallet/derive.rs`, `wallet/sign.rs`).
 - **F6.** The service's CI job keeps two graph checks (no `aws-lc-rs`, no `alloy-signer-local` in the normal graph)
   and a `deny.toml`; `ua-rs` needs `vendor/`'s `falcon-rs` packages to build.
+- **F7.** `ua-rs` has no public ML-DSA signer built from a 32-byte seed: `derive` and `pqsign` are crate-private
+  without the `vectors` feature, and an import takes a native scheme only (`wallet/mod.rs`, `wallet/manifest.rs`).
+  A `UaKey` from `Wallet::ua_key` is revoked when its wallet drops, and a kept wallet keeps the entropy, the BIP-39
+  seed and the mini-secret (`wallet/store.rs`).
+- **F8.** The SDK's verdict reader requires a derived verifier's `keyData` to equal the stored key and attaches it
+  (`clients/scaas-sdk/src/confidential/verdict.rs`); the registry refuses a non-empty `keyData` for an ML-DSA kind
+  (`UARegistry.sol`). An `mldsa65` verdict is therefore `VerdictRefused` on the SDK's direct transport today.
+- **F9.** `scaas-rpc`'s strict-majority probe compares whole answers, signature included (`clients/scaas-rpc/src/node.rs`
+  `probe`); an ML-DSA signature is randomized, so honest replicas with one key differ.
 
 ## Properties and their tests
 
 | Id | Property | Test | Task |
 |---|---|---|---|
-| Q1 | **Signed through `ua-rs`**: an `mldsa65` verdict's `UASig` (empty `keyData`, the signature, no `members`) verifies with `ua-rs`'s own verifier and with the registry on a local chain, over the digest the service builds today, unchanged; the service's crate holds no ML-DSA signing or key-generation call of its own (a source test over `src/`) | crate, chain | 1, 5 |
-| Q2 | **Same seed, same key**: for a fixed test mnemonic, account and index, the service's public key, UA id and address form equal those `ua-rs`'s wallet gives for that seed, and the row of the committed UA vectors for it | crate | 2 |
-| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24, an empty file, a file above the bound, a missing file: each a named refusal at start. The positive control first; one change each | crate | 2 |
-| Q4 | **One source per run**: the keystore and the mnemonic file both named, or neither, is a named refusal; a seed in a plain variable is refused unless the local-test setting is on, and then the start line says so | crate | 2, 3 |
-| Q5 | **Nothing leaks**: no error, log line, panic text or debug form carries a word of the seed, a byte of the password or a byte of the secret key; the buffers are zeroed after the key is built. Tested by searching every captured output of Q3 and Q4's cases for each word of the test seed and for the password | crate | 1, 2 |
+| Q1 | **Signed through `ua-rs`**: an `mldsa65` verdict's `UASig` (empty `keyData`, the signature, no `members`) verifies with `ua-rs`'s own verifier and with the registry on a local chain, as `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` over the `PqzVerdict` digest (`verdict_digest`) the service builds today, unchanged (the `UAAuth` wrapper, `verdict_auth_digest`, stays the native key's only); the service's crate holds no ML-DSA signing or key-generation call of its own (a source test over `src/`) | crate, chain | 1, 5 |
+| Q2 | **Same seed, same key**: for a fixed test mnemonic, account and index, the service's public key, UA id and address form equal those `ua-rs`'s wallet gives for that seed, and the row of the committed UA vectors for it; at a second account and index (no vector row) they equal `clientkeys`'s, the reference | crate | 2 |
+| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24 (the service's own check: `ua-rs` takes up to 24), an empty file, a file above the bound (at most 1 KiB, `ua-rs`'s), a file that is not UTF-8, a missing file, a path that is not a regular file: each a named refusal at start; a trailing newline is accepted for the seed (it is never trimmed from a password). The positive control first; one change each | crate | 2 |
+| Q4 | **One source per run**: the keystore and the mnemonic file both named, or neither, is a named refusal; a seed in a plain variable is refused unless the local-test setting is on, and then the start line says so; that setting is a key of the configuration file, never an environment variable | crate | 2, 3 |
+| Q5 | **Nothing leaks**: no error, log line, panic text or debug form carries a word of the seed, a byte of the password or a byte of the secret key; the buffers are zeroed after the key is built. Tested by searching every captured output of Q3 and Q4's cases, as whole words, for each word of a test seed of 24 distinct words and for the password; the positive control first: a refusal text with one word planted is found | crate | 1, 2 |
 | Q6 | **`docker inspect` shows neither**: with the file forms, the verifier container's inspected state holds no word sequence of the seed and no byte string of the password (the Docker plan's Task 6, P19's search extended; its positive control) | run | Docker plan 6 |
-| Q7 | **Normal mode refuses a non-post-quantum key**: a `secp256k1` key without the allowing setting stops the service at start with a named refusal, before the listener binds; with the setting it starts and its start line names the kind and the setting; an `mldsa65` key starts without any setting | crate | 3 |
+| Q7 | **Normal mode refuses a non-post-quantum key**: a `secp256k1` key without the allowing setting stops the service at start with a named refusal, before the listener binds; with the setting it starts and its start line names the kind and the setting; the setting is a key of the configuration file, never an environment variable; an `mldsa65` key and an `mldsa44` key start without any setting; a kind the contract refuses as a verifier is a named refusal | crate | 3 |
 | Q8 | **The control still signs**: under the setting, the `secp256k1` path gives byte for byte today's verdict for a fixed request and clock (the built suites, unchanged in what they assert) | crate | 1, 3 |
-| Q9 | **An `mldsa65` verdict is accepted by an `OFFCHAIN` token**: on a local chain without the precompile (the cached key) the token accepts the service's verdict; the same verdict with one signature byte changed is refused `PqzVerdictRejected()`; a verifier UA registered without its cached key is refused the same way | chain | 5 |
-| Q10 | **It fits the cap**: on the stock Nethermind copy the gas of a debit with an `mldsa65` verdict is recorded per shape, regular and state gas apart, and each recorded shape is included in a block under the 2^24 regular cap; a shape that is not is reported with its numbers, not worked around | run | 5 |
-| Q11 | **The verifier is usable before it serves** (controller call 3): at start the service reads its own UA's record at the pinned registry; a derived UA that is not registered with this key, or, on a chain whose verifier for the kind has no precompile, has no cached key, stops the service with a named refusal | crate, chain | 4 |
-| Q12 | **Bounds hold for a long signature**: the service's result, the node's answer bound and the built callers take an `mldsa65` `UASig` (3,309 bytes) without a refusal; a signature above the kind's length is never produced | crate, inventory | 0, 1 |
+| Q9 | **An `mldsa65` verdict is accepted by an `OFFCHAIN` token**: on a local chain without the precompile (the cached key) the token accepts the service's verdict; the same verdict with one signature byte changed is refused `PqzVerdictRejected()` (a registered record without its cached key does not arise on a chain, F2; where a test wants it, it is a controlled state change after the positive control, as `UARegistryPq.t.sol` does, never this chain test) | chain | 5 |
+| Q10 | **It fits the cap**: on the stock Nethermind copy the gas of a debit with an `mldsa65` verdict is recorded per shape, named by its signer kinds (direct: holder, verifier; relayed: envelope signer, holder, verifier), regular and state gas apart; before the run each shape says whether it is expected to fit (the checks at their caps, each with its hold, against 2^24): `mldsa65` holder + `mldsa65` verifier and classical envelope + `mldsa65` holder + `mldsa65` verifier are expected to fit; three `mldsa65` signers cannot (17,850,000 at the caps, owner question OQ-2) and are recorded as refused, not worked around | run | 5 |
+| Q11 | **The verifier is usable before it serves** (controller call 3): at start the service reads its own UA's record at the pinned registry; a derived UA that is not registered with this key, or, on a chain whose verifier for the kind has no precompile, has no cached key, stops the service with a named refusal that prints the UA id and the kind (both public). The check guards an RPC answer, not a chain state: on a chain only "not registered" and "another kind configured" arise; "another key" and "no cached key" are a lying node's answers, tested on the chain stub; on a chain whose verifier uses a precompile no cache is asked and the service starts | crate, chain | 4 |
+| Q12 | **Bounds hold for a long signature**: the service's result, the node's answer bound and the built callers take an `mldsa65` `UASig` (3,309 bytes) without a refusal, and each caller that checks the signature checks it against the stored key with empty `keyData`; a signature above the kind's length is never produced | crate, inventory | 0, 1 |
+| Q13 | **A signing failure fails closed**: a failure of the `ua-rs` signature at request time (its randomness, `Error::Rng`) answers `VERIFIER_FAULT` with no signature and no fall back to another key or kind | crate | 1 |
+| Q14 | **Replicas agree on content** (owner ruling 2026-12-16): `scaas-rpc`'s strict-majority probe compares the answers' content only, never the signature bytes; two honest replicas with one `mldsa65` key and one clock, whose signatures differ, reach a majority; a replica whose content differs does not count | crate (`scaas-rpc`) | 4b |
+| Q15 | **The SDK takes a stored-key verdict**: for a verifier whose kind has a stored key, the SDK's verdict reader takes the key from the registry record, requires the answer's `keyData` empty, verifies `uaMessage` with the stored key and attaches empty `keyData`; an `mldsa65` verdict from a committed fixture the service's signer made passes; the same with `keyData` filled, and with one signature byte changed, are `VerdictRefused`; the built native and `secp256k1` cases are unchanged | crate (`scaas-sdk`) | 4a |
+| Q16 | **A per-key signer in `ua-rs`**: a signer of one ML-DSA key, built from its 32-byte seed with a named kind, or derived from a BIP-39 seed at a kind, account and index into a store of its own; it signs `sign_ua` (a UA authorization for a purpose and a digest) only; its public key and UA equal `Wallet::ua_key`'s for the same seed; it keeps signing after the source wallet is dropped, and the source's entropy, BIP-39 seed and mini-secret are wiped by then; its secret is zeroed on drop; the `vectors` feature stays off in the service's graph | crate (`ua-rs`) | 0a |
 
 ## Global Constraints
 
-- **The service only.** Edits under `scaas-pqz-verifier/` and its docs. No edit under `clients/ua-rs/`,
-  `smartcontracts/evm/src/`, `pqz-core/` or `scaas-node/`: a need found there (an API `ua-rs` does not expose, a
-  bound the node holds too low) stops the task and is reported.
+- **The service, plus three named prerequisites.** Edits under `scaas-pqz-verifier/` and its docs, and only Task
+  0a's in `clients/ua-rs/`, Task 4a's in `clients/scaas-sdk/` and Task 4b's in `clients/scaas-rpc/`. No edit under
+  `smartcontracts/evm/src/`, `pqz-core/` or `scaas-node/`: a need found there (a bound the node holds too low) stops
+  the task and is reported. A `ua-rs` change runs `ua-rs`'s own suites and those of the crates over it that the
+  change reaches.
 - **No signing code of its own.** Key derivation, key generation and the ML-DSA signature are `ua-rs` calls.
 - **What is signed does not change:** the verdict's digest, its sources and the steps before the signature stay as
   built. No new route, no new check of a request, no pre-check of what the token enforces.
@@ -85,7 +107,8 @@ that run's chain for its gas rows.
 - **Secrets in tests** are fixed public test vectors or made at run time in a temp directory; no seed, key or
   password of any real role in a committed file.
 - **Interfaces are stated as properties and their tests.** The names of the configuration keys, the variables' full
-  names and the setting's name are the implementer's, under VS-0014's forms (`…_FILE`, `…_MNEMONIC_FILE`).
+  names and the settings' names are the implementer's, under VS-0014's forms (`…_FILE`, `…_MNEMONIC_FILE`); the two
+  weakening settings are keys of the configuration file, never environment variables.
 - Heavy commands through `scripts/capped`, foreground. No timing run: Q10 records gas from receipts, nothing else.
 - **Mutants** ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one runner
   `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`, one list per task; one
@@ -118,7 +141,7 @@ that run's chain for its gas rows.
    separate explicit settings, so an operator who keeps a `secp256k1` verifier does not also unlock the variable
    form.
 5. **`mldsa44` is accepted as post-quantum** (the contract takes it, VS-0014); the default and every test here is
-   `mldsa65`.
+   `mldsa65`, except Q7's start of an `mldsa44` key.
 6. **Other sets are not rerun per task:** the signature does not depend on the PQZ parameter set; the round's end
    runs the crate's suite once at each of the other three sets.
 
@@ -128,39 +151,65 @@ that run's chain for its gas rows.
 
 Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
 
-- [ ] **Step 1:** confirm F1 … F6 with file and line.
+- [ ] **Step 1:** confirm F1 … F9 with file and line.
 - [ ] **Step 2:** list the `ua-rs` calls the seam needs (the key from a BIP-39 seed by kind, account, index; the key
   from a 32-byte seed; the UA id; the UA authorization for a purpose and a digest; a verify for the tests) and its
-  features the service would enable. A missing call stops the plan here.
+  features the service would enable; those Task 0a adds are named as such (F7). Any other missing call stops the
+  plan here. Then the operator's path per key source: make the key, read its public key and UA, cache its expanded
+  key, register; each step with the tool that does it (for the seed file, a `ua-rs` wallet from the same 24 words).
+  A step with no tool for the keystore source makes that source PLANNED in the README, with the seed file the path
+  until a tool exists.
 - [ ] **Step 3:** Q12's inventory: every bound a 3,309-byte signature meets (the service's result size, the node's
-  `max_response_bytes` and its `UASig` decode bound, `scaas-rpc`'s and the SDK's reader), with the figure of each.
+  `max_response_bytes` and its `UASig` decode bound, `scaas-rpc`'s and the SDK's reader), with the figure of each,
+  and for each reader whether it checks the signature and against which key (F8).
 - [ ] **Step 4:** the dependency graph with `ua-rs` added, against the two graph checks and `deny.toml` (a dry
   `cargo tree`, no build).
 - [ ] **Step 5:** commit the record.
 
-### Task 1: The signing seam and `mldsa65` from the keystore (Q1, Q5, Q8, Q12)
+### Task 0a: A per-key ML-DSA signer in `ua-rs` (Q16)
+
+- [ ] **Step 1 (red):** tests in `ua-rs`: the positive control (a wallet's `ua_key` for `mldsa65` at 0/0 of a test
+  seed signs a UA authorization the crate's verifier accepts); the per-key signer from the same key's 32-byte seed
+  and the one derived from the same BIP-39 seed give the same public key and UA and signatures the verifier
+  accepts; after the source wallet drops the derived signer still signs, and the source's slots are wiped; a seed of
+  the wrong length, a kind that is not ML-DSA, a purpose the signer does not serve: each a named error. Run: they
+  fail.
+- [ ] **Step 2:** build it in `ua-rs`'s protected store (no secret outside it); no `vectors` feature needed by a
+  caller; the C ABI and the bindings untouched unless the inventory of Task 0 asks for them.
+- [ ] **Step 3:** `ua-rs`'s suites, clippy and the crates over it that the change reaches, through `scripts/capped`;
+  G-fmt.
+- [ ] **Step 4:** mutants: the source wallet's wipe removed; the per-key store sharing the wallet's (the signer
+  revoked at the wallet's drop); the kind ignored (the seed read as another kind); the derived path ignoring the
+  account or the index.
+- [ ] **Step 5:** commit, mutants, record.
+
+### Task 1: The signing seam and `mldsa65` from the keystore (Q1, Q5, Q8, Q12, Q13)
 
 - [ ] **Step 1 (red):** tests: the control (today's `secp256k1` verdict for a fixed request and clock, byte for
   byte); an `mldsa65` key from a test keystore signs the same verdict, and `ua-rs`'s verifier accepts the `UASig`
   over the service's digest; one byte of the signature changed is refused by that verifier; the source test of Q1;
-  Q5's search over the keystore refusals' outputs. Run: the `mldsa65` tests fail.
-- [ ] **Step 2:** build the seam and the `mldsa65` signer on `ua-rs`; the kind named in the configuration
-  (controller call 1); `Cargo.toml`, `Cargo.lock`, `deny.toml` as Task 0 found.
+  Q5's search over the keystore refusals' outputs; Q13 (a signer whose randomness fails answers `VERIFIER_FAULT`, no
+  signature). Run: the `mldsa65` tests fail.
+- [ ] **Step 2:** build the seam and the `mldsa65` signer on `ua-rs`'s per-key signer (Task 0a); the kind named in
+  the configuration (controller call 1); `Cargo.toml`, `Cargo.lock`, `deny.toml` as Task 0 found.
 - [ ] **Step 3:** G-svc, G-deny, G-fmt.
 - [ ] **Step 4:** mutants: the PQ message's kind tag dropped before signing (the registry's form no longer
   verifies); the `secp256k1` key used when the configuration says `mldsa65`; `keyData` filled; the zeroing of the
   seed removed (killed by a test that reads the buffer after the build, if the crate's key tests do so today, else
-  listed as not testable and said so).
+  listed as not testable and said so); a signing failure answered with the `secp256k1` key (Q13).
 - [ ] **Step 5:** commit the code and the list; mutants on that commit; commit the record.
 
 ### Task 2: The seed from a secret file (Q2, Q3, Q4, Q5)
 
-- [ ] **Step 1 (red):** tests: Q2 on a fixed public test mnemonic at the default path and at one other account and
-  index, against `ua-rs`'s wallet and the committed UA vectors; Q3's six negatives after the positive control;
-  Q4's "both named" and "neither"; the plain-variable form refused; Q5's search over every output of these cases
-  for each of the 24 words. Run: they fail.
+- [ ] **Step 1 (red):** tests: Q2 on a fixed public test mnemonic of 24 distinct words at the default path (against
+  `ua-rs`'s wallet and the committed UA vectors) and at one other account and index (against `clientkeys`); Q3's
+  negatives after the positive control; Q4's "both named" and "neither"; the plain-variable form refused; Q5's
+  whole-word search over every output of these cases for each of the 24 words, its planted-word control first. Run:
+  they fail.
 - [ ] **Step 2:** build it on the file reader of the Docker plan's Task 1a (one reader, one bound rule, one set of
-  file refusals); the mnemonic parsed and checked by `ua-rs`; the buffers zeroed.
+  file refusals; the seed keeps a trailing newline acceptable, the password reads its bytes exactly); the mnemonic
+  parsed and checked by `ua-rs`, the count of 24 by the service; the key derived into Task 0a's per-key signer and
+  the source wallet dropped; the buffers zeroed.
 - [ ] **Step 3:** G-svc, G-fmt.
 - [ ] **Step 4:** mutants: the checksum check skipped; the word-count check removed; "both sources" resolved by
   preference instead of refused; the plain-variable form accepted without the setting; a word of the seed put into
@@ -181,29 +230,58 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
 
 ### Task 4: Usable before it serves (Q11)
 
-- [ ] **Step 1 (red):** tests on the crate's chain stub and on anvil: a registered `mldsa65` UA with its cached key
-  starts; not registered, registered with another key, and registered without the cached key on a chain whose
-  verifier has no precompile, each stop the start with its own named refusal; a native `secp256k1` control needs no
-  record and starts (under its setting).
+- [ ] **Step 1 (red):** tests. On anvil: an `mldsa65` UA whose expanded key is cached and which is then registered
+  starts; a UA not registered, and a configuration naming another kind than the record's, each stop the start with
+  its own named refusal that prints the UA id and the kind. On the crate's chain stub (a lying node's answers, which
+  a chain cannot give, F2): a record under this id with another key, and a record without the cached key on a chain
+  whose verifier has no precompile, each its own named refusal; a chain whose verifier uses a precompile asks no
+  cache and starts. A native `secp256k1` control needs no record and starts (under its setting).
 - [ ] **Step 2:** build it with the reads the service's node list already gives (one node, one block, the built
   failover and majority policies); no write.
 - [ ] **Step 3:** G-svc, G-anvil, G-fmt.
-- [ ] **Step 4:** mutants: each of the three refusals removed; the cached-key check asked on a chain with a
-  precompile too (a refusal where the chain needs no cache).
+- [ ] **Step 4:** mutants: each of the four refusals removed; the cached-key check asked on a chain with a
+  precompile too (a refusal where the chain needs no cache); the UA id left out of the refusal's text.
+- [ ] **Step 5:** commit, mutants, record.
+
+### Task 4a: The SDK takes a stored-key verdict (Q15)
+
+- [ ] **Step 1 (red):** tests in `clients/scaas-sdk`: the built native and `secp256k1` cases unchanged (the
+  control); an `mldsa65` verdict from a fixture the service's signer made (committed with its generator in the
+  service's tests, read by both crates) passes and is attached with empty `keyData`; the same answer with `keyData`
+  filled, and with one signature byte changed, each `VerdictRefused`. Run: the `mldsa65` case fails.
+- [ ] **Step 2:** build it: the key from the registry record the reader already reads, `uaMessage` verified with
+  it, empty `keyData` required and attached.
+- [ ] **Step 3:** the SDK's suites and clippy through `scripts/capped`; G-fmt.
+- [ ] **Step 4:** mutants: the answer's `keyData` attached; the empty-`keyData` check removed; the stored key
+  replaced by the answer's.
+- [ ] **Step 5:** commit, mutants, record.
+
+### Task 4b: Strict-majority probes compare content (Q14; owner ruling 2026-12-16)
+
+- [ ] **Step 1 (red):** tests in `clients/scaas-rpc`: the control (three equal answers reach a majority); two
+  honest replicas with one `mldsa65` key and one clock answer with different signatures and reach a majority; a
+  replica whose content differs does not count. Run: the second case fails.
+- [ ] **Step 2:** build it: the probe compared on its content, never its signature bytes, as the verdict route is
+  compared on its verdict.
+- [ ] **Step 3:** `scaas-rpc`'s suites and clippy through `scripts/capped`; G-fmt.
+- [ ] **Step 4:** mutants: the signature put back into the compare; the content left out of it.
 - [ ] **Step 5:** commit, mutants, record.
 
 ### Task 5: Accepted on chain; the gas (Q1, Q9, Q10); group end
 
-- [ ] **Step 1 (red):** extend `tests/anvil.rs` (opt-in): the deploy script, an `mldsa65` verifier UA registered
-  and its expanded key stored by a `ua-rs` signer from the test seed (not by the service), an `OFFCHAIN` token
-  naming it; the service in normal mode signs; the token accepts. Then Q9's two negatives, one change each.
+- [ ] **Step 1 (red):** extend `tests/anvil.rs` (opt-in): the deploy script, an `mldsa65` verifier UA whose
+  expanded key is cached part by part and which is then registered, by a `ua-rs` signer from the test seed (not by
+  the service), an `OFFCHAIN` token naming it; the service in normal mode signs; the token accepts. Then Q9's
+  negative, one change.
 - [ ] **Step 2:** make it pass. G-anvil.
 - [ ] **Step 3:** Q10 on the stock Nethermind copy, through the Docker plan's Part C run with the `mldsa65`
-  verifier: for each shape the run sends (a direct debit by an ECDSA holder; a relayed one through the node; and,
-  if the scripts have it, a debit whose holder is itself a cached `mldsa65` UA), record regular and state gas from
-  the receipt and whether it was included. Record `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`
-  (`shape | regular | state | cap 16,777,216 | included`). A shape that is refused for gas is reported to the owner
-  with these numbers; no cap, pin or test is edited to pass.
+  verifier: for each shape, named by its signer kinds, with its expected fit written before the run (a PQZ holder
+  is always a PQ kind, [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016); the direct debit: an `mldsa65` holder, the `mldsa65` verifier; the relayed one
+  through the node: a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier; three `mldsa65`
+  signers, expected refused, OQ-2), record regular and state gas from the receipt or the refusal, and whether it was
+  included. Record `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt` (`shape | expected | regular |
+  state | cap 16,777,216 | included`). A shape that is refused for gas is reported to the owner with these numbers;
+  no cap, pin or test is edited to pass.
 - [ ] **Step 4:** the group's end: G-svc at the default set and once at each other set (controller call 6);
   G-deny; every deferred mutant; the whole mutant list once on the final tree.
 - [ ] **Step 5:** commit the records.
@@ -211,8 +289,9 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
 ### Task 6: Docs; the review
 
 - [ ] **Step 1:** `scaas-pqz-verifier/README.md` (the key's kind, the two sources, the two settings, the operator's
-  steps before a token names the verifier: register the UA, store the cached key where the chain needs it; the
-  seed is the verifier's own) and `pqz-verifier.example.toml` (names and paths only); VS-0014, CTR-PQZ-0081's
+  steps before a token names the verifier, per source with its tool (Task 0's inventory): cache the expanded key
+  where the chain needs it, then register the UA; the seed is the verifier's own; a keystore's 32 bytes do not say
+  their kind, so the configured kind is checked only by the start check's UA comparison) and `pqz-verifier.example.toml` (names and paths only); VS-0014, CTR-PQZ-0081's
   Change and `docs/node/ops.md` to **BUILT**, **UNAUDITED**, naming the tests; a Change on
   [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md) for the keystore's content by kind; the gas rows quoted where
   [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023) lists per-verdict costs.
@@ -230,7 +309,9 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   [lean service plan](2026-12-09-pqz-verifier-service.md)'s, whose signer seam (its controller call 5) is this one.
 - **An `msig` of `mldsa65` members:** a member's part follows VS-0014 by the same seam; the assembly and its gas
   (two cached `mldsa65` checks are 11.6 M before the debit) are the `msig` tasks' of that plan, measured there.
-- **`mldsa87` or a Falcon kind as a verifier:** a contract change, only in a later contract release if needed (owner ruling 4).
+- **Another verifier kind** (`fndsa512`, `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within a 2^24 bound): the
+  separate contract Change on `pqz-pool-l2` the owner ruled on 2026-12-16; the service accepts the kinds the
+  contract has, and `mldsa65` stays the default here.
 - **An HSM or a remote signer.**
 
 ## Owner rulings (2026-12-16, on this plan's four questions)
@@ -243,4 +324,28 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
    where the chain needs it, its expanded key is stored (Q11).
 4. **The verifier kinds stay as the contract has them:** `mldsa65`, `mldsa44`, the classical kinds, and an `msig`
    of these. `mldsa87` and the Falcon kinds come only with a later contract release, if needed; nothing changes
-   now.
+   now. *Widened by the owner's later ruling the same day:* the contract's list gains `fndsa512`, `fndsa1024`,
+   `slhdsa128s` and a cached `mldsa87` with a 2^24 bound by a separate contract Change on `pqz-pool-l2`; this plan
+   keeps `mldsa65` as the default and refers to the contract's list (F1).
+
+## Owner rulings (2026-12-16, from the review)
+
+5. **The strict-majority probe compares the answer's content only, not the signature bytes** (randomized ML-DSA
+   signatures differ across honest replicas): Q14, Task 4b.
+6. **The verifier kinds widen in the contract** (ruling 4's note): a separate contract Change on `pqz-pool-l2`.
+
+## Owner question (open, from the review of 2026-12-16)
+
+**OQ-2. A relayed debit with three `mldsa65` signers does not fit 2^24 without the precompile** (Q10; review row
+D-2). Cached caps ([CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)'s per-kind rows): `mldsa44` 4,250,000
+(4.11 M measured), `mldsa65` 5,950,000 (5.80 M), `mldsa87` 8,850,000 (8.86 M), `fndsa512` 2,500,000 (2.27–2.35 M),
+`fndsa1024` 5,250,000 provisional (4.73 M), `slhdsa128s` 1,400,000 (0.79–1.32 M); a classical check about 6 k. Each
+check holds its cap plus a 64th. A relayed debit checks three signatures (the envelope's signer, the holder, the
+verifier): three `mldsa65` are 17,850,000 at the caps (17.4 M measured), above 16,777,216; an `mldsa44` verifier
+beside two `mldsa65` is 16,150,000 (about 16.41 M with the holds), no room for the debit. A classical envelope
+signer with an `mldsa65` holder and verifier is about 11.9 M (12.09 M with the holds), as is the direct debit:
+expected to fit. With the widened kinds, an `fndsa512` verifier beside two `mldsa65` is 14,400,000 (about 2.15 M
+left), an `slhdsa128s` one 13,300,000 (about 3.27 M left): to be measured. Options: (a) a known limit beside
+CTR-UA-0023's two (a PQ holder relays through a classical envelope signer, as the cached `mldsa87` rollover row
+already says); (b) a cheaper verifier kind from the `pqz-pool-l2` contract Change, measured there; (c) both.
+Recommended: (c), (a) now and (b) measured when the contract Change lands.
