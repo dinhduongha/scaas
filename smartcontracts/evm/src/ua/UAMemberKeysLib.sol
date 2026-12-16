@@ -147,7 +147,10 @@ library UAMemberKeysLib {
             tstore(_SEEN, tag)
         }
         bytes memory page;
-        bytes memory stored; // one buffer for the untouched pages
+        // one buffer for the untouched pages. Unassigned, a `bytes memory` is Solidity's zero slot 0x60 (the documented
+        // initial value of a memory reference), so `stored == 0x60` means "not allocated yet" (review FR1-3); its length
+        // word is never written and never read: `_at` reads by offset, and `page` is reassigned at the next page
+        bytes memory stored;
         for (uint256 i; i < len; ++i) {
             if (i & 127 == 0) {
                 page = img[i >> 7];
