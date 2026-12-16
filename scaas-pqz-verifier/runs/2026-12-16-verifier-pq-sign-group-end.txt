@@ -23,3 +23,9 @@ Q10 (gas per shape on the stock Nethermind copy) | - | - | not run: it runs thro
 # mldsa65_from_the_keystore_signs_the_verdict, and the base's tests/verdict_key.rs verdict_vectors_same_as_alloy_path:
 # each reads smartcontracts/vectors/pqz/<set>/verdict.json, which the contracts' writer commits for the default set
 # only (NotFound at the others). CI runs the crate at the other sets with --bins --lib --test service.
+# Controller call 8 (2026-12-16): tests/pq_key.rs and tests/verdict_key.rs read the default set's verdict.json at every
+# set (they assert nothing set-derived); rerun:
+G-svc default set (cargo test --no-fail-fast; clippy --all-targets -D warnings) | after controller call 8 | 0; 0 | 14 suites ok
+G-svc n2048-kmax1024 (--no-default-features --features set-<set>; same) | after controller call 8 | 0; 0 | 14 suites ok
+G-svc n2560-kmax16384 (same) | after controller call 8 | 0; 0 | 14 suites ok
+G-svc n2816-kmax65536 (same) | after controller call 8 | 0; 0 | 14 suites ok

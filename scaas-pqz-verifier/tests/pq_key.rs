@@ -10,7 +10,6 @@ use std::path::PathBuf;
 
 use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::Eip712Domain;
-use pqz_ffi::stmt;
 use serde_json::Value;
 
 use scaas_pqz_verifier::{
@@ -106,15 +105,12 @@ fn keystore(name: &str, secret: &[u8]) -> PathBuf {
     d.join("k")
 }
 
-/// The verdict vectors of this build's set (the contracts' writer; the default set's file is committed): its registry
-/// domain and rows.
+/// The verdict vectors (the contracts' writer, the default set's file): its registry domain and rows.
 fn verdict_rows() -> (Eip712Domain, Value) {
-    let dir = if stmt::SET == "n2048-kmax1024" {
-        String::new()
-    } else {
-        format!("{}/", stmt::SET)
-    };
-    let v = vectors(&format!("pqz/{dir}verdict.json"));
+    // the default set's file at every set (controller call 2026-12-16): these rows are signed as given; nothing asserted
+    // here is set-derived (no proof-system id, statement digest or per-set constant is recomputed), and the contracts'
+    // writer commits the file for the default set only
+    let v = vectors("pqz/n2304-kmax4096/verdict.json");
     let g = &v["registryDomain"];
     let reg = registry_domain(
         g["version"].as_str().unwrap().parse().unwrap(),
