@@ -1279,7 +1279,7 @@ is `Argument`, no proof.
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0075 "A withdraw's in-pool payee is compared too". Required properties: under `CREATOR` the proving call of the public and of the hidden-amount
 withdraw takes the shown payee (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; at the first proof, made
-before the review, the terms proposed for it; at a proof made again the approved terms kept with the operation; re-read 3, Z-5) and the amount it receives under that build's fee (a build at another fee: the amount that fee leaves; fix re-read 4, Z-13)
+before the review, the terms proposed for it; at a proof made again the approved terms kept with the operation; re-read 3, Z-5) and the amount it receives under that build's fee (a build at another fee: the amount that fee leaves; fix re-read 4, Z-13; with the payer's chosen change, `q` on every build, ZAP-0059; re-review 4, Z-16)
 as named fields and compares them with the request its delivery is sealed to (Task 10) and the change it builds;
 one that differs is `Argument`, no proof, nothing sealed. Tests, each for both withdraws:
 `withdraw_refused_on_replaced_kem_key` (the request's `kemPk` and matching `kemPkHash` replaced, the confirmed

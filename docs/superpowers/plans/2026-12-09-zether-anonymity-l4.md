@@ -559,12 +559,15 @@ content evidence with the checkpoint and restore them with the matching local st
   each retry twice from separate fixtures, once after reopen and once in the same SDK session.
   Count checkpoint publications across failure and retry. Require exactly one for the range, before
   the error if the new revision survived and on retry otherwise. Match the successful scan's results
-  with no duplicates and zero sends.
+  with no duplicates and zero sends. After the same-session retry of the anchor write failure, before
+  any reopen or other write, assert that the file anchor and the configured keychain anchor match the
+  surviving manifest (CLI-UPR-0028; re-review 4, Z-17, Z4-31).
 - [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=6`): `ckpt-epoch-ignored`; `ckpt-hash-unchecked`;
   `ckpt-assoc-root-unchecked`, `reuse-opening-before-replay` each killed by its test.
   The failed-write cases kill early checkpoint publication, exposing an uncommitted head and retrying
-  from the old cursor after the new checkpoint survives.
+  from the old cursor after the new checkpoint survives. The same-session anchor assertion kills
+  `retry-skips-anchor-reconcile` (the checkpoint reloaded without applying the anchor rule).
 - [ ] **Step 6: Commit** `zether-pool L4 T6: checkpoints`.
 
 **Closes:** ZAP-0056's checkpoint paragraph.
@@ -1428,7 +1431,7 @@ offsets, before this task is built** (ruling 9; open point 1).
 
 **Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
 schedule, under `CREATOR` an in-pool payee's request (checked as a deposit's: `AnonRequestForeign`,
-`KemHashMismatch`). Before proving either withdraw obtain both paths where applicable under Task 4
+`KemHashMismatch`) and the optional chosen change `q` (ZAP-0059), kept with the operation. Before proving either withdraw obtain both paths where applicable under Task 4
 and Task 8. Without a head witness show the final scan's note state and make no proof or post.
 `validUntilBlock` comes from a fixed set of offsets from the current block, never a free value. The set is a
 `Limits` value (ruling 9; ZAP-0052's Change of 2026-12-09), its default a placeholder (`<owner's default>`) until
@@ -1446,7 +1449,7 @@ Apply this to Task 23 too. Task 28 covers generic `resend`. A view handle is ref
 
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
-fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee, a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
+fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1479,7 +1482,7 @@ fields: at the prepare the terms proposed for the review, at a later build the a
 recipient, with no read keyed by the recipient), amount, relayer and fee schedule, `auditorCopy`
 (read under `OPTIONAL` only, included by default,
 always built under `FULL`, never under `NONE`), under `CREATOR` an optional change payee's request, which may name
-another UA than the credit's recipient; the gas row takes the dearest variant over the recipient's unreadable
+another UA than the credit's recipient, and the optional chosen change `q` as Task 22's; the gas row takes the dearest variant over the recipient's unreadable
 columns (Task 17).
 
 Apply Task 22's initial proof and self-relay checks. A mismatched recipient pair fails in the prover
@@ -1720,6 +1723,16 @@ replaces between two attempts is not read, and one that reaches the proving call
 request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the
 proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
 `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
+**Added (re-review 4, Z-16; ZAP-0059's chosen change, QR §3 "Requested output").** For both withdraws, a
+`CREATOR` pass at scale 1 with distinct payout and change recipients, a note of 100, `w = 91`, fee 2 and chosen
+change `q = 7`: the first build hands 7 and its relayer refuses. In
+`chosen_change_kept_when_the_next_relayers_fee_changes_it`, the next relayer quotes fee 5: no proof, no
+simulation and zero sends, `Argument`, and the proving call never receives 4. Then, as two separate cases, the payer
+explicitly chooses `q = 4`, or revises `w` to 88 and keeps `q = 7`: each is quoted and confirmed again showing both
+outputs and the fee, and the build hands the confirmed `q` and is sent; declining either sends nothing. Control:
+the next relayer at fee 2 builds with 7 and sends. Without a chosen change
+`second_build_at_another_fee_hands_the_new_payee_amount` stays as above. Mutant
+`retry-hands-the-residual-for-a-chosen-change`, killed by the first case.
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: nothing proved or posted while it is held, nor after it reads `dead` (the paragraph of calls 306 and 308 below).
 
