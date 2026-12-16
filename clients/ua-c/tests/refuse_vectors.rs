@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 
-fn check(features: &str, dir: &str) -> (bool, String) {
+fn check(release: bool, features: &str, dir: &str) -> (bool, String) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let target = root.join("target").join(dir);
     let out = Command::new(env!("CARGO"))
@@ -20,6 +20,7 @@ fn check(features: &str, dir: &str) -> (bool, String) {
             "--target-dir",
         ])
         .arg(&target)
+        .args(release.then_some("--release"))
         .output()
         .unwrap();
     (
@@ -30,12 +31,27 @@ fn check(features: &str, dir: &str) -> (bool, String) {
 
 #[test]
 fn release_build_refuses_vectors() {
-    let (ok, err) = check("scaas-ua/vectors", "refuse-vectors");
+    let (ok, err) = check(false, "scaas-ua/vectors", "refuse-vectors");
     assert!(!ok, "a build with scaas-ua's vectors compiled");
     assert!(
         err.contains("ua-c must not build scaas-ua with feature `vectors`"),
         "{err}"
     );
-    let (ok, err) = check("vectors", "vectors");
+    let (ok, err) = check(false, "vectors", "vectors");
     assert!(ok, "the test-only build: {err}");
+}
+
+/// Review B-4: the test feature builds a debug library only. A release build with it (the product's file name, exporting
+/// `scaas_ua_vectors_pool_call`) does not compile; a C or C++ caller has no load check of its own.
+#[test]
+fn release_build_refuses_the_test_feature() {
+    let (ok, err) = check(true, "vectors", "vectors-release");
+    assert!(
+        !ok,
+        "a release build with the test feature `vectors` compiled"
+    );
+    assert!(
+        err.contains("ua-c's feature `vectors` is test-only: never in a release build"),
+        "{err}"
+    );
 }
