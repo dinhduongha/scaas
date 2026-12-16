@@ -408,7 +408,8 @@ TASKS = {
             "4b the first answer of the group returned, not the median",
             [(NODE, "group.get(k / 2)", "group.first()")],
             RPC_NODE,
-            "the median, whatever the order",
+            # killed first by the two-clock case (an even group's upper median), else by the three-clock one
+            "the median",
         ),
     ],
 }

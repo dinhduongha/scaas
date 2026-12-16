@@ -1,0 +1,8 @@
+# 4b mutants at commit 0a840afb8 (name | outcome | test)
+4b the signature put back into the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+4b validUntil put back into the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+4b the content left out of the compare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+4b the well-formedness check removed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+4b the check cut to validUntil alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+4b the first answer of the group returned, not the median | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --test node verifier
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
