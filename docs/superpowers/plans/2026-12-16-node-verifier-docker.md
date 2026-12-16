@@ -278,7 +278,7 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
 - [x] **Step 5:** the task's mutants: a `FROM` by tag only; another Rust digest; the compiler check removed; the
   vendor check removed; `USER` removed; the ignore file's `*` removed; the memory cap removed from the build line;
   `-j 2` removed. Each killed by the test of its property.
-- [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record.
+- [x] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record.
 
 ### Task 1a: moved (the password from a secret file)
 
