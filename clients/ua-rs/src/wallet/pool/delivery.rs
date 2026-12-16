@@ -45,13 +45,11 @@ pub struct Delivery {
 }
 
 /// The payer's seal: the delivery, the leaf it was sealed to and `ρ`'s salt (the deposit struct's `salt`); `ρ` itself
-/// stays in the crate (the deposit builders, Task 16).
+/// is wiped inside the sealing call's lease, never returned (re-review RR2-3, T21 L82).
 pub struct SealedDelivery {
     pub delivery: Delivery,
     pub leaf: Word,
     pub salt: [u8; 16],
-    #[allow(dead_code)] // the withdraws' in-pool transfer (Task 17)
-    pub(crate) rho: Zeroizing<Word>,
 }
 
 /// An opened delivery's public outputs (ZAP-0074: never `ρ`) and the kept entry of its `ρ` (mark reopenable).
@@ -348,7 +346,6 @@ impl ZetherPoolSpend {
             },
             leaf,
             salt,
-            rho: note.rho,
         })
     }
 

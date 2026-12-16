@@ -271,8 +271,6 @@ impl ZetherPoolSpend {
         by: Option<&DepositSigner<'_>>,
         draws: &Draws,
     ) -> Result<PublicDeposit> {
-        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
-        let _lease = self.secret.lease();
         let d = args.domain;
         if d.chain_uid != self.chain_uid || d.contract != self.token {
             return Err(Error::Argument);
@@ -306,6 +304,35 @@ impl ZetherPoolSpend {
         if let Some(req) = args.payee {
             self.paid_by(req)?;
         }
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use;
+        // re-review RR2-1: the signer is caller code (it may call `lock()`), so its identity is checked above and it signs
+        // below, both outside the lease
+        let (td, fields, lbl, leaf, outgoing) = {
+            let _lease = self.secret.lease();
+            self.deposit_public_built(args, draws)?
+        };
+        let signature = match by {
+            Some(by) => Some(sign(by, &td.digest()?)?),
+            None => None,
+        };
+        Ok(PublicDeposit {
+            typed: td,
+            fields,
+            label: lbl,
+            leaf,
+            signature,
+            outgoing,
+        })
+    }
+
+    /// [`ZetherPoolSpend::deposit_public`]'s build once checked (under the caller's lease): the typed data, its fields,
+    /// the label, the leaf and the outgoing entry.
+    fn deposit_public_built(
+        &self,
+        args: &PublicDepositArgs<'_>,
+        draws: &Draws,
+    ) -> Result<(TypedData, Value, Word, Word, Option<OutgoingEntry>)> {
+        let d = args.domain;
         let lbl = label(
             &self.chain_uid,
             &self.token,
@@ -362,18 +389,7 @@ impl ZetherPoolSpend {
         let td = typed::deposit_public(d, &fields)?
             .signed
             .ok_or(Error::Argument)?;
-        let signature = match by {
-            Some(by) => Some(sign(by, &td.digest()?)?),
-            None => None,
-        };
-        Ok(PublicDeposit {
-            typed: td,
-            fields,
-            label: lbl,
-            leaf,
-            signature,
-            outgoing,
-        })
+        Ok((td, fields, lbl, leaf, outgoing))
     }
 }
 

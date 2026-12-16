@@ -638,6 +638,8 @@ impl<T> ZetherPoolView<T> {
         kem_ct: &[u8],
         sealed_note: &[u8],
     ) -> Result<Opened> {
+        // re-review RR2-2: the opened note (its `ρ`) is kept after the key's guard, leased as the spend handle's open
+        let _lease = self.secret.lease();
         let (note, owner) = self.open_raw(version, leaf, kem_ct, sealed_note)?;
         let entry = self.keep(POOL_MARK_REOPENABLE, leaf_index, &note, &owner)?;
         Ok(Opened {

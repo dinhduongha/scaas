@@ -1117,7 +1117,13 @@ fn lock_waits_seal_delivery() {
     let s = lock_during("seal_delivery", &w, || {
         h.seal_delivery(&req, V, &small(7), false, 2, 22, false)
     });
-    assert!(s.is_ok(), "the sealed delivery whole: {:?}", s.err());
+    // re-review RR2-3 (ZAP-0074, T21 L82): the returned seal holds its public outputs only, no `ρ` past the lease (a
+    // field this pattern does not name fails to compile)
+    let scaas_ua::wallet::SealedDelivery {
+        delivery: _,
+        leaf: _,
+        salt: _,
+    } = s.expect("the sealed delivery whole");
 }
 
 /// A creator memo's key (the dummy's, under `CREATOR`).
@@ -1267,4 +1273,134 @@ fn lock_waits_view_key_export() {
         h.view_key_export(1, Some(1), &[], None, None)
     });
     assert!(e.is_ok(), "the export whole: {:?}", e.err());
+}
+
+// Re-review RR2-2 (CLI-UAL-0009, T21 L82): the kept entries opened under the box key's guard (their `ρ`) are used after
+// it, by the leaf's recheck and the outgoing name's leaf: leased like the calls above.
+
+/// `poolKeptRead`'s opened entries.
+#[test]
+fn lock_waits_kept_read() {
+    let w = wallet();
+    let p = paid(&w);
+    let payee = spend(&w, ua(&w, 1));
+    let dl = &p.l.fields["delivery"];
+    let o = payee
+        .open_delivery(
+            1,
+            0,
+            &p.l.leaf,
+            &bytes(&dl["kemCt"]),
+            &bytes(&dl["sealedNote"]),
+        )
+        .unwrap();
+    let (entries, leaves) = ([o.entry], [p.l.leaf]);
+    let r = lock_during("poolKeptRead", &w, || {
+        payee.kept_read(&[0], &entries, 0, &leaves, Some(1))
+    });
+    assert_eq!(r.map(|k| k.notes.len()), Ok(1), "the read whole");
+}
+
+/// `poolOutgoingName`'s opened entry.
+#[test]
+fn lock_waits_outgoing_name() {
+    let w = wallet();
+    let req = request(&w);
+    let h = spend(&w, ua(&w, 0));
+    let d = domain();
+    let args = PublicDepositArgs {
+        domain: &d,
+        denomination: V,
+        payee: Some(&req),
+        nonce: 32,
+        valid_until_block: 1,
+        creator: false,
+        dummy: false,
+    };
+    let shown = DepositShown {
+        amount: V,
+        fee: 0,
+        auditor: false,
+        payee: Some(terms(&req)),
+        group_terms: false,
+        attesting: None,
+    };
+    let out = h
+        .deposit_public(&args, &shown, None)
+        .unwrap()
+        .outgoing
+        .unwrap();
+    let n = lock_during("poolOutgoingName", &w, || h.outgoing_name(&out.entry));
+    assert_eq!(n, Ok((out.label, out.leaf)), "the name whole");
+}
+
+/// Re-review RR2-1 (CLI-UAL-0009, T21 L82): a signer is caller code, so the public deposit calls it with no lease of the
+/// wallet's store held. A signer that calls `lock()` on that wallet never waits on the deposit that called it; each call
+/// returns within a bounded wait: `lock()` mid-sign, the deposit built and signed whole; `lock()` in `key_ref` (the
+/// identity check), `KeyRevoked`, nothing built.
+#[test]
+fn a_signer_that_locks_the_wallet_does_not_deadlock() {
+    struct Locking {
+        w: std::sync::Arc<Wallet>,
+        key: Box<dyn Signer>,
+        in_key_ref: bool,
+    }
+    impl Signer for Locking {
+        fn key_ref(&self) -> KeyRef {
+            if self.in_key_ref {
+                self.w.lock();
+            }
+            self.key.key_ref()
+        }
+        fn sign_request(&self, req: &SignRequest) -> scaas_ua::wallet::Result<Vec<u8>> {
+            let s = self.key.sign_request(req);
+            self.w.lock();
+            s
+        }
+    }
+    for in_key_ref in [false, true] {
+        let w = std::sync::Arc::new(wallet());
+        let key: Box<dyn Signer> = Box::new(w.ua_key(0x0108, 0, 0).unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        // not scoped: a deadlocked deposit must not hold the test at a join
+        std::thread::spawn(move || {
+            let h = spend(&w, ua(&w, 0));
+            let by = Locking {
+                w: w.clone(),
+                key,
+                in_key_ref,
+            };
+            let d = domain();
+            let args = PublicDepositArgs {
+                domain: &d,
+                denomination: V,
+                payee: None,
+                nonce: 31,
+                valid_until_block: 1,
+                creator: false,
+                dummy: false,
+            };
+            let shown = DepositShown {
+                amount: V,
+                fee: 0,
+                auditor: false,
+                payee: None,
+                group_terms: false,
+                attesting: None,
+            };
+            let r = h.deposit_public(&args, &shown, Some(&DepositSigner::Ua(&by)));
+            let _ = tx.send(r.map(|p| p.signature.is_some()));
+        });
+        let r = rx
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .unwrap_or_else(|_| {
+                panic!("RR2-1: a signer's lock() waited on the deposit's lease (lock in key_ref: {in_key_ref})")
+            });
+        let want = if in_key_ref {
+            Err(Error::KeyRevoked)
+        } else {
+            Ok(true)
+        };
+        assert_eq!(r, want, "lock in key_ref: {in_key_ref}");
+    }
 }

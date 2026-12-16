@@ -309,6 +309,8 @@ pub(super) trait Pocket {
             return Err(Error::Argument);
         }
         leaves.iter().try_for_each(canonical)?;
+        // re-review RR2-2 (T21 L82): the opened entries' `ρ` rebuild their leaves after the guard: leased to the last use
+        let _lease = self.lease();
         key_used();
         let opened = self.with_branch(|ps| {
             let key = self.box_key(ps)?;
@@ -321,6 +323,7 @@ pub(super) trait Pocket {
                 })
                 .collect::<Result<Vec<Entry>>>()
         })?;
+        crate::wallet::store::copied();
         let mut out = KeptRead::default();
         for (i, (e, s)) in opened.iter().zip(entries).enumerate() {
             let at = e.position;
@@ -482,7 +485,10 @@ impl ZetherPoolSpend {
     /// from its sealed opening, never a name the caller gives. `Argument` for an entry of another length or mark (an
     /// outgoing entry's position is [`POOL_POSITION_UNKNOWN`]), `Aead` for one not sealed by this handle or changed.
     pub fn outgoing_name(&self, entry: &str) -> Result<(Word, Word)> {
+        // re-review RR2-2 (T21 L82): the opened entry's `ρ` rebuilds the leaf after the guard
+        let _lease = self.secret.lease();
         let e = self.open_entry(entry)?;
+        crate::wallet::store::copied();
         if e.mark != POOL_MARK_OUTGOING || e.position != POOL_POSITION_UNKNOWN {
             return Err(Error::Argument);
         }
