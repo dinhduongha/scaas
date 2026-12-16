@@ -1,0 +1,9 @@
+# 2 mutants at commit 35c7434f3 (name | outcome | test)
+2 the checksum check skipped (ua-rs) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 the word-count check removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 both sources resolved by preference (the keystore wins) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 the plain-variable seed accepted without the setting | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 a word of the seed put into a refusal's text | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 the account ignored | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+2 the index ignored | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test seed_file
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

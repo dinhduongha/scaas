@@ -381,7 +381,11 @@ calldata is computed locally, and `submit` checks freshness, the gateways and th
 2026-12-03). After the holder confirmed, and the operation is signed and written ahead, `submit` reads the token's
 verifier state (`pqzVerifyConfig`, the epoch, the shape, the verifier's record), asks a verifier the chain profile
 lists through `scaas-rpc`'s verifier client, checks the answer (the signer and shape, the epoch, `statementHash` and
-`proofHash` equal to its own statement and proof, `validUntil`), attaches it as `pqz_verdict`, and sends. These reads
+`proofHash` equal to its own statement and proof, `validUntil`), attaches it as `pqz_verdict`, and sends. A verifier of a
+stored-key kind (`mldsa65` and the other kinds whose key the registry holds) answers with empty `keyData`: the SDK takes the key
+from the verifier's registry record, requires the answer's `keyData` empty and attaches it empty
+([VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014); **BUILT** on branch `verifier-pq-sign`, UNAUDITED,
+`verdict_of_a_stored_key`). These reads
 and the request are outward actions of the send's own standing: they happen only for an operation the holder
 confirmed, and tell a source no more than the send that follows, that an operation exists. They are not reads that
 feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent to a node and the written-ahead

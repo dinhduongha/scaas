@@ -262,13 +262,18 @@ fields (VS-0001). A verifier's only key is its verdict signing key, named on cha
 for an `msig` `msigOf`).
 
 <a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
-[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **SPECIFIED**, nothing built; plan
-[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md)).
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **BUILT** on branch `verifier-pq-sign`, **UNAUDITED**; plan
+[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md); tests:  `scaas-pqz-verifier` (`pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs`; opt-in `anvil.rs` `mldsa65_verdict_lands_on_anvil`, `verifier_ua_usable_before_it_serves`), `ua-rs` `tests/mldsa_signer.rs`, `scaas-sdk` `confidential_pqz.rs` `verdict_of_a_stored_key`, `scaas-rpc` `tests/node.rs`; the
+per-shape gas below **PENDING**, Q10 with the Docker plan's Part C). The `mldsa65` verdict fixture
+(`scaas-pqz-verifier/tests/fixtures/verdict-mldsa65.json`, read by the service and the SDK) becomes a row of
+`smartcontracts/vectors/pqz/verdict_wire.json` with the [lean service plan](../plans/2026-12-09-pqz-verifier-service.md)'s
+Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil test ties it to Solidity.
 
 - **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
   `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
-  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. An `msig` member's part
-  follows the same rule for the member's own key.
+  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. **SPECIFIED** (not built
+  here: the service answers for its own UA only): an `msig` member's part follows the same rule for the member's own
+  key, with the lean service plan's member tasks.
 - **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change here). The verifier kinds are
   the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table; `mldsa65` is one of
   them as built, and the default. The owner's ruling of 2026-12-16 widens the contract's list (`fndsa512`,
@@ -282,9 +287,13 @@ for an `msig` `msigOf`).
 - **Registration is not the service's.** Before a token names a derived verifier UA, on a chain whose verifier for
   the kind has no precompile every part of its expanded key is cached, and then the UA is registered (the registry
   accepts no other order). Those writes are signed by a wallet that holds the same key (any `ua-rs` signer from the
-  same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record
-  and refuses to start unless the UA is registered with this key and, on a chain whose verifier for the kind has no
-  precompile, its expanded key is stored; the refusal names the UA id and the kind (both public). On a chain only
+  same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record,
+  by its RPC policy as a request's reads ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): the first node that
+  answers under failover, the reads a majority agrees at one block under strict majority), and refuses to start
+  unless the UA is registered with this key and, where the registry checks it with the cache, its expanded key is stored
+  at the generation holding the record (`UAStore.cacheAt`): where the verifier `requireAuthorized` uses has no
+  precompile (the holding generation's), or, for a kind verify-only at the pinned registry, where that registry's
+  verifier has key form 1 (`KEY_FORM()`, CTR-UA-0060); the refusal names the UA id and the kind (both public). On a chain only
   "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
   with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
   lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
@@ -312,7 +321,8 @@ for an `msig` `msigOf`).
   line.
 - **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
   key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
-  measured 5.80 M). The per-verdict gas of a debit there is measured per shape, named by its signer kinds, and a
+  measured 5.80 M). The per-verdict gas of a debit there is measured per shape (**PENDING**: Q10, run with the Docker
+  plan's Part C; no figure until then), named by its signer kinds, and a
   debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
   with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
   `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
@@ -322,8 +332,11 @@ for an `msig` `msigOf`).
   directly, an `mldsa65` holder and verifier are about 11.9 M). The shapes with a cheaper verifier (`fndsa512`,
   `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens the verifier kinds lands.
 - **Callers.** A verdict of a stored-key kind carries empty `keyData`; a caller checks it against the key in the
-  registry record. The node passes the verifier's `UASig` through. The SDK's reader is fixed by the plan (it requires
-  the stored key in `keyData` today, so an `mldsa65` verdict is `VerdictRefused` on its direct transport until then).
+  registry record. The node passes the verifier's `UASig` through. The SDK's reader takes a stored-key kind's key from
+  the record, requires the answer's `keyData` empty and attaches it empty (the native-id and derived `secp256k1` paths
+  unchanged).
+  Under `strict_majority` a replica with a wrong but well-formed signature can be the returned median: an accepted
+  liveness limit, stated once in [scaas-rpc's list of verifiers](../../clients/scaas-rpc.md) (§7).
   A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
   2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
   verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),

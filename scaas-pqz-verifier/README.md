@@ -22,10 +22,14 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
 - The verdict carries the token's `proofSystemId`.
 
 **What it signs.** One process serves one chain, pinned in its configuration: `chain_id` (the RPC must answer it at start),
-`chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)). The only thing signed is the `UAAuth` digest of a
-`PqzVerdict` (`UAKinds.uaAuthDigest`: `UAAuth{ua, PURPOSE_PQZ_VERDICT, digest}` in the registry's domain `"SCaaS UARegistry"`,
-the generation, the chain id, the registry, salt `chainUid`), built locally from those pinned values; a hash an RPC or a
-contract returns is never signed (Fable C-1). A token whose code names another registry or `chainUid` is refused
+`chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)). The only thing signed is a
+`PqzVerdict` digest, built locally from those pinned values; a hash an RPC or a contract returns is never signed (Fable
+C-1). A post-quantum key ([VS-0014](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014), `mldsa65` by
+default, `mldsa44`) signs `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` through `ua-rs`'s per-key signer
+(`MlDsaSigner`; the service holds no signing code of its own for it): a `UASig` with empty `keyData` (the registry holds
+the key), the 3,309-byte (`mldsa65`) or 2,420-byte (`mldsa44`) signature and no `members`. The native `secp256k1`
+control signs the `UAAuth` digest (`UAKinds.uaAuthDigest`: `UAAuth{ua, PURPOSE_PQZ_VERDICT, digest}` in the registry's
+domain `"SCaaS UARegistry"`, the generation, the chain id, the registry, salt `chainUid`). UNAUDITED. A token whose code names another registry or `chainUid` is refused
 (`FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`).
 
 It verifies public bytes only and decrypts nothing ([ARCH-POS-0013](../docs/decisions/ARCH-POS-0013.md)). A refusal is a
@@ -35,17 +39,73 @@ named JSON error, never a signature. Every signature is logged with the token, `
 
 A verifier that signs a false proof can create value and drain the token's shielded pool (spec §2). Run it as its own
 process, under its own operator, with its own key custody: never a relayer lane key, never a key of `scaas-node`, which
-stays keyless and only carries or fetches verdicts. The key is an encrypted JSON keystore; the configuration names the
-keystore's path and the environment variable holding its password, never a secret
-([`pqz-verifier.example.toml`](pqz-verifier.example.toml)).
+stays keyless and only carries or fetches verdicts. The key comes from exactly one source per run: an encrypted JSON
+keystore with its password, or a BIP-39 seed in a secret file; the configuration names the key's kind, the paths and the
+variables, never a secret ([`pqz-verifier.example.toml`](pqz-verifier.example.toml)). **The seed is the verifier's
+own:** made for this role and used for nothing else, never a person's wallet seed, never the node's lane mnemonic.
+
+**Before a token names the verifier** (VS-0014; the operator's, not the service's: the service signs verdicts and
+nothing else). Per key source:
+
+- **Seed file** (the operator's path): make 24 words (`scaas-cli vault generate`, or the operator's own words, then
+  `scaas-cli vault import-words`); add the key's row with `scaas-cli account add-ua` (kind `0x0131` for `mldsa65`, the
+  `account` and `index` the configuration names), which prints its UA id (no key bytes); then `scaas-cli account prepare-register`, which on a
+  chain whose verifier for the kind has no precompile first adds each missing `cacheExpandedKey` part (two for
+  `mldsa65`, one for `mldsa44`) and then `register` (the registry accepts no other order), sent with `account
+  quote-registry-write` and `account submit-registry-write`; check with `account registration-of`.
+- **Keystore** (**PLANNED** for operators): the service reads a v3 keystore whose 32 bytes are the ML-DSA seed ξ of
+  this key only (never the BIP-39 entropy), the configuration naming the kind, but no tool yet writes such a keystore
+  or caches and registers its key; the seed file is the path until one exists.
+
+**At start, once,** the service reads its own UA's record at the pinned registry, by `rpc_policy` as a request's reads
+(`failover`: the first node that answers; `strict_majority`: the reads agreed by a majority at one block), and refuses to start
+unless the UA is registered with this key and of this kind and, where the registry checks it with the cache, every part
+of its expanded key is cached at the generation holding the record: where that generation's verifier for the kind has no
+precompile, or, for a kind verify-only at the pinned registry (checked there by its own verifier), where that verifier's
+key form is 1 (`KEY_FORM()`); `strict_majority` with one node is refused. The refusal names the UA id and the kind. A keystore's 32 bytes do
+not say their kind: under a post-quantum kind a wrong one derives another UA (`uaOf(kind, pk)`), refused at start as not
+registered. Under the `secp256k1` setting nothing is read at start and a wrong kind is not detected: the keystore signs
+as a native UA of its own, its verdicts and ordinary probes only for a token that names that UA, and the token meant for
+the post-quantum UA is refused `NOT_THIS_VERIFIER` (a proposal probe signs the fixed probe statement whatever verifier
+the token names, as for every kind). The start line prints the UA and the kind: compare it with the token's
+`pqzVerifierUA`.
 
 **Keystore rules at start** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s
-Change of 2026-11-28): the verdict key signs with k256 0.14. The keystore must be a v3 JSON file of at most 64 KiB,
+Change of 2026-11-28): the `secp256k1` control key signs with k256 0.14 (a post-quantum key signs through `ua-rs`). The
+keystore is read once, and must be a v3 JSON file of at most 64 KiB,
 `aes-128-ctr` with a 16-byte `iv`, a 32-byte ciphertext and MAC, `dklen` 32 to 64, and scrypt (`n` a power of two up to
-2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22); anything else is refused by name at start. **A keystore whose
+2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22), its `kdfparams` of the declared `kdf`'s shape only; anything
+else is refused by name at start. **A keystore whose
 plaintext is 24 to 31 bytes** (some tools drop a key's leading zero bytes) loaded before this change and is refused now:
 re-export the key as 32 bytes. Errors name the reason only, never the password or the file's content; the password may be
 any bytes, and the process environment keeps its own copy of it while the verifier runs.
+
+**The password from a file** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s Change of 2026-12-16): the
+variable `<keystore_password_env>_FILE` (e.g. `SCAAS_PQZ_VERIFIER_PASSWORD_FILE`) names a file whose bytes are the
+password, exactly: nothing is trimmed, so write the file without a trailing newline (`printf %s`). Exactly one of the
+two forms: both set is refused, never a preference; the variable form alone works as before. The file must be a regular
+file (not a directory, FIFO or device; a link is followed to its target) of 1 to 1,024 bytes with no group or other
+permission bit; its type, mode and size are checked before it is read, and anything else is refused by name at start,
+with no byte of the file in the error. Its owner is not checked: set mode 0400 and make it owned by the user the
+verifier runs as. The password buffer is zeroed after the key is built. The same reader
+serves the verifier's seed file. UNAUDITED.
+
+**The key from a seed file** ([VS-0014](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014), key source
+(b)): instead of `keystore`, the variable `<mnemonic_env>_FILE` (`SCAAS_PQZ_VERIFIER_MNEMONIC_FILE` by default) names a
+secret file holding a BIP-39 seed of exactly 24 English words (a trailing newline is fine), under the password file's
+rules (a regular file of 1 to 1,024 bytes, mode 0400). `ua-rs` checks the words and the checksum and derives the key of
+`key_kind` at `account` / `index` (0 / 0 by default, each below 2^31, else refused by name) by the UA PQ rule with an
+empty BIP-39 passphrase, the key a wallet derives from that seed. Exactly one source per run: the keystore and the seed
+file both named, or neither, is refused; so is a seed in the plain variable `<mnemonic_env>`, and a non-zero `account`
+or `index` beside the keystore. No refusal carries a word of the seed. UNAUDITED.
+
+**Normal mode** (VS-0014): the service signs with `mldsa65` (the default) and `mldsa44` keys, which start with no
+setting. A `secp256k1` key is
+refused at start, before any key, RPC or listener, unless `allow_non_post_quantum_key = true` (tests and the control
+only); a seed in the plain variable `<mnemonic_env>` is read only with `allow_seed_in_variable = true` (local tests
+only). The two are separate keys of the configuration file, never environment variables, and neither allows the
+other's case; the start line names the key's kind and every setting that is on. Any other kind (`p256`, `mldsa87`,
+`fndsa512`, ...) is refused with or without a setting.
 
 ## Operator rule: trusted nodes, or a majority
 
@@ -105,6 +165,11 @@ place in the bounded queue (a slow body never holds one); bounded verification c
   `FOREIGN_REGISTRY`; run a second process for them.
 - `tests/anvil.rs` stubs pqz-ffi (`…01` for every input): there is no prover in the test and no `R_REG` proof of its keys;
   `tests/service.rs` runs pqz-ffi on the set's vector rows.
+- **Gas without the ML-DSA precompile:** the verdict's signature is checked in software on the cached key (cap
+  5,950,000 for `mldsa65`). The per-shape gas of a debit with an `mldsa65` verdict on the stock Nethermind copy is
+  **PENDING** (Q10, the Docker plan's Part C). A relayed debit whose envelope signer, holder and verifier are all
+  `mldsa65` does not fit the 2^24 transaction cap (3 × 5,950,000 at the caps; a known limit, owner 2026-12-16): a
+  post-quantum holder relays through a classical envelope signer.
 
 ## Build and test
 
@@ -116,6 +181,8 @@ place in the bounded queue (a slow body never holds one); bounded verification c
 # set-n2816-kmax65536
 ../scripts/capped cargo build --offline --locked -j2 --no-default-features --features set-<set>
 # opt-in, against a real OFFCHAIN token on a local anvil (needs anvil and forge in PATH, smartcontracts/evm/lib installed):
-# the repo's deploy script, the PQZ release on deps = [0], the service's verdict sent with a transfer and accepted on chain
+# the repo's deploy script, the PQZ release on deps = [0], the service's verdict sent with a transfer and accepted on chain,
+# under the secp256k1 control and under an mldsa65 key from a seed file in normal mode (one signature byte changed:
+# PqzVerdictRejected()); the start check of the verifier UA (Q11)
 ../scripts/capped cargo test --offline --locked -j2 --test anvil -- --ignored --nocapture
 ```
