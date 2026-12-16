@@ -88,6 +88,13 @@ class VectorRefusals(unittest.TestCase):
         table[0]["readers"]["ua-go"] = "wallet/pool_test.go::TestPoolDerivation"
         self.assertIn("reader 'TestPoolDerivation' does not occur", "\n".join(self.errs(table)))
 
+    def test_commented_definition_is_no_reader(self):
+        # zether-pool L3 re-review RR1-6: a definition inside a comment is no reader; the same line uncommented is one
+        for text in ("// fn read_rows() {}\n", "# def read_rows():\n", "  /* void read_rows() */\n", " * fn read_rows()\n"):
+            self.assertFalse(V.defined("read_rows", text), text)
+        for text in ("fn read_rows() {}\n", "def read_rows():\n", "    func read_rows() {\n"):
+            self.assertTrue(V.defined("read_rows", text), text)
+
     def test_closed_words_are_closed(self):
         # review C-7 (b): a list of words and named codes takes no other identifier
         self.edit("zether-pool/typed.json", lambda d: d["custody"]["checks"][0].update(outcome="verfied"))
