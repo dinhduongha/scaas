@@ -1,6 +1,7 @@
-# rv mutants at commit d20233e37 (name | outcome | test)
-E3-msig-signs-payment-kem-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_routes digest_routes_refuse_the_pool_purpose
-E6-msig-arm-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
-E6-depositor-compare-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
-E6-value-compare-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit
-4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit bf15c03c7 (name | outcome | test)
+A1-change-index-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover change_index_not_above
+A2-nonce-window-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window
+A2-nonce-window-from-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_recover public_nonce_window
+A3-lock-unchecked-before-records | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock
+cxF8-first-entry-of-its-position | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated
+5 mutants, 4 killed, 1 survived (0 killed elsewhere), 0 not loaded
