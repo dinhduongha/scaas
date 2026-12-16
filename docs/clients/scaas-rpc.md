@@ -269,8 +269,12 @@ without `validUntil`, never by its signature bytes (an ML-DSA signature is rando
 return the group's answer with the median `validUntil`; an answer whose `pqzVerdict` lacks a field of the `PqzVerdict` type or holds
 one unreadable as its type, or that has no `pqzVerdictSig` of the `UASig` shape beside it (`keyData` hex, `signature` non-empty
 hex, `members` an array; its bytes never compared), is `AnswerMalformed`, never a vote. The fields are compared as the replicas
-spell them: replicas of one service version spell alike, and two spellings of one value do not agree (fails closed). A replica
-whose signature is well-shaped but wrong can still be the median answer returned; the caller's check refuses it.
+spell them: replicas of one service version spell alike, and two spellings of one value do not agree (fails closed).
+**Known limit, accepted** (controller call 2026-12-16, owner away, the owner may override; review OQ-1): one replica whose
+`pqzVerdictSig` is well-formed but whose signature is wrong can become the returned median answer. The caller's check refuses it
+and the caller retries; this is liveness only, never a wrong acceptance (verification stays the caller's, owner ruling 6 of
+VS-0014). A possible later fix: return the agreeing group, median first, for the caller to verify in turn (a new
+`VerifierClient` surface, not built).
 
 ## 8. Errors
 

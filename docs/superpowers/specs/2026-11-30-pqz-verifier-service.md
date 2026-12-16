@@ -334,6 +334,8 @@ Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil 
   registry record. The node passes the verifier's `UASig` through. The SDK's reader takes a stored-key kind's key from
   the record, requires the answer's `keyData` empty and attaches it empty (the native-id and derived `secp256k1` paths
   unchanged).
+  Under `strict_majority` a replica with a wrong but well-formed signature can be the returned median: an accepted
+  liveness limit, stated once in [scaas-rpc's list of verifiers](../../clients/scaas-rpc.md) (§7).
   A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
   2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
   verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
