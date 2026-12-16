@@ -228,7 +228,9 @@ fn config(var: &str) -> Config {
         .replace(
             "registry = \"0x0000000000000000000000000000000000000000\"",
             "registry = \"0x0000000000000000000000000000000000000001\"",
-        );
+        )
+        // the release at the compiled set (every case at every set, as tests/service.rs's CONFIG)
+        .replace("\"n2304-kmax4096\"", &format!("\"{}\"", pqz_ffi::stmt::SET));
     let mut c = Config::parse(&text).unwrap();
     c.keystore = None;
     c.mnemonic_env = var.into();

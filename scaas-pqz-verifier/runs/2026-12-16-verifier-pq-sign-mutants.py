@@ -213,7 +213,8 @@ TASKS = {
         ),
         (
             "2 the plain-variable seed accepted without the setting",
-            [(LIB, "if std::env::var_os(&self.mnemonic_env).is_some() {", "if false {")],
+            # Task 3 moved the refusal under the setting (verdict_key's plain-variable branch)
+            [(LIB, "            if !self.allow_seed_in_variable {\n", "            if false {\n")],
             SEEDF,
             "plain variable",
         ),
