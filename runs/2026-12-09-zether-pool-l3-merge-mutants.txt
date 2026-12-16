@@ -29,3 +29,7 @@ A8-kem-version-zero-when-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/cap
 A8-door-kem-version-always | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
 A8-second-load-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys second_load_checks_its_bytes
 11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 40dd9227c (name | outcome | test)
+cxf5-contract-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody attesting_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
