@@ -290,11 +290,22 @@ class ComposeStatic(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cfg = {c: compose_config(*c) for c in CHOICES}
+        # both profiles first: the other choices may not evaluate (compose refuses a depends_on on a service of a
+        # profile that is off), which test_p16_each_choice_evaluates reports, so the rows below still run on `both`
+        cls.cfg, cls.err = {}, {}
+        for c in CHOICES:
+            try:
+                cls.cfg[c] = compose_config(*c)
+            except AssertionError as e:
+                cls.err[c] = str(e)
         cls.both = cls.cfg[("node", "verifier")]["services"]
         cls.raw = text(COMPOSE)
 
+    def test_p16_each_choice_evaluates(self):
+        self.assertEqual(self.err, {}, "P16: every profile choice evaluates on its own (a service needs the other?)")
+
     def test_p16_two_services_each_its_profile_none_without_one(self):
+        self.assertEqual(self.err, {}, "P16: every profile choice evaluates")
         self.assertEqual(self.cfg[()].get("services", {}), {}, "P16: with no profile nothing starts")
         self.assertEqual(set(self.both), set(SERVICES.values()), "P16: exactly the two services")
         for prof, name in SERVICES.items():
