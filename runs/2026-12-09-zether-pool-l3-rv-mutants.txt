@@ -135,3 +135,12 @@ RR2-2-outgoing-name-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped
 RR2-4-enabled-above-the-slots | killed | ../../scripts/capped node --test test/zether-pool-typed.test.js
 RR2-5-comment-regions-read | killed | python3 scripts/test_vector_refusals.py
 7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit 11bc910ff (name | outcome | test)
+c7-reader-by-substring | killed | python3 scripts/test_vector_refusals.py
+FR1-4-key-per-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
+RR2-5-comment-regions-read | killed | python3 scripts/test_vector_refusals.py
+RR3-1-partial-reader-named | killed | python3 scripts/test_vector_refusals.py
+RR3-2-strings-read | killed | python3 scripts/test_vector_refusals.py
+RR3-2-block-comments-not-nested | killed | python3 scripts/test_vector_refusals.py
+RR3-4-keys-indexed-by-the-first-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

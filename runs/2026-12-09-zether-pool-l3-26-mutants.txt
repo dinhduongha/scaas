@@ -12,3 +12,7 @@ rfp-request-ak-bound-stricter | killed | CARGO_INCREMENTAL=0 ../../scripts/cappe
 rfp-undeclared-list | killed | python3 scripts/vector_refusals.py --check
 rfp-reader-renamed | killed | python3 scripts/vector_refusals.py --check
 12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 26 mutants at commit 11bc910ff (name | outcome | test)
+rfp-requests-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows", ": got 31, want 30"]]'
+rfp-checks-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows", ": got 26, want 25"]]'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
