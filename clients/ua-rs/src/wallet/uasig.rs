@@ -44,7 +44,7 @@ impl Slot<'_> {
 }
 
 /// The kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data (CTR-UA-0017).
-fn stored(kind: u16) -> bool {
+pub fn stored_kind(kind: u16) -> bool {
     matches!(kind, 0x0110..=0x0113 | 0x0130..=0x0135 | 0x0141)
 }
 
@@ -100,7 +100,7 @@ pub fn ua_sig(
         return Err(Error::Argument);
     }
     let signature = super::webauthn::answer(key, &ua_request(kind, purpose, digest)?)?;
-    let bare = stored(kind)
+    let bare = stored_kind(kind)
         || is_portable_purpose(purpose)
         || portable_record_purposes().contains(purpose)
         || *purpose == purpose_tag("member")?;
@@ -980,7 +980,7 @@ pub(super) fn sign_app_digest(
         &super::sign::app_chain_request(kind, purpose, &digest)?,
     )?;
     Ok(UASig {
-        key_data: if stored(kind) { vec![] } else { key_data },
+        key_data: if stored_kind(kind) { vec![] } else { key_data },
         signature,
         members: vec![],
     })
@@ -1087,7 +1087,7 @@ pub(super) fn verify_app_digest(
             .is_ok();
     }
     // `UARegistry._derived`: a stored kind's key from its record, `keyData` empty; any other kind's key data hashing to the id
-    let key = match (stored(kind), sig.key_data.is_empty()) {
+    let key = match (stored_kind(kind), sig.key_data.is_empty()) {
         (true, true) => key_data,
         (false, false) => sig.key_data.clone(),
         _ => return false,

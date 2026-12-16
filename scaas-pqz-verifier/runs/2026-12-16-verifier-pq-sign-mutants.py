@@ -23,6 +23,12 @@ SECRET = f"{SVC} --test secret_file"
 SEEDF = f"{SVC} --test seed_file"
 NORMAL = f"{SVC} --test normal_mode"
 USABLE = f"{SVC} --test usable"
+SDK_VERDICT = (
+    f"cd clients/scaas-sdk && {CAP} -j2 --features pqz --test confidential_pqz verdict_of_a_stored_key"
+)
+VERDICT = "clients/scaas-sdk/src/confidential/verdict.rs"
+RPC_NODE = f"cd clients/scaas-rpc && {CAP} -j2 --test node verifier"
+NODE = "clients/scaas-rpc/src/node.rs"
 ANVIL_Q11 = (
     f"export PATH=$HOME/.foundry/bin:$PATH && {SVC} --test anvil verifier_ua_usable_before_it_serves -- --ignored"
 )
@@ -345,6 +351,64 @@ TASKS = {
             ],
             USABLE,
             "the UA id in",
+        ),
+    ],
+    "4a": [
+        (
+            "4a the answer's keyData attached (the stored key)",
+            [(VERDICT, '"sig": {"keyData": hex(&key_data), "signature"', '"sig": {"keyData": hex(&key), "signature"')],
+            SDK_VERDICT,
+            "attached with empty keyData",
+        ),
+        (
+            "4a the empty-keyData check removed",
+            [(VERDICT, "if !key_data.is_empty() {\n            return None;", "if false {\n            return None;")],
+            SDK_VERDICT,
+            "keyData filled",
+        ),
+        (
+            "4a the stored key replaced by the answer's",
+            [(VERDICT, "x.key_code.strip_prefix(&[0])?.to_vec()", "key_data.clone()")],
+            SDK_VERDICT,
+            "the stored key's verdict",
+        ),
+    ],
+    "4b": [
+        (
+            "4b the signature put back into the compare",
+            [(NODE, "        o.remove(\"validUntil\");\n    }\n    Some(c)\n", "        o.remove(\"validUntil\");\n    }\n    Some(serde_json::json!([c, v[\"pqzVerdictSig\"][\"signature\"]]))\n")],
+            RPC_NODE,
+            "two signatures, verdict: no majority",
+        ),
+        (
+            "4b validUntil put back into the compare",
+            [(NODE, "        o.remove(\"validUntil\");\n", "        let _ = o.get(\"validUntil\");\n")],
+            RPC_NODE,
+            "two clocks, verdict: no majority",
+        ),
+        (
+            "4b the content left out of the compare",
+            [(NODE, "let mut c = v[\"pqzVerdict\"].clone();", "let mut c = Value::Null;")],
+            RPC_NODE,
+            "another epoch, verdict: a majority",
+        ),
+        (
+            "4b the well-formedness check removed",
+            [(NODE, "    if !well_formed(v) {\n", "    if false && !well_formed(v) {\n")],
+            RPC_NODE,
+            "no pqzVerdict, verdict: a majority",
+        ),
+        (
+            "4b the check cut to validUntil alone",
+            [(NODE, "    hex(\"token\", 40)\n", "    uint(\"validUntil\", 64) || hex(\"token\", 40)\n")],
+            RPC_NODE,
+            "only validUntil, verdict: a majority",
+        ),
+        (
+            "4b the first answer of the group returned, not the median",
+            [(NODE, "group.get(k / 2)", "group.first()")],
+            RPC_NODE,
+            "the median, whatever the order",
         ),
     ],
 }

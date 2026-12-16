@@ -191,8 +191,8 @@ pub use uasig::{
 #[cfg(feature = "wallet")]
 pub use uasig::{
     membership_sig, membership_sig_current, msig_combine, msig_sig, msig_sig_app, msig_sig_current,
-    msig_slot_sig_current, msig_update_typed_data, registration_typed_data, ua_sig, ua_sig_app,
-    Slot, UaSigRequest,
+    msig_slot_sig_current, msig_update_typed_data, registration_typed_data, stored_kind, ua_sig,
+    ua_sig_app, Slot, UaSigRequest,
 };
 #[cfg(feature = "wallet")]
 pub use vault::{check_passphrase, PrfEnvelope, Unlock, Vault};
