@@ -121,7 +121,7 @@ that run's chain for its gas rows.
   weakening settings are keys of the configuration file, never environment variables.
 - Heavy commands through `scripts/capped`, foreground. No timing run: Q10 records gas from receipts, nothing else.
 - **Mutants** ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one runner
-  `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`, one list per task; one
+  `runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`, one list per task; one
   mutant per refusal, each naming the test that must kill it.
 - **The pqz gate is not run:** no file of its paths is edited.
 - A new dependency follows [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) and the crate's `deny.toml`; the two

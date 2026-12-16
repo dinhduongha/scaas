@@ -2,13 +2,13 @@
 """verifier-pq-sign mutants (plan docs/superpowers/plans/2026-12-16-verifier-pq-sign.md; ARCH-POS-0023 through
 scripts/mutant_guard.py, by runs/mutants_lib.py): one list per task, one mutant per refusal, each naming the test that must
 kill it (its `expect` text). mutants_lib writes runs/2026-12-16-verifier-pq-sign-<task>-mutants.txt and a git-ignored .log.
-  VPS_TASK=<task> python3 -I scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py check | run [name...]"""
+  VPS_TASK=<task> python3 -I runs/2026-12-16-verifier-pq-sign-mutants.py check | run [name...]"""
 
 import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runs"))
 from mutants_lib import main
 

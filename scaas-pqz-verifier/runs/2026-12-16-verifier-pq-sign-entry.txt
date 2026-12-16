@@ -98,3 +98,5 @@ No reader holds a bound below 3,309 bytes; no node edit is needed (a need there 
 - The plan names the runner `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`;
   mutants_lib writes its records beside itself (`runs/2026-12-16-verifier-pq-sign-<task>-mutants.txt`), and the CI sweep
   (.github/workflows/mutants.yml:64) accepts a runner under `runs/` only.
+- 2026-12-16, before the round's CI sweep: the runner moved to `runs/2026-12-16-verifier-pq-sign-mutants.py` (its root
+  `parents[1]`), so mutants.yml can dispatch it; every task's list loads (`check`).
