@@ -16,12 +16,17 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
   in a git-ignored `docker/.env` made from the committed example may hold `node`, `verifier` or `node,verifier`.
   Neither service requires the other: no `depends_on` between them, each with its own RPC node list and its own
   health check, each healthy alone; together they share the bundle's network.
-- (c) **The verdict key.** The verifier's keystore is a secret file mounted into the verifier container only, and the
-  name and value of its password variable exist in that container only. The node container has no mount, variable,
+- (c) **The verdict key.** The verifier's keystore is a secret file mounted into the verifier container only. Its
+  password is a second secret file mounted into that container only: the service reads the password from the file a
+  `…_FILE` variable names, so the container's environment holds a path and never the password. The variable that
+  holds the password itself stays for local use outside the bundle. The node container has no mount, variable,
   volume or network path that gives it the key. The node's lane key is the node's own and is never mounted into the
   verifier.
-- (d) **One image per parameter set.** The verifier image takes `PQZ_SET` as a build argument; the image of a set
-  carries only the reviewed PQZ library of that set (the pin the Nethermind image uses) and says its set in a label.
+- (d) **One image per parameter set.** The verifier image takes `PQZ_SET` as a build argument and says its set in a
+  label. The service links the PQZ library statically, so the build checks the library built beside the service
+  from the same tree, toolchain and set against that set's reviewed pin (the one the Nethermind image uses), and the
+  service runs its self-test at start. A pinned hash of the verifier binary per set is PLANNED, a later round, once
+  the builds are reproducible.
 - (e) **No secret** in an image layer, a build argument, a label or a committed file: the committed files hold names
   of variables and files only.
 - (f) **Local images.** The images are built on the operator's machine and never pushed to GitHub
@@ -29,6 +34,9 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
 - (g) **Unchanged rules bind the bundle too:** both services take a list of RPC nodes
   ([ARCH-POS-0015](ARCH-POS-0015.md)); the bundle adds no route, proxy or log that could answer for a ciphertext
   ([ARCH-POS-0013](ARCH-POS-0013.md)); its files name no consumer of the node.
+
+- (h) **The test chain without the PQZ precompile** is the stock Nethermind image with no plugin: no PQZ, ML-DSA or
+  Falcon precompile, so the software paths of [ARCH-POS-0018](ARCH-POS-0018.md) run there too.
 
 **Status.** SPECIFIED, nothing built. Plan:
 [superpowers/plans/2026-12-16-node-verifier-docker.md](../superpowers/plans/2026-12-16-node-verifier-docker.md), which
@@ -41,4 +49,6 @@ with the real service signing the verdicts.
 gateway; Docker files beside the crates would spread one bundle over three directories.
 **Source.** Owner 2026-12-14: one compose bundle and one configuration flag start both; two processes; the verdict key
 in the verifier process only. Owner 2026-12-16: two containers and two images; every Docker file under `docker/`; the
-compose file named `docker-compose.yml`; a profile per service, so that the verifier also runs alone; `PQZ_SET` as the verifier's build argument; images built locally only.
+compose file named `docker-compose.yml`; a profile per service, so that the verifier also runs alone; `PQZ_SET` as the verifier's build argument; images built locally only. Owner 2026-12-16, on the plan's three
+questions: the library check of (d) as planned, the binary's own pin later; the stock image of (h); the password
+from a secret file as in (c), a change in `scaas-pqz-verifier` that the plan builds.

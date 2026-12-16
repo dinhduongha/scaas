@@ -1042,8 +1042,9 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
   verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each
   listener is published on the host's loopback only; wider exposure is the operator's reverse proxy.
-- **Secrets.** The committed files hold names only. The verdict keystore is a secret file mounted into the verifier
-  container only, and its password variable is set in that container only; the node's lane keystore and its
+- **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
+  into the verifier container only; the verifier's environment names the password file and never holds the
+  password; the node's lane keystore and its
   variables are the node's only. Neither container can read the other's.
 - **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
   and a CPU limit, a restart policy and a health check that turns healthy only after the process passed its start

@@ -10,8 +10,8 @@ service signed.
 
 **Architecture:** two images, two containers, two trust roles ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)).
 Every Docker file is under `docker/`; the build context is the repository root, cut down by an allowlist. The crates
-are not edited: the images run the binaries as built today, with the configuration files and secrets the crates
-already define. The verifier image reuses the reviewed-library check of the Nethermind image
+are not edited, with one exception the owner ruled (Task 1a: the verifier reads its keystore password from a secret
+file): the images run the binaries with the configuration files and secrets the crates define. The verifier image reuses the reviewed-library check of the Nethermind image
 (`pqz-core/nethermind/Dockerfile`, `build-image.sh`): same pinned Rust image, same per-set pin in
 `Nethermind.Pqz/SelfTest.cs`. The compose file gives each service its own profile, its own network identity, its own
 secrets and its own limits; nothing in it makes one service need the other.
@@ -33,7 +33,8 @@ scripts of `smartcontracts/evm/script/`.
 crate builds, today's route and probe).
 
 **Status:** PLAN, not started (2026-12-16), not reviewed. The rule is **SPECIFIED**; Parts A to C are this round;
-Part D is **PLANNED**, a later round. Nothing here changes cryptographic code; the two services stay **UNAUDITED**
+Part D is **PLANNED**, a later round. Task 1a changes the verifier's start-up (how the keystore password is read), nothing of its checks or its signing;
+the two services stay **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), and a bundle around them does not change that label.
 
 **Branch:** `docker-bundle`, its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`,
@@ -47,7 +48,8 @@ needs; Part D does not block it.
 
 | Builds | Does not build (who does) |
 |---|---|
-| `docker/scaas-node/Dockerfile`, `docker/scaas-pqz-verifier/Dockerfile`, each with its `Dockerfile.dockerignore` | any change under `scaas-node/`, `scaas-pqz-verifier/`, `clients/`, `pqz-core/`, `smartcontracts/evm/src/` (a need found there stops the task and is reported) |
+| `docker/scaas-node/Dockerfile`, `docker/scaas-pqz-verifier/Dockerfile`, each with its `Dockerfile.dockerignore` | any change under `scaas-node/`, `clients/`, `pqz-core/`, `smartcontracts/evm/src/` (a need found there stops the task and is reported) |
+| the verifier's password from a secret file (Task 1a, the one edit in `scaas-pqz-verifier/`) | any other change in that crate |
 | `docker/build.sh`: the capped local build and the checks after it | an image pushed anywhere; a CI job that builds an image ([ARCH-POS-0027](../../decisions/ARCH-POS-0027.md)) |
 | `docker/docker-compose.yml`, `docker/env.example`, `docker/README.md` | a reverse proxy, TLS termination, a log shipper, a metrics stack (the operator's) |
 | `docker/test_bundle.py`: the static and the image tests; `docker/e2e.sh`: the run beside the Nethermind copy | the lean verifier service and its mailbox (its own plan); a second node sample on the pull path (Part D) |
@@ -60,7 +62,8 @@ needs; Part D does not block it.
 - **F2.** The verifier has two routes, both `POST`; it has no health route. `main` binds the listener only after the
   keystore opened, every `rpc_urls` endpoint answered the pinned `chain_id`, and `check_pins` passed (the self-test,
   the registry's generation and `chainUid`). A listener that accepts is therefore a start that passed.
-- **F3.** The verifier reads its keystore password from an environment variable only (`keystore_password_env`).
+- **F3.** The verifier reads its keystore password from an environment variable only (`keystore_password_env`);
+  Task 1a adds the file form (owner ruling 3).
 - **F4.** The node serves `/healthz` and `/readyz` on `admin_bind`. A non-empty `admin_bind`, `submit` or `indexer`
   requires `[external_pull]` (`config.rs`, the legacy rule). A gateway-only node without the pull path has no admin
   listener.
@@ -90,7 +93,7 @@ bundle up (Part C's harness).
 | P1 | **No secret in an image**: no layer, build argument, label or history line of either image holds a secret. A canary secret placed in the context before the build (an untracked `docker/.env`, a keystore under `scratchpad/`, a variable in the builder's environment) is in no layer and no `docker history --no-trunc` line | image | 3 |
 | P2 | **No secret in a committed file**: every assignment in `docker/env.example` has an empty value or a non-secret one from a fixed list (profile names, a set name, a file path, a port); the compose file takes every secret from a `secrets:` file or a variable, never a literal; no machine path | static | 3, 5 |
 | P3 | **The context is an allowlist**: each `Dockerfile.dockerignore` starts from `*` and re-admits only what its Dockerfile copies; `.git`, `.env*`, `scratchpad/`, `runs/`, `target/` are in no context | image (P1's canary), static | 1, 2, 3 |
-| P4 | **The verdict key is the verifier's only**: with both up, the node container has no mount, secret, volume or variable of the verifier's (by `docker inspect` of both), cannot read the keystore's path, and shares no writable volume with the verifier; the verifier has none of the node's (lane keystore, passphrase, gateway secret) | static, run | 5, 6 |
+| P4 | **The verdict key is the verifier's only**: with both up, the node container has no mount, secret, volume or variable of the verifier's (by `docker inspect` of both), cannot read the keystore's or the password file's path, and shares no writable volume with the verifier; the verifier has none of the node's (lane keystore, passphrase, gateway secret) | static, run | 5, 6 |
 | P5 | **Non-root**: each image's configured user is a fixed numeric non-zero uid; in the running container the process's uid is that one; the root file system is read-only, every capability dropped, `no-new-privileges` set; only the node's store volume is writable | image, static, run | 1, 2, 5, 6 |
 | P6 | **Limits**: each service has a memory limit and a CPU limit, a restart policy and a size-bounded log; the running containers carry them | static, run | 5, 6 |
 | P7 | **Health**: each service has its own health check that is healthy only after the process passed its start checks; a verifier whose configuration pins another `chain_id` never turns healthy, and neither does a node whose store is missing | static, run | 5, 6 |
@@ -104,12 +107,14 @@ bundle up (Part C's harness).
 | P15 | **Local only** ([ARCH-POS-0027](../../decisions/ARCH-POS-0027.md)): the built images have empty `RepoDigests`; no file of the repository pushes one; no workflow builds one | image, static | 1, 2, 5 |
 | P16 | **Three modes, neither needs the other**: the compose file has exactly the two services, each under its own profile (`node`, `verifier`); with no profile nothing starts; no `depends_on`, shared volume or shared secret between them; `--profile verifier` brings the verifier up healthy with no node container, `--profile node` the node healthy with no verifier container, both profiles both, on one compose network | static, run | 5, 6 |
 | P17 | **Loopback by default**: every published port is bound to the host's loopback; the verifier's listener is reachable from the node by its service name when both run | static, run | 5, 6 |
+| P19 | **The password from a file** (owner ruling 3): when the `…_FILE` form names a file, the service's password is that file's bytes; both forms set, or the file missing, unreadable, empty or above its byte bound, is a named refusal at start that prints neither the password nor the file's content; the env form alone works as before; in the bundle the verifier uses the file form, and `docker inspect` of the running verifier container (its environment, its configuration, its labels) holds no byte string equal to the password | crate tests, run | 1a, 5, 6 |
 | P18 | **The bundle works**: beside a Nethermind copy without the PQZ precompile, an `OFFCHAIN` token accepts a debit whose verdict the bundle's verifier signed, once asked directly and once through the node's gateway; a verdict signed by a key that is not the token's verifier is refused by the token, and a verifier the token does not name signs nothing | run | 7 |
 
 ## Global Constraints
 
-- **Docs and Docker files only.** No crate, contract or core edit. A task that needs one (a health route, a password
-  file, a setting) stops and reports it with the fact that requires it.
+- **Docs and Docker files only, plus Task 1a.** No other crate, contract or core edit. A task that needs one (a
+  health route, a setting) stops and reports it with the fact that requires it. Task 1a's cargo commands go through
+  `scripts/capped`, foreground.
 - **Docker bypasses `capped`** (AGENTS.md "Machine"). Every `docker build` carries the memory cap and `-j 2`; every
   `docker run` and every service a memory and a CPU limit. One build at a time. A build the cap kills is reported
   with its numbers, not rerun higher (open point 5). No `sleep` or `until` loop that could match itself: a wait is
@@ -139,18 +144,24 @@ bundle up (Part C's harness).
 - **G-static:** `python3 docker/test_bundle.py static` (needs the Docker CLI, builds nothing).
 - **G-image:** `docker/build.sh` for the images the task touches, then `python3 docker/test_bundle.py image`.
 - **G-run:** `docker/e2e.sh` (Part C).
+- **G-svc** (Task 1a): from `scaas-pqz-verifier`, `../scripts/capped cargo test --offline --locked -j2`, then
+  `../scripts/capped cargo clippy --offline --locked --all-targets -- -D warnings`. No file of the pqz gate's paths
+  is edited, so that gate is not run.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`,
   `python3 scripts/decisions_split.py --check`.
 
 ## Controller calls (the owner may override each)
 
-1. **P9 is checked on a library built beside the service**, because the service links the library statically (F1):
+1. **(Owner ruling 1, 2026-12-16.) P9 is checked on a library built beside the service**, because the service links the library statically (F1):
    the build makes `libpqz_ffi.so` from the same context, Rust image and set (the Nethermind Dockerfile's own
    target, reused, not copied), requires the set's `ExpectedLibrarySha256`, and only then builds the service from
    that tree. It proves the core sources and the toolchain are the reviewed ones; it does not pin the service
-   binary's own bytes. Owner question 1 has the other reading.
-2. **The password stays a variable** (F3): the keystore is a compose secret file of the verifier; its password is a
-   variable set on the verifier service only, read from the git-ignored `docker/.env`. Owner question 3.
+   binary's own bytes: that pin is Part D's D5.
+2. **(Owner ruling 3.) The password is a secret file in the bundle:** the keystore and its password are two compose
+   secret files of the verifier only; the verifier's environment holds the password file's path. Task 1a's own
+   calls: the file's bytes are the password exactly, with no trimming (the password may be any bytes, as today; the
+   README says to write the file without a trailing newline); the file is read within a byte bound before anything
+   is allocated for it; both forms set is a refusal, never a preference.
 3. **The node's health check follows its configuration** (F4): a node with an admin listener is probed on
    `/healthz`; the bundle's default node configuration is gateway-only, without the pull path, and is probed on its
    gateway listener. Task 0 confirms the gateway binds only after the start checks; if it does not, the task stops
@@ -158,8 +169,9 @@ bundle up (Part C's harness).
 4. **The node's sample configuration names the bundle's verifier** as one `[pqz_verifier] endpoints` entry, by its
    service name. With the profile `verifier` off, that endpoint does not answer and the node behaves as built (F7).
    The README says so and shows the line to remove for a node that never serves `OFFCHAIN` tokens.
-5. **The copy "without the PQZ precompile" is the stock pinned Nethermind image**, no plugin, started by `copy.sh`
-   with its stock genesis: the chain an operator without our precompile has. Owner question 2.
+5. **(Owner ruling 2.) The copy "without the PQZ precompile" is the stock pinned Nethermind image**, no plugin,
+   started by `copy.sh` with its stock genesis: no PQZ, ML-DSA or Falcon precompile, so the software paths of
+   ARCH-POS-0018 run there too. Task 6 reports what the stock copy lacks.
 6. **Part C reaches the copy by attaching the bundle's two services to the copy's network** at run time; no port of
    the copy is published for it. How (an override file under `docker/`, or an external network named by a
    variable) is the implementer's, under P16 and P17.
@@ -219,6 +231,28 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   `-j 2` removed. Each killed by the test of its property.
 - [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record.
 
+### Task 1a: The verifier reads its password from a secret file (P19; owner ruling 3)
+
+The one crate change of this plan, in `scaas-pqz-verifier/` only. The form is the owner's: a `…_FILE` variable names
+a file; the variable that holds the password itself stays. How the configuration names it is the implementer's,
+under P19 and the crate's rule that the configuration holds names and paths, never a secret.
+
+- [ ] **Step 1 (red):** tests in the crate, beside `tests/keystore.rs`: the positive control (the env form opens a
+  test keystore); the file form opens the same keystore with the same password bytes, including a password with a
+  trailing newline byte and one that is not UTF-8; then one change each: both forms set, the file missing, a
+  directory in its place, an empty file, a file one byte above the bound: each a named refusal whose text holds
+  neither the password nor any byte of the file. Run: the file-form tests fail.
+- [ ] **Step 2:** build it: the password buffer zeroed after the key is built, as the env form's is; nothing of the
+  file logged; no other start-up step moved.
+- [ ] **Step 3:** `pqz-verifier.example.toml` and the crate's `README.md` (the keystore rules at start: the two
+  forms, the bound, "exactly the file's bytes"); a Change on
+  [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md), where the keystore rules at start are recorded.
+- [ ] **Step 4:** G-svc (the built suites stay green), G-fmt, G-docs.
+- [ ] **Step 5:** mutants: the "both forms set" refusal removed (the env value silently wins); the bound removed;
+  the empty-file refusal removed; the file's content put into the error text. Each killed by its own test.
+- [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record. P19's run-time
+  half (`docker inspect` holds no byte string equal to the password) is Task 6's.
+
 ### Task 2: The verifier image, one per set (P3, P5, P8, P9, P10, P15)
 
 - [ ] **Step 1 (red):** add the tests of P9 and P10: a build with a wrong expected hash fails in the Dockerfile
@@ -270,8 +304,9 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
 - [ ] **Step 2:** write `docker/docker-compose.yml`. Required, beyond the properties' rows: its own project name;
   the images by the tags `docker/build.sh` writes, never built by `up`; each service's configuration file mounted
   read-only from a path a variable names; the verifier's keystore as a `secrets:` file granted to the verifier
-  only, the node's lane keystore as one granted to the node only; each service's secret variables listed on that
-  service only; the node's store on a named volume of the node only; one bundle network; `PQZ_SET` choosing the
+  only, its password as a second one, also the verifier's only, with the `…_FILE` variable set to its mounted path
+  (P19); the node's lane keystore as a secret granted to the node only; each service's secret variables listed on
+  that service only; the node's store on a named volume of the node only; one bundle network; `PQZ_SET` choosing the
   verifier's image tag.
 - [ ] **Step 3:** write `docker/env.example` (F9: this name): `COMPOSE_PROFILES`, `PQZ_SET`, the paths of the two
   configuration files and of the secret files, the names of the secret variables with empty values. Check
@@ -279,13 +314,12 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
 - [ ] **Step 4:** write `docker/README.md`: the three commands
   (`docker compose -f docker/docker-compose.yml --profile node up -d --wait`, the same with `--profile verifier`,
   and with both), `COMPOSE_PROFILES` as the alternative; the build; the one-off `store init`; the files an operator
-  writes and who may read them; the operator rules of P11; the known limits (the password variable is visible to
-  whoever may inspect the verifier container; behind a proxy or the Docker bridge the verifier's per-address rate
+  writes and who may read them; the operator rules of P11; the known limits (behind a proxy or the Docker bridge the verifier's per-address rate
   limit sees one address; today's verdict route is unauthenticated, so the loopback default of P17 is the guard
   until the lean service is built); **UNAUDITED**.
 - [ ] **Step 5:** the CI row and step of controller call 7. G-static green; G-fmt; G-docs.
-- [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password variable on
-  the node; a volume shared by both; `user` removed; `read_only` removed; a memory limit removed; a health check
+- [ ] **Step 6:** mutants, one per property: the verifier's secret granted to the node; the password file granted
+  to the node; the verifier given the password as a variable instead of the file; a volume shared by both; `user` removed; `read_only` removed; a memory limit removed; a health check
   removed; a health check that always passes; `depends_on` from the verifier to the node, and the reverse; a
   service without a profile; a port published on all interfaces; a single-URL variable added; a third service
   added; a consumer's name in a comment; a literal secret in the compose file; `build:` added to a service.
@@ -303,11 +337,13 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
      `OFFCHAIN` token whose verifier is the UA of a throwaway verdict key made here;
   3. the run-time files outside the repository: the verifier's configuration (the copy's RPC as a one-entry list,
      the chain id, `chain_uid`, the registry and its generation, the release of the token → the set), its keystore
-     and password; the node's gateway-only configuration (controller calls 3 and 4), its lane keystore funded with
+     and its password file; the node's gateway-only configuration (controller calls 3 and 4), its lane keystore funded with
      gas only, its gateway secret; `store init` as a one-off container;
   4. the three modes in turn, each `up --wait` then `down`: verifier alone (P16: healthy, no node container),
      node alone (healthy, no verifier container), both;
-  5. with both up: P4 (inspect both; the node container cannot read the keystore path), P5 (uids, read-only root),
+  5. with both up: P4 (inspect both; the node container cannot read the keystore path or the password file),
+     P19 (the password's bytes appear nowhere in `docker inspect` of the verifier container; the positive control
+     first: the same search finds a marker variable set on that container), P5 (uids, read-only root),
      P6 (limits as inspected), P17 (the node resolves and reaches the verifier by name; the published ports answer
      on loopback only);
   6. P7's negatives, one change each against the healthy control: a verifier configuration pinning another
@@ -317,7 +353,7 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
 - [ ] **Step 2:** make it pass. Whatever needs a crate change stops the task (Global Constraints).
 - [ ] **Step 3:** G-run to stage 7, G-static, G-fmt.
 - [ ] **Step 4:** mutants on the harness's own checks: the P4 assertion inverted target (it inspects the verifier
-  instead of the node); a P7 negative that reuses the healthy configuration; the teardown removed (the next run must
+  instead of the node); the verifier started with the password in a variable (P19's search must find it); a P7 negative that reuses the healthy configuration; the teardown removed (the next run must
   refuse a copy that is up). And the Task 5 mutants that only a run can kill, if any survived G-static.
 - [ ] **Step 5:** commit, mutants, record.
 
@@ -373,32 +409,37 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   verifier, outside this repository like the rest of the live stack.
 - **D3. The node's second sample:** submit + indexer on the pull path by URL (the older `TODO.md` row), with the
   admin listener and `/readyz` as its health check.
+- **D5. A pinned hash of the verifier binary per set** (owner ruling 1): once the builds are reproducible, four
+  reviewed pins and a build that refuses any other binary; until then P9 as built.
 - **D4. The lean verifier service in the bundle:** its record store's volume and its mailbox adapters, when its
   plan is built; the health check moves to whatever route that service specifies.
 
 ## Open points
 
-1. **P9's reading** (controller call 1): owner question 1.
+1. **P9's reading** (controller call 1): ruled; the binary's own pin is D5.
 2. **The node's health without the pull path** (F4, controller call 3): the admin listener, where `/healthz` lives,
    cannot be switched on without `[external_pull]`. The plan probes the gateway listener for a gateway-only node.
    Giving such a node its admin listener is a change in the node, for the node's own round.
-3. **The password as a variable** (F3, controller call 2): owner question 3.
+3. **The password** (F3, controller call 2): ruled; Task 1a.
 4. **What the stock copy lacks beyond the PQZ precompile** (controller call 5): Task 6's stage 2 is where it shows.
    If the deploy or the `OFFCHAIN` token needs a precompile the stock image has not (ML-DSA, Falcon), the task
-   reports which, and ARCH-POS-0018's software path or owner question 2's other reading decides.
+   reports which; ARCH-POS-0018's software path is the rule there (owner ruling 2).
 5. **The build's memory cap:** `build-image.sh` builds at 4 GB; AGENTS.md's cap is 3 GB since 2026-12-01. The plan
    starts at 3 GB; a kill is reported with its numbers.
 6. **ARCH-POS-0045's id** was free on every local and remote-tracking branch on 2026-12-16; a branch that takes the
    same number before this one merges renumbers the later one.
 
-## Owner questions
+## Owner rulings (2026-12-16, on this plan's three questions)
 
-1. **The reviewed-library check for a statically linked service.** The Nethermind image pins the bytes of
-   `libpqz_ffi.so`; the verifier has no such file. This plan checks that library built beside the service from the
-   same tree, toolchain and set, plus the service's own start-up self-test. The stronger reading is a pinned hash
-   of the verifier binary itself per set (a reproducible build and four new reviewed pins in a new file). Which?
-2. **"A chain without the PQZ precompile"**: the stock Nethermind image with no plugin at all (this plan), or the
-   plugin image with only the PQZ operations unscheduled (ML-DSA and Falcon precompiles still present)?
-3. **The verdict keystore's password** is read from a variable only. Is a variable set on the verifier container
-   enough, or should the service also read it from a secret file (a change in `scaas-pqz-verifier`, outside this
-   plan)?
+1. **The reviewed-library check for a statically linked service.** The plan's check stands: the library built beside
+   the service from the same tree, toolchain and set against the set's pin, plus the service's start-up self-test.
+   A pinned hash of the verifier binary per set is PLANNED for a later round, once builds are reproducible (D5).
+2. **"A chain without the PQZ precompile"** is the stock Nethermind image with no plugin at all: no ML-DSA or
+   Falcon precompile either, so the software paths of ARCH-POS-0018 run too. Task 6 reports what the stock copy
+   lacks.
+3. **The verdict keystore's password** is also read from a secret file: a `…_FILE` variable names a file mounted
+   into the verifier container only, like the verdict key. The variable form stays for local use. The change in
+   `scaas-pqz-verifier` is a task of this plan (Task 1a), red first, with its mutants and a test that the password
+   is not visible in `docker inspect` of the verifier container when the file form is used.
+
+ARCH-POS-0045 is confirmed `owner: yes`.
