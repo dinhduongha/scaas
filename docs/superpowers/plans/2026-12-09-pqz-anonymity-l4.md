@@ -1797,7 +1797,11 @@ revision as the control. Mutant `revise-builds-after-dead`, killed by it.
 
 **Added (re-review 8; Codex Z-25, Z-27, P4-34, P4-35, P4-36, P4-37, Opus P4-34).** Further properties of
 `Op::revise` (OPL §5's row). With every relayer of the list holding a live job of the operation it answers
-`NoFreeRelayer`, zero proofs and posts, the kept choice unchanged. Its `submit` checks eligibility again (the
+`NoFreeRelayer`, zero proofs and posts, the kept choice unchanged.
+`NoFreeRelayer` is a new `SdkError` variant; its stable `code()` and its appended row in the SDK's error table
+([CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)) come with `Op::revise`, in whichever pool's round builds it
+first (re-review 9, RR9-6).
+Its `submit` checks eligibility again (the
 Zether plan's `revise_submit_after_dead_adds_nothing`, built with the call). On an Imported row before
 `follow_imported` it is `Argument` with zero reads, proofs and sends, and after it without the sealed chosen change
 `Argument` too. Its quote is fetched before the arithmetic check, its request trace is equal for a success and each
