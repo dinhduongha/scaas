@@ -179,6 +179,18 @@ test("custody: Task 4's rows unchanged, roles 2 and 3 appended", () => {
   );
 });
 
+test("custody: every structure's enabled word is one a registry update stores (re-review RR2-4, CTR-UA-0044)", () => {
+  // UAMsigSlots: no bit at or above the slot count, at most 16 enabled
+  for (const row of custody.checks)
+    for (const s of row.structures ?? []) {
+      const n = BigInt(msigStructure(s.keyData).members.length);
+      const en = BigInt(s.enabled);
+      let on = 0;
+      for (let b = en; b !== 0n; b &= b - 1n) on++;
+      assert.ok(en >> n === 0n && on <= 16, `${row.name}: enabled ${s.enabled} over ${n} slots`);
+    }
+});
+
 test("custody: the cosigner's check gives every row's outcome", () => {
   assert.equal(custody.checks.length, 25);
   for (const row of custody.checks) {

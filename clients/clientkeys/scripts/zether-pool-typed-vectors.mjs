@@ -490,12 +490,15 @@ const custodyStructure = (names) =>
         .sort((x, y) => (x.id < y.id ? -1 : 1)),
     ),
   );
-/** The `enabled` word (big-endian, bit i = slot i) of the first structure with slot `name` off, every other on. */
-const enabledWithout = (name) => {
-  const ids = ["A", "B", "C"].map((n) => custodyMember(n, CUSTODY_KINDS[n]).id).sort((x, y) => (x < y ? -1 : 1));
-  const i = ids.indexOf(custodyMember(name, CUSTODY_KINDS[name]).id);
-  return "0x" + ((1n << 256n) - 1n - (1n << BigInt(i))).toString(16).padStart(64, "0");
+/** The `enabled` word (big-endian, bit i = slot i) of the structure of `names` with slot `off` off (none: every slot
+ *  on); re-review RR2-4 (CTR-UA-0044, `UAMsigSlots`): no bit at or above the slot count, as a registry update stores it. */
+const enabledOf = (names, off) => {
+  const ids = names.map((n) => custodyMember(n, CUSTODY_KINDS[n]).id).sort((x, y) => (x < y ? -1 : 1));
+  const all = (1n << BigInt(ids.length)) - 1n;
+  const bit = off ? 1n << BigInt(ids.indexOf(custodyMember(off, CUSTODY_KINDS[off]).id)) : 0n;
+  return "0x" + (all - bit).toString(16).padStart(64, "0");
 };
+const enabledWithout = (name) => enabledOf(["A", "B", "C"], name);
 function custodyScenario() {
   const first = custodyStructure(["A", "B", "C"]);
   const msig = hex(deriveUA(0x0120, fromHex(first)));
@@ -666,7 +669,7 @@ export function custodyVectors(rows) {
     check("role1/C-not-in-the-current-structure", 1, depA, attest(C, msg(C, 1, self1)), "Argument", {
       ...p1(null),
       structures: [
-        { id: sc.msig, version: null, keyData: custodyStructure(["A", "B"]), enabled: "0x" + "ff".repeat(32), tag: 1 },
+        { id: sc.msig, version: null, keyData: custodyStructure(["A", "B"]), enabled: enabledOf(["A", "B"]), tag: 1 },
       ],
     }),
     // re-review RR1-5 (CTR-UA-0044: an update keeps every slot and disables by the enabled word): C's slot kept, its bit
@@ -677,7 +680,7 @@ export function custodyVectors(rows) {
     }),
     check("role1/C-re-enabled", 1, depA, attest(C, msg(C, 1, self1)), "verified", {
       ...p1(null, { member: C.id }),
-      structures: [{ id: sc.msig, version: null, keyData: sc.first, enabled: "0x" + "ff".repeat(32), tag: 2 }],
+      structures: [{ id: sc.msig, version: null, keyData: sc.first, enabled: enabledOf(["A", "B", "C"]), tag: 2 }],
     }),
     // re-review RR1-4 (CTR-UA-0074's msigAt: version null is the current structure, tag its version; a number is that
     // version): a numbered structure with no current one, or two of one (id, version), is refused, never read as "no
@@ -689,7 +692,7 @@ export function custodyVectors(rows) {
     check("structures/two-current", 1, depA, attest(A, msg(A, 1, self1)), "Argument", {
       ...p1(null),
       structures: [
-        { id: sc.msig, version: null, keyData: sc.first, enabled: "0x" + "ff".repeat(32), tag: 2 },
+        { id: sc.msig, version: null, keyData: sc.first, enabled: enabledOf(["A", "B", "C"]), tag: 2 },
         { id: sc.msig, version: null, keyData: sc.first, enabled: enabledWithout("C"), tag: 1 },
       ],
     }),
