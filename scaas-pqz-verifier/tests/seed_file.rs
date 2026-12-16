@@ -214,6 +214,12 @@ fn q3(tag: &str) {
         "group or other permission",
     );
     refused(load(&ok, SECP256K1, 0, 0), "no signer from a seed");
+    // review CX-8 / B-1: an account or index of 2^31 or more is its own refusal, never "bad checksum"; 2^31 - 1 loads
+    let top = (1u32 << 31) - 1;
+    assert!(load(&ok, MLDSA65, top, 0).is_ok(), "account 2^31 - 1");
+    assert!(load(&ok, MLDSA65, 0, top).is_ok(), "index 2^31 - 1");
+    refused(load(&ok, MLDSA65, top + 1, 0), "account 2147483648");
+    refused(load(&ok, MLDSA65, 0, top + 1), "index 2147483648");
 }
 
 /// The configuration of `pqz-verifier.example.toml` with no keystore and the seed variable `var`.

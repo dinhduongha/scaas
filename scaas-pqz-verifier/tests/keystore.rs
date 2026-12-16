@@ -221,3 +221,60 @@ fn keystore_bounds() {
     std::fs::write(&big, vec![b' '; 64 * 1024 + 1]).unwrap();
     assert_eq!(err(&big), "the keystore: file larger than 64 KiB");
 }
+
+/// Review CX-1: a `kdfparams` object of another KDF's shape beside the declared `kdf` (eth-keystore decodes the shape, an
+/// untagged enum, and would run that KDF with parameters never bounded here) is refused by name, both ways; the control
+/// (eth-keystore's own file, scrypt) loads.
+#[test]
+fn keystore_kdf_shape_is_the_declared_one() {
+    let good = keystore("kdf-shape");
+    let base = json(&good);
+    assert!(
+        VerdictKey::decrypt_keystore(&good, PASSWORD).is_ok(),
+        "control"
+    );
+    // scrypt declared, its bounds held, PBKDF2's keys beside them: decoded as PBKDF2
+    let mut v = base.clone();
+    v["crypto"]["kdfparams"]["c"] = 1.into();
+    v["crypto"]["kdfparams"]["prf"] = "hmac-sha256".into();
+    write(&good, &v);
+    assert_eq!(err(&good), "the keystore: kdfparams not of kdf scrypt");
+    // pbkdf2 declared with scrypt's keys only (no c, no prf): refused by the bounds as before
+    let mut v = base.clone();
+    v["crypto"]["kdf"] = "pbkdf2".into();
+    write(&good, &v);
+    assert_eq!(err(&good), "the keystore: pbkdf2 c not in 1..=2^22");
+}
+
+/// Review CX-2: the keystore is read once; what is checked is what is decrypted. A FIFO answers each open with another
+/// file: first the keystore of `SECRET`, then one of another secret under the same password. The key is `SECRET`'s.
+#[test]
+fn keystore_read_once() {
+    let first = std::fs::read(keystore("once-a")).unwrap();
+    let d = dir("once-b");
+    eth_keystore::encrypt_key(&d, &mut Counter(7), [0x43; 32], PASSWORD, Some("k")).unwrap();
+    let second = std::fs::read(d.join("k")).unwrap();
+    let fifo = dir("once").join("k");
+    assert!(std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = fifo.clone();
+    // the writer serves each open in turn, the second after the first reader has closed (a FIFO opened for writing while
+    // a reader holds it would join that read); left blocked on an open no reader makes, it ends with the test process
+    std::thread::spawn(move || {
+        let _ = std::fs::write(&f, first);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let _ = std::fs::write(&f, second);
+    });
+    let want = VerdictKey::from_secret(zeroize::Zeroizing::new(SECRET.to_vec()))
+        .unwrap()
+        .address();
+    let got = VerdictKey::decrypt_keystore(&fifo, PASSWORD).map(|k| k.address());
+    assert_eq!(
+        got.map_err(|e| format!("{e:#}")),
+        Ok(want),
+        "the key of the file checked"
+    );
+}

@@ -4,8 +4,8 @@
 //! (the seed ξ), with no signing code here; `secp256k1` (owner 2026-11-28, CTR-PQZ-0028 Change), the control, signs with
 //! k256 0.14 (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed), never through alloy's `PrivateKeySigner` (k256 0.13,
 //! crypto-bigint 0.5.5). UNAUDITED.
-//! The secret is read raw from the encrypted JSON keystore (eth-keystore, alloy's own reader) after the file's size and
-//! KDF parameters are bounded here, held in `Zeroizing` only until the key is built, and never logged or put in an
+//! The secret is read raw from the encrypted JSON keystore (eth-keystore's v3 format and decoder, alloy's own reader), from
+//! one read of the file whose size and KDF parameters are bounded here, held in `Zeroizing` only until the key is built, and never logged or put in an
 //! error; no error carries the password or the file's content. Signing is RFC 6979, deterministic, low s, v in {27, 28}:
 //! byte-identical to the alloy path for every prehash below n, so for every keccak256 digest (tests/verdict_key.rs). A
 //! prehash >= n (probability about 2^-128 for a digest) gets another valid signature: k256 0.13 fed it unreduced to
@@ -161,6 +161,12 @@ pub fn load_mnemonic(
             "kind {kind:#06x}: no signer from a seed in this service (VS-0014: mldsa65, mldsa44)"
         );
     }
+    // review CX-8: a hardened path step is below 2^31; named here, so ua-rs's `Argument` below is the checksum alone
+    for (name, v) in [("account", account), ("index", index)] {
+        if v >= 1 << 31 {
+            anyhow::bail!("{name} {v}: at most 2^31 - 1 (a hardened path step)");
+        }
+    }
     let text = std::str::from_utf8(raw).map_err(|_| anyhow::anyhow!("{what}: not UTF-8"))?;
     let n = text.split_whitespace().count();
     if n != 24 {
@@ -296,8 +302,11 @@ const SCRYPT_P_MAX: u64 = 4;
 const PBKDF2_C_MAX: u64 = 1 << 22;
 
 /// The file's size and the fields eth-keystore 0.5.0 would trust unchecked (`dklen` < 32 or a short `iv` panic there,
-/// a huge scrypt `n` exhausts memory, `cipher` and `kdf` are ignored), refused by name; no error quotes the file.
-fn check_keystore(path: &Path) -> anyhow::Result<()> {
+/// a huge scrypt `n` exhausts memory, `cipher` and `kdf` are ignored), refused by name; no error quotes the file. The file
+/// is read once (review CX-2): the snapshot checked here is the one decrypted, decoded as eth-keystore's own
+/// `EthKeystore`, its `kdfparams` of the declared `kdf`'s shape (review CX-1: the crate decodes an untagged shape and runs
+/// whichever matched, never the declared name).
+fn check_keystore(path: &Path) -> anyhow::Result<eth_keystore::EthKeystore> {
     use std::io::Read;
     let bail = |why: &str| anyhow::anyhow!("the keystore: {why}");
     let f = std::fs::File::open(path).map_err(|e| bail(&format!("cannot open ({})", e.kind())))?;
@@ -339,7 +348,7 @@ fn check_keystore(path: &Path) -> anyhow::Result<()> {
     if !matches!(num(p, "dklen"), Some(32..=64)) {
         return Err(bail("kdf dklen not in 32..=64"));
     }
-    match c.get("kdf").and_then(|x| x.as_str()) {
+    let scrypt = match c.get("kdf").and_then(|x| x.as_str()) {
         Some("scrypt") => {
             if !num(p, "n").is_some_and(|n| (2..=SCRYPT_N_MAX).contains(&n) && n.is_power_of_two())
             {
@@ -351,6 +360,7 @@ fn check_keystore(path: &Path) -> anyhow::Result<()> {
             if !num(p, "p").is_some_and(|x| (1..=SCRYPT_P_MAX).contains(&x)) {
                 return Err(bail("scrypt p not in 1..=4"));
             }
+            true
         }
         Some("pbkdf2") => {
             if !num(p, "c").is_some_and(|c| (1..=PBKDF2_C_MAX).contains(&c)) {
@@ -359,24 +369,67 @@ fn check_keystore(path: &Path) -> anyhow::Result<()> {
             if p.get("prf").and_then(|x| x.as_str()) != Some("hmac-sha256") {
                 return Err(bail("pbkdf2 prf not hmac-sha256"));
             }
+            false
         }
         _ => return Err(bail("kdf not scrypt or pbkdf2")),
+    };
+    let ks: eth_keystore::EthKeystore =
+        serde_json::from_value(v).map_err(|_| bail("not a keystore JSON"))?;
+    // the parameters bounded above are the decoded variant's own fields only when its shape is the declared kdf's
+    if matches!(
+        ks.crypto.kdfparams,
+        eth_keystore::KdfparamsType::Scrypt { .. }
+    ) != scrypt
+    {
+        return Err(bail(if scrypt {
+            "kdfparams not of kdf scrypt"
+        } else {
+            "kdfparams not of kdf pbkdf2"
+        }));
     }
-    Ok(())
+    Ok(ks)
 }
 
-/// The keystore's 32 secret bytes, its size and KDF parameters bounded first (`check_keystore`), held in `Zeroizing`. The
-/// file is read twice (here, then by eth-keystore): it is the operator's own, read once at start.
+/// The keystore's 32 secret bytes from the one snapshot `check_keystore` bounded and decoded, by the v3 scheme exactly as
+/// eth-keystore 0.5.0's `decrypt_key` (scrypt or PBKDF2-HMAC-SHA256 into `dklen` bytes, MAC `keccak256(dk[16..32] ‖
+/// ciphertext)`, AES-128-CTR under `dk[..16]` and the iv); the derived key and the plaintext held in `Zeroizing`.
 fn keystore_secret(path: &Path, password: impl AsRef<[u8]>) -> anyhow::Result<Zeroizing<Vec<u8>>> {
-    check_keystore(path)?;
-    let secret = eth_keystore::decrypt_key(path, password).map_err(|e| match e {
-        eth_keystore::KeystoreError::MacMismatch => {
-            anyhow::anyhow!("the keystore: MAC mismatch (wrong password or a damaged file)")
+    use ctr::cipher::{KeyIvInit, StreamCipher};
+    let ks = check_keystore(path)?;
+    let c = &ks.crypto;
+    let fail = || anyhow::anyhow!("the keystore: not decryptable");
+    let dk = match &c.kdfparams {
+        eth_keystore::KdfparamsType::Pbkdf2 { c, dklen, salt, .. } => {
+            let mut dk = Zeroizing::new(vec![0u8; usize::from(*dklen)]);
+            pbkdf2::pbkdf2_hmac::<sha2::Sha256>(password.as_ref(), salt, *c, &mut dk);
+            dk
         }
-        // the other errors (IO, JSON, KDF parameters) are fixed text: none may quote the file
-        _ => anyhow::anyhow!("the keystore: not decryptable"),
-    })?;
-    Ok(Zeroizing::new(secret))
+        eth_keystore::KdfparamsType::Scrypt {
+            dklen,
+            n,
+            p,
+            r,
+            salt,
+        } => {
+            let mut dk = Zeroizing::new(vec![0u8; usize::from(*dklen)]);
+            // n a power of two (checked): its log2
+            let params =
+                scrypt::Params::new(n.trailing_zeros() as u8, *r, *p).map_err(|_| fail())?;
+            scrypt::scrypt(password.as_ref(), salt, &params, &mut dk).map_err(|_| fail())?;
+            dk
+        }
+    };
+    let macced = Zeroizing::new([&dk[16..32], &c.ciphertext[..]].concat());
+    if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {
+        return Err(anyhow::anyhow!(
+            "the keystore: MAC mismatch (wrong password or a damaged file)"
+        ));
+    }
+    let mut secret = Zeroizing::new(c.ciphertext.clone());
+    ctr::Ctr128BE::<aes::Aes128>::new_from_slices(&dk[..16], &c.cipherparams.iv)
+        .map_err(|_| fail())?
+        .apply_keystream(&mut secret);
+    Ok(secret)
 }
 
 impl VerdictKey {
@@ -393,9 +446,8 @@ impl VerdictKey {
         Ok(Self { key, address })
     }
 
-    /// From the encrypted JSON keystore at `path` (scrypt or PBKDF2, AES-128-CTR, as alloy's `decrypt_keystore`), its size
-    /// and KDF parameters bounded first (`check_keystore`). The file is read twice (here, then by eth-keystore): it is the
-    /// operator's own, read once at start.
+    /// From the encrypted JSON keystore at `path` (scrypt or PBKDF2, AES-128-CTR, as alloy's `decrypt_keystore`), read once,
+    /// its size and KDF parameters bounded first (`check_keystore`).
     pub fn decrypt_keystore(
         path: impl AsRef<Path>,
         password: impl AsRef<[u8]>,

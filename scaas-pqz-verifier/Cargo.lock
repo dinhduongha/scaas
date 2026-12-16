@@ -4088,13 +4088,16 @@ dependencies = [
 name = "scaas-pqz-verifier"
 version = "0.1.0"
 dependencies = [
+ "aes 0.9.4",
  "alloy",
  "anyhow",
  "async-trait",
  "axum",
+ "ctr 0.10.1",
  "eth-keystore",
  "flate2",
  "k256 0.14.0",
+ "pbkdf2 0.13.0",
  "pqcrypto-falcon",
  "pqcrypto-traits",
  "pqz-ffi",
@@ -4102,8 +4105,10 @@ dependencies = [
  "rand_core 0.6.4",
  "scaas-rpc",
  "scaas-ua",
+ "scrypt 0.12.0",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tokio",
  "toml",
  "tower",
