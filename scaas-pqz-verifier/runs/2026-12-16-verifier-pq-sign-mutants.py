@@ -24,7 +24,7 @@ SEEDF = f"{SVC} --test seed_file"
 NORMAL = f"{SVC} --test normal_mode"
 USABLE = f"{SVC} --test usable"
 SDK_VERDICT = (
-    f"cd clients/scaas-sdk && {CAP} -j2 --features pqz --test confidential_pqz verdict_of_a_stored_key"
+    f"cd clients/scaas-sdk && {CAP} -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key"
 )
 VERDICT = "clients/scaas-sdk/src/confidential/verdict.rs"
 RPC_NODE = f"cd clients/scaas-rpc && {CAP} -j2 --test node verifier"

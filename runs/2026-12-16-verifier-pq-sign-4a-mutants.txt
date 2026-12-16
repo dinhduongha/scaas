@@ -1,0 +1,5 @@
+# 4a mutants at commit 7bb807fe6 (name | outcome | test)
+4a the answer's keyData attached (the stored key) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key
+4a the empty-keyData check removed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key
+4a the stored key replaced by the answer's | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline --locked -j2 --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz verdict_of_a_stored_key
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
