@@ -349,8 +349,9 @@ pub struct Resent {
 }
 
 impl ZetherPoolSpend {
-    /// The payer's resend (module doc): the paid request's fields `request` checked again as at payment (Task 11), the
-    /// opening from `from`, its leaf rebuilt with the request's `a_k` and required equal to the pages' word at
+    /// The payer's resend (module doc): the paid request's fields `request` checked again as at payment (Task 11) and its
+    /// `kemPkHash` required equal to `kept_kem_pk_hash`, the hash the payer kept with the payment (review E-9: the leaf
+    /// binds `a_k` only, so a request of the same `a_k` with another key would pass the rest), the opening from `from`, its leaf rebuilt with the request's `a_k` and required equal to the pages' word at
     /// `leaf_index` (a deposit's: its label's `poolDeposits` record; a change's: the landed spend record's
     /// `changeIndex`) before anything is sealed; then the delivery sealed to the request again. `Argument`, nothing
     /// sealed: a request the checks refuse or of another pool, an index outside the pages, an entry not outgoing or not
@@ -359,6 +360,7 @@ impl ZetherPoolSpend {
     pub fn pool_resend(
         &self,
         request: &Value,
+        kept_kem_pk_hash: &Word,
         from: &ResendFrom<'_>,
         leaf_index: u64,
         pages: &PoolPages<'_>,
@@ -368,7 +370,16 @@ impl ZetherPoolSpend {
         let mut e = Zeroizing::new([0u8; 32]);
         OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
         OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
-        self.resend_with(request, from, leaf_index, pages, creator, &m, &e)
+        self.resend_with(
+            request,
+            kept_kem_pk_hash,
+            from,
+            leaf_index,
+            pages,
+            creator,
+            &m,
+            &e,
+        )
     }
 
     /// [`ZetherPoolSpend::pool_resend`] with the encapsulation's `m` and `e` given (feature `vectors`, never in a release
@@ -378,6 +389,7 @@ impl ZetherPoolSpend {
     pub fn vectors_pool_resend(
         &self,
         request: &Value,
+        kept_kem_pk_hash: &Word,
         from: &ResendFrom<'_>,
         leaf_index: u64,
         pages: &PoolPages<'_>,
@@ -385,13 +397,23 @@ impl ZetherPoolSpend {
         m: &[u8; 32],
         e: &[u8; 32],
     ) -> Result<Resent> {
-        self.resend_with(request, from, leaf_index, pages, creator, m, e)
+        self.resend_with(
+            request,
+            kept_kem_pk_hash,
+            from,
+            leaf_index,
+            pages,
+            creator,
+            m,
+            e,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
     fn resend_with(
         &self,
         request: &Value,
+        kept_kem_pk_hash: &Word,
         from: &ResendFrom<'_>,
         leaf_index: u64,
         pages: &PoolPages<'_>,
@@ -400,6 +422,9 @@ impl ZetherPoolSpend {
         e: &[u8; 32],
     ) -> Result<Resent> {
         let req = request_check(request, &self.chain_uid, &self.token)?;
+        if req.kem_pk_hash != *kept_kem_pk_hash {
+            return Err(Error::Argument);
+        }
         pages_ok(pages)?;
         let leaf = *word_at(pages, leaf_index).ok_or(Error::Argument)?;
         let mut stale = Vec::new();

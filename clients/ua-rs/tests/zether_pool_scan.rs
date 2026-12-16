@@ -29,6 +29,10 @@ fn w32(s: &Value) -> Word {
     hx(s).try_into().unwrap()
 }
 
+/// The `kemPkHash` the payer kept with request `r` (review E-9).
+fn kept(r: &Value) -> [u8; 32] {
+    hx(&r["kemPkHash"]).try_into().unwrap()
+}
 fn h0x(b: &[u8]) -> String {
     format!("0x{}", hex::encode(b))
 }
@@ -898,7 +902,16 @@ fn resend_rebuilt_without_an_entry_imports() {
     let b = spend(wallet(B), &h);
     for d in &paid {
         let r = p
-            .with(|pp| payer(&h, d).pool_resend(&d.request, &rebuilt(d), d.at, pp, false))
+            .with(|pp| {
+                payer(&h, d).pool_resend(
+                    &d.request,
+                    &kept(&d.request),
+                    &rebuilt(d),
+                    d.at,
+                    pp,
+                    false,
+                )
+            })
             .unwrap();
         assert!(r.stale.is_empty());
         let got = import(&b, &p, &r.resend, &[]).unwrap();
@@ -922,7 +935,7 @@ fn resend_rebuild_refused() {
     for d in &paid {
         let a = payer(&h, d);
         let go = |req: &Value, from: &scaas_ua::wallet::ResendFrom<'_>, p: &Pages| {
-            p.with(|pp| a.pool_resend(req, from, d.at, pp, false))
+            p.with(|pp| a.pool_resend(req, &kept(&d.request), from, d.at, pp, false))
         };
         assert!(go(&d.request, &rebuilt(d), &p).is_ok(), "the control");
         let more = scaas_ua::wallet::ResendFrom::Deposit {
@@ -960,6 +973,18 @@ fn resend_rebuild_refused() {
         assert!(
             go(&changed, &rebuilt(d), &p).is_err(),
             "a request changed in one byte"
+        );
+        // review E-9 (ZAP-0076): the leaf binds `a_k` only; a request of the same `a_k` and `k` with another key and its
+        // own hash passes every request check, and only the kept `kemPkHash` refuses it
+        let other_key = w.payment_kem_key(b.ua(), 1, 2).unwrap();
+        let mut swapped = d.request.clone();
+        swapped["kemPk"] = json!(h0x(&other_key.kem_pk()));
+        swapped["kemPkHash"] = json!(h0x(&other_key.kem_pk_hash()));
+        assert!(request_check(&swapped, &a.chain_uid(), &a.token()).is_ok());
+        assert_eq!(
+            go(&swapped, &rebuilt(d), &p).err(),
+            Some(Error::Argument),
+            "E-9: a resend sealed to another key than the kept request's"
         );
     }
 }
@@ -1001,6 +1026,7 @@ fn resend_from_the_entry_equals_the_rebuild() {
             .with(|pp| {
                 a.vectors_pool_resend(
                     &d.request,
+                    &kept(&d.request),
                     &ResendFrom::Entries(&entries),
                     d.at,
                     pp,
@@ -1015,7 +1041,18 @@ fn resend_from_the_entry_equals_the_rebuild() {
         assert_eq!((got.note.position, got.note.v), (d.at, d.v));
         let again = payer(&h, d);
         let from_seed = p
-            .with(|pp| again.vectors_pool_resend(&d.request, &rebuilt(d), d.at, pp, false, &m, &e))
+            .with(|pp| {
+                again.vectors_pool_resend(
+                    &d.request,
+                    &kept(&d.request),
+                    &rebuilt(d),
+                    d.at,
+                    pp,
+                    false,
+                    &m,
+                    &e,
+                )
+            })
             .unwrap();
         assert_eq!(
             from_seed.resend, from_entry.resend,
@@ -1025,8 +1062,15 @@ fn resend_from_the_entry_equals_the_rebuild() {
         let reg = w.payment_kem_key(b.ua(), 1, 1).unwrap().kem_pk_hash();
         let other = b.issue_request(1, 5, &reg).unwrap();
         assert_eq!(
-            p.with(|pp| a.pool_resend(&other, &ResendFrom::Entries(&entries), d.at, pp, false))
-                .err(),
+            p.with(|pp| a.pool_resend(
+                &other,
+                &kept(&other),
+                &ResendFrom::Entries(&entries),
+                d.at,
+                pp,
+                false
+            ))
+            .err(),
             Some(Error::Argument),
             "the entry with the request of another address"
         );
@@ -1051,6 +1095,7 @@ fn label_built_twice_reports_the_unlanded_entry_by_its_name() {
         p.with(|pp| {
             a.vectors_pool_resend(
                 &d.request,
+                &kept(&d.request),
                 &ResendFrom::Entries(entries),
                 d.at,
                 pp,
@@ -1096,7 +1141,9 @@ fn resend_under_creator_without_an_entry() {
         .expect("the passed line's deposit");
     let d = paid(&h, &s, n);
     let r = p
-        .with(|pp| payer(&h, &d).pool_resend(&d.request, &rebuilt(&d), d.at, pp, true))
+        .with(|pp| {
+            payer(&h, &d).pool_resend(&d.request, &kept(&d.request), &rebuilt(&d), d.at, pp, true)
+        })
         .unwrap();
     let got = p
         .with(|pp| b.pool_import(&r.resend, true, pp, &[]))

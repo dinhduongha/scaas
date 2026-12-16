@@ -666,7 +666,22 @@ fn creator_line_passed_and_the_depositors_ragequit() {
         nonce: 14,
         salt: l.salt,
     };
-    let resent = payer.pool_resend(&rq_json, &from, 0, &pp, true);
+    let resent = payer.pool_resend(
+        &rq_json,
+        &hex::decode(
+            rq_json["kemPkHash"]
+                .as_str()
+                .unwrap()
+                .trim_start_matches("0x"),
+        )
+        .unwrap()
+        .try_into()
+        .unwrap(),
+        &from,
+        0,
+        &pp,
+        true,
+    );
     assert!(resent.is_ok(), "the resend rebuilds the passed deposit");
     let (d, from) = (domain(), TreeState::empty());
     let page = l.leaf.to_vec();

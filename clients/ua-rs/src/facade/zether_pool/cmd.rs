@@ -223,7 +223,14 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolResend",
         SPEND,
-        &["request", "from", "leafIndex", "run", "creator"],
+        &[
+            "request",
+            "keptKemPkHash",
+            "from",
+            "leafIndex",
+            "run",
+            "creator",
+        ],
     ),
     c(
         "poolRecover",
@@ -1811,6 +1818,7 @@ impl ZetherPoolSpend {
                 };
                 let r = self.pool_resend(
                     f.v("request")?,
+                    &f.word("keptKemPkHash")?,
                     &from,
                     f.u64("leafIndex")?,
                     &PoolPages {

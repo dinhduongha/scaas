@@ -32,6 +32,7 @@ _F7T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd view_ke
 _KEYS = f"{UA}/src/facade/zether_pool/keys.rs"
 _A9D = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys release_digest_without_a_build")
 _A9L = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys one_build_per_key")
+_E9T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan resend_rebuild_refused")
 _A6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key")
 _UAC = "clients/ua-c/src/lib.rs"
 _F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
@@ -254,5 +255,12 @@ TASKS["rv"] = [
         [(_KEYS, "        let _one = self.locks[i].lock().unwrap_or_else(|p| p.into_inner());\n", "")],
         _A9L,
         "A-9: one key built more than once",
+    ),
+    # E-9 (ZAP-0076): the resend's request carries the key the payer kept
+    (
+        "E9-kept-hash-unchecked",
+        [(_SCAN, "        if req.kem_pk_hash != *kept_kem_pk_hash {\n", "        if false && req.kem_pk_hash != *kept_kem_pk_hash {\n")],
+        _E9T,
+        "E-9: a resend sealed to another key than the kept request's",
     ),
 ]

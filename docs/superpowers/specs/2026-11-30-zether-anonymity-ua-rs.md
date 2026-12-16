@@ -672,7 +672,9 @@ controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's im
 Codex full read of 2026-12-14, A-1, B-25, C-3): the resend is the delivery's own seal (ZAP-0055) made again, on the
 spend handle, for a leaf this handle built for another owner: a deposit's leaf, or under `CREATOR` the change leaf of a
 withdraw of either form with an in-pool transfer (ZAP-0033), whose record is the spend's and whose position is its
-`changeIndex`. Its inputs are the payee's checked request, which the payer kept (ZAP-0078), and the leaf's opening as
+`changeIndex`. Its inputs are the payee's checked request, which the payer kept (ZAP-0078), with the `kemPkHash` kept
+with that payment as a named term the request's must equal (`Argument` otherwise; review E-9: the leaf binds `a_k`
+only, so a request of the same `a_k` and `k` with another key would pass the other checks), and the leaf's opening as
 recovery rebuilds it (ZAP-0053 (1) a deposit's; (2) a change's: the owner the request's `a_k`, `v′` by the landed
 record's `fee`, `ρ′` by its rule); the leaf rebuilt from them must equal `leaves[leafIndex]` of the pages the caller
 passes before anything is sealed, so an opening of an attempt that did not land (another fee, another payee) is

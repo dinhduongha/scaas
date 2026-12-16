@@ -281,6 +281,10 @@ fn spend(w: &Wallet, account: u32) -> ZetherPoolSpend {
     w.zether_pool_spend(ua(w, account), CHAIN_UID, TOKEN)
         .unwrap()
 }
+/// The `kemPkHash` the payer kept with request `r` (review E-9).
+fn kept(r: &Value) -> [u8; 32] {
+    word(&r["kemPkHash"]).try_into().unwrap()
+}
 fn word(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
 }
@@ -768,7 +772,7 @@ fn resend_of_an_in_pool_change_imports() {
                 nf: x.out.nf,
             };
             let r = again
-                .pool_resend(f, &change(CHANGE), 1, &pages, true)
+                .pool_resend(f, &kept(f), &change(CHANGE), 1, &pages, true)
                 .unwrap();
             let got = spend(w, 1)
                 .pool_import(&r.resend, true, &pages, &[])
@@ -780,7 +784,7 @@ fn resend_of_an_in_pool_change_imports() {
             );
             assert_eq!(
                 again
-                    .pool_resend(f, &change(V - AMOUNT - 2), 1, &pages, true)
+                    .pool_resend(f, &kept(f), &change(V - AMOUNT - 2), 1, &pages, true)
                     .err(),
                 Some(Error::Argument),
                 "hidden {hidden}: the losing attempt's opening"
