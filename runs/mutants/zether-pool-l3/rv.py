@@ -461,7 +461,7 @@ TASKS["rv"] += [
         [
             (
                 "scripts/vector_refusals.py",
-                "            elif not defined(test, src.read_text()):",
+                "            elif not defined(test, src.read_text(), src.suffix):",
                 "            elif test not in src.read_text():",
             )
         ],
@@ -816,7 +816,7 @@ TASKS["rv"] += [
     # FR1-4 (ZAP-0076, A-6): a version's key built once per call, stored once its note rebuilt the leaf
     (
         "FR1-4-key-per-record",
-        [(_SCAN, "            let i = match keys.iter().position(|k| k.0 == version) {", "            let i = match None::<usize> {")],
+        [(_SCAN, "            let slot = match keys.entry(version) {", "            let slot = match { keys.clear(); keys.entry(version) } {")],
         ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once"),
         "FR1-4: one key built per version and call",
     ),
@@ -901,8 +901,37 @@ TASKS["rv"] += [
     (
         "RR2-5-comment-regions-read",
         [("scripts/vector_refusals.py",
-          "    text = re.sub(r\"/\\*[\\s\\S]*?\\*/|//[^\\n]*|\\\"\\\"\\\"[\\s\\S]*?\\\"\\\"\\\"|'''[\\s\\S]*?'''\", \"\", text)\n", "")],
+          "        if text.startswith(line, i):\n", "        if False:\n")],
         "python3 scripts/test_vector_refusals.py",
         "test_comment_regions_are_no_reader",
+    ),
+    # RR3-1 (RFP-0008 point 4): custody.checks' ua-rs reader is the one running every row
+    (
+        "RR3-1-partial-reader-named",
+        [("scripts/vector_refusals.py",
+          '"tests/zether_pool_custody.rs::door_check_rows"', '"tests/zether_pool_custody.rs::cosigner_check_rows"')],
+        "python3 scripts/test_vector_refusals.py",
+        "test_full_custody_reader_removed",
+    ),
+    # RR3-2 (= FR3-2; RFP-0008 point 4): strings, and Rust's nested block comments, define nothing
+    (
+        "RR3-2-strings-read",
+        [("scripts/vector_refusals.py",
+          "            out.append(f'\"{len(strs)}\"')\n", "            out.append(text[i - len(body) - 2 : i])\n")],
+        "python3 scripts/test_vector_refusals.py",
+        "test_strings_and_language_comments_are_no_reader",
+    ),
+    (
+        "RR3-2-block-comments-not-nested",
+        [("scripts/vector_refusals.py", "    \".rs\": (\"//\", True, ('\"',)),", "    \".rs\": (\"//\", False, ('\"',)),")],
+        "python3 scripts/test_vector_refusals.py",
+        "test_strings_and_language_comments_are_no_reader",
+    ),
+    # RR3-4 (ZAP-0076): the per-call keys indexed by version
+    (
+        "RR3-4-keys-indexed-by-the-first-version",
+        [(_SCAN, "            let slot = match keys.entry(version) {", "            let slot = match keys.entry(versions[0]) {")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once"),
+        "FR1-4: one key built per version and call",
     ),
 ]

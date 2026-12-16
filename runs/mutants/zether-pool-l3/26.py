@@ -78,7 +78,8 @@ def _requests(n=None):
 
 def _checks(n=None):
     return _readers(
-        "--test zether_pool_custody cosigner_check_rows",
+        # re-review RR3-3: the complete reader (every row), not the API's (23 of 25)
+        "--test zether_pool_custody door_check_rows",
         "test/zether-pool-typed.test.js",
         "PoolTyped.test_custody_check_rows",
         "PoolTyped.test_custody_check_rows",
@@ -219,7 +220,7 @@ TASKS["26"] = [
                 '"outcome": "Argument"\n   },\n   {"name": "unknown/shape", "outcome": "Argument"}\n  ],\n  "resends": [',
             )
         ],
-        all_red(_requests(29)),
+        all_red(_requests(30)),
         _EVERY,
     ),
     (
@@ -243,7 +244,7 @@ TASKS["26"] = [
                 '    "outcome": "Argument"\n   },\n   {"name": "unknown/shape", "outcome": "Argument"}\n  ],\n  "attesting": [',
             )
         ],
-        all_red(_checks(18)),
+        all_red(_checks(25)),
         _EVERY,
     ),
     (
