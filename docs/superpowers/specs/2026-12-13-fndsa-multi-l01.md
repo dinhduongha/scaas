@@ -362,6 +362,9 @@ does not change in the revision. If the build has to touch it, that part runs it
     ([ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5): a later schedule cannot raise a row, so a noisy
     low pass would fix an under-price for good. The combined file is
     `pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`.
+    **Changed by the owner on 2026-12-16** (item 16's Change): the rule of the highest pass per row stands, but the
+    passes are Task 23's three of 2026-12-16 for all eight rows; Task 17's combined file is the record of its run
+    and installs nothing.
 
 16. **Schedule 2 is rebuilt with eight rows; there is no schedule 3** (2026-12-15, owner: no). Facts: schedule 2 of
     `pqz-core/nethermind/chain/engine-pqz.json` has the timestamp `0x6b202ea0`, 2026-12-14T18:00Z, which passed
@@ -375,6 +378,21 @@ does not change in the revision. If the build has to touch it, that part runs it
     chain is the owner's (§10 item 16). **Fix round 2:** the rebuild is Task 23's, with the calibrated row. From
     Task 20 until then schedule 2 is out of the file (item 21): once the code holds `k` = 10 a seven-row schedule
     is refused, and no `k` = 10 row enters the file without its calibration.
+
+    **Change (owner: yes, 2026-12-16): all eight rows from Task 23's passes.** Schedule 2 holds the eight rows
+    `k` = 3 to 10 of Task 23's three passes of 2026-12-16, each the highest gas of the three (item 15's rule), and
+    `fndsaMultiSelftestGas` is the smallest of those rows: `k` = 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 → 3,060,000 /
+    3,148,000 / 3,384,000 / 3,499,000 / 3,651,000 / 4,434,000 / 5,312,000 / 6,344,000, self-test 3,060,000. This
+    replaces "the rows `k` = 3 to 9 and the self-test price do not move" above and in item 21. Reason: Task 17's
+    rows are not monotone in `k` (`k` = 4 at 2,347,000 is below `k` = 3 at 2,854,000; `k` = 6 at 3,548,000 is above
+    `k` = 7 at 3,032,000), and six of its seven rows are below Task 23's measurement of the same `k`, which is 7 to
+    34 % higher (`k` = 3 to 5 and 7 to 9; `k` = 6 is 1.4 % above it). An
+    under-priced precompile row lets a caller buy verify time below its cost, and no rise
+    ([ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5) would fix that row for good once a kept chain
+    activates it. No-rise is not touched: schedule 2 is on no chain that is kept (this item's facts), so its rows
+    enter as a first activation. The stops of item 21 stay: a pass without its file and a `row[10]` at or above
+    8,000,000 install nothing; the lower stop compares `row[10]` with the smallest of the other seven new rows
+    (`k` = 3 to 9; equal passes), since the self-test price is the smallest row.
 17. **The member list is pages of 128 blob addresses** (2026-12-15, owner: no; CTR-UA-0077 item 4 and its table).
     A slot per entry adds 1,024 · 2,100 − 43,520 = 2,106,880 to one use at 1,024 signers: 14.18 to 15.78 M, which
     leaves about 1.0 M under the cap with the row at its upper estimate, and 17.58 M with the row at 8,000,000,
@@ -430,16 +448,18 @@ does not change in the revision. If the build has to touch it, that part runs it
       rows is refused at start-up. So Task 20 takes schedule 2 out of `chain/engine-pqz.json`: the file is again
       the two schedules it held before Task 17's install, byte for byte, with no `fndsaMulti` key. The seven
       calibrated rows and the self-test price stay in Task 17's committed combined file (item 15). Task 23 installs
-      schedule 2 with the eight rows by the tool path of Task 17 Step 2: `k` = 3 to 9 and the self-test price from
-      that file, `row[10]` from its own three passes. Between the two tasks `FNDSA_MULTI` is active on no chain
+      schedule 2 with the eight rows by the tool path of Task 17 Step 2, every row from its own three passes and
+      the self-test price the smallest of them (item 16's Change, owner 2026-12-16; this text said `k` = 3 to 9
+      and the self-test price from Task 17's file). Between the two tasks `FNDSA_MULTI` is active on no chain
       started from the repository's file, and nothing needs it there: the plugin's tests run on fixtures and the
       calibration on its own schedule.
     - **The final rows are the calibration's.** The plugin test of the installed schedule
       (`Installed_schedule_activates_fndsa_multi` in `SpecTests.cs`, which today compares the seven rows with Task
       17's combined file) asserts, after Task 20, that the installed file holds no `fndsaMulti` key, and checks the
       activation on a fixture: the installed list and a schedule with Task 17's seven rows and a `row[10]` one
-      below the mark. After Task 23 it reads the installed file again: the rows `k` = 3 to 9 and the self-test
-      price equal Task 17's combined file and `row[10]` the highest gas of Task 23's three committed pass files.
+      below the mark. After Task 23 it reads the installed file again: every row `k` = 3 to 10 equals the highest
+      gas of Task 23's three committed pass files and the self-test price the smallest of those rows (item 16's
+      Change).
       No row of `chain/engine-pqz.json` passes it without a committed calibration file that holds it.
     The same figure is the ceiling of the row: with it one use at 1,024 signers leaves 1,220,884 under 2^24 (§7; 1,304,089 by the
     estimate before Task 21 measured the list's part)
@@ -535,7 +555,8 @@ after the review; owner 2026-12-15, items 13 and 14; the numbers are the items' 
 
 **What does not change.** The statement, the round-3 adaptation, the security statement, the frame, the transcript
 root, the magic, the parameters, the vendored pins and their seven patches, the statuses of the FFI call, the
-address, `OP_SELFTEST` and its word, the formula of the price, keep and no rise, the rows `k` = 3 to 9. No
+address, `OP_SELFTEST` and its word, the formula of the price, keep and no rise, the rows `k` = 3 to 9 (changed
+by the owner on 2026-12-16: all eight rows from Task 23's passes, §9 item 16's Change). No
 `proofSystemId` is involved: this is not a PQZ statement. A proof made at `k` ≤ 9 before the revision verifies
 after it.
 

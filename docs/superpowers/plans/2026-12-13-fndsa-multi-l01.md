@@ -716,33 +716,34 @@ Run once, after Tasks 20 and 21, on one tree; one `step | commit | rc | counts` 
 - [ ] **Step 1 (the owner's window; other heavy work stopped):** the calibration image built by `CALIB=1
   build-image.sh <label>` at Task 20's commit or later, on the corpus inside it; `calibrate.sh <label>` with the
   selector for the `fndsaMulti` rows, **three passes**.
-- [ ] **Step 2 (controller):** `row[10]` is the highest gas of the three passes (spec §9 item 15). The rows `k` =
-  3 to 9 are measured again and **not installed**: they stay as Task 17 calibrated them; a row whose highest pass
-  is above that price is named in the summary for the owner. Recorded from the pass files: `t_10` (p50, p99), the
-  cold first call at `k` = 10 and the peak memory.
+- [ ] **Step 2 (controller):** every row `k` = 3 to 10 is the highest gas of the three passes (spec §9 item 15),
+  and `fndsaMultiSelftestGas` the smallest of the eight. **Owner ruling 2026-12-16** (spec §9 item 16's Change,
+  `owner: yes`): all eight rows come from this task's passes; this step said the rows `k` = 3 to 9 stay as Task 17
+  calibrated them. Recorded from the pass files: `t_10` (p50, p99), the cold first call at `k` = 10 and the peak
+  memory; each row's old (Task 17) and new figure.
   **Stop, install nothing and go to the owner with the numbers** if `t_10` is above 60 ms; if `row[10]` is at or
-  above 8,000,000 (the placeholder's figure, spec §9 item 21); or if `row[10]` is below 2,347,000, the smallest of
-  the seven rows (2,347,000 itself passes): `fndsaMultiSelftestGas` is the smallest row and it does not move, and
-  a smaller `row[10]` would break one of the two.
+  above 8,000,000 (the placeholder's figure, spec §9 item 21); or if `row[10]` is below the smallest of the other
+  seven new rows `k` = 3 to 9 (equal passes): the self-test price is the smallest row. (This stop compared with
+  2,347,000, Task 17's smallest row, before the ruling.)
   **The first two stops come before any schedule file:** they are `Calibrate`'s own (Task 20). Such a pass leaves
   its text output and no schedule file, so a pass without its file is the stop, read first, before the three
   passes are compared; the numbers for the owner are in the text output.
 - [ ] **Step 3:** install schedule 2 in `chain/engine-pqz.json` by the path of Task 17 Step 2, from an eight-row
-  file: `k` = 3 to 9 and `fndsaMultiSelftestGas` from Task 17's combined file, `row[10]` from Step 2. Schedules 0
-  and 1 are byte-identical; schedule 2 is schedule 1 with exactly the two keys added, at the timestamp the tool
-  sets. The test of the installed schedule reads the installed file again and its fixture case goes: the rows
-  `k` = 3 to 9 and the self-test price equal Task 17's combined file, `row[10]` equals the highest gas of this
-  task's three committed pass files, and the self-test price is the smallest row. Red first: the test changed,
-  the file still at two schedules.
+  file built from this task's three committed pass files (per `k` the highest gas, the self-test price the
+  smallest row; the owner's ruling of 2026-12-16). Schedules 0 and 1 are byte-identical; schedule 2 is schedule 1
+  with exactly the two keys added, at the timestamp the tool sets. The test of the installed schedule reads the
+  installed file again and its fixture case goes: every row `k` = 3 to 10 equals the highest gas of this task's
+  three committed pass files, and the self-test price is the smallest row. Red first: the test changed, the file
+  still at two schedules.
   **The choice of the highest pass is tested on made-up passes.** The three real passes may tie after the rounding
   to the thousand, and then the lowest, the first and the highest pass are one figure. So the selection the test
   uses is run on three made-up pass files whose `row[10]` differ, the highest in the second, and on a tie control
-  (three equal figures give that figure). **The two bounds, on made-up passes too:** a highest pass of 2,346,000
-  installs nothing and 2,347,000 installs; a highest pass of 8,000,000 installs nothing and 7,999,000 installs; a
-  missing pass file installs nothing. Mutants: `row[10]` one step off the highest, on the installed file; the
-  lowest pass taken, the first, the last (the made-up passes kill each; the run says whether the real ones could);
-  the figure 8,000,000 given as `row[10]` (the tool refuses; control 7,999,999); the lower stop dropped; the lower
-  stop refusing 2,347,000; a missing pass file skipped.
+  (three equal figures give that figure). **The two bounds, on made-up passes too:** a highest `row[10]` one step
+  (1,000) below the smallest of the other seven rows installs nothing and one equal to it installs; a highest pass
+  of 8,000,000 installs nothing and 7,999,000 installs; a missing pass file installs nothing. Mutants: `row[10]`
+  one step off the highest, on the installed file; the lowest pass taken, the first, the last (the made-up passes
+  kill each; the run says whether the real ones could); the figure 8,000,000 given as `row[10]` (the tool refuses;
+  control 7,999,999); the lower stop dropped; the lower stop refusing equality; a missing pass file skipped.
   **CI selects the test** (`.github/ci_changes.py`, as in Task 20): the three pass files and the eight-row file
   are listed for the `nethermind-plugin` job, each held alone by the selector's own tests. Red first: a change of
   one pass file only selects no job.
