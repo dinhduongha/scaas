@@ -139,11 +139,12 @@ pub(super) trait Reader: Pocket {
     }
 
     /// The first of `versions` whose key opens the delivery `(kem_ct, sealed_note)` at `leaf`, with that note and its
-    /// owner; each version's key built once per call in `keys` (re-review FR1-4: never once per record). `KeyRevoked`
-    /// returned; every other refusal is no note, as the contents decide it (ARCH-POS-0013).
+    /// owner; each version's key built once per call in `keys` (re-review FR1-4: never once per record; FR2-3: a version
+    /// whose key fails is remembered as `None`, not tried again). `KeyRevoked` returned; every other refusal is no note,
+    /// as the contents decide it (ARCH-POS-0013).
     fn open_first(
         &self,
-        keys: &mut Vec<(u64, KemKeyPair, bool)>,
+        keys: &mut Vec<(u64, Option<(KemKeyPair, bool)>)>,
         versions: &[u64],
         leaf: &Word,
         kem_ct: &[u8],
@@ -155,16 +156,17 @@ pub(super) trait Reader: Pocket {
         for &version in versions {
             let i = match keys.iter().position(|k| k.0 == version) {
                 Some(i) => i,
-                None => match self.kem_key(version) {
-                    Ok((key, held)) => {
-                        keys.push((version, key, held));
-                        keys.len() - 1
-                    }
-                    Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
-                    Err(_) => continue,
-                },
+                None => {
+                    let built = match self.kem_key(version) {
+                        Ok(k) => Some(k),
+                        Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
+                        Err(_) => None,
+                    };
+                    keys.push((version, built));
+                    keys.len() - 1
+                }
             };
-            let Some((_, key, held)) = keys.get_mut(i) else {
+            let Some((_, Some((key, held)))) = keys.get_mut(i) else {
                 continue;
             };
             match self.open_with(key, version, leaf, kem_ct, sealed_note) {

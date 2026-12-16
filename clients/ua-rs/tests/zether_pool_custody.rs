@@ -146,21 +146,14 @@ fn structures(row: &Value) -> Vec<Structure> {
         })
         .unwrap_or_default()
 }
-/// The cosigner's check over the scenario's `msig`, its structure read from `ss` as the door reads them (re-review
-/// RR1-4: a numbered structure with no current one, or two of one `(id, version)`, `Argument`).
+/// The cosigner's check over the scenario's `msig`, its structure read from `ss` (an `MsigAt` answers one structure
+/// per `(id, version)`: the door's list refusals are `door_check_rows`', re-review FR2-1).
 fn check(
     ss: &[Structure],
     ms: &[CustodyMember],
     asked: &CustodyAsked<'_>,
     a: &CustodyAttestation,
 ) -> scaas_ua::wallet::Result<CustodyVerdict> {
-    for (i, s) in ss.iter().enumerate() {
-        if ss[..i].iter().any(|t| (t.0, t.1) == (s.0, s.1))
-            || (s.1.is_some() && !ss.iter().any(|t| t.0 == s.0 && t.1.is_none()))
-        {
-            return Err(scaas_ua::wallet::Error::Argument);
-        }
-    }
     let at = |id: Word, v: Option<u64>| {
         ss.iter()
             .find(|s| s.0 == id && s.1 == v)
@@ -265,7 +258,11 @@ fn cosigner_check_rows() {
     let rows = typed()["custody"]["checks"].as_array().unwrap().clone();
     assert_eq!(rows.len(), 25);
     let ms = members();
-    for r in &rows {
+    // re-review FR2-1: the `structures/` rows refuse a list (a numbered structure with no current one, two of one
+    // `(id, version)`) that an `MsigAt` cannot express; the door refuses them (`door_check_rows`), the API never sees one
+    let door_only = |r: &&Value| r["name"].as_str().unwrap().starts_with("structures/");
+    assert_eq!(rows.iter().filter(door_only).count(), 2);
+    for r in rows.iter().filter(|r| !door_only(r)) {
         let (o, m) = outcome(run_check(r, &ms));
         assert_eq!(o, r["outcome"].as_str().unwrap(), "{}", r["name"]);
         assert_eq!(m, r.get("member").map(b32), "{}", r["name"]);

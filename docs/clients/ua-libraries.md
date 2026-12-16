@@ -676,7 +676,9 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   `first` and its current version read, enabled slots only: a member only of the caller's list is refused (review E-5,
   ZAP-0053). A door's `structures` are `msigAt`'s answers (CTR-UA-0074): `version` null is the current structure, `tag`
   its version; a number is that version's; an `msig` with a numbered structure and no current one, or two of one
-  `(id, version)`, is `Argument`, never read as never updated (re-review RR1-4).
+  `(id, version)`, is `Argument`, never read as never updated (re-review RR1-4). A door `by` of an `msig`
+  (`{msig: {first, structures, inner, slot, registry, attestation, members}}`) needs `attestation` and `members` only
+  for a cosigned deposit; a ragequit or an ASP root may leave them out (no custody record; re-review FR1-3, FR2-4).
 - **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
   `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
   (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page
