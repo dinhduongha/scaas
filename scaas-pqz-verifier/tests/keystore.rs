@@ -297,7 +297,13 @@ fn keystore_one_of_each_field_and_version_3() {
     let mut v = base.clone();
     v["version"] = 1.into();
     write(&good, &v);
-    assert_eq!(err(&good), "the keystore: version not 3");
+    assert_eq!(
+        VerdictKey::decrypt_keystore(&good, PASSWORD)
+            .map(|k| k.address())
+            .map_err(|e| format!("{e:#}")),
+        Err("the keystore: version not 3".into()),
+        "version 1"
+    );
     write(&good, &base);
     assert!(
         VerdictKey::decrypt_keystore(&good, PASSWORD).is_ok(),

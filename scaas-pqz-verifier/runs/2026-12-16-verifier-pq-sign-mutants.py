@@ -650,7 +650,7 @@ TASKS = {
             "RR1-B-1 the version not required",
             [(KEY, "    if ks.version != 3 {", "    if false && ks.version != 3 {")],
             KEYSTORE,
-            "version not 3",
+            "version 1",
         ),
         (
             "FR1-3 the keystore's type check removed",
@@ -701,12 +701,12 @@ TASKS = {
             "the holder's cache complete: starts",
         ),
         (
-            "FR1-1 verify-only: key form 1 asks no cache",
+            "FR1-1 verify-only: key form 1 asks no cache (KEY_FORM() still read)",
             [
                 (
                     LIB,
                     "read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1",
-                    "false && read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1",
+                    "read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 2",
                 )
             ],
             USABLE,

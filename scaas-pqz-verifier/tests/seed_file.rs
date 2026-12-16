@@ -69,6 +69,26 @@ fn whole_words(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// `text` without its ANSI escape sequences (`ESC [` … a letter): the binary's tracing lines are coloured, and a word just
+/// after a colour code (`\x1b[0mpelican`) would read as another word (re-review RR1-E-2: such a leak survived the search).
+fn no_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut it = text.chars();
+    while let Some(c) = it.next() {
+        if c == '\x1b' {
+            // the escape's body up to its final letter
+            for d in it.by_ref() {
+                if d.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// The seed words `text` holds as whole words.
 fn seed_words_in(text: &str) -> Vec<String> {
     let seed = words();
@@ -368,16 +388,21 @@ rate_per_minute = 1000
         }
         let o = c.output().unwrap();
         assert!(!o.status.success(), "refused");
-        format!(
+        no_ansi(&format!(
             "{}{}",
             String::from_utf8_lossy(&o.stdout),
             String::from_utf8_lossy(&o.stderr)
-        )
+        ))
     };
     let cfg = config("c.toml");
     // the control: a leak planted in the binary's output is found
     let planted = run(&d.join("pelican.toml"), None, None);
     assert_eq!(seed_words_in(&planted), ["pelican"], "control: {planted}");
+    // and one against a colour code (tracing colours a field's name and its `=`, the value follows the reset at once)
+    assert_eq!(
+        seed_words_in(&no_ansi("\x1b[3mpassword\x1b[0m\x1b[2m=\x1b[0mpelican")),
+        ["pelican"]
+    );
     let ws = words();
     let mut sum = ws.clone();
     sum[23] = "lemon";
@@ -445,11 +470,11 @@ rate_per_minute = 1000
             .output()
             .unwrap();
         assert!(!o.status.success(), "refused");
-        format!(
+        no_ansi(&format!(
             "{}{}",
             String::from_utf8_lossy(&o.stdout),
             String::from_utf8_lossy(&o.stderr)
-        )
+        ))
     };
     // an ML-DSA seed ξ under the password the binary is given, and under another
     let store = |password: &str| {
