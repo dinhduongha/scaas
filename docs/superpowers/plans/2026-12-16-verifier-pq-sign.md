@@ -34,8 +34,10 @@ findings fixed; re-reviewed a second time, its findings fixed. VS-0014 is **SPEC
 **Branch:** its own worktree from `dev`, or `docker-bundle` if the owner runs the two plans as one round. Commits
 local, by explicit path, `git commit --only -- <paths>`; no push and no merge without the owner's word.
 
-**Order with the Docker plan.** Task 1a of the [Docker plan](2026-12-16-node-verifier-docker.md) (the password from
-a file) comes first: this plan's mnemonic file reuses its file reader and its refusals. Tasks 0a to 4 here come
+**Order with the Docker plan.** This plan waits for nothing of the [Docker plan](2026-12-16-node-verifier-docker.md):
+the password from a file is Task 1b here (moved from that plan's Task 1a 2026-12-16, content unchanged), and the
+mnemonic file reuses its reader and its refusals; the Docker plan waits for Task 1b, and its Task 6 checks the
+run-time half (`docker inspect` holds no byte of the password). Tasks 0a to 4 here come
 before the Docker plan's Part C, whose bundle run then uses an `mldsa65` verifier in normal mode: that plan's Task 6
 Step 0 rebuilds the verifier image on this binary (its Dockerfile and ignore file follow the dependency graph Task 0
 Step 4 lists here; this plan edits nothing under `docker/`), and its Task 8 reruns the image checks of its group A
@@ -82,7 +84,7 @@ that run's chain for its gas rows.
 |---|---|---|---|
 | Q1 | **Signed through `ua-rs`**: an `mldsa65` verdict's `UASig` (empty `keyData`, the signature, no `members`) verifies with `ua-rs`'s own verifier and with the registry on a local chain, as `uaMessage(kind, PURPOSE_PQZ_VERDICT, digest)` over the `PqzVerdict` digest (`verdict_digest`) the service builds today, unchanged (the `UAAuth` wrapper, `verdict_auth_digest`, stays the native key's only); the service's crate holds no ML-DSA signing or key-generation call of its own (a source test over `src/`) | crate, chain | 1, 5 |
 | Q2 | **Same seed, same key**: for a fixed test mnemonic, account and index, the service's public key, UA id and address form equal those `ua-rs`'s wallet gives for that seed, and the row of the committed UA vectors for it; at account 1, index 0 and at account 0, index 1 (each moves one of the two, so an implementation that ignores either fails one row) they equal `clientkeys`'s, the reference, through the committed rows that `clientkeys`'s generator already wrote there (`smartcontracts/vectors/ua/keys.json` holds `mldsa65` rows at 0/0, 0/1, 1/0 and 1/1), read by the Rust test; the test mnemonic is that file's | crate | 2 |
-| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24 (the service's own check: `ua-rs` takes up to 24), an empty file, a file above the bound (at most 1 KiB, `ua-rs`'s), a file that is not UTF-8, a missing file, a path that is not a regular file, a file with any group or other permission bit (the Docker plan's P20, by the shared reader): each a named refusal at start; a trailing newline is accepted for the seed (it is never trimmed from a password). The positive control first; one change each | crate | 2 |
+| Q3 | **A seed is checked**: a bad checksum, a word outside the list, a count other than 24 (the service's own check: `ua-rs` takes up to 24), an empty file, a file above the bound (at most 1 KiB, `ua-rs`'s), a file that is not UTF-8, a missing file, a path that is not a regular file, a file with any group or other permission bit (the Docker plan's P20, by Task 1b's reader): each a named refusal at start; a trailing newline is accepted for the seed (it is never trimmed from a password). The positive control first; one change each | crate | 2 |
 | Q4 | **One source per run**: the keystore and the mnemonic file both named, or neither, is a named refusal; a seed in a plain variable is refused unless the local-test setting is on, and then the start line says so; that setting is a key of the configuration file, never an environment variable | crate | 2, 3 |
 | Q5 | **Nothing leaks**: no error, log line, panic text or debug form carries a word of the seed, a byte of the password or a byte of the secret key; the buffers are zeroed after the key is built. Tested by searching every captured output of Q3 and Q4's cases, as whole words, for each word of a test seed of 24 distinct words and for the password; the positive control first: a refusal text with one word planted is found | crate | 1, 2 |
 | Q6 | **`docker inspect` shows neither**: with the file forms, the verifier container's inspected state holds no word sequence of the seed and no byte string of the password (the Docker plan's Task 6, P19's search extended; its positive control) | run | Docker plan 6 |
@@ -207,6 +209,33 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   listed as not testable and said so); a signing failure answered with the `secp256k1` key (Q13).
 - [ ] **Step 5:** commit the code and the list; mutants on that commit; commit the record.
 
+### Task 1b: The keystore password from a secret file (P19, P20; owner ruling 3)
+
+Moved 2026-12-16 from the [Docker plan](2026-12-16-node-verifier-docker.md)'s Task 1a, content unchanged (owner
+remark: a `scaas-pqz-verifier` start-up feature, not a Docker one); P19, P20 and owner ruling 3 are that plan's. In
+`scaas-pqz-verifier/` only. The form is the owner's: a `…_FILE` variable names a file; the variable that holds the
+password itself stays. How the configuration names it is the implementer's,
+under P19 and the crate's rule that the configuration holds names and paths, never a secret.
+
+- [ ] **Step 1 (red):** tests in the crate, beside `tests/keystore.rs`: the positive control (the env form opens a
+  test keystore); the file form opens the same keystore with the same password bytes, including a password with a
+  trailing newline byte and one that is not UTF-8; then one change each: both forms set, the file missing, a
+  directory in its place, an empty file, a file one byte above the bound: each a named refusal whose text holds
+  neither the password nor any byte of the file; a path that is not a regular file (a FIFO, a device) is a named
+  refusal checked before the read; a file with any group or other permission bit (0440, 0404, 0444) is a named
+  refusal checked before the read (P20), and the same file at 0400 opens. Run: the file-form tests fail.
+- [ ] **Step 2:** build it: the password buffer zeroed after the key is built, as the env form's is; nothing of the
+  file logged; no other start-up step moved.
+- [ ] **Step 3:** `pqz-verifier.example.toml` and the crate's `README.md` (the keystore rules at start: the two
+  forms, the bound, "exactly the file's bytes", no group or other permission bit); a Change on
+  [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md), where the keystore rules at start are recorded.
+- [ ] **Step 4:** G-svc (the built suites stay green), G-fmt, G-docs.
+- [ ] **Step 5:** mutants: the "both forms set" refusal removed (the env value silently wins); the bound removed;
+  the empty-file refusal removed; the file's content put into the error text; the permission-bit refusal removed
+  (P20). Each killed by its own test.
+- [ ] **Step 6:** commit the code and the list; run the mutants on that commit; commit the record. P19's run-time
+  half (`docker inspect` holds no byte string equal to the password) is the Docker plan's Task 6.
+
 ### Task 2: The seed from a secret file (Q2, Q3, Q4, Q5)
 
 - [ ] **Step 1 (red):** tests: Q2 on a fixed public test mnemonic of 24 distinct words at the default path (against
@@ -215,7 +244,7 @@ Output: `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-entry.txt`.
   negatives after the positive control; Q4's "both named" and "neither"; the plain-variable form refused; Q5's
   whole-word search over every output of these cases for each of the 24 words, its planted-word control first. Run:
   they fail.
-- [ ] **Step 2:** build it on the file reader of the Docker plan's Task 1a (one reader, one bound rule, one set of
+- [ ] **Step 2:** build it on Task 1b's file reader (one reader, one bound rule, one set of
   file refusals; the seed keeps a trailing newline acceptable, the password reads its bytes exactly); the mnemonic
   parsed and checked by `ua-rs`, the count of 24 by the service; the key derived into Task 0a's per-key signer and
   the source wallet dropped; the buffers zeroed.
