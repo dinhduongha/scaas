@@ -638,3 +638,28 @@ for _r, _cmd in _C10_READERS:
         (f"c10-{_r}-handle-dropped", [(_ST, _C10_HANDLE, '"deliveryEnd":1025,"expect":[')], _cmd,
          "1061" if _r != "rs" else "118"),
     ]
+
+# Review A-8 (ZAP-0074): a note no given own version opens has no kemVersion (API and door); a second keys load checked
+_A8S = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version")
+TASKS["rv"] += [
+    (
+        "A8-kem-version-zero-when-absent",
+        [(_SCAN, ".find(|v| self.owner(*v, k).ok() == Some(e.owner)),",
+          ".find(|v| self.owner(*v, k).ok() == Some(e.owner)).or(Some(0)),")],
+        _A8S,
+        "A-8: a kept note's version not among those given",
+    ),
+    (
+        "A8-door-kem-version-always",
+        [(_CMD, "if let (Some(v), Some(o)) = (n.kem_version, j.as_object_mut()) {",
+          "if let (v, Some(o)) = (n.kem_version.or(Some(0)), j.as_object_mut()) {")],
+        _A8S,
+        "A-8: the door's kept note",
+    ),
+    (
+        "A8-second-load-unchecked",
+        [(_CMD, "        return PoolKeys::check(transcript);", "        return Ok(());")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_keys second_load_checks_its_bytes"),
+        "A-8: a second load of other bytes",
+    ),
+]

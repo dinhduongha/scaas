@@ -5,6 +5,7 @@
 //! such case (three sparse versions, a replaced leaf with an opening on each side). The seeds are `derivations.json`'s
 //! (`ua/keys.json` `pq_kat` = a, `bip39_test` = b), each wallet's Zether UA `m/12381/60/0/7`. UNAUDITED.
 
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
 use scaas_ua::wallet::{
     zether_pool_view_import, DeliveryRecord, Error, ImportOut, KemRecordPair, PoolPages, ScanNote,
@@ -564,11 +565,42 @@ fn scan_returns_the_opening_version() {
         );
         assert_eq!(
             (out.notes[0].kem_version, out.notes[0].k, out.notes[0].v),
-            (7, 3, 42)
+            (Some(7), 3, 42)
         );
     }
     let none = p.with(|pp| s.pool_scan(&[1, 12], false, pp, &[])).unwrap();
     assert!(none.notes.is_empty(), "not found without its version");
+    // review A-8 (ZAP-0074: the version of the key that opened): a kept note shown from the box when the versions
+    // given do not hold its own has no version, never 0 (the value of `k = 0`)
+    let kept = p.with(|pp| s.pool_scan(&[7], false, pp, &[])).unwrap().kept;
+    let again = p
+        .with(|pp| s.pool_scan(&[1, 12], false, pp, &kept))
+        .unwrap();
+    assert_eq!(again.notes.len(), 1, "the kept note shown");
+    assert_eq!(
+        again.notes[0].kem_version, None,
+        "A-8: a kept note's version not among those given"
+    );
+    // the JSON door: `kemVersion` absent there, present when found
+    let door = |versions: &[u64]| -> Value {
+        let run = json!({"start": 0, "pages": [[h0x(&sealed.leaf)]], "nextIndex": 1,
+            "deliveries": [{"leafIndex": 0, "code": h0x(&code_of(&sealed.delivery))}]});
+        let body = json!({"versions": versions, "creator": false, "run": run, "entries": kept});
+        let o = s
+            .pool_call(
+                "poolScan",
+                body.to_string().as_bytes(),
+                &PoolHandles::default(),
+            )
+            .unwrap();
+        serde_json::from_str::<Value>(&o).unwrap()["notes"][0].clone()
+    };
+    assert_eq!(
+        door(&[1, 12]).get("kemVersion"),
+        None,
+        "A-8: the door's kept note"
+    );
+    assert_eq!(door(&[7])["kemVersion"], 7, "the door's found version");
 }
 
 #[test]

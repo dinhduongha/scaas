@@ -304,12 +304,14 @@ pub struct PoolHandles<'a> {
 static KEYS: OnceLock<PoolKeys> = OnceLock::new();
 
 /// The process-wide proving keys, from the release transcript's bytes (an ABI byte input, never a command field;
-/// `PoolTranscript` unless [`PoolKeys::from_transcript`] takes them). A second load is `Ok` and changes nothing.
+/// `PoolTranscript` unless [`PoolKeys::from_transcript`] takes them). A second load changes nothing and is checked as
+/// the first (`PoolKeys::check`): `Ok` for the release's bytes only (review A-8).
 pub fn pool_keys_load(transcript: &[u8]) -> Result<()> {
-    if KEYS.get().is_none() {
-        let k = PoolKeys::from_transcript(transcript)?;
-        let _ = KEYS.set(k);
+    if KEYS.get().is_some() {
+        return PoolKeys::check(transcript);
     }
+    let k = PoolKeys::from_transcript(transcript)?;
+    let _ = KEYS.set(k);
     Ok(())
 }
 
@@ -1002,8 +1004,13 @@ fn kept_json(r: &KeptRead) -> Value {
 }
 
 fn note_json(n: &ScanNote) -> Value {
-    json!({"position": n.position, "v": n.v, "label": hx(&n.label), "passed": n.passed, "k": n.k,
-        "kemVersion": n.kem_version, "nullifier": n.nullifier.map(|w| hx(&w))})
+    let mut j = json!({"position": n.position, "v": n.v, "label": hx(&n.label), "passed": n.passed, "k": n.k,
+        "nullifier": n.nullifier.map(|w| hx(&w))});
+    // review A-8: absent when no own version opens it
+    if let (Some(v), Some(o)) = (n.kem_version, j.as_object_mut()) {
+        o.insert("kemVersion".into(), json!(v));
+    }
+    j
 }
 
 fn amount_json(a: &PoolAmount) -> Value {

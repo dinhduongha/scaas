@@ -673,7 +673,9 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
   (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page
   set and handle is the file's `expect`, from the notes the prover sealed, read whole by `ua-rs` and through the door page by
-  page by every wrapper (review C-10).
+  page by every wrapper (review C-10). A note no given own version opens (a kept note under versions without its
+  own) carries no `kemVersion`, never 0 (review A-8); a second `pool_keys_load` is checked as the first, `Ok` for the
+  release transcript's bytes only (review A-8).
 - **The commands, the closed surface and the wrappers** ([ZAP-0076](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)):
   the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c

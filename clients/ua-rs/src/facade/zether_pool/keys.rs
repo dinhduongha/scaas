@@ -61,6 +61,14 @@ impl PoolKeys {
     /// The release keys from the final transcript's bytes: `PoolTranscript` unless the length is
     /// [`POOL_TRANSCRIPT_LEN`] (checked first, nothing hashed) and the sha256 is `POOL_TRANSCRIPT_SHA256`.
     pub fn from_transcript(t: &[u8]) -> Result<PoolKeys> {
+        Self::check(t)?;
+        let (p, _) = powers_from_json(t, "release").map_err(|_| Error::PoolTranscript)?;
+        PoolKeys::of(p, true)
+    }
+
+    /// The release transcript's checks alone: `PoolTranscript` unless the length is [`POOL_TRANSCRIPT_LEN`] (checked
+    /// first, nothing hashed) and the sha256 is `POOL_TRANSCRIPT_SHA256`.
+    pub(super) fn check(t: &[u8]) -> Result<()> {
         if t.len() != POOL_TRANSCRIPT_LEN {
             return Err(Error::PoolTranscript);
         }
@@ -68,8 +76,7 @@ impl PoolKeys {
         if <[u8; 32]>::from(Sha256::digest(t)) != POOL_TRANSCRIPT_SHA256 {
             return Err(Error::PoolTranscript);
         }
-        let (p, _) = powers_from_json(t, "release").map_err(|_| Error::PoolTranscript)?;
-        PoolKeys::of(p, true)
+        Ok(())
     }
 
     /// Test only (feature `vectors`, never in a release build): the INSECURE seeded test string of `keys.json` and the

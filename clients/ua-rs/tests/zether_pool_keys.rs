@@ -3,6 +3,7 @@
 //! transcript `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`, a byte input of its own: its exact length first
 //! (no hash computed otherwise), then its sha256 against `POOL_TRANSCRIPT_SHA256`, then the keys, each with its
 //! `keys-release.json` digest. Circuit 19 (LegoGroth16, PLANNED) refused; the test string only under `vectors`. UNAUDITED.
+use scaas_ua::facade::zether_pool::cmd::pool_keys_load;
 use scaas_ua::facade::zether_pool::keys::{PoolKeys, POOL_TRANSCRIPT_LEN};
 use scaas_ua::wallet::Error;
 use serde_json::Value;
@@ -176,4 +177,25 @@ fn test_string_keys_only_under_vectors() {
         assert_eq!(hx(k.key_digest(id as u8).unwrap()), *d, "circuit {id}");
     }
     assert_ne!(want[0], hx(release().key_digest(0).unwrap()));
+}
+
+/// Review A-8 (ZAP-0074 "Proving keys"): a second `pool_keys_load` is checked as the first (length, then sha256), so
+/// other bytes are `PoolTranscript`, never `Ok` beside the keys loaded; the release's own bytes again are `Ok`.
+#[test]
+fn second_load_checks_its_bytes() {
+    let t = transcript();
+    pool_keys_load(t).unwrap();
+    pool_keys_load(t).unwrap();
+    let mut other = t.to_vec();
+    other[100] ^= 1;
+    assert_eq!(
+        pool_keys_load(&other).err(),
+        Some(Error::PoolTranscript),
+        "A-8: a second load of other bytes"
+    );
+    assert_eq!(
+        pool_keys_load(&t[1..]).err(),
+        Some(Error::PoolTranscript),
+        "A-8: a second load of another length"
+    );
 }

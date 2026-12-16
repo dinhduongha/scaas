@@ -59,7 +59,9 @@ pub struct ScanNote {
     pub label: Word,
     pub passed: bool,
     pub k: u32,
-    pub kem_version: u64,
+    /// The payment KEM version of the key that opened the note's delivery; `None` when no version given opens it (a kept
+    /// note under versions without its own, or `k = 0`: review A-8, never 0 in its place).
+    pub kem_version: Option<u64>,
     pub nullifier: Option<Word>,
 }
 
@@ -124,17 +126,22 @@ pub(super) trait Reader: Pocket {
 
     fn shown(&self, at: u64, e: &Entry, versions: &[u64], creator: bool) -> Result<ScanNote> {
         let kem_version = match e.note.k {
-            0 => 0,
+            0 => None,
             k => versions
                 .iter()
                 .copied()
-                .find(|v| self.owner(*v, k).ok() == Some(e.owner))
-                .unwrap_or(0),
+                .find(|v| self.owner(*v, k).ok() == Some(e.owner)),
         };
         self.note_out(at, &e.note, kem_version, creator)
     }
 
-    fn note_out(&self, at: u64, n: &Note, kem_version: u64, creator: bool) -> Result<ScanNote> {
+    fn note_out(
+        &self,
+        at: u64,
+        n: &Note,
+        kem_version: Option<u64>,
+        creator: bool,
+    ) -> Result<ScanNote> {
         Ok(ScanNote {
             position: at,
             v: n.v,
@@ -213,7 +220,7 @@ pub(super) trait Reader: Pocket {
                     Err(_) => continue,
                 };
                 out.notes
-                    .push(self.note_out(d.leaf_index, &note, version, creator)?);
+                    .push(self.note_out(d.leaf_index, &note, Some(version), creator)?);
                 out.kept
                     .push(self.keep(POOL_MARK_REOPENABLE, d.leaf_index, &note, &owner)?);
                 break;
@@ -245,7 +252,7 @@ pub(super) trait Reader: Pocket {
             kept.push(self.keep(POOL_MARK_IMPORTED, r.leaf_index, &note, &owner)?);
         }
         Ok(ImportOut {
-            note: self.note_out(r.leaf_index, &note, r.kem_version, creator)?,
+            note: self.note_out(r.leaf_index, &note, Some(r.kem_version), creator)?,
             kept,
             stale: held.stale,
         })
