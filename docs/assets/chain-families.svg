@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="1116" viewBox="0 0 960 1116" role="img" aria-labelledby="t d">
 <title id="t">Chain families</title>
-<desc id="d">Chain families in two groups, as in networks/README.md section 1. EVM, by tier (NET-EVM-0020; public chain profiles seeded draft). Tier 1, supports Glamsterdam: the SCaaS testnet 22779 (built, first target) and Sepolia 11155111. Tier 2, deploys once the chain raises its code size: Ethereum 1, BNB Smart Chain 56, Polygon PoS 137, Avalanche C-Chain 43114, Linea 59144 and Linea Sepolia 59141, Moonbeam 1284 and Moonbase Alpha 1287, Base Sepolia 84532, and Hoodi (Glamsterdam upgrade 2026-12-15, owner 2026-12-05). Tier 3, not yet eligible: Fuji 43113, Amoy 80002, BSC testnet 97, Polkadot Hub's EVM side 420420419 and Paseo 420420417, Base 8453, Celo 42220 and Celo Sepolia, OP Mainnet 10 and OP Sepolia, Arbitrum One 42161 and Arbitrum Sepolia, Gnosis 100 and Chiado, opBNB 204 and its testnet; and Hedera 295 to 298, drawn apart: not a deployment target while HSCS lacks EIP-2537 (owner 2026-12-05), code built behind IS_HEDERA, nothing deployed. Anvil 31337: built, dev only, no tier. Not yet in a tier: Monad and Sei, planned and not surveyed; Sei's CosmWasm side is linked to the Cosmos family. Non-EVM, one card per family: Soroban (Stellar, Pi Network; not on the mesh), Move (Aptos, Sui), Solana and Cosmos (CosmWasm) built; GRAM (former TON) built but blocked except the ERP pull path; NEAR and Algorand built on branch near-algorand; ICP specified; TRON (TVM) and Polkadot's Substrate side (DOT balance read only) planned. A legend gives the status marks and the three tiers.</desc>
+<desc id="d">Chain families in two groups, as in networks/README.md section 1. EVM, by tier (NET-EVM-0020; public chain profiles seeded draft). Tier 1, supports Glamsterdam: the SCaaS testnet 22779 (built, first target), Sepolia 11155111 and Hoodi 560048 (Glamsterdam since 2026-12-15, owner 2026-12-16). Tier 2, deploys once the chain raises its code size: Ethereum 1, BNB Smart Chain 56, Polygon PoS 137, Avalanche C-Chain 43114, Linea 59144 and Linea Sepolia 59141, Moonbeam 1284 and Moonbase Alpha 1287, and Base Sepolia 84532. Tier 3, not yet eligible: Fuji 43113, Amoy 80002, BSC testnet 97, Polkadot Hub's EVM side 420420419 and Paseo 420420417, Base 8453, Celo 42220 and Celo Sepolia, OP Mainnet 10 and OP Sepolia, Arbitrum One 42161 and Arbitrum Sepolia, Gnosis 100 and Chiado, opBNB 204 and its testnet; and Hedera 295 to 298, drawn apart: not a deployment target while HSCS lacks EIP-2537 (owner 2026-12-05), code built behind IS_HEDERA, nothing deployed. Anvil 31337: built, dev only, no tier. Not yet in a tier: Monad and Sei, planned and not surveyed; Sei's CosmWasm side is linked to the Cosmos family. Non-EVM, one card per family: Soroban (Stellar, Pi Network; not on the mesh), Move (Aptos, Sui), Solana and Cosmos (CosmWasm) built; GRAM (former TON) built but blocked except the ERP pull path; NEAR and Algorand built on branch near-algorand; ICP specified; TRON (TVM) and Polkadot's Substrate side (DOT balance read only) planned. A legend gives the status marks and the three tiers.</desc>
 <defs><style>
 text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
 .h { font-size: 22px; font-weight: 700; }
@@ -30,6 +30,8 @@ text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans
 <rect x="357" y="132" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="381" y="145" text-anchor="middle" fill="#1a7f37">BUILT</text>
 <rect x="421" y="128" width="137" height="26" rx="13" fill="#ffffff" stroke="#1d4ed8"/>
 <text class="b1" x="431" y="145">Sepolia 11155111</text>
+<rect x="566" y="128" width="117" height="26" rx="13" fill="#ffffff" stroke="#1d4ed8"/>
+<text class="b1" x="576" y="145">Hoodi 560048</text>
 <rect x="30" y="196" width="900" height="118" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.2"/>
 <text class="tier" x="44" y="220">Tier 2</text>
 <text class="s" x="44" y="238">deploys once the chain</text>
@@ -48,8 +50,6 @@ text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans
 <text class="b2" x="460" y="259">Moonbeam 1284 · Moonbase Alpha 1287</text>
 <rect x="713" y="242" width="141" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
 <text class="b2" x="723" y="259">Base Sepolia 84532</text>
-<rect x="200" y="276" width="403" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
-<text class="b2" x="210" y="293">Hoodi · Glamsterdam upgrade 2026-12-15 (owner 2026-12-05)</text>
 <rect x="30" y="324" width="900" height="214" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4"/>
 <text class="tier" x="44" y="348">Tier 3</text>
 <text class="s" x="44" y="366">not yet eligible</text>
