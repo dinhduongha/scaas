@@ -1,4 +1,4 @@
-# rv mutants at commit c3f94161e (name | outcome | test)
+# rv mutants at commit 091959f92 (name | outcome | test)
 cxF3-public-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
 cxF3-hidden-deposit-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden creator_deposit
 cxF3-passed-under-lineage | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
@@ -6,4 +6,10 @@ cxF3-resend-rebuilds-unpassed | killed | CARGO_INCREMENTAL=0 ../../scripts/cappe
 cxF3-custody-rebuilds-pair | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
 cxF4-creator-opening-unused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
 cxF4-foreign-head-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line
-7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+A4-typed-by-signs-pool-struct | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_routes generic_route_refuses_the_pool_structs
+cxF2-foreign-kem-key-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_payment_kem payment_kem_record_signed
+E5-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+cxF1-deposit-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet
+cxF1-hidden-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another
+cxF1-custody-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
