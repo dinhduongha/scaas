@@ -123,8 +123,11 @@ fn recs(v: &Value) -> Vec<KemRecordPair> {
         })
         .collect()
 }
-/// The import of a `viewKeyImport` row, as the row names it.
+/// The import of a `viewKeyImport` row, as the row names it. Unlocks the `vectors` build's handles itself, so a test
+/// that makes no wallet runs alone too.
 fn import(r: &Value) -> scaas_ua::wallet::Result<ViewKeyImported> {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     zether_pool_view_import(
         &bytes(&r["bytes"]),
         &named(&r["named"]),

@@ -166,9 +166,7 @@ def _attesting(n=None):
 
 def _imports(n=None):
     return _readers(
-        # the whole file: import_rows alone is refused (genuine/shared: Argument) without a test before it that
-        # unlocks the test door (an order dependence of zether_pool_view.rs, reported apart)
-        "--features zether,vectors --test zether_pool_view",
+        "--features zether,vectors --test zether_pool_view import_rows",
         "test/zether-pool-derive.test.js",
         "PoolDerivations.test_view_key_import_rows",
         "PoolDerivations.test_view_key_import_rows",

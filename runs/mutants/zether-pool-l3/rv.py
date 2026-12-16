@@ -6,6 +6,8 @@ _DLV = "cd clients/clientkeys && ../../scripts/capped node --test test/zether-po
 _DRV = "cd clients/clientkeys && ../../scripts/capped node --test test/zether-pool-derive.test.js"
 _RSD = "clients/ua-rs/src/wallet/pool/delivery.rs"
 _DART = "clients/ua-dart/lib/src/pool.dart"
+_DV = "smartcontracts/vectors/zether-pool/derivations.json"
+_IMPORT_ROW = '"error": "Argument"\n    },\n    {\n      "name": "substituted/seed-key"'
 
 
 def _dart(name):
@@ -282,5 +284,18 @@ TASKS["rv"] = [
         ],
         ua_test("--features zether,vectors --test zether_pool_recover creator_lines_on_bundle_and_compact"),
         "creator_bundle",
+    ),
+    # zether_pool_view.rs isolation: import_rows unlocks the test door itself (run alone and in the whole file)
+    (
+        "view-import-outcome-alone",
+        [(_DV, _IMPORT_ROW, _IMPORT_ROW.replace('"Argument"', '"Aead"'))],
+        ua_test("--features zether,vectors --test zether_pool_view -- --exact import_rows"),
+        "kemRecords/version-missing",
+    ),
+    (
+        "view-import-outcome-whole",
+        [(_DV, _IMPORT_ROW, _IMPORT_ROW.replace('"Argument"', '"Aead"'))],
+        ua_test("--features zether,vectors --test zether_pool_view"),
+        "kemRecords/version-missing",
     ),
 ]
