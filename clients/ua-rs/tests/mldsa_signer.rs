@@ -227,3 +227,41 @@ fn source_and_signer_arenas_are_wiped() {
         "a signer chunk released with a non-zero byte"
     );
 }
+
+/// Review E-2: the ML-DSA key ua-rs expands for each signature (`pqsign::seed_key`: ξ, and ρ, K, tr, s1, s2, t0 with their
+/// NTT forms) is zeroed at its drop only under `ml-dsa`'s `zeroize` feature (ml-dsa 0.1.2 `signing.rs`, the two `Drop`s),
+/// which `wallet` turns on. Read here as `ZeroizeOnDrop`, implemented by ml-dsa under that feature only (an inherent method
+/// answers when the bound holds, the trait's default otherwise); the control: a type without it answers false.
+#[test]
+fn the_expanded_key_is_zeroed_at_drop() {
+    use std::marker::PhantomData;
+    struct Probe<T>(PhantomData<T>);
+    trait Not {
+        fn wiped(&self) -> bool {
+            false
+        }
+    }
+    impl<T> Not for Probe<T> {}
+    impl<T: zeroize::ZeroizeOnDrop> Probe<T> {
+        fn wiped(&self) -> bool {
+            true
+        }
+    }
+    assert!(!Probe::<Vec<u8>>(PhantomData).wiped(), "control");
+    assert!(
+        Probe::<ml_dsa::SigningKey<ml_dsa::MlDsa44>>(PhantomData).wiped(),
+        "mldsa44 SigningKey"
+    );
+    assert!(
+        Probe::<ml_dsa::SigningKey<ml_dsa::MlDsa65>>(PhantomData).wiped(),
+        "mldsa65 SigningKey"
+    );
+    assert!(
+        Probe::<ml_dsa::SigningKey<ml_dsa::MlDsa87>>(PhantomData).wiped(),
+        "mldsa87 SigningKey"
+    );
+    assert!(
+        Probe::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>>(PhantomData).wiped(),
+        "mldsa65 ExpandedSigningKey"
+    );
+}
