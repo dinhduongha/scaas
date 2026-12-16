@@ -479,7 +479,7 @@ pub(super) trait Recover: Reader {
         // (3) the received notes first: each delivery record opened with the own versions (a group UA's deposit on
         // this seed's request is received, not unattributed)
         // re-review RR1-3, FR1-4: `scan`'s open (each version's key built once, `KeyRevoked` returned)
-        let mut keys = Vec::new();
+        let mut keys = std::collections::HashMap::new();
         for d in input.pages.deliveries {
             if out.lines.iter().any(|l| l.root == d.leaf_index) {
                 continue;

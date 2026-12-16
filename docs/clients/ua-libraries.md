@@ -399,7 +399,8 @@ registration) holds a **read lease** of the store for the copy's whole
 use: leases never wait for each other, so signers stay concurrent, and the store guard inside still refuses once locked. `lock()`
 waits until no lease is in flight, then takes the write lock (so it waits for calls in flight), wipes the arena and raises the
 generation; no lease begins between the two. Lock order: a lease before any guard of its store, never while one is held (owner
-2026-11-16, T21 L82). An export (`export_pqz_leaf_raw`, `decaps`) hands its copy to the caller and holds no lease. `unlock` reopens the vault into a new arena at the raised generation and
+2026-11-16, T21 L82). No lease is held across caller-provided code (a `Signer`, a hook, a closure): that code may call `lock()`, which
+would wait on its own caller's lease forever (re-review RR2-1). An export (`export_pqz_leaf_raw`, `decaps`) hands its copy to the caller and holds no lease. `unlock` reopens the vault into a new arena at the raised generation and
 never revives an old handle; a vault of another wallet is `WalletMismatch`. A wallet call that needs secrets while locked is
 `WalletLocked`; the public manifest stays. Freeing the wallet is `lock()` plus the release of its reference: a child returns
 `KeyRevoked` until its own `_free`. An imported or rebuilt key is listed after `unlock` and held only once its label vault is opened

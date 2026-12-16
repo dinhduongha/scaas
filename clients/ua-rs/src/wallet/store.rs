@@ -433,6 +433,7 @@ pub(crate) struct SecretStore {
 /// do not wait for each other (a lease begun while `lock` waits is let in: no lease waits for another, so nested leases
 /// cannot deadlock); `lock` waits until none is in flight. A lease checks nothing itself: the store access inside it refuses
 /// after `lock` (`WalletLocked`, `KeyRevoked`). `lock` on a thread that holds a lease of the same store never returns.
+/// So no lease is held across caller-provided code (a `Signer`, a hook, a closure): it may call `lock` (RR2-1).
 // ponytail: reader-preferring, so a stream of overlapping leases delays `lock` until a gap; a writer-preferring count if a
 // wallet ever runs leased operations back to back on many threads.
 pub(crate) struct Lease<'a>(&'a SecretStore);

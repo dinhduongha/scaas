@@ -31,6 +31,7 @@ use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
+use std::collections::{hash_map::Entry as Slot, HashMap};
 use zeroize::Zeroizing;
 use zether_prover::pool::{label, DepositSource};
 
@@ -140,11 +141,11 @@ pub(super) trait Reader: Pocket {
 
     /// The first of `versions` whose key opens the delivery `(kem_ct, sealed_note)` at `leaf`, with that note and its
     /// owner; each version's key built once per call in `keys` (re-review FR1-4: never once per record; FR2-3: a version
-    /// whose key fails is remembered as `None`, not tried again). `KeyRevoked` returned; every other refusal is no note,
-    /// as the contents decide it (ARCH-POS-0013).
+    /// whose key fails is remembered as `None`, not tried again; re-review RR3-4: indexed by version, tried in `versions`'
+    /// order). `KeyRevoked` returned; every other refusal is no note, as the contents decide it (ARCH-POS-0013).
     fn open_first(
         &self,
-        keys: &mut Vec<(u64, Option<(KemKeyPair, bool)>)>,
+        keys: &mut HashMap<u64, Option<(KemKeyPair, bool)>>,
         versions: &[u64],
         leaf: &Word,
         kem_ct: &[u8],
@@ -154,19 +155,15 @@ pub(super) trait Reader: Pocket {
             return Ok(None);
         }
         for &version in versions {
-            let i = match keys.iter().position(|k| k.0 == version) {
-                Some(i) => i,
-                None => {
-                    let built = match self.kem_key(version) {
-                        Ok(k) => Some(k),
-                        Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
-                        Err(_) => None,
-                    };
-                    keys.push((version, built));
-                    keys.len() - 1
-                }
+            let slot = match keys.entry(version) {
+                Slot::Occupied(s) => s.into_mut(),
+                Slot::Vacant(s) => s.insert(match self.kem_key(version) {
+                    Ok(k) => Some(k),
+                    Err(Error::KeyRevoked) => return Err(Error::KeyRevoked),
+                    Err(_) => None,
+                }),
             };
-            let Some((_, Some((key, held)))) = keys.get_mut(i) else {
+            let Some((key, held)) = slot else {
                 continue;
             };
             match self.open_with(key, version, leaf, kem_ct, sealed_note) {
@@ -285,7 +282,7 @@ pub(super) trait Reader: Pocket {
         // review A-3 (ZAP-0053: `lock()` revokes): a locked handle answers `KeyRevoked` before the records, never "no
         // note"; the content-dependent open errors below stay swallowed (ARCH-POS-0013)
         self.with_branch(|_| Ok(()))?;
-        let mut keys = Vec::new();
+        let mut keys = HashMap::new();
         for d in p.deliveries {
             if out.notes.iter().any(|n| n.position == d.leaf_index) {
                 continue;
