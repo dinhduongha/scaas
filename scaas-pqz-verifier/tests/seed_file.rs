@@ -308,3 +308,130 @@ fn refusals_hold_no_seed_word() {
         assert!(seed_words_in(t).is_empty(), "a seed word in: {t}");
     }
 }
+
+/// Review CX-10 (Q5): the binary's own output (stdout and stderr, every tracing level) for the start's refusals holds no
+/// seed word: a bad checksum, a word outside the list, a count of 23, a seed in a plain variable, both sources. The
+/// search's control: a planted leak, a configuration path named after a seed word, is found in that output.
+#[test]
+fn the_binary_s_output_holds_no_seed_word() {
+    let d = dir("binary");
+    let config = |name: &str| {
+        let p = d.join(name);
+        std::fs::write(
+            &p,
+            format!(
+                r#"
+bind = "127.0.0.1:0"
+rpc_urls = ["http://127.0.0.1:1"]
+chain_id = 22779
+chain_uid = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464"
+registry = "0x5CA5000000000000000000000000000000000001"
+registry_generation = 1
+mnemonic_env = "SEED_T10"
+valid_minutes = 5
+concurrency = 2
+queue = 8
+rate_per_minute = 1000
+[releases]
+"0x5CA5000000000000000000000000000000000002" = "{set}"
+"#,
+                set = pqz_ffi::stmt::SET
+            ),
+        )
+        .unwrap();
+        p
+    };
+    let run = |cfg: &Path, plain: Option<&str>, f: Option<&Path>| {
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_scaas-pqz-verifier"));
+        c.arg(cfg)
+            .env("RUST_LOG", "trace")
+            .env_remove("SEED_T10")
+            .env_remove("SEED_T10_FILE");
+        if let Some(v) = plain {
+            c.env("SEED_T10", v);
+        }
+        if let Some(f) = f {
+            c.env("SEED_T10_FILE", f);
+        }
+        let o = c.output().unwrap();
+        assert!(!o.status.success(), "refused");
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        )
+    };
+    let cfg = config("c.toml");
+    // the control: a leak planted in the binary's output is found
+    let planted = run(&d.join("pelican.toml"), None, None);
+    assert_eq!(seed_words_in(&planted), ["pelican"], "control: {planted}");
+    let ws = words();
+    let mut sum = ws.clone();
+    sum[23] = "lemon";
+    let mut outside = ws.clone();
+    outside[4] = "qwerty";
+    let cases = [
+        (
+            "bad checksum",
+            None,
+            Some(file(&d, "sum", sum.join(" ").as_bytes(), 0o400)),
+        ),
+        (
+            "word 5",
+            None,
+            Some(file(&d, "out", outside.join(" ").as_bytes(), 0o400)),
+        ),
+        (
+            "23 words",
+            None,
+            Some(file(&d, "n23", ws[..23].join(" ").as_bytes(), 0o400)),
+        ),
+        ("plain variable", Some(SEED), None),
+        (
+            "plain variable",
+            Some(SEED),
+            Some(file(&d, "ok", SEED.as_bytes(), 0o400)),
+        ),
+    ];
+    for (want, plain, f) in cases {
+        let out = run(&cfg, plain, f.as_deref());
+        assert!(out.contains(want), "want `{want}` in: {out}");
+        assert!(
+            seed_words_in(&out).is_empty(),
+            "a seed word in the binary's output: {out}"
+        );
+    }
+    // the keystore source: its password (a seed word here, so the same search finds it) is in no line of the output
+    let ks = file(&d, "keystore.json", b"{}", 0o400);
+    let kcfg = d.join("k.toml");
+    std::fs::write(
+        &kcfg,
+        std::fs::read_to_string(&cfg).unwrap().replace(
+            "mnemonic_env = \"SEED_T10\"",
+            &format!(
+                "keystore = \"{}\"\nkeystore_password_env = \"PW_T10\"",
+                ks.display()
+            ),
+        ),
+    )
+    .unwrap();
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_scaas-pqz-verifier"))
+        .arg(&kcfg)
+        .env("RUST_LOG", "trace")
+        .env("PW_T10", "pelican")
+        .env_remove("PW_T10_FILE")
+        .env_remove("SEED_T10")
+        .env_remove("SEED_T10_FILE")
+        .output()
+        .unwrap();
+    let out = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(out.contains("not a keystore JSON"), "{out}");
+    assert!(
+        seed_words_in(&out).is_empty(),
+        "the password in the binary's output: {out}"
+    );
+}

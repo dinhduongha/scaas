@@ -291,3 +291,30 @@ fn no_signing_code_of_its_own() {
         );
     }
 }
+
+/// Review F-3 (ARCH-POS-0013): the binary links `ua-rs` `wallet` (KEM decapsulation, vault and seal opening among it); the
+/// service's source names only its signer, the word list and its error type, so no opening function is reachable from
+/// here without this test going red. The control: the three are found.
+#[test]
+fn names_only_the_signer_of_ua_rs() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let mut src = String::new();
+    for e in std::fs::read_dir(format!("{root}/src")).unwrap() {
+        src += &std::fs::read_to_string(e.unwrap().path()).unwrap();
+    }
+    let allowed = [
+        "scaas_ua::wallet::MlDsaSigner",
+        "scaas_ua::wallet::bip39_word_in_list",
+        "scaas_ua::wallet::Error",
+    ];
+    for a in allowed {
+        assert!(src.contains(a), "control: `{a}` found");
+    }
+    for (i, _) in src.match_indices("scaas_ua") {
+        let at: String = src[i..].chars().take(60).collect();
+        assert!(
+            allowed.iter().any(|a| at.starts_with(a)),
+            "src/ names `{at}`"
+        );
+    }
+}
