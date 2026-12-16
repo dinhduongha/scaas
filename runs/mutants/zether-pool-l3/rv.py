@@ -35,6 +35,8 @@ _A9L = ua_test("--features zether,vectors,fam-evm --test zether_pool_keys one_bu
 _E9T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan resend_rebuild_refused")
 _F4T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery delivered_own_note_address_refused")
 _WIRE = f"{UA}/src/facade/zether_pool/wire.rs"
+_A7R = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover recover_repeats_the_scan_bounds")
+_A7C = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd the_largest_command_fits_the_cap")
 _A6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key")
 _UAC = "clients/ua-c/src/lib.rs"
 _F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
@@ -277,5 +279,24 @@ TASKS["rv"] = [
         [(_WIRE, " || k == [0; 4] {", " {")],
         _F4T,
         "F-4: a request of k = 0",
+    ),
+    # A-7 (plan call 12): recover repeats scan's bounds; the measured largest poolRecover holds 16 + 16 words requests
+    (
+        "A7-recover-scan-bounds-dropped",
+        [(_REC, "        run_bounds(input.versions, &input.pages)?;\n", "")],
+        _A7R,
+        "A-7: versions past the bound",
+    ),
+    (
+        "A7-recover-record-counts-dropped",
+        [(_REC, "        if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX\n", "        if false && input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX\n")],
+        _A7R,
+        "A-7: deposit records past the bound",
+    ),
+    (
+        "A7-words-count-past-the-cap",
+        [(_CMD, "pub const POOL_RUN_WORDS: usize = 16;", "pub const POOL_RUN_WORDS: usize = 64;")],
+        _A7C,
+        "poolRecover: 1",
     ),
 ]

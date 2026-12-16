@@ -21,9 +21,10 @@ use super::kept::{
     Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
     POOL_MARK_REOPENABLE,
 };
-use super::scan::{pages_ok, sealed, word_at, DeliveryRecord, PoolPages, Reader};
+use super::scan::{pages_ok, run_bounds, sealed, word_at, DeliveryRecord, PoolPages, Reader};
 use super::{h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
+use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
 use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
@@ -324,10 +325,18 @@ pub(super) trait Recover: Reader {
 
     /// `poolRecover` (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
-    /// pages past their bound or the leaf count, a word `≥ r`, the kept entries' bounds, a Zether key of another UA,
+    /// pages past their bound or the leaf count, a word `≥ r`, `scan`'s bounds (versions, delivery records, a record's
+    /// code) and a run's deposit and spend records past theirs, the kept entries' bounds, a Zether key of another UA,
     /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
     fn recover(&self, input: &RecoverInput<'_>, hidden: Option<&ZetherKey>) -> Result<RecoverOut> {
         pages_ok(&input.pages)?;
+        // review A-7: `scan`'s bounds and a run's records, behind the door's counts
+        run_bounds(input.versions, &input.pages)?;
+        if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX
+            || input.spends.len() > RUN_MAX_PAGES * PAGE_MAX
+        {
+            return Err(Error::Argument);
+        }
         // review A-2 (ZAP-0076: counts before elements): the nonce window inside its bound, before any label
         if input.public_nonces > crate::facade::zether_pool::cmd::POOL_RUN_RECORDS as u64
             || input

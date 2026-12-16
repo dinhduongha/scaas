@@ -194,12 +194,7 @@ pub(super) trait Reader: Pocket {
         p: &PoolPages<'_>,
         entries: &[String],
     ) -> Result<ScanOut> {
-        if versions.len() > VERSIONS_MAX
-            || p.deliveries.len() > RUN_MAX_PAGES * PAGE_MAX
-            || p.deliveries.iter().any(|d| d.code.len() > CODE_MAX)
-        {
-            return Err(Error::Argument);
-        }
+        run_bounds(versions, p)?;
         let mut out = self.kept_notes(p, entries, versions, creator)?;
         // review A-3 (ZAP-0053: `lock()` revokes): a locked handle answers `KeyRevoked` before the records, never "no
         // note"; the content-dependent open errors below stay swallowed (ARCH-POS-0013)
@@ -255,6 +250,18 @@ pub(super) trait Reader: Pocket {
             stale: held.stale,
         })
     }
+}
+
+/// `Argument` for more versions than a view key lists, more delivery records than a run holds or a record's code over
+/// its bound: `poolScan`'s and `poolRecover`'s bounds (review A-7), before any key.
+pub(super) fn run_bounds(versions: &[u64], p: &PoolPages<'_>) -> Result<()> {
+    if versions.len() > VERSIONS_MAX
+        || p.deliveries.len() > RUN_MAX_PAGES * PAGE_MAX
+        || p.deliveries.iter().any(|d| d.code.len() > CODE_MAX)
+    {
+        return Err(Error::Argument);
+    }
+    Ok(())
 }
 
 /// `Argument` for a run longer than its bound, pages past the leaf count or a word `≥ r`; else the pages' end.

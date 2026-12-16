@@ -10,7 +10,7 @@
 use scaas_ua::facade::zether::CMD_MAX;
 use scaas_ua::facade::zether_pool::cmd::{
     pool_call, pool_commands_json, pool_view_import, PoolCommand, PoolHandles, FREE, FULL,
-    INCOMING, POOL_COMMANDS, POOL_RUN_PAGES, POOL_RUN_RECORDS, SPEND,
+    INCOMING, POOL_COMMANDS, POOL_RUN_PAGES, POOL_RUN_RECORDS, POOL_RUN_WORDS, SPEND,
 };
 use scaas_ua::facade::zether_pool::{tree, typed};
 use scaas_ua::wallet::{
@@ -245,6 +245,32 @@ fn largest(pages: usize, entries: usize) -> serde_json::Map<String, Value> {
     m
 }
 
+/// The largest `recoverTransfer` words request of zether-prover `state` that a recovery reads (review A-7): a hidden
+/// deposit's transfer has one leg, to the sink (ZAP-0015 (2), `PoolDepositLegs`), so its BUNDLE record `R = salt ‖ 5
+/// points` (656 bytes) inline is `entryWords`' length slot and 21 data slots, every other field at its widest (a
+/// commit-reveal entry's `blob` and `memoWords` are smaller). A transfer of more legs is no deposit's: `recover` skips
+/// it, and the cap may refuse a command of many.
+fn largest_transfer() -> Value {
+    let w = hx(&[0x55; 32]);
+    let slots =
+        |n: usize| -> Vec<Value> { (0..n).map(|_| json!({"slot": w, "word": w})).collect() };
+    let record: usize = 16 + 5 * 128;
+    json!({"curve": "bls12381", "family": "evm", "chainId": u64::MAX, "chainUid": w, "token": hx(&[0x55; 20]),
+        "block": u64::MAX, "psid": w, "ua": w, "fromUA": w, "sendCounter": u64::MAX,
+        "entryWords": slots(1 + record.div_ceil(32)), "entryPtr": w, "tableBits": u64::MAX, "boundBits": u64::MAX,
+        "allowLargeTable": false, "modes": w, "entryAuditorEpoch": w, "auditorKeyWords": slots(1 + 128 / 32)})
+}
+
+/// The largest `poolCredit` words request (review A-7): `R_w` (5 points, 640 bytes) inline after the pointer word.
+fn largest_credit() -> Value {
+    let w = hx(&[0x66; 32]);
+    let slots =
+        |n: usize| -> Vec<Value> { (0..n).map(|_| json!({"slot": w, "word": w})).collect() };
+    json!({"curve": "bls12381", "family": "evm", "chainId": u64::MAX, "chainUid": w, "token": hx(&[0x66; 20]),
+        "block": u64::MAX, "psid": w, "ua": w, "nf": w, "creditWords": slots(2 + 640 / 32),
+        "tableBits": u64::MAX, "boundBits": u64::MAX, "allowLargeTable": false})
+}
+
 #[test]
 fn the_largest_command_fits_the_cap() {
     let d = doors();
@@ -270,8 +296,8 @@ fn the_largest_command_fits_the_cap() {
             ("deposits", json!(vec![record.clone(); POOL_RUN_RECORDS])),
             ("spends", json!(vec![spend.clone(); POOL_RUN_RECORDS])),
             ("publicNonces", json!(u64::MAX)),
-            ("transfers", json!([])),
-            ("credits", json!([])),
+            ("transfers", json!(vec![largest_transfer(); POOL_RUN_WORDS])),
+            ("credits", json!(vec![largest_credit(); POOL_RUN_WORDS])),
             ("zetherY", json!(hx(&[0x44; 128]))),
             ("versions", json!(versions)),
         ] {

@@ -2170,3 +2170,82 @@ fn public_nonce_window_bounded_and_read_from_its_first() {
     assert_eq!(run(0, 1), Ok(1), "a window over nonce 0");
     assert_eq!(run(1, 1), Ok(0), "a window past it");
 }
+
+/// Review A-7 (plan call 12; ZAP-0076: counts before elements): `recover` repeats `scan`'s bounds behind the door,
+/// each `Argument` before any key: more versions than a view key lists, more delivery records than a run holds, a
+/// record's code over its bound, more deposit or spend records than a run holds. Each case one bound past; the empty
+/// run the control.
+#[test]
+fn recover_repeats_the_scan_bounds() {
+    use scaas_ua::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
+    let h = history("lineage_bundle");
+    let sp = spend(wallet(A), &h);
+    let run_max = RUN_MAX_PAGES * PAGE_MAX;
+    let code_max = 2 + 1600 + 93 + 49;
+    let dep = PoolDepositRecord {
+        label: [0; 32],
+        depositor: [0; 32],
+        reference: [0; 32],
+        leaf_index: 0,
+        source: 0,
+    };
+    let spr = PoolSpendRecord {
+        nf: [0; 32],
+        record: [0; 32],
+        w_memo: [0; 32],
+    };
+    let (short, long) = (vec![0u8; code_max], vec![0u8; code_max + 1]);
+    let run = |versions: usize, deliveries: usize, code: &[u8], deposits: usize, spends: usize| {
+        let d: Vec<DeliveryRecord> = (0..deliveries)
+            .map(|i| DeliveryRecord {
+                leaf_index: i as u64,
+                code,
+            })
+            .collect();
+        sp.pool_recover(
+            &RecoverInput {
+                creator: false,
+                group: false,
+                pages: PoolPages {
+                    start: 0,
+                    leaves: &[],
+                    next_index: 0,
+                    deliveries: &d,
+                },
+                delivery_first: None,
+                delivery_count: None,
+                deposits: &vec![dep; deposits],
+                spends: &vec![spr; spends],
+                public_nonce_first: 0,
+                public_nonces: 0,
+                transfers: &[],
+                credits: &[],
+                zether_y: None,
+                versions: &vec![1; versions],
+                entries: &[],
+            },
+            None,
+        )
+        .map(|_| ())
+        .err()
+    };
+    let max = scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX;
+    assert_eq!(
+        run(max, run_max, &short, run_max, run_max),
+        None,
+        "control: every bound itself"
+    );
+    for (why, got) in [
+        ("versions", run(max + 1, 0, &short, 0, 0)),
+        ("delivery records", run(0, run_max + 1, &short, 0, 0)),
+        ("a record's code", run(0, 1, &long, 0, 0)),
+        ("deposit records", run(0, 0, &short, run_max + 1, 0)),
+        ("spend records", run(0, 0, &short, 0, run_max + 1)),
+    ] {
+        assert_eq!(
+            got,
+            Some(scaas_ua::wallet::Error::Argument),
+            "A-7: {why} past the bound"
+        );
+    }
+}
