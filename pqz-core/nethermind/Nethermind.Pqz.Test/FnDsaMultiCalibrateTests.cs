@@ -156,4 +156,17 @@ public class FnDsaMultiCalibrateTests
         PqzSchedule p = PqzReleaseSpec.ScheduleOf(SpecTests.Provider(SpecTests.WithPqz(full)).GetSpec(new Nethermind.Core.Specs.ForkActivation(10_000, 2_000_000)))!;
         Assert.That((p.FnDsaMultiGas(3), p.FnDsaMultiGas(9), p.FnDsaMultiGas(10), p.FnDsaMultiMinGas, p.FnDsaMultiSelftestGas), Is.EqualTo((7000L, 8000L, 9000L, 2000L, (long?)2000)));
     }
+
+    /// <summary>Task 23's first pass stopped before any clock read: the run's fixture schedule held the seven rows of k = 3
+    /// to 9 while the plugin asks for every k up to <see cref="FnDsaMultiPrecompile.MaxK"/> (a reader of the row count
+    /// Task 20 missed). The run's schedule validates and holds one row per k, each priced so every input reaches the
+    /// library.</summary>
+    [Test]
+    public void FnDsaMulti_run_schedule_holds_a_row_for_every_k()
+    {
+        PqzSchedule s = FnDsaMultiCal.Sched();
+        Assert.That(s.FnDsaMulti!.Select(r => r.K),
+            Is.EqualTo(Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)));
+        Assert.That(s.FnDsaMultiGas(FnDsaMultiPrecompile.MaxK), Is.GreaterThan(0));
+    }
 }

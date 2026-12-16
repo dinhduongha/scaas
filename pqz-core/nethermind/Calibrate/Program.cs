@@ -475,8 +475,10 @@ static class Cal
         JsonObject s = new() { ["timestamp"] = 1, ["pqz"] = rows.DeepClone(), ["selftestGas"] = self, ["mldsa44Gas"] = m44, ["mldsa65Gas"] = m65 };
         if (multi)
         {
-            // FNDSA_MULTI's seven rows and its self-test price (fixture values, not prices; Task 14 times them)
-            s["fndsaMulti"] = new JsonArray([.. Enumerable.Range(3, 7).Select(k => (JsonNode)new JsonObject { ["k"] = k, ["gas"] = 1 })]);
+            // FNDSA_MULTI's rows, one per k = MinK .. MaxK, and its self-test price (fixture values, not prices; Tasks 14
+            // and 23 time them)
+            s["fndsaMulti"] = new JsonArray([.. Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)
+                .Select(k => (JsonNode)new JsonObject { ["k"] = k, ["gas"] = 1 })]);
             s["fndsaMultiSelftestGas"] = 1;
         }
         if (poolSelf is { } ps)
