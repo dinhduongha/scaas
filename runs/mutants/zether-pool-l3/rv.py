@@ -16,6 +16,9 @@ _POOL = f"{UA}/src/wallet/pool.rs"
 _ROUT = ua_test("--features zether,vectors,fam-evm --test zether_pool_routes generic_route_refuses_the_pool_structs")
 _PKT = ua_test("--features zether,vectors,fam-evm --test zether_pool_payment_kem payment_kem_record_signed")
 _SEED = ua_test("--features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet")
+_UAS = f"{UA}/src/wallet/uasig.rs"
+_E3T = ua_test("--features zether,vectors,fam-evm --test zether_pool_routes digest_routes_refuse_the_pool_purpose")
+_E6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit msig_depositor_ragequit")
 _HSEED = ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another")
 
 TASKS["rv"] = [
@@ -102,5 +105,31 @@ TASKS["rv"] = [
         [(_CUS, "        self.same_wallet(key)?;\n", "")],
         _SEED,
         "custody: another wallet's handle",
+    ),
+    # E-3 (owner ruling 2026-12-16; ZAP-0053, ZAP-0075): both msig builders refuse PURPOSE_PAYMENT_KEM on the digest route
+    (
+        "E3-msig-signs-payment-kem-digest",
+        [(_UAS, "    if *purpose == crate::ua_portable::purpose_payment_kem() {", "    if false {")],
+        _E3T,
+        "msig_sig, native false",
+    ),
+    # E-6 (owner ruling 2026-12-16; ZAP-0053): the msig arm of sign_ragequit, after the shown terms are compared
+    (
+        "E6-msig-arm-refused",
+        [(_RQ, "            crate::derive_ua(MSIG, first, false).ok()", "            None")],
+        _E6T,
+        "the msig slot not signed",
+    ),
+    (
+        "E6-depositor-compare-dropped",
+        [(_RQ, "    if shown.depositor != record.depositor {", "    if false {")],
+        _E6T,
+        "another depositor shown",
+    ),
+    (
+        "E6-value-compare-dropped",
+        [(_RQ, "    if small(shown.value) != word_of(\"uint64\", get(\"amount\")?)? {", "    if false {")],
+        _E6T,
+        "another value shown",
     ),
 ]

@@ -15,13 +15,14 @@ use scaas_ua::facade::zether_pool::ragequit::pool_verify_ragequit;
 use scaas_ua::facade::zether_pool::tree::TreeState;
 use scaas_ua::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use scaas_ua::facade::zether_pool::wire::{request_check, PaymentRequest};
+use scaas_ua::ua_portable::{check_authorization, MsigMember, MsigStructure};
+use scaas_ua::wallet::{msig_combine, CustodyAttestation, PoolPages, ResendFrom, Slot};
 use scaas_ua::wallet::{
     sign_ragequit, vectors_ragequit_row, zether_pool_view_import, DepositShown, DepositSignature,
     DepositSigner, Error, KemRecordPair, KeyRef, LabelRecord, NativeKey, Network, NoteOpening,
     PublicDepositArgs, Ragequit, RagequitArgs, RagequitShown, SignRequest, Signer, ViewKeyNamed,
     Wallet, WithdrawArgs, WithdrawPayout, ZetherPoolSpend, ZetherPoolViewHandle, POOL_MARK_HEAD,
 };
-use scaas_ua::wallet::{PoolPages, ResendFrom};
 use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -762,4 +763,139 @@ fn creator_line_passed_and_the_depositors_ragequit() {
         .expect("the depositor's ragequit of the payee's change");
     accepted(&rq);
     assert_eq!(&rq.public[..32], &leaf[..]);
+}
+
+/// Review E-6 (owner ruling 2026-12-16; ZAP-0053 "the `msig` authorizes a ragequit by its threshold", ZAP-0074): an
+/// `msig` depositor's ragequit of its own public deposit. Each slot (a native member under the registry domain, a UA
+/// member) signs the checked struct once the shown depositor and value equal the record's and the struct's; a shown
+/// depositor or value other than those is refused before any signature (the slot's count stays 0); the slots combined
+/// pass the registry's authorization check under the pool's purpose, as the single key's signature does, and not under
+/// another purpose.
+#[test]
+fn msig_depositor_ragequit_by_threshold() {
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let mut members = vec![
+        MsigMember {
+            kind: 0x0001,
+            id: native_id(&nat),
+            weight: 1,
+        },
+        MsigMember {
+            kind: 0x0108,
+            id: ua(&w, 0),
+            weight: 1,
+        },
+    ];
+    members.sort_by_key(|m| m.id);
+    let kd = MsigStructure {
+        threshold: 2,
+        members: members.clone(),
+    }
+    .key_data();
+    let msig = derive_ua(0x0120, &kd, false).unwrap();
+    let h = spend(&w, msig);
+    let (d, from) = (domain(), TreeState::empty());
+    let l = deposit(&h, None, 4, false);
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let shown = RagequitShown {
+        depositor: msig,
+        value: V,
+    };
+    let rec = record(msig, &l);
+    let rq = h
+        .ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, own(&l), rec, false),
+            &shown,
+        )
+        .unwrap();
+    accepted(&rq);
+    let reg = registry(CHAIN_UID, [0x11; 20]);
+    // a ragequit has no custody record: the slot's attestation and members are not read
+    let att = CustodyAttestation {
+        msig,
+        member: [0; 32],
+        role: 0,
+        record_digest: [0; 32],
+        signature: vec![],
+    };
+    let index = |id: &Word| members.iter().position(|m| m.id == *id).unwrap() as u16;
+    let mut sigs = Vec::new();
+    for (who, key, id) in [
+        ("native member", &nat as &dyn Signer, native_id(&nat)),
+        ("UA member", &a as &dyn Signer, ua(&w, 0)),
+    ] {
+        let c = Counted::new(key);
+        let slot = Slot::Member {
+            index: index(&id),
+            key: &c,
+        };
+        let by = DepositSigner::Msig {
+            first: &kd,
+            current: &|_, _| None,
+            inner: &|_| None,
+            slot: &slot,
+            registry: Some(&reg),
+            attestation: &att,
+            members: &[],
+        };
+        for (name, s) in [
+            (
+                "another depositor shown",
+                RagequitShown {
+                    depositor: ua(&w, 0),
+                    ..shown
+                },
+            ),
+            (
+                "another value shown",
+                RagequitShown {
+                    value: V - 1,
+                    ..shown
+                },
+            ),
+        ] {
+            let r = sign_ragequit(&d, &rq.fields, &rec, &s, &by);
+            assert_eq!(
+                (r.err(), c.count()),
+                (Some(Error::Argument), 0),
+                "{who}: {name}"
+            );
+        }
+        let r = sign_ragequit(&d, &rq.fields, &rec, &shown, &by);
+        let Ok(DepositSignature::Member(m)) = r else {
+            panic!("{who}: the msig slot not signed: {r:?}");
+        };
+        assert_eq!(c.count(), 1, "{who}");
+        sigs.push(m);
+    }
+    let sig = msig_combine(&kd, &|_, _| None, &sigs).unwrap();
+    let digest = typed::ragequit(&d, &rq.fields)
+        .unwrap()
+        .signed
+        .unwrap()
+        .digest()
+        .unwrap();
+    let a_ua = ua(&w, 0);
+    let lookup = |id: Word| (id == a_ua).then(|| (0x0108u16, a.key_data()));
+    let all = |_: Word, _: u16| true;
+    let check = |p: &Word| {
+        check_authorization(
+            &kd,
+            &msig,
+            p,
+            &digest,
+            &sig.signature,
+            &sig.members,
+            &reg,
+            &lookup,
+            Some(&all),
+        )
+    };
+    let pool = purpose_tag("zether-pool").unwrap();
+    assert!(check(&pool).is_ok(), "{:?}", check(&pool));
+    assert!(check(&purpose_tag("metatx").unwrap()).is_err());
 }

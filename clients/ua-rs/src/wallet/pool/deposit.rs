@@ -34,7 +34,7 @@ use serde_json::{json, Value};
 use zeroize::Zeroizing;
 use zether_prover::pool::{label, DepositSource};
 
-const MSIG: u16 = 0x0120;
+pub(super) const MSIG: u16 = 0x0120;
 pub(super) const BLS_MULTI: u16 = 0x0121;
 
 /// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks.

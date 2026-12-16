@@ -15,7 +15,7 @@
 //! seed, through the same statement and proving path. UNAUDITED.
 use super::custody::word_of;
 use super::delivery::{memo_open, Note};
-use super::deposit::{registry_of, sign, DepositSignature, DepositSigner, BLS_MULTI};
+use super::deposit::{registry_of, sign, DepositSignature, DepositSigner, BLS_MULTI, MSIG};
 use super::kept::POOL_MARK_HEAD;
 use super::withdraw::{page_leaf, position, NoteOpening};
 use super::{h2, Word, ZetherPoolSpend};
@@ -287,8 +287,10 @@ impl ZetherPoolSpend {
 /// The depositor's signature of the `ZetherPoolRagequit` over `ragequit` (a proved ragequit's named fields) on `domain`,
 /// once `shown` equals the struct and `record`: `record` rebuilds the struct's label, the shown depositor is the record's
 /// and the shown value the struct's amount; `by` must be that depositor (a UA key's id, a native id under a registry
-/// domain of the pool's chain word, a `bls12381-multi` group's key data). `Argument`, nothing signed, otherwise and for
-/// an `msig` slot.
+/// domain of the pool's chain word, a `bls12381-multi` group's key data, an `msig`'s first structure). An `msig` slot
+/// returns its `MemberSig` over the struct, as for a deposit; the `msig` authorizes the ragequit by its threshold
+/// (ZAP-0053; review E-6, owner ruling 2026-12-16), the slots combined by `msig_combine`; a ragequit has no custody
+/// record, so the slot's `attestation` and `members` are not read. `Argument`, nothing signed, otherwise.
 pub fn sign_ragequit(
     domain: &PoolDomain,
     ragequit: &Value,
@@ -320,7 +322,14 @@ pub fn sign_ragequit(
             native_id(&key.key_ref())
         }
         DepositSigner::Group { key_data, .. } => crate::derive_ua(BLS_MULTI, key_data, false).ok(),
-        DepositSigner::Msig { .. } => None,
+        DepositSigner::Msig {
+            first, registry, ..
+        } => {
+            if let Some(r) = registry {
+                registry_of(r, &domain.chain_uid)?;
+            }
+            crate::derive_ua(MSIG, first, false).ok()
+        }
     };
     if signer != Some(record.depositor) {
         return Err(Error::Argument);
