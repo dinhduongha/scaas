@@ -34,6 +34,14 @@ ANVIL_Q11 = (
     f"export PATH=$HOME/.foundry/bin:$PATH && {SVC} --test anvil verifier_ua_usable_before_it_serves -- --ignored"
 )
 
+KEYSTORE = f"{SVC} --test keystore"
+FIFO = f"{SVC} --lib a_fifo_is_opened_without_blocking"
+PQ_SRC = f"{SVC} --test pq_key names_only_the_signer_of_ua_rs"
+SEED_BIN = f"{SVC} --test seed_file the_binary_s_output_holds_no_seed_word"
+RPC_SIG = f"cd clients/scaas-rpc && {CAP} -j2 --test node a_verifier_answer_without_its_signature_is_no_vote"
+RPC_U256 = f"cd clients/scaas-rpc && {CAP} -j2 --test node a_verifier_uint256_is_read_to_its_width"
+UA_CARGO = "clients/ua-rs/Cargo.toml"
+
 TASKS = {
     "0a": [
         (
@@ -314,25 +322,25 @@ TASKS = {
     "4": [
         (
             "4 the not-registered refusal removed",
-            [(LIB, "            k != 0,\n", "            true || k != 0,\n")],
+            [(LIB, "    if k == 0 {\n", "    if false && k == 0 {\n")],
             ANVIL_Q11,
             "not registered",
         ),
         (
             "4 the another-key refusal removed",
-            [(LIB, "stored.as_ref() == signer.key_data().as_slice(),", "true || stored.is_empty(),")],
+            [(LIB, "if stored.as_ref() != signer.key_data().as_slice() {", "if false && stored.is_empty() {")],
             USABLE,
             "another key",
         ),
         (
             "4 the no-cached-key refusal removed",
-            [(LIB, "parts[..n].iter().all(|p| !p.is_zero()),", "true || parts.is_empty(),")],
+            [(LIB, "if !parts[..n].iter().all(|p| !p.is_zero()) {", "if false && parts.is_empty() {")],
             USABLE,
             "no cached expanded key",
         ),
         (
             "4 the another-kind refusal removed",
-            [(LIB, "            k == kind,\n", "            true || k == kind,\n")],
+            [(LIB, "    if k != kind {\n", "    if false && k != kind {\n")],
             USABLE,
             "a record of kind 0x0130: not refused",
         ),
@@ -420,6 +428,153 @@ TASKS = {
             RPC_NODE,
             # killed first by the two-clock case (an even group's upper median), else by the three-clock one
             "the median",
+        ),
+    ],
+    # The review of 2026-12-16 (scratchpad verifier-pq-sign-review-20261216-1632, STATUS.md): one mutant per new check.
+    "review": [
+        (
+            "CX-8 the path's range check removed",
+            [(KEY, "        if v >= 1 << 31 {", "        if false && v >= 1 << 31 {")],
+            SEEDF,
+            "account 2147483648",
+        ),
+        (
+            "CX-1 the declared kdf's shape not required",
+            [(KEY, "    ) != scrypt\n", "    ) != scrypt && false\n")],
+            KEYSTORE,
+            "kdfparams not of kdf scrypt",
+        ),
+        (
+            "CX-2 the keystore read again for the decrypt",
+            [(KEY, "    let ks = check_keystore(path)?;\n", "    check_keystore(path)?;\n    let ks = check_keystore(path)?;\n")],
+            KEYSTORE,
+            "the key of the file checked",
+        ),
+        (
+            "CX-2 the MAC check removed",
+            [(KEY, "if keccak256(&macced[..]).as_slice() != c.mac.as_slice() {", "if false {")],
+            KEYSTORE,
+            "MAC mismatch",
+        ),
+        (
+            "CX-7 the secret file opened blocking",
+            [(KEY, "        .custom_flags(libc::O_NONBLOCK)\n", "")],
+            FIFO,
+            "the open of a FIFO with no writer returned",
+        ),
+        (
+            "CX-3 an unanswered PRECOMPILE() read as a precompile",
+            [
+                (
+                    LIB,
+                    '        Err(ChainError::Revert(_)) => false,\n        Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),\n',
+                    "        Err(_) => false,\n",
+                )
+            ],
+            USABLE,
+            "a mute PRECOMPILE() refused",
+        ),
+        (
+            "CX-3 the pinned registry's verifier probed always",
+            [(LIB, "let verifier = read_at(at, home, ", "let verifier = read_at(at, registry, ")],
+            USABLE,
+            "no cached expanded key: not refused",
+        ),
+        (
+            "CX-3 a verify-only kind probed at the holder",
+            [(LIB, "        || read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?\n", "        || false\n")],
+            USABLE,
+            "the_holding_generation_s_verifier_is_probed",
+        ),
+        (
+            "CX-4 strict_majority read as failover",
+            [
+                (
+                    LIB,
+                    "        RpcPolicy::StrictMajority => {\n            agree(",
+                    "        RpcPolicy::StrictMajority => on_nodes(chain, |at| usable_at(at, signer, registry)).await,\n        #[allow(unreachable_patterns)]\n        _ => {\n            agree(",
+                ),
+            ],
+            USABLE,
+            "two stale nodes of three",
+        ),
+        (
+            "CX-4 failover read as strict_majority",
+            [
+                (
+                    LIB,
+                    "        RpcPolicy::Failover => on_nodes(chain, |at| usable_at(at, signer, registry)).await,\n        RpcPolicy::StrictMajority => {",
+                    "        RpcPolicy::Failover | RpcPolicy::StrictMajority => {",
+                )
+            ],
+            USABLE,
+            "failover past a node that does not answer",
+        ),
+        (
+            "CX-5 the signature's shape not required",
+            [(NODE, "    if !(is_hex(sig.get(\"keyData\"), None)", "    if false && !(is_hex(sig.get(\"keyData\"), None)")],
+            RPC_SIG,
+            "no signature, verdict: the liar returned",
+        ),
+        (
+            "CX-5 an answer without pqzVerdictSig votes",
+            [
+                (
+                    NODE,
+                    '    let Some(sig) = v.get("pqzVerdictSig").and_then(Value::as_object) else {\n        return false;\n    };\n',
+                    '    let none = serde_json::Map::new();\n    let sig = v.get("pqzVerdictSig").and_then(Value::as_object).unwrap_or(&none);\n    if sig.is_empty() {\n        return true;\n    }\n',
+                )
+            ],
+            RPC_SIG,
+            "no pqzVerdictSig, verdict: the liar returned",
+        ),
+        (
+            "CX-5 an empty signature allowed",
+            [(NODE, '        && sig.get("signature").and_then(Value::as_str) != Some("0x")\n', "")],
+            RPC_SIG,
+            "an empty signature, verdict: the liar returned",
+        ),
+        (
+            "C-2 the uint256 bound back to 77 decimal digits",
+            [(NODE, "d.len() < MAX.len() || (d.len() == MAX.len() && d <= MAX)", "d.len() < MAX.len()")],
+            RPC_U256,
+            "chainId 2^256 - 1",
+        ),
+        (
+            "C-2 the uint256 bound's value compare removed",
+            [(NODE, "d.len() < MAX.len() || (d.len() == MAX.len() && d <= MAX)", "d.len() <= MAX.len()")],
+            RPC_U256,
+            "chainId 2^256",
+        ),
+        (
+            "A-2 mldsa87 dropped from the signer's gate",
+            [(M, "0x0130 | 0x0131 | 0x0134 => Ok(()),", "0x0130 | 0x0131 => Ok(()),")],
+            UA_SIGNER,
+            "kind 0x0134 0/0 from",
+        ),
+        (
+            "E-2 ml-dsa's zeroize feature off",
+            [(UA_CARGO, '  "ml-dsa/zeroize",\n', "")],
+            UA_SIGNER,
+            "mldsa44 SigningKey",
+        ),
+        (
+            "F-3 another name of ua-rs in the service",
+            [(KEY, "use scaas_ua::wallet::MlDsaSigner;\n", "use scaas_ua::wallet::MlDsaSigner;\n#[allow(unused_imports)]\nuse scaas_ua::wallet::Wallet;\n")],
+            PQ_SRC,
+            "src/ names `scaas_ua::wallet::Wallet",
+        ),
+        (
+            "CX-10 the seed logged by tracing",
+            [(KEY, "    let n = text.split_whitespace().count();\n", "    tracing::debug!(seed = %text, \"the seed read\");\n    let n = text.split_whitespace().count();\n")],
+            SEED_BIN,
+            "a seed word in the binary's output",
+        ),
+        (
+            "B-5 account and index beside the keystore allowed",
+            [(LIB, "                    self.account == 0 && self.index == 0,\n", "                    true || self.account == 0 && self.index == 0,\n")],
+            SEEDF,
+            "account and index apply to the seed file only",
         ),
     ],
 }
