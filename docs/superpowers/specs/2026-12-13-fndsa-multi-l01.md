@@ -158,7 +158,7 @@ part, measured by Task 21]:
 | the key blobs and the list, **measured** (Task 21, `UAMemberKeysLib.copyKeys` in the harness's frame, the input's memory expanded before the span): per signer the key's cold `EXTCODECOPY` and the loop; per page its slot, its account and its 2,560 B copied above the input. Estimate: 3,337 a signer and 5,440 a page | 1,773,207 (estimate 1,708,544 + 21,760 = 1,730,304) | 3,542,775 (estimate 3,417,088 + 43,520 = 3,460,608) |
 | calldata, the salts and the proof (89,111 / 109,591 B at 16 gas a byte) | 1,425,776 | 1,753,456 |
 | the transaction's base and the call | 50,000 | 50,000 |
-| **total** | **9,238,153 (≈ 9.24 M)** (8,479,065 with Task 17's row; estimate 8,435,562) | **13,900,508 (≈ 13.90 M)**: 7,556,508 and the row (12.16 to 13.76 M by the row's estimate; 15,556,508 with the row at 8,000,000; estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
+| **total** | **9,238,153 (≈ 9.24 M)** (8,479,153 with Task 17's row, at the copy figure of the review fix of 2026-12-16; 8,479,065 before it; estimate 8,435,562) | **13,900,508 (≈ 13.90 M)**: 7,556,508 and the row (12.16 to 13.76 M by the row's estimate; 15,556,508 with the row at 8,000,000; estimate 7,473,127, 12.07 to 13.67 M, 15,473,127) |
 | left under 2^24 = 16,777,216 | 7,539,063 (≈ 7.54 M) (8.30 M with Task 17's row; estimate 8.34 M) | 2,876,708 (≈ 2.88 M) (3.02 to 4.62 M by the row's estimate; 1,220,708 with the row at 8,000,000; estimate 3.10 to 4.70 M, 1,304,089) |
 
 - **1,024 signers fit one transaction: 13,900,508, with 2,876,708 left.** Task 21 measured the list's part (the
