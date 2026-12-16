@@ -1,4 +1,4 @@
-# 4 mutants at commit 35c7434f3 (name | outcome | test)
+# 4 mutants at commit 9b7ba1f73 (name | outcome | test)
 4 the not-registered refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test anvil verifier_ua_usable_before_it_serves -- --ignored
 4 the another-key refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
 4 the no-cached-key refusal removed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test usable
