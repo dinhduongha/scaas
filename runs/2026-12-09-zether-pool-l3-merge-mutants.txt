@@ -1,0 +1,17 @@
+# 25b mutants at commit 52352b708 (name | outcome | test)
+disp-custody-payee-unchecked | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'display_rows'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 52352b708 (name | outcome | test)
+c3-rs-family-2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_wire request_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 26 mutants at commit 52352b708 (name | outcome | test)
+rfp-request-ak-bound-stricter | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_wire request_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25 mutants at commit 52352b708 (name | outcome | test)
+uac-command-dropped | killed | python3 -m unittest tests.test_vectors.WalletPool.test_pool_commands_are_the_facade_list
+uacxx-command-dropped | killed | ./build/pool_test commands_are_the_facade_list
+uafrb-command-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'commands_are_the_facade_list'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
