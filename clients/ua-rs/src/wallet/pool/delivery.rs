@@ -21,7 +21,7 @@ use super::kept::Pocket;
 use super::{canonical, h2, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::wire::{PaymentRequest, KEM_CT, SEALED_NOTE};
 use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
-use crate::wallet::kem::{encaps, kem_pk_of, payment_kem_key_of};
+use crate::wallet::kem::{encaps, kem_pk_of, payment_kem_key_of, payment_kem_open_key};
 use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
@@ -413,9 +413,22 @@ impl ZetherPoolSpend {
         opening_inputs(kem_ct, sealed_note, leaf)?;
         // review cx-F-6: the decapsulation's shared secret and the note are copies after the key's guard
         let _lease = self.secret.lease();
-        let key = payment_kem_key_of(&self.secret, self.ua, 1, version)?;
+        self.open_kem(version, leaf, kem_ct, sealed_note)
+    }
+
+    /// The open of a checked delivery with this handle's family-1 payment KEM key of `version` (review A-6, ZAP-0076: a
+    /// version another party names): a key the store does not hold is derived for the call and stored only once its
+    /// note rebuilt `leaf`.
+    pub(super) fn open_kem(
+        &self,
+        version: u64,
+        leaf: &Word,
+        kem_ct: &[u8],
+        sealed_note: &[u8],
+    ) -> Result<(Note, Word)> {
+        let (key, stored) = payment_kem_open_key(&self.secret, self.ua, 1, version)?;
         key_used();
-        open_note(
+        let opened = open_note(
             |c, e| key.decaps(c, e),
             kem_ct,
             sealed_note,
@@ -423,7 +436,11 @@ impl ZetherPoolSpend {
             &self.token,
             leaf,
             |k| self.address(version, k),
-        )
+        )?;
+        if !stored {
+            payment_kem_key_of(&self.secret, self.ua, 1, version)?;
+        }
+        Ok(opened)
     }
 
     /// A self-deposit's dummy delivery record for `leaf` (ZAP-0074): sealed to a scheme-1 key pair drawn from the OS

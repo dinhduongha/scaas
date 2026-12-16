@@ -325,15 +325,6 @@ impl PaymentKemKey {
         crate::keccak256(&self.kem.kem_pk)
     }
     /// The `UAPaymentKemRecord` digest under the portable domain (`ua_portable::payment_kem_record_digest`).
-    /// `ss` of a delivery's `kemCt` halves: the wallet's own code only (the pool's open, which never returns it).
-    #[cfg(feature = "zether")]
-    pub(super) fn decaps(
-        &self,
-        mlkem_ct: &[u8],
-        x25519_eph: &[u8; 32],
-    ) -> Result<Zeroizing<[u8; 32]>> {
-        self.kem.decaps(mlkem_ct, x25519_eph)
-    }
     pub fn record_digest(&self) -> Result<[u8; 32]> {
         crate::ua_portable::payment_kem_record_digest(
             &self.ua,
@@ -406,6 +397,25 @@ pub(super) fn payment_kem_key_of(
     let id = KeyId::PaymentKem(ua, family, version);
     let (secret, kem_pk) = h.derive(id, payment_kem_derive(ua, family, version))?;
     payment_kem_built(ua, family, version, secret, kem_pk)
+}
+
+#[cfg(feature = "zether")]
+/// The payment KEM key of `version` for an open (review A-6, ZAP-0076: a resend's `kemVersion` comes from another
+/// party): the stored key when the store of `h` holds it (`true`), else one derived from that store and kept nowhere
+/// (`false`), which the caller stores by [`payment_kem_key_of`] only once a note rebuilt its leaf with it.
+pub(super) fn payment_kem_open_key(
+    h: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+) -> Result<(KemKeyPair, bool)> {
+    family_ok(family)?;
+    if h.holds(KeyId::PaymentKem(ua, family, version))? {
+        return Ok((payment_kem_key_of(h, ua, family, version)?.kem, true));
+    }
+    let s =
+        h.with_store_seed(|seed| payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version))?;
+    Ok((KemKeyPair::ephemeral(&s)?, false))
 }
 
 #[cfg(feature = "zether")]

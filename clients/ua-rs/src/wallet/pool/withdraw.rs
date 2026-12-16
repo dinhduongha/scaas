@@ -12,15 +12,14 @@
 //! of the caller). Under `CREATOR` an in-pool transfer's change is sealed to the payee's checked request (Task 10), after
 //! the shown payee and the amount it receives were compared with that request and the change. Under feature `vectors`:
 //! a row of the L2 withdraw fixtures proved from its raw witness at the generator's seed. UNAUDITED.
-use super::delivery::{open_note, opening_inputs, Delivery, Note, SealedDelivery};
+use super::delivery::{opening_inputs, Delivery, Note, SealedDelivery};
 use super::deposit::{delivery_value, payee_shown};
 use super::kept::{POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING};
-use super::{h2, key_used, Word, ZetherPoolSpend};
+use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::tree::{note_tree, AspPath, PathFollow, TreeState};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
-use crate::wallet::kem::payment_kem_key_of;
 use crate::wallet::{from_hex, Error, Result};
 use ::zether_pool::plonk::ProvingKey;
 use ::zether_pool::poseidon::tag;
@@ -232,17 +231,7 @@ impl ZetherPoolSpend {
                 sealed_note,
             } => {
                 opening_inputs(kem_ct, sealed_note, leaf)?;
-                let key = payment_kem_key_of(&self.secret, self.ua, 1, version)?;
-                key_used();
-                let (note, owner) = open_note(
-                    |c, e| key.decaps(c, e),
-                    kem_ct,
-                    sealed_note,
-                    &self.chain_uid,
-                    &self.token,
-                    leaf,
-                    |k| self.address(version, k),
-                )?;
+                let (note, owner) = self.open_kem(version, leaf, kem_ct, sealed_note)?;
                 (note, owner, version)
             }
             NoteOpening::Kept { version, entry } => {

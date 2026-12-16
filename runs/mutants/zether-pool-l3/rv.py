@@ -29,6 +29,7 @@ _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_c
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 _F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
 _F7T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd view_key_bytes_leave")
+_A6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery open_stores_a_key")
 _UAC = "clients/ua-c/src/lib.rs"
 _F7C = ("cd clients/ua-c && CARGO_INCREMENTAL=0 ../../scripts/capped cargo build --locked --offline && "
         "python3 -m unittest tests.test_vectors -k test_view_key_rows")
@@ -224,5 +225,18 @@ TASKS["rv"] = [
         [(_UAC, "    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;\n", "")],
         _F7C,
         "FAIL: test_view_key_rows",
+    ),
+    # A-6 (ZAP-0076: a version another party names): a payment KEM key is stored only once its note rebuilt the leaf
+    (
+        "A6-open-stores-every-version",
+        [(_KEM, "    if h.holds(KeyId::PaymentKem(ua, family, version))? {", "    if true {")],
+        _A6T,
+        "A-6: a version that opened no note left its key in the store",
+    ),
+    (
+        "A6-opened-key-not-stored",
+        [(_DEL, "        if !stored {\n", "        if false && !stored {\n")],
+        _A6T,
+        "the opening key is stored",
     ),
 ]

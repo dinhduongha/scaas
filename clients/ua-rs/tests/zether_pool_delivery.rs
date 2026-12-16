@@ -133,6 +133,33 @@ pub(crate) fn control_opened_by_its_seed() {
     assert_eq!(o.entry.len(), scaas_ua::wallet::POOL_ENTRY_LEN);
 }
 
+/// Review A-6 (ZAP-0076: a resend's `kemVersion` comes from another party): a payment KEM key that opens no note is
+/// derived for the call and stored nowhere; the key whose note rebuilt its leaf is stored, once.
+#[cfg(feature = "vectors")]
+#[test]
+fn open_stores_a_key_only_after_its_note_rebuilt() {
+    let (w, h, c) = control();
+    let (leaf, ct, sn) = (b32(&c["leaf"]), bytes(&c["kemCt"]), bytes(&c["sealedNote"]));
+    let used = w.vectors_arena_used().unwrap();
+    for v in [2, 3, 1 << 40] {
+        assert_eq!(code(h.open_delivery(v, 41, &leaf, &ct, &sn)), "Aead");
+    }
+    assert_eq!(
+        w.vectors_arena_used().unwrap(),
+        used,
+        "A-6: a version that opened no note left its key in the store"
+    );
+    h.open_delivery(1, 41, &leaf, &ct, &sn).unwrap();
+    let stored = w.vectors_arena_used().unwrap();
+    // the 96-byte payment KEM seed (the three refused versions above would have left 3 x 96)
+    assert!(
+        stored >= used + 96,
+        "the opening key is stored: {used} -> {stored}"
+    );
+    h.open_delivery(1, 41, &leaf, &ct, &sn).unwrap();
+    assert_eq!(w.vectors_arena_used().unwrap(), stored, "stored once");
+}
+
 /// `open_returns_no_rho`: neither the opened outputs nor the kept entry carry the note's `ρ` in clear.
 #[test]
 fn open_returns_no_rho() {
