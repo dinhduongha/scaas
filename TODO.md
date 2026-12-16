@@ -755,17 +755,17 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **scaas-node docker-compose** (owner 2026-10-12: after node streams P2 + P3 + P4 + P6): standalone, not tied to an
-  ERP's docker — multi-stage Dockerfile (Rust 1.100.1), `scaas-node` + one-shot `store-init`, store volume, `.env` for
-  secrets / chain RPC / chain_uid; default gateway-only config, a second sample with submit + indexer for an ERP by URL
-  (legacy pull path until the push cutover). Full note in COMPLETED.md.
-- [ ] **Node + verifier service, one deploy bundle** (owner 2026-12-14; owner 2026-12-16: two images, two containers,
-  everything under `docker/`, ready before the next SCaaS testnet reset; [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)):
-  one compose bundle whose profiles `node` and `verifier` start `scaas-node`, `scaas-pqz-verifier` or both;
-  they stay two processes, and the verdict key stays in the verifier container only. The node and the verifier service
-  keep separate specs (owner 2026-12-01). Plan written, not started:
-  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md) (it also covers the image
-  and the `store init` step of the row above; that row's second sample, submit + indexer on the pull path, stays open).
+- [ ] **Node + verifier service, one deploy bundle** (owner 2026-10-12: a standalone `scaas-node` docker-compose, not
+  tied to an ERP's docker, multi-stage Dockerfile, one-shot `store init`, store volume, `.env`, its note in COMPLETED.md;
+  owner 2026-12-14; owner 2026-12-16: two images, two containers, everything under `docker/`, ready before the next SCaaS testnet reset;
+  [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
+  `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
+  container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
+  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); after the
+  cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a second sample runs submit +
+  indexer (the plan's Part D, D3). Plans written, reviewed, not started:
+  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
+  [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

@@ -15,7 +15,10 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
   verifier alone (an operator who only verifies for `OFFCHAIN` tokens), both profiles start both; `COMPOSE_PROFILES`
   in a git-ignored `docker/.env` made from the committed example may hold `node`, `verifier` or `node,verifier`.
   Neither service requires the other: no `depends_on` between them, each with its own RPC node list and its own
-  health check, each healthy alone; together they share the bundle's network.
+  health check, each healthy alone; together they share the bundle's network. The node's sample runs on the legacy
+  pull path ([NODE-JOB-0010](../node/job-api.md#NODE-JOB-0010)) as built, transitional under
+  [ARCH-POS-0005](ARCH-POS-0005.md) (the node depends on no ERP): once the node's own queue
+  ([NODE-JOB-0021](../node/job-api.md#NODE-JOB-0021)) replaces the pull path, the default sample is gateway-only.
 - (c) **The verdict key.** The verifier's keystore is a secret file mounted into the verifier container only. Its
   password is a second secret file mounted into that container only: the service reads the password from the file a
   `…_FILE` variable names, so the container's environment holds a path and never the password. The variable that
@@ -53,4 +56,6 @@ questions: the library check of (d) as planned, the binary's own pin later; the 
 from a secret file as in (c), a change in `scaas-pqz-verifier` that the plan builds. Owner 2026-12-16, on the plan's review: the
 bundle's node sample runs gateway + submit on the legacy pull path as built, with the admin listener and `/healthz`
 as its health check; the end-to-end test runs a stand-in pull endpoint as a harness process, not a compose service;
-no node edit.
+no node edit; the pull path is replaced later by the node's own queue, with no ERP dependency. Owner 2026-10-12
+(the earlier row of the same bundle, now one `TODO.md` row with it): a standalone bundle, default gateway-only, a
+second sample with submit + indexer.

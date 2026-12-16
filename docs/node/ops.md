@@ -1039,7 +1039,10 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   today: the gateway needs `submit`, `submit` the legacy pull path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), and the node
   reads that endpoint before its listeners bind. The bundle's node sample therefore runs gateway + submit on the
   legacy pull path, with the admin listener and `/healthz` as its health check (owner 2026-12-16,
-  [ARCH-POS-0045](../decisions/ARCH-POS-0045.md)).
+  [ARCH-POS-0045](../decisions/ARCH-POS-0045.md)). That sample is transitional: the node depends on no ERP
+  ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)), and once the node's own queue
+  ([NODE-JOB-0021](job-api.md#NODE-JOB-0021)) replaces the pull path the default sample is gateway-only, with no
+  `[external_pull]`.
 - **Configuration.** Each service reads its own file, mounted read-only: the node's `node.toml`
   ([node.example.toml](../../scaas-node/node.example.toml)), the verifier's `pqz-verifier.toml`
   ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC
@@ -1055,8 +1058,10 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   variables are the node's only. Neither container can read the other's. Compose mounts a file secret by bind mount
   with the host file's owner and mode (its `uid`, `gid` and `mode` keys do nothing for a file), so each secret file
   is owned by the uid its service runs as, with mode 0400, and the verifier's and the node's secret files are
-  different paths. The node's own secrets that stay variables (the gateway secret, the lane keystore's passphrase)
-  sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
+  different paths. The verifier refuses at start a password or seed file with any group or other permission bit
+  (the mode in the container is the host file's). The node's own secrets that stay variables (the gateway secret,
+  the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names, without which the node
+  does not start) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
 - **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
   and a CPU limit, a restart policy `on-failure` with a bounded count (a start that fails closed does not loop), and a
   health check that turns healthy only after the process passed its start
