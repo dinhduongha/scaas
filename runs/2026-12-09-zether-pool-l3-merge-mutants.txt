@@ -75,3 +75,7 @@ record-route-checks-by-purpose-slot | killed | CARGO_INCREMENTAL=0 ../../scripts
 # 22 mutants at commit d15e9e576 (name | outcome | test)
 rec-stops-at-zero-change | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit d68855afe (name | outcome | test)
+B8-ragequit-signs-another-proof | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'signing_path'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
