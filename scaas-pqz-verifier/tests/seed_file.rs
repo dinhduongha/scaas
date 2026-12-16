@@ -320,8 +320,11 @@ fn refusals_hold_no_seed_word() {
 }
 
 /// Review CX-10 (Q5): the binary's own output (stdout and stderr, every tracing level) for the start's refusals holds no
-/// seed word: a bad checksum, a word outside the list, a count of 23, a seed in a plain variable, both sources. The
-/// search's control: a planted leak, a configuration path named after a seed word, is found in that output.
+/// seed word: a bad checksum, a word outside the list, a count of 23, a seed in a plain variable, both sources, and
+/// (re-review FR1-5) a valid seed taken through the derivation to the RPC connect. The keystore source's password (a
+/// seed word) is in none of its outputs (re-review RR1-E-2): not a keystore, a wrong password (the MAC check), and a
+/// valid keystore taken through the key's build to the RPC connect. The search's control: a planted leak, a
+/// configuration path named after a seed word, is found in that output.
 #[test]
 fn the_binary_s_output_holds_no_seed_word() {
     let d = dir("binary");
@@ -397,6 +400,12 @@ rate_per_minute = 1000
             Some(file(&d, "n23", ws[..23].join(" ").as_bytes(), 0o400)),
         ),
         ("plain variable", Some(SEED), None),
+        // the derivation runs; the start stops at the RPC connect (127.0.0.1:1)
+        (
+            "rpc_urls[0]",
+            None,
+            Some(file(&d, "valid", SEED.as_bytes(), 0o400)),
+        ),
         (
             "plain variable",
             Some(SEED),
@@ -412,7 +421,6 @@ rate_per_minute = 1000
         );
     }
     // the keystore source: its password (a seed word here, so the same search finds it) is in no line of the output
-    let ks = file(&d, "keystore.json", b"{}", 0o400);
     let kcfg = d.join("k.toml");
     std::fs::write(
         &kcfg,
@@ -420,28 +428,64 @@ rate_per_minute = 1000
             "mnemonic_env = \"SEED_T10\"",
             &format!(
                 "keystore = \"{}\"\nkeystore_password_env = \"PW_T10\"",
-                ks.display()
+                d.join("keystore.json").display()
             ),
         ),
     )
     .unwrap();
-    let o = std::process::Command::new(env!("CARGO_BIN_EXE_scaas-pqz-verifier"))
-        .arg(&kcfg)
-        .env("RUST_LOG", "trace")
-        .env("PW_T10", "pelican")
-        .env_remove("PW_T10_FILE")
-        .env_remove("SEED_T10")
-        .env_remove("SEED_T10_FILE")
-        .output()
-        .unwrap();
-    let out = format!(
-        "{}{}",
-        String::from_utf8_lossy(&o.stdout),
-        String::from_utf8_lossy(&o.stderr)
-    );
-    assert!(out.contains("not a keystore JSON"), "{out}");
-    assert!(
-        seed_words_in(&out).is_empty(),
-        "the password in the binary's output: {out}"
-    );
+    let ks = |content: &[u8]| {
+        std::fs::write(d.join("keystore.json"), content).unwrap();
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_scaas-pqz-verifier"))
+            .arg(&kcfg)
+            .env("RUST_LOG", "trace")
+            .env("PW_T10", "pelican")
+            .env_remove("PW_T10_FILE")
+            .env_remove("SEED_T10")
+            .env_remove("SEED_T10_FILE")
+            .output()
+            .unwrap();
+        assert!(!o.status.success(), "refused");
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        )
+    };
+    // an ML-DSA seed ξ under the password the binary is given, and under another
+    let store = |password: &str| {
+        let k = dir(&format!("binary-keystore-{password}"));
+        eth_keystore::encrypt_key(&k, &mut Fixed, [0x5d; 32], password, Some("k")).unwrap();
+        std::fs::read(k.join("k")).unwrap()
+    };
+    for (want, content) in [
+        ("not a keystore JSON", b"{}".to_vec()),
+        ("MAC mismatch", store("correct horse")),
+        ("rpc_urls[0]", store("pelican")),
+    ] {
+        let out = ks(&content);
+        assert!(out.contains(want), "want `{want}` in: {out}");
+        assert!(
+            seed_words_in(&out).is_empty(),
+            "the password in the binary's output: {out}"
+        );
+    }
 }
+
+/// A fixed rng for eth-keystore's salt, iv and id (the test keystores above).
+struct Fixed;
+impl rand_core::RngCore for Fixed {
+    fn next_u32(&mut self) -> u32 {
+        7
+    }
+    fn next_u64(&mut self) -> u64 {
+        7
+    }
+    fn fill_bytes(&mut self, dst: &mut [u8]) {
+        dst.fill(7);
+    }
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), rand_core::Error> {
+        dst.fill(7);
+        Ok(())
+    }
+}
+impl rand_core::CryptoRng for Fixed {}
