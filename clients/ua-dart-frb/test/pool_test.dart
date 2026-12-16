@@ -816,7 +816,7 @@ void main() {
         eq(vok('creatorMemoSeal', body)['memo'], m['memo'], r['name']);
       }
     }
-    count(sl['openings'], 24, 'openings');
+    count(sl['openings'], 25, 'openings');
     for (final r in sl['openings'] as List) {
       final mode = r['mode'] as String, name = r['name'];
       if (mode == 'delivery') {

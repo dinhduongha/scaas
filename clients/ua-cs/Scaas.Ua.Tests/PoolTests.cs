@@ -582,7 +582,7 @@ public class PoolTests : IDisposable
             }
         }
         var op = Rows(sl["openings"]);
-        Assert.Equal(24, op.Count);
+        Assert.Equal(25, op.Count);
         foreach (var r in op)
         {
             switch (S(r!["mode"]))

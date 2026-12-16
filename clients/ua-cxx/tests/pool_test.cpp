@@ -612,7 +612,7 @@ static void delivery_secret_rows() {
             EQ(vok("creatorMemoSeal", body)["memo"], m["memo"], r["name"]);
         }
     }
-    EQ(sl["openings"].size(), 24, "openings");
+    EQ(sl["openings"].size(), 25, "openings");
     for (auto &r : sl["openings"]) {
         std::string mode = r["mode"].get<std::string>(), name = r["name"].get<std::string>();
         if (mode == "delivery") {

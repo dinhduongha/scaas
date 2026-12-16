@@ -250,8 +250,9 @@ function sealingRows() {
     };
   };
   // C-1 (ZAP-0055, as ua-rs): malformed plaintexts under tags that verify, each refused where the right key's twin
-  // ("right-key", "memo/passed") opens. A passed byte 2 (anchor: the passed = 1 leaf), a label or rho word + r (anchor:
-  // the reduced leaf) rebuild no leaf (LeafMismatch); the creator memo's passed byte 2 is Aead.
+  // ("right-key", "memo/passed") opens. A passed byte 2 (anchor: the passed = 1 leaf, and "passed/2-unpassed" the
+  // passed = 0 leaf, which a reader reading 2 as 0 would rebuild), a label or rho word + r (anchor: the reduced leaf)
+  // rebuild no leaf (LeafMismatch); the creator memo's passed byte 2 is Aead.
   const n0 = note();
   const plain = (at, bytes) => {
     const p = zp.notePlain(n0);
@@ -271,6 +272,7 @@ function sealingRows() {
   const passed2 = zp.leafOf({ ...n0, passed: 1 }, x.a);
   const bad = {
     passed2: sealRaw(plain(72, [2]), passed2),
+    passed2Unpassed: sealRaw(plain(72, [2]), leaf),
     label: sealRaw(plain(8, zp.fr32(n0.label + zp.R)), leaf),
     rho: sealRaw(plain(40, zp.fr32(n0.rho + zp.R)), leaf),
   };
@@ -296,6 +298,7 @@ function sealingRows() {
     memoRow("memo/passed0", "creator/passed0", x.token),
     memoRow("memo/other-token", "creator/passed", x.token2),
     open("passed/2", 0, bad.passed2.kemCt, bad.passed2.sealedNote, x.chainUid, x.token, passed2),
+    open("passed/2-unpassed", 0, bad.passed2Unpassed.kemCt, bad.passed2Unpassed.sealedNote),
     open("label/+r", 0, bad.label.kemCt, bad.label.sealedNote),
     open("rho/+r", 0, bad.rho.kemCt, bad.rho.sealedNote),
     open("kemCt/1599", 0, ct.subarray(0, 1599), sn),

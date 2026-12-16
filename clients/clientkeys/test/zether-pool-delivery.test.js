@@ -112,7 +112,7 @@ test("each sealed row opens again from its key and AAD; each kemCt decapsulates 
 });
 
 test("the openings: the right key opens; another version's key, token, chain word, family and order do not", () => {
-  assert.equal(S.openings.length, 24, "openings: every row run (RFP-0004)");
+  assert.equal(S.openings.length, 25, "openings: every row run (RFP-0004)");
   for (const r of S.openings) {
     let got;
     if (r.mode === "delivery") {
@@ -153,8 +153,8 @@ test("the openings: the right key opens; another version's key, token, chain wor
   assert.deepEqual([by["memo/passed"], by["memo/passed0"], by["memo/other-token"]], ["accept", "accept", "Aead"]);
   // C-1: the malformed forms ua-rs refuses, refused here too (a passed byte 2, a word + r; lengths and leaf >= r first)
   assert.deepEqual(
-    ["passed/2", "label/+r", "rho/+r", "memo/passed2"].map((n) => by[n]),
-    ["LeafMismatch", "LeafMismatch", "LeafMismatch", "Aead"],
+    ["passed/2", "passed/2-unpassed", "label/+r", "rho/+r", "memo/passed2"].map((n) => by[n]),
+    ["LeafMismatch", "LeafMismatch", "LeafMismatch", "LeafMismatch", "Aead"],
   );
   for (const n of ["kemCt/1599", "kemCt/1601", "sealedNote/92", "sealedNote/94", "leaf/r", "memo/48", "memo/50"])
     assert.equal(by[n], "Argument", n);

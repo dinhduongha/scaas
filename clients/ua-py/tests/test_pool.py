@@ -503,7 +503,7 @@ class PoolDelivery(PoolRows):
 
     def test_opening_rows(self):
         rows = self.S["openings"]
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 25)
         for r in rows:
             mode = r["mode"]
             if mode == "delivery":

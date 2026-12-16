@@ -548,7 +548,7 @@ func TestPoolDeliverySecretRows(t *testing.T) {
 		}
 	}
 	op := rows(sl["openings"])
-	eq(t, "openings", len(op), 24)
+	eq(t, "openings", len(op), 25)
 	for _, r := range op {
 		switch r["mode"] {
 		case "delivery":
