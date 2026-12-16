@@ -3,7 +3,8 @@
 lists mutants as (name, [(file, old, new), ...], test command[, expect]); `expect`, when given, is a text the failing output must
 hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
-byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
+byte for byte, and records the outcome in the task's `-mutants.txt` (the whole list's run replaces it, a run of named mutants
+adds its batch below): `killed` (the test failed), `survived` (it passed),
 `not loaded` (the text is missing or the mutant does not compile). A run, baseline or mutant, that ran no test
 (scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
@@ -99,7 +100,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     total = sum(counts.values())
     summary = (f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
                f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded")
-    out.write_text(f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n")
+    batch = f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n"
+    # a run of named mutants adds its batch; the whole list's run replaces the record (zether-pool L3 re-review FR1-6)
+    out.write_text((out.read_text() if only and out.exists() else "") + batch)
     print(summary)
     return 0 if counts["killed"] == total else 1
 
