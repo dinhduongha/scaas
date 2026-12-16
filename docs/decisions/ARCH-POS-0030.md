@@ -330,3 +330,12 @@ exception of 2026-11-29 above (the `rust:1.100.0-trixie` image plus a rustup-ins
 toolchain, and the `rust` stage still refuses any `rustc --version` other than `rustc 1.100.1 (20ddd0171 2026-11-25)`
 before it compiles anything, with `RUSTUP_AUTO_INSTALL=0` so that rustup cannot fetch an unpinned 1.100.1 into another
 image (a control on the 1.100.0 image: refused, "toolchain '1.100.1-x86_64-unknown-linux-gnu' is not installed"). The `SelfTest.ExpectedLibrarySha256` pins are rebuilt on it (`ffi-hashes.sh`).
+
+Change (controller, owner: no, owner may override, 2026-12-16; status: BUILT on branch `zether-pool-l3-fix-vectors`, the
+zether-pool L3 round-end review D-5): **the arkworks 0.5 advisories carry the `ark-*` exception's exit.** RUSTSEC-2024-0436
+(paste), RUSTSEC-2024-0388 (derivative) and RUSTSEC-2025-0055 (tracing-subscriber 0.2.25) reach ua-rs's default graph again
+through arkworks 0.5, held by Jellyfish for the Zether pool (feature `zether`, the pool crate), so the removal of
+RUSTSEC-2024-0436 from ua-rs's `deny.toml` recorded above no longer holds. Each of their rows in the `deny.toml` of ua-rs,
+scaas-sdk and zether-prover/pool and in the `audit.toml` of scaas-sdk and pqchat-core names the exit "a Jellyfish release
+on arkworks 0.6" and "review by 2027-02-28", the `ark-*` exception's (`scripts/deps_exceptions.toml`), which
+`scripts/check_advisory_exits.py` reads.
