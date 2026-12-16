@@ -20,7 +20,7 @@ no screen (L7); no file form for a public value but the ASP lists' files (§23.9
 controller call 2026-12-13), no reference string from a file. Browser work covers the list, Task 13's
 view-key transfer and custody tests, and Task 16's feature switch (§23.12's question 4 for the dedications,
 question 6 and the timing in question 8 remain open). Payment requests carried as PqChat messages or QR
-payloads are SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081)
+payloads are a later spec (PLANNED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081))
 and fall outside this L6 plan. The PQZ pool has its own plan.
 
 **Architecture:** as §23.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
@@ -460,7 +460,7 @@ rebuild, never "nothing was signed or sent" (review P-6's twin); under `--yes` t
 answers every confirm but a seed's reveal) until question 1 is answered, and the test pins exactly that, so the
 answer moves one test.
 
-**Added (re-review 5, L6-13).** The chosen change `q` (ZAP-0059's chosen change, CLI-QR-0002) is a named option of
+**Added (re-review 5, L6-13).** The chosen change `q` (ZAP-0059's chosen change) is a named option of
 both withdraws, passed to the SDK unchanged. Under `CREATOR`, from a note of 100 with a payout of 91 and `q = 7`: at fee 2
 the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
 sends or proposes 4 unasked. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.

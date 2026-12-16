@@ -1728,7 +1728,7 @@ replaces between two attempts is not read, and one that reaches the proving call
 request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the
 proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
 `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
-**Added (re-review 4, Z-16; ZAP-0059's chosen change, QR §3 "Requested output").** For both withdraws, a
+**Added (re-review 4, Z-16; ZAP-0059's chosen change).** For both withdraws, a
 `CREATOR` pass at scale 1 with distinct payout and change recipients, a note of 100, `w = 91`, fee 2 and chosen
 change `q = 7`: the first build hands 7 and its relayer refuses. In
 `chosen_change_kept_when_the_next_relayers_fee_changes_it`, the next relayer quotes fee 5: no proof, no
