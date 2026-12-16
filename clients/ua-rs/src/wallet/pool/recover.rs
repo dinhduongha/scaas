@@ -329,6 +329,8 @@ pub(super) trait Recover: Reader {
     /// code) and a run's deposit and spend records past theirs, the kept entries' bounds, a Zether key of another UA,
     /// transfer words that zether-prover's `state::prepare` refuses or of another UA, transfers with no `Y` to parse them.
     fn recover(&self, input: &RecoverInput<'_>, hidden: Option<&ZetherKey>) -> Result<RecoverOut> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.lease();
         pages_ok(&input.pages)?;
         // review A-7: `scan`'s bounds and a run's records, behind the door's counts
         run_bounds(input.versions, &input.pages)?;
@@ -442,6 +444,7 @@ pub(super) trait Recover: Reader {
         let a0 = Reader::owner(self, 0, 0)?;
         let (c, t) = Reader::pool(self);
         let fvk = self.fvk_seed()?;
+        crate::wallet::store::copied();
         // (1) the own deposits: public by nonce, hidden by the own transfers to the sink
         let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (input.public_nonce_first
             ..input.public_nonce_first + input.public_nonces)

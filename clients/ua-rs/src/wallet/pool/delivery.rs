@@ -308,7 +308,10 @@ impl ZetherPoolSpend {
     }
 
     fn memo(&self, leaf: &Word, a: &Word, passed: bool) -> Result<Vec<u8>> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.secret.lease();
         let key = self.with_seed(|ps| self.creator_memo_key(ps, leaf))?;
+        crate::wallet::store::copied();
         memo_seal(&key, &self.chain_uid, &self.token, leaf, a, passed)
     }
 
@@ -363,9 +366,12 @@ impl ZetherPoolSpend {
         nonce: u64,
         creator: bool,
     ) -> Result<SealedDelivery> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.secret.lease();
         self.paid_by(req)?;
         canonical(label)?;
         let (salt, rho) = self.fresh_rho(source, nonce, &req.a_k)?;
+        crate::wallet::store::copied();
         let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));
         OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
         OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;

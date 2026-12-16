@@ -331,6 +331,8 @@ impl ZetherPoolSpend {
         known_versions: Option<&[u64]>,
         confirmed: Option<&[u8; 32]>,
     ) -> Result<ViewKeyExport> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.secret.lease();
         let scope = u8::from(version.is_some());
         tier_scope_ok(tier, scope)?;
         lists(scope, version.unwrap_or(0), dedications, known_versions)?;
@@ -343,6 +345,7 @@ impl ZetherPoolSpend {
             }
             incoming_secret(&self.ivk_seed(ps)?, &*self.o(ps)?, &root, version)
         })?;
+        crate::wallet::store::copied();
         let k = Key {
             tier,
             scope,
@@ -700,6 +703,7 @@ impl ZetherPoolView<ViewFull> {
         known_versions: Option<&[u64]>,
         confirmed: Option<&[u8; 32]>,
     ) -> Result<ViewKeyExport> {
+        let _lease = self.secret.lease();
         let scope = u8::from(version.is_some());
         lists(scope, version.unwrap_or(0), dedications, known_versions)?;
         let secret = self.with_secret(|s| {
@@ -723,6 +727,7 @@ impl ZetherPoolView<ViewIncoming> {
         if self.scope != 0 {
             return Err(Error::Argument);
         }
+        let _lease = self.secret.lease();
         lists(1, version, dedications, None)?;
         let secret = self.with_secret(|s| {
             let root = s.get(64..96).ok_or(Error::Argument)?;
@@ -753,6 +758,7 @@ impl<T> Issuer for ZetherPoolView<T> {
         (self.ua, self.chain_uid, self.token)
     }
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        let _lease = self.secret.lease();
         kem_pk_of(&self.with_secret(|s| self.kem_seed(s, version))?)
     }
     fn addr(&self, version: u64, k: u32) -> Result<Word> {
@@ -887,6 +893,11 @@ impl Recover for ZetherPoolView<ViewFull> {
 impl<T> Pocket for ZetherPoolView<T> {
     fn with_branch<R>(&self, f: impl FnOnce(&[u8]) -> Result<R>) -> Result<R> {
         self.with_secret(|s| f(s.get(..32).ok_or(Error::Argument)?))
+    }
+
+    // a view handle's store is its own (`SecretStore::single`), which no `lock()` reaches: leased as the class asks
+    fn lease(&self) -> crate::wallet::store::Lease<'_> {
+        self.secret.lease()
     }
 
     fn box_key(&self, branch: &[u8]) -> Result<Zeroizing<[u8; 32]>> {

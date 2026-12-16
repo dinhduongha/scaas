@@ -313,6 +313,8 @@ impl ZetherPoolSpend {
         rng: &mut Rn,
         deposit: DepositProver<'_>,
     ) -> Result<HiddenDeposit> {
+        // re-review FR1-1 (T21 L82): `ρ`, copied out of the guard, is proved, sealed and kept under this lease
+        let _lease = self.secret.lease();
         let d = args.domain;
         if d.chain_uid != self.chain_uid || d.contract != self.token || zkey.ua() != self.ua {
             return Err(Error::Argument);
@@ -394,6 +396,7 @@ impl ZetherPoolSpend {
             None => self.address(0, 0)?,
         };
         let rho = self.with_seed(|ps| self.rho(ps, 1, send_counter, &draws.salt, &owner))?;
+        crate::wallet::store::copied();
         let note = Note {
             v: args.amount,
             label: lbl,

@@ -114,6 +114,7 @@ pub(super) trait Reader: Pocket {
         let Some(nk) = self.nk()? else {
             return Ok(None);
         };
+        crate::wallet::store::copied();
         let (c, t) = self.pool();
         let pool_id = zether_prover::pool::pool_id(&c, &t);
         let pos = position(&pool_id, u32::try_from(index).map_err(|_| Error::Argument)?)?;
@@ -201,6 +202,8 @@ pub(super) trait Reader: Pocket {
         p: &PoolPages<'_>,
         entries: &[String],
     ) -> Result<ScanOut> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.lease();
         run_bounds(versions, p)?;
         let mut out = self.kept_notes(p, entries, versions, creator)?;
         // review A-3 (ZAP-0053: `lock()` revokes): a locked handle answers `KeyRevoked` before the records, never "no
@@ -240,6 +243,8 @@ pub(super) trait Reader: Pocket {
         p: &PoolPages<'_>,
         entries: &[String],
     ) -> Result<ImportOut> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.lease();
         let r = resend_check(resend)?;
         if (r.chain_uid, r.token) != self.pool() {
             return Err(Error::Argument);
@@ -435,6 +440,8 @@ impl ZetherPoolSpend {
         m: &[u8; 32],
         e: &[u8; 32],
     ) -> Result<Resent> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.secret.lease();
         let req = request_check(request, &self.chain_uid, &self.token)?;
         if req.kem_pk_hash != *kept_kem_pk_hash {
             return Err(Error::Argument);
@@ -493,6 +500,7 @@ impl ZetherPoolSpend {
                 leaf_checked(change, &req.a_k, &leaf)?
             }
         };
+        crate::wallet::store::copied();
         let s = self.seal_with(&req, note, m, e, creator, [0; 16])?;
         let hx = crate::wallet::eip712::to_hex;
         Ok(Resent {

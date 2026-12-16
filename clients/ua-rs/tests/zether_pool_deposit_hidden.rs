@@ -648,3 +648,46 @@ mod proving {
         }
     }
 }
+
+/// Re-review FR1-1 (CLI-UAL-0009, T21 L82): `lock()` while the hidden deposit holds its copy of `ρ` (paused by the
+/// `vectors` hook where it holds it, before the proofs, the seal and the keep) waits for the deposit, which is whole.
+#[cfg(feature = "vectors")]
+#[test]
+fn lock_waits_deposit_hidden() {
+    use std::sync::mpsc;
+    let (w, p) = (wallet(), pool());
+    let k = alice(&w);
+    let hd = spend(&w, &p, k.ua());
+    let acct = account(&p, &k);
+    let ks = keys();
+    let (in_tx, in_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let (locked_tx, locked_rx) = mpsc::channel();
+    let (early, d) = std::thread::scope(|s| {
+        let a = s.spawn(|| {
+            scaas_ua::wallet::vectors_pause_after_copy(move || {
+                in_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+            });
+            hd.deposit_hidden(&k, &ks, &args(&p, &acct, None), &shown(None))
+        });
+        in_rx.recv().expect("the deposit reached no leased copy");
+        let locker = s.spawn(|| {
+            w.lock();
+            locked_tx.send(()).unwrap();
+        });
+        // read, not asserted here: a failed assert inside the scope would leave the deposit waiting for `go`
+        let early = locked_rx
+            .recv_timeout(std::time::Duration::from_millis(500))
+            .is_ok();
+        go_tx.send(()).unwrap();
+        let d = a.join().unwrap();
+        locker.join().unwrap();
+        (early, d)
+    });
+    assert!(
+        !early,
+        "lock() returned while the operation used its copy: deposit_hidden"
+    );
+    assert!(d.is_ok(), "the deposit whole: {:?}", d.err());
+}

@@ -918,7 +918,7 @@ fn msig_depositor_ragequit_by_threshold() {
 /// T21 L82 (as `wallet_custody`'s): runs `op` on its own thread, paused (the `vectors` hook) where it holds its copy of a
 /// store secret, before it uses the copy; `lock()` from a second thread meanwhile must not return (a bounded wait, no loop)
 /// until `op` ended. `op`'s result.
-fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
+fn lock_during<R: Send>(what: &str, w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
     use std::sync::mpsc;
     let (in_tx, in_rx) = mpsc::channel();
     let (go_tx, go_rx) = mpsc::channel::<()>();
@@ -943,7 +943,10 @@ fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
         go_tx.send(()).unwrap();
         let r = a.join().unwrap();
         locker.join().unwrap();
-        assert!(!early, "lock() returned while the operation used its copy");
+        assert!(
+            !early,
+            "lock() returned while the operation used its copy: {what}"
+        );
         r
     })
 }
@@ -967,7 +970,7 @@ fn lock_waits_for_the_pools_leased_secrets() {
         value: V,
     };
     let a = args(&d, &from, &pages, 0, own(&l), record(u, &l), false);
-    let rq = lock_during(&w, || h.ragequit(keys(), &a, &shown)).unwrap();
+    let rq = lock_during("ragequit", &w, || h.ragequit(keys(), &a, &shown)).unwrap();
     accepted(&rq);
     assert_eq!(
         h.ragequit(keys(), &a, &shown).err(),
@@ -999,7 +1002,7 @@ fn lock_waits_for_the_pools_leased_secrets() {
         valid_until_block: 1_000_000,
         payee: None,
     };
-    let x = lock_during(&w, || h.withdraw(keys(), &wa, None));
+    let x = lock_during("withdraw", &w, || h.withdraw(keys(), &wa, None));
     assert!(x.is_ok(), "the withdrawal whole: {:?}", x.err());
     assert_eq!(
         h.withdraw(keys(), &wa, None).err(),
@@ -1013,11 +1016,193 @@ fn lock_waits_for_the_pools_leased_secrets() {
     let l = deposit(&payer, Some(&req), 15, false);
     let dl = &l.fields["delivery"];
     let (kem_ct, sealed) = (bytes(&dl["kemCt"]), bytes(&dl["sealedNote"]));
-    let o = lock_during(&w, || payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)).unwrap();
+    let o = lock_during("delivery open", &w, || {
+        payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)
+    }).unwrap();
     assert_eq!(o.v, V);
     assert_eq!(
         payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed).err(),
         Some(Error::KeyRevoked),
         "delivery open after lock()"
     );
+}
+
+// Re-review FR1-1 (= RR1-3; CLI-UAL-0009, T21 L82): every other spend-handle call that copies a store secret out of its
+// guard holds the lease to the copy's last use; `lock()` waits for each and each result is whole. One test per call, one
+// wallet each; the hidden deposit's is `zether_pool_deposit_hidden`'s.
+
+/// The public deposit's `ρ`.
+#[test]
+fn lock_waits_deposit_public() {
+    let w = wallet();
+    let h = spend(&w, ua(&w, 0));
+    let d = lock_during("deposit_public", &w, || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            deposit(&h, None, 21, false)
+        }))
+    });
+    assert!(d.is_ok(), "the deposit whole");
+}
+
+/// `seal_delivery`'s `ρ`.
+#[test]
+fn lock_waits_seal_delivery() {
+    let w = wallet();
+    let req = request(&w);
+    let h = spend(&w, ua(&w, 0));
+    let s = lock_during("seal_delivery", &w, || {
+        h.seal_delivery(&req, V, &small(7), false, 2, 22, false)
+    });
+    assert!(s.is_ok(), "the sealed delivery whole: {:?}", s.err());
+}
+
+/// A creator memo's key (the dummy's, under `CREATOR`).
+#[test]
+fn lock_waits_creator_memo() {
+    let w = wallet();
+    let h = spend(&w, ua(&w, 0));
+    let m = lock_during("creator memo", &w, || h.dummy_delivery(&small(9), true));
+    assert!(m.is_ok(), "the dummy whole: {:?}", m.err());
+}
+
+/// A payee's request, a public deposit to it (nonce 23), the pages of its leaf and the payee's delivery record.
+struct Paid {
+    rq: Value,
+    registered: Word,
+    l: Landed,
+    code: Vec<u8>,
+}
+fn paid(w: &Wallet) -> Paid {
+    let req = request(w);
+    let l = deposit(&spend(w, ua(w, 0)), Some(&req), 23, false);
+    let registered = w.payment_kem_key(ua(w, 1), 1, 1).unwrap().kem_pk_hash();
+    let rq = spend(w, ua(w, 1))
+        .issue_request(1, 1, &registered)
+        .unwrap();
+    let dl = &l.fields["delivery"];
+    let code = [
+        &[0x00, 0x01][..],
+        &bytes(&dl["kemCt"]),
+        &bytes(&dl["sealedNote"]),
+    ]
+    .concat();
+    Paid {
+        rq,
+        registered,
+        l,
+        code,
+    }
+}
+fn resend_of(w: &Wallet, p: &Paid) -> scaas_ua::wallet::Result<scaas_ua::wallet::Resent> {
+    let leaves = [p.l.leaf];
+    let pp = PoolPages {
+        start: 0,
+        leaves: &leaves,
+        next_index: 1,
+        deliveries: &[],
+    };
+    let from = ResendFrom::Deposit {
+        v: V,
+        source: 2,
+        nonce: 23,
+        salt: p.l.salt,
+    };
+    spend(w, ua(w, 0)).pool_resend(&p.rq, &p.registered, &from, 0, &pp, false)
+}
+
+/// The resend's `ρ`.
+#[test]
+fn lock_waits_resend() {
+    let w = wallet();
+    let p = paid(&w);
+    let r = lock_during("resend", &w, || resend_of(&w, &p));
+    assert!(r.is_ok(), "the resend whole: {:?}", r.err());
+}
+
+/// `poolImport`'s `nk` (the nullifier).
+#[test]
+fn lock_waits_pool_import() {
+    let w = wallet();
+    let p = paid(&w);
+    let resent = resend_of(&w, &p).unwrap();
+    let leaves = [p.l.leaf];
+    let pp = PoolPages {
+        start: 0,
+        leaves: &leaves,
+        next_index: 1,
+        deliveries: &[],
+    };
+    let payee = spend(&w, ua(&w, 1));
+    let im = lock_during("poolImport", &w, || {
+        payee.pool_import(&resent.resend, false, &pp, &[])
+    });
+    assert!(im.is_ok(), "the import whole: {:?}", im.err());
+}
+
+/// `poolScan`'s `nk` (the nullifier).
+#[test]
+fn lock_waits_pool_scan() {
+    let w = wallet();
+    let p = paid(&w);
+    let leaves = [p.l.leaf];
+    let recs = [scaas_ua::wallet::DeliveryRecord {
+        leaf_index: 0,
+        code: &p.code,
+    }];
+    let pp = PoolPages {
+        start: 0,
+        leaves: &leaves,
+        next_index: 1,
+        deliveries: &recs,
+    };
+    let payee = spend(&w, ua(&w, 1));
+    let sc = lock_during("poolScan", &w, || payee.pool_scan(&[1], false, &pp, &[]));
+    assert_eq!(sc.map(|o| o.notes.len()), Ok(1), "the scan whole");
+}
+
+/// `poolRecover`'s `fvkSeed`, held for the run.
+#[test]
+fn lock_waits_pool_recover() {
+    let w = wallet();
+    let p = paid(&w);
+    let leaves = [p.l.leaf];
+    let recs = [scaas_ua::wallet::DeliveryRecord {
+        leaf_index: 0,
+        code: &p.code,
+    }];
+    let input = scaas_ua::wallet::RecoverInput {
+        creator: false,
+        group: false,
+        pages: PoolPages {
+            start: 0,
+            leaves: &leaves,
+            next_index: 1,
+            deliveries: &recs,
+        },
+        delivery_first: None,
+        delivery_count: None,
+        deposits: &[],
+        spends: &[],
+        public_nonce_first: 0,
+        public_nonces: 0,
+        transfers: &[],
+        credits: &[],
+        zether_y: None,
+        versions: &[1],
+        entries: &[],
+    };
+    let payee = spend(&w, ua(&w, 1));
+    let rc = lock_during("poolRecover", &w, || payee.pool_recover(&input, None));
+    assert_eq!(rc.map(|o| o.lines.len()), Ok(1), "the recovery whole");
+}
+
+/// The view-key export's secret.
+#[test]
+fn lock_waits_view_key_export() {
+    let w = wallet();
+    let h = spend(&w, ua(&w, 0));
+    let e = lock_during("view-key export", &w, || {
+        h.view_key_export(1, Some(1), &[], None, None)
+    });
+    assert!(e.is_ok(), "the export whole: {:?}", e.err());
 }

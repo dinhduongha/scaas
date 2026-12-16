@@ -271,6 +271,8 @@ impl ZetherPoolSpend {
         by: Option<&DepositSigner<'_>>,
         draws: &Draws,
     ) -> Result<PublicDeposit> {
+        // re-review FR1-1 (T21 L82): the store secrets this call copies out of the guard are leased to their last use
+        let _lease = self.secret.lease();
         let d = args.domain;
         if d.chain_uid != self.chain_uid || d.contract != self.token {
             return Err(Error::Argument);
@@ -316,6 +318,7 @@ impl ZetherPoolSpend {
             None => self.address(0, 0)?,
         };
         let rho = self.with_seed(|ps| self.rho(ps, 2, args.nonce, &draws.salt, &owner))?;
+        crate::wallet::store::copied();
         let note = Note {
             v: args.denomination,
             label: lbl,

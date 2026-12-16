@@ -429,9 +429,10 @@ impl ZetherPoolSpend {
             Some(p) => p.a_k,
             None => self.address(0, 0)?,
         };
-        let rho = self.with_seed(|ps| self.rho(ps, 2, nonce, &salt, &owner))?;
+        // re-review FR1-1 (T21 L82): `ρ` is used under the guard, no copy leaves it
         let tag = right_tag(deposit_passed(creator, payee.is_some()));
-        if h2(tag, &owner, &rho)? != w("rightPair")? {
+        let right = self.with_seed(|ps| h2(tag, &owner, &*self.rho(ps, 2, nonce, &salt, &owner)?))?;
+        if right != w("rightPair")? {
             return Err(Error::Argument);
         }
         crate::wallet::scaas_typed_data(

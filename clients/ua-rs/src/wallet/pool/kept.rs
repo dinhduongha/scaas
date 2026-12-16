@@ -251,6 +251,9 @@ pub struct KeptRead {
 pub(super) trait Pocket {
     /// `f` over the handle's branch seed under its store's guard: `KeyRevoked` once that store was locked.
     fn with_branch<T>(&self, f: impl FnOnce(&[u8]) -> Result<T>) -> Result<T>;
+    /// A read lease of the handle's store (T21 L82), taken before any of its guards by a call that uses a copy of a
+    /// store secret after the guard (re-review FR1-1).
+    fn lease(&self) -> crate::wallet::store::Lease<'_>;
     fn box_key(&self, branch: &[u8]) -> Result<Zeroizing<[u8; 32]>>;
     fn box_aad(&self) -> Vec<u8>;
     fn record_key(&self, branch: &[u8], ua_scope: bool) -> Result<Zeroizing<[u8; 32]>>;
@@ -422,6 +425,10 @@ pub(super) trait Pocket {
 impl Pocket for ZetherPoolSpend {
     fn with_branch<T>(&self, f: impl FnOnce(&[u8]) -> Result<T>) -> Result<T> {
         self.with_seed(f)
+    }
+
+    fn lease(&self) -> crate::wallet::store::Lease<'_> {
+        self.secret.lease()
     }
 
     fn box_key(&self, ps: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
