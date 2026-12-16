@@ -1291,7 +1291,7 @@ in force. An error after publication can leave the new revision visible. Before 
 same session, read the stored checkpoint and apply the [profile anchor rule](CLI-UPR-0028.md) where
 applicable. Reconcile the in-memory cursor, coverage and local state with that complete revision,
 ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
-This applies over a plain store and over [a profile](../clients/scaas-sdk.md#pool-manifests).
+This applies over a plain store and over [a user profile](../clients/scaas-sdk.md#pool-manifests).
 Hidden sets keep the same commit order in memory only.
 
 The two designs define their own replay inputs
