@@ -76,7 +76,7 @@ TASKS["25b"] = [
     _disp("publishedRequest-zeroLimit", "s['zeroLimit'] == _sized(t.signed!['kemPkHash'], 32).every((x) => x == 0),",
           "s['zeroLimit'] is bool,", "publishedRequest: the zero word without its stated limit"),
     _disp("custody", "'custody' =>", "'custody' => true ||", "custody: "),
-    _disp("custody-payee", "_same(h(p == null ? _noPayee : _named(p, _payeeNames)), h(const {}))", "true",
+    _disp("custody-payee", "_same(h(p == null ? _noPayee : _named(p, _payeeNames)), signed)", "true",
           "custody: payee"),
     (
         "digest-beside-refusal",
