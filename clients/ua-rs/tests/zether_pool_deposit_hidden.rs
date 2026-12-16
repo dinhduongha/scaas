@@ -305,6 +305,20 @@ mod proving {
         verify_transfer_multi, MultiTransferProof, MultiTransferStatement,
     };
 
+    /// Review F-5: the word `w + r` (BLS12-381's scalar order), the same scalar mod `r` and not canonical (ZAP-0036).
+    fn plus_r(w: &[u8]) -> [u8; 32] {
+        let r = hex::decode("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001")
+            .unwrap();
+        let (mut out, mut carry) = ([0u8; 32], 0u16);
+        for i in (0..32).rev() {
+            let s = u16::from(w[i]) + u16::from(r[i]) + carry;
+            out[i] = s as u8;
+            carry = s >> 8;
+        }
+        assert_eq!(carry, 0, "w + r fits 32 bytes");
+        out
+    }
+
     const HEADER: usize = 512;
     const PT: usize = 128;
 
@@ -512,6 +526,15 @@ mod proving {
         assert_eq!(
             verify_deposit_bytes(vk18(), &stmt(&p.domain, &out, &p.h_pool), &out.deposit),
             Ok(())
+        );
+        // review F-5: an evaluation word + r (the same scalar mod r) is refused at the decoding
+        let mut bad = out.deposit.clone();
+        let at = 13 * 128;
+        let w = plus_r(&bad.proof[at..at + 32]);
+        bad.proof[at..at + 32].copy_from_slice(&w);
+        assert_eq!(
+            verify_deposit_bytes(vk18(), &stmt(&p.domain, &out, &p.h_pool), &bad),
+            Err(zether_pool::sigma::SigmaError::Input("proof: a scalar"))
         );
         let signed =
             scaas_ua::facade::zether_pool::typed::deposit_hidden(&p.domain, &out.fields).unwrap();

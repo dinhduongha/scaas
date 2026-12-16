@@ -814,6 +814,14 @@ pub struct DepositBytes {
     pub pok: [u8; 224],
 }
 
+/// A proof's decoding refusal (review F-5: a word `>= r` named apart from a point).
+fn proof_err(c: crate::strict::Check) -> SigmaError {
+    SigmaError::Input(match c {
+        crate::strict::Check::Scalar => "proof: a scalar",
+        _ => "proof: a point",
+    })
+}
+
 fn g1_in(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
     g1_from_bytes(b).map_err(|_| SigmaError::Input(name))
 }
@@ -862,8 +870,7 @@ impl DepositBytes {
         }
         Ok(DepositProof {
             leaf: fr_in(&self.leaf, "leaf")?,
-            proof: crate::strict::proof_from(&self.proof)
-                .map_err(|_| SigmaError::Input("proof: a point"))?,
+            proof: crate::strict::proof_canonical(&self.proof).map_err(proof_err)?,
             ccp: g1_in(&self.ccp, "cCp")?,
             sigma: DepositSigma {
                 a1: g1_in(&self.a1, "a1")?,
@@ -1987,8 +1994,7 @@ impl WithdrawBytes {
                 asp_root: fr_in(&self.asp_root, "aspRoot")?,
             },
             digest: self.digest,
-            proof: crate::strict::proof_from(&self.proof)
-                .map_err(|_| SigmaError::Input("proof: a point"))?,
+            proof: crate::strict::proof_canonical(&self.proof).map_err(proof_err)?,
             credit,
             link,
         })
