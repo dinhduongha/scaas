@@ -139,6 +139,7 @@ JOBS = {
     "ua-qt": [
         "clients/ua-qt/",
         "clients/ua-cxx/",
+        "clients/ua-c/",
         "smartcontracts/vectors/",
         "smartcontracts/near/",
         "smartcontracts/algorand/",
