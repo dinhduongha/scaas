@@ -711,3 +711,152 @@ TASKS["rv"] += [
         "ragequit: over ua-dart's digest",
     ),
 ]
+
+# Re-review 1 (scratchpad STATUS "Re-review 1"): each mutant undoes one fix, killed by the test that was red before it.
+# RR1-1 (a cfg gate) has no runner mutant: its undoing does not compile (`not loaded`); its red is in 8b1ca8b18.
+_CK6 = "cd clients/clientkeys && ../../scripts/capped node --test test/zether-pool-delivery.test.js"
+_CKT = "cd clients/clientkeys && ../../scripts/capped node --test test/zether-pool-typed.test.js"
+_ZPJS = "clients/clientkeys/src/zether-pool.js"
+_TYJS = "clients/clientkeys/test/zether-pool-typed.test.js"
+_RRL = "--features zether,vectors,fam-evm --test zether_pool_ragequit_exit"
+_VIEW = f"{UA}/src/wallet/pool/view.rs"
+
+
+def _lk(test, what):
+    return ua_test(f"{_RRL} {test}"), f"lock() returned while the operation used its copy: {what}"
+
+
+def _lease(name, f, old, test, what):
+    cmd, ex = _lk(test, what)
+    return (name, [(f, old, old.split("\n", 1)[1])], cmd, ex)
+
+
+TASKS["rv"] += [
+    # RR1-2 (= FR1-2; ZAP-0076): a sealed or requested k = 0 refused, in clientkeys and in ua-rs
+    ("RR1-2-js-open-k0", [(_ZPJS, '  if (note.k === 0) fail("LeafMismatch", "a sealed k = 0");\n', "")], _CK6, "k/0"),
+    ("RR1-2-js-request-k0", [(_ZPJS, '  if (int(fields.k) === 0n) fail("Argument", "k = 0");\n', "")], _CK6, "k/0"),
+    (
+        "RR1-2-rs-request-k0",
+        [(_WIRE, " || k == [0; 4] {", " {")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_wire request_rows"),
+        "k/0",
+    ),
+    (
+        "RR1-2-rs-open-k0",
+        [(_DEL, "    if note.k == 0 {", "    if false {")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery opening_rows"),
+        "k/0",
+    ),
+    # RR1-4 (= FR1-5; CTR-UA-0074): `version` null is the current structure; a duplicate or a numbered one with no
+    # current one refused, at the door and in clientkeys' model
+    (
+        "RR1-4-door-duplicate",
+        [(_CMD, "        if ss.iter().take(i).any(", "        if false && ss.iter().take(i).any(")],
+        ua_test(f"{_CUST} door_check_rows"),
+        "structures/two-current",
+    ),
+    (
+        "RR1-4-door-numbered-without-current",
+        [(_CMD, "            || (s.1.is_some() && !ss", "            || (false && s.1.is_some() && !ss")],
+        ua_test(f"{_CUST} door_check_rows"),
+        "structures/numbered-without-current",
+    ),
+    (
+        "RR1-4-js-duplicate",
+        [(_TYJS, "  if (ss.some((x, i) => ss.slice(0, i).some((y) => same(x, y)))) return null;\n", "")],
+        _CKT,
+        "structures/two-current",
+    ),
+    (
+        "RR1-4-js-numbered-without-current",
+        [(_TYJS, "  if (ss.some((x) => x.version !== null && !ss.some((y) => y.id === x.id && y.version === null))) return null;\n", "")],
+        _CKT,
+        "structures/numbered-without-current",
+    ),
+    # RR1-5 (CTR-UA-0044): a member disabled in the current structure is no member, in clientkeys' model and in ua-rs
+    (
+        "RR1-5-js-enabled-ignored",
+        [(_TYJS, "    .members.filter((_, i) => ((en >> BigInt(i)) & 1n) === 1n)\n", "    .members\n")],
+        _CKT,
+        "role1/C-disabled-in-the-current-structure",
+    ),
+    (
+        "RR1-5-rs-enabled-ignored",
+        [(_CUS, "        .filter(|(_, i)| slot_enabled(&enabled, *i))", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))")],
+        ua_test(f"{_CUST} door_check_rows"),
+        "role1/C-disabled-in-the-current-structure",
+    ),
+    # FR1-1 (= RR1-3; T21 L82): each call that uses a store secret's copy after its guard holds the lease to its end
+    _lease("FR1-1-deposit-public-unleased", _DEP, "        let _lease = self.secret.lease();\n        let d = args.domain;",
+           "lock_waits_deposit_public", "deposit_public"),
+    (
+        "FR1-1-deposit-hidden-unleased",
+        [(_HID, "        let _lease = self.secret.lease();\n        let d = args.domain;", "        let d = args.domain;")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_deposit_hidden lock_waits_deposit_hidden"),
+        "lock() returned while the operation used its copy: deposit_hidden",
+    ),
+    _lease("FR1-1-seal-delivery-unleased", _DEL, "        let _lease = self.secret.lease();\n        self.paid_by(req)?;\n        canonical(label)?;",
+           "lock_waits_seal_delivery", "seal_delivery"),
+    _lease("FR1-1-creator-memo-unleased", _DEL,
+           "        let _lease = self.secret.lease();\n        let key = self.with_seed(|ps| self.creator_memo_key(ps, leaf))?;",
+           "lock_waits_creator_memo", "creator memo"),
+    _lease("FR1-1-resend-unleased", _SCAN,
+           "        let _lease = self.secret.lease();\n        let req = request_check(request, &self.chain_uid, &self.token)?;",
+           "lock_waits_resend", "resend"),
+    _lease("FR1-1-scan-unleased", _SCAN, "        let _lease = self.lease();\n        run_bounds(versions, p)?;",
+           "lock_waits_pool_scan", "poolScan"),
+    _lease("FR1-1-import-unleased", _SCAN, "        let _lease = self.lease();\n        let r = resend_check(resend)?;",
+           "lock_waits_pool_import", "poolImport"),
+    _lease("FR1-1-recover-unleased", _REC, "        let _lease = self.lease();\n        pages_ok(&input.pages)?;",
+           "lock_waits_pool_recover", "poolRecover"),
+    _lease("FR1-1-export-unleased", _VIEW,
+           "        let _lease = self.secret.lease();\n        let scope = u8::from(version.is_some());\n        tier_scope_ok",
+           "lock_waits_view_key_export", "view-key export"),
+    # FR1-4 (ZAP-0076, A-6): a version's key built once per call, stored once its note rebuilt the leaf
+    (
+        "FR1-4-key-per-record",
+        [(_SCAN, "            let i = match keys.iter().position(|k| k.0 == version) {", "            let i = match None::<usize> {")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once"),
+        "FR1-4: one key built per version and call",
+    ),
+    (
+        "FR1-4-recover-own-keys",
+        [(_REC, "Reader::open_first(self, &mut keys, input.versions", "Reader::open_first(self, &mut Vec::new(), input.versions")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_builds_each_versions_key_once"),
+        "FR1-4: the recovery builds one key per version and call",
+    ),
+    (
+        "FR1-4-scan-key-not-stored",
+        [(_SCAN, "                    if !*held {", "                    if false && !*held {")],
+        ua_test("--features zether,vectors,fam-evm --test zether_pool_delivery scan_stores_a_key_only_after"),
+        "the scan stores the opening key",
+    ),
+    # FR1-3 (ZAP-0053, E-6): an msig ragequit's `by` needs no attestation; the created opening through the door
+    (
+        "FR1-3-attestation-required",
+        [(_CMD, '    let attestation = match m.opt("attestation") {', '    let attestation = match Some(m.v("attestation")?) {')],
+        ua_test(f"{_RRL} msig_depositor_ragequit_by_threshold"),
+        "the door's msig ragequit signature",
+    ),
+    (
+        "FR1-3-created-memo-dropped",
+        [(_CMD, "            creator_memo: &b.0,", "            creator_memo: &b.1,")],
+        ua_test(f"{_RRL} creator_line_passed_and_the_depositors_ragequit"),
+        "the door's created opening",
+    ),
+    # RR1-6 (RFP-0008 point 4): a commented-out definition is no reader
+    (
+        "RR1-6-comments-read",
+        [("scripts/vector_refusals.py",
+          '    text = "\\n".join(x for x in text.splitlines() if not x.lstrip().startswith(("//", "#", "/*", "*")))\n', "")],
+        "python3 scripts/test_vector_refusals.py",
+        "test_commented_definition_is_no_reader",
+    ),
+    # FR1-6 (ARCH-POS-0023): a run of named mutants adds its batch to the record
+    (
+        "FR1-6-subset-replaces",
+        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
+        "python3 -I runs/test_mutants_lib.py",
+        "a subset run replaced the record",
+    ),
+]
