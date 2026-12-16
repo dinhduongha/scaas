@@ -431,7 +431,8 @@ impl ZetherPoolSpend {
         };
         // re-review FR1-1 (T21 L82): `ρ` is used under the guard, no copy leaves it
         let tag = right_tag(deposit_passed(creator, payee.is_some()));
-        let right = self.with_seed(|ps| h2(tag, &owner, &*self.rho(ps, 2, nonce, &salt, &owner)?))?;
+        let right =
+            self.with_seed(|ps| h2(tag, &owner, &*self.rho(ps, 2, nonce, &salt, &owner)?))?;
         if right != w("rightPair")? {
             return Err(Error::Argument);
         }

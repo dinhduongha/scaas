@@ -1018,7 +1018,8 @@ fn lock_waits_for_the_pools_leased_secrets() {
     let (kem_ct, sealed) = (bytes(&dl["kemCt"]), bytes(&dl["sealedNote"]));
     let o = lock_during("delivery open", &w, || {
         payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed)
-    }).unwrap();
+    })
+    .unwrap();
     assert_eq!(o.v, V);
     assert_eq!(
         payee.open_delivery(1, 0, &l.leaf, &kem_ct, &sealed).err(),
@@ -1076,9 +1077,7 @@ fn paid(w: &Wallet) -> Paid {
     let req = request(w);
     let l = deposit(&spend(w, ua(w, 0)), Some(&req), 23, false);
     let registered = w.payment_kem_key(ua(w, 1), 1, 1).unwrap().kem_pk_hash();
-    let rq = spend(w, ua(w, 1))
-        .issue_request(1, 1, &registered)
-        .unwrap();
+    let rq = spend(w, ua(w, 1)).issue_request(1, 1, &registered).unwrap();
     let dl = &l.fields["delivery"];
     let code = [
         &[0x00, 0x01][..],
