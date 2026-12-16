@@ -300,7 +300,7 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 - [x] **Step 5:** mutants: the Dockerfile's hash check removed; the script's compare removed; the set argument not
   passed to the cargo line (the default set built under another set's tag); the self-test label taken from another
   set; plus Task 1's eight on this Dockerfile.
-- [ ] **Step 6:** commit, mutants, record, as Task 1.
+- [x] **Step 6:** commit, mutants, record, as Task 1.
 
 ### Task 3: No secret in an image or a committed file (P1, P2, P3)
 
