@@ -87,8 +87,9 @@ flock -n 9 || {
     say "another docker/build.sh holds the lock: waiting"
     flock 9
 }
-# the commit, `-dirty` when a built path differs from it (untracked files included)
-COMMIT=$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker scaas-node scaas-pqz-verifier clients pqz-core)" ] || echo -dirty)
+# the commit, `-dirty` when a built path differs from it (untracked files included; the run records under */runs/,
+# which no image holds and which this script itself writes, excluded)
+COMMIT=$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker scaas-node scaas-pqz-verifier clients pqz-core ':(glob,exclude)**/runs/**')" ] || echo -dirty)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT INT TERM
 CTX=$(context "$NAME" "$T")
