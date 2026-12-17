@@ -4,7 +4,8 @@
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants[-<k>] <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets
-# and pqz-core/nethermind/chain/{eth.py,scaas-testnet/genesis.json} copied from this work tree by `rsync --delete
+# and pqz-core/nethermind/chain/{eth.py,scaas-testnet/genesis.json,engine-pqz*.json} (with the pool schedules of
+# pqz-core/nethermind/runs and the SDK table's GovernanceRouter.json) copied from this work tree by `rsync --delete
 # --copy-links` (real files, no hardlink, no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol and its pool hash libraries
 # (src/pqz/pool/PqzPoolPerm*.sol) are installed in the lane only: the work tree's src/pqz/PqzSet.sol and src/pqz/pool/ are
 # never written, so several sets run at once from one work tree. One writer per lane: a run on a
@@ -236,6 +237,12 @@ else
     # test/ua/UADeploy.t.sol reads the testnet chain spec (the testnet profile vs its genesis, FP-9; foundry.toml's fs_permissions)
     mkdir -p "$L/pqz-core/nethermind/chain/scaas-testnet"
     cp -p "$ROOT/pqz-core/nethermind/chain/scaas-testnet/genesis.json" "$L/pqz-core/nethermind/chain/scaas-testnet/genesis.json"
+    # test/pqz/pool/PqzPoolPrecompile.sol prices its stand-in from the chain's schedules and the calibrated pool schedule
+    # per set; test/pqz/pool/PqzPoolGas.t.sol reads the SDK table's router row (pqz-pool L2 Task 26)
+    cp -p "$ROOT"/pqz-core/nethermind/chain/engine-pqz*.json "$L/pqz-core/nethermind/chain/"
+    mkdir -p "$L/pqz-core/nethermind/runs" "$L/clients/scaas-sdk/gas/reference"
+    cp -p "$ROOT"/pqz-core/nethermind/runs/*-pool-*-engine-pqz.json "$L/pqz-core/nethermind/runs/"
+    cp -p "$ROOT/clients/scaas-sdk/gas/reference/GovernanceRouter.json" "$L/clients/scaas-sdk/gas/reference/"
     if [ -z "$MUT" ]; then
         # cp only on a change: an unchanged mtime keeps the lane's cache valid
         cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||

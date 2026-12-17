@@ -14,7 +14,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14183,
+        "measured": 14187,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxExecuteTransfer_ua_normal-pqz_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_normal_reg-pqz_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped-pqz_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped_reg-pqz_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -37,7 +37,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14183,
+        "measured": 14187,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxExecuteTransfer_ua_normal-pqz_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_normal_reg-pqz_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped-pqz_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped_reg-pqz_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -70,7 +70,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14166,
+        "measured": 14170,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_ua_normal-pqz_mtxPay_fresh_normal-verify_0x0108_delta,pqz_mtxPay_ua_normal_reg-pqz_mtxPay_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPay_ua_wrapped-pqz_mtxPay_fresh_wrapped-verify_0x0108_delta,pqz_mtxPay_ua_wrapped_reg-pqz_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -103,7 +103,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14166,
+        "measured": 14170,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_ua_normal-pqz_mtxPay_fresh_normal-verify_0x0108_delta,pqz_mtxPay_ua_normal_reg-pqz_mtxPay_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPay_ua_wrapped-pqz_mtxPay_fresh_wrapped-verify_0x0108_delta,pqz_mtxPay_ua_wrapped_reg-pqz_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -134,7 +134,7 @@
         "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua_normal-pqz_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_normal_reg-pqz_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped-pqz_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped_reg-pqz_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4770,
+          "measured": -4766,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua2_normal-pqz_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_normal_reg-pqz_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped-pqz_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped_reg-pqz_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -166,7 +166,7 @@
         "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua_normal-pqz_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_normal_reg-pqz_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped-pqz_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped_reg-pqz_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4770,
+          "measured": -4766,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua2_normal-pqz_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_normal_reg-pqz_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped-pqz_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped_reg-pqz_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -251,7 +251,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_fresh_normal,pqz_mtxRelayFee_fresh_normal_reg,pqz_mtxRelayFee_fresh_wrapped,pqz_mtxRelayFee_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14161,
+        "measured": 14165,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_ua_normal-pqz_mtxRelayFee_fresh_normal-verify_0x0108_delta,pqz_mtxRelayFee_ua_normal_reg-pqz_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped-pqz_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped_reg-pqz_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -269,7 +269,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_used_normal,pqz_mtxRelayFee_used_normal_reg,pqz_mtxRelayFee_used_wrapped,pqz_mtxRelayFee_used_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14161,
+        "measured": 14165,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_ua_normal-pqz_mtxRelayFee_fresh_normal-verify_0x0108_delta,pqz_mtxRelayFee_ua_normal_reg-pqz_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped-pqz_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped_reg-pqz_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -745,7 +745,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 452000,
-      "measured": 451088,
+      "measured": 451078,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fresh_normal,pqz_mtxShield_fresh_normal_reg,pqz_mtxShield_fresh_wrapped,pqz_mtxShield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -759,7 +759,7 @@
       },
       "regular": {
         "gas": 158000,
-        "measured": 157328,
+        "measured": 157318,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fresh_normal_regular,pqz_mtxShield_fresh_normal_reg_regular,pqz_mtxShield_fresh_wrapped_regular,pqz_mtxShield_fresh_wrapped_reg_regular"
       }
     },
@@ -768,7 +768,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 354000,
-      "measured": 353168,
+      "measured": 353158,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_used_normal,pqz_mtxShield_used_normal_reg,pqz_mtxShield_used_wrapped,pqz_mtxShield_used_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -782,7 +782,7 @@
       },
       "regular": {
         "gas": 158000,
-        "measured": 157328,
+        "measured": 157318,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_used_normal_regular,pqz_mtxShield_used_normal_reg_regular,pqz_mtxShield_used_wrapped_regular,pqz_mtxShield_used_wrapped_reg_regular"
       }
     },
@@ -790,8 +790,8 @@
       "entry": "mtxWrapShield",
       "kind": "pqz",
       "fresh": true,
-      "gas": 524000,
-      "measured": 523954,
+      "gas": 525000,
+      "measured": 524077,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fresh_wrapped,pqz_mtxWrapShield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 146000,
@@ -800,7 +800,7 @@
       },
       "regular": {
         "gas": 231000,
-        "measured": 230194,
+        "measured": 230317,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fresh_wrapped_regular,pqz_mtxWrapShield_fresh_wrapped_reg_regular"
       }
     },
@@ -809,7 +809,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 427000,
-      "measured": 426034,
+      "measured": 426157,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_used_wrapped,pqz_mtxWrapShield_used_wrapped_reg",
       "fee_extra": {
         "gas": 146000,
@@ -818,7 +818,7 @@
       },
       "regular": {
         "gas": 231000,
-        "measured": 230194,
+        "measured": 230317,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_used_wrapped_regular,pqz_mtxWrapShield_used_wrapped_reg_regular"
       }
     },
@@ -827,7 +827,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 23292000,
-      "measured": 23291450,
+      "measured": 23291462,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_fresh_normal,pqz_mtxPrepareAcc_fresh_normal_half1,pqz_mtxPrepareAcc_fresh_normal_reg,pqz_mtxPrepareAcc_fresh_normal_reg_half1,pqz_mtxPrepareAcc_fresh_wrapped,pqz_mtxPrepareAcc_fresh_wrapped_half1,pqz_mtxPrepareAcc_fresh_wrapped_reg,pqz_mtxPrepareAcc_fresh_wrapped_reg_half1",
       "fee_extra": {
         "gas": 150000,
@@ -836,7 +836,7 @@
       },
       "regular": {
         "gas": 2631000,
-        "measured": 2630330,
+        "measured": 2630342,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_fresh_normal_regular,pqz_mtxPrepareAcc_fresh_normal_half1_regular,pqz_mtxPrepareAcc_fresh_normal_reg_regular,pqz_mtxPrepareAcc_fresh_normal_reg_half1_regular,pqz_mtxPrepareAcc_fresh_wrapped_regular,pqz_mtxPrepareAcc_fresh_wrapped_half1_regular,pqz_mtxPrepareAcc_fresh_wrapped_reg_regular,pqz_mtxPrepareAcc_fresh_wrapped_reg_half1_regular"
       }
     },
@@ -845,7 +845,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 23194000,
-      "measured": 23193530,
+      "measured": 23193542,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_used_normal,pqz_mtxPrepareAcc_used_normal_half1,pqz_mtxPrepareAcc_used_normal_reg,pqz_mtxPrepareAcc_used_normal_reg_half1,pqz_mtxPrepareAcc_used_wrapped,pqz_mtxPrepareAcc_used_wrapped_half1,pqz_mtxPrepareAcc_used_wrapped_reg,pqz_mtxPrepareAcc_used_wrapped_reg_half1",
       "fee_extra": {
         "gas": 150000,
@@ -854,7 +854,7 @@
       },
       "regular": {
         "gas": 2631000,
-        "measured": 2630330,
+        "measured": 2630342,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_used_normal_regular,pqz_mtxPrepareAcc_used_normal_half1_regular,pqz_mtxPrepareAcc_used_normal_reg_regular,pqz_mtxPrepareAcc_used_normal_reg_half1_regular,pqz_mtxPrepareAcc_used_wrapped_regular,pqz_mtxPrepareAcc_used_wrapped_half1_regular,pqz_mtxPrepareAcc_used_wrapped_reg_regular,pqz_mtxPrepareAcc_used_wrapped_reg_half1_regular"
       }
     },
@@ -863,7 +863,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 5735000,
-      "measured": 5734988,
+      "measured": 5735000,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_fresh_normal,pqz_mtxRollOver_fresh_normal_reg,pqz_mtxRollOver_fresh_wrapped,pqz_mtxRollOver_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -885,7 +885,7 @@
       },
       "regular": {
         "gas": 5540000,
-        "measured": 5539148,
+        "measured": 5539160,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_fresh_normal_reg_regular,pqz_mtxRollOver_fresh_normal_regular,pqz_mtxRollOver_fresh_wrapped_reg_regular,pqz_mtxRollOver_fresh_wrapped_regular,pqz_mtxRollOver_n16_fresh_normal_reg_regular,pqz_mtxRollOver_n16_fresh_normal_regular,pqz_mtxRollOver_n16_fresh_wrapped_reg_regular,pqz_mtxRollOver_n16_fresh_wrapped_regular,pqz_mtxRollOver_n16_ua_normal_reg_regular,pqz_mtxRollOver_n16_ua_normal_regular,pqz_mtxRollOver_n16_ua_wrapped_reg_regular,pqz_mtxRollOver_n16_ua_wrapped_regular,pqz_mtxRollOver_n16_used_normal_reg_regular,pqz_mtxRollOver_n16_used_normal_regular,pqz_mtxRollOver_n16_used_wrapped_reg_regular,pqz_mtxRollOver_n16_used_wrapped_regular,pqz_mtxRollOver_n1_fresh_normal_reg_regular,pqz_mtxRollOver_n1_fresh_normal_regular,pqz_mtxRollOver_n1_fresh_wrapped_reg_regular,pqz_mtxRollOver_n1_fresh_wrapped_regular,pqz_mtxRollOver_n1_ua_normal_reg_regular,pqz_mtxRollOver_n1_ua_normal_regular,pqz_mtxRollOver_n1_ua_wrapped_reg_regular,pqz_mtxRollOver_n1_ua_wrapped_regular,pqz_mtxRollOver_n1_used_normal_reg_regular,pqz_mtxRollOver_n1_used_normal_regular,pqz_mtxRollOver_n1_used_wrapped_reg_regular,pqz_mtxRollOver_n1_used_wrapped_regular,pqz_mtxRollOver_n2_fresh_normal_reg_regular,pqz_mtxRollOver_n2_fresh_normal_regular,pqz_mtxRollOver_n2_fresh_wrapped_reg_regular,pqz_mtxRollOver_n2_fresh_wrapped_regular,pqz_mtxRollOver_n2_ua_normal_reg_regular,pqz_mtxRollOver_n2_ua_normal_regular,pqz_mtxRollOver_n2_ua_wrapped_reg_regular,pqz_mtxRollOver_n2_ua_wrapped_regular,pqz_mtxRollOver_n2_used_normal_reg_regular,pqz_mtxRollOver_n2_used_normal_regular,pqz_mtxRollOver_n2_used_wrapped_reg_regular,pqz_mtxRollOver_n2_used_wrapped_regular,pqz_mtxRollOver_n32_fresh_normal_reg_regular,pqz_mtxRollOver_n32_fresh_normal_regular,pqz_mtxRollOver_n32_fresh_wrapped_reg_regular,pqz_mtxRollOver_n32_fresh_wrapped_regular,pqz_mtxRollOver_n32_ua_normal_reg_regular,pqz_mtxRollOver_n32_ua_normal_regular,pqz_mtxRollOver_n32_ua_wrapped_reg_regular,pqz_mtxRollOver_n32_ua_wrapped_regular,pqz_mtxRollOver_n32_used_normal_reg_regular,pqz_mtxRollOver_n32_used_normal_regular,pqz_mtxRollOver_n32_used_wrapped_reg_regular,pqz_mtxRollOver_n32_used_wrapped_regular,pqz_mtxRollOver_n4_fresh_normal_reg_regular,pqz_mtxRollOver_n4_fresh_normal_regular,pqz_mtxRollOver_n4_fresh_wrapped_reg_regular,pqz_mtxRollOver_n4_fresh_wrapped_regular,pqz_mtxRollOver_n4_ua_normal_reg_regular,pqz_mtxRollOver_n4_ua_normal_regular,pqz_mtxRollOver_n4_ua_wrapped_reg_regular,pqz_mtxRollOver_n4_ua_wrapped_regular,pqz_mtxRollOver_n4_used_normal_reg_regular,pqz_mtxRollOver_n4_used_normal_regular,pqz_mtxRollOver_n4_used_wrapped_reg_regular,pqz_mtxRollOver_n4_used_wrapped_regular,pqz_mtxRollOver_n64_fresh_normal_reg_regular,pqz_mtxRollOver_n64_fresh_normal_regular,pqz_mtxRollOver_n64_fresh_wrapped_reg_regular,pqz_mtxRollOver_n64_fresh_wrapped_regular,pqz_mtxRollOver_n64_ua_normal_reg_regular,pqz_mtxRollOver_n64_ua_normal_regular,pqz_mtxRollOver_n64_ua_wrapped_reg_regular,pqz_mtxRollOver_n64_ua_wrapped_regular,pqz_mtxRollOver_n64_used_normal_reg_regular,pqz_mtxRollOver_n64_used_normal_regular,pqz_mtxRollOver_n64_used_wrapped_reg_regular,pqz_mtxRollOver_n64_used_wrapped_regular,pqz_mtxRollOver_n8_fresh_normal_reg_regular,pqz_mtxRollOver_n8_fresh_normal_regular,pqz_mtxRollOver_n8_fresh_wrapped_reg_regular,pqz_mtxRollOver_n8_fresh_wrapped_regular,pqz_mtxRollOver_n8_ua_normal_reg_regular,pqz_mtxRollOver_n8_ua_normal_regular,pqz_mtxRollOver_n8_ua_wrapped_reg_regular,pqz_mtxRollOver_n8_ua_wrapped_regular,pqz_mtxRollOver_n8_used_normal_reg_regular,pqz_mtxRollOver_n8_used_normal_regular,pqz_mtxRollOver_n8_used_wrapped_reg_regular,pqz_mtxRollOver_n8_used_wrapped_regular"
       }
     },
@@ -894,7 +894,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 5638000,
-      "measured": 5637068,
+      "measured": 5637080,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_used_normal,pqz_mtxRollOver_used_normal_reg,pqz_mtxRollOver_used_wrapped,pqz_mtxRollOver_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -916,7 +916,7 @@
       },
       "regular": {
         "gas": 5540000,
-        "measured": 5539148,
+        "measured": 5539160,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_n16_fresh_normal_reg_regular,pqz_mtxRollOver_n16_fresh_normal_regular,pqz_mtxRollOver_n16_fresh_wrapped_reg_regular,pqz_mtxRollOver_n16_fresh_wrapped_regular,pqz_mtxRollOver_n16_ua_normal_reg_regular,pqz_mtxRollOver_n16_ua_normal_regular,pqz_mtxRollOver_n16_ua_wrapped_reg_regular,pqz_mtxRollOver_n16_ua_wrapped_regular,pqz_mtxRollOver_n16_used_normal_reg_regular,pqz_mtxRollOver_n16_used_normal_regular,pqz_mtxRollOver_n16_used_wrapped_reg_regular,pqz_mtxRollOver_n16_used_wrapped_regular,pqz_mtxRollOver_n1_fresh_normal_reg_regular,pqz_mtxRollOver_n1_fresh_normal_regular,pqz_mtxRollOver_n1_fresh_wrapped_reg_regular,pqz_mtxRollOver_n1_fresh_wrapped_regular,pqz_mtxRollOver_n1_ua_normal_reg_regular,pqz_mtxRollOver_n1_ua_normal_regular,pqz_mtxRollOver_n1_ua_wrapped_reg_regular,pqz_mtxRollOver_n1_ua_wrapped_regular,pqz_mtxRollOver_n1_used_normal_reg_regular,pqz_mtxRollOver_n1_used_normal_regular,pqz_mtxRollOver_n1_used_wrapped_reg_regular,pqz_mtxRollOver_n1_used_wrapped_regular,pqz_mtxRollOver_n2_fresh_normal_reg_regular,pqz_mtxRollOver_n2_fresh_normal_regular,pqz_mtxRollOver_n2_fresh_wrapped_reg_regular,pqz_mtxRollOver_n2_fresh_wrapped_regular,pqz_mtxRollOver_n2_ua_normal_reg_regular,pqz_mtxRollOver_n2_ua_normal_regular,pqz_mtxRollOver_n2_ua_wrapped_reg_regular,pqz_mtxRollOver_n2_ua_wrapped_regular,pqz_mtxRollOver_n2_used_normal_reg_regular,pqz_mtxRollOver_n2_used_normal_regular,pqz_mtxRollOver_n2_used_wrapped_reg_regular,pqz_mtxRollOver_n2_used_wrapped_regular,pqz_mtxRollOver_n32_fresh_normal_reg_regular,pqz_mtxRollOver_n32_fresh_normal_regular,pqz_mtxRollOver_n32_fresh_wrapped_reg_regular,pqz_mtxRollOver_n32_fresh_wrapped_regular,pqz_mtxRollOver_n32_ua_normal_reg_regular,pqz_mtxRollOver_n32_ua_normal_regular,pqz_mtxRollOver_n32_ua_wrapped_reg_regular,pqz_mtxRollOver_n32_ua_wrapped_regular,pqz_mtxRollOver_n32_used_normal_reg_regular,pqz_mtxRollOver_n32_used_normal_regular,pqz_mtxRollOver_n32_used_wrapped_reg_regular,pqz_mtxRollOver_n32_used_wrapped_regular,pqz_mtxRollOver_n4_fresh_normal_reg_regular,pqz_mtxRollOver_n4_fresh_normal_regular,pqz_mtxRollOver_n4_fresh_wrapped_reg_regular,pqz_mtxRollOver_n4_fresh_wrapped_regular,pqz_mtxRollOver_n4_ua_normal_reg_regular,pqz_mtxRollOver_n4_ua_normal_regular,pqz_mtxRollOver_n4_ua_wrapped_reg_regular,pqz_mtxRollOver_n4_ua_wrapped_regular,pqz_mtxRollOver_n4_used_normal_reg_regular,pqz_mtxRollOver_n4_used_normal_regular,pqz_mtxRollOver_n4_used_wrapped_reg_regular,pqz_mtxRollOver_n4_used_wrapped_regular,pqz_mtxRollOver_n64_fresh_normal_reg_regular,pqz_mtxRollOver_n64_fresh_normal_regular,pqz_mtxRollOver_n64_fresh_wrapped_reg_regular,pqz_mtxRollOver_n64_fresh_wrapped_regular,pqz_mtxRollOver_n64_ua_normal_reg_regular,pqz_mtxRollOver_n64_ua_normal_regular,pqz_mtxRollOver_n64_ua_wrapped_reg_regular,pqz_mtxRollOver_n64_ua_wrapped_regular,pqz_mtxRollOver_n64_used_normal_reg_regular,pqz_mtxRollOver_n64_used_normal_regular,pqz_mtxRollOver_n64_used_wrapped_reg_regular,pqz_mtxRollOver_n64_used_wrapped_regular,pqz_mtxRollOver_n8_fresh_normal_reg_regular,pqz_mtxRollOver_n8_fresh_normal_regular,pqz_mtxRollOver_n8_fresh_wrapped_reg_regular,pqz_mtxRollOver_n8_fresh_wrapped_regular,pqz_mtxRollOver_n8_ua_normal_reg_regular,pqz_mtxRollOver_n8_ua_normal_regular,pqz_mtxRollOver_n8_ua_wrapped_reg_regular,pqz_mtxRollOver_n8_ua_wrapped_regular,pqz_mtxRollOver_n8_used_normal_reg_regular,pqz_mtxRollOver_n8_used_normal_regular,pqz_mtxRollOver_n8_used_wrapped_reg_regular,pqz_mtxRollOver_n8_used_wrapped_regular,pqz_mtxRollOver_used_normal_reg_regular,pqz_mtxRollOver_used_normal_regular,pqz_mtxRollOver_used_wrapped_reg_regular,pqz_mtxRollOver_used_wrapped_regular"
       }
     },
@@ -925,7 +925,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 26959000,
-      "measured": 26958914,
+      "measured": 26958912,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal,pqz_mtxConfidentialTransferSingle_fresh_normal_reg,pqz_mtxConfidentialTransferSingle_fresh_wrapped,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -934,7 +934,7 @@
       },
       "regular": {
         "gas": 5151000,
-        "measured": 5150294,
+        "measured": 5150292,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal_regular,pqz_mtxConfidentialTransferSingle_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -944,7 +944,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 26861000,
-      "measured": 26860994,
+      "measured": 26860992,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal,pqz_mtxConfidentialTransferSingle_used_normal_reg,pqz_mtxConfidentialTransferSingle_used_wrapped,pqz_mtxConfidentialTransferSingle_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -953,7 +953,7 @@
       },
       "regular": {
         "gas": 5151000,
-        "measured": 5150294,
+        "measured": 5150292,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal_regular,pqz_mtxConfidentialTransferSingle_used_normal_reg_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -963,7 +963,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 27291000,
-      "measured": 27290150,
+      "measured": 27290170,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -972,7 +972,7 @@
       },
       "regular": {
         "gas": 5188000,
-        "measured": 5187770,
+        "measured": 5187790,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -982,7 +982,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 27193000,
-      "measured": 27192230,
+      "measured": 27192250,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg,pqz_mtxConfidentialTransferSingleCompact_used_wrapped,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -991,7 +991,7 @@
       },
       "regular": {
         "gas": 5188000,
-        "measured": 5187770,
+        "measured": 5187790,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal_regular,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -1001,7 +1001,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25888000,
-      "measured": 25887272,
+      "measured": 25887406,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal,pqz_mtxUnshield_fresh_normal_reg,pqz_mtxUnshield_fresh_wrapped,pqz_mtxUnshield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1009,8 +1009,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fee_normal-pqz_mtxUnshield_fresh_normal,pqz_mtxUnshield_fee_normal_reg-pqz_mtxUnshield_fresh_normal_reg,pqz_mtxUnshield_fee_wrapped-pqz_mtxUnshield_fresh_wrapped,pqz_mtxUnshield_fee_wrapped_reg-pqz_mtxUnshield_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 4654000,
-        "measured": 4653932,
+        "gas": 4655000,
+        "measured": 4654066,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal_regular,pqz_mtxUnshield_fresh_normal_reg_regular,pqz_mtxUnshield_fresh_wrapped_regular,pqz_mtxUnshield_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1020,7 +1020,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25790000,
-      "measured": 25789352,
+      "measured": 25789486,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal,pqz_mtxUnshield_used_normal_reg,pqz_mtxUnshield_used_wrapped,pqz_mtxUnshield_used_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1028,8 +1028,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fee_normal-pqz_mtxUnshield_fresh_normal,pqz_mtxUnshield_fee_normal_reg-pqz_mtxUnshield_fresh_normal_reg,pqz_mtxUnshield_fee_wrapped-pqz_mtxUnshield_fresh_wrapped,pqz_mtxUnshield_fee_wrapped_reg-pqz_mtxUnshield_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 4654000,
-        "measured": 4653932,
+        "gas": 4655000,
+        "measured": 4654066,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal_regular,pqz_mtxUnshield_used_normal_reg_regular,pqz_mtxUnshield_used_wrapped_regular,pqz_mtxUnshield_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1039,7 +1039,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25951000,
-      "measured": 25950829,
+      "measured": 25950831,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1048,7 +1048,7 @@
       },
       "regular": {
         "gas": 4718000,
-        "measured": 4717489,
+        "measured": 4717491,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped_regular,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1058,7 +1058,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25853000,
-      "measured": 25852909,
+      "measured": 25852911,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped,pqz_mtxUnshieldUnwrap_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1067,7 +1067,7 @@
       },
       "regular": {
         "gas": 4718000,
-        "measured": 4717489,
+        "measured": 4717491,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped_regular,pqz_mtxUnshieldUnwrap_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"

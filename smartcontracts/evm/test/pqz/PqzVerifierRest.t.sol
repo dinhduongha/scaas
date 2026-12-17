@@ -3,7 +3,10 @@ pragma solidity ^0.8.24;
 
 import {console2, Vm} from "forge-std/Test.sol";
 import {PqzOffchainBase} from "./helpers/PqzOffchainBase.sol";
-import {GasBurner, GasMeter} from "./PqzStateGas.t.sol";
+import {GasBurner, GasMeter, RegistryKindBurner, kindRows} from "./PqzStateGas.t.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {IPqzToken, IPqzWrappedToken} from "../../src/pqz/IPqzToken.sol";
@@ -42,6 +45,10 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
     uint256 internal maxStd;
     uint256 internal maxFloor;
     GasMeter internal meter;
+    /// controller call T24c-3's rows: the verdict's signature bytes (0: the native one) and the last row's state gas
+    uint256 internal kindSig;
+    uint256 internal lastState;
+    uint256 internal lastReg;
 
     function setUp() public {
         vm.pauseGasMetering();
@@ -133,6 +140,7 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         bytes memory call = _envelope(t, data);
         uint256 st;
         (reg, st) = _isolated(t, call);
+        (lastState, lastReg) = (st, reg);
         (uint256 std, uint256 floor) = _terms(t, call);
         assertApproxEqAbs(
             reg, std > floor ? std : floor, 5_000, "regular = max(standard, floor), the meter's cold call apart"
@@ -231,6 +239,7 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         bytes memory proof = _proof(n);
         IPqzToken.PqzSignedVerdict memory sv =
             _sign(t, VKEY, _verdict(t, t.transferSingleStatement(a, _b(address(t))), proof));
+        if (kindSig != 0) sv.sig.signature = new bytes(kindSig);
         bytes memory data = compact
             ? abi.encodeCall(IPqzToken.mtxConfidentialTransferSingleCompact, (a, proof, _pqAuth(), "", sv))
             : abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, _pqAuth(), "", sv));
@@ -332,5 +341,84 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
                 restFloor, (maxFloor + 999) / 1_000 * 1_000, "REST_FLOOR: the largest floor term rounded up to 1,000"
             );
         }
+    }
+
+    // ------------------------------------------------------------------ controller call T24c-3: the rows per verifier kind
+
+    /// The registry's check of the native verdict signature, measured alone (the registry cold: an upper bound of the
+    /// lookup a kind's check adds to its verifier's work).
+    function _nativeCheck(NormalPqzToken t) internal returns (uint256 n) {
+        IPqzToken.PqzVerdict memory v = _verdict(t, hex"01", hex"02");
+        IPqzToken.PqzSignedVerdict memory sv = _sign(t, VKEY, v);
+        bytes memory cd = abi.encodeCall(
+            IUARegistry.requireAuthorized,
+            (t.pqzVerifyConfig().verifier, UAKinds.PURPOSE_PQZ_VERDICT, _verdictDigest(address(t), v), sv.sig)
+        );
+        uint256 s = vm.snapshotState();
+        n = meter.measure(IFactoryToken(address(t)).chainEnv().registry, cd);
+        vm.revertToState(s);
+    }
+
+    /// The registry of `t` answering the verifier at `w` and, if `hw` is set, the holder (`alice`) at `hw`.
+    function _kindRegistry(NormalPqzToken t, uint256 w, uint256 hw) internal {
+        address r = IFactoryToken(address(t)).chainEnv().registry;
+        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
+        vm.etch(impl, r.code);
+        vm.etch(
+            r,
+            address(new RegistryKindBurner(impl, t.pqzVerifyConfig().verifier, w, hw == 0 ? bytes32(0) : alice, hw))
+            .code
+        );
+    }
+
+    /// Controller call T24c-3: op 1 compact on the opening token (the OFFCHAIN debit), relayed, with a verdict of each
+    /// verifier kind, the kind's check at its deployed cap plus the native lookup, the signature its largest; and the
+    /// three-signature rows (the holder's check in Solidity at its kind's cap in place of 151,718). Upper bounds,
+    /// measured; logged `KIND <set> | ...` for the run file. A row over 2^24 is logged `OVER`: a kind the set's bound
+    /// refuses (`test_verifierBound_thisSet`) cannot be set, so its row is the refusal's reason, not a finding.
+    function test_offchainRest_perVerifierKind() public {
+        uint256 n = _nativeCheck(c3o);
+        (string[6] memory names, uint256[6] memory w, uint256[6] memory a) = kindRows();
+        for (uint256 i; i < 6; ++i) {
+            uint256 s = vm.snapshotState();
+            _kindRegistry(c3o, w[i] + n, 0);
+            kindSig = a[i];
+            _single(true);
+            _kindLog("op 1 compact, opening (the OFFCHAIN debit)", "", names[i]);
+            vm.revertToState(s);
+        }
+        // three signatures: holder mldsa65 cache or fndsa512 (index 4, 0) x verifier fndsa512 or slhdsa128s (index 0, 2)
+        uint256[2] memory hs = [uint256(4), 0];
+        uint256[2] memory vs = [uint256(0), 2];
+        for (uint256 h; h < 2; ++h) {
+            for (uint256 v; v < 2; ++v) {
+                uint256 s = vm.snapshotState();
+                _kindRegistry(c3o, w[vs[v]] + n, w[hs[h]] + n);
+                kindSig = a[vs[v]];
+                _single(true);
+                _kindLog("three signatures, op 1 compact, opening", names[hs[h]], names[vs[v]]);
+                vm.revertToState(s);
+            }
+        }
+        kindSig = 0;
+    }
+
+    function _kindLog(string memory entry, string memory holder, string memory verifier) internal view {
+        console2.log(
+            string.concat(
+                "KIND ",
+                PqzSet.NAME,
+                " | ",
+                entry,
+                bytes(holder).length == 0 ? "" : string.concat(" | holder ", holder),
+                " | ",
+                verifier,
+                " | regular ",
+                vm.toString(lastReg),
+                " | state ",
+                vm.toString(lastState),
+                lastReg <= 1 << 24 ? " | fits" : " | OVER"
+            )
+        );
     }
 }

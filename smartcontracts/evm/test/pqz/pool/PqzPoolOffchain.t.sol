@@ -9,7 +9,7 @@ import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
-import {GasMeter} from "../PqzStateGas.t.sol";
+import {GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
@@ -402,9 +402,40 @@ contract PqzPoolOffchainEoaTest is PqzPoolOffchainCases {
         return nid(vm.addr(VKEY_V));
     }
 
+    /// controller call T24c-3's rows: the verdict's signature bytes (0: the native one)
+    uint256 internal kindSig;
+
     function _sigOf(address, bytes32 d) internal view override returns (bytes memory) {
+        if (kindSig != 0) return new bytes(kindSig);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(VKEY_V, reg.uaAuthDigest(vOff, UAKinds.PURPOSE_PQZ_VERDICT, d));
         return abi.encodePacked(r, s, v);
+    }
+
+    /// Controller call T24c-3: pool step A (the set's largest `WITHDRAW-COMMIT` proof) with a verdict of each verifier
+    /// kind, the registry's check of the verifier at the kind's deployed cap plus the native check's own cost (measured
+    /// alone, the registry cold), the signature the kind's largest. Upper bounds, measured; logged `KIND <set> | ...`.
+    function test_offchainRest_perVerifierKind() public {
+        bytes32 d = keccak256("T24c-3");
+        bytes memory cd =
+            abi.encodeCall(IUARegistry.requireAuthorized, (vOff, UAKinds.PURPOSE_PQZ_VERDICT, d, _uaSig(_sigOf(L, d))));
+        uint256 s0 = vm.snapshotState();
+        uint256 n = new GasMeter().measure(address(reg), cd);
+        vm.revertToState(s0);
+        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
+        (string[6] memory names, uint256[6] memory w, uint256[6] memory a) = kindRows();
+        for (uint256 i; i < 6; ++i) {
+            uint256 s = vm.snapshotState();
+            vm.etch(impl, address(reg).code);
+            vm.etch(address(reg), address(new RegistryKindBurner(impl, vOff, w[i] + n, 0, 0)).code);
+            kindSig = a[i];
+            uint256 r = _rest(STEPA, string.concat("KIND pool step A | ", names[i]), "WITHDRAW-COMMIT", "");
+            console2.log(
+                string.concat("KIND ", PqzSet.NAME, " | pool step A | ", names[i], " | regular ", vm.toString(r)),
+                r <= 1 << 24 ? "fits" : "OVER"
+            );
+            vm.revertToState(s);
+        }
+        kindSig = 0;
     }
 
     // ------------------------------------------------------------------ REST (CTR-PQZ-0028's Change of 2026-12-16 (2))
