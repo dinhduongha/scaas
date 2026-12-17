@@ -521,8 +521,11 @@ class ComposeStatic(unittest.TestCase):
             self.assertIn(var + "=", text(D / "env.example"), f"B-8: env.example names {var}")
 
     def test_p7_binds_never_create_a_host_path(self):
-        """Review B-7: a mistyped host path is an error of `up`, never an empty directory created and mounted."""
-        for name, a in self.both.items():
+        """Review B-7: a mistyped host path is an error of `up`, never an empty directory created and mounted; the fee
+        override's bind too (review R1 D-10 moved it there)."""
+        fee = compose_config("node", "verifier", env={"SCAAS_NODE_FEE_PATH": "/dev/null"}, extra=(FEE,))["services"]
+        self.assertIn("/etc/scaas-node/node.fee.toml", [v["target"] for v in fee["scaas-node"]["volumes"]])
+        for name, a in [*self.both.items(), *fee.items()]:
             for v in a.get("volumes", []):
                 if v["type"] == "bind":
                     self.assertIs(v.get("bind", {}).get("create_host_path"), False, f"B-7: {name} {v['target']}")
