@@ -322,7 +322,7 @@ Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil 
 - **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
   key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
   measured 5.80 M). The per-verdict gas of a debit there is measured per shape (Q10, by the Docker plan's Part C on the stock
-  Nethermind copy, `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: direct (an `mldsa65` holder, the `mldsa65` verifier) 13.6 M regular + 21.6 M state; relayed (a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier) 13.9 M regular + 21.2 M state; both fit 2^24 and were included; the `fndsa512` and
+  Nethermind copy, `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: direct (an `mldsa65` holder, the `mldsa65` verifier) 13.6 M regular + 21.6 M state; relayed (a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier) 13.9 M regular + 21.2 M state; both fit 2^24 regular gas, and their sums (35.2 M, 35.1 M) were included under the copy's 200 M block gas limit: a chain includes them only with a block gas limit above the sum (EIP-8037); the `fndsa512` and
   `slhdsa128s` verifier shapes PENDING the `pqz-pool-l2` change), named by its signer kinds, and a
   debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
   with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all

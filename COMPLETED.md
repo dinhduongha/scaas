@@ -393,7 +393,8 @@ The TODO row as it stood (moved verbatim):
   each (`docker/runs/2026-12-16-docker-bundle-e2e.txt`). Mutants: Tasks 1–3, 5, A, 6, 7 all killed
   (`runs/2026-12-16-docker-bundle-*-mutants.txt`).
 - **Q10 of the verifier key plan:** a debit with an `mldsa65` verdict on the stock copy, from receipts:
-  direct 13.6 M regular + 21.6 M state, relayed 13.9 M + 21.2 M; both fit 2^24
+  direct 13.6 M regular + 21.6 M state, relayed 13.9 M + 21.2 M; both fit 2^24 regular gas, their sums (35.2 M, 35.1 M)
+  included under the copy's 200 M block gas limit
   (`scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`, `ec5724ad7`).
 - **Findings for the node:** a gateway operation answered 202 was dropped when the node's simulation got 429 from a
   rate-limiting RPC proxy; the copy's follower never passed transactions on to the signer (`docker/README.md`, Known
