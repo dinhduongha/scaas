@@ -387,10 +387,11 @@ class PoolCeilings(unittest.TestCase):
                     self.assertTrue(x["status"].startswith("per depositor kind"), (s, fl, mx))
         self.assertEqual(n, 2 * 12 * len(KINDS))
         # by hand: n2304 HID A0C0L0U0 p2, fndsa1024 on Solidity: 2^24 - 1,000,000 - 15,000 - 16 x (229,060 - 2,048) -
-        # 648,682 (E) - 23,256 (length charge) - 5,250,000 = 6,208,086
+        # 492,822 (E, L2's measured bounds since Task 26 Step 4b; 648,682 on the harness's) - 23,256 (length charge) -
+        # 5,250,000 = 6,363,946
         x = shapes(self.j, N2304)[("RAGEQUIT-HID", "A0C0L0U0", "p2", "basic")]
         r = next(r for r in x["depositorKinds"] if r["kind"] == "fndsa1024")
-        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_208_086))
+        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_363_946))
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""

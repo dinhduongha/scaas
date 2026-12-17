@@ -70,7 +70,7 @@ applied under ARCH-POS-0037: 11 confirmed, 3 wording, none rejected; controller 
 C-14: 9 confirmed, 5 wording, none rejected; fix round 2026-12-12 for the Change of 2026-12-07, the note above, not
 yet reviewed). The spec is SPECIFIED.
 Progress (2026-12-17): on branch `pqz-pool-l2`, Tasks 0 … 27 are built (Task 26's Step 4b open, waiting for
-fix-round question 2); Task 28 onward not started. **UNAUDITED.**
+fix-round question 2); Task 28 onward not started. **UNAUDITED.** 2026-12-17: Step 4b built (controller call 24).
 Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built
 (Task 25d, added 2026-12-13 for the owner's ruling on the request record's `kemPkHash`, is built on branch
 `request-kem-hash`, `c19a26499`, not yet in `dev`; **UNAUDITED**). Every relation,
@@ -539,6 +539,19 @@ checks over the whole.
     controller call 11.* A fixture that deploys a kind 4 / 5 release under an env that names a verifier, at a set
     with a pool, answers op 15 with `POOL_SELFTEST` for the release's deploy and with the zero word afterwards, so
     the tokens the existing suites create stay pool-off as call 11 says. Task 24b names the fixtures.
+24. **How L2's measurement enters the bounds file** (2026-12-17, under the owner's auto-run grant; owner: no;
+    fix-round question 2, closed, holds the text): options (a) and (i). `bounds.py` gains the mode `l2`, which reads
+    the figures Task 26's test `T/PqzPoolBounds.t.sol` pins (`test/vectors/pqz-pool-bounds/<set>/<test>.json`) and
+    writes `bounds.json` with L2 as each item's source (`"source": "L2"`; `--check` then holds every bound to its
+    pin); the forge harness and `bounds.py result` stay the record before L2. The test meters the harness's own
+    intervals (from the entry's first check to its last storage write) around the tree library's, the decoder's and
+    the hash library's calls on L2's code, over the harness's named worst cases. Under (a) Task 26 edits a second
+    file under `pqz-core/` (`bounds.py`, beside the generated `bounds.json`); Task 9's sentence names it. No gate
+    step reads either.
+25. **The exclusion's token kind** (2026-12-17, under the owner's auto-run grant; owner: no): Task 26's exclusion rows
+    measured on a kind 12 token stand for kind 13: both faces forward `poolExclude` to the same
+    `PqzPoolLayer._poolExcludeBody` and `PqzPoolExitLib.exclude`, and no kind-13-only code path touches the exclusion
+    (read at `bfb9faf96`).
 
 ## Size and gas: where this plan stops for the owner
 
@@ -1810,7 +1823,8 @@ Closes: PQP-0109; §6's common checks and context word.
 controller call 5); Modify `smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for
 `../vectors/pqz-pool`, as the rows of `../vectors/pqz` and `../vectors/factory`); Modify
 `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
-the only file under `pqz-core/` this task edits; the plan's other core edits are Task 4's generator outputs (controller call 22), Task 4b's pool hash and Task 26's bounds file, which no gate step reads; **no file a gate step reads is edited here**: not
+the only file under `pqz-core/` this task edits; the plan's other core edits are Task 4's generator outputs (controller call 22), Task 4b's pool hash and Task 26's two bounds files (`pqz-core/nethermind/pool-evm-bounds/bounds.json` and its
+generator `bounds.py`, which gains the mode `l2`: controller call 24), which no gate step reads; **no file a gate step reads is edited here**: not
 `smartcontracts/vectors/pqz/pqz_kat.py`, not a gate script, harness, `negative.json` or an L0 vector row; review
 R3-1); Modify `P/PqzPoolLayer.sol`,
 `src/pqz/PqzCore.sol` (the verdict
@@ -2981,7 +2995,8 @@ taken once per measured transaction, on its first call of the precompile's addre
 stand-in is a cold account once; its later calls in the transaction are warm, as every call of the precompile is);
 Task 28 Step 2's receipts check it, and whether the node keeps the precompile's address warm (§10.1).
 
-**Files:** Create `T/PqzPoolGas.t.sol`; Modify `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol`,
+**Files:** Create `T/PqzPoolGas.t.sol`, `T/PqzPoolBounds.t.sol` and its pins `test/vectors/pqz-pool-bounds/<set>/`
+(Step 4b, controller call 24); Modify `pqz-core/nethermind/pool-evm-bounds/bounds.py` (the mode `l2`), `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol`,
 `test/vectors/sdk_gas/<Contract>.json`, `clients/scaas-sdk/gas/reference/<Contract>.json` (by `generate.py`),
 `clients/scaas-sdk/gas/inputs.json` (the real-token test in `tests`; `gov_router:mtxPqzPoolExclude` out of
 `base_stand_in`, or its text the real token's stand-ins), `script/pqz/gas-inputs.py` inputs,
@@ -3012,7 +3027,8 @@ figures enter it is fix-round question 2) and
   32-member path, 2 with the empty one) and holder key class (§10.1's rows with `PATH`: relayed ≈ 0.93 M where 1
   and ≈ 7.5 M where 2, direct ≈ 0.55 M and ≈ 1.5 M [estimate]; §10's ≈ 9.6 M and ≈ 10.4 M are the Solidity
   hashing before the Change), and the
-  direct `poolExclude` beside it; the row of `reference/<Contract>.json` / `sdk_gas/<Contract>.json` Task 2 wrote as `router and stub
+  direct `poolExclude` beside it (measured on a kind 12 token, which stands for kind 13: the same pool code, controller
+  call 25); the row of `reference/<Contract>.json` / `sdk_gas/<Contract>.json` Task 2 wrote as `router and stub
   target` is replaced by this figure, old (stub) → new, its `source` now the real token (new keys in
   `sdk_gas/GovernanceRouter.json`; `SdkGasRouter.t.sol`'s stub test and its `_stub` keys stay as the router's floor,
   no longer the row's source).
@@ -3031,7 +3047,8 @@ figures enter it is fix-round question 2) and
   `hashMatrix = 1` requirement) go to the owner with these rows; no form and no rule moves in this task.
 - [x] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
-- [ ] **Step 4b:** (open: waits for fix-round question 2, 2026-12-17) L2's measured EVM side of each tree write and of the codec replaces the bounds of
+- [x] **Step 4b:** (fix-round question 2 closed by controller call 24, 2026-12-17: `bounds.py l2` over the pins of
+  `T/PqzPoolBounds.t.sol`, `test/vectors/pqz-pool-bounds/<set>/`) L2's measured EVM side of each tree write and of the codec replaces the bounds of
   `pqz-core/nethermind/pool-evm-bounds/bounds.json` (its items `append`, `pathStored`, `exclusion1`, `exclusion2`,
   `codec1`, `codec2`, `hashMds`, `hashP2`, at `n2048-kmax1024` and `n2304-kmax4096`); then regenerate
   `pool-ceilings.json` and run `test_pool_ceilings.py` (PQP-0053: L2's measurement replaces the bound); then each
@@ -3814,7 +3831,9 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    tested through a harness that calls the decoder with a synthetic width, the token's own calls never reaching it;
    **(c)** the spec's text drops the check and its test at these sets (a wording fix by the spec's writer), and a
    set that needs it brings it. Stops: Task 14 (the decoder), and with it the packed rows of Tasks 15 to 17.
-2. **How L2's measurement replaces the bounds** ([PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053), "The codec before L2 exists": "L2's
+2. **Closed (controller call 24, 2026-12-17, under the owner's auto-run grant; owner: no): options (a) and (i).**
+   Task 26 Step 4b no longer waits. The question as it stood:
+   **How L2's measurement replaces the bounds** ([PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053), "The codec before L2 exists": "L2's
    build replaces the bound by its own measurement"). The built file
    `pqz-core/nethermind/pool-evm-bounds/bounds.json` is generated: `bounds.py result` writes it from its own forge
    harness's figures, with the harness's commit, a `measured` part, an `allowance`, a `worst` case and a
