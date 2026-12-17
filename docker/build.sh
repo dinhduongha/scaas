@@ -7,6 +7,7 @@
 #   PQZ_SET=<set> docker/build.sh verifier        scaas/scaas-pqz-verifier:<set> (no default set)
 #   docker/build.sh context <image> <dir>         write the build context of scaas-node or scaas-pqz-verifier into <dir>
 #                                                 (empty, made by the caller) and print the context path to use
+#   docker/build.sh commit <image>                print the commit label of that image (`-dirty` as below)
 # The verifier: the set's reviewed library hash and self-test hash are read from Nethermind.Pqz/SelfTest.cs (the one
 # pin, as pqz-core/nethermind/build-image.sh reads them); pqz-core/nethermind/Dockerfile's ffi-export target builds the
 # library from the same context and must give that hash (this script's compare), then the verifier Dockerfile builds it
@@ -16,31 +17,41 @@
 # full output in docker/runs/<date>-build-<tag>.log (git-ignored), the checks in docker/runs/build-<tag>.txt.
 set -eu
 cd "$(dirname "$0")/.."
-ROOT=$(pwd)
 MEM=3g
 SELFTEST_CS=pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
 say() { echo "[build] $*"; }
+# on stderr: a FAIL inside a command substitution (`CTX=$(context ...)`) still reaches the terminal (review E-8)
 fail() {
-    say "FAIL $*"
+    say "FAIL $*" >&2
     exit 1
 }
 
-# the context of image $1 into the empty directory $2: the root, or (a worktree whose vendor/ holds links into another
-# checkout, which no build stage can follow, F10) a copy of the paths the image's ignore file admits, the vendor packages
-# copied, the core group installed and checked. Prints the context path.
-context() {
+# the paths image $1's context admits: its ignore file's `!` rows, the vendor packages and the forge links aside (their
+# check is `scripts/vendor.sh check core`, in the copy and in the stage)
+admitted() {
     ig=docker/$1/Dockerfile.dockerignore
     [ -f "$ig" ] || fail "no image $1"
-    if [ -z "$(find vendor -maxdepth 1 -type l)" ]; then
-        echo "$ROOT"
-        return
-    fi
+    sed -n 's/^!//p' "$ig" | grep -v -e '^vendor/' -e '^smartcontracts/evm/lib'
+}
+
+# the commit, `-dirty` when docker/ or a path image $1's context admits differs from it (untracked files included; the
+# run records under */runs/, which no image holds and which this script itself writes, excluded; review A-2 / E-1)
+label() {
+    # shellcheck disable=SC2046 # one pattern per word: the admitted paths hold no space
+    echo "$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker $(admitted "$1") ':(glob,exclude)**/runs/**')" ] || echo -dirty)"
+}
+
+# the context of image $1 into the empty directory $2, always a copy (review A-4: one mode, whatever vendor/ holds): the
+# tracked and the untracked-but-not-ignored files under the paths the image's ignore file admits (a git-ignored .env,
+# *.secret or keystore under an admitted directory never reaches a build stage), the vendor packages copied (links
+# followed, F10), the core group installed and checked. Prints the context path.
+context() {
+    paths=$(admitted "$1")
     c=$2/ctx
     mkdir -p "$c/vendor"
-    paths=$(sed -n 's/^!//p' "$ig" | grep -v -e '^vendor/' -e '^smartcontracts/evm/lib')
     # shellcheck disable=SC2086 # one pattern per word: the admitted paths hold no space
     git ls-files -coz --exclude-standard -- $paths | tar -c --null -T - | tar -x -C "$c"
-    sed -n 's/^!vendor\/\([^/]*\)$/\1/p' "$ig" | while read -r P; do
+    sed -n 's/^!vendor\/\([^/]*\)$/\1/p' "docker/$1/Dockerfile.dockerignore" | while read -r P; do
         cp -RL "vendor/$P" "$c/vendor/"
     done
     mkdir -p "$c/scripts" && cp -p scripts/vendor.sh "$c/scripts/vendor.sh"
@@ -52,6 +63,10 @@ context() {
 what=${1:?node, verifier or context}
 if [ "$what" = context ]; then
     context "${2:?image}" "${3:?directory}"
+    exit 0
+fi
+if [ "$what" = commit ]; then
+    label "${2:?image}"
     exit 0
 fi
 
@@ -78,7 +93,6 @@ esac
 mkdir -p docker/runs
 LOG=docker/runs/$(date +%F)-build-$REF.log
 REC=docker/runs/build-$REF.txt
-: >"$LOG"
 # one build at a time on this machine
 LOCK=${XDG_CACHE_HOME:-$HOME/.cache}/scaas-docker-build.lock
 mkdir -p "$(dirname "$LOCK")"
@@ -87,13 +101,13 @@ flock -n 9 || {
     say "another docker/build.sh holds the lock: waiting"
     flock 9
 }
-# the commit, `-dirty` when a built path differs from it (untracked files included; the run records under */runs/,
-# which no image holds and which this script itself writes, excluded)
-COMMIT=$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker scaas-node scaas-pqz-verifier clients pqz-core ':(glob,exclude)**/runs/**')" ] || echo -dirty)
+# the log emptied only once the lock is held (review A-7: a waiting build never empties the running one's)
+: >"$LOG"
+COMMIT=$(label "$NAME")
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT INT TERM
 CTX=$(context "$NAME" "$T")
-[ "$CTX" = "$ROOT" ] || say "context: a copy of the admitted paths (vendor/ holds links), core group checked"
+say "context: a copy of the admitted paths, the vendor core group checked"
 B="docker build --progress plain --resource memory=$MEM"
 # BuildKit's plain lines are '#<step> <seconds> <text>': one heartbeat line per step and 30 s; rc kept by a marker
 build() {

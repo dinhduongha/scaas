@@ -68,6 +68,9 @@ def copied_sources(src):
     return out
 
 
+DENY_ROWS = ("**/target", "**/runs", "**/.env", "**/.env.*", "**/*.secret", "**/node_modules")
+
+
 def vendor_core():
     """scripts/vendor.sh's core group: the directories of its PINS rows `core|<directory>|...`."""
     pins = re.search(r"^PINS='\n(.*?)^'", text(ROOT / "scripts/vendor.sh"), re.MULTILINE | re.DOTALL).group(1)
@@ -197,6 +200,15 @@ class Common:
         ig = ignore_lines(D / self.NAME / "Dockerfile.dockerignore")
         admitted = {x[len("!vendor/") :] for x in ig if x.startswith("!vendor/")}
         self.assertEqual(admitted, core, "P8: the vendor packages admitted = vendor.sh's core group")
+
+    def test_p3_deny_rows_after_every_admitted_row(self):
+        """Review A-3 / E-3: the rows that keep an operator's .env, a *.secret, run records and build output out of an
+        admitted directory exist, after the last `!` row (a later `!` row would re-admit what they deny)."""
+        ig = ignore_lines(D / self.NAME / "Dockerfile.dockerignore")
+        last = max(i for i, x in enumerate(ig) if x.startswith("!"))
+        for row in DENY_ROWS:
+            self.assertIn(row, ig, f"P3: the deny row {row}")
+            self.assertGreater(ig.index(row), last, f"P3: the deny row {row} after the last admitted row")
 
     def test_p15_no_push_in_the_scripts(self):
         for p in [D / "build.sh", D / self.NAME / "Dockerfile"]:
@@ -540,6 +552,27 @@ class BuildStatic(unittest.TestCase):
         self.assertRegex(src, r"comm.*timeout|timeout.*comm", "P14: refuses inside timeout")
         self.assertRegex(src, r"\bflock\b", "P14: one build at a time")
 
+    def test_p9_dirty_mark_covers_every_admitted_path(self):
+        """Review A-2 / E-1: the commit label turns `-dirty` for a change under any path the image's context admits, here
+        an untracked file under smartcontracts/vectors/pqz/ (a verifier input outside docker/, the crates, clients/ and
+        pqz-core/); the control: without it the label is the commit's own."""
+        import shutil
+        import tempfile
+
+        clean = sh(str(D / "build.sh"), "commit", "scaas-pqz-verifier", cwd=ROOT)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        head = sh("git", "rev-parse", "HEAD", cwd=ROOT).stdout.strip()
+        self.assertIn(clean.stdout.strip(), (head, head + "-dirty"), "the label is the commit")
+        if clean.stdout.strip().endswith("-dirty"):
+            self.skipTest("the tree already differs from HEAD under an admitted path: no control")
+        d = Path(tempfile.mkdtemp(prefix="zz-dirty-fixture-", dir=ROOT / "smartcontracts/vectors/pqz"))
+        try:
+            (d / "selftest.json").write_text("{}\n")
+            got = sh(str(D / "build.sh"), "commit", "scaas-pqz-verifier", cwd=ROOT).stdout.strip()
+        finally:
+            shutil.rmtree(d)
+        self.assertEqual(got, head + "-dirty", "A-2: a change under an admitted path marks the image -dirty")
+
     def test_p15_no_workflow_builds_an_image(self):
         for wf in (ROOT / ".github/workflows").glob("*.yml"):
             self.assertNotRegex(text(wf), r"docker[/ ](build|buildx|push)|docker/build\.sh|build-push-action", wf.name)
@@ -787,6 +820,30 @@ class Canary(unittest.TestCase):
                 (ROOT / "scratchpad").rmdir()
 
 
+class Context(unittest.TestCase):
+    """Review A-4 / E-3: every build's context is the copy of the admitted paths (one mode), and a git-ignored file under
+    an admitted directory (an operator's .env, a *.secret) is not in it. Needs vendor/ (scripts/vendor.sh)."""
+
+    def test_p3_context_is_a_copy_without_ignored_files(self):
+        import tempfile
+
+        planted = [ROOT / "scaas-node/.env", ROOT / "scaas-node/canary-docker-bundle.secret"]
+        for f in planted:
+            self.assertFalse(f.exists(), f"{f} exists: this test does not overwrite it")
+        try:
+            for f in planted:
+                f.write_text("canary\n")
+            with tempfile.TemporaryDirectory() as d:
+                ctx = Path(build_context("scaas-node", d))
+                self.assertNotEqual(ctx.resolve(), ROOT, "A-4: the context is a copy, never the work tree")
+                self.assertTrue((ctx / "scaas-node/Cargo.toml").exists(), "the copy holds the crate")
+                for f in planted:
+                    self.assertFalse((ctx / f.relative_to(ROOT)).exists(), f"A-4: {f.name} in the context")
+        finally:
+            for f in planted:
+                f.unlink(missing_ok=True)
+
+
 class NodeImage(Image, unittest.TestCase):
     NAME, TAG = "scaas-node", "scaas/scaas-node:local"
     REFUSAL = "read /etc/scaas-node/node.toml"
@@ -811,7 +868,7 @@ class HarnessStatic(unittest.TestCase):
 
 KINDS = {
     "static": [NodeStatic, VerifierStatic, SecretStatic, ComposeStatic, BuildStatic, HarnessStatic],
-    "image": [NodeImage, VerifierImage, Canary],
+    "image": [NodeImage, VerifierImage, Context, Canary],
 }
 
 if __name__ == "__main__":

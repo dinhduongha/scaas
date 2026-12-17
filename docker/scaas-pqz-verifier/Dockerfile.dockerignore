@@ -45,4 +45,5 @@
 **/runs
 **/.env
 **/.env.*
+**/*.secret
 **/node_modules
