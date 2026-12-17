@@ -1,4 +1,4 @@
-# 5 mutants at commit 3f8f2ffae (name | outcome | test)
+# 5 mutants at commit 0580825cc (name | outcome | test)
 the verifier's keystore granted to the node | killed | python3 -I docker/test_bundle.py static
 the password file granted to the node | killed | python3 -I docker/test_bundle.py static
 the verifier given the password as a variable | killed | python3 -I docker/test_bundle.py static

@@ -384,18 +384,21 @@ The TODO row as it stood (moved verbatim):
 
 - **Part A, the images:** `docker/scaas-node/Dockerfile` and `docker/scaas-pqz-verifier/Dockerfile` (one image per
   `PQZ_SET`, the set's `libpqz_ffi.so` checked against its reviewed pin twice), `docker/build.sh`, allow-list ignore
-  files; five images built locally at `ec5724ad7`, never pushed (`docker/runs/2026-12-17-docker-bundle-group-end.txt`).
+  files; five images built locally at `ec5724ad7`, never pushed; after the review's fix round (the verifier with
+  `fndsa-multi`, new pins) the node and the `n2304-kmax4096` verifier rebuilt at `51d8ec0bf`, the other sets' rebuilds
+  and runs out of scope by owner ruling 2026-12-17 (`docker/runs/2026-12-17-docker-bundle-group-end.txt`).
 - **Part B, the bundle:** `docker/docker-compose.yml` (profiles `node` and `verifier`, secrets by file, read-only roots,
-  fixed uids, limits 256m / 768m from the e2e run's peaks), `docker/env.example`, `docker/README.md`;
-  `docker/test_bundle.py` (`static` 41, `image` 9).
+  fixed uids, limits 256m / 768m, the verifier's checked against a peak of 258.5 MiB with the keystore at the
+  accepted scrypt maximum and two verdicts at once, at `n2304-kmax4096` only), `docker/env.example`, `docker/README.md`;
+  `docker/test_bundle.py` (`static` 59, `image` 10 at one set).
 - **Part C, the run:** `docker/e2e.sh` + `docker/e2e.py` beside a stock Nethermind copy: the three modes, P4–P7, P10,
   P17, P19, P20, the verdict accepted directly and relayed through the node, Negatives 1–3; three clean runs, 61 checks
-  each (`docker/runs/2026-12-16-docker-bundle-e2e.txt`). Mutants: Tasks 1–3, 5, A, 6, 7 all killed
-  (`runs/2026-12-16-docker-bundle-*-mutants.txt`).
+  each, then two after the review's fixes, 76 checks each (`docker/runs/2026-12-16-docker-bundle-e2e.txt`). Mutants:
+  Tasks 1–3, 5, A, 6, 7, R all killed (`runs/2026-12-16-docker-bundle-*-mutants.txt`).
 - **Q10 of the verifier key plan:** a debit with an `mldsa65` verdict on the stock copy, from receipts:
   direct 13.6 M regular + 21.6 M state, relayed 13.9 M + 21.2 M; both fit 2^24 regular gas, their sums (35.2 M, 35.1 M)
   included under the copy's 200 M block gas limit
-  (`scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`, `ec5724ad7`).
+  (`scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: runs at `ad9d48ca9`, `ec5724ad7` and `51d8ec0bf`).
 - **Findings for the node:** a gateway operation answered 202 was dropped when the node's simulation got 429 from a
   rate-limiting RPC proxy; the copy's follower never passed transactions on to the signer (`docker/README.md`, Known
   limits).
