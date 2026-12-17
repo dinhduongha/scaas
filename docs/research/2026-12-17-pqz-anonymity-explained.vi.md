@@ -6,7 +6,7 @@ Bản tiếng Việt của [2026-12-17-pqz-anonymity-explained.md](2026-12-17-pq
 tham chiếu; khi hai bản khác nhau, bản tiếng Anh đúng.
 
 Yêu cầu của chủ dự án (2026-12-17): PQZ anonymity hoạt động thế nào, và LaZer, Ligero cùng hash pool (Cauchy MDS hoặc
-ma trận Poseidon2) kết hợp ra sao. Trạng thái: **nghiên cứu**. Ghi chú này không quyết định gì. Nó giải thích thiết kế
+ma trận Poseidon2) kết hợp ra sao; sau đó (cùng ngày) so sánh với Tornado Cash và các hệ khác (§6). Trạng thái: **nghiên cứu**. Ghi chú này không quyết định gì. Nó giải thích thiết kế
 theo đúng các spec. Mọi relation, hash và statement nêu ở đây đều **UNAUDITED**.
 
 - Nguồn quy chuẩn: [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (§1 token, §8
@@ -124,7 +124,66 @@ flowchart TD
 - **Delivery:** khi note dành cho người khác, phần mở note được niêm phong bằng payment KEM key của người nhận
   (ML-KEM-1024 cộng X25519, chỉ ở client), và bản ghi nằm trong state của contract.
 
-## 6. Bảo mật và trạng thái
+## 6. So sánh với Tornado Cash và các hệ khác
+
+Số liệu của các hệ khác lấy từ tài liệu và bài báo công khai của chúng, đánh dấu **[cited]**. Chưa đo lại ở đây; kiểm tra
+nguồn trước khi trích dẫn như một con số. "PQ" tách làm hai: **tính hợp lệ** (kẻ tấn công lượng tử có giả mạo được proof
+để in tiền, hoặc tiêu note không phải của mình không) và **tính bí mật** (kẻ ghi lại chuỗi hôm nay có đọc được số tiền hay
+liên kết về sau không: harvest now, decrypt later).
+
+### 6.1 Đặt cạnh nhau
+
+| Hệ | Ở đâu | Hệ chứng minh, setup | Hash trong mạch | Số tiền | Tập ẩn danh | Công cụ tuân thủ | PQ hợp lệ | PQ bí mật |
+|---|---|---|---|---|---|---|---|---|
+| **Tornado Cash** (bản gốc) | Ethereum L1, mỗi mệnh giá một pool | Groth16 trên BN254, trusted setup theo từng mạch | MiMC (cây), Pedersen trên Baby Jubjub (commitment) | mệnh giá cố định (vd. 0.1, 1, 10, 100 ETH), công khai | các lần gửi của một pool mệnh giá; cây sâu 20, 30 root gần nhất | không có trong giao thức (có báo cáo tuân thủ off-chain tùy chọn) | không (pairing, logarit rời rạc) | không |
+| **Tornado Nova** | Gnosis Chain, bridge từ L1 | Groth16 trên BN254 | Poseidon | số tiền tùy ý, ẩn trong pool (UTXO 2 vào, 2 ra); số tiền gửi và rút công khai | các note của pool | không | không | không |
+| **Privacy Pools** (0xbow) | Ethereum L1 từ 2025-03 | Groth16 trên BN254 | Poseidon, lean incremental Merkle tree | gửi công khai số tùy ý; rút từng phần | các note của pool, thu hẹp theo association set | association set provider (ASP), ragequit | không | không |
+| **Zcash Sapling** | Zcash L1 | Groth16 trên BLS12-381 | Pedersen hash (cây, commitment), BLAKE2s | ẩn, value commitment đồng cấu | mọi note shielded của pool; cây sâu 32 | viewing key (incoming, full) | không | không |
+| **Zcash Orchard** | Zcash L1 | Halo 2, không trusted setup | Sinsemilla (cây), Poseidon (nullifier) | ẩn | mọi note Orchard; sâu 32 | viewing key | không (logarit rời rạc Pallas/Vesta) | không |
+| **Railgun** | Ethereum, Polygon, BNB Chain, Arbitrum | Groth16 trên BN254 | Poseidon | số dư ẩn; chuyển riêng tư và gọi DeFi qua adapter | các note shielded trên chuỗi | Private Proofs of Innocence (sàng lọc theo danh sách) | không | không |
+| **Aztec** | zk-rollup L2 riêng trên Ethereum | họ PLONK (UltraHonk) trên BN254 | Poseidon2 | ẩn; thực thi contract riêng tư | các note của rollup | tùy ứng dụng | không | không |
+| **Monero** | Monero L1 | ring signature CLSAG, RingCT với Bulletproofs+; không trusted setup | Keccak, ed25519 | ẩn | ring 16 (1 input thật, 15 mồi) | view key | không (logarit rời rạc ed25519) | không |
+| **Pool PQZ** (thiết kế này) | mọi chuỗi EVM, một thuộc tính của token PQZ | Ligero (PQZH, dựa trên hash, commitment Keccak-256), không trusted setup; bước 1 của gửi tiền bằng PQZL hoặc PQZH | kiểu Poseidon2 trên trường PQZ `F_q`, `x³`, rộng 16, Cauchy MDS hoặc ma trận Poseidon2 | mệnh giá cố định công khai (tùy chọn, mặc định tắt) hoặc ẩn (ciphertext MLWE); rút ẩn hoặc công khai | mọi note của pool; sâu 32, 30 root gần nhất | association set (tùy chọn), ragequit (hai chế độ), auditor link (tùy chọn), ba tầng key | **có** theo thiết kế: Ligero trên Keccak, hash pool, MLWE/MSIS (UNAUDITED) | **có** theo thiết kế: số tiền dưới MLWE (core-SVP 126 bit lượng tử); preimage của hash pool khoảng 183 bit lượng tử |
+
+[cited] cho mọi dòng trừ dòng cuối: Tornado Cash (`tornadocash/tornado-core`: `MerkleTreeWithHistory` với
+`ROOT_HISTORY_SIZE = 30`, 20 tầng), Tornado Nova (`tornadocash/tornado-nova`), 0xbow (`0xbow-io/privacy-pools-core`, như
+đã đọc cho [2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §4), đặc tả giao thức Zcash (Sapling, Orchard), tài
+liệu Railgun, tài liệu Aztec, tài liệu Monero (CLSAG, ring 16 từ 2022).
+
+### 6.2 PQZ lấy gì từ mỗi hệ
+
+- **Từ Tornado Cash:** khuôn mẫu cốt lõi. Gửi thì thêm một lá, rút thì chứng minh thuộc cây theo một root gần đây, và
+  nullifier chặn tiêu hai lần. Thêm relayer và phí ràng buộc trong proof (ở đây qua `ctx`), và cửa sổ 30 root gần nhất.
+- **Từ Privacy Pools:** lớp tuân thủ. `label` của lần gửi sống qua các lần rút từng phần, association set tùy chọn thu hẹp
+  những lần gửi mà một lần rút có thể xuất phát từ đó, và ragequit cho người gửi rút ra công khai. Thiết kế PQZ dựa trên nó
+  ([2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §4).
+- **Từ Zcash (Sapling, Orchard):** số tiền ẩn bên trong pool, chuỗi key nhiều tầng (chi tiêu; xem toàn bộ; xem incoming,
+  gần với `ask → ak → ivk` của Sapling), địa chỉ đa dạng hóa `a_k = C_3(o, d_k)`, và cây sâu 32. Giống Orchard, không có
+  trusted setup.
+- **Không lấy:** ring signature của Monero. Ring 16 là tập ẩn danh nhỏ so với cả một pool, và các ring signature lattice
+  đã nghiên cứu cho PQZ đều lớn ([pqz-anonymity.md](pqz-anonymity.md)).
+
+### 6.3 PQZ thay đổi gì
+
+- **Hậu lượng tử ở cả hai phía.** Mọi dòng ở trên, kể cả Tornado Cash, dựa trên pairing hoặc logarit rời rạc. Kẻ tấn
+  công lượng tử có thể giả mạo proof của chúng (in tiền hoặc tiêu note), và phá được tính che giấu của commitment và
+  ciphertext, nên liên kết và số tiền ghi lại hôm nay có thể bị đọc về sau. PQZ thay phần đường cong bằng proof dựa trên
+  hash (Ligero) và mã hóa lattice (MLWE).
+- **Một trường cho cả ciphertext và cây.** Các hệ Groth16 dùng hash tự nhiên trên trường vô hướng của đường cong (MiMC,
+  Poseidon trên BN254). PQZ dùng permutation kiểu Poseidon2 trên trường ciphertext PQZ `F_q`, nên một mạch Ligero kiểm cả
+  mã hóa lẫn cây (§2).
+- **Không trusted setup**, khác Tornado Cash, Tornado Nova, Privacy Pools, Sapling và Railgun.
+- **Ciphertext và delivery nằm trong state của contract** (một quy tắc cứng ở đây), trong khi Tornado Cash chỉ giữ
+  commitment và các hệ khác đặt note mã hóa trong calldata hoặc event.
+- **Auditor link** (tùy chọn): liên kết gửi ↔ rút được mã hóa và có proof, cho một auditor có tên. Không hệ nào ở trên có
+  nó trong giao thức.
+- **Cái giá.** Một proof Groth16 vài trăm byte và verify tốn vài trăm nghìn gas [cited]. Một proof PQZH hàng trăm kilobyte
+  (trần 327,680 B), và các dòng pool nặng nhất đo đến nay lên tới 14.7–16.2 M gas regular (Task 26 của L2 trên nhánh
+  `pqz-pool-l2`, 2026-12-17, chưa merge: merged hidden withdraw ở `n2048-kmax1024` và `n2304-kmax4096`, step A ở
+  `n2560-kmax16384`), nên một giao dịch pool dùng gần hết ngân sách 2^24 của một giao dịch. An toàn hậu lượng tử được trả
+  bằng calldata và gas.
+
+## 7. Bảo mật và trạng thái
 
 - Mã hóa: block size primal-uSVP β ≈ 476, core-SVP 139 bit cổ điển và 126 bit lượng tử (pq-zero-knowledge.md §1).
 - Hash: mức preimage một permutation của tagged compression, khoảng 183 bit lượng tử ở set thiết kế. Một vòng

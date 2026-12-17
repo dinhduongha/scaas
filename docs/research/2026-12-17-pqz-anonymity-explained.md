@@ -3,7 +3,7 @@
 # PQZ anonymity explained: how LaZer (PQZL), Ligero (PQZH) and the pool hash fit together (2026-12-17)
 
 The owner's request (2026-12-17): how PQZ anonymity works, and how LaZer, Ligero and the pool hash (Cauchy MDS or the
-Poseidon2 matrix) combine. A Vietnamese copy is
+Poseidon2 matrix) combine; then (same day) how it compares with Tornado Cash and other systems (§6). A Vietnamese copy is
 [2026-12-17-pqz-anonymity-explained.vi.md](2026-12-17-pqz-anonymity-explained.vi.md); this English text is the
 reference. Status: **research**. This note decides nothing. It explains the design as the specs state it. Every
 relation, hash and statement it names is **UNAUDITED**.
@@ -126,7 +126,67 @@ flowchart TD
 - **Delivery:** when the note is for someone else, its opening is sealed to that recipient's payment KEM key (ML-KEM-1024
   plus X25519, clients only), and the record stays in contract state.
 
-## 6. Security and status
+## 6. Compared with Tornado Cash and other systems
+
+Figures for the other systems come from their public documentation and papers, marked **[cited]**. They were not
+re-measured here; check the source before quoting one as a figure. "PQ" splits in two: **validity** (can a quantum
+adversary forge a proof and mint, or spend a note that is not theirs) and **confidentiality** (can an adversary that
+records the chain today read amounts or links later: harvest now, decrypt later).
+
+### 6.1 Side by side
+
+| System | Where | Proof system, setup | Hash in the circuit | Amounts | Anonymity set | Compliance tools | PQ validity | PQ confidentiality |
+|---|---|---|---|---|---|---|---|---|
+| **Tornado Cash** (classic) | Ethereum L1, a pool per denomination | Groth16 over BN254, per-circuit trusted setup | MiMC (tree), Pedersen over Baby Jubjub (commitment) | fixed denominations (e.g. 0.1, 1, 10, 100 ETH), public | the deposits of one denomination pool; tree depth 20, last 30 roots | none in the protocol (an optional off-chain compliance report) | no (pairings, discrete log) | no |
+| **Tornado Nova** | Gnosis Chain, bridged from L1 | Groth16 over BN254 | Poseidon | arbitrary amounts, hidden inside the pool (2-in, 2-out UTXO); deposit and withdraw amounts public | the pool's notes | none | no | no |
+| **Privacy Pools** (0xbow) | Ethereum L1 since 2025-03 | Groth16 over BN254 | Poseidon, lean incremental Merkle tree | variable public deposit; partial withdraws | the pool's notes, narrowed by the association set | association set provider (ASP), ragequit | no | no |
+| **Zcash Sapling** | Zcash L1 | Groth16 over BLS12-381 | Pedersen hash (tree, commitments), BLAKE2s | hidden, homomorphic value commitments | every shielded note of the pool; tree depth 32 | viewing keys (incoming, full) | no | no |
+| **Zcash Orchard** | Zcash L1 | Halo 2, no trusted setup | Sinsemilla (tree), Poseidon (nullifier) | hidden | every Orchard note; depth 32 | viewing keys | no (Pallas/Vesta discrete log) | no |
+| **Railgun** | Ethereum, Polygon, BNB Chain, Arbitrum | Groth16 over BN254 | Poseidon | hidden balances; private transfers and DeFi calls through adapters | the chain's shielded notes | Private Proofs of Innocence (list-based screening) | no | no |
+| **Aztec** | its own zk-rollup L2 on Ethereum | PLONK family (UltraHonk) over BN254 | Poseidon2 | hidden; private contract execution | the rollup's notes | per-app | no | no |
+| **Monero** | Monero L1 | CLSAG ring signatures, RingCT with Bulletproofs+; no trusted setup | Keccak, ed25519 | hidden | ring of 16 (one real input and 15 decoys) | view keys | no (ed25519 discrete log) | no |
+| **PQZ pool** (this design) | any EVM chain, a property of a PQZ token | Ligero (PQZH, hash-based, Keccak-256 commitments), no trusted setup; the deposit's step 1 in PQZL or PQZH | Poseidon2-type over the PQZ field `F_q`, `x³`, width 16, Cauchy MDS or Poseidon2 matrix | public fixed denominations (option, off by default) or hidden (MLWE ciphertexts); hidden or public withdraw | every note of the pool; depth 32, last 30 roots | association set (option), ragequit (two modes), auditor link (option), three key tiers | **yes** by design: Ligero over Keccak, the pool hash, MLWE/MSIS (UNAUDITED) | **yes** by design: amounts under MLWE (core-SVP 126 bits quantum); the pool hash's preimage level about 183 bits quantum |
+
+[cited] for every row but the last: Tornado Cash (`tornadocash/tornado-core`: `MerkleTreeWithHistory` with
+`ROOT_HISTORY_SIZE = 30`, levels 20), Tornado Nova (`tornadocash/tornado-nova`), 0xbow (`0xbow-io/privacy-pools-core`,
+as read for [2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §4), the Zcash protocol specification (Sapling,
+Orchard), Railgun's documentation, Aztec's documentation, Monero's documentation (CLSAG, ring size 16 since 2022).
+
+### 6.2 What PQZ takes from each
+
+- **From Tornado Cash:** the core pattern. A deposit appends a leaf, a withdraw proves membership against a recent
+  root, and a nullifier stops the double spend. Also the relayer and fee bound into the proof (here through `ctx`), and
+  the window of the last 30 roots.
+- **From Privacy Pools:** the compliance layer. The deposit `label` survives partial withdraws, an optional association
+  set narrows which deposits a withdraw can come from, and ragequit lets the depositor exit in the open. The PQZ design
+  is modelled on it ([2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §4).
+- **From Zcash (Sapling, Orchard):** hidden amounts inside the pool, a key chain with tiers (spend; full view; incoming
+  view, close to Sapling's `ask → ak → ivk`), diversified addresses `a_k = C_3(o, d_k)`, and tree depth 32. Like
+  Orchard, there is no trusted setup.
+- **Not taken:** Monero's ring signatures. A ring of 16 is a small anonymity set next to a whole pool, and the lattice
+  ring signatures studied for PQZ are large ([pqz-anonymity.md](pqz-anonymity.md)).
+
+### 6.3 What PQZ changes
+
+- **Post-quantum on both sides.** Every row above, Tornado Cash included, rests on pairings or discrete log. A quantum
+  adversary could forge their proofs (and mint or spend), and could break the hiding of their commitments and
+  ciphertexts, so links and amounts recorded today could be read later. PQZ replaces the curve parts with a hash-based
+  proof (Ligero) and lattice encryption (MLWE).
+- **One field for the ciphertext and the tree.** The Groth16 systems use a hash native to the curve's scalar field
+  (MiMC, Poseidon over BN254). PQZ uses a Poseidon2-type permutation over the PQZ ciphertext field `F_q`, so one Ligero
+  circuit checks both the encryption and the tree (§2).
+- **No trusted setup**, unlike Tornado Cash, Tornado Nova, Privacy Pools, Sapling and Railgun.
+- **Ciphertexts and deliveries in contract state** (a hard rule here), where Tornado Cash keeps only commitments and
+  the others put encrypted notes in calldata or events.
+- **The auditor link** (option): an encrypted, proven deposit ↔ withdraw link for a named auditor. None of the systems
+  above has it in the protocol.
+- **The cost.** A Groth16 proof is a few hundred bytes and its verification costs a few hundred thousand gas [cited].
+  A PQZH proof is hundreds of kilobytes (cap 327,680 B), and the worst pool rows measured so far reach 14.7–16.2 M
+  regular gas (L2's Task 26 on branch `pqz-pool-l2`, 2026-12-17, not yet merged: the merged hidden withdraw at
+  `n2048-kmax1024` and `n2304-kmax4096`, step A at `n2560-kmax16384`), so a pool transaction needs most of a 2^24
+  transaction budget. Post-quantum security is paid for in calldata and gas.
+
+## 7. Security and status
 
 - Encryption: primal-uSVP block size β ≈ 476, core-SVP 139 bits classical and 126 quantum (pq-zero-knowledge.md §1).
 - Hash: the tagged compression's one-permutation preimage level, about 183 bits quantum at the design set. An external
