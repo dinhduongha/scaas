@@ -182,11 +182,15 @@ def dg(d):
 # ------------------------------------------------------------------ the tokens
 
 
-def create_pool(sd, fac, aud, kind, name, pool, amode, cfg_reg=None):
+def create_pool(
+    sd, fac, aud, kind, name, pool, amode, cfg_reg=None, off=False, issuer=0, feat=1 | 2 | 4 | (1 << 24), legs=()
+):
     """`createToken` of kind 4 or 12 / 13 on e2e's factory: e2e's TokenConfig with `maxShielded` 2^60 and the pool's
     nine fields named (`pool`: mode, hashMatrix, hashKind, ragequitMode, associationMode, aspUA, auditorLink,
-    denominations, maxFee). PRECOMPILE verifying, proofStore NONE, no fee, no own key."""
-    conf = [aud.ua if amode else b"", E.SCALE, MAX_SHIELDED, E.FEE, 0, amode, E.MIN_DECOY] + [0] * 8
+    denominations, maxFee). PRECOMPILE verifying (or `off`: OFFCHAIN, the deployer EOA its verifier UA, its own key:
+    class offchain-token, as the forge fixture's `_make`), proofStore NONE, no fee."""
+    conf = [aud.ua if amode else b"", E.SCALE, MAX_SHIELDED, E.FEE, 0, amode, E.MIN_DECOY]
+    conf += [1, E.pad(sd.addr), 0, 0, 0, 0, 1, 0] if off else [0] * 8
     p = [
         pool["mode"],
         pool["hashMatrix"],
@@ -202,13 +206,13 @@ def create_pool(sd, fac, aud, kind, name, pool, amode, cfg_reg=None):
         name,
         name[:8],
         6,
-        1 | 2 | 4 | (1 << 24),
+        feat,
         0,
         sd.addr,
-        [sd.addr, 0, 0, 0, 0, 0],
+        [sd.addr if feat & 2 else 0, 0, 0, issuer, 0, 0],
         0,
         0,
-        [],
+        [list(x) for x in legs],
         [0, 0],
         conf + [p, [0, []] + [0] * 5],
         0,
@@ -234,8 +238,31 @@ def salt_of(name):
     return E.kc(name, RUN)
 
 
+WRAPPED = {}  # kind 13 token (lower) -> its leg's ERC-20 (a MockERC20, rate 1:1)
+
+
+def give(sd, t, ua, units):
+    """`units` public units of `t` to `ua`: minted to the deployer and sent (kind 4 / 12), or the leg's ERC-20 minted,
+    approved and wrapped to the UA (kind 13: no minter)."""
+    if t.lower() in WRAPPED:
+        e = WRAPPED[t.lower()]
+        sd.send(e, E.cd("mint(address,uint256)", ["w", "w"], sd.addr, units), "tUSD mint")
+        sd.send(e, E.cd("approve(address,uint256)", ["w", "w"], t, units), "tUSD approve")
+        sd.send(t, E.cd("wrapToUA(address,uint256,bytes32)", ["w", "w", "w"], e, units, ua), "wrapToUA(depositor)")
+        return
+    sd.send(t, E.cd("mint(address,uint256,bytes32)", ["w", "w", "w"], sd.addr, units, E.chain_word(t)), "mint")
+    sd.send(t, E.cd("transferToUA(bytes32,uint256)", ["w", "w"], ua, units), "transferToUA(depositor)")
+
+
 def fund(sd, t, ua, units):
-    """The depositor's TRIVIAL account (controller Q3): public units minted to the deployer, one proof-free shield."""
+    """The depositor's TRIVIAL account (controller Q3): public units minted to the deployer, one proof-free shield (kind
+    13: the leg wrapped and shielded in one call)."""
+    if t.lower() in WRAPPED:
+        e = WRAPPED[t.lower()]
+        sd.send(e, E.cd("mint(address,uint256)", ["w", "w"], sd.addr, units * E.SCALE), "tUSD mint")
+        sd.send(e, E.cd("approve(address,uint256)", ["w", "w"], t, units * E.SCALE), "tUSD approve")
+        sd.send(t, E.cd(E.API["wrapShield"], ["w", "w", "w"], e, units * E.SCALE, ua), f"mtxWrapShield({units:#x})")
+        return
     sd.send(
         t, E.cd("mint(address,uint256,bytes32)", ["w", "w", "w"], sd.addr, units * E.SCALE, E.chain_word(t)), "mint"
     )
@@ -257,9 +284,60 @@ def separator(t):
 
 
 def key_of(reg, t, ua):
-    """The key version and pointer `t` reads for `ua` (PqzCore._keyOf): the registry key on a PRECOMPILE token."""
-    w = E.words(E.call(reg, E.cd("pqzKeyOf(bytes32)", ["w"], ua)))
+    """The key version and pointer `t` reads for `ua` (PqzCore._keyOf): the registry key on a PRECOMPILE token, the
+    holder's record of the token (`pqzScopedKeyOf(ua, t)`, class offchain-token) on an OFFCHAIN one."""
+    if t is not None and t.lower() in OFF:
+        w = E.words(E.call(reg, E.cd("pqzScopedKeyOf(bytes32,address)", ["w", "w"], ua, t)))
+    else:
+        w = E.words(E.call(reg, E.cd("pqzKeyOf(bytes32)", ["w"], ua)))
     return int.from_bytes(w[0], "big"), "0x" + w[1][12:].hex()
+
+
+OFF = set()  # the OFFCHAIN tokens (lower-case addresses)
+SCOPED = {}  # (UA id, token lower) -> (pk, s, e): the holders' records of an OFFCHAIN token
+P_SCOPED = E.kc(b"scaas.ua.purpose.pqz-scoped-key.v1")
+REC_S = "pqzScopedKeyRecordDigest(bytes32,uint8,bytes32,address,uint64,bytes32,bytes32,bytes32,uint64)"
+SET_SCOPED = f"setPqzScopedKey(bytes32,address,uint64,bytes,bytes32,(uint8,bytes,bytes32),uint64,{E.UASIG_S})"
+
+
+def records(pq, sd, tok, xs):
+    """CTR-PQZ-0037 (as script/onchain/pq.py's `records`): on an OFFCHAIN token with its own key each holder's record of
+    the token, a fresh PQZ key from a test seed, signed by the holder's ML-DSA key; no proof stored."""
+    vub = int(E.rpc("eth_blockNumber"), 16) + 100_000
+    for x in xs:
+        pk, s_, e_, _ = K.keygen(E.kc("pool_e2e scoped/", x.ua + bytes.fromhex(tok[2:])))
+        ph = E.kc(b"pool_e2e scoped pop " + x.ua + bytes.fromhex(tok[2:]))
+        kh = E.kc(E.kc(b"scaas.ua.group.pqz-mlwe.v1") + pk)
+        d = E.words(E.call(E.REG[0], E.cd(REC_S, ["w"] * 9, x.ua, 3, E.CTX[1], tok, 0, kh, ph, E.ZERO32, vub)))[0]
+        sd.send(
+            E.REG[0],
+            E.cd(
+                SET_SCOPED,
+                ["w", "w", "w", "b", "w", ("t", ["w", "b", "w"]), "w", E.UASIG_T],
+                x.ua,
+                tok,
+                0,
+                pk,
+                ph,
+                [0, b"", E.ZERO32],
+                vub,
+                E.ua_sig(pq, x, P_SCOPED, d),
+            ),
+            f"setPqzScopedKey {x.name} of {tok[:10]}…",
+        )
+        SCOPED[(x.ua, tok.lower())] = (pk, s_, e_)
+
+
+def holder_keys(reg, t, uas):
+    if t.lower() not in OFF:
+        return []
+    out = []
+    for u in uas:
+        kv, ptr = key_of(reg, t, u.ua)
+        out.append(
+            {"ua": "0x" + u.ua.hex(), "scope": t.lower(), "pqzKey": "0x" + _data(ptr).hex(), "pqzKeyVersion": kv}
+        )
+    return out
 
 
 def account(reg, t, ua):
@@ -283,6 +361,7 @@ def fixture(reg, toks, uas):
     """The fixture file's object, every word read from the live tokens and the registry (as PqzPoolEntriesFixture's
     `_render`); `toks`: [(variant, kind, address, depositor UA)], `uas`: [(UA, label)]."""
     ts = []
+    holders = [u for u, _ in uas]
     for variant, kind, t, dep in toks:
         vc = TOK.view(t, "pqzVerifyConfig")
         _, ptr, _ = TOK.view(t, "poolSink")
@@ -310,7 +389,7 @@ def fixture(reg, toks, uas):
                 else TOK.view(t, "auditorState")[0],
                 "shieldScale": str(TOK.view(t, "shieldScale")),
                 "depositor": account(reg, t, dep),
-                "holderKeys": [],
+                "holderKeys": holder_keys(reg, t, holders),
             }
         )
     us = []
@@ -424,7 +503,37 @@ class Rows:
         self.pq, self.sd, self.reg, self.U, self.d, self.tk = pq, sd, reg, U, d, tk
         self.t = tk["address"]
         self.by_ua = by_ua  # UA id (hex) -> e2e UA
-        self.prev = None
+        self.pub_args, self.extra = None, 0
+
+    def verdict(self, st, proof, pool=True):
+        """The empty verdict on a PRECOMPILE token; on an OFFCHAIN one the verifier UA's (the deployer EOA) `PqzVerdict`
+        over the statement and the proof, under the pool's id for a pool op (step 1: the token's value id)."""
+        if self.t.lower() not in OFF:
+            return E.NO_VERDICT
+        psid = int(self.tk["poolPsid"], 16) if pool else int(self.tk["valuePsid"], 16)
+        c = TOK.view(self.t, "pqzVerifyConfig")
+        v = [
+            self.t,
+            E.CTX[0],
+            psid,
+            E.keccak256(st),
+            E.keccak256(proof),
+            c["pqzVerifierEpoch"],
+            int(time.time()) + 3600,
+        ]
+        d = E.words(
+            E.call(
+                E.REG[0],
+                E.cd(
+                    "uaAuthDigest(bytes32,bytes32,bytes32)",
+                    ["w", "w", "w"],
+                    E.pad(self.sd.addr),
+                    E.P_VERDICT,
+                    E.verdict_hashes(v, E.CTX[1])[2],
+                ),
+            )
+        )[0]
+        return [v, [b"", E.ecdsa(self.sd.key, d), []]]
 
     def file(self, r):
         return json.load(open(os.path.join(self.d, SET, r["rowFile"])))
@@ -438,10 +547,11 @@ class Rows:
         )
         return st, bytes.fromhex(f["proof"][2:]) if f.get("proof") else None
 
-    def send(self, r, data, what):
+    def send(self, r, data, what, to=None):
         """`data` sent alone in a block of its own (transactionIndex 0), then its receipt's gas recorded."""
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
-        rc = self.sd.send(self.t, data, f"{self.tk['variant']} row {r['k']} {what}")
+        blk = int(E.rpc("eth_blockNumber"), 16)
+        rc = self.sd.send(to or self.t, data, f"{self.tk['variant']} row {r['k']} {what}")
         E.check(rc["transactionIndex"] == "0x0", f"row {r['k']}: alone in its block (transactionIndex 0)")
         GAS.append(
             dict(
@@ -451,8 +561,10 @@ class Rows:
                 relation=r["relation"],
                 tx=rc["transactionHash"],
                 gasUsed=int(rc["gasUsed"], 16),
+                blockGasUsed=int(E.rpc("eth_getBlockByNumber", [rc["blockNumber"], False])["gasUsed"], 16),
+                pre=blk,
                 extra={k: v for k, v in rc.items() if "gas" in k.lower() and k not in ("gasUsed", "cumulativeGasUsed")},
-                merkle=len(r["merkle"]),
+                merkle=len(r.get("merkle") or []),
             )
         )
         return rc
@@ -460,17 +572,11 @@ class Rows:
     def after(self, r):
         """The row's recorded words after it landed, read from the token: the note root, the association root,
         and the tree rebuilt from the token's own leaves by the reference permutation."""
-        if "root" in r:
+        if "root" in r and not self.extra:
             roots, n = TOK.view(self.t, "poolRoots")
             got = roots[(n - 1) % 30]
             E.check(dg(got) == dg(r["root"]), f"row {r['k']}: poolRoots' latest = the stage's root")
-            nxt = TOK.view(self.t, "poolNextIndex")
-            leaves = TOK.view(self.t, "poolLeaves", 0, nxt)
-            want = rebuild(self.tk["poolConfig"]["hashMatrix"], leaves)
-            E.check(
-                dg(got) == want, f"row {r['k']}: the note root = the rebuild of its {nxt} leaves (gen_pool_hash.py)"
-            )
-        if "assocRoot" in r:
+        if "assocRoot" in r and not self.extra:  # a deposit the driver added moves it: the rebuild below still holds
             roots, n, _ = TOK.view(self.t, "poolAssocRoots")
             got = roots[(n - 1) % 30]
             E.check(dg(got) == dg(r["assocRoot"]), f"row {r['k']}: poolAssocRoots' latest = the stage's root")
@@ -478,6 +584,40 @@ class Rows:
             E.check(
                 TOK.view(self.t, "poolNextIndex") == r["leafIndex"] + 1, f"row {r['k']}: poolNextIndex = leafIndex + 1"
             )
+        self.trees(r["k"])
+
+    def trees(self, k):
+        """Every root the token holds after a tree write against a rebuild by gen_pool_hash.py (not the plugin's code):
+        the note root from `poolLeaves`, and under CHAIN_DERIVED the association root from the deposit records (a
+        deposit's leaf H_5(π, H_6(π, n)) where it is in the tree, `0^8` where excluded, PQP-0037)."""
+        m = self.tk["poolConfig"]["hashMatrix"]
+        roots, n = TOK.view(self.t, "poolRoots")
+        if n:
+            nxt = TOK.view(self.t, "poolNextIndex")
+            E.check(
+                dg(roots[(n - 1) % 30]) == rebuild(m, TOK.view(self.t, "poolLeaves", 0, nxt)),
+                f"{self.tk['variant']} row {k}: the note root = the rebuild of its {nxt} leaves (gen_pool_hash.py)",
+            )
+        if self.tk["poolConfig"]["associationMode"] != 1:
+            return
+        roots, n, _ = TOK.view(self.t, "poolAssocRoots")
+        if not n:
+            return
+        cnt = TOK.view(self.t, "poolDepositCount")
+        recs = TOK.view(self.t, "poolDeposits", 0, cnt) if cnt else []
+        pi = [int(x) for x in TOK.view(self.t, "poolConstant")]
+        h, z = hashes(m)
+        step = self.tk["assocStep"]
+        leaves = []
+        for i, d in enumerate(recs):
+            on = not d["excluded"] and (step == 1 or d["status"] == 2)
+            leaves.append(GH.sponge(5, pi, GH.sponge(6, pi, [i], h), h) if on else [0] * 8)
+        want = to_dg(GH.tree_root(leaves, h, z))
+        ex = sum(1 for d in recs if d["excluded"])
+        E.check(
+            dg(roots[(n - 1) % 30]) == want,
+            f"{self.tk['variant']} row {k}: the association root = the rebuild of {cnt} deposit records ({ex} excluded)",
+        )
 
     def refusal(self, r):
         """A refusal row: the entry's call answering the named error by eth_call (the token's form refuses it first)."""
@@ -490,6 +630,8 @@ class Rows:
                 zero[0][names.index("chainUid")] = E.CTX[1]
             if "token" in names:
                 zero[0][names.index("token")] = self.t
+            if "validUntilBlock" in names:  # live, so the form's refusal comes before PoolExpired()
+                zero[0][names.index("validUntilBlock")] = int(E.rpc("eth_blockNumber"), 16) + 1000
         data = E.cd(TOK.sig(f), [ty(i) for i in f["inputs"]], *zero)
         try:
             E.rpc("eth_call", [{"from": self.sd.addr, "to": self.t, "data": "0x" + data.hex()}, "latest"])
@@ -499,7 +641,11 @@ class Rows:
             E.check(want in str(e), f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})")
 
     def run(self):
-        for r in self.tk["rows"]:
+        rows = list(self.tk["rows"])
+        for i in range(len(rows) - 1):  # the link lands before step B (PoolLinkPending), as PqzPoolGas replays the rows
+            if rows[i]["entry"] == "mtxPoolWithdrawStepB" and rows[i + 1]["entry"] == "mtxPoolLink":
+                rows[i], rows[i + 1] = rows[i + 1], rows[i]
+        for r in rows:
             if r.get("refusal"):
                 self.refusal(r)
                 continue
@@ -509,6 +655,12 @@ class Rows:
                 E.check(False, f"{self.tk['variant']} row {r['k']} {r['entry']}: {type(e).__name__}: {str(e)[:300]}")
                 return
             self.after(r)
+            if r["entry"] in ("poolExclude", "mtxPqzPoolExclude"):
+                try:
+                    self.extra_public(f"after the exclusion of deposit {r['args']['depositNo']}")
+                except Exception as e:  # noqa: BLE001
+                    E.check(False, f"{self.tk['variant']} a deposit after the exclusion: {type(e).__name__}: {e}")
+                    return
 
     # -- the entries
 
@@ -523,24 +675,68 @@ class Rows:
         wit = step1_witness(self.t, r["depositNo"], st, dep, self.tk)
         proof = self.pq.prove(1, st, wit)
         auth = E.ua_sig(self.pq, dep, E.P_ZAUTH, K.auth_digest(1, st, proof))
-        data = TOK.cd("mtxPoolDepositHidden", tv, cv, dv, proof, auth, b"", E.NO_VERDICT)
+        data = TOK.cd("mtxPoolDepositHidden", tv, cv, dv, proof, auth, b"", self.verdict(st, proof, False))
         self.send(r, data, "step 1 (op 1 to the sink, pqz_prove)")
 
     def _proved(self, r, entry, view, n_view_args):
         f = TOK.f(entry)
         ps = f["inputs"]
-        vals = [val(ps[0], r["args"])]
-        if n_view_args == 2:
-            vals.append(self.out(ps[1], r) if r["args"].get("payout", 2) == 2 else zero_of(ps[1]))
-        got = E.dec_bytes(E.call(self.t, TOK.cd(view, *vals)))
+
+        def build(args, proof, sv=None, auth_args=None, auth_proof=None):
+            vals = [val(ps[0], args)]
+            if n_view_args == 2:
+                vals.append(self.out(ps[1], r) if args.get("payout", 2) == 2 else zero_of(ps[1]))
+            st = E.dec_bytes(E.call(self.t, TOK.cd(view, *vals)))
+            rest = [proof]
+            if entry == "mtxPoolRagequit":
+                dep = self.by_ua[args["depositor"].lower()]
+                ctx = hash_struct_auth(auth_args or args, E.keccak256(auth_proof or proof))
+                rest.append(E.ua_sig(self.pq, dep, P_POOL, typed(self.t, ctx)))
+            return st, TOK.cd(entry, *vals, *rest, sv if sv is not None else self.verdict(st, proof))
+
+        got, _ = build(r["args"], b"")
         st, proof = self.stmt_ok(r, got)
-        rest = [proof]
-        if entry == "mtxPoolRagequit":
-            dep = self.by_ua[r["args"]["depositor"].lower()]
-            ctx = hash_struct_auth(r["args"], E.keccak256(proof))
-            rest.append(E.ua_sig(self.pq, dep, P_POOL, typed(self.t, ctx)))
-        data = TOK.cd(entry, *vals, *rest, E.NO_VERDICT)
+        _, data = build(r["args"], proof)
+        self.negatives(r, build, st, proof, entry == "mtxPoolRagequit")
         self.send(r, data, f"{r['relation']} (op {r['op']}, the stage's proof {len(proof):,} B)")
+
+    def negatives(self, r, build, st, proof, signed):
+        """Task 28 Step 1's negatives, by eth_call at the row's own state before it is sent: one proof byte flipped and
+        one statement input changed (`validUntilBlock` - 1: the entry's ctx, so the statement the token builds), each
+        `ProofRejected()` on a PRECOMPILE token (a signed entry re-signed over the change; its old signature, its own
+        row, `AuthRejected()`); on an OFFCHAIN token the honest verdict kept, so refused by the verdict's check."""
+        bad = bytearray(proof)
+        bad[len(bad) // 2] ^= 1
+        bad = bytes(bad)
+        a2 = dict(r["args"], validUntilBlock=int(r["args"]["validUntilBlock"]) - 1)
+        off = self.t.lower() in OFF
+        sv = None
+        if off:
+            sv = self.verdict(st, proof)
+        cases = [("a proof byte flipped", r["args"], bad, None), ("validUntilBlock - 1", a2, proof, None)]
+        if signed:
+            cases += [
+                ("a proof byte flipped, the old signature", r["args"], bad, (r["args"], proof)),
+                ("validUntilBlock - 1, the old signature", a2, proof, (r["args"], proof)),
+            ]
+        for what, args, pf, old in cases:
+            st2, data = build(args, pf, sv, *(old or (None, None)))
+            if args is a2:
+                E.check(st2 != st, f"{self.tk['variant']} row {r['k']} negative: {what} changes the statement")
+            want = "AuthRejected()" if old else ("ProofRejected()" if not off else None)
+            self.refused(r, data, what, want)
+
+    def refused(self, r, data, what, want):
+        try:
+            E.rpc("eth_call", [{"from": self.sd.addr, "to": self.t, "data": "0x" + data.hex()}, "latest"])
+            E.check(False, f"{self.tk['variant']} row {r['k']} negative ({what}) refused: it ran")
+        except RuntimeError as e:
+            m = str(e)
+            name = next((n for n, sg in ERRS.items() if E.sel(sg).hex() in m), m[-120:])
+            ok = want is None or E.sel(want).hex() in m
+            E.check(
+                ok, f"{self.tk['variant']} row {r['k']} negative ({what}): {name}" + (f", want {want}" if want else "")
+            )
 
     def out(self, p, r):
         """PqzPoolOutput from the statement's tail (u ‖ vRecipient ‖ [vAuditor], packed; no openings), as the forge
@@ -580,25 +776,148 @@ class Rows:
         o = val(f["inputs"][0], r["args"])
         got = E.dec_bytes(E.call(self.t, TOK.cd("poolLinkStatement", o, k)))
         st, proof = self.stmt_ok(r, got)
+
+        def build(args, pf, sv=None, *_):
+            o2 = val(f["inputs"][0], args)
+            st2 = E.dec_bytes(E.call(self.t, TOK.cd("poolLinkStatement", o2, k)))
+            return st2, TOK.cd("mtxPoolLink", o2, k, pf, sv if sv is not None else self.verdict(st2, pf))
+
+        self.negatives(r, build, st, proof, False)
         self.send(
-            r, TOK.cd("mtxPoolLink", o, k, proof, E.NO_VERDICT), f"LINK (op 14, the stage's proof {len(proof):,} B)"
+            r,
+            TOK.cd("mtxPoolLink", o, k, proof, self.verdict(st, proof)),
+            f"LINK (op 14, the stage's proof {len(proof):,} B)",
         )
 
-    def e_mtxPoolDepositPublic(self, r):
+    def e_mtxPoolDepositPublic(self, r, why="public deposit"):
         a = r["args"]
+        if self.pub_args is None:
+            self.pub_args = a
         dep = self.by_ua[a["depositor"].lower()]
         auth = E.ua_sig(self.pq, dep, P_POOL, typed(self.t, hash_struct("PqzPoolPublicDeposit", a)))
         f = TOK.f("mtxPoolDepositPublic")
-        units = int(a["denomination"]) * E.SCALE  # the depositor's public units (the forge suite's `_give`)
-        self.sd.send(
-            self.t,
-            E.cd("mint(address,uint256,bytes32)", ["w", "w", "w"], self.sd.addr, units, E.chain_word(self.t)),
-            "mint",
+        give(self.sd, self.t, dep.ua, int(a["denomination"]) * E.SCALE)  # the forge suite's `_give`
+        self.send(r, TOK.cd("mtxPoolDepositPublic", val(f["inputs"][0], a), auth), why)
+
+
+EXCL_S = "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)"
+EXCL_T = ["w", "w", ("a", ("t", ["w", "w"])), "w"]
+T_EXCL = (
+    "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,"
+    "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    "PqzPoolDigest(uint256 w0,uint256 w1)"
+)
+ROLES = {}  # "issuer" -> the OnchainForwarder holding bit 5, "wallet" -> the OnchainWallet granted bit 5 once, "router"
+
+
+def domain_of(a):
+    """`a`'s EIP-712 domain separator from `eip712Domain()` (salted or not, as script/onchain/pq.py's `domain`)."""
+    h = E.call(a, E.cd("eip712Domain()", []))
+    w = E.words(h)
+    name, ver = E.dec_bytes(h, 1), E.dec_bytes(h, 2)
+    if w[5] == bytes(32):
+        th = E.kc("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)")
+        return E.kc(th, E.kc(name), E.kc(ver), w[3], w[4])
+    th = E.kc("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)")
+    return E.kc(th, E.kc(name), E.kc(ver), w[3], w[4], w[5])
+
+
+def _path(a):
+    return [[int(x["w0"], 16), int(x["w1"], 16)] for x in a["path"]]
+
+
+def _exclude(self, r):
+    """PQP-0037, direct: the issuer seat (an OnchainForwarder of the deployer: bit 5 is contract-only) calls
+    `poolExclude` with the stage's siblings (32 where poolAssocStep() = 1, none where 2)."""
+    a = r["args"]
+    inner = E.cd(EXCL_S, EXCL_T, a["depositNo"], bytes.fromhex(a["ref"][2:]), self.asp_path(a), E.chain_word(self.t))
+    data = E.cd("forwardCall(address,bytes)", ["w", "b"], self.t, inner)
+    self.send(r, data, f"poolExclude({a['depositNo']}) by the issuer seat", to=ROLES["issuer"])
+    self.excluded(r)
+
+
+def _exclude_relayed(self, r):
+    """PQP-0110: `mtxPqzPoolExclude` through the deploy's GovernanceRouter at fee 0, signed by an OnchainWallet (ERC-1271,
+    the deployer's key) the admin granted bit 5 once (maxUses 1)."""
+    a = r["args"]
+    rt, w = ROLES["router"], ROLES["wallet"]
+    frm, batch, path = E.pad(w), 0, self.asp_path(a)
+    n = int.from_bytes(E.words(E.call(rt, E.cd("mtxNonce(bytes32,uint256)", ["w", "w"], frm, batch)))[0], "big")
+    env = [frm, batch, n, int(time.time()) + 3600, 0, 0, 0, 0]
+    ph = E.keccak256(b"".join(E.kc(E.kc("PqzPoolDigest(uint256 w0,uint256 w1)"), E.W(x), E.W(y)) for x, y in path))
+    cu = E.chain_word(self.t)
+    sh = E.kc(
+        E.kc(T_EXCL), frm, E.W(int(self.t, 16)), E.W(a["depositNo"]), bytes.fromhex(a["ref"][2:]), ph, cu,
+        *[E.W(x) for x in env[1:]],
+    )  # fmt: skip
+    d = E.kc(b"\x19\x01", domain_of(rt), sh)
+    data = E.cd(
+        f"mtxPqzPoolExclude({E.UEVL_S},address,uint64,bytes32,(uint256,uint256)[],bytes32,{E.UASIG_S})",
+        [E.EVL_T, "w", "w", "w", ("a", ("t", ["w", "w"])), "w", E.UASIG_T],
+        env, self.t, a["depositNo"], bytes.fromhex(a["ref"][2:]), path, cu, [b"", E.ecdsa(self.sd.key, d), []],
+    )  # fmt: skip
+    self.send(r, data, f"mtxPqzPoolExclude({a['depositNo']}) through the GovernanceRouter, fee 0", to=rt)
+    self.excluded(r)
+
+
+def _excluded(self, r):
+    n = r["args"]["depositNo"]
+    E.check(TOK.view(self.t, "poolDeposit", n)["excluded"], f"{self.tk['variant']}: deposit {n} excluded (its record)")
+
+
+def _asp_path(self, a):
+    """The exclusion's siblings: the stage's, unless a deposit the driver added since moved them (Task 28 Step 1: a
+    deposit after each exclusion), then rebuilt from the token's deposit records (as `trees`); none where step 2."""
+    if self.tk["assocStep"] != 1:
+        return _path(a)
+    m = self.tk["poolConfig"]["hashMatrix"]
+    h, z = hashes(m)
+    pi = [int(x) for x in TOK.view(self.t, "poolConstant")]
+    cnt = TOK.view(self.t, "poolDepositCount")
+    lv = [
+        [0] * 8 if d["excluded"] else GH.sponge(5, pi, GH.sponge(6, pi, [i], h), h)
+        for i, d in enumerate(TOK.view(self.t, "poolDeposits", 0, cnt))
+    ]
+    got = siblings(lv, a["depositNo"], h, z)
+    if not self.extra:
+        E.check(
+            got == _path(a), f"{self.tk['variant']}: the rebuilt siblings of deposit {a['depositNo']} = the stage's"
         )
-        self.sd.send(
-            self.t, E.cd("transferToUA(bytes32,uint256)", ["w", "w"], dep.ua, units), "transferToUA(depositor)"
-        )
-        self.send(r, TOK.cd("mtxPoolDepositPublic", val(f["inputs"][0], a), auth), "public deposit")
+    return got
+
+
+def siblings(lv, i, h, z):
+    """Leaf `i`'s 32 siblings in the tree of `lv` (gen_pool_hash.py's `tree_root` order), as digest word pairs."""
+    out = []
+    for k in range(GH.DEPTH):
+        out.append(list(to_dg(lv[i ^ 1] if (i ^ 1) < len(lv) else z[k])))
+        lv = [GH.compress(lv[j], lv[j + 1] if j + 1 < len(lv) else z[k], h) for j in range(0, len(lv), 2)]
+        i >>= 1
+    return out
+
+
+def _extra_public(self, why):
+    """A public deposit the driver signs (no proof) after an exclusion: its leaf lands in both trees, whose roots
+    `trees` rebuilds after it (the repaired frontier read by the next APPEND)."""
+    a = dict(self.pub_args)
+    nn = self.extra
+    self.extra += 1
+    a["precommitment"] = {"w0": "0x" + E.W(nn + 1).hex(), "w1": "0x" + E.W(nn + 7).hex()}
+    a["batch"] = 7_000 + nn
+    a["nonce"] = 0
+    a["validUntilBlock"] = int(E.rpc("eth_blockNumber"), 16) + 1000
+    r = {"k": f"x{nn}", "entry": "mtxPoolDepositPublic", "relation": "none", "args": a, "merkle": []}
+    self.e_mtxPoolDepositPublic(r, why)
+    self.trees(r["k"])
+
+
+Rows.e_poolExclude, Rows.e_mtxPqzPoolExclude, Rows.excluded, Rows.extra_public, Rows.asp_path = (
+    _exclude,
+    _exclude_relayed,
+    _excluded,
+    _extra_public,
+    _asp_path,
+)
 
 
 def _asp(self, r):
@@ -647,18 +966,23 @@ def load_errors():
 HASH = {}
 
 
-def rebuild(matrix, leaves):
-    """The note root of `leaves` by gen_pool_hash.py's reference permutation (not the plugin's code)."""
+def hashes(matrix):
     if matrix not in HASH:
         h = GH.derive(GH.set_toml(SET)["q"], ("mds", "p2")[matrix])
         HASH[matrix] = (h, GH.zeros(h))
-    h, z = HASH[matrix]
-    ls = [lanes(x) for x in leaves]
-    root = GH.tree_root(ls, h, z)
-    return (
-        "0x" + b"".join(v.to_bytes(8, "big") for v in root[:4]).hex(),
-        "0x" + b"".join(v.to_bytes(8, "big") for v in root[4:]).hex(),
+    return HASH[matrix]
+
+
+def to_dg(lanes8):
+    return dg(
+        [int.from_bytes(b"".join(v.to_bytes(8, "big") for v in lanes8[4 * i : 4 * i + 4]), "big") for i in (0, 1)]
     )
+
+
+def rebuild(matrix, leaves):
+    """The note root of `leaves` by gen_pool_hash.py's reference permutation (not the plugin's code)."""
+    h, z = hashes(matrix)
+    return to_dg(GH.tree_root([lanes(x) for x in leaves], h, z))
 
 
 def lanes(d):
@@ -673,11 +997,13 @@ def step1_witness(t, dep_no, st, dep, tk):
     aud = tk["auditorMode"] != 0
     H, PK, V = K.HEADER_BYTES, K.PK_BYTES, K.V_BYTES
     n = 3 if aud else 2
-    pks = [st[H + PK * i : H + PK * (i + 1)] for i in range(n)]  # pk_pool (the sink), pk_f, [pk_a]
+    # the statement holds pk_f ‖ pk_t ‖ [pk_a] after its header; Enc's recipients are [pk_t = pk_pool, pk_f, (pk_a)]
+    pks = [st[H + PK : H + 2 * PK], st[H : H + PK]] + ([st[H + 2 * PK : H + 3 * PK]] if aud else [])
     out = st[-(PK + V * n) :]
     seed = E.keccak256(b"SCAAS-PQZ-L2-ENTRIES-STEP1" + bytes.fromhex(t[2:]) + int(dep_no).to_bytes(8, "big"))
     r_, e1, e2, _ = K.enc_sample(seed, n)
-    rest = K.dec(dep.s, out[:PK] + out[PK + V : PK + 2 * V])[2]
+    sk, ek = SCOPED[(dep.ua, t.lower())][1:] if t.lower() in OFF else (dep.s, dep.e)
+    rest = K.dec(sk, out[:PK] + out[PK + V : PK + 2 * V])[2]
     bal = trivial_balance(tk)
     v = bal - rest
     u, vs = K.encrypt(pks, [K.digits(x) for x in ([v, rest] + ([v] if aud else []))], r_, e1, e2)
@@ -685,8 +1011,8 @@ def step1_witness(t, dep_no, st, dep, tk):
         u + b"".join(vs) == out, f"step 1 of deposit {dep_no}: Enc(seed) = the statement's out (v {v:,}, rest {rest:,})"
     )
     return (
-        K.i8(dep.s)
-        + K.i16(dep.e)
+        K.i8(sk)
+        + K.i16(ek)
         + K.i8(r_)
         + K.i16(e1)
         + b"".join(K.i16(x) for x in e2)
@@ -707,11 +1033,26 @@ def main():
     ap.add_argument("--rpc", required=True)
     ap.add_argument("--log", required=True)
     ap.add_argument("--summary")
+    ap.add_argument(
+        "--deploy-only", action="store_true", help="stop after e2e.py's deploy (its registry and factory logged)"
+    )
     ap.add_argument("--reuse", help="<registry>,<factory> of a previous run on the same copy: skip e2e.py's deploy")
+    ap.add_argument(
+        "--group",
+        choices=("A", "B", "C", "R", "P", "N"),
+        default="B",
+        help="B: the fixture's tokens (a precompile-profile registry); A: CHAIN_DERIVED p2 on the cache path; C: kind 13 "
+        "CHAIN_DERIVED with the link; P: the precompile's rows by eth_call; N: a chain without the pool rows",
+    )
+    ap.add_argument("--state", help="the group's state file: written as the run goes, read to resume a cut-off run")
+    ap.add_argument("--only", help="group B: run these variants only (the others created without rows, for the plan)")
     a = ap.parse_args()
     E.RPC = a.rpc
     E.PROOF_PATH_ONLY = True
     E.proof_path = pool
+    DEPLOY_ONLY[0] = a.deploy_only
+    GROUP[0] = a.group
+    STATE[0], ONLY[0] = a.state, (a.only.split(",") if a.only else None)
     try:
         if a.reuse:
             reuse(a.reuse)
@@ -744,19 +1085,31 @@ def summary(path):
         "step | commit | rc | counts",
         f"pool_e2e | {commit} | {1 if E.FAILS else 0} | {ok} ok, {len(E.FAILS)} FAIL, {len(GAS)} accepted pool entries",
         "",
-        "token | k | entry | relation | op 13 calls | gasUsed | other receipt gas fields | tx",
+        "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037) and the",
+        "receipt's their sum; the larger is named by the pin (Task 26: test/vectors/pqz-pool-gas/<set>.json, regular as",
+        "charged `_tx`, `_state`). over = the receipt above the pin's tx + state (a finding); '-' no pin of the row.",
+        "token | k | entry | relation | op 13 calls | receipt | regular | state | pin tx | pin state | over | tx",
     ]
+    pins = json.load(open(os.path.join(EVM, "test/vectors/pqz-pool-gas", f"{SET}.json")))
     for g in GAS:
-        ex = ", ".join(
-            f"{k}={int(v, 16):,}" if isinstance(v, str) and v.startswith("0x") else f"{k}={v}"
-            for k, v in g["extra"].items()
-        )
-        lines.append(
-            f"{g['token']} | {g['k']} | {g['entry']} | {g['relation']} | {g['merkle']} | {g['gasUsed']:,} | {ex or '-'} | {g['tx']}"
-        )
+        lines.append(gas_row(g, pins))
     lines += ["", "FAIL lines:"] + [x.split("\n")[0][:300] for x in E.FAILS] if E.FAILS else []
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
+
+
+def gas_row(g, pins):
+    hi, lo = g["blockGasUsed"], g["gasUsed"] - g["blockGasUsed"]
+    key = f"pqz_pool_{g['entry']}_{g['token'].replace('-', '_')}"
+    pt, ps = pins.get(key + "_tx"), pins.get(key + "_state")
+    # the block's figure is the larger of the two; the pin says which (state larger where its state is)
+    reg, st = (lo, hi) if ps is not None and pt is not None and ps > pt else (hi, lo)
+    over = "-" if pt is None else ("OVER" if g["gasUsed"] > pt + ps else "no")
+    f = lambda x: "-" if x is None else f"{x:,}"  # noqa: E731
+    return (
+        f"{g['token']} | {g['k']} | {g['entry']} | {g['relation']} | {g['merkle']} | {g['gasUsed']:,} | {reg:,} | "
+        f"{st:,} | {f(pt)} | {f(ps)} | {over} | {g['tx']}"
+    )
 
 
 def reuse(addrs):
@@ -783,6 +1136,7 @@ def reuse(addrs):
 
 
 FAC = [None]
+DEPLOY_ONLY = [False]
 
 
 def default_token(sd, fac, aud):
@@ -806,40 +1160,278 @@ def default_token(sd, fac, aud):
         E.check(want in str(e), f"DEFAULT: a public deposit refused PoolDenomination(d) ({str(e)[-100:]})")
 
 
+ALL, CHAIN, NAMED = 0, 1, 2
+# the forge fixture's variants (PqzPoolEntriesBase._variants at n2304-kmax4096, in its order): (kind, OFFCHAIN, matrix,
+# association, C, L, U), then a kind 4 token of one denomination (Task 28 Step 1, K4). Group B (a registry whose mldsa65
+# verifier answers PRECOMPILE(), the precompile profile) runs all but the last; group A (the cache path: no PRECOMPILE(),
+# so CHAIN_DERIVED reads poolAssocStep() = 2) runs the last, the p2 tokens before it created for the stage's plan only.
+VARIANTS = [
+    (4, False, 0, ALL, False, False, False),
+    (4, False, 0, ALL, False, False, True),
+    (4, False, 0, ALL, True, False, False),
+    (4, False, 0, ALL, True, False, True),
+    (4, True, 0, ALL, False, False, False),
+    (4, True, 0, ALL, True, False, True),
+    (4, False, 0, ALL, False, True, True),
+    (4, False, 0, ALL, True, True, True),
+    (4, False, 0, NAMED, False, False, True),
+    (4, False, 0, NAMED, False, True, True),
+    (12, False, 0, CHAIN, True, False, True),
+    (12, False, 0, CHAIN, True, True, True),
+    (4, False, 0, ALL, False, False, False, "d1"),
+    (4, False, 1, ALL, True, False, True),
+    (4, False, 1, ALL, False, False, True),
+    (4, False, 1, NAMED, True, True, True),
+    (12, False, 1, CHAIN, True, False, True),
+]
+GROUP = ["B"]
+
+
+def vname(v):
+    kind, off, m, a, c, l, u = v[:7]
+    an = {ALL: "all-A0", CHAIN: "chain-A1", NAMED: "named-A1"}[a]
+    n = f"k{kind}-{'offchain' if off else 'precompile'}-{('mds', 'p2')[m]}-{an}C{int(c)}L{int(l)}U{int(u)}"
+    return n + (f"-{v[7]}" if len(v) > 7 else "")
+
+
+def seats(sd):
+    """Bit 5 (FREEZE) is contract-only: the issuer seat an OnchainForwarder of the deployer (the direct
+    `poolExclude`), the router's signer an OnchainWallet (ERC-1271 over the deployer's key) the admin grants bit 5."""
+    if ROLES:
+        return
+    for n in ("OnchainForwarder", "OnchainWallet"):
+        j = json.load(open(os.path.join(HELPERS, f"{n}.sol", f"{n}.json")))
+        r = sd.send(None, bytes.fromhex(j["bytecode"]["object"].removeprefix("0x")), f"deploy {n}")
+        ROLES[{"OnchainForwarder": "issuer", "OnchainWallet": "wallet"}[n]] = r["contractAddress"]
+        E.log(f"      {n} at {r['contractAddress']}")
+
+
+HELPERS = os.environ.get("POOL_HELPERS_OUT", "")
+
+
+def _pc():
+    """PQP-0003's read: the registry's mldsa65 verifier answers a non-zero PRECOMPILE() word (assocStep 1), else 2."""
+    v = "0x" + E.words(E.call(E.REG[0], E.cd("verifierOf(uint16)", ["w"], E.MLDSA65)))[0][12:].hex()
+    try:
+        return int.from_bytes(E.words(E.call(v, E.cd("PRECOMPILE()", [])))[0], "big") != 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def make(pq, sd, fac, aud, U, v, plan_only=False):
+    kind, off, matrix, assoc, c, link, u = v[:7]
+    name = vname(v)
+    cfg = dict(mode=1, hashMatrix=matrix, ragequitMode=int(c), associationMode=assoc, auditorLink=link,
+               denominations=DENOMS[:1] if len(v) > 7 else DENOMS, maxFee=0 if len(v) > 7 else MAX_FEE,
+               aspUA=U["carol"].ua if assoc == NAMED else 0)  # fmt: skip
+    if kind == 12:
+        t = create_pool(sd, fac, aud, 12, name, cfg, 2 if u else 0, [0, 0, 0, E.kc("scaas.onchain.terms"), 0],
+                        issuer=E.pad(ROLES["issuer"]), feat=1 | 2 | 4 | (1 << 5) | (1 << 24))  # fmt: skip
+    elif kind == 13:
+        if "tusd" not in ROLES:
+            j = json.load(open(os.path.join(EVM, E.OUT_DIR, "Mocks.sol", "MockERC20.json")))
+            code = bytes.fromhex(j["bytecode"]["object"][2:]) + E.encs(["b", "b", "w"], [b"Test USD", b"tUSD", 6])
+            ROLES["tusd"] = sd.send(None, code, "deploy tUSD (MockERC20)")["contractAddress"]
+        t = create_pool(sd, fac, aud, 13, name, cfg, 2 if u else 0, [0, 0, 0, E.kc("scaas.onchain.terms"), 0],
+                        issuer=E.pad(ROLES["issuer"]), feat=1 | (1 << 5) | (1 << 24), legs=[(ROLES["tusd"], 1, 1)])  # fmt: skip
+        WRAPPED[t.lower()] = ROLES["tusd"]
+    else:
+        t = create_pool(sd, fac, aud, 4, name, cfg, 2 if u else 0, off=off)
+    want = 0 if assoc != CHAIN else (1 if _pc() else 2)
+    E.check(TOK.view(t, "poolAssocStep") == want, f"{name}: poolAssocStep() = {want}")
+    E.check(TOK.view(t, "poolOn"), f"{name}: poolOn() true")
+    if off:
+        OFF.add(t.lower())
+        records(pq, sd, t, [U[n] for n in ("alice", "bob", "aud", "carol")])
+    if kind in (12, 13):
+        g = [0, (1 << 128) - 1, 0, 0, 0, 0, 1, False, E.ZERO32]  # max unbounded, one use
+        sd.send(
+            t,
+            E.cd(
+                "setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),bytes32)",
+                ["w", "w", ("t", ["w"] * 9), "w"],
+                5,
+                E.pad(ROLES["wallet"]),
+                g,
+                E.chain_word(t),
+            ),
+            f"{name}: setGrant(FREEZE, the OnchainWallet, one use) by the admin (grantDelay 0)",
+        )
+    if not plan_only:
+        fund(sd, t, U["alice"].ua, FUND)
+    return name, kind, t
+
+
 def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     global TOK
-    E.log("\n## pool (Task 28 Step 1): tokens, the fixture, the stage, the rows")
+    E.log(f"\n## pool (Task 28 Step 1), group {GROUP[0]}: tokens, the fixture, the stage, the rows")
     TOK = Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"))
     fac = FAC[0] or next(v for k, v in DEP[-1].addr.items() if k.startswith("OpenFactory"))
     E.log(f"registry {reg}, factory {fac} (a rerun: --reuse {reg},{fac})")
+    if DEPLOY_ONLY[0]:
+        return
     for n in ("alice", "bob", "aud", "carol"):
         U[n].mlpk = pq.ml_pk(65, U[n].seed)
-    alice = U["alice"]
-    toks = []
-    # the fixture tokens (kind 4, PRECOMPILE, CUSTOM with the fixture's two denominations): the stage spreads its spend
-    # kinds over them; the names are the forge fixture's (PqzPoolEntriesBase._name)
-    for name, matrix, assoc, c, link, u in (
-        ("k4-precompile-mds-all-A0C1L0U1", 0, 0, 1, 0, 1),
-        ("k4-precompile-mds-all-A0C0L0U0", 0, 0, 0, 0, 0),
-        ("k4-precompile-mds-all-A0C0L1U1", 0, 0, 0, 1, 1),
-        ("k4-precompile-mds-named-A1C0L0U1", 0, 2, 0, 0, 1),
-        ("k4-precompile-p2-all-A0C0L0U1", 1, 0, 0, 0, 1),
-    ):
-        cfg = dict(mode=1, hashMatrix=matrix, ragequitMode=c, associationMode=assoc, auditorLink=link,
-                   denominations=DENOMS, maxFee=MAX_FEE, aspUA=U["carol"].ua if assoc == 2 else 0)  # fmt: skip
-        t = create_pool(sd, fac, aud, 4, name, cfg, 2 if u else 0)
-        E.check(TOK.view(t, "poolOn"), f"{name}: poolOn() true")
-        fund(sd, t, alice.ua, FUND)
-        toks.append((name, 4, t, alice.ua))
-    default_token(sd, fac, aud)
-    fx = fixture(reg, toks, [(U[n], f"pool_e2e: e2e's {n}") for n in ("alice", "bob", "aud", "carol")])
-    d, ent = stage(fx)
+    if GROUP[0] == "P":
+        precompile_rows()
+        return
+    if GROUP[0] == "N":
+        no_pool_rows(sd, fac, aud, U)
+        return
+    st = json.load(open(STATE[0])) if STATE[0] and os.path.exists(STATE[0]) else None
+    if st:  # a resumed run (--state): the tokens and seats of the first, their records rebuilt from the test seeds
+        ROLES.update(st["roles"])
+        toks = [tuple(x) for x in st["tokens"]]
+        for n, k, t in toks:
+            if "-offchain-" in n:
+                OFF.add(t.lower())
+                for x in ("alice", "bob", "aud", "carol"):
+                    u = U[x].ua
+                    pk, s_, e_, _ = K.keygen(E.kc("pool_e2e scoped/", u + bytes.fromhex(t[2:])))
+                    SCOPED[(u, t.lower())] = (pk, s_, e_)
+            if k == 13:
+                WRAPPED[t.lower()] = ROLES["tusd"]
+        E.log(f"resumed {STATE[0]}: {len(toks)} tokens, done {st['done']}, interrupted {st['started']}")
+    else:
+        seats(sd)
+        # groups A, C, R run their last token; the ones before it are created without rows for the stage's plan (group
+        # C: WITHDRAW-HIDDEN, both ragequits, WITHDRAW, so kind 13 takes step A, the link, step B; group R:
+        # WITHDRAW-HIDDEN and RAGEQUIT-HID, so the third takes RAGEQUIT-PUB)
+        vs = {
+            "B": VARIANTS[:-1],
+            "A": VARIANTS[-4:],
+            "C": VARIANTS[:4] + [(13, False, 0, CHAIN, True, True, True)],
+            "R": VARIANTS[:3],
+        }[GROUP[0]]
+        po = lambda i, v: (GROUP[0] != "B" and i < len(vs) - 1) or bool(ONLY[0] and vname(v) not in ONLY[0])  # noqa: E731
+        toks = [make(pq, sd, fac, aud, U, v, plan_only=po(i, v)) for i, v in enumerate(vs)]
+        st = {"roles": dict(ROLES), "tokens": [list(x) for x in toks], "started": [], "done": []}
+        if GROUP[0] == "B":
+            default_token(sd, fac, aud)
+    ROLES["router"] = "0x" + E.words(E.call(fac, E.cd("govRouter()", [])))[0][12:].hex()  # IOpenFactory
+    run = [n for n, _, _ in toks if not ONLY[0] or n in ONLY[0]] if GROUP[0] == "B" else [toks[-1][0]]
+    run = [n for n in run if n not in st["done"] + st["started"]]
+    save(st)
+    # a token already touched (done or cut off) no longer reads as fresh to the stage (NONTRIVIAL_T): its place in the
+    # plan is held by a fresh twin of the same variant, created without rows
+    twins = {}
+    for n, _, _ in toks:
+        if n in st["done"] + st["started"]:
+            v = next(v for v in VARIANTS + [(13, False, 0, CHAIN, True, True, True)] if vname(v) == n)
+            twins[n] = make(pq, sd, fac, aud, U, v, plan_only=True)[2]
+    fx = fixture(
+        reg,
+        [(n, k, twins.get(n, t), U["alice"].ua) for n, k, t in toks],
+        [(U[n], f"pool_e2e: e2e's {n}") for n in ("alice", "bob", "aud", "carol")],
+    )
+    d, ent = stage(fx, run)
+    E.check([x["variant"] for x in ent["tokens"]] == run, f"group {GROUP[0]}: the stage's tokens = {len(run)} to run")
     E.log(f"stage: {sum(len(x['rows']) for x in ent['tokens'])} rows in {d}")
     load_errors()
     by_ua = {"0x" + U[n].ua.hex(): U[n] for n in ("alice", "bob", "aud", "carol")}
     fxt = {x["address"]: x for x in fx["tokens"]}
     for tk in ent["tokens"]:
+        st["started"].append(tk["variant"])
+        save(st)
         Rows(pq, sd, reg, U, d, dict(fxt[tk["address"]], **tk), by_ua).run()
+        st["started"].remove(tk["variant"])
+        st["done"].append(tk["variant"])
+        save(st)
+
+
+STATE, ONLY = [None], [None]
+
+
+def save(st):
+    """The group's state (--state, git-ignored scratch): its tokens and seats, the tokens started and done, so a run cut
+    off resumes with the tokens not started (a started token's rows depend on each other: it is listed, not rerun)."""
+    if STATE[0]:
+        with open(STATE[0], "w") as f:
+            json.dump(st, f, indent=1)
+
+
+def _pre(op, stmt, proof):
+    return bytes([op]) + len(stmt).to_bytes(4, "big") + stmt + proof
+
+
+RELAY = "0x00000000000000000000000000000000000c0de1"  # an empty address the relay code is overridden at
+
+
+def relay_code(inp):
+    """Runtime code that STATICCALLs the precompile with `inp` (held in its own code: CODECOPY) and returns the word."""
+    n = len(inp).to_bytes(3, "big")
+    head = lambda pre: (  # noqa: E731
+        b"\x62" + n + b"\x61" + pre.to_bytes(2, "big") + b"\x60\x00\x39"  # CODECOPY(0, pre, n)
+        + b"\x60\x20\x60\x00\x62" + n + b"\x60\x00\x73" + bytes.fromhex(E.PQZ[2:]) + b"\x5a\xfa"  # STATICCALL
+        + b"\x50\x3d\x60\x00\x60\x00\x3e\x3d\x60\x00\xf3"  # RETURNDATACOPY(0, 0, rds), RETURN(0, rds)
+    )  # fmt: skip
+    return head(len(head(0))) + inp
+
+
+def _pcall(inp, what, want):
+    """The precompile by eth_call (gas: the 2^24 cap); `want` its last byte (1 accepts, 0 refuses). A frame whose
+    calldata floor passes the cap (EIP-7825 on eth_call; op 10's frames, 264 KB and more) goes through a relay whose
+    code (a state override) holds the frame: the precompile reads the same bytes, the calldata is empty."""
+    floor = 21_000 + 64 * len(inp)
+    try:
+        if floor <= 1 << 24:
+            r = E.rpc("eth_call", [{"to": E.PQZ, "data": "0x" + inp.hex(), "gas": hex(1 << 24)}, "latest"])
+        else:
+            what += f", {len(inp):,} B through the relay"
+            ov = {RELAY: {"code": "0x" + relay_code(inp).hex()}}
+            r = E.rpc("eth_call", [{"to": RELAY, "data": "0x", "gas": hex(1 << 24)}, "latest", ov])
+        got = bytes.fromhex(r[2:])
+        E.check(len(got) == 32 and got[-1] == want and got[:-1] == bytes(31), f"precompile {what}: …{got.hex()[-2:]}")
+        return len(got) == 32 and got[-1] == want
+    except RuntimeError as e:
+        E.check(False, f"precompile {what} ({len(inp):,} B): {str(e)[-160:]}")
+        return False
+
+
+def precompile_rows():
+    """Task 28 Step 1's precompile rows (CTR-PQZ's frame u8(op) ‖ be4(len(statement)) ‖ statement ‖ proof): per op the
+    smallest `proofs/` positive answers …01; only then one cheat.json row of the op …00; forced.json's four rows …00."""
+    V = os.path.join(VEC, SET)
+    st = json.load(open(os.path.join(V, "stmts.json")))["rows"]
+    pos = {}
+    for r in st:
+        if not r.get("proofFile"):
+            continue
+        pf = json.load(open(os.path.join(V, r["proofFile"])))["proof"]
+        inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
+        if int(r["op"]) not in pos or len(inp) < len(pos[int(r["op"])][1]):
+            pos[int(r["op"])] = (f"{r['relation']} {r['flags']} {r['matrix']}", inp)
+    ok = {op: _pcall(inp, f"op {op} positive {n}", 1) for op, (n, inp) in sorted(pos.items())}
+    cheat = json.load(open(os.path.join(V, "cheat.json")))["rows"]
+    done = set()
+    for r in cheat:
+        op = int(r["op"])
+        if op in done or not ok.get(op):
+            continue
+        pf = json.load(open(os.path.join(V, r["proofFile"])))["proof"]
+        inp = _pre(op, bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
+        done.add(op)
+        _pcall(inp, f"op {op} cheat {r['name']}", 0)
+    E.check(done == {op for op, v in ok.items() if v}, f"precompile: a cheat row for every op ({sorted(done)})")
+    for r in json.load(open(os.path.join(V, "forced.json")))["rows"]:
+        if ok.get(int(r["op"])):
+            inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(r["proof"][2:]))
+            _pcall(inp, f"forced {r['matrix']} {r['circuit']} as {r['opTag']} (reaches {r['reaches']})", 0)
+
+
+def no_pool_rows(sd, fac, aud, U):
+    """A chain whose schedule has no pool rows (PQP-0003's probe): a DEFAULT token created with poolOn() false, a
+    CUSTOM one refused at creation."""
+    t = create_pool(
+        sd, fac, aud, 4, "k4-nopool-default", dict(mode=0, hashMatrix=0, ragequitMode=0, associationMode=0), 2
+    )
+    E.check(not TOK.view(t, "poolOn"), "no pool rows: DEFAULT created, poolOn() false")
+    cfg = dict(mode=1, hashMatrix=0, ragequitMode=0, associationMode=0, denominations=DENOMS, maxFee=MAX_FEE)
+    try:
+        create_pool(sd, fac, aud, 4, "k4-nopool-custom", cfg, 2)
+        E.check(False, "no pool rows: CUSTOM refused at creation")
+    except Exception as e:  # noqa: BLE001
+        E.check(True, f"no pool rows: CUSTOM refused at creation ({str(e)[-160:]})")
 
 
 if __name__ == "__main__":
