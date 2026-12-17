@@ -22,7 +22,9 @@ What the script does:
 
 - It runs one build at a time, with a 3 GiB memory cap and two cargo jobs.
 - The verifier build first makes the PQZ library of the set from the same tree. It requires the library to match the
-  set's reviewed hash, read from `Nethermind.Pqz/SelfTest.cs`. The Dockerfile checks the hash a second time.
+  set's reviewed hash, read from `Nethermind.Pqz/SelfTest.cs`. The Dockerfile builds it again with the Nethermind
+  image's own cargo line (features `pqzl-rust`, the set, `fndsa-multi`; the service links `pqz-ffi` with the same
+  features, owner 2026-12-17) and checks the hash a second time, against `SelfTest.cs` itself.
 - It builds from a copy of the paths the image's ignore file admits, never from the work tree itself, with the vendor
   core group checked (`scripts/vendor.sh check core`).
 - It writes a record to `docker/runs/build-<image>.txt`, and the full output to a git-ignored `.log`. The record holds the image id, the labels and

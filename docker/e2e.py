@@ -1,39 +1,47 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The bundle beside a stock Nethermind copy (plan 2026-12-16-node-verifier-docker, Part C; ARCH-POS-0045). docker/e2e.sh
-calls one stage at a time; every stage reads and extends `<E2E_DIR>/state.json` (E2E_DIR: e2e.sh's `mktemp -d`, outside
-the repository, removed on exit). Secrets (seeds, passwords, keys, the lane mnemonic) live in E2E_DIR only; this file and
-the committed records hold addresses, UAs and transaction hashes.
+calls one stage at a time; every stage reads and extends `<E2E_DIR>/state.json` (E2E_DIR: e2e.sh's `mktemp -d` under the
+git-ignored scratchpad/ or E2E_TMPDIR, removed on exit). Secrets (seeds, passwords, keys, the lane mnemonic) live in
+E2E_DIR only, written by this file (no seed, key or password of the run on a command line; the genesis test keys
+0x...01-03 are public); this file and the committed records hold addresses, UAs and transaction hashes.
   genesis     the copy's chainspec: genesis.faithful.json + the reset params + Amsterdam + the funded test keys + the CREATE2
               deployer (copygen.py's), chain id 1337, Clique 2 s, no engine.Pqz (the stock image, controller call 5)
   wait-chain  the signer and the proxy answer, block >= 2 (deadline 180 s)
   deploy      deploy.sh evm on the signer (set mldsa-off: no precompile), through scripts/capped
   chain       the kind-4 release on deps = [0], the verifier's and a second mldsa65 UA, two holders, the OFFCHAIN token, the
               holders' class-3 keys with real R_REG proofs, a shield (under scripts/capped: the prover)
-  files       the services' configuration, keystores and password files (owner uid, mode 0400), the node's lane keystore
+  files       the services' configuration, keystores (scrypt at the verifier's accepted maximum) and password files, the
+              seed file (owner uid, mode 0400), the node's lane keystore and fee file
   standin     the stand-in pull endpoint (a process of its own, on the copy network's host address)
-  bundle      the three modes, the checks of P4 ... P7, P17, P19, P20 and the negatives of P7, P10
-  verdict     Task 7: the direct and the relayed debit, Negatives 1-3, the gas rows (under scripts/capped: the prover)
+  bundle      the three modes, the checks of P4 ... P7, P17, P19, P20, the seed-file override, a fee file, and the
+              negatives of P7, P10 (loopback binds, unset path variables, both key sources)
+  verdict     Task 7: the direct and the relayed debit, two verdicts at once and the memory peaks, Negatives 1-3, the
+              gas rows (under scripts/capped: the prover)
 Test keys 0x...01-03 (genesis test keys) and throwaway seeds only. UNAUDITED."""
 
+import hashlib
 import http.server
 import json
 import os
 import re
 import secrets
-import shutil
 import socket
 import subprocess
 import sys
 import threading
 import time
 import types
+import unicodedata
 import urllib.error
 import urllib.request
+import uuid
 
 D = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(D)
-EVM = os.path.join(ROOT, "smartcontracts/evm")
+# the contracts: the work tree's, at its committed set; at another set, E2E_EVM names a lane's smartcontracts/evm with that
+# set installed (smartcontracts/evm/script/pqz/at-set.sh <set> --version makes one) and smartcontracts/scripts beside it
+EVM = os.environ.get("E2E_EVM") or os.path.join(ROOT, "smartcontracts/evm")
 CS = os.path.join(ROOT, "pqz-core/nethermind/chain")
 T = os.environ.get("E2E_DIR", "")
 NET = "pqzcopy_net"  # the copy's network (docker-compose.copy.yml, project pqzcopy)
@@ -50,6 +58,13 @@ PROJECT = "scaasbundle-e2e"  # the bundle's compose project in this run (never a
 DEPLOY_NAME = "local-dockerbundle-testnet"  # the book: smartcontracts/evm/deployments/<name>.json (git-ignored)
 EVM_OUT = "out/onchain-deploy"  # deploy.sh's FOUNDRY_OUT, read by e2e.py's artifacts
 NODE_UID, VERIFIER_UID = 10001, 10002
+# the throwaway helper container (chown, chmod, the cleanup): the node image's runtime base, by its digest (review B-12)
+with open(os.path.join(D, "scaas-node/Dockerfile")) as _f:
+    HELPER = re.search(r"^ARG BASE=(\S+)$", _f.read(), re.MULTILINE).group(1)
+SEED_OVERRIDE = os.path.join(D, "docker-compose.seed.yml")
+# the verifier's accepted scrypt maximum (scaas-pqz-verifier/src/key.rs SCRYPT_*_MAX): the keystores of this run use it, so
+# every start's peak memory holds the largest key derivation an operator's keystore may ask for (review B-3)
+SCRYPT_MAX = {"n": 1 << 18, "r": 8, "p": 4}
 K = [None, 1, 2, 3]  # genesis test keys 0x...01-03 (copygen.py funds them)
 FAILS = []
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -320,10 +335,22 @@ def g_chain():
         release = "0x" + lg["topics"][3][-40:]
         sd.send(fac, E.cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, 4, 1, uid), "setTokenKindEnabled(4)")
         check(True, f"release kind 4 at {release} (deps [0])")
-        # the verifier's key and a second one (never named by a token): ML-DSA-65 seeds xi, each a valid secp256k1 scalar
-        # too, so `cast wallet import` writes it into a v3 keystore (the service reads the keystore's 32 bytes as xi)
+        # the derivation of the seed file's key (VS-0014 (b)), checked first against keys.json's row (positive control)
+        kv = json.loads(read(os.path.join(ROOT, "smartcontracts/vectors/ua/keys.json")))
+        words0 = next(m["words"] for m in kv["mnemonics"] if m["id"] == "pq_kat")
+        ua0 = next(r["ua"] for r in kv["ua"] if r["mnemonic"] == "pq_kat" and r["kind"] == E.MLDSA65 and r["account"] == 0 and r["index"] == 0)  # fmt: skip
+        check(
+            ml_ua_id(E, pq, pq_seed(words0)) == bytes.fromhex(ua0[2:]), "the seed derivation = keys.json's mldsa65 row"
+        )
+        # the verifier's key and a second one (never named by a token): ML-DSA-65 seeds xi in v3 keystores (the service
+        # reads the keystore's 32 bytes as xi), each a valid secp256k1 scalar too
         n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
         uas = {}
+        # the seed file's key: a fresh 24-word BIP-39 seed, its mldsa65 key at account 0, index 0 (registered and cached)
+        words = new_mnemonic()
+        secret("seed.words", words)
+        uas["seed"] = M.ml_ua(pq, sd, "seed (mldsa65, a BIP-39 seed file)", E.MLDSA65, pq_seed(words))
+        check(True, f"seed UA {uas['seed'].ua.hex()} (mldsa65 from the seed file's words, cached and registered)")
         for name in ("verifier", "second"):
             while True:
                 xi = secrets.token_bytes(32)
@@ -376,20 +403,52 @@ def g_chain():
 # ------------------------------------------------------------------ run-time files
 
 
+def new_mnemonic():
+    """24 fresh BIP-39 words (cast, on its stdout: never a command line)."""
+    w = json.loads(sh("cast", "wallet", "new-mnemonic", "--words", "24", "--json").stdout)
+    return w.get("data", w)["mnemonic"]  # cast 1.9's envelope {schema_version, success, data: {mnemonic, …}}
+
+
+def pq_seed(words, tag="scaas.ua.mldsa65.v1", account=0, index=0):
+    """xi of a PQ kind from BIP-39 words with an empty passphrase (clientkeys pq.js `pqSeed`, the UA PQ rule ua-rs
+    derives): HKDF-SHA256(ikm = the BIP-39 seed, salt "scaas.ua.pq.v1", info = tag || u32 account || u32 index), 32 bytes."""
+    import hmac
+
+    seed = hashlib.pbkdf2_hmac("sha512", unicodedata.normalize("NFKD", words).encode(), b"mnemonic", 2048)
+    prk = hmac.new(b"scaas.ua.pq.v1", seed, hashlib.sha256).digest()
+    info = tag.encode() + account.to_bytes(4, "big") + index.to_bytes(4, "big")
+    return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()
+
+
+def ml_ua_id(E, pq, xi):
+    """The mldsa65 UA of seed xi: keccak256(keccak256("scaas.ua.mldsa65.v1") || pk) (CTR-UA-0012)."""
+    return E.keccak256(E.keccak256(b"scaas.ua.mldsa65.v1") + pq.ml_pk(65, xi))
+
+
 def as_uid(uid, *paths, mode="0400"):
     """chown + chmod through a throwaway container of the daemon (the files then belong to the service's uid, P20)."""
     rel = [os.path.relpath(p, T) for p in paths]
     sh(
-        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", "alpine:3", "sh", "-c",
+        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", HELPER, "sh", "-c",
         " && ".join(f"chown {uid}:{uid} /t/{r} && chmod {mode} /t/{r}" for r in rel),
     )  # fmt: skip
 
 
-def verifier_toml(st, port=8547, chain_id=None, release_set=None):
+def verifier_toml(st, port=8547, chain_id=None, release_set=None, host="0.0.0.0", key="keystore"):
+    """The verifier's configuration; `key`: "keystore" (with its password file's variable) or "seed" (no keystore: the
+    seed file the override's variable names, by the default mnemonic_env), or "both" (a keystore beside the override)."""
     rel = st["release"]
+    src = {
+        "keystore": [
+            'keystore = "/run/secrets/verifier_keystore"',
+            'keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"',
+        ],
+        "seed": [],
+    }
+    src["both"] = src["keystore"] + src["seed"]
     return "\n".join(
         [
-            f'bind = "0.0.0.0:{port}"',
+            f'bind = "{host}:{port}"',
             f'rpc_urls = ["{PROXY}"]',
             'rpc_policy = "failover"',
             f"chain_id = {chain_id or st['chain_id']}",
@@ -397,8 +456,7 @@ def verifier_toml(st, port=8547, chain_id=None, release_set=None):
             f'registry = "{st["registry"]}"',
             f"registry_generation = {st['registry_generation']}",
             'key_kind = "mldsa65"',
-            'keystore = "/run/secrets/verifier_keystore"',
-            'keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"',
+            *src[key],
             "valid_minutes = 5",
             "concurrency = 2",
             "queue = 16",
@@ -410,9 +468,10 @@ def verifier_toml(st, port=8547, chain_id=None, release_set=None):
     )
 
 
-def node_toml(st, standin_port):
+def node_toml(st, standin_port, gateway_host="0.0.0.0", fee_file=False):
     return "\n".join(
         [
+            *(['fee_file = "node.fee.toml"'] if fee_file else []),
             "[store]",
             'url = "sqlite:///var/lib/scaas/node.db"',
             "[external_pull]",
@@ -424,7 +483,7 @@ def node_toml(st, standin_port):
             "submit = true",
             "indexer = false",
             "gateway = true",
-            'gateway_bind = "0.0.0.0:8547"',
+            f'gateway_bind = "{gateway_host}:8547"',
             'gateway_auth = "bearer"',
             'gateway_secret_env = "SCAAS_GATEWAY_SECRET"',
             'admin_bind = "127.0.0.1:9108"',
@@ -447,26 +506,34 @@ def node_toml(st, standin_port):
 
 
 def keystore(name, xi, pw):
-    """A v3 keystore of the 32 bytes `xi` (cast wallet import), its password file beside it."""
-    kd = os.path.join(T, "files", f"{name}-ks")
-    os.makedirs(kd, exist_ok=True)
-    sh(
-        "cast",
-        "wallet",
-        "import",
-        name,
-        "--private-key",
-        "0x" + xi.hex(),
-        "--keystore-dir",
-        kd,
-        "--unsafe-password",
-        pw,
-    )
+    """A v3 keystore of the 32 bytes `xi` (scrypt at SCRYPT_MAX, aes-128-ctr, the keccak256 MAC), written here: no seed
+    or password on a command line (review F-4 / E-6); its password file beside it."""
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    sys.path.insert(0, CS)
+    from eth import keccak256
+
+    salt, iv = secrets.token_bytes(32), secrets.token_bytes(16)
+    dk = hashlib.scrypt(pw.encode(), salt=salt, dklen=32, maxmem=1 << 30, **SCRYPT_MAX)
+    enc = Cipher(algorithms.AES(dk[:16]), modes.CTR(iv)).encryptor()
+    ct = enc.update(xi) + enc.finalize()
+    doc = {
+        "crypto": {
+            "cipher": "aes-128-ctr",
+            "cipherparams": {"iv": iv.hex()},
+            "ciphertext": ct.hex(),
+            "kdf": "scrypt",
+            "kdfparams": {"dklen": 32, **SCRYPT_MAX, "salt": salt.hex()},
+            "mac": keccak256(dk[16:32] + ct).hex(),
+        },
+        "id": str(uuid.uuid4()),
+        "version": 3,
+    }
     ks, pf = os.path.join(T, "files", f"{name}.json"), os.path.join(T, "files", f"{name}.password")
-    shutil.move(os.path.join(kd, name), ks)
-    os.rmdir(kd)
-    with open(pf, "w") as f:
-        f.write(pw)  # exactly the password: no trailing newline
+    for path, data in ((ks, json.dumps(doc)), (pf, pw)):  # the password exactly: no trailing newline
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(data)
     return ks, pf
 
 
@@ -484,7 +551,7 @@ def g_files():
             "none",
             "-v",
             f"{T}:/t",
-            "alpine:3",
+            HELPER,
             "rm",
             "-rf",
             "/t/files",
@@ -497,13 +564,28 @@ def g_files():
         secret(f"{name}.password", pw)
         ks, pf = keystore(name, secret(f"{name}.xi"), pw)
         as_uid(VERIFIER_UID, ks, pf)
+    # the seed file (VS-0014 (b), docker/docker-compose.seed.yml): the 24 words, the verifier's uid, mode 0400
+    seed = os.path.join(f, "seed.words")
+    fd = os.open(seed, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(secret("seed.words"))
+    as_uid(VERIFIER_UID, seed)
     for name, toml in (
         ("pqz-verifier.toml", verifier_toml(st)),
         ("pqz-verifier-chain.toml", verifier_toml(st, chain_id=st["chain_id"] + 1)),  # P7: another chain_id pinned
         ("pqz-verifier-otherset.toml", verifier_toml(st, release_set=other_set())),  # P10: a release of another set
+        ("pqz-verifier-loopback.toml", verifier_toml(st, host="127.0.0.1")),  # B-2: the crate example's loopback bind
+        ("pqz-verifier-seed.toml", verifier_toml(st, key="seed")),  # D-2: the seed file's source
+        ("pqz-verifier-both.toml", verifier_toml(st, key="both")),  # D-2: both sources named
     ):
         write(os.path.join(f, name), toml)
     write(os.path.join(f, "node.toml"), node_toml(st, ports["standin"]))
+    write(os.path.join(f, "node-loopback.toml"), node_toml(st, ports["standin"], gateway_host="127.0.0.1"))  # B-2
+    write(os.path.join(f, "node-fee.toml"), node_toml(st, ports["standin"], fee_file=True))  # D-3
+    # the fee file: this chain's relay_fee table, no token row (a token row needs node.toml's relay_fee.router); and one
+    # naming a chain node.toml does not hold, which the node refuses only if it reads the file
+    write(os.path.join(f, "node.fee.toml"), f'["evm:{st["chain_id"]}".relay_fee]\n')
+    write(os.path.join(f, "node-unknown.fee.toml"), '["evm:1".relay_fee]\n')
     # the node's lane: a 24-word mnemonic in an encrypted keystore written by the node's own `keystore new`
     words = json.loads(sh("cast", "wallet", "new-mnemonic", "--words", "24", "--json").stdout)
     words = words.get("data", words)["mnemonic"]  # cast 1.9's envelope {schema_version, success, data: {mnemonic, …}}
@@ -520,7 +602,7 @@ def g_files():
     )  # fmt: skip
     lane_ks = os.path.join(f, "lane.json")
     sh(
-        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", "alpine:3", "sh", "-c",
+        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", HELPER, "sh", "-c",
         f"mv /t/files/node/lane.json /t/files/lane.json && chown {NODE_UID}:{NODE_UID} /t/files/lane.json "
         "&& chmod 0400 /t/files/lane.json && rmdir /t/files/node",
     )  # fmt: skip
@@ -655,7 +737,9 @@ def override():
 
 
 def compose(*a, project=PROJECT, env=None, profiles=("node", "verifier"), extra=()):
-    args = ["docker", "compose", "-p", project, "-f", os.path.join(D, "docker-compose.yml"), "-f", override()]
+    # --env-file /dev/null: an operator's docker/.env is never read here (review B-10)
+    args = ["docker", "compose", "-p", project, "--env-file", "/dev/null", "-f", os.path.join(D, "docker-compose.yml")]
+    args += ["-f", override()]
     for x in extra:
         args += ["-f", x]
     for p in profiles:
@@ -670,9 +754,9 @@ def up(profiles, project=PROJECT, env=None, extra=(), timeout=240):
     return p.returncode == 0, p.stderr[-800:]
 
 
-def down(project=PROJECT, env=None, volumes=False):
+def down(project=PROJECT, env=None, volumes=False, extra=()):
     """Stop the project's containers; `volumes` also removes its named volume (the node's store)."""
-    compose("down", *(["-v"] if volumes else []), "--timeout", "20", project=project, env=env)
+    compose("down", *(["-v"] if volumes else []), "--timeout", "20", project=project, env=env, extra=extra)
 
 
 def cid(service, project=PROJECT):
@@ -694,6 +778,12 @@ def store_init(project=PROJECT, env=None):
     p = compose("run", "--rm", "--no-deps", "scaas-node", "store", "init", "--config", "/etc/scaas-node/node.toml",
                 project=project, env=env, profiles=("node",))  # fmt: skip
     return p.returncode == 0, (p.stdout + p.stderr)[-400:]
+
+
+def started(c, ua):
+    """The verifier's start line names `ua` (hex, no 0x)."""
+    m = re.search(r"verifier=(0x[0-9a-f]{64})", ANSI.sub("", logs(c))) if c else None
+    return bool(m) and m.group(1)[2:] == ua
 
 
 def g_bundle():
@@ -743,6 +833,9 @@ def g_bundle():
         and not any("node" in m["Destination"] and "/run/secrets" in m["Destination"] for m in vi["Mounts"]),
         "P4: the verifier has none of the node's (lane keystore, passphrase, gateway secret, pull API key)",
     )
+    # the positive control first (review B-11 b): the same probe finds the node's own secret
+    p = sh("docker", "exec", nc, "bash", "-c", "test -e /run/secrets/node_lane_keystore", check_rc=False)
+    check(p.returncode == 0, "P4 control: the probe finds the node's own lane keystore")
     for path in ("/run/secrets/verifier_keystore", "/run/secrets/verifier_password"):
         p = sh("docker", "exec", nc, "bash", "-c", f"test -e {path}", check_rc=False)
         check(p.returncode != 0, f"P4: the node container cannot read {path}")
@@ -792,24 +885,51 @@ def g_bundle():
         s = socket.create_connection(("127.0.0.1", port), timeout=5)
         s.close()
     check(True, "P17: both published ports answer on the host's loopback")
-    ua = re.search(r"verifier=(0x[0-9a-f]{64})", ANSI.sub("", logs(vc)))
-    check(
-        ua and ua.group(1)[2:] == st["uas"]["verifier"],
-        f"the verifier's start line names its UA {st['uas']['verifier'][:16]}…",
-    )
+    check(started(vc, st["uas"]["verifier"]), f"the verifier's start line names its UA {st['uas']['verifier'][:16]}…")
     down()
-    # stage 6: P7's and P10's negatives, one change each against the healthy control
     f = os.path.join(T, "files")
+    # D-2: the seed file's source through docker/docker-compose.seed.yml, alone (one change: the key source)
+    se = bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-seed.toml"),
+                    SCAAS_PQZ_VERIFIER_SEED_PATH=os.path.join(f, "seed.words"))  # fmt: skip
+    ok, err = up(("verifier",), project=PROJECT + "-seed", env=se, extra=(SEED_OVERRIDE,))
+    c = cid("scaas-pqz-verifier", PROJECT + "-seed")
+    check(ok and started(c, st["uas"]["seed"]), f"D-2: the verifier from a seed file: healthy, its UA {st['uas']['seed'][:16]}… {'' if ok else err}")  # fmt: skip
+    if c:
+        env_v = [e for e in inspect(c)["Config"]["Env"] if e.startswith("SCAAS_")]
+        check(env_v == ["SCAAS_PQZ_VERIFIER_MNEMONIC_FILE=/run/secrets/verifier_seed"], f"D-2, P21: its one variable is the seed file's path {env_v}")  # fmt: skip
+        check(
+            secret("seed.words").decode() not in json.dumps(inspect(c)), "D-2: the seed appears nowhere in its inspect"
+        )
+    down(PROJECT + "-seed", se)
+    # D-3: a node.toml naming fee_file, the fee file mounted beside it by SCAAS_NODE_FEE_PATH
+    fe = bundle_env(
+        SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-fee.toml"), SCAAS_NODE_FEE_PATH=os.path.join(f, "node.fee.toml")
+    )
+    ok, out = store_init(PROJECT + "-fee", fe)
+    ok = ok and up(("node",), project=PROJECT + "-fee", env=fe)[0]
+    c = cid("scaas-node", PROJECT + "-fee")
+    lg = ANSI.sub("", logs(c)) if c else ""
+    check(ok and "FEE_FILE" not in lg, f"D-3: a node whose node.toml names fee_file: healthy with the fee file beside it {'' if ok else lg[-200:]}")  # fmt: skip
+    down(PROJECT + "-fee", fe, volumes=True)
+    # stage 6: P7's and P10's negatives, one change each against the healthy control
     negs = [
         ("P7: a verifier pinning another chain_id", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-chain.toml")), "scaas-pqz-verifier", f"is not chain {st['chain_id'] + 1}"),
         ("P10: a [releases] row of another set", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-otherset.toml")), "scaas-pqz-verifier", f"this build verifies {SET} only"),
         ("P7: a node whose store was not created", ("node",), bundle_env(), "scaas-node", "node.db not found"),
         ("P7: a node whose pull API key variable is unset", ("node",), bundle_env(SCAAS_RELAY_API_KEY=None), "scaas-node", "env SCAAS_RELAY_API_KEY not set"),
         ("P7: a node whose pull API key variable is set but empty", ("node",), bundle_env(SCAAS_RELAY_API_KEY=""), "scaas-node", "401 Unauthorized"),
+        # review B-2: the crates' example binds (loopback): the service starts, and is never healthy
+        ("P7: a verifier whose configuration binds loopback", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-loopback.toml")), "scaas-pqz-verifier", "bind=127.0.0.1:8547"),
+        ("P7: a node whose gateway binds loopback", ("node",), bundle_env(SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-loopback.toml")), "scaas-node", "bind=127.0.0.1:8547"),
+        # review B-13: an unset path variable mounts /dev/null, refused by the service's own error
+        ("P7: a node with SCAAS_NODE_CONFIG_PATH unset", ("node",), bundle_env(SCAAS_NODE_CONFIG_PATH=None), "scaas-node", "missing field `store`"),
+        ("P7: a verifier with SCAAS_PQZ_VERIFIER_KEYSTORE_PATH unset", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_KEYSTORE_PATH=None), "scaas-pqz-verifier", "not a regular file"),
+        # review D-3: the mounted fee file is the one the node reads (one naming another chain is refused)
+        ("D-3: a node whose fee file names another chain", ("node",), bundle_env(SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-fee.toml"), SCAAS_NODE_FEE_PATH=os.path.join(f, "node-unknown.fee.toml")), "scaas-node", "FEE_FILE_UNKNOWN_CHAIN"),
     ]  # fmt: skip
     pw0444 = os.path.join(f, "verifier.password.0444")
     sh(
-        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", "alpine:3", "sh", "-c",
+        "docker", "run", "--rm", "--memory", "64m", "--network", "none", "-v", f"{T}:/t", HELPER, "sh", "-c",
         f"cp /t/files/verifier.password /t/files/verifier.password.0444 && chown {VERIFIER_UID}:{VERIFIER_UID} "
         "/t/files/verifier.password.0444 && chmod 0444 /t/files/verifier.password.0444",
     )  # fmt: skip
@@ -822,15 +942,23 @@ def g_bundle():
             "group or other permission bits set",
         )
     )
+    # D-2: the seed override with a keystore still named in the configuration: both sources, refused
+    both = bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-both.toml"),
+                      SCAAS_PQZ_VERIFIER_SEED_PATH=os.path.join(f, "seed.words"))  # fmt: skip
+    negs.append(
+        ("D-2: the seed override and a keystore both named", ("verifier",), both, "scaas-pqz-verifier", "both named")
+    )
     for what, prof, env, svc, want in negs:
         project = PROJECT + "-neg"
-        if svc == "scaas-node" and "store" not in what:
+        extra = (SEED_OVERRIDE,) if what.startswith("D-2") else ()
+        # a store first, but where the configuration itself is the refused part (it stops store init too)
+        if svc == "scaas-node" and not any(x in what for x in ("store", "CONFIG_PATH unset", "fee file")):
             ok, out = store_init(project, env)
             if not ok:
                 check(False, f"{what}: store init: {out[-160:]}")
                 continue
         t0, n0 = time.time(), len(read(os.path.join(T, "standin.log")))
-        ok, _ = up(prof, project=project, env=env, timeout=90)
+        ok, _ = up(prof, project=project, env=env, timeout=90, extra=extra)
         c = cid(svc, project)
         lg = ANSI.sub("", logs(c)) if c else ""
         check(
@@ -839,7 +967,7 @@ def g_bundle():
         )
         if svc == "scaas-node" and "empty" in what:
             check("refused" in read(os.path.join(T, "standin.log"))[n0:], f"{what}: the stand-in refused the empty key")
-        down(project, env, volumes=True)
+        down(project, env, volumes=True, extra=extra)
     ok, out = store_init()  # the control again: healthy with the run's files
     ok, err = up(("node", "verifier"))
     check(ok, "the control after the negatives: both healthy again " + ("" if ok else err))
@@ -902,7 +1030,7 @@ def g_summary():
         say(
             f"record: relayed by the node: tx {n['tx']} block {n['block']}: receipt {n['receipt']:,}, its block {n['block_gas']:,} ({n['txs_in_block']} tx)"
         )
-    say(f"record: memory peaks {st.get('peaks')}")
+    say(f"record: memory peaks {st.get('peaks')}; after two verdicts at once {st.get('peaks_two')}")
     done("summary")
 
 
@@ -1079,7 +1207,7 @@ def g_verdict():
     check(ok, "the bundle up: both healthy " + ("" if ok else err))
     C = E.Client(tok, "bPQ")
     C.bal[hs["alice"].ua] = st["shielded"]
-    rows, fill, node_row, peaks = [], None, None, {}
+    rows, fill, node_row, peaks, peaks_two = [], None, None, {}, {}
     stop = heartbeat("verdict")
     try:
         # ---- the direct positive, Negative 1 against it first (same calldata, one change: the signature)
@@ -1091,6 +1219,18 @@ def g_verdict():
             sv[1][1] and len(sv[1][1]) == 3309 and not sv[1][0],
             "the bundle's verifier signed: an mldsa65 UASig (3,309 B, empty keyData)",
         )
+        # P6 / review B-3: two verdicts asked at once (concurrency = 2), the memory peak read right after: since the
+        # bundle's start, so with the start's scrypt (the keystore at SCRYPT_MAX) and two proofs verified together
+        from concurrent.futures import ThreadPoolExecutor
+
+        # the copy's proxy (10 r/s, burst 20) has just served the first verdict's reads: its bucket refills first
+        time.sleep(3)
+        with ThreadPoolExecutor(2) as ex:
+            two = list(ex.map(lambda _: post(vurl + "/v1/pqz-verdict", seen["req"]), range(2)))
+        why = [c if c == 200 else (c, str(a.get("error"))[:120]) for c, a in two]
+        check(all(c == 200 for c, _ in two), f"P6: two verdicts asked at once, both signed ({why})")
+        peaks_two = {svc: peak(cid(svc)) for svc in ("scaas-node", "scaas-pqz-verifier")}
+        say(f"memory peaks after two verdicts at once (since the start; keystore scrypt n 2^18 r 8 p 4): {peaks_two}")
         vd = E.verdict_hashes(sv[0], E.CTX[1])[2]
         enc = lambda s: E.cd(E.API["transferSingle"], [E.TRANSFER_T] + E.AUTH_T + [E.SV_T], pl, proof, pauth, hint, s)
         rej = "0x" + E.sel("PqzVerdictRejected()").hex()
@@ -1165,10 +1305,10 @@ def g_verdict():
         down()
         ok, err = up(("node",))
         check(ok and cid("scaas-pqz-verifier") is None, "Negative 3: the node alone, no verifier container")
-        n0 = int(rpc(SIGNER, "eth_getTransactionCount", [st["lane"], "latest"]), 16)
+        n0 = int(rpc(SIGNER, "eth_getTransactionCount", [st["lane"], "pending"]), 16)
         code, ans = post(gw + "/v1/op", {"chain": E.CTX[0], "op": op}, auth)
-        time.sleep(4)  # two blocks: a send would show in the lane's nonce
-        n1 = int(rpc(SIGNER, "eth_getTransactionCount", [st["lane"], "latest"]), 16)
+        time.sleep(4)  # two blocks: a send would show in the lane's nonce, pending included (review B-11 c)
+        n1 = int(rpc(SIGNER, "eth_getTransactionCount", [st["lane"], "pending"]), 16)
         check(ok and code >= 400 and "PQZ_VERDICT_MISSING" in json.dumps(ans) and n1 == n0,
               f"Negative 3: verifier down: {code} {str(ans)[:120]}; lane nonce {n0} → {n1}")  # fmt: skip
         down()  # a fresh node: it skips an endpoint for 20 s after one that did not answer (Negative 3's)
@@ -1223,6 +1363,7 @@ def g_verdict():
             if row:
                 rows.append(row)
                 break
+        check(len(rows) == 2, f"Q10: both gas rows measured, each debit paired with its fillers ({len(rows)} of 2)")
         peaks = {svc: peak(cid(svc)) for svc in ("scaas-node", "scaas-pqz-verifier")}
         say(f"memory peaks since the last start (cgroup memory.peak): {peaks}")
         vlog = logs(cid("scaas-pqz-verifier"))
@@ -1230,7 +1371,7 @@ def g_verdict():
     finally:
         stop.set()
         E.cd = cd0
-    save(gas=rows, filler=fill, node_relayed=node_row, peaks=peaks)
+    save(gas=rows, filler=fill, node_relayed=node_row, peaks=peaks, peaks_two=peaks_two)
     for r in rows:
         say(f"gas {r['shape']}: receipt {r['receipt']:,} (estimate {r['estimate']:,}), block {r['block_gas']:,} with "
             f"{r['fillers']} fillers of {r['filler']:,} in all: regular {r['regular']:,}, state {r['state']:,}")  # fmt: skip
