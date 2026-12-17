@@ -47,20 +47,32 @@ Moving the runtime base (`ARG BASE` in both Dockerfiles, the same digest; review
 
 ## Run: three modes
 
+The node's sample (`scaas-node/node.example.toml`) names `fee_file`, so a node run from it takes the fee override
+`-f docker/docker-compose.fee.yml` and `SCAAS_NODE_FEE_PATH` on every command, `store init` included: the node reads
+its configuration before anything else and stops with `FEE_FILE_MISSING` without them. With the sample:
+
 ```sh
-docker compose -f docker/docker-compose.yml --profile node up -d --wait                       # the node alone
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.fee.yml --profile node up -d --wait     # the node alone
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.fee.yml \
+  --profile node --profile verifier up -d --wait                                                             # both
+```
+
+The base file alone serves the verifier alone, and the node when its `node.toml` names no `fee_file`:
+
+```sh
 docker compose -f docker/docker-compose.yml --profile verifier up -d --wait                   # the verifier alone
-docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait    # both
+docker compose -f docker/docker-compose.yml --profile node up -d --wait                       # a node without fee_file
+docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait    # both, without fee_file
 ```
 
 Instead of the flags, you can set `COMPOSE_PROFILES` (`node`, `verifier` or `node,verifier`) in `docker/.env`. Make
 that file from `docker/env.example` (git-ignored, mode 0600). With no profile, nothing starts.
 
-A new node needs its store created once, before its first start:
+A new node needs its store created once, before its first start, with the same files as its `up` (here the sample's):
 
 ```sh
-docker compose -f docker/docker-compose.yml --profile node run --rm --no-deps scaas-node \
-  store init --config /etc/scaas-node/node.toml
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.fee.yml --profile node run --rm --no-deps \
+  scaas-node store init --config /etc/scaas-node/node.toml
 ```
 
 Health:

@@ -255,8 +255,10 @@ class VerifierStatic(Common, unittest.TestCase):
 
     def test_p9_library_is_the_nethermind_images(self):
         """Owner ruling 2026-12-17 (review A-1 / D-1 / F-2): the lib stage builds the library with the Nethermind image's own
-        cargo line and from its inputs, read from pqz-core/nethermind/Dockerfile (not copied), and the service links
-        pqz-ffi with that line's features, so the library checked is the one the service links and SelfTest.cs pins."""
+        cargo line and from its inputs, read from pqz-core/nethermind/Dockerfile (not copied), and the service enables
+        that line's features of pqz-ffi: the test compares build inputs and features. The library checked against
+        SelfTest.cs is a sibling build under pqz-ffi's lock; the service resolves the same sources under its own lock, so
+        the check covers sources and toolchain, not the binary's dependency graph (owner ruling 9; the binary's hash D5)."""
         nm = text(NM)
         want = ffi_cargo_line(stage_lines(nm, "ffi", "RUN"))
         self.assertTrue(want, "the Nethermind ffi stage's cargo line")

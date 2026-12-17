@@ -244,7 +244,7 @@ No file of the bundle is written. Output: `docker/runs/2026-12-16-docker-bundle-
   and 2 require the runtime base to hold the probe tools; a probe that needs a crate change stops the plan here as
   an owner question.
 - [x] **Step 4:** run the library-hash check (`ffi-hashes.sh`, or the Nethermind Dockerfile's `ffi-export` target)
-  at the four sets on the branch's tree and record each set's hash beside its pin: the verifier links the library
+  at the four sets on the branch's tree and record each set's hash beside its pin: the verifier links `pqz-ffi`
   statically, so a tree whose `pqz-core` is not the reviewed one cannot build any verifier image (no `FFI_REV`
   split). A mismatch is reported before any bundle file is written, never a pin edit.
 - [x] **Step 5:** settle P20 with one `docker compose config` and one run of a throwaway service under the temp
@@ -550,7 +550,7 @@ ARCH-POS-0045 is confirmed `owner: yes`.
 
 ## Owner ruling (2026-12-17, on the review of the merged tree)
 
-6. **The verifier links the Nethermind image's library** (review rows A-1, D-1, F-2): the merge of `dev` moved the
+6. **The verifier builds `pqz-ffi` from the Nethermind library's sources and features** (review rows A-1, D-1, F-2): the merge of `dev` moved the
    Nethermind library line to `pqzl-rust,set-<set>,fndsa-multi` and its `SelfTest.cs` pins with it, so a library built
    without `fndsa-multi` can match no pin. `scaas-pqz-verifier` enables `pqz-ffi`'s feature `fndsa-multi`: the service
    links `pqz-ffi` from the sources and with the features of the library the Nethermind image builds and `SelfTest.cs`
