@@ -78,3 +78,71 @@ row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
 row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
 k4-precompile-p2-all-A0C0L0U1 row 3 RAGEQUIT-HID (op 12, the stage's proof 207,176 B): estimateGas eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
 k4-precompile-p2-all-A0C0L0U1 row 3 mtxPoolRagequit: RuntimeError: eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, second run (owner order 2026-12-17: the stop after the first run lifted; fix the three
+# driver bugs, diagnose RAGEQUIT-HID UAVerifyGas(), cover the remaining bullets). Driver cb27f6aea. UNAUDITED.
+# Same copy (project pqzpool, port 18546, subnet 10.76.23, image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096,
+# genesis.pqz0.json). Registry A = the first run's deploy (the ML-DSA cache path: its ML-DSA-65 verifier answers
+# PRECOMPILE() = 0). Registry B = a second e2e.py deploy on the same copy with PQ_TEST_PROFILE_JSON (the precompile path).
+# Step 2's rows and the pin comparison: runs/2026-12-05-pqz-pool-l2-e2e-summary.txt.
+step | commit | rc | counts
+B3 registry B, group B (cut off by a session restart) | cb27f6aea~ | - | 3 tokens done
+B5 registry B, group B resumed (--state) | cb27f6aea~ | 1 | 510 ok, 17 FAIL (driver: below), 64 accepted entries
+B6 registry B, the 4 linked tokens and A0C1L0U0 again | cb27f6aea | 0 | 328 ok, 0 FAIL, 33 accepted entries
+A1 registry A, CHAIN_DERIVED p2 (kind 12) | cb27f6aea | 0 | 91 ok, 0 FAIL, 9 accepted entries
+C1 registry B, kind 13 CHAIN_DERIVED with the link | cb27f6aea | 0 | 108 ok, 0 FAIL, 10 accepted entries
+P1 registry B, the precompile's own rows (eth_call) | cb27f6aea | 0 | 17 ok, 0 FAIL
+N1 a copy without the pool rows (deploy only) | cb27f6aea | 1 | 28 ok, 1 FAIL (PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE, below)
+
+The three driver bugs, fixed and seen on chain (B3 onward): "Enc(seed) = the statement's out" ok on every step 1 (Enc's
+recipients in the statement's order: pk_t the pool, pk_f, pk_a); "the note root = the rebuild of its N leaves" ok on every
+row (digests compared as integers); every refusal row answers its named error (a live validUntilBlock), e.g.
+PoolWithdrawForm(2).
+
+RAGEQUIT-HID UAVerifyGas(): the ML-DSA cache path, not a contract defect. On registry B (precompile path) the hidden
+ragequit lands (k4-precompile-mds-all-A0C0L0U1 row 3, 33,383,902 gas; p2: k4-precompile-p2-all-A0C1L0U1 row 3). On registry A the depositor's poolAuth
+is ML-DSA-65 on the expanded-key cache; the token's verify call then carries the shape's op 12 figure (5,617,551 mds,
+5,618,208 p2) while the cache-path verify needs more (6,123,000 mds, 6,105,000 p2), so the call runs out of gas under the
+2^24 transaction cap and the token answers UAVerifyGas(). The owner ruling of 2026-12-13 (AnonExitUnfit: on such a
+chain the exit is the public ragequit) covers it: RAGEQUIT-PUB lands on registry A (first run, 12,462,931). No red test,
+no fix.
+
+Bullets now covered (ok lines in the logs):
+- the forge fixture's sixteen variants on registry B, each row alone in its block, statement view = the stage's bytes,
+  poolRoots / poolAssocRoots latest = the stage's, the note root and the association root rebuilt from the chain (the
+  association leaf H5(pi, H6(pi, [depositNo])), 0^8 where excluded), poolNextIndex;
+- K4 CUSTOM one denomination (k4-precompile-mds-all-A0C0L0U0-d1: hidden deposit, complete, public deposit, hidden withdraw);
+- the OFFCHAIN token (k4-offchain-mds-all-A0C0L0U0, A0C1L0U1): holder scoped records (setPqzScopedKey), the verifier's
+  verdict on step 1 and on the pool entries;
+- K12 and K13 CHAIN_DERIVED exclusion: poolExclude by the issuer seat (an OnchainForwarder: bit 5 is contract-only) and
+  mtxPqzPoolExclude through the GovernanceRouter (an OnchainWallet granted bit 5 once, fee 0); the record's flag set; the
+  association root rebuilt with the excluded leaf 0^8; the siblings rebuilt equal to the stage's; a public deposit after
+  each exclusion and the roots rebuilt again;
+- CHAIN_DERIVED p2 on registry A: poolAssocStep() = 2 (status-2 records only in the tree), exclusion both ways;
+- the link before step B (PoolLinkPending otherwise; PqzPoolGas replays the rows in that order);
+- negatives on every proved entry: one proof byte flipped -> ProofRejected(); validUntilBlock - 1 (checked to change the
+  statement) -> ProofRejected(); a re-signed ragequit under its old signature -> AuthRejected(); on OFFCHAIN tokens a
+  refusal with the honest verdict;
+- the precompile's own rows (P1): per op the smallest proofs/ positive answers ...01 (ops 8, 9, 10, 11, 12, 14), one
+  cheat.json row per op answers ...00, the four forced.json rows answer ...00. Op 10's frames (264,277 B and 282,885 B)
+  go through an eth_call state-override relay (CODECOPY + STATICCALL to the precompile): sent directly their calldata
+  floor (16,928,728) is over 2^24; through the token the statement is built on chain and the hidden withdraw lands.
+
+Driver bugs in B5, fixed in cb27f6aea and rerun clean in B6: (1) step B before its link (16 FAIL: PoolLinkPending on the
+negatives, then the entry); the driver now sends the link first. (2) "poolAssocRoots' latest = the stage's root" after a
+deposit the driver adds (1 FAIL): that deposit moves the root; the rebuild check still holds and stays.
+
+For the controller (not decided here):
+- A chain without the pool rows (N1): the deploy (Task 27's scripts, e2e.py) refuses to publish the kind 4 release with
+  PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE (PWR-0016: under a PqzKeyVerifier env, op 15 must answer the set's POOL_SELFTEST),
+  so no kind 4 token exists there and the plan's bullet ("DEFAULT accepted with poolOn() false, CUSTOM refused") cannot
+  be run as written. An env without a PqzKeyVerifier would publish after the sink check alone; that is a deploy choice
+  of e2e.py, outside the driver. Copy kept: project pqznopool (scratchpad/pqznopool-copy, genesis.pqz0.json of
+  schedule 0 only), down.
+- e2e.py's deploy check on registry B: "registry list of kind 0x0131: uaCount 11 ... in registration order" FAILs: e2e.py
+  registers alice before fee-ua while its check expects fee-ua first. A harness ordering bug in e2e.py, not fixed.
+- Not scriptable by the stage `pqz-pool-vectors entries` without an edit under pqz-core (Task 28's stop rule): the
+  DEFAULT token's flows (the stage refuses a token without a denomination); the public withdraw of the one-denomination
+  token's public note (the stage spends deposit 0's); the excluded depositor's ragequit; two out-of-order step 2s under
+  poolAssocStep() = 2; the paid-relayer form (relayer 0 always); several payouts' ragequits on one token.
