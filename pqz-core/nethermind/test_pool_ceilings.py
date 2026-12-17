@@ -503,5 +503,63 @@ class CalibrateScript(unittest.TestCase):
         self.assertTrue(re.fullmatch(r"\d{4}-\d\d-\d\d-calib-merkle-n2304-kmax4096-pass1", a), a)
 
 
+class BoundsL2(unittest.TestCase):
+    """bounds.py l2 and --check (Task 26 Step 4b; fix-round question 2, controller call (a) + (i))"""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(HERE, "pool-evm-bounds"))
+        import bounds as B
+
+        self.B = B
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.figs = os.path.join(self.tmp, "figs")
+        self.out = os.path.join(self.tmp, "bounds.json")
+        sets = {}
+        for i, s in enumerate(B.SETS):
+            os.makedirs(os.path.join(self.figs, s))
+            b = {k: 1_000 * (j + 1) + 7 * i for j, k in enumerate(B.BOUNDS)}
+            half = len(B.BOUNDS) // 2
+            for f, ks in (("a.json", B.BOUNDS[:half]), ("b.json", B.BOUNDS[half:])):
+                x = {k: {"bound": b[k], "measured": b[k], "allowance": 0, "state": 0, "worst": "w"} for k in ks}
+                with open(os.path.join(self.figs, s, f), "w") as h:
+                    json.dump({**x, "meterCost": 7, "set": s}, h)
+            sets[s] = {k: {"gas": v} for k, v in b.items()}
+        self.j = {"source": "L2", "sets": sets}
+
+    def write(self, j):
+        with open(self.out, "w") as h:
+            json.dump(j, h)
+
+    def test_check_holds_l2_figures(self):
+        self.write(self.j)
+        self.B.check(self.out, self.figs)  # the positive control
+        self.j["sets"][self.B.SETS[1]]["codec2"]["gas"] += 1
+        self.write(self.j)
+        with self.assertRaises(SystemExit) as e:
+            self.B.check(self.out, self.figs)
+        self.assertIn("codec2", str(e.exception))
+        # the harness's file (no L2 source) is not held to L2's figures
+        self.write({"sets": self.j["sets"]})
+        self.B.check(self.out, self.figs)
+
+    def test_l2_figures_every_item_once(self):
+        d = os.path.join(self.figs, self.B.SETS[0])
+        os.remove(os.path.join(d, "b.json"))
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("no L2 figure", str(e.exception))
+        with open(os.path.join(d, "b.json"), "w") as h:
+            json.dump({"append": {"bound": 1}}, h)
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("twice", str(e.exception))
+
+    def test_committed_bounds_are_l2s(self):
+        with open(self.B.OUT) as h:
+            self.assertEqual(json.load(h).get("source"), "L2", "bounds.json made by bounds.py l2")
+        self.B.check()
+
+
 if __name__ == "__main__":
     unittest.main()
