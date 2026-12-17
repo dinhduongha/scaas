@@ -1,0 +1,80 @@
+# pqz-pool L2 Task 28 Step 1: the first run of the pool e2e driver (script/pqz/pool_e2e.py) on a local Nethermind copy.
+# UNAUDITED. Owner order 2026-12-17: write the driver, run it once, report what passes and fails; Step 2, Tasks 29-30 not started.
+# copy: pqz-core/nethermind/chain/copy.sh, project pqzpool, RPC port 18546, subnet 10.76.23, chain 22779 (copygen.py genesis
+#   genesis.pqz0.json, engine-pqz.json rows), image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (built from this branch,
+#   pqz-core/nethermind/runs/2026-12-17-image-pooll2-n2304-kmax4096.txt), set n2304-kmax4096.
+# deploy: e2e.py sections 1-3 on that copy (an earlier run of this driver); this run reused it (--reuse <registry>,<factory>),
+#   without PQ_TEST_PROFILE_JSON (the ML-DSA cache path, no precompile wrapper). The driver below the run was dirty at 1955bc864
+#   (the copy.sh commit); the committed driver is that tree, ruff-formatted.
+# errors decoded from the release artifacts: 0x398b36db PoolExpired(), 0xedd8d6f8 UAVerifyGas(), 0xbcfca43e PoolDenomination(uint64).
+#
+# diagnosis of the FAIL lines (not chased, owner order):
+# - "Enc(seed) = the statement's out": the driver's own re-encryption check of step 1's witness. The proof of the same witness
+#   verified (pqz-ffi verify = 1) and the chain accepted op 1, so the witness is right and the check is wrong (driver bug).
+# - "the note root = the rebuild": the driver's gen_pool_hash.py rebuild. The chain's poolRoots latest equals the stage's root on
+#   every row (ok lines), so the Rust stage and the contract agree; the Python rebuild (lane split or zeros) is a driver bug.
+# - "refused PoolWithdrawForm(n)" got PoolExpired(): the driver's refusal call leaves validUntilBlock 0 (driver bug).
+# - RAGEQUIT-HID (rows 3 of A0C0L0U0 and p2-all-A0C0L0U1): eth_estimateGas reverts UAVerifyGas() (the depositor's poolAuth,
+#   ML-DSA-65 on the cache path). RAGEQUIT-PUB with poolAuth landed (named-A1C0L0U1 row 4). Open red, not diagnosed.
+# - every later row of a token after its first failing entry is skipped (the rows depend on each other).
+#
+# also passed (ok lines): poolOn() on the five CUSTOM tokens and the DEFAULT token; DEFAULT's public deposit refused
+#   PoolDenomination(1,000,000); every landed row alone in its block; every statement view = the stage's bytes; poolRoots /
+#   poolAssocRoots latest = the stage's; poolNextIndex.
+# not covered yet (plan Step 1 bullets): K4 CUSTOM one denomination; K13 CHAIN_DERIVED + exclusion (direct and through the
+#   GovernanceRouter) + the excluded depositor's ragequit; CHAIN_DERIVED p2 assocStep 2 on the cache registry; the OFFCHAIN token;
+#   the negatives (proof byte, statement input, re-signed entry, precompile direct calls on proofs/, cheat.json, forced.json); the
+#   chain without pool rows.
+
+# pqz-pool L2 Task 28 Steps 1-2: the deploy e2e on the local Nethermind copy (script/pqz/pool_e2e.py). UNAUDITED.
+# chain 22779, set n2304-kmax4096, head 923, block gas limit 81,167,981
+step | commit | rc | counts
+pool_e2e | 1955bc864 | 1 | 122 ok, 24 FAIL, 20 accepted pool entries
+
+token | k | entry | relation | op 13 calls | gasUsed | other receipt gas fields | tx
+k4-precompile-mds-all-A0C1L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,151,189 | effectiveGasPrice=1,000,000,014 | 0x9dfcecddf87c9a9f8555a1c50fc6af71e9690a30b65a976767f6c8df817b8adf
+k4-precompile-mds-all-A0C1L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,030,296 | effectiveGasPrice=1,000,000,014 | 0x0abbd01c2b0a444b7f4c5599ec1e058b176d62060275fb38b2852d489faf5d72
+k4-precompile-mds-all-A0C1L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,060,676 | effectiveGasPrice=1,000,000,014 | 0xda03001209878cbe02fdbf9c23b890246dfdd40b60252b858e0315018a90c551
+k4-precompile-mds-all-A0C1L0U1 | 3 | mtxPoolWithdrawHidden | WITHDRAW-HIDDEN | 1 | 37,074,182 | effectiveGasPrice=1,000,000,014 | 0x0764998f54130222f7bc9b48b3f08e4cd99c8d93639c42e7d31f69ba95da1b6e
+k4-precompile-mds-all-A0C0L0U0 | 0 | mtxPoolDepositHidden | op 1 | 0 | 33,611,760 | effectiveGasPrice=1,000,000,014 | 0x8ecb997f0b74d868ec9267cc18dd7c43da26308faea76f829787bd685969f197
+k4-precompile-mds-all-A0C0L0U0 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,073,304 | effectiveGasPrice=1,000,000,014 | 0xd339d9790a3895ad4b7670263f43a9881edcba14548d1867dbbc7183b16fb44c
+k4-precompile-mds-all-A0C0L0U0 | 2 | mtxPoolDepositPublic | none | 1 | 8,063,453 | effectiveGasPrice=1,000,000,014 | 0x95236fe59d97a8c0a11a810ecc91e11977c8253db7ce0fe870f8eb15167d4491
+k4-precompile-mds-all-A0C0L1U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,597 | effectiveGasPrice=1,000,000,014 | 0xae07d609599c9cac74f14b51aa13ffda059f0278abf7efb701569483cfc9e4de
+k4-precompile-mds-all-A0C0L1U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,069,208 | effectiveGasPrice=1,000,000,014 | 0xa4ea25af9ccc4992436c422fc917528e13dbaf454a2b1b360b5fc5403dc196e0
+k4-precompile-mds-all-A0C0L1U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,062,893 | effectiveGasPrice=1,000,000,014 | 0xae1296eea4f3c0c39daa28c1ae724ecdde1392f13302bc0b9dbd91d7e4ac6da3
+k4-precompile-mds-all-A0C0L1U1 | 3 | mtxPoolWithdraw | WITHDRAW | 1 | 12,026,776 | effectiveGasPrice=1,000,000,014 | 0xf2f4a9e9d9e57bcf8334a38296ed79281e78ada45962c28404392e2c683ddb0f
+k4-precompile-mds-all-A0C0L1U1 | 4 | mtxPoolLink | LINK | 0 | 30,559,161 | effectiveGasPrice=1,000,000,014 | 0x349f704991de7f2200938ee88d4cb3d0fbc084619ae72a21a8f2eebbe6eb6311
+k4-precompile-mds-named-A1C0L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,257 | effectiveGasPrice=1,000,000,014 | 0x5d28e3d7fe6b619eb8820468c11f7cfb4fd964c37049ef774a26752e5fd19406
+k4-precompile-mds-named-A1C0L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,083,544 | effectiveGasPrice=1,000,000,014 | 0x5f4cb65baf5506efcd6b0cd775ddb5715cf9c8b14c6d32663f4ec2531842b349
+k4-precompile-mds-named-A1C0L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,060,840 | effectiveGasPrice=1,000,000,014 | 0x32eee4b0e5f05a9e489e716d18fe62cf093a966078ba61d61421e2175643953d
+k4-precompile-mds-named-A1C0L0U1 | 3 | mtxPoolPostAspRoot | none | 0 | 6,291,224 | effectiveGasPrice=1,000,000,014 | 0x7ab44a6511475c778b1fe7d4982566739e754e08f988cd5097c8439edd55be03
+k4-precompile-mds-named-A1C0L0U1 | 4 | mtxPoolRagequit | RAGEQUIT-PUB | 0 | 12,462,931 | effectiveGasPrice=1,000,000,014 | 0xb4e235c17e15cc5caa58feed856932ae66d0805f07974a02d963987645896605
+k4-precompile-p2-all-A0C0L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,528 | effectiveGasPrice=1,000,000,014 | 0x7fbca8a7204cbe32f6ec7b8d7fdce155cbe43d628fe23ec676f75ae469fc772f
+k4-precompile-p2-all-A0C0L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,218,712 | effectiveGasPrice=1,000,000,014 | 0xf929699c5839e05380a4275a869fc4fe979d5a382c9217e0f8df96c6f896b053
+k4-precompile-p2-all-A0C0L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 7,882,698 | effectiveGasPrice=1,000,000,014 | 0x9f45bbdb57cdc4382e7795a3486c050cd2c0b47b98ec66c86e6c8523cd72ae9c
+
+FAIL lines:
+step 1 of deposit 0: Enc(seed) = the statement's out (v 678,187,629,331, rest 1,125,221,719,213,293)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 3: the note root = the rebuild of its 3 leaves (gen_pool_hash.py)
+row 4 mtxPoolWithdrawStepA: refused PoolWithdrawForm(1) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+k4-precompile-mds-all-A0C0L0U0 row 3 RAGEQUIT-HID (op 12, the stage's proof 205,688 B): estimateGas eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+k4-precompile-mds-all-A0C0L0U0 row 3 mtxPoolRagequit: RuntimeError: eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+step 1 of deposit 0: Enc(seed) = the statement's out (v 678,187,629,430, rest 1,125,221,719,213,194)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 3: the note root = the rebuild of its 3 leaves (gen_pool_hash.py)
+row 5 mtxPoolWithdrawHidden: refused PoolWithdrawForm(2) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 5 mtxPoolWithdrawHidden: refused PoolWithdrawForm(2) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+k4-precompile-p2-all-A0C0L0U1 row 3 RAGEQUIT-HID (op 12, the stage's proof 207,176 B): estimateGas eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+k4-precompile-p2-all-A0C0L0U1 row 3 mtxPoolRagequit: RuntimeError: eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
