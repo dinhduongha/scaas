@@ -97,4 +97,6 @@ stage bundle py bundle
 [ "$STOP" != bundle ] || exit 0
 # Task 7. the verdicts
 stage verdict capped_py verdict
+# the run's record lines (addresses, transaction hashes, image ids, gas rows, memory peaks; no key)
+stage summary py summary
 say "ok: every stage"

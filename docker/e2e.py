@@ -874,6 +874,38 @@ def named_args(pl, node=False):
     return out
 
 
+def peak(c):
+    """A container's memory peak since its start, in bytes (cgroup v2 `memory.peak`, read inside it)."""
+    p = sh("docker", "exec", c, "cat", "/sys/fs/cgroup/memory.peak", check_rc=False) if c else None
+    return int(p.stdout) if p and p.returncode == 0 and p.stdout.strip().isdigit() else None
+
+
+def g_summary():
+    """The run's record lines (addresses, UAs, transaction hashes, image ids; never a key or a secret)."""
+    st = state()
+    img = {i: sh("docker", "image", "inspect", "-f", "{{.Id}}", i).stdout.strip()
+           for i in ("scaas/scaas-node:local", f"scaas/scaas-pqz-verifier:{SET}")}  # fmt: skip
+    say(f"record: set {SET}; images {img}")
+    say(
+        f"record: chain {st['chain_id']}, block 0 {st['block0']}, chain_uid {st['chain_uid']}, gas limit {st['gas_limit']:,}"
+    )
+    say(f"record: registry {st['registry']} (generation {st['registry_generation']}), factory {st['factory']}, "
+        f"release kind 4 {st['release']}, token {st['token']}")  # fmt: skip
+    say(f"record: UAs {st['uas']}; the node's lane {st['lane']}")
+    say(f"record: RPC: the verifier {PROXY} (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node "
+        f"{SIGNER}, the harness {SIGNER}")  # fmt: skip
+    for r in st.get("gas", []):
+        say(f"record: gas {r['shape']}: tx {r['tx']} block {r['block']}: receipt {r['receipt']:,}, estimate {r['estimate']:,}, "
+            f"block {r['block_gas']:,} with {r['fillers']} fillers of {r['filler']:,}: regular {r['regular']:,}, state {r['state']:,}")  # fmt: skip
+    n = st.get("node_relayed") or {}
+    if n:
+        say(
+            f"record: relayed by the node: tx {n['tx']} block {n['block']}: receipt {n['receipt']:,}, its block {n['block_gas']:,} ({n['txs_in_block']} tx)"
+        )
+    say(f"record: memory peaks {st.get('peaks')}")
+    done("summary")
+
+
 def holds_signature(text):
     """A run of 256 hex digits or more (an ML-DSA-65 signature is 6,618), with or without 0x: Negative 2's search of the
     second verifier's answer and log (test_bundle.py's HarnessStatic holds its fixtures)."""
@@ -1047,7 +1079,7 @@ def g_verdict():
     check(ok, "the bundle up: both healthy " + ("" if ok else err))
     C = E.Client(tok, "bPQ")
     C.bal[hs["alice"].ua] = st["shielded"]
-    rows, fill, node_row = [], None, None
+    rows, fill, node_row, peaks = [], None, None, {}
     stop = heartbeat("verdict")
     try:
         # ---- the direct positive, Negative 1 against it first (same calldata, one change: the signature)
@@ -1079,21 +1111,8 @@ def g_verdict():
             rej[2:] in got.lower(),
             f"Negative 1: the second mldsa65 key's verdict (same fields, same form): PqzVerdictRejected() ({got[:80]})",
         )
-        fill = filler_control(E, s3)
-        shape = "direct: mldsa65 holder, mldsa65 verifier"
-        for i in range(3):  # Q10: the debit and a filler in one block (a debit that lands apart is still a positive)
-            if i:
-                _, data, _, _ = E.transfer(
-                    pq, sr, C, hs["alice"], hs["bob"], E.ZERO32, 10, False, "alice→bob 10 (direct, again)", send=False
-                )
-            rc, row = paired(E, sr, s3, tok, data, shape)
-            C.commit()
-            check(rc["status"] == "0x1", f"direct positive: {rc['transactionHash']}, the verifier UA {vua.hex()[:16]}…")
-            if row:
-                rows.append(row)
-                break
         # ---- Negative 2: a second container of the same image holding the second key: registered, so it starts; it signs
-        # nothing for the token
+        # nothing for the token. Asked before the debit lands: the same request, one change (the key), would be signed
         env2 = bundle_env(
             SCAAS_PQZ_VERIFIER_KEYSTORE_PATH=os.path.join(T, "files", "second.json"),
             SCAAS_PQZ_VERIFIER_PASSWORD_PATH=os.path.join(T, "files", "second.password"),
@@ -1111,6 +1130,19 @@ def g_verdict():
         check(code != 200 and ans.get("error") == "NOT_THIS_VERIFIER" and not holds_signature(json.dumps(ans) + lg),
               f"Negative 2: {code} {ans.get('error')}; no signature in the answer or the log")  # fmt: skip
         down(PROJECT + "-second", env2)
+        fill = filler_control(E, s3)
+        shape = "direct: mldsa65 holder, mldsa65 verifier"
+        for i in range(3):  # Q10: the debit and a filler in one block (a debit that lands apart is still a positive)
+            if i:
+                _, data, _, _ = E.transfer(
+                    pq, sr, C, hs["alice"], hs["bob"], E.ZERO32, 10, False, "alice→bob 10 (direct, again)", send=False
+                )
+            rc, row = paired(E, sr, s3, tok, data, shape)
+            C.commit()
+            check(rc["status"] == "0x1", f"direct positive: {rc['transactionHash']}, the verifier UA {vua.hex()[:16]}…")
+            if row:
+                rows.append(row)
+                break
         # ---- the relayed positive through the node's gateway: a classical envelope signer (test key 3), the holder and
         # the verifier mldsa65; the node asks the bundle's verifier
         mode["ask"] = False
@@ -1191,12 +1223,14 @@ def g_verdict():
             if row:
                 rows.append(row)
                 break
+        peaks = {svc: peak(cid(svc)) for svc in ("scaas-node", "scaas-pqz-verifier")}
+        say(f"memory peaks since the last start (cgroup memory.peak): {peaks}")
         vlog = logs(cid("scaas-pqz-verifier"))
         check(tok.lower() in vlog.lower(), "the verifier's log names the token it signed for (the node asked it, F7)")
     finally:
         stop.set()
         E.cd = cd0
-    save(gas=rows, filler=fill, node_relayed=node_row)
+    save(gas=rows, filler=fill, node_relayed=node_row, peaks=peaks)
     for r in rows:
         say(f"gas {r['shape']}: receipt {r['receipt']:,} (estimate {r['estimate']:,}), block {r['block_gas']:,} with "
             f"{r['fillers']} fillers of {r['filler']:,} in all: regular {r['regular']:,}, state {r['state']:,}")  # fmt: skip
@@ -1216,6 +1250,7 @@ STAGES = dict(
     standin=g_standin,
     bundle=g_bundle,
     verdict=g_verdict,
+    summary=g_summary,
 )
 
 if __name__ == "__main__":
