@@ -1,0 +1,3 @@
+# 6t mutants at commit ad9d48ca9 (name | outcome | test)
+the teardown removed | killed | E2E_STOP=copy sh docker/e2e.sh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

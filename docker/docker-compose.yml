@@ -45,7 +45,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 1g
+    # peak 10.4 MiB in the e2e run (gateway + submit, one debit; cgroup memory.peak): the limit leaves room for a
+    # busier lane and its store
+    mem_limit: 256m
     cpus: 2
     logging:
       driver: json-file
@@ -80,7 +82,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 2g
+    # peak 210 MiB in the e2e run (start with scrypt, one mldsa65 verdict and its PQZ verify): concurrency = 2 doubles
+    # the verify
+    mem_limit: 768m
     cpus: 2
     logging:
       driver: json-file
