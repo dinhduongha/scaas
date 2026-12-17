@@ -73,12 +73,14 @@ def _send(self, to, data, what, gas=None):
     if gas is None:
         # e2e's own limit (estimate x 1.15 + 50 k) left an ML-DSA-signed named mtxShield out of gas on the Amsterdam copy:
         # estimated 346 k at send time, it needed 453 k (reverted with no data; the same call at 30 M succeeds). The harness
-        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit.
+        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit; an estimate above 60 M (the pool release's
+        # kind 13 implementation, deployTokenImplementation 62,139,894 in Task 28's runs: out of gas at 60 M, pqz-pool L2
+        # Task 29) is asked at e2e's own limit (estimate x 1.15 + 50 k, its T28 runs' deploy), under the block's limit.
         tx = {"from": self.addr, "data": "0x" + data.hex(), **({"to": to} if to else {})}
         try:
             est = int(_rpc0("eth_estimateGas", [tx]), 16)
             lim = int(_rpc0("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
-            gas = row["asked"] = min(lim, 60_000_000, int(est * 1.5) + 300_000)
+            gas = row["asked"] = min(lim, max(60_000_000, int(est * 1.15) + 50_000), int(est * 1.5) + 300_000)
         except RuntimeError:
             gas = None  # e2e's own path reports the refused estimate
     try:
