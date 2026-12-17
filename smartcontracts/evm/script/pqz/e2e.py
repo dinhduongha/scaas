@@ -102,6 +102,7 @@ PROOF_PATH_ONLY = False  # --proof-path-only: sections 1-3, then section 7 (grou
 SKIP_KINDS = (
     set()
 )  # --skip-kind 13: a release this chain cannot deploy (kind 13 above 64 KiB until T66b on a 100 M RPC gas cap)
+EXPECT_REFUSED = {}  # kind -> the guard refusal expected of its release (a chain without the pool rows): skipped, an ok row
 PROOF_STORE = (
     0  # --proof-store log: the PQZ tokens created with proofStore LOG (group 3h T60, pqz-proof-path spec §4.1)
 )
@@ -1786,6 +1787,11 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
         if kind == 5 and first_key and PG.pool_release(5, deps, SETC) and not PG._zero(deps[0]):
             first_key()
         refusal = PG.check(kind, deps, reg, uid, SETC, call, code_bytes) if kind else ""
+        if refusal and EXPECT_REFUSED.get(kind) == refusal:
+            # a chain without the pool rows (pool L2 plan, controller call 27 (1)): the guard's refusal is the row
+            check(True, f"{refusal}: kind {kind} {name} not published, as expected here (nothing of it sent)")
+            SKIP_KINDS.add(kind)
+            continue
         if refusal:
             check(False, f"{refusal}: kind {kind} {name} not published (nothing of it sent)")
             raise SystemExit(f"{refusal}: kind {kind}")
@@ -2219,12 +2225,14 @@ def run(kd, kr, ke):
     except RuntimeError:
         check(True, "secp256k1 signature over another digest is refused (UAUnauthorized)")
 
+    # alice registered before fee-ua when kind 5's release waited for her proven key (PWR-0016)
+    ml65 = [U["alice"], feeua] + [u for n, u in U.items() if n != "alice"] if first else [feeua] + list(U.values())
     # the per-kind list (CTR-UA-0029, owner 2026-10-17): every UA of a kind in registration order; dave (registered after
     # carol, before the decoys) joins the 0x0131 list at his ML-DSA-65 register and the 0x0142 list when storePqzPop
     # proves his key (setPqzKey alone lists nothing, UA8-D8; first real-node run 2026-10-31: fs3 Task 13)
     for kind, uas in (
         (PQZ_MLWE, [u.ua for u in list(U.values()) + [dave] + DEC]),
-        (MLDSA65, [u.ua for u in [feeua] + list(U.values()) + [dave] + DEC]),
+        (MLDSA65, [u.ua for u in ml65 + [dave] + DEC]),
         (MLDSA44, [ml44.ua]),
         (SECP256K1, [sec_ua]),
     ):
@@ -2318,10 +2326,13 @@ def run(kd, kr, ke):
     # the leg: a plain ERC-20 (SCaaS tokens give no allowance to an EOA, CTR-TOK-0001); test/helpers/Mocks.sol
     tusd = D.deploy("MockERC20", encs(["b", "b", "w"], ["Test USD", "tUSD", 6]), src="Mocks", label="tUSD (MockERC20)")
     sd.send(tusd, cd("mint(address,uint256)", ["w", "w"], sd.addr, 10**12), "tUSD mint")
-    t1 = create(
-        4, "PQZ USD", "pqUSD", [], 0, 1, 1 | 2 | 4, salt=b"pq1"
+    # a kind whose release was not published (--skip-kind, EXPECT_REFUSED) has no token here
+    t1 = (
+        create(4, "PQZ USD", "pqUSD", [], 0, 1, 1 | 2 | 4, salt=b"pq1") if 4 not in SKIP_KINDS else None
     )  # BUNDLE, FULL auditor, PAYABLE|MINTABLE|BURNABLE
-    t2 = create(5, "PQZ wrapped tUSD", "pqW", [[tusd, 1, 1]], 1, 2, 1, salt=b"pq2")  # COMPACT, OPTIONAL
+    t2 = (
+        create(5, "PQZ wrapped tUSD", "pqW", [[tusd, 1, 1]], 1, 2, 1, salt=b"pq2") if 5 not in SKIP_KINDS else None
+    )  # COMPACT, OPTIONAL
     if PROOF_PATH_ONLY:  # group 3h T65: sections 1-3, then the proof path alone
         proof_path(pq, sd, reg, create, U, aud, DEC, sk, tusd)
         log(f"elapsed {time.time() - t0:.0f} s")

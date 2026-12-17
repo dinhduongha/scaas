@@ -183,7 +183,19 @@ def dg(d):
 
 
 def create_pool(
-    sd, fac, aud, kind, name, pool, amode, cfg_reg=None, off=False, issuer=0, feat=1 | 2 | 4 | (1 << 24), legs=()
+    sd,
+    fac,
+    aud,
+    kind,
+    name,
+    pool,
+    amode,
+    cfg_reg=None,
+    off=False,
+    issuer=0,
+    feat=1 | 2 | 4 | (1 << 24),
+    legs=(),
+    probe=False,
 ):
     """`createToken` of kind 4 or 12 / 13 on e2e's factory: e2e's TokenConfig with `maxShielded` 2^60 and the pool's
     nine fields named (`pool`: mode, hashMatrix, hashKind, ragequitMode, associationMode, aspUA, auditorLink,
@@ -224,6 +236,8 @@ def create_pool(
     data = E.cd(
         "createToken(uint8,uint64,bytes,bytes32)", ["w", "w", "b", "w"], kind, 1, E.encs([E.CFG], [c]), salt_of(name)
     )
+    if probe:  # a refusal row: eth_call only, its error raised
+        return E.call(fac, data)
     r = sd.send(fac, data, f"createToken {name} (kind {kind})")
     lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower())
     t = "0x" + lg["topics"][1][-40:]
@@ -431,6 +445,14 @@ def stage(fx, tokens=None):
     if not os.access(b, os.X_OK):
         raise SystemExit(f"POOL_VECTORS_MISSING {b}: build pqz-pool-vectors at {SET} (features prove,test-hooks,pqzh)")
     cmd = [b, "entries", "--dir", d] + (["--tokens", ",".join(tokens)] if tokens else [])
+    sc = {
+        v: {k: y for k, y in x.items() if k != "named"}
+        for v, x in SCRIPT.items()
+        if any(t["variant"] == v for t in fx["tokens"])
+    }
+    if sc:  # the chain scripts (owner ruling 2026-12-17, controller call 27)
+        json.dump(sc, open(os.path.join(d, "script.json"), "w"), indent=1)
+        cmd += ["--script", os.path.join(d, "script.json")]
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, PQZ_SET=SET))
     E.check(
@@ -655,7 +677,9 @@ class Rows:
                 E.check(False, f"{self.tk['variant']} row {r['k']} {r['entry']}: {type(e).__name__}: {str(e)[:300]}")
                 return
             self.after(r)
-            if r["entry"] in ("poolExclude", "mtxPqzPoolExclude"):
+            if r["entry"] in ("poolExclude", "mtxPqzPoolExclude") and not SCRIPT.get(self.tk["variant"], {}).get(
+                "depositAfterExclusion"
+            ):
                 try:
                     self.extra_public(f"after the exclusion of deposit {r['args']['depositNo']}")
                 except Exception as e:  # noqa: BLE001
@@ -1004,8 +1028,9 @@ def step1_witness(t, dep_no, st, dep, tk):
     r_, e1, e2, _ = K.enc_sample(seed, n)
     sk, ek = SCOPED[(dep.ua, t.lower())][1:] if t.lower() in OFF else (dep.s, dep.e)
     rest = K.dec(sk, out[:PK] + out[PK + V : PK + 2 * V])[2]
-    bal = trivial_balance(tk)
+    bal = BAL.get(t.lower(), trivial_balance(tk))  # a later deposit's T is the last one's rest (a chain script)
     v = bal - rest
+    BAL[t.lower()] = rest
     u, vs = K.encrypt(pks, [K.digits(x) for x in ([v, rest] + ([v] if aud else []))], r_, e1, e2)
     E.check(
         u + b"".join(vs) == out, f"step 1 of deposit {dep_no}: Enc(seed) = the statement's out (v {v:,}, rest {rest:,})"
@@ -1019,6 +1044,9 @@ def step1_witness(t, dep_no, st, dep, tk):
         + bytes(K.digits(v))
         + bytes(K.digits(rest))
     )
+
+
+BAL = {}  # token -> the depositor's balance after its last step 1
 
 
 def trivial_balance(tk):
@@ -1039,7 +1067,7 @@ def main():
     ap.add_argument("--reuse", help="<registry>,<factory> of a previous run on the same copy: skip e2e.py's deploy")
     ap.add_argument(
         "--group",
-        choices=("A", "B", "C", "R", "P", "N"),
+        choices=("A", "B", "C", "R", "P", "N", "S", "T"),
         default="B",
         help="B: the fixture's tokens (a precompile-profile registry); A: CHAIN_DERIVED p2 on the cache path; C: kind 13 "
         "CHAIN_DERIVED with the link; P: the precompile's rows by eth_call; N: a chain without the pool rows",
@@ -1053,6 +1081,8 @@ def main():
     DEPLOY_ONLY[0] = a.deploy_only
     GROUP[0] = a.group
     STATE[0], ONLY[0] = a.state, (a.only.split(",") if a.only else None)
+    if a.group == "N":  # the kind 4 / 5 releases' guard refusal is the row there (controller call 27 (1))
+        E.EXPECT_REFUSED.update({4: E.PG.SCHEDULE_NOT_IN_FORCE, 5: E.PG.SCHEDULE_NOT_IN_FORCE})
     try:
         if a.reuse:
             reuse(a.reuse)
@@ -1278,6 +1308,23 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     if GROUP[0] == "N":
         no_pool_rows(sd, fac, aud, U)
         return
+    if GROUP[0] in ("S", "T"):
+        seats(sd)
+        ROLES["router"] = "0x" + E.words(E.call(fac, E.cd("govRouter()", [])))[0][12:].hex()
+        toks = scripted(pq, sd, fac, aud, U)
+        fx = fixture(reg, [(n, k, t, U["alice"].ua) for n, k, t in toks], [(U[n], f"pool_e2e: e2e's {n}") for n in
+                     ("alice", "bob", "aud", "carol")])  # fmt: skip
+        d, ent = stage(fx)
+        E.log(f"stage: {sum(len(x['rows']) for x in ent['tokens'])} rows in {d}")
+        load_errors()
+        by_ua = {"0x" + U[n].ua.hex(): U[n] for n in ("alice", "bob", "aud", "carol")}
+        fxt = {x["address"]: x for x in fx["tokens"]}
+        for tk in ent["tokens"]:
+            E.check(
+                tk["spends"] == SCRIPT[tk["variant"]]["named"], f"{tk['variant']}: the stage's spends = the script's"
+            )
+            Rows(pq, sd, reg, U, d, dict(fxt[tk["address"]], **tk), by_ua).run()
+        return
     st = json.load(open(STATE[0])) if STATE[0] and os.path.exists(STATE[0]) else None
     if st:  # a resumed run (--state): the tokens and seats of the first, their records rebuilt from the test seeds
         ROLES.update(st["roles"])
@@ -1340,6 +1387,48 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
 
 
 STATE, ONLY = [None], [None]
+SCRIPT = {}  # variant -> its chain script for the stage (`entries --script`; owner ruling 2026-12-17, call 27)
+# the note `WITHDRAW` spends at A0C0L0U0 (pqzh fixture.rs `spend_note`: W + FEE + CHANGE): the one-denomination token's
+# denomination, so its public deposit's note is the one the public withdraw spends; the stage refuses another value
+W_NOTE = 0x0012_3456_789A + 12_345 + 600_000_123_456
+
+
+def _script(name, **x):
+    x["named"] = ([x["excluded"]] if "excluded" in x else []) + x.get("spends", [])
+    SCRIPT[name] = x
+
+
+def scripted(pq, sd, fac, aud, U):
+    """The flows the one-spend plan does not take (Task 28 Step 1), each token with its chain script. Group S (registry
+    B, the precompile path): a kind 4 DEFAULT token (its form's hidden withdraw, a ragequit of each payout, no public
+    deposit), a kind 4 token of one denomination (a public deposit, then the public withdraw of its note), kind 13
+    CHAIN_DERIVED with the link (the excluded depositor's ragequit, a deposit after each exclusion). Group T (registry A,
+    the cache path): CHAIN_DERIVED p2 at poolAssocStep() = 2, two step 2s out of order, the exclusions' empty paths."""
+    out = []
+    form = lambda t: "WITHDRAW-HIDDEN" if TOK.view(t, "poolWithdrawForm") == 1 else "WITHDRAW-COMMIT"  # noqa: E731
+    if GROUP[0] == "S":
+        n = "k4-precompile-default"
+        t = create_pool(sd, fac, aud, 4, n, dict(mode=0, hashMatrix=0, ragequitMode=0, associationMode=0), 2)
+        E.check(TOK.view(t, "poolOn"), f"{n}: poolOn() true")
+        fund(sd, t, U["alice"].ua, FUND)
+        _script(n, spends=[form(t), "RAGEQUIT-PUB", "RAGEQUIT-HID"], public=False)
+        out.append((n, 4, t))
+        n = "k4-precompile-mds-all-A0C0L0U0-d2"
+        cfg = dict(mode=1, hashMatrix=0, ragequitMode=0, associationMode=0, denominations=[W_NOTE], maxFee=MAX_FEE)
+        t = create_pool(sd, fac, aud, 4, n, cfg, 0)
+        fund(sd, t, U["alice"].ua, FUND)
+        _script(n, spends=["WITHDRAW@public"])
+        out.append((n, 4, t))
+        n, k, t = make(pq, sd, fac, aud, U, (13, False, 0, CHAIN, True, True, True))
+        _script(n, spends=[form(t)], excluded="RAGEQUIT-PUB", depositAfterExclusion=True)
+        out.append((n, k, t))
+    else:
+        n, k, t = make(pq, sd, fac, aud, U, (12, False, 1, CHAIN, True, False, True))
+        E.check(TOK.view(t, "poolAssocStep") == 2, f"{n}: poolAssocStep() = 2 first")
+        _script(n, spends=["WITHDRAW", "RAGEQUIT-PUB"], excluded="RAGEQUIT-PUB", outOfOrder=True,
+                depositAfterExclusion=True)  # fmt: skip
+        out.append((n, k, t))
+    return out
 
 
 def save(st):
@@ -1420,18 +1509,23 @@ def precompile_rows():
 
 
 def no_pool_rows(sd, fac, aud, U):
-    """A chain whose schedule has no pool rows (PQP-0003's probe): a DEFAULT token created with poolOn() false, a
-    CUSTOM one refused at creation."""
-    t = create_pool(
-        sd, fac, aud, 4, "k4-nopool-default", dict(mode=0, hashMatrix=0, ragequitMode=0, associationMode=0), 2
-    )
-    E.check(not TOK.view(t, "poolOn"), "no pool rows: DEFAULT created, poolOn() false")
+    """A chain whose schedule has no pool rows (controller call 27 (1)): the kind 4 / 5 releases refused by the publish
+    guard (e2e.py's rows, `PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`); a DEFAULT token of kind 12, which the deploy publishes
+    there, created with poolOn() false; a CUSTOM one refused at creation."""
+    for k in (4, 5):
+        E.check(k in E.SKIP_KINDS, f"no pool rows: kind {k}'s release not published (the guard's refusal)")
+    seats(sd)
+    reg, iss, feat = [0, 0, 0, E.kc("scaas.onchain.terms"), 0], E.pad(ROLES["issuer"]), 1 | 2 | 4 | (1 << 5) | (1 << 24)
+    t = create_pool(sd, fac, aud, 12, "k12-nopool-default", dict(mode=0, hashMatrix=0, ragequitMode=0,
+                    associationMode=0), 2, reg, issuer=iss, feat=feat)  # fmt: skip
+    E.check(not TOK.view(t, "poolOn"), "no pool rows: kind 12 DEFAULT created, poolOn() false")
     cfg = dict(mode=1, hashMatrix=0, ragequitMode=0, associationMode=0, denominations=DENOMS, maxFee=MAX_FEE)
     try:
-        create_pool(sd, fac, aud, 4, "k4-nopool-custom", cfg, 2)
-        E.check(False, "no pool rows: CUSTOM refused at creation")
-    except Exception as e:  # noqa: BLE001
-        E.check(True, f"no pool rows: CUSTOM refused at creation ({str(e)[-160:]})")
+        create_pool(sd, fac, aud, 12, "k12-nopool-custom", cfg, 2, reg, issuer=iss, feat=feat, probe=True)
+        E.check(False, "no pool rows: kind 12 CUSTOM refused at creation")
+    except RuntimeError as e:
+        want = "0x" + E.keccak256(b"PoolUnsupportedOnThisChain()")[:4].hex()
+        E.check(want in str(e), "no pool rows: kind 12 CUSTOM refused at creation, PoolUnsupportedOnThisChain()")
 
 
 if __name__ == "__main__":
