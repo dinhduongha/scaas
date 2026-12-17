@@ -345,6 +345,10 @@ là một blob SSTORE2 (CTR-UA-0077), một giao dịch tốn khoảng 6.4 M ở
 - Đường xây [suy luận]: các patch round-3 dùng chung cho hai bậc (các chỗ framing là cùng các hàm); phía gốc có sẵn
   các hàng catalog Falcon-1024; sau đó là hiệu chuẩn L1 ở mỗi `k`, giới hạn input, vectors, và một kind L2. Là quyết
   định của chủ dự án.
+- **Phán quyết của chủ dự án (2026-12-17):** `fndsa1024-multi`, khi xây, phải có soundness của proof trên 128 bit;
+  không xây trên bộ tham số 128 bit đã công bố. Mức và mô hình do spec của nó đặt
+  ([CTR-UA-0076](../decisions/CTR-UA-0076.md), Change ngày 2026-12-17). Điều kiện kích hoạt không đổi: có nhóm thật
+  dùng key Falcon-1024. Vậy kind này chờ phần việc của §10, và của §13 nếu mức đó phải đứng được trong QROM.
 
 ## 13. ROM và QROM
 

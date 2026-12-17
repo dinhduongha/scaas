@@ -350,6 +350,10 @@ With each member's key as an SSTORE2 blob (CTR-UA-0077), one transaction costs a
 - Build path [inference]: the round-3 patches are shared between the two degrees (the framing sites are the same
   functions); upstream ships Falcon-1024 catalog rows; then the L1 calibration at each `k`, the input limit, vectors,
   and an L2 kind. An owner decision.
+- **Owner ruling (2026-12-17):** `fndsa1024-multi`, when built, must have a proof soundness above 128 bits; it is
+  not built on the published 128-bit parameter set. The level and its model are set by its spec
+  ([CTR-UA-0076](../decisions/CTR-UA-0076.md), its Change of 2026-12-17). The trigger is unchanged: real groups
+  holding Falcon-1024 keys. So the kind waits on §10's work, and on §13's if the level is to hold in the QROM.
 
 ## 13. ROM and QROM
 
