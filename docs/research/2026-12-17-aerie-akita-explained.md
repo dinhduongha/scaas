@@ -325,7 +325,6 @@ With each member's key as an SSTORE2 blob (CTR-UA-0077), one transaction costs a
   Merkle root the registry holds). That changes the relation: new research, a new proof system id (§11.1).
 - The calldata per record is the salt only (40 B); keys and messages are the verifier's inputs.
 
-
 ### 11.1 Keys committed instead of passed [inference]
 
 Nothing here is prototyped or measured.

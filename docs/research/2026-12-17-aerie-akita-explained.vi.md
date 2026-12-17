@@ -321,7 +321,6 @@ là một blob SSTORE2 (CTR-UA-0077), một giao dịch tốn khoảng 6.4 M ở
   registry giữ). Việc này đổi quan hệ: nghiên cứu mới, proof system id mới (§11.1).
 - Calldata cho mỗi bản ghi chỉ là salt (40 B); key và message là đầu vào của verifier.
 
-
 ### 11.1 Cam kết key thay vì truyền key [suy luận]
 
 Chưa có prototype hay số đo nào.
