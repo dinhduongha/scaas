@@ -1034,7 +1034,9 @@ def g_summary():
         say(
             f"record: relayed by the node: tx {n['tx']} block {n['block']}: receipt {n['receipt']:,}, its block {n['block_gas']:,} ({n['txs_in_block']} tx)"
         )
-    say(f"record: memory peaks {st.get('peaks')}; after two verdicts at once {st.get('peaks_two')}")
+    # two starts, two workloads (review R1 D-8): each peak is since its own start, the keystore's scrypt in both
+    say(f"record: memory peaks: first start, two verdicts at once asked of the verifier directly {st.get('peaks_two')}; "
+        f"second start, the node's relayed debit then the Q10 verdicts one at a time {st.get('peaks')}")  # fmt: skip
     done("summary")
 
 
@@ -1369,7 +1371,7 @@ def g_verdict():
                 break
         check(len(rows) == 2, f"Q10: both gas rows measured, each debit paired with its fillers ({len(rows)} of 2)")
         peaks = {svc: peak(cid(svc)) for svc in ("scaas-node", "scaas-pqz-verifier")}
-        say(f"memory peaks since the last start (cgroup memory.peak): {peaks}")
+        say(f"memory peaks of the second start (the node's relayed debit, the Q10 verdicts one at a time): {peaks}")
         vlog = logs(cid("scaas-pqz-verifier"))
         check(tok.lower() in vlog.lower(), "the verifier's log names the token it signed for (the node asked it, F7)")
     finally:
