@@ -496,7 +496,6 @@ class ComposeStatic(unittest.TestCase):
             "scaas-node": ("/dev/tcp/127.0.0.1/9108", "/healthz", " 200 ", "/dev/tcp/$$HOSTNAME/8547"),
             "scaas-pqz-verifier": ("/dev/tcp/$$HOSTNAME/8547",),
         }
-        self.assertNotIn("127.0.0.1/8547", " ".join(self.both["scaas-pqz-verifier"]["healthcheck"]["test"]), "B-2")
         for name, a in self.both.items():
             hc = a.get("healthcheck", {})
             t = " ".join(hc.get("test", []))
@@ -504,6 +503,7 @@ class ComposeStatic(unittest.TestCase):
             for w in want[name]:
                 self.assertIn(w, t, f"P7: {name}'s health check probes {w}")
             self.assertNotRegex(t, r"(\|\||;)\s*(true|exit 0)|^CMD(-SHELL)? (true|exit 0)", f"P7: {name} always passes")
+        self.assertNotIn("127.0.0.1/8547", " ".join(self.both["scaas-pqz-verifier"]["healthcheck"]["test"]), "B-2")
 
     def test_p6_init_reaps_and_forwards_signals(self):
         """Review B-5: each binary runs under Docker's init, so `stop` delivers SIGTERM (PID 1 of a namespace ignores a
