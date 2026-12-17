@@ -764,8 +764,8 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
     with a `job_id`; `scaas-node/src/gateway.rs` queues gateway operations with `job_id = None`; `docs/node/gateway.md`
     step 9 promises G2 (durable once 202). Fix in the node: retry or report a gateway operation as a pulled job is.
   - [ ] **The verifier's memory limit at the other sets** (review B-3 of the bundle): the limit is set from a
-    `memory.peak` reading at `n2304-kmax4096` only (two verdicts at once, the keystore at the accepted scrypt
-    maximum); `n2048-kmax1024` and `n2560-kmax16384` are unmeasured by owner ruling 2026-12-17 (only the n2304
+    `memory.peak` reading at `n2304-kmax4096` only (two starts, each with the keystore at the accepted scrypt
+    maximum: one taking two verdicts at once, one the node's relayed debit and verdicts one at a time); `n2048-kmax1024` and `n2560-kmax16384` are unmeasured by owner ruling 2026-12-17 (only the n2304
     image built and run in the review's fix round); `n2816-kmax65536` has one reading taken before that ruling
     (270,573,568 B, its image labelled `86222dc02-dirty`, `docker/runs/2026-12-16-docker-bundle-e2e.txt`), no pool
     circuits at that set. Read `memory.peak` at each with `docker/e2e.sh`

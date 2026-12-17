@@ -2,9 +2,9 @@
 # docker/e2e.sh from a clean state, twice (Task 7 Step 3), then once on Task 8's rebuilt images and limits (G-run);
 # then the review's fix round (2026-12-17): run 4 at n2816-kmax65536 before the owner ruled the round to n2304-kmax4096
 # only, run 5 at n2304-kmax4096 on the final tree (51d8ec0bf; the commits after it touch no file of either image's
-# context). From run 4 the harness writes the verifier's keystore at the accepted scrypt maximum (n 2^18 r 8 p 4,
-# 256 MiB; runs 1-3 had scrypt n 2^15, 8 MiB) and asks two verdicts at once, so runs 4-5 peaks are not comparable
-# with runs 1-3.
+# context); run 6 after the re-review R1 fixes (63dc0b2a0). From run 4 the harness writes the verifier's keystore at
+# the accepted scrypt maximum (n 2^18 r 8 p 4, 256 MiB; runs 1-3 had scrypt n 2^15, 8 MiB) and asks two verdicts at
+# once, so runs 4-6 peaks are not comparable with runs 1-3.
 # The copy: pqz-core/nethermind/chain/copy.sh (project pqzcopy, network pqzcopy_net 10.76.22.0/24: signer .10, follower
 # .11, nginx proxy .12), nethermind/nethermind:2.2.0 stock, chain 1337, Clique period 2, block gas limit 200,000,000,
 # Amsterdam from timestamp 1; never the live stack. Each run's directory is a mktemp -d under the git-ignored
@@ -79,7 +79,24 @@ gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0xa
 relayed by the node: tx 0xad5a80998bd4e61e347ba8971656513854c8b4ca32507e4255dd93efe16fcf95 block 266: receipt 35,169,316, its block 21,263,940 (1 tx)
 memory peaks {'scaas-node': 11096064, 'scaas-pqz-verifier': 271024128}; after two verdicts at once {'scaas-node': 10297344, 'scaas-pqz-verifier': 270630912}
 
-# Memory (B-3): the verifier's limit, 768m, stays: its peak at n2304-kmax4096 with the keystore at the accepted
-# scrypt maximum and two verdicts at once is 271,024,128 B (258.5 MiB, run 5), about 3x under it; the node's
-# 11,096,064 B under 256m. The n2816-kmax65536 reading (run 4, 270,573,568 B) has no pool circuits at that set.
-# n2048-kmax1024 and n2560-kmax16384 are unmeasured by owner ruling 2026-12-17 (TODO.md).
+## run 6 (re-review R1 fix round: commit 63dc0b2a0, node and n2304-kmax4096 images rebuilt at it, the other sets not
+## rebuilt (owner ruling); fee file opt-in by docker-compose.fee.yml, D-10's negative; limits 256m / 768m)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 78 ok, 0 FAIL; deploy 43 s; teardown done; rc 0
+two verdicts asked at once, both signed ([200, 200])
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:a4a2a3653eed9ba9b91afad11a01a9bff7ae1b48ad800c92c076c3b3d5b840b5', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:5f8295d6d38b8dc16f204f7c9e6c6d55cad572153919254b8295fa6b1c3b7a14'}
+chain 1337, block 0 0x21eb2b59e9e27bca8cc0cd6dd39886f3a337366354063222eeea5c592dae9d9e, chain_uid 0xc25aa6f60818beb25207158eb66a2c99b28ed28bfdef4011a6003004739eb208, gas limit 200,000,000
+registry 0x344fEf264bDc0e29EA550ccfDa4b4983b26EEdff (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0xb4e70a77358b5ec28324565645d689b7cf1cd2a7
+UAs {'seed': '128c5add308663ccc6f0fbf172d35eb7b7187eadf9eb3bdd9ef6d8037d329ab2', 'verifier': 'c2c4776591b67e0960e641017beb94287058193c87a1e65c0c1c1b1e429b9f52', 'second': '922566cb1cf64a5693392932c2961f9d3353bd96eb2b7e1e7fa6e52eae75aede', 'alice': '916a173ba124e2585f9634b509b91cc7071d06bd2fe28525fbb3fc579486657d', 'bob': '9e2f139648e2d4f65099e25f7d69ee4689684ebc184aec293c9d5b79ac71c696'}; the node's lane 0xeb4048863824fe458449d42a631390f5fd8d4d50
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0xe4f322e3f162f09c5270968814a2f5da87947a4f615ed8efa3255420c26b23bc block 256: receipt 35,163,877, estimate 36,226,523, block 53,658,177 with 31 fillers of 40,052,000: regular 13,606,177, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0x406093bf313c06fbbf1701db6c523e5e81498c51d8d4bae305a3fc3280c8eed7 block 274: receipt 35,065,520, estimate 36,630,319, block 53,951,500 with 31 fillers of 40,052,000: regular 13,899,500, state 21,166,020
+relayed by the node: tx 0x306259a57f1ae28f4c13fdf57b7540cf986e0b8d8f10b06c7bfcd1a3a2a67a87 block 269: receipt 35,160,708, its block 21,263,940 (1 tx)
+memory peaks: first start, two verdicts at once asked of the verifier directly {'scaas-node': 10829824, 'scaas-pqz-verifier': 270258176}; second start, the node's relayed debit then the Q10 verdicts one at a time {'scaas-node': 11501568, 'scaas-pqz-verifier': 271454208}
+
+# Memory (B-3; review R1 D-8: each peak is since its own start, the keystore at the accepted scrypt maximum, n 2^18 r 8
+# p 4 = 256 MiB, read at both starts). Run 5: first start, two verdicts at once asked of the verifier directly,
+# 270,630,912 B; second start, the node's relayed debit then the Q10 verdicts one at a time, 271,024,128 B. Run 6:
+# 270,258,176 B and 271,454,208 B (258.9 MiB), the higher at the second start, not under concurrency. The verifier's
+# limit, 768m, stays, about 3x over either; the node's peak 11,501,568 B (run 6, second start: one relayed debit, one
+# verdict asked through it) under 256m. The n2816-kmax65536 reading (run 4, 270,573,568 B) has no pool circuits at
+# that set. n2048-kmax1024 and n2560-kmax16384 are unmeasured by owner ruling 2026-12-17 (TODO.md).

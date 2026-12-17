@@ -1,4 +1,4 @@
-# R mutants at commit 3fc6bd5fe (name | outcome | test)
+# R mutants at commit 136671ecf (name | outcome | test)
 A-1: fndsa-multi dropped from the lib stage's cargo line | killed | python3 -I docker/test_bundle.py static
 A-1: pqz-core/fndsa-multi not copied into the lib stage | killed | python3 -I docker/test_bundle.py static
 A-1: the service links pqz-ffi without fndsa-multi | killed | python3 -I docker/test_bundle.py static
@@ -15,10 +15,10 @@ A-8: the runtime base's review date removed | killed | python3 -I docker/test_bu
 B-2: the verifier's probe back on loopback | killed | python3 -I docker/test_bundle.py static
 B-2: the node's gateway probe removed | killed | python3 -I docker/test_bundle.py static
 B-5: the verifier without init | killed | python3 -I docker/test_bundle.py static
-B-7: the fee file's bind may create its host path | survived | python3 -I docker/test_bundle.py static
+B-7: the fee file's bind may create its host path | killed | python3 -I docker/test_bundle.py static
 B-8: the verifier's cpus fixed | killed | python3 -I docker/test_bundle.py static
 B-6: a node secret variable set empty in env.example | killed | python3 -I docker/test_bundle.py static
 D-3: the fee file mounted away from node.toml | killed | python3 -I docker/test_bundle.py static
 D-2: the seed override keeps the keystore's secrets | killed | python3 -I docker/test_bundle.py static
 D-2: the seed override keeps the password file's variable | killed | python3 -I docker/test_bundle.py static
-22 mutants, 21 killed, 1 survived (0 killed elsewhere), 0 not loaded
+22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded
