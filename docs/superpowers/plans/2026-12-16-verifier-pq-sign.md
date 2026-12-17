@@ -29,7 +29,7 @@ runner; the Nethermind copy of the [Docker plan](2026-12-16-node-verifier-docker
 **Status:** PLAN, not started (2026-12-16); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; its
 one owner question ruled the same day (owner ruling 7: a relayed debit's signers); re-reviewed the same day, its
 findings fixed; re-reviewed a second time, its findings fixed. Built on branch `verifier-pq-sign` 2026-12-16, Tasks 0
-to 6 Step 2 (Task 5 Step 3 deferred, controller call 7); VS-0014 is **BUILT**, its gas rows **PENDING**; the review
+to 6 Step 2 (Task 5 Step 3 deferred, controller call 7); VS-0014 is **BUILT**, its gas rows measured (Q10, by the Docker plan's Part C, 2026-12-17); the review
 (Task 6 Step 3) next. Everything this plan builds is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 
 **Branch:** its own worktree from `dev`, or `docker-bundle` if the owner runs the two plans as one round. Commits
@@ -157,6 +157,7 @@ that run's chain for its gas rows.
 7. **Q10 deferred to the Docker build round** (controller 2026-12-16, owner away): the Nethermind-copy measurement runs
    with the Docker plan's Part C, built after this branch. Until then the CTR-UA-0023 gas rows and
    `runs/2026-12-16-verifier-pq-sign-gas.txt` are **PENDING (Q10, Docker plan Part C)**, never a guessed figure.
+   Measured 2026-12-17 by that run (branch `docker-bundle`): the rows now hold the receipts' figures.
 8. **The verdict vectors at the other sets** (controller 2026-12-16): no vectors are generated. `tests/pq_key.rs` and
    the base's `tests/verdict_key.rs` read the default set's `pqz/n2304-kmax4096/verdict.json` at every set: they
    sign its rows' digests as given and assert nothing set-derived (no proof-system id, statement digest or per-set
@@ -345,7 +346,7 @@ under P19 and the crate's rule that the configuration holds names and paths, nev
   the service), an `OFFCHAIN` token naming it; the service in normal mode signs; the token accepts. Then Q9's
   negative, one change.
 - [ ] **Step 2:** make it pass. G-anvil.
-- [ ] **Step 3** (**deferred**, controller call 7: PENDING until the Docker plan's Part C; no figure is written
+- [x] **Step 3** (**deferred**, controller call 7; done 2026-12-17 by the Docker plan's Part C, branch `docker-bundle`: PENDING until the Docker plan's Part C; no figure is written
   before that run): Q10 on the stock Nethermind copy, through the Docker plan's Part C run with the `mldsa65`
   verifier: for each shape, named by its signer kinds, with its expected fit written before the run (a PQZ holder
   is always a PQ kind, [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016); the direct debit: an `mldsa65` holder, the `mldsa65` verifier; the relayed one

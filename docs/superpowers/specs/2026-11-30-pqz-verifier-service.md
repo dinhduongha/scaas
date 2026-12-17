@@ -264,7 +264,7 @@ for an `msig` `msigOf`).
 <a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
 [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **BUILT** on branch `verifier-pq-sign`, **UNAUDITED**; plan
 [2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md); tests:  `scaas-pqz-verifier` (`pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs`; opt-in `anvil.rs` `mldsa65_verdict_lands_on_anvil`, `verifier_ua_usable_before_it_serves`), `ua-rs` `tests/mldsa_signer.rs`, `scaas-sdk` `confidential_pqz.rs` `verdict_of_a_stored_key`, `scaas-rpc` `tests/node.rs`; the
-per-shape gas below **PENDING**, Q10 with the Docker plan's Part C). The `mldsa65` verdict fixture
+per-shape gas below measured, Q10, by the Docker plan's Part C on the stock Nethermind copy). The `mldsa65` verdict fixture
 (`scaas-pqz-verifier/tests/fixtures/verdict-mldsa65.json`, read by the service and the SDK) becomes a row of
 `smartcontracts/vectors/pqz/verdict_wire.json` with the [lean service plan](../plans/2026-12-09-pqz-verifier-service.md)'s
 Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil test ties it to Solidity.
@@ -321,8 +321,9 @@ Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil 
   line.
 - **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
   key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
-  measured 5.80 M). The per-verdict gas of a debit there is measured per shape (**PENDING**: Q10, run with the Docker
-  plan's Part C; no figure until then), named by its signer kinds, and a
+  measured 5.80 M). The per-verdict gas of a debit there is measured per shape (Q10, by the Docker plan's Part C on the stock
+  Nethermind copy, `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: direct (an `mldsa65` holder, the `mldsa65` verifier) 13.6 M regular + 21.6 M state; relayed (a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier) 13.9 M regular + 21.2 M state; both fit 2^24 and were included; the `fndsa512` and
+  `slhdsa128s` verifier shapes PENDING the `pqz-pool-l2` change), named by its signer kinds, and a
   debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
   with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
   `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
