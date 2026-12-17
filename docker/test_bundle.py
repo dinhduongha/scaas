@@ -260,6 +260,24 @@ class VerifierStatic(Common, unittest.TestCase):
             "P9: the service links pqz-ffi with the library's features",
         )
 
+    def test_p9_build_argument_is_the_pin(self):
+        """Review A-5: the lib stage compares FFI_SHA256 with the set's row of SelfTest.cs (copied into the stage), so a
+        direct `docker build --build-arg FFI_SHA256=<another hash>` fails too, not only build.sh's compare."""
+        self.assertIn("pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs", copied_sources(self.df()), "A-5: SelfTest.cs")
+        runs = stage_lines(self.df(), "lib", "RUN")
+        self.assertTrue(
+            any("SelfTest.cs" in r and "ExpectedLibrarySha256" in r and '"${FFI_SHA256}"' in r for r in runs),
+            "P9: the lib stage compares FFI_SHA256 with SelfTest.cs's ExpectedLibrarySha256",
+        )
+
+    def test_p9_service_copied_after_the_library_check(self):
+        """Review A-6: an edit of the service's crates reruns neither the library build nor its check."""
+        ins = instructions(self.df())
+        chk = next(i for i, (k, r) in enumerate(ins) if k == "RUN" and "sha256sum -c" in r)
+        for c in ("scaas-pqz-verifier", "clients/ua-rs", "clients/scaas-rpc", "clients/scaas-ct"):
+            at = next(i for i, (k, r) in enumerate(ins) if k == "COPY" and r.split()[0] == c)
+            self.assertGreater(at, chk, f"A-6: {c} copied before the library check")
+
     def test_p9_labels_from_the_build_arguments(self):
         lab = " ".join(r for k, r in instructions(self.df()) if k == "LABEL")
         for k, v in (

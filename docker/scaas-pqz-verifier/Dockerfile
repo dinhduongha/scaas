@@ -55,12 +55,6 @@ COPY pqz-core/fndsa-multi pqz-core/fndsa-multi
 COPY smartcontracts/vectors/fndsa-multi/vectors.json smartcontracts/vectors/fndsa-multi/
 COPY smartcontracts/vectors/pqz smartcontracts/vectors/pqz
 COPY smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
-# the service's own crates and the file ua-rs includes
-COPY clients/scaas-ct clients/scaas-ct
-COPY clients/scaas-rpc clients/scaas-rpc
-COPY clients/ua-rs clients/ua-rs
-COPY smartcontracts/vectors/governance/governance_bits.json smartcontracts/vectors/governance/
-COPY scaas-pqz-verifier scaas-pqz-verifier
 
 # the reviewed library of the set, from this tree (the Nethermind image's command and features, which the service's
 # pqz-ffi dependency enables too: owner 2026-12-17): its hash is required here, in the Dockerfile, not only by the script
@@ -73,11 +67,22 @@ ARG FFI_SHA256
 RUN echo "${FFI_SHA256}" | grep -Eqx '[0-9a-f]{64}' || { echo "FFI_SHA256 build arg missing or not 64 hex digits" >&2; exit 1; }
 RUN echo "${FFI_SHA256}  pqz-core/ffi/target/release/libpqz_ffi.so" | sha256sum -c - \
  || { echo "FAIL libpqz_ffi.so of ${PQZ_SET} is not the reviewed library ${FFI_SHA256}" >&2; exit 1; }
+# and FFI_SHA256 is the set's pin itself (review A-5): read here from SelfTest.cs, so a direct `docker build` given another
+# hash fails too, not only docker/build.sh's compare
+COPY pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs pqz-core/nethermind/Nethermind.Pqz/
+RUN P=$(sed -n 's/.*Set = "'"${PQZ_SET}"'",.*ExpectedLibrarySha256 = "\([0-9a-f]\{64\}\)";.*/\1/p' pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs) \
+ && { [ "$P" = "${FFI_SHA256}" ] || { echo "FAIL FFI_SHA256 ${FFI_SHA256} is not SelfTest.cs's ExpectedLibrarySha256 of ${PQZ_SET} ($P)" >&2; exit 1; }; }
 
-# the service from the same tree, at the same set
+# the service from the same tree, at the same set: its own crates copied only now (review A-6: an edit of the service
+# reruns neither the library build nor its check)
 FROM lib AS build
 ARG PQZ_SET
 ARG SELFTEST
+COPY clients/scaas-ct clients/scaas-ct
+COPY clients/scaas-rpc clients/scaas-rpc
+COPY clients/ua-rs clients/ua-rs
+COPY smartcontracts/vectors/governance/governance_bits.json smartcontracts/vectors/governance/
+COPY scaas-pqz-verifier scaas-pqz-verifier
 # the set's OP_SELFTEST hash (SelfTest.cs's ExpectedHash, the label) is the one the binary embeds and checks at start
 RUN F=smartcontracts/vectors/pqz/${PQZ_SET}/selftest.json && { [ -f "$F" ] || F=smartcontracts/vectors/pqz/selftest.json; } \
  && H=$(sed -n 's/.*"hash": *"\([0-9a-f]\{64\}\)".*/\1/p' "$F" | head -n 1) && echo "selftest ${PQZ_SET}: $H" \

@@ -33,6 +33,8 @@
 !smartcontracts/vectors/pqz/*/selftest.json
 !smartcontracts/vectors/pqz-pool/*/selftest.json
 !smartcontracts/vectors/pqz-pool/*/proofs/RAGEQUIT-PUB-A0C0L0U0-*.bin.json
+# the one pin the lib stage compares FFI_SHA256 with (review A-5)
+!pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
 !clients/scaas-ct
 !clients/scaas-rpc
 !clients/ua-rs
