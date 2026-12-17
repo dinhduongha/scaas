@@ -332,7 +332,110 @@ A = [
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A}
+# Tasks 6 and 7: the harness's own checks, each run against a bundle beside a copy that is up (E2E_DIR: a run's directory
+# after its `files` stage, the copy up, no stand-in of its own running): the stage that holds the check, the stand-in
+# started by the command itself (so a mutated stand-in is the one asked)
+E2E = "docker/e2e.py"
+COMPOSE = "docker/docker-compose.yml"
+SI = "python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py {stage}; r=$?; kill $S; exit $r"
+BUNDLE, VERDICT = SI.format(stage="bundle"), "scripts/capped sh -c " + repr(SI.format(stage="verdict"))
+T6 = [
+    (
+        "P4's variable check inspects the verifier instead of the node",
+        [
+            (
+                E2E,
+                'not any(e.startswith("SCAAS_PQZ_VERIFIER") for e in ni["Config"]["Env"]),',
+                'not any(e.startswith("SCAAS_PQZ_VERIFIER") for e in vi["Config"]["Env"]),',
+            )
+        ],
+        BUNDLE,
+        "FAIL  P4: the node has no variable of the verifier's",
+    ),
+    (
+        "the verifier started with its password in a variable",
+        [
+            (
+                COMPOSE,
+                "SCAAS_PQZ_VERIFIER_PASSWORD_FILE: /run/secrets/verifier_password",
+                "SCAAS_PQZ_VERIFIER_PASSWORD: ${SCAAS_E2E_VERIFIER_PASSWORD:-}",
+            ),
+            (
+                E2E,
+                'SCAAS_RELAY_API_KEY=secret("relay.key").decode(),',
+                'SCAAS_RELAY_API_KEY=secret("relay.key").decode(),\n        SCAAS_E2E_VERIFIER_PASSWORD=secret("verifier.password").decode(),',
+            ),
+        ],
+        BUNDLE,
+        "FAIL  P19: the password appears nowhere in the verifier's inspect",
+    ),
+    (
+        "a P7 negative on the healthy configuration",
+        [
+            (
+                E2E,
+                'os.path.join(f, "pqz-verifier-chain.toml")), "scaas-pqz-verifier"',
+                'os.path.join(f, "pqz-verifier.toml")), "scaas-pqz-verifier"',
+            )
+        ],
+        BUNDLE,
+        "FAIL  P7: a verifier pinning another chain_id",
+    ),
+    (
+        "the stand-in's key check removed",
+        [(E2E, 'if self.headers.get("authorization") != f"Bearer {key}":', "if False:")],
+        BUNDLE,
+        "FAIL  P7: a node whose pull API key variable is set but empty",
+    ),
+]
+# the teardown mutant needs no copy up: run alone, after every other run's teardown
+T6T = [
+    (
+        "the teardown removed",
+        [("docker/e2e.sh", "trap teardown EXIT\n", "")],
+        "E2E_STOP=copy sh docker/e2e.sh && E2E_STOP=copy sh docker/e2e.sh",
+        "[e2e] FAIL a pqzcopy container exists",
+    ),
+]
+T7 = [
+    (
+        "Negative 1 signed by the verifier's own key",
+        [
+            (
+                E2E,
+                "neg_sv = [sv[0], E.ml_sig(pq, second, E.P_VERDICT, vd)]",
+                "neg_sv = [sv[0], E.ml_sig(pq, own, E.P_VERDICT, vd)]",
+            )
+        ],
+        VERDICT,
+        "FAIL  Negative 1: the second mldsa65 key's verdict",
+    ),
+    (
+        "Negative 2's container given the first key",
+        [
+            (
+                E2E,
+                'SCAAS_PQZ_VERIFIER_KEYSTORE_PATH=os.path.join(T, "files", "second.json"),',
+                'SCAAS_PQZ_VERIFIER_KEYSTORE_PATH=os.path.join(T, "files", "verifier.json"),',
+            ),
+            (
+                E2E,
+                'SCAAS_PQZ_VERIFIER_PASSWORD_PATH=os.path.join(T, "files", "second.password"),',
+                'SCAAS_PQZ_VERIFIER_PASSWORD_PATH=os.path.join(T, "files", "verifier.password"),',
+            ),
+        ],
+        VERDICT,
+        "FAIL  Negative 2: 200",
+    ),
+    (
+        "the no-signature check removed (a fixture log that holds one)",
+        [(E2E, 'return re.search(r"[0-9a-fA-F]{256,}", text) is not None', "return False")],
+        STATIC,
+        "P18: a log holding a signature",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")

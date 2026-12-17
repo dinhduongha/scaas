@@ -5,6 +5,7 @@
   python3 docker/test_bundle.py image     the images docker/build.sh built (docker image inspect, docker run)
 Each test names the property of the plan it checks (P1 ... P21). Standard library only. UNAUDITED."""
 
+import importlib.util
 import json
 import os
 import re
@@ -709,8 +710,25 @@ class NodeImage(Image, unittest.TestCase):
     REFUSAL = "read /etc/scaas-node/node.toml"
 
 
+class HarnessStatic(unittest.TestCase):
+    """docker/e2e.py's own checks that a fixture can drive (plan Task 7 Step 4)."""
+
+    def test_p18_signature_search_finds_one(self):
+        # by path, under a name of its own: `e2e` is the on-chain scripts' module (smartcontracts/evm/script/pqz/e2e.py)
+        spec = importlib.util.spec_from_file_location("bundle_e2e", ROOT / "docker" / "e2e.py")
+        e2e = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(e2e)
+        sig = "ab" * 3309  # an ML-DSA-65 signature's length
+        self.assertTrue(e2e.holds_signature(f'INFO verdict signed sig="0x{sig}"'), "P18: a log holding a signature")
+        self.assertTrue(e2e.holds_signature(f'{{"signature": "{sig}"}}'), "P18: an answer holding one without 0x")
+        self.assertFalse(
+            e2e.holds_signature('{"error": "NOT_THIS_VERIFIER", "detail": "token 0x' + "1" * 40 + '"}'),
+            "P18: a refusal naming addresses and hashes only",
+        )
+
+
 KINDS = {
-    "static": [NodeStatic, VerifierStatic, SecretStatic, ComposeStatic, BuildStatic],
+    "static": [NodeStatic, VerifierStatic, SecretStatic, ComposeStatic, BuildStatic, HarnessStatic],
     "image": [NodeImage, VerifierImage, Canary],
 }
 
