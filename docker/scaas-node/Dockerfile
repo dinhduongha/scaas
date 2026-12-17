@@ -21,12 +21,14 @@ RUN C=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml) && V=$(rustc -
  && echo "rust toolchain: $V (rust-toolchain.toml: $C)" \
  && [ "$C" = "$RUSTUP_TOOLCHAIN" ] && [ "$V" = "rustc 1.100.1 (20ddd0171 2026-11-25)" ]
 # the vendored crates (falcon-rs through ua-rs) checked against their pins before any cargo command; `check core` reads
-# every package of the group, the forge libraries and their links included
+# every package of the group (scripts/vendor.sh's core rows: Aerie and Akita too), the forge libraries and their links
 COPY scripts/vendor.sh scripts/
 COPY vendor/falcon-rs-0.3.1 vendor/falcon-rs-0.3.1
 COPY vendor/falcon-rs-0.4.0 vendor/falcon-rs-0.4.0
 COPY vendor/openzeppelin-contracts-5.7.0 vendor/openzeppelin-contracts-5.7.0
 COPY vendor/forge-std-1.17.0 vendor/forge-std-1.17.0
+COPY vendor/aerie-49b6c21 vendor/aerie-49b6c21
+COPY vendor/akita-e023b6a vendor/akita-e023b6a
 COPY smartcontracts/evm/lib smartcontracts/evm/lib
 RUN sh scripts/vendor.sh check core
 # the crates, and the files their sources include

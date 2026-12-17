@@ -67,7 +67,7 @@ needs; Part D does not block it.
 
 ## Facts this plan rests on (read on `dev` 5d5c4d1ab; Task 0 confirms each)
 
-- **F1.** The verifier links `pqz-ffi` statically (`features = ["pqzl-rust"]`, one `set-<set>` per build). There is
+- **F1.** The verifier links `pqz-ffi` statically (`features = ["pqzl-rust", "fndsa-multi"]` since owner ruling 6, one `set-<set>` per build). There is
   no `libpqz_ffi.so` in its binary. Its own guard is the start-up `OP_SELFTEST` against the set's `selftest.json`.
 - **F2.** The verifier has two routes, both `POST`; it has no health route. `main` binds the listener only after the
   keystore opened, every `rpc_urls` endpoint answered the pinned `chain_id`, and `check_pins` passed (the self-test,
@@ -547,3 +547,17 @@ ARCH-POS-0045 is confirmed `owner: yes`.
    `mldsa87` rollover row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says). The shapes with a
    cheaper verifier (`fndsa512`, `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens
    the verifier kinds lands. P18's relayed positive uses a classical envelope signer.
+
+## Owner ruling (2026-12-17, on the review of the merged tree)
+
+6. **The verifier links the Nethermind image's library** (review rows A-1, D-1, F-2): the merge of `dev` moved the
+   Nethermind library line to `pqzl-rust,set-<set>,fndsa-multi` and its `SelfTest.cs` pins with it, so a library built
+   without `fndsa-multi` can match no pin. `scaas-pqz-verifier` enables `pqz-ffi`'s feature `fndsa-multi`: the service
+   links exactly the library the Nethermind image builds and `SelfTest.cs` pins. The verifier image's `lib` stage uses
+   the Nethermind image's recipe exactly: the same cargo line and features, and its inputs (`pqz-core/fndsa-multi`, the
+   vector file `smartcontracts/vectors/fndsa-multi/vectors.json`, the vendor trees `aerie-49b6c21` and `akita-e023b6a`).
+   Both images copy every row of `scripts/vendor.sh`'s core group, so `vendor.sh check core` passes in each. Static
+   tests read the cargo line and its inputs from `pqz-core/nethermind/Dockerfile`, the core rows from
+   `scripts/vendor.sh` and the features from `scaas-pqz-verifier/Cargo.toml`, so the next drift is red in CI's `static`
+   step. This is a crate edit (`Cargo.toml`, `Cargo.lock` by cargo), with the crate's own tests and clippy. Owner ruling 1
+   still holds; this ruling extends it.

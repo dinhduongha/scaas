@@ -39,7 +39,10 @@ k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "ar
 zeroize = "1"
 async-trait = "0.1"
 axum = "0.8"
-pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust"] }
+# `fndsa-multi` (owner 2026-12-17, the docker bundle's review A-1 / F-2): the library this crate links is the one the
+# Nethermind image builds (pqz-core/nethermind/Dockerfile's ffi line, `pqzl-rust,set-<set>,fndsa-multi`), so the verifier
+# image's library check (docker/scaas-pqz-verifier/Dockerfile) is on exactly what the service links and SelfTest.cs pins
+pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust", "fndsa-multi"] }
 # the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
 scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
 pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }

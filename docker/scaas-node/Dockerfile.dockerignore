@@ -7,6 +7,8 @@
 !vendor/falcon-rs-0.4.0
 !vendor/openzeppelin-contracts-5.7.0
 !vendor/forge-std-1.17.0
+!vendor/aerie-49b6c21
+!vendor/akita-e023b6a
 !smartcontracts/evm/lib
 !clients/scaas-rpc
 !clients/ua-rs

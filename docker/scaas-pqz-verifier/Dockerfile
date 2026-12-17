@@ -34,6 +34,8 @@ COPY vendor/falcon-rs-0.3.1 vendor/falcon-rs-0.3.1
 COPY vendor/falcon-rs-0.4.0 vendor/falcon-rs-0.4.0
 COPY vendor/openzeppelin-contracts-5.7.0 vendor/openzeppelin-contracts-5.7.0
 COPY vendor/forge-std-1.17.0 vendor/forge-std-1.17.0
+COPY vendor/aerie-49b6c21 vendor/aerie-49b6c21
+COPY vendor/akita-e023b6a vendor/akita-e023b6a
 COPY smartcontracts/evm/lib smartcontracts/evm/lib
 RUN sh scripts/vendor.sh check core
 # the PQZ core as pqz-core/nethermind/Dockerfile's rust stage copies it, and the vectors pqz-ffi's build reads
@@ -47,6 +49,10 @@ COPY pqz-core/pqzl/rust pqz-core/pqzl/rust
 COPY pqz-core/stmt pqz-core/stmt
 COPY pqz-core/pqzh/ligero pqz-core/pqzh/ligero
 COPY pqz-core/ffi pqz-core/ffi
+# fndsa512-multi: the crate pqz-ffi's feature fndsa-multi builds (over the vendored Aerie and Akita above) and the vector
+# file its build reads OP_SELFTEST's kat-1 from (the Nethermind rust stage's inputs)
+COPY pqz-core/fndsa-multi pqz-core/fndsa-multi
+COPY smartcontracts/vectors/fndsa-multi/vectors.json smartcontracts/vectors/fndsa-multi/
 COPY smartcontracts/vectors/pqz smartcontracts/vectors/pqz
 COPY smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
 # the service's own crates and the file ua-rs includes
@@ -56,11 +62,11 @@ COPY clients/ua-rs clients/ua-rs
 COPY smartcontracts/vectors/governance/governance_bits.json smartcontracts/vectors/governance/
 COPY scaas-pqz-verifier scaas-pqz-verifier
 
-# the reviewed library of the set, from this tree (the Nethermind image's command): its hash is required here, in the
-# Dockerfile, not only by the script
+# the reviewed library of the set, from this tree (the Nethermind image's command and features, which the service's
+# pqz-ffi dependency enables too: owner 2026-12-17): its hash is required here, in the Dockerfile, not only by the script
 FROM rust AS lib
 ARG PQZ_SET
-RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET} \
+RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET},fndsa-multi \
  && sha256sum target/release/libpqz_ffi.so
 # (declared after the build, so a changed pin reruns only this check)
 ARG FFI_SHA256

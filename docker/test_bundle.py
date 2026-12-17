@@ -68,6 +68,33 @@ def copied_sources(src):
     return out
 
 
+def vendor_core():
+    """scripts/vendor.sh's core group: the directories of its PINS rows `core|<directory>|...`."""
+    pins = re.search(r"^PINS='\n(.*?)^'", text(ROOT / "scripts/vendor.sh"), re.MULTILINE | re.DOTALL).group(1)
+    return {r.split("|")[1] for r in pins.splitlines() if r.startswith("core|")}
+
+
+def stage_lines(src, stage, keyword):
+    """The `keyword` lines of one stage (FROM ... AS <stage> up to the next FROM)."""
+    out, cur = [], None
+    for kw, rest in instructions(src):
+        if kw == "FROM":
+            w = rest.split()
+            cur = w[2] if len(w) == 3 and w[1].upper() == "AS" else None
+        elif kw == keyword and cur == stage:
+            out.append(rest)
+    return out
+
+
+def ffi_cargo_line(runs):
+    """The `cargo build ...` command of pqz-core/ffi's library (up to the next `&&`)."""
+    for r in runs:
+        m = re.search(r"cd pqz-core/ffi && (cargo build[^&]*)", r)
+        if m:
+            return " ".join(m.group(1).split())
+    return None
+
+
 def sh(*cmd, **kw):
     return subprocess.run(cmd, check=False, capture_output=True, text=True, **kw)
 
@@ -160,6 +187,17 @@ class Common:
                     a == bad or a.startswith((bad + "/", ".env")) or f"/{bad}" in a, f"P3: {a} admits {bad}"
                 )
 
+    def test_p8_vendor_rows_are_vendor_sh_core_group(self):
+        """The vendor packages the Dockerfile copies and its ignore file admits are scripts/vendor.sh's core rows, read
+        from its PINS (review A-1: a package added to the group stops `check core` in the stage)."""
+        core = vendor_core()
+        self.assertTrue(core, "scripts/vendor.sh's core rows")
+        copied = {c.split("/", 1)[1] for c in copied_sources(self.df()) if c.startswith("vendor/")}
+        self.assertEqual(copied, core, "P8: the vendor packages copied = vendor.sh's core group")
+        ig = ignore_lines(D / self.NAME / "Dockerfile.dockerignore")
+        admitted = {x[len("!vendor/") :] for x in ig if x.startswith("!vendor/")}
+        self.assertEqual(admitted, core, "P8: the vendor packages admitted = vendor.sh's core group")
+
     def test_p15_no_push_in_the_scripts(self):
         for p in [D / "build.sh", D / self.NAME / "Dockerfile"]:
             self.assertNotRegex(text(p), r"docker (image )?push|buildx [^\n]*--push", f"P15: {p.name} pushes")
@@ -195,6 +233,32 @@ class VerifierStatic(Common, unittest.TestCase):
         self.assertTrue(lib < chk < svc, "P9: the library checked after its build and before the service's")
         st = next((i for i, r in enumerate(runs) if "selftest.json" in r and "SELFTEST" in r), None)
         self.assertTrue(st is not None and st < svc, "P9: the self-test label is the hash the binary embeds")
+
+    def test_p9_library_is_the_nethermind_images(self):
+        """Owner ruling 2026-12-17 (review A-1 / D-1 / F-2): the lib stage builds the library with the Nethermind image's own
+        cargo line and from its inputs, read from pqz-core/nethermind/Dockerfile (not copied), and the service links
+        pqz-ffi with that line's features, so the library checked is the one the service links and SelfTest.cs pins."""
+        nm = text(NM)
+        want = ffi_cargo_line(stage_lines(nm, "ffi", "RUN"))
+        self.assertTrue(want, "the Nethermind ffi stage's cargo line")
+        self.assertEqual(ffi_cargo_line(self._runs()), want, "P9: the lib stage's cargo line = the Nethermind image's")
+        # the inputs of the Nethermind image's library: its rust stage's copies from the context
+        ins = [[x for x in r.split() if not x.startswith("--")][0].lstrip("/") for r in stage_lines(nm, "rust", "COPY")]
+        self.assertIn("pqz-core/fndsa-multi", ins, "the Nethermind rust stage's inputs")
+        copies = copied_sources(self.df())
+        for i in ins:
+            if i != "vendor":  # the packages, by test_p8_vendor_rows_are_vendor_sh_core_group
+                self.assertIn(i, copies, f"P9: the Nethermind library's input {i} not in the lib stage")
+        feats = set(re.search(r"--features (\S+)", want).group(1).split(",")) - {"set-${PQZ_SET}"}
+        dep = re.search(
+            r"^pqz-ffi = \{[^\n]*features = \[([^\]]*)\]", text(ROOT / "scaas-pqz-verifier/Cargo.toml"), re.M
+        )
+        self.assertTrue(dep, "scaas-pqz-verifier's pqz-ffi dependency")
+        self.assertEqual(
+            set(re.findall(r'"([^"]+)"', dep.group(1))),
+            feats,
+            "P9: the service links pqz-ffi with the library's features",
+        )
 
     def test_p9_labels_from_the_build_arguments(self):
         lab = " ".join(r for k, r in instructions(self.df()) if k == "LABEL")
