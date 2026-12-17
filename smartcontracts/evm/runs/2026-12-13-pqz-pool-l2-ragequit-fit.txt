@@ -1,0 +1,52 @@
+# pqz-pool L2 Task 30: the ragequit's fit per depositor kind on a real chain (owner 2026-12-13). UNAUDITED.
+# Status 2026-12-17: the offline part is built (the row list, the verdicts, the gas columns, the self-test, the mutants);
+# the chain run (Step 4) has not run. It stops on one item for the controller (below) and has open build work.
+
+## step | commit | rc | counts
+red (Step 2)  | before 6500a588b | 2 | `ragequitfit.py self-test`: no such file
+self-test     | 6500a588b        | 0 | 25 checks ok
+mutants       | 6500a588b        | 0 | 5 mutants, 5 killed, 0 survived (runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
+image n2048   | 051ab596b        | 0 | scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024 (build-image.sh, PQZ_SET=n2048-kmax1024)
+
+## the rows (ragequitfit.py rows --set <set>; read from pool-ceilings.json, priced by the record's schedule)
+set            | rows | single-key | msig | hidden unfit
+n2048-kmax1024 | 108  | 96         | 12   | read by `rows --set n2048-kmax1024`
+n2304-kmax4096 | 108  | 96         | 12   | 28: mldsa65 and mldsa87 on the cache (every hidden shape), fndsa1024 (A0C0L0U0 p2, A0C1L0U0 p2), the msig at w 10,195,070 (every hidden shape)
+The public msig rows at n2304-kmax4096 p2 are overFigure (figure 2,538,058 / 2,573,078 under op 12's 2,627,000): the
+band the owner accepted (over the 7825-margin figure, under 2^24); they are expected to land.
+
+## mutants (POOL_TASK=30; each killed by `ragequitfit.py self-test`)
+fit-any-revert-is-cap    | killed | ProofRejected() is not the cap; an unfunded sender is not the cap; out of gas below the cap
+fit-accepted-unfit-ok    | killed | an unfit row that lands: ACCEPTED_UNDER_BOUND
+fit-control-not-required | killed | a refusal without its landed control: NO_CONTROL
+fit-gas-from-estimate    | killed | the gas columns from the receipt, the block and the trace
+fit-row-list-by-hand     | killed | a row added to the fixture appears
+
+## the n2048-kmax1024 image (docker image inspect)
+tag scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024, id 9b78c3ddedb0, built from 051ab596b, never pushed (RepoDigests [])
+scaas.pqz.ffi.sha256=6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90
+scaas.pqz.selftest=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d (= n2048-kmax1024's ExpectedHash)
+PQZ-START pool_rows=46; Nethermind 2.2.0+1d2aff00
+
+## the stop: a valid proof at the verifier's maximum proof length
+The property asks each row's proof "built at the verifier's maximum proof length for the shape". The bound
+(pqzh_ligero max_len_rows) is the Merkle multiproof's worst case: t columns spread so that no two share a node at any
+level. The columns are drawn by Fiat-Shamir from the transcript, so the prover cannot choose them; an honest proof is
+shorter (n2304-kmax4096 RAGEQUIT-PUB mds: 165,096 B on the copy against the bound 168,088 B; RAGEQUIT-HID 205,624 B
+against 208,408 B). A padded proof is not an honest one (the verifier parses the proof by its length; the vectors'
+negatives refuse a proof one byte short or over the bound; a zero-padded proof under the bound was not tried), so
+padding does not give the row its chain verdict. Options for the controller: (a) honest proofs, the gap to the bound priced per row (16 gas per
+byte of calldata, 64 at the floor, and op 12's length charge 3 per 32 B) and named beside the row's verdict; (b) the
+longest of K honest proofs per row (closer, still under the bound; the gap still priced); (c) the rows run at the
+bound only by arithmetic (no chain verdict for the last bytes). Not chosen here.
+
+## open build work (named, not designed around)
+- depositors of every kind as PQZ holders: mldsa44 / mldsa65 / mldsa87 on the cache (cacheExpandedKey parts), fndsa512
+  and fndsa1024 (a signer from clients/clientkeys' pq.js: e2e.py's mldsa.mjs signs ML-DSA-44 / 65 only), an msig at the
+  largest registrable w (10,195,070 at n2304-kmax4096, 9,091,586 at n2048-kmax1024: a member set whose worst case lands
+  in the band);
+- the n2048-kmax1024 deploy (e2e.py at that set's build) and the copy at that set (this image, the record's
+  2026-12-13-t13-pool-n2048-kmax1024 schedule);
+- the trace: the copy's RPC has the Debug namespace off (debug_traceTransaction refused), so the authorization column
+  needs a copy started with it on;
+- the soft configuration's OFFCHAIN rows on a node with no plugin (nethermind/nethermind:2.2.0 is present locally).
