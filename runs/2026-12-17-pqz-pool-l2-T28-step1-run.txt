@@ -181,3 +181,11 @@ pqz-pool-vectors --check n2304-kmax4096 (no --script) | 516367500 | 0 | every st
   gas 57,908 .. 58,112 on chain against the pin's `_calldataGas` 18,656 (+39.3 k; regular +38.6 k);
   mtxPoolDepositHidden's 1,047,780 .. 1,050,980 against 1,013,468 (+34.5 k; regular +33.6 k). Not cold access, not the
   intrinsic cost, not the forwarder (poolExclude's +4.3 k is the forwarder). No pin moved.
+
+## The stage's chain scripts at the other sets (the ruling's affected steps; each set's own build, feature set-<set>)
+set             | build                                                                      | --check                        | unit tests
+n2304-kmax4096  | --features prove,test-hooks,pqzh                                           | byte-identical                 | script_tests green
+n2048-kmax1024  | --no-default-features --features pqzl-rust,set-n2048-kmax1024,prove,test-hooks,pqzh | byte-identical | 5 passed
+n2560-kmax16384 | --no-default-features --features pqzl-rust,set-n2560-kmax16384,prove,test-hooks,pqzh | byte-identical | 5 passed
+(A first attempt set PQZ_SET alone, which selects nothing: the set is a cargo feature; those runs were at n2304 and
+are not counted.)
