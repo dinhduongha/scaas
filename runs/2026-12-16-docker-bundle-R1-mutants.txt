@@ -2,3 +2,7 @@
 D-10: the fee file mounted by the bundle again, from /dev/null | killed | python3 -I docker/test_bundle.py static
 D-10: the fee override defaults an unset path to /dev/null | killed | python3 -I docker/test_bundle.py static
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# R1 mutants at commit 9fbfd481e (name | outcome | test)
+E-1: the label's status back to the configured untracked mode | killed | python3 -I docker/test_bundle.py static
+A-2: the label without the verifier's files outside its context | killed | python3 -I docker/test_bundle.py static
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

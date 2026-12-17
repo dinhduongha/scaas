@@ -626,6 +626,12 @@ R1 = [
         STATIC,
         "R1 A-2: a change to pqz-core/nethermind/Dockerfile marks the verifier -dirty",
     ),
+    (
+        "E-3: the context copies untracked files that no ignore rule names again",
+        [(BUILD, "git ls-files -cz -- $paths", "git ls-files -coz --exclude-standard -- $paths")],
+        "python3 -I docker/test_bundle.py image context_is_a_copy",
+        "A-4: seed.words in the context",
+    ),
 ]
 
 TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1}

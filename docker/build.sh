@@ -49,15 +49,16 @@ label() {
 }
 
 # the context of image $1 into the empty directory $2, always a copy (review A-4: one mode, whatever vendor/ holds): the
-# tracked and the untracked-but-not-ignored files under the paths the image's ignore file admits (a git-ignored .env,
-# *.secret or keystore under an admitted directory never reaches a build stage), the vendor packages copied (links
-# followed, F10), the core group installed and checked. Prints the context path.
+# tracked files (the index: a new file is `git add`ed first) under the paths the image's ignore file admits, in their
+# work-tree state; an untracked file, git-ignored or not (a .env, *.secret, seed.words or keystore under an admitted
+# directory), never reaches a build stage (review R1 E-3); the vendor packages copied (links followed, F10), the core
+# group installed and checked. Prints the context path.
 context() {
     paths=$(admitted "$1")
     c=$2/ctx
     mkdir -p "$c/vendor"
     # shellcheck disable=SC2086 # one pattern per word: the admitted paths hold no space
-    git ls-files -coz --exclude-standard -- $paths | tar -c --null -T - | tar -x -C "$c"
+    git ls-files -cz -- $paths | tar -c --null -T - | tar -x -C "$c"
     sed -n 's/^!vendor\/\([^/]*\)$/\1/p' "docker/$1/Dockerfile.dockerignore" | while read -r P; do
         cp -RL "vendor/$P" "$c/vendor/"
     done

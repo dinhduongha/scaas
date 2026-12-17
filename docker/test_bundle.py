@@ -946,18 +946,28 @@ class Canary(unittest.TestCase):
 
 
 class Context(unittest.TestCase):
-    """Review A-4 / E-3: every build's context is the copy of the admitted paths (one mode), and a git-ignored file under
-    an admitted directory (an operator's .env, a *.secret) is not in it. Needs vendor/ (scripts/vendor.sh)."""
+    """Review A-4 / E-3 / R1 E-3: every build's context is the copy of the admitted paths (one mode), and neither a
+    git-ignored file under an admitted directory (an operator's .env, a *.secret) nor an untracked one that no ignore
+    rule names (a seed.words, a verifier.password) is in it: the copy holds tracked files only. Needs vendor/
+    (scripts/vendor.sh)."""
 
     def test_p3_context_is_a_copy_without_ignored_files(self):
         import tempfile
 
-        planted = [ROOT / "scaas-node/.env", ROOT / "scaas-node/canary-docker-bundle.secret"]
+        planted = [
+            ROOT / "scaas-node/.env",
+            ROOT / "scaas-node/canary-docker-bundle.secret",
+            ROOT / "scaas-node/seed.words",
+            ROOT / "scaas-node/verifier.password",
+        ]
         for f in planted:
             self.assertFalse(f.exists(), f"{f} exists: this test does not overwrite it")
         try:
             for f in planted:
                 f.write_text("canary\n")
+            # the control: the last two are untracked and ignored by no rule (R1 E-3), so only the copy keeps them out
+            for f in planted[2:]:
+                self.assertEqual(sh("git", "check-ignore", "-q", str(f), cwd=ROOT).returncode, 1, f"{f.name} ignored")
             with tempfile.TemporaryDirectory() as d:
                 ctx = Path(build_context("scaas-node", d))
                 self.assertNotEqual(ctx.resolve(), ROOT, "A-4: the context is a copy, never the work tree")
