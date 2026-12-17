@@ -203,7 +203,9 @@ case $tgt in
                 CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-pqz7}" genesis.pqz0.json; } \
                 >>"$LOG" 2>&1 || fail "the copy did not start (copy.sh, see the log)"
             # the signer (no rate limit): its address read from docker-compose.copy.yml, the one copy (Fable D P3-6)
-            SIGNER_IP=$(awk '/^  signer:/{s=1} s && /ipv4_address:/{print $2; exit}' "$CS/docker-compose.copy.yml")
+            # (its subnet's default there, or COPY_SUBNET when set: copy.sh's second-copy variable)
+            SIGNER_IP=$(awk '/^  signer:/{s=1} s && /ipv4_address:/{print $2; exit}' "$CS/docker-compose.copy.yml" |
+                sed "s/\${COPY_SUBNET:-\([0-9.]*\)}/${COPY_SUBNET:-\\1}/")
             [ -n "$SIGNER_IP" ] || fail "no signer ipv4_address in docker-compose.copy.yml"
             PQ_RPC=http://$SIGNER_IP:8545
             for i in $(seq 120); do
