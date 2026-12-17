@@ -140,9 +140,10 @@ T3 = [
     ),
     (
         "env.example: a literal secret value",
-        [(ENV_EX, "SCAAS_GATEWAY_SECRET=\n", "SCAAS_GATEWAY_SECRET=s3cr3t-value\n")],
+        # an active assignment (review R1 B-14: the node's secret variables are commented out since B-6)
+        [(ENV_EX, "\nSCAAS_PQZ_VERIFIER_PASSWORD_PATH=\n", "\nSCAAS_PQZ_VERIFIER_PASSWORD_PATH=s3cr3t-value\n")],
         STATIC,
-        "P2: SCAAS_GATEWAY_SECRET has a value off the fixed list",
+        "P2: SCAAS_PQZ_VERIFIER_PASSWORD_PATH has a value off the fixed list",
     ),
     (
         "env.example: a machine path",
@@ -529,7 +530,8 @@ R = [
         "B-2: the verifier's probe back on loopback",
         [(DC, VER_TEST, "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]\n")],
         STATIC,
-        ": B-2",
+        # P7's own-address assertion runs before B-2's since 0580825cc (review R1 B-14)
+        "P7: scaas-pqz-verifier's health check probes /dev/tcp/$$HOSTNAME/8547",
     ),
     (
         "B-2: the node's gateway probe removed",
