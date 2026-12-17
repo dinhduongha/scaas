@@ -644,18 +644,38 @@ R2 = [
         STATIC,
         "R2 E-3: a directory at an indexed file path must refuse the context",
     ),
+]
+
+# re-review R3 (row A-9, P3): one single-change mutant per safeguard of the context archive (replaces R2's second,
+# which changed two guards at once)
+R3 = [
     (
-        "E-3: only directories refused and the archive's error ignored",
-        [
-            (BUILD, '[ -L "$f" ] || [ -f "$f" ] ||', '[ ! -d "$f" ] ||'),
-            (BUILD, '|| fail "the context archive ($2/ctx.tar)"', "|| :"),
-        ],
+        "A-9: a deleted indexed file passes the path check (only directories refused)",
+        [(BUILD, '[ -L "$f" ] || [ -f "$f" ] ||', '[ ! -d "$f" ] ||')],
         STATIC,
-        "R2 E-3: a deleted indexed file (an archive error) must refuse it",
+        "R3 A-9: the path check refuses a deleted file",
+    ),
+    (
+        "A-9: the archive's error ignored",
+        [(BUILD, '|| fail "the context archive ($2/ctx.tar)"', "|| :")],
+        STATIC,
+        "R3 A-9: the archive's own refusal",
+    ),
+    (
+        "A-9: the extraction's error ignored",
+        [(BUILD, '|| fail "the context extraction ($2/ctx.tar)"', "|| :")],
+        STATIC,
+        "R3 A-9: an extraction error must refuse the context",
+    ),
+    (
+        "A-9: --no-recursion dropped",
+        [(BUILD, "tar -c --null --no-recursion -T", "tar -c --null -T")],
+        STATIC,
+        "R3 A-9: the context archive recurses",
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1, "R2": R2}
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1, "R2": R2, "R3": R3}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")

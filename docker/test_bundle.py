@@ -713,9 +713,11 @@ class BuildStatic(unittest.TestCase):
             for c in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "t")):
                 self.assertEqual(sh(*g, *c, cwd=tmp).returncode, 0, c)
 
-            def context(n):
+            def context(n, prep=None):
                 out = tmp / f"out{n}"
                 out.mkdir()
+                if prep:
+                    prep(out)
                 return sh("sh", str(tmp / "docker/build.sh"), "context", "scaas-node", str(out), cwd=tmp), out / "ctx"
 
             p, ctx = context(0)
@@ -732,8 +734,25 @@ class BuildStatic(unittest.TestCase):
             p, _ = context(2)
             self.assertNotEqual(p.returncode, 0, "R2 E-3: a deleted indexed file (an archive error) must refuse it")
             self.assertIn("scaas-node/README.md", p.stderr, "R2 E-3: the refusal names the path")
+            self.assertIn("not a file in the work tree", p.stderr, "R3 A-9: the path check refuses a deleted file")
+            # R3 A-9: a clean tree passes the path check; the archive, then the extraction, made to fail on their own
+            (tmp / "scaas-node/README.md").write_text("tracked\n")
+            p, _ = context(3, lambda out: (out / "ctx.tar").mkdir())
+            self.assertNotEqual(p.returncode, 0, "R3 A-9: an archive error must refuse the context")
+            self.assertIn("FAIL the context archive", p.stderr, "R3 A-9: the archive's own refusal")
+            p, _ = context(4, lambda out: ((out / "ctx").mkdir(), (out / "ctx/scaas-node").write_text("x\n")))
+            self.assertNotEqual(p.returncode, 0, "R3 A-9: an extraction error must refuse the context")
+            self.assertIn("FAIL the context extraction", p.stderr, "R3 A-9: the extraction's own refusal")
         finally:
             shutil.rmtree(tmp)
+
+    def test_p3_context_archive_never_recurses(self):
+        """Review R3 A-9: the context's archive line carries --no-recursion. Behind the path check (only regular files
+        and links reach tar, and tar stores a link without following it) no fixture can hand tar a directory, so this
+        defence in depth is checked on the line itself."""
+        lines = [x for x in text(D / "build.sh").splitlines() if re.match(r"\s*tar -c\b", x)]
+        self.assertEqual(len(lines), 1, "one archive line in context()")
+        self.assertIn("--no-recursion", lines[0].split(), "R3 A-9: the context archive recurses")
 
     def test_p14_log_emptied_under_the_lock(self):
         """Review A-7: a second build waiting on the lock never empties the running build's log."""
