@@ -6,7 +6,9 @@
 #   docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait   both
 # or COMPOSE_PROFILES in docker/.env (from docker/env.example). The images are docker/build.sh's local tags, never pulled
 # and never built here. Every secret comes from a `secrets:` file or a variable passed by name: no value in this file.
-# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy).
+# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy);
+# the fee file's, empty, gives the node no fee table. A host path that does not exist stops `up` (no directory made).
+# The verifier from a BIP-39 seed file instead of its keystore: add -f docker/docker-compose.seed.yml.
 # Two trust roles (ARCH-POS-0039): the verdict key reaches the verifier only, the lane key the node only. UNAUDITED.
 name: scaas-bundle
 
@@ -17,8 +19,20 @@ services:
     profiles: [node]
     # node.toml (read-only) and the lane keystore (a secret); the store on the node's own volume (`store init` first)
     command: ["--config", "/etc/scaas-node/node.toml"]
+    # Docker's init as PID 1: `stop` reaches the node with SIGTERM
+    init: true
     volumes:
-      - ${SCAAS_NODE_CONFIG_PATH:-/dev/null}:/etc/scaas-node/node.toml:ro
+      - type: bind
+        source: ${SCAAS_NODE_CONFIG_PATH:-/dev/null}
+        target: /etc/scaas-node/node.toml
+        read_only: true
+        bind: { create_host_path: false }
+      # node.toml's fee_file = "node.fee.toml" reads this file (beside node.toml, NODE-JOB-0037)
+      - type: bind
+        source: ${SCAAS_NODE_FEE_PATH:-/dev/null}
+        target: /etc/scaas-node/node.fee.toml
+        read_only: true
+        bind: { create_host_path: false }
       - node-store:/var/lib/scaas
     secrets:
       - node_lane_keystore
@@ -29,14 +43,17 @@ services:
       - SCAAS_RELAY_API_KEY
     ports:
       - 127.0.0.1:${SCAAS_NODE_GATEWAY_PORT:-8547}:8547
-    # healthy once the admin listener answers /healthz: it binds after the store, the registry line and the pull
-    # endpoint's node_config were read (node.toml: admin_bind = "127.0.0.1:9108")
+    # healthy once the admin listener answers /healthz (it binds after the store, the registry line and the pull
+    # endpoint's node_config were read; node.toml: admin_bind = "127.0.0.1:9108") and the gateway accepts on the
+    # container's own address (a gateway_bind on loopback serves no one: never healthy)
     healthcheck:
       test:
         - CMD
         - bash
         - -c
-        - exec 3<>/dev/tcp/127.0.0.1/9108 && printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9108 && printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+          && exec 4<>/dev/tcp/$$HOSTNAME/8547
       interval: 10s
       timeout: 5s
       retries: 3
@@ -48,7 +65,7 @@ services:
     # peak 10.4 MiB in the e2e run (gateway + submit, one debit; cgroup memory.peak): the limit leaves room for a
     # busier lane and its store
     mem_limit: 256m
-    cpus: 2
+    cpus: ${SCAAS_NODE_CPUS:-2}
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
@@ -61,8 +78,13 @@ services:
     # pqz-verifier.toml (read-only; bind = "0.0.0.0:8547"); the keystore and its password file (secrets): the
     # environment holds the password file's path, never the password (P19)
     command: ["/etc/scaas-pqz-verifier/pqz-verifier.toml"]
+    init: true
     volumes:
-      - ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}:/etc/scaas-pqz-verifier/pqz-verifier.toml:ro
+      - type: bind
+        source: ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}
+        target: /etc/scaas-pqz-verifier/pqz-verifier.toml
+        read_only: true
+        bind: { create_host_path: false }
     secrets:
       - verifier_keystore
       - verifier_password
@@ -71,9 +93,10 @@ services:
     ports:
       - 127.0.0.1:${SCAAS_PQZ_VERIFIER_PORT:-8550}:8547
     # no health route (F2): the listener binds only after the key, the pinned chain_id, the self-test and the
-    # registry's checks passed, so an accepted connection is a start that passed
+    # registry's checks passed, so an accepted connection is a start that passed; on the container's own address, so a
+    # bind on loopback (the crate's example) serves no one and never turns healthy
     healthcheck:
-      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]
+      test: [CMD, bash, -c, exec 3<>/dev/tcp/$$HOSTNAME/8547]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -85,7 +108,7 @@ services:
     # peak 210 MiB in the e2e run (start with scrypt, one mldsa65 verdict and its PQZ verify): concurrency = 2 doubles
     # the verify
     mem_limit: 768m
-    cpus: 2
+    cpus: ${SCAAS_PQZ_VERIFIER_CPUS:-2}
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }

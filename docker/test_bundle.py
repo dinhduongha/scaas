@@ -356,18 +356,22 @@ class SecretStatic(unittest.TestCase):
 
 
 COMPOSE = D / "docker-compose.yml"
+SEED = D / "docker-compose.seed.yml"
 SERVICES = {"node": "scaas-node", "verifier": "scaas-pqz-verifier"}
 
 
-def compose_config(*profiles, env=None):
-    """`docker compose config --format json` of the bundle for these profiles, with an empty env file (an operator's
-    docker/.env is never read here) and no COMPOSE_* variable of the caller."""
+def compose_config(*profiles, env=None, extra=()):
+    """`docker compose config --format json` of the bundle for these profiles (and the override files `extra`), with an
+    empty env file (an operator's docker/.env is never read here) and no COMPOSE_* variable of the caller."""
     import tempfile
 
     e = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "SCAAS_", "PQZ_SET"))}
     e.update(env or {})
     with tempfile.NamedTemporaryFile("w", suffix=".env") as f:
-        args = ["docker", "compose", "-f", str(COMPOSE), "--env-file", f.name]
+        args = ["docker", "compose", "-f", str(COMPOSE)]
+        for x in extra:
+            args += ["-f", str(x)]
+        args += ["--env-file", f.name]
         for p in profiles:
             args += ["--profile", p]
         p = sh(*args, "config", "--format", "json", env=e)
@@ -469,10 +473,14 @@ class ComposeStatic(unittest.TestCase):
             self.assertTrue(lg.get("options", {}).get("max-file"), f"P6: {name} log files bounded")
 
     def test_p7_own_health_checks(self):
+        # review B-2 / D-5: the listener others use is probed on the container's own address ($HOSTNAME, which
+        # `compose config` prints escaped as $$HOSTNAME; the container's test reads $HOSTNAME), so a service whose
+        # configuration binds loopback never turns healthy; the node's admin listener stays on its loopback
         want = {
-            "scaas-node": ("/dev/tcp/127.0.0.1/9108", "/healthz", " 200 "),
-            "scaas-pqz-verifier": ("/dev/tcp/127.0.0.1/8547",),
+            "scaas-node": ("/dev/tcp/127.0.0.1/9108", "/healthz", " 200 ", "/dev/tcp/$$HOSTNAME/8547"),
+            "scaas-pqz-verifier": ("/dev/tcp/$$HOSTNAME/8547",),
         }
+        self.assertNotIn("127.0.0.1/8547", " ".join(self.both["scaas-pqz-verifier"]["healthcheck"]["test"]), "B-2")
         for name, a in self.both.items():
             hc = a.get("healthcheck", {})
             t = " ".join(hc.get("test", []))
@@ -480,6 +488,56 @@ class ComposeStatic(unittest.TestCase):
             for w in want[name]:
                 self.assertIn(w, t, f"P7: {name}'s health check probes {w}")
             self.assertNotRegex(t, r"(\|\||;)\s*(true|exit 0)|^CMD(-SHELL)? (true|exit 0)", f"P7: {name} always passes")
+
+    def test_p6_init_reaps_and_forwards_signals(self):
+        """Review B-5: each binary runs under Docker's init, so `stop` delivers SIGTERM (PID 1 of a namespace ignores a
+        signal it has no handler for) instead of waiting the grace period and killing."""
+        for name, a in self.both.items():
+            self.assertIs(a.get("init"), True, f"B-5: {name} under init")
+
+    def test_p6_cpus_from_variables(self):
+        """Review B-8: the CPU limit of each service is a variable with a default (a one-CPU host refuses cpus: 2)."""
+        for var, name in (("SCAAS_NODE_CPUS", "scaas-node"), ("SCAAS_PQZ_VERIFIER_CPUS", "scaas-pqz-verifier")):
+            self.assertIn("${" + var + ":-", self.raw, f"B-8: {name}'s cpus from {var}")
+            got = compose_config("node", "verifier", env={var: "1"})["services"][name]
+            self.assertEqual(float(got["cpus"]), 1.0, f"B-8: {var}=1")
+            self.assertIn(var + "=", text(D / "env.example"), f"B-8: env.example names {var}")
+
+    def test_p7_binds_never_create_a_host_path(self):
+        """Review B-7: a mistyped host path is an error of `up`, never an empty directory created and mounted."""
+        for name, a in self.both.items():
+            for v in a.get("volumes", []):
+                if v["type"] == "bind":
+                    self.assertIs(v.get("bind", {}).get("create_host_path"), False, f"B-7: {name} {v['target']}")
+                    self.assertTrue(v.get("read_only"), f"{name} {v['target']} read-only")
+
+    def test_p4_fee_file_beside_the_nodes_configuration(self):
+        """Review D-3: node.toml's `fee_file` is read beside it (relative to its directory): the bundle mounts the fee
+        file at /etc/scaas-node/node.fee.toml, read-only, the node only, from its own path variable."""
+        n, v = self.both["scaas-node"], self.both["scaas-pqz-verifier"]
+        fee = [x for x in n.get("volumes", []) if x["target"] == "/etc/scaas-node/node.fee.toml"]
+        self.assertEqual(len(fee), 1, "D-3: the node's fee file mounted beside node.toml")
+        self.assertTrue(fee[0].get("read_only"), "D-3: read-only")
+        self.assertIn("${SCAAS_NODE_FEE_PATH:-/dev/null}", self.raw, "D-3: from SCAAS_NODE_FEE_PATH")
+        self.assertIn("SCAAS_NODE_FEE_PATH=", text(D / "env.example"), "D-3: env.example names it")
+        self.assertFalse([x for x in v.get("volumes", []) if "scaas-node" in x["target"]], "D-3: the node's only")
+
+    def test_p4_p21_seed_file_override(self):
+        """Review D-2 / F-3: docker/docker-compose.seed.yml gives the verifier the seed-file source (VS-0014 (b)) in place
+        of the keystore and its password: one secret of the verifier only, its one variable the file's path."""
+        cfg = compose_config("node", "verifier", extra=(SEED,))
+        n, v = cfg["services"]["scaas-node"], cfg["services"]["scaas-pqz-verifier"]
+        self.assertEqual({x["source"] for x in v.get("secrets", [])}, {"verifier_seed"}, "D-2: the seed file only")
+        self.assertEqual(
+            v.get("environment"),
+            {"SCAAS_PQZ_VERIFIER_MNEMONIC_FILE": "/run/secrets/verifier_seed"},
+            "D-2, P21: the verifier's one variable is the seed file's path",
+        )
+        self.assertEqual({x["source"] for x in n.get("secrets", [])}, {"node_lane_keystore"}, "P4: the node's only")
+        self.assertIn(
+            "${SCAAS_PQZ_VERIFIER_SEED_PATH:-/dev/null}", text(SEED), "D-2: from SCAAS_PQZ_VERIFIER_SEED_PATH"
+        )
+        self.assertIn("SCAAS_PQZ_VERIFIER_SEED_PATH=", text(D / "env.example"), "D-2: env.example names it")
 
     def test_p11_lists_no_single_url_no_endpoint(self):
         for f in tracked_docker_files():
