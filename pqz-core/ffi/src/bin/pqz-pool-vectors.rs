@@ -2640,7 +2640,8 @@ struct Tok {
     form: u8,
     assoc: u8,
     assoc_step: u8,
-    denom: u64,
+    /// the first denomination; none on a `DEFAULT` token (its public deposit refused, PQP-0024)
+    denom: Option<u64>,
     pi: h::Dom,
     psid: [u8; 32],
     value_psid: [u8; 32],
@@ -2843,8 +2844,9 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
             assoc: c.n("associationMode")? as u8,
             assoc_step: t.n("assocStep")? as u8,
             denom: match c.arr("denominations")?.first() {
-                Some(J::Num(x)) => x.parse().map_err(|_| e("denominations"))?,
-                _ => return Err(e("no denomination: the public deposit needs one")),
+                Some(J::Num(x)) => Some(x.parse().map_err(|_| e("denominations"))?),
+                None => None,
+                _ => return Err(e("denominations")),
             },
             pi,
             psid,
@@ -3104,7 +3106,13 @@ impl Tr {
         Ok(idx)
     }
     /// `PATH` of `leaf` at `i` over the stored siblings; its last node, required to be `want`
-    fn path_call(&self, i: u32, leaf: &D8, want: &D8, calls: &mut Vec<J>) -> Result<(), String> {
+    fn path_call(
+        &self,
+        i: u32,
+        leaf: &D8,
+        want: &D8,
+        calls: &mut Vec<J>,
+    ) -> Result<Vec<u8>, String> {
         let out = self.call("PATH", &path_in(self.mx(), i, leaf, &self.path(i)), calls)?;
         if dec8(&out[64 * (DEPTH - 1)..]) != *want {
             return Err(format!(
@@ -3112,7 +3120,31 @@ impl Tr {
                 self.name
             ));
         }
-        Ok(())
+        Ok(out)
+    }
+    /// the leaf at index `i` by one `PATH` over the stored nodes (`poolAssocStep` 2's stored-node write at the deposit's
+    /// number): the next index is [`Tr::path_insert`]; another fills the unwritten leaves below it with `0^8` (an
+    /// unwritten node reads `z_h`) or writes an unwritten one (step 2s landing out of order; the chain script)
+    fn path_put(&mut self, i: u32, leaf: D8, calls: &mut Vec<J>, rec: bool) -> Result<u32, String> {
+        let at = i as usize;
+        if at == self.leaves.len() {
+            return self.path_insert(leaf, calls, rec);
+        }
+        if at < self.leaves.len() && self.leaves[at] != ZERO8 {
+            return Err(format!("{}: the leaf at {i} is written", self.name));
+        }
+        if at > self.leaves.len() {
+            self.leaves.resize(at + 1, ZERO8);
+        }
+        self.leaves[at] = leaf;
+        self.tree = Tree::new(self.m);
+        for l in &self.leaves {
+            self.tree.insert(*l).map_err(|_| "tree full")?;
+        }
+        if rec {
+            self.path_call(i, &leaf, &self.root(), calls)?;
+        }
+        Ok(i)
     }
     /// the next leaf inserted by one `PATH` over its stored siblings (`poolAssocStep` 2)
     fn path_insert(&mut self, leaf: D8, calls: &mut Vec<J>, rec: bool) -> Result<u32, String> {
@@ -3143,12 +3175,136 @@ impl Tr {
         for l in &self.leaves {
             self.tree.insert(*l).map_err(|_| "tree full")?;
         }
-        self.set = true;
+        if !two {
+            return if rec {
+                self.path_call(i, &ZERO8, &self.root(), calls).map(|_| ())
+            } else {
+                Ok(())
+            };
+        }
+        // the frontier's repair as the token's (PqzPoolTree.excludeFrontier): at h = floor(log2(N xor i)), N the next
+        // index, frontier[0] = 0^8 at 0, frontier[h] = the second PATH's node at level h from 1 to 31; a later APPEND
+        // then reads it (the chain script's deposit after an exclusion)
         if rec {
-            self.path_call(i, &ZERO8, &self.root(), calls)?;
+            let out = self.path_call(i, &ZERO8, &self.root(), calls)?;
+            let (mut h, mut x) = (0usize, (self.leaves.len() as u64) ^ u64::from(i));
+            while x > 1 {
+                h += 1;
+                x >>= 1;
+            }
+            if h == 0 {
+                self.front[0] = ZERO8;
+            } else if h < DEPTH {
+                self.front[h] = dec8(&out[64 * (h - 1)..]);
+            }
         }
         Ok(())
     }
+}
+
+/// A token's chain script (owner ruling 2026-12-17, the pool L2 plan's controller call 27): the chain drivers' flows the
+/// one-spend plan does not take, read from `entries --script FILE` (an object keyed by variant). Never in the committed
+/// vectors: without `--script` every token takes [`plan`]'s spend and the stage's output is unchanged.
+/// `spends`: the spend kinds by name (`WITHDRAW`, …), each `@public` (the public deposit's note) and / or `+relay` (the
+/// paid relayer's form: `relayer`, the fee to `feeRecipient`); `public`: false for no public deposit (a `DEFAULT`
+/// token); `excluded`: a ragequit kind, deposit 0's, spent after the exclusions; `depositAfterExclusion`: a public
+/// deposit after each exclusion; `outOfOrder`: the first two step 2s swapped.
+#[derive(Clone)]
+struct Sc {
+    spends: Vec<(PoolName, bool, bool)>,
+    public: bool,
+    excluded: Option<PoolName>,
+    after_exclusion: bool,
+    out_of_order: bool,
+    relayer: [u8; 20],
+    fee_recipient: [u8; 32],
+}
+
+impl Default for Sc {
+    fn default() -> Sc {
+        Sc {
+            spends: vec![],
+            public: true,
+            excluded: None,
+            after_exclusion: false,
+            out_of_order: false,
+            relayer: [0; 20],
+            fee_recipient: [0; 32],
+        }
+    }
+}
+
+fn pool_name(s: &str) -> Result<PoolName, String> {
+    PoolName::ALL
+        .into_iter()
+        .find(|n| n.name() == s)
+        .ok_or(format!("--script: no spend kind {s}"))
+}
+
+/// the `--script` file: `(variant, script)` rows; unknown keys refused
+fn scripts_of(j: &J) -> Result<Vec<(String, Sc)>, String> {
+    let J::Obj(o) = j else {
+        return Err("--script: not an object".into());
+    };
+    let flag = |v: &J, k: &str| -> Result<bool, String> {
+        match v.get(k) {
+            None => Ok(false),
+            Some(J::Bool(b)) => Ok(*b),
+            _ => Err(format!("--script {k}: not a bool")),
+        }
+    };
+    let mut out = Vec::new();
+    for (variant, v) in o {
+        let J::Obj(f) = v else {
+            return Err(format!("--script {variant}: not an object"));
+        };
+        const KEYS: [&str; 7] = [
+            "spends",
+            "public",
+            "excluded",
+            "depositAfterExclusion",
+            "outOfOrder",
+            "relayer",
+            "feeRecipient",
+        ];
+        if let Some((k, _)) = f.iter().find(|(k, _)| !KEYS.contains(&k.as_str())) {
+            return Err(format!("--script {variant}: unknown key {k}"));
+        }
+        let mut sc = Sc::default();
+        for x in v.arr("spends").unwrap_or(&[]) {
+            let J::Str(x) = x else {
+                return Err(format!("--script {variant}: a spend is not a string"));
+            };
+            let relay = x.ends_with("+relay");
+            let x = x.trim_end_matches("+relay");
+            let public = x.ends_with("@public");
+            sc.spends
+                .push((pool_name(x.trim_end_matches("@public"))?, public, relay));
+        }
+        if sc.spends.iter().filter(|x| x.1).count() > 1 {
+            return Err(format!("--script {variant}: more than one @public spend"));
+        }
+        sc.public = v.get("public").is_none() || flag(v, "public")?;
+        if let Ok(x) = v.s("excluded") {
+            sc.excluded = Some(pool_name(x)?);
+        }
+        sc.after_exclusion = flag(v, "depositAfterExclusion")?;
+        sc.out_of_order = flag(v, "outOfOrder")?;
+        if v.get("relayer").is_some() {
+            sc.relayer = v
+                .b("relayer")?
+                .try_into()
+                .map_err(|_| "--script relayer: not 20 bytes")?;
+            sc.fee_recipient = v.w("feeRecipient")?;
+        }
+        if sc.spends.iter().any(|x| x.2) && sc.relayer == [0; 20] {
+            return Err(format!(
+                "--script {variant}: a +relay spend without a relayer"
+            ));
+        }
+        out.push((variant.clone(), sc));
+    }
+    Ok(out)
 }
 
 /// one row of the script: the entry, its named arguments, the statement and proof (none for a refusal or step 1's op 1)
@@ -3172,7 +3328,11 @@ fn script(
     refusals: &[PoolName],
     types: &Types,
     recipient: &[u8; 32],
+    sc: Option<&Sc>,
 ) -> Result<Vec<Row>, String> {
+    let sc0 = Sc::default();
+    let scripted = sc.is_some();
+    let sc = sc.unwrap_or(&sc0);
     let e = |m: String| format!("{}: {m}", t.variant);
     let (m, mname) = (t.m, t.mname);
     let mut cid = [0u8; 32];
@@ -3223,9 +3383,54 @@ fn script(
         t: t.dep.t.clone(),
         bal: t.dep.bal,
     };
-    // the deposits: one per spend, step 1 (op 1 to the sink) then step 2 (op 8)
+    // the deposits: one per spend, step 1 (op 1 to the sink) then step 2 (op 8); a chain script's: one per spend of a
+    // hidden note, the excluded depositor's ragequit first, the step 2s of the first two swapped when it asks
+    let hid: Vec<(PoolName, bool)> = if scripted {
+        sc.excluded
+            .iter()
+            .map(|&n| (n, false))
+            .chain(sc.spends.iter().filter(|x| !x.1).map(|x| (x.0, x.2)))
+            .collect()
+    } else {
+        spends.iter().map(|&n| (n, false)).collect()
+    };
     let mut notes = Vec::new();
-    for (k, &n) in spends.iter().enumerate() {
+    // step 2 of one deposit (the note APPEND; CHAIN_DERIVED at poolAssocStep 2 its association PATH at its number)
+    macro_rules! step2 {
+        ($n:expr, $dep_no:expr, $x2:expr, $cm:expr, $relay:expr) => {{
+            let (n, dep_no, mut x2, cm, relay) = ($n, $dep_no, $x2, $cm, $relay);
+            let leaf_ix = tree.append(cm.map(Fq), &mut calls, rec)?;
+            let mut after2 = vec![];
+            if chain2 {
+                asp.path_put(dep_no as u32, asp_leaf(dep_no), &mut calls, rec)?;
+                after2.push(("assocRoot", digest_j(&words(&asp.root()))));
+            }
+            let args = with_until(common(
+                "PqzPoolNoteIn",
+                vec![("depositNo", num_j(dep_no)), ("leaf", digest_j(&cm))],
+            ));
+            x2.stmt.header.ctx = ctx("PqzPoolNoteIn", &args)?;
+            rows.push(Row {
+                calls: std::mem::take(&mut calls),
+                entry: "mtxPoolDepositComplete",
+                relation: "NOTE-IN".into(),
+                op: 8,
+                args,
+                stmt: Some(x2.bytes()),
+                wit: Some(x2.wit),
+                after: vec![
+                    ("leafIndex", num_j(u64::from(leaf_ix))),
+                    ("root", digest_j(&words(&tree.root()))),
+                ]
+                .into_iter()
+                .chain(after2)
+                .collect(),
+            });
+            notes.push((n, dep_no, leaf_ix, relay));
+        }};
+    }
+    let mut pend = Vec::new();
+    for (k, &(n, relay)) in hid.iter().enumerate() {
         let (v, p) = spent_note(n, t.f, m, &at0).ok_or(e("a spend without a note".into()))?;
         let dep_no = k as u64;
         // step 1: the debit's outputs to [pk_pool, pk_f, (pk_a)] from a seed per deposit
@@ -3263,7 +3468,7 @@ fn script(
             e1: enc.e1.iter().map(|&x| i64::from(x)).collect(),
             e2: enc.e2[0].iter().map(|&x| i64::from(x)).collect(),
         };
-        let mut x2 = honest_at(PoolName::NoteIn, t.f, m, &at);
+        let x2 = honest_at(PoolName::NoteIn, t.f, m, &at);
         let Body::NoteIn(b2) = &x2.stmt.body else {
             unreachable!()
         };
@@ -3383,81 +3588,101 @@ fn script(
         acct.t = [&enc.u[..], &enc.vs[1][..]].concat();
         acct.bal -= v;
         acct.counter += 1;
-        // step 2: the note APPEND; CHAIN_DERIVED at poolAssocStep 2 its association PATH
-        let leaf_ix = tree.append(cm.map(Fq), &mut calls, rec)?;
-        let mut after2 = vec![];
-        if chain2 {
-            asp.path_insert(asp_leaf(dep_no), &mut calls, rec)?;
-            after2.push(("assocRoot", digest_j(&words(&asp.root()))));
+        pend.push((n, dep_no, x2, cm, relay));
+        if !sc.out_of_order {
+            let (n, d, x2, cm, r) = pend.pop().unwrap();
+            step2!(n, d, x2, cm, r);
         }
-        let args = with_until(common(
-            "PqzPoolNoteIn",
-            vec![("depositNo", num_j(dep_no)), ("leaf", digest_j(&cm))],
-        ));
-        x2.stmt.header.ctx = ctx("PqzPoolNoteIn", &args)?;
-        rows.push(Row {
-            calls: std::mem::take(&mut calls),
-            entry: "mtxPoolDepositComplete",
-            relation: "NOTE-IN".into(),
-            op: 8,
-            args,
-            stmt: Some(x2.bytes()),
-            wit: Some(x2.wit),
-            after: vec![
-                ("leafIndex", num_j(u64::from(leaf_ix))),
-                ("root", digest_j(&words(&tree.root()))),
-            ]
-            .into_iter()
-            .chain(after2)
-            .collect(),
-        });
-        notes.push((n, dep_no, leaf_ix));
+    }
+    if sc.out_of_order {
+        if pend.len() < 2 {
+            return Err(e("outOfOrder: fewer than two hidden deposits".into()));
+        }
+        pend.swap(0, 1);
+        for (n, d, x2, cm, r) in pend {
+            step2!(n, d, x2, cm, r);
+        }
     }
     // the public deposit (PQP-0024, no proof): the first denomination, passed 0, a fixed precommitment; the note APPEND
-    // and the association write of its kind
+    // and the association write of its kind. A chain script's: none (a `DEFAULT` token), or the note one of its spends
+    // takes (its precommitment and value, the token's denomination required equal), and one after each exclusion.
+    macro_rules! public {
+        ($no:expr, $pre:expr, $denom:expr, $batch:expr) => {{
+            let (no, pre, denom, batch): (u64, D8, u64, u64) = ($no, $pre, $denom, $batch);
+            let label = h::sponge(m, h::TAG_LABEL, &t.pi, &[Fq(no)]);
+            let leaf_d = leaf(m, &t.pi, &label, denom, 0, &pre);
+            let mut after = vec![("depositNo", num_j(no))];
+            if chain1 {
+                asp.append(asp_leaf(no), &mut calls, rec)?;
+            } else if t.assoc == 2 {
+                asp.insert(asp_leaf(no))?;
+            }
+            let ix = tree.append(leaf_d, &mut calls, rec)?;
+            if chain2 {
+                asp.path_put(no as u32, asp_leaf(no), &mut calls, rec)?;
+            }
+            after.push(("leafIndex", num_j(u64::from(ix))));
+            after.push(("leaf", digest_j(&words(&leaf_d))));
+            after.push(("root", digest_j(&words(&tree.root()))));
+            if t.assoc == 1 {
+                after.push(("assocRoot", digest_j(&words(&asp.root()))));
+            }
+            rows.push(Row {
+                calls: std::mem::take(&mut calls),
+                entry: "mtxPoolDepositPublic",
+                relation: "none".into(),
+                op: 0,
+                args: with_until(common(
+                    "PqzPoolPublicDeposit",
+                    vec![
+                        ("depositor", hex_j(&acct.ua)),
+                        ("denomination", num_j(denom)),
+                        ("passed", num_j(0)),
+                        ("precommitment", digest_j(&words(&pre))),
+                        ("salt", hex_j(&[0; 16])),
+                        ("delivery", empty_delivery()),
+                        ("batch", num_j(batch)),
+                        ("nonce", num_j(0)),
+                    ],
+                )),
+                stmt: None,
+                wit: None,
+                after,
+            });
+            ix
+        }};
+    }
     let pub_no = notes.len() as u64;
-    {
-        let label = h::sponge(m, h::TAG_LABEL, &t.pi, &[Fq(pub_no)]);
-        let pre = w8("entries-public-precommitment");
-        let leaf_d = leaf(m, &t.pi, &label, t.denom, 0, &pre);
-        let mut after = vec![("depositNo", num_j(pub_no))];
-        if chain1 {
-            asp.append(asp_leaf(pub_no), &mut calls, rec)?;
-        } else if t.assoc == 2 {
-            asp.insert(asp_leaf(pub_no))?;
+    let mut next_no = pub_no;
+    let fixed_pre = w8("entries-public-precommitment");
+    let no_denom = || e("no denomination: the public deposit needs one".into());
+    let pub_spend = sc.spends.iter().find(|x| x.1).copied();
+    let mut pub_note = None;
+    if !scripted || sc.public {
+        let (denom, pre) = match pub_spend {
+            Some((n, _, relay)) => {
+                let (v, p) =
+                    spent_note(n, t.f, m, &at0).ok_or(e("a spend without a note".into()))?;
+                if t.denom != Some(v) {
+                    return Err(e(format!(
+                        "{}@public: the token's first denomination must be the note's value {v}",
+                        n.name()
+                    )));
+                }
+                pub_note = Some((n, relay));
+                (v, p)
+            }
+            None => (t.denom.ok_or_else(no_denom)?, fixed_pre),
+        };
+        let ix = public!(pub_no, pre, denom, 0);
+        next_no += 1;
+        if let Some((n, relay)) = pub_note {
+            notes.push((n, pub_no, ix, relay));
         }
-        let ix = tree.append(leaf_d, &mut calls, rec)?;
-        if chain2 {
-            asp.path_insert(asp_leaf(pub_no), &mut calls, rec)?;
-        }
-        after.push(("leafIndex", num_j(u64::from(ix))));
-        after.push(("leaf", digest_j(&words(&leaf_d))));
-        after.push(("root", digest_j(&words(&tree.root()))));
-        if t.assoc == 1 {
-            after.push(("assocRoot", digest_j(&words(&asp.root()))));
-        }
-        rows.push(Row {
-            calls: std::mem::take(&mut calls),
-            entry: "mtxPoolDepositPublic",
-            relation: "none".into(),
-            op: 0,
-            args: with_until(common(
-                "PqzPoolPublicDeposit",
-                vec![
-                    ("depositor", hex_j(&acct.ua)),
-                    ("denomination", num_j(t.denom)),
-                    ("passed", num_j(0)),
-                    ("precommitment", digest_j(&words(&pre))),
-                    ("salt", hex_j(&[0; 16])),
-                    ("delivery", empty_delivery()),
-                    ("batch", num_j(0)),
-                    ("nonce", num_j(0)),
-                ],
-            )),
-            stmt: None,
-            wit: None,
-            after,
-        });
+    } else if pub_spend.is_some() || t.assoc == 1 {
+        return Err(e(
+            "public: none, but a spend or an exclusion needs the public deposit".into(),
+        ));
     }
     // NAMED_ASP: the ASP posts its tree's root (the deposits' association leaves at their numbers)
     if t.assoc == 2 {
@@ -3482,7 +3707,86 @@ fn script(
     // the spends, step B after step A, the link after the first linked withdraw
     let zero = [0u64; 8];
     let mut linked = false;
-    for &(n, dep_no, leaf_ix) in &notes {
+    // the order: the spends, under CHAIN_DERIVED the exclusions, then the excluded depositor's ragequit (a chain script)
+    enum It {
+        Spend(PoolName, u64, u32, bool),
+        Exclusions,
+    }
+    // the excluded depositor's note is deposit 0's (the exclusion's direct row), wherever its step 2 put it
+    let late = |d: u64| sc.excluded.is_some() && d == 0;
+    let mut items: Vec<It> = notes
+        .iter()
+        .filter(|x| !late(x.1))
+        .map(|&(n, d, i, r)| It::Spend(n, d, i, r))
+        .collect();
+    items.push(It::Exclusions);
+    items.extend(
+        notes
+            .iter()
+            .filter(|x| late(x.1))
+            .map(|&(n, d, i, r)| It::Spend(n, d, i, r)),
+    );
+    let (relayer_j, fee_to_j) = (hex_j(&sc.relayer), hex_j(&sc.fee_recipient));
+    for it in items {
+        let (n, dep_no, leaf_ix, relay) = match it {
+            It::Spend(n, d, i, r) => (n, d, i, r),
+            It::Exclusions => {
+                // CHAIN_DERIVED: the exclusions (PQP-0037, no proof), direct of deposit 0, relayed (the GovernanceRouter's
+                // mtxPqzPoolExclude) of the public deposit; poolAssocStep 1 sends the 32 siblings and makes two PATH calls (the
+                // leaf against the stored root, then 0^8), 2 none and one PATH over its stored nodes
+                if t.assoc == 1 {
+                    for (x, (entry, n)) in [("poolExclude", 0u64), ("mtxPqzPoolExclude", pub_no)]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        let sib = asp.path(n as u32);
+                        let path: Vec<J> = if chain1 {
+                            sib.iter().map(|d| digest_j(&words(d))).collect()
+                        } else {
+                            vec![]
+                        };
+                        asp.exclude(n as u32, asp_leaf(n), chain1, &mut calls, rec)?;
+                        rows.push(Row {
+                            calls: std::mem::take(&mut calls),
+                            entry,
+                            relation: "none".into(),
+                            op: 0,
+                            args: obj_j(&[
+                                ("depositNo", num_j(n)),
+                                (
+                                    "ref",
+                                    hex_j(&keccak(&[
+                                        b"SCAAS-PQZ-L2-ENTRIES-EXCLUDE",
+                                        &n.to_be_bytes(),
+                                    ])),
+                                ),
+                                ("path", J::Arr(path)),
+                                ("chainUid_", hex_j(&fx.chain_uid)),
+                            ]),
+                            stmt: None,
+                            wit: None,
+                            after: vec![("assocRoot", digest_j(&words(&asp.root())))],
+                        });
+                        if sc.after_exclusion {
+                            public!(
+                                next_no,
+                                fixed_pre,
+                                t.denom.ok_or_else(no_denom)?,
+                                1 + x as u64
+                            );
+                            next_no += 1;
+                        }
+                    }
+                }
+                continue;
+            }
+        };
+        // the paid relayer's form (a chain script): `relayer` the sender, the fee to its UA
+        let (rl, fr) = if relay {
+            (relayer_j.clone(), fee_to_j.clone())
+        } else {
+            (hex_j(&[0; 20]), hex_j(recipient))
+        };
         let mut at = at0.clone();
         (at.idx, at.n_dep, at.path) = (leaf_ix, dep_no as u32, tree.path(leaf_ix));
         if t.assoc != 0 {
@@ -3526,18 +3830,18 @@ fn script(
                     Amount::Public(w) => {
                         f.push(("amount", num_j(w)));
                         f.extend([
-                            ("relayer", hex_j(&[0; 20])),
+                            ("relayer", rl.clone()),
                             ("fee", num_j(b.fee)),
-                            ("feeRecipient", hex_j(recipient)),
+                            ("feeRecipient", fr.clone()),
                         ]);
                     }
                     Amount::Commit { cw, fee_b } => {
                         f.push(("cw", digest_j(&cw)));
                         f.push(("wMemo", hex_j(&W.to_be_bytes())));
                         f.extend([
-                            ("relayer", hex_j(&[0; 20])),
+                            ("relayer", rl.clone()),
                             ("fee", num_j(b.fee)),
-                            ("feeRecipient", hex_j(recipient)),
+                            ("feeRecipient", fr.clone()),
                         ]);
                         f.push(("feeB", num_j(fee_b)));
                     }
@@ -3584,9 +3888,9 @@ fn script(
                     ("salt", hex_j(&salt)),
                     ("recipient", hex_j(recipient)),
                     ("recipientKeyVersion", num_j(kv_rec)),
-                    ("relayer", hex_j(&[0; 20])),
+                    ("relayer", rl.clone()),
                     ("fee", num_j(b.fee)),
-                    ("feeRecipient", hex_j(recipient)),
+                    ("feeRecipient", fr.clone()),
                     ("openingsHash", hex_j(&[0; 32])),
                     ("delivery", empty_delivery()),
                 ];
@@ -3658,8 +3962,8 @@ fn script(
                     ("nullifier", nf.clone()),
                     ("recipientKeyVersion", num_j(kv_rec)),
                     ("openingsHash", hex_j(&[0; 32])),
-                    ("relayer", hex_j(&[0; 20])),
-                    ("feeRecipient", hex_j(recipient)),
+                    ("relayer", rl.clone()),
+                    ("feeRecipient", fr.clone()),
                 ],
             ));
             y.stmt.header.ctx = ctx("PqzPoolWithdrawStepB", &args)?;
@@ -3690,8 +3994,8 @@ fn script(
                 vec![
                     ("nullifier", nf),
                     ("linkHash", hex_j(&lh)),
-                    ("relayer", hex_j(&[0; 20])),
-                    ("feeRecipient", hex_j(recipient)),
+                    ("relayer", rl.clone()),
+                    ("feeRecipient", fr.clone()),
                 ],
             ));
             z.stmt.header.ctx = ctx("PqzPoolLinkOpen", &args)?;
@@ -3704,41 +4008,6 @@ fn script(
                 stmt: Some(z.bytes()),
                 wit: Some(z.wit),
                 after: vec![],
-            });
-        }
-    }
-    // CHAIN_DERIVED: the exclusions (PQP-0037, no proof), direct of deposit 0, relayed (the GovernanceRouter's
-    // mtxPqzPoolExclude) of the public deposit; poolAssocStep 1 sends the 32 siblings and makes two PATH calls (the
-    // leaf against the stored root, then 0^8), 2 none and one PATH over its stored nodes
-    if t.assoc == 1 {
-        for (entry, n) in [("poolExclude", 0u64), ("mtxPqzPoolExclude", pub_no)] {
-            let sib = asp.path(n as u32);
-            let path: Vec<J> = if chain1 {
-                sib.iter().map(|d| digest_j(&words(d))).collect()
-            } else {
-                vec![]
-            };
-            asp.exclude(n as u32, asp_leaf(n), chain1, &mut calls, rec)?;
-            rows.push(Row {
-                calls: std::mem::take(&mut calls),
-                entry,
-                relation: "none".into(),
-                op: 0,
-                args: obj_j(&[
-                    ("depositNo", num_j(n)),
-                    (
-                        "ref",
-                        hex_j(&keccak(&[
-                            b"SCAAS-PQZ-L2-ENTRIES-EXCLUDE",
-                            &n.to_be_bytes(),
-                        ])),
-                    ),
-                    ("path", J::Arr(path)),
-                    ("chainUid_", hex_j(&fx.chain_uid)),
-                ]),
-                stmt: None,
-                wit: None,
-                after: vec![("assocRoot", digest_j(&words(&asp.root())))],
             });
         }
     }
@@ -3783,7 +4052,11 @@ fn entry_file(v: &str, k: usize) -> String {
 
 /// the stage: `entries.json` and the row files; `only` (the tests' `--tokens`) restricts the rows written to those
 /// variants, the assignment of variants to tokens made over the whole fixture as without it
-fn entries(dir: &Path, only: Option<&[String]>) -> Result<Vec<(String, String)>, String> {
+fn entries(
+    dir: &Path,
+    only: Option<&[String]>,
+    scr: Option<&[(String, Sc)]>,
+) -> Result<Vec<(String, String)>, String> {
     let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
     let mut inputs = Vec::new();
     for f in ENTRY_INPUTS {
@@ -3821,13 +4094,37 @@ fn entries(dir: &Path, only: Option<&[String]>) -> Result<Vec<(String, String)>,
             return Err(format!("--tokens: no fixture token {v}"));
         }
     }
+    if let Some((v, _)) = scr
+        .unwrap_or(&[])
+        .iter()
+        .find(|(v, _)| !fx.tokens.iter().any(|t| t.variant == *v))
+    {
+        return Err(format!("--script: no fixture token {v}"));
+    }
     let mut files = Vec::new();
     let mut toks = Vec::new();
     for (t, (spends, refusals)) in fx.tokens.iter().zip(&plans) {
         if only.is_some_and(|o| !o.contains(&t.variant)) {
             continue;
         }
-        let rows = script(&fx, t, spends, refusals, &types, &recipient)?;
+        let sc = scr.and_then(|s| s.iter().find(|(v, _)| *v == t.variant).map(|x| &x.1));
+        let rows = script(&fx, t, spends, refusals, &types, &recipient, sc)?;
+        let names: Vec<String> = match sc {
+            Some(sc) => sc
+                .excluded
+                .iter()
+                .map(|n| q(n.name()))
+                .chain(sc.spends.iter().map(|x| {
+                    q(&format!(
+                        "{}{}{}",
+                        x.0.name(),
+                        if x.1 { "@public" } else { "" },
+                        if x.2 { "+relay" } else { "" }
+                    ))
+                }))
+                .collect(),
+            None => spends.iter().map(|n| q(n.name())).collect(),
+        };
         let mut out = Vec::new();
         for (k, r) in rows.into_iter().enumerate() {
             let mut f: Vec<(&str, String)> = vec![
@@ -3882,7 +4179,7 @@ fn entries(dir: &Path, only: Option<&[String]>) -> Result<Vec<(String, String)>,
             u8::from(t.off),
             t.assoc,
             t.assoc_step,
-            spends.iter().map(|n| q(n.name())).collect::<Vec<_>>().join(","),
+            names.join(","),
             refusals.iter().map(|n| q(n.name())).collect::<Vec<_>>().join(","),
             out.join(",\n      ")
         ));
@@ -3931,7 +4228,7 @@ fn check_entries(dir: &Path) -> Vec<String> {
     if !bad.is_empty() {
         return bad;
     }
-    let files = match entries(dir, None) {
+    let files = match entries(dir, None, None) {
         Ok(x) => x,
         Err(e) => return vec![e],
     };
@@ -4016,7 +4313,21 @@ fn main() -> ExitCode {
                 .iter()
                 .position(|a| a == "--tokens")
                 .map(|i| args[i + 1].split(',').map(String::from).collect());
-            match entries(&dir, only.as_deref()) {
+            let scr = match args.iter().position(|a| a == "--script") {
+                Some(i) => match fs::read_to_string(&args[i + 1])
+                    .map_err(|_| format!("--script: cannot read {}", args[i + 1]))
+                    .and_then(|x| jparse(&x))
+                    .and_then(|j| scripts_of(&j))
+                {
+                    Ok(x) => Some(x),
+                    Err(e) => {
+                        println!("pqz-pool-vectors entries: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => None,
+            };
+            match entries(&dir, only.as_deref(), scr.as_deref()) {
                 Ok(files) => {
                     fs::create_dir_all(dir.join("entries")).expect("the entries directory");
                     for (path, text) in &files {
@@ -4086,9 +4397,208 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: pqz-pool-vectors notes | merkle | proofs | entries [--tokens V,V] | dearest | --check [notes | merkle] [--dir DIR]"
+                "usage: pqz-pool-vectors notes | merkle | proofs | entries [--tokens V,V] [--script FILE] | dearest | --check [notes | merkle] [--dir DIR]"
             );
             ExitCode::from(2)
         }
+    }
+}
+
+/// The chain scripts of `entries --script` (owner ruling 2026-12-17, the pool L2 plan's controller call 27), on a copy
+/// of the committed forge fixture: each test names the property and fails without it. UNAUDITED.
+#[cfg(test)]
+mod script_tests {
+    use super::*;
+
+    /// a temp copy of this set's stage inputs, the fixture changed by `edit`
+    fn inputs(name: &str, edit: impl Fn(&mut String)) -> PathBuf {
+        let src =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../smartcontracts/vectors/pqz-pool");
+        let d = std::env::temp_dir().join(format!("ppv-script-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join(SET)).unwrap();
+        fs::copy(
+            src.join("entries-fixture.schema.json"),
+            d.join("entries-fixture.schema.json"),
+        )
+        .unwrap();
+        fs::copy(
+            src.join(SET).join("typed.json"),
+            d.join(SET).join("typed.json"),
+        )
+        .unwrap();
+        let mut fx = fs::read_to_string(src.join(SET).join("entries-fixture.json")).unwrap();
+        edit(&mut fx);
+        fs::write(d.join(SET).join("entries-fixture.json"), fx).unwrap();
+        d
+    }
+
+    /// the rows of `variant` under `script` (a JSON object text): `(entry, args, after)` per row
+    fn rows(dir: &Path, variant: &str, script: &str) -> Result<Vec<J>, String> {
+        let scr = scripts_of(&jparse(script)?)?;
+        let files = entries(&dir.join(SET), Some(&[variant.to_string()]), Some(&scr))?;
+        let doc = &files.iter().find(|(p, _)| p == "entries.json").unwrap().1;
+        let j = jparse(doc)?;
+        let t = &j.arr("tokens")?[0];
+        Ok(t.arr("rows")?.to_vec())
+    }
+
+    fn at_set() -> bool {
+        // the committed fixture's chain tokens are this set's (the stage's own committed rows)
+        SET == "n2304-kmax4096"
+    }
+
+    #[test]
+    fn script_refuses_unknown_key_and_kind() {
+        assert!(scripts_of(&jparse(r#"{"v":{"spend":["WITHDRAW"]}}"#).unwrap()).is_err());
+        assert!(scripts_of(&jparse(r#"{"v":{"spends":["WITHDRAWX"]}}"#).unwrap()).is_err());
+        assert!(scripts_of(&jparse(r#"{"v":{"spends":["WITHDRAW+relay"]}}"#).unwrap()).is_err());
+        assert!(scripts_of(&jparse(r#"{"v":{"spends":["WITHDRAW"]}}"#).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn script_out_of_order_step2_and_excluded_ragequit_last() {
+        if !at_set() {
+            return;
+        }
+        let d = inputs("ooo", |_| {});
+        let v = "k12-precompile-p2-chain-A1C1L0U1";
+        let r = rows(
+            &d,
+            v,
+            r#"{"k12-precompile-p2-chain-A1C1L0U1":{"spends":["WITHDRAW","RAGEQUIT-PUB"],"excluded":"RAGEQUIT-PUB","outOfOrder":true,"depositAfterExclusion":true}}"#,
+        )
+        .unwrap();
+        let e: Vec<&str> = r.iter().map(|x| x.s("entry").unwrap()).collect();
+        // the step 2s: deposit 1 first, at leaf 0; deposit 0 second, at leaf 1
+        let s2: Vec<(u64, u64)> = r
+            .iter()
+            .filter(|x| x.s("entry").unwrap() == "mtxPoolDepositComplete")
+            .map(|x| {
+                (
+                    x.at("args").unwrap().n("depositNo").unwrap(),
+                    x.n("leafIndex").unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(s2, vec![(1, 0), (0, 1), (2, 2)]);
+        // a public deposit after each exclusion; deposit 0's ragequit after both
+        let ex = e.iter().position(|x| *x == "poolExclude").unwrap();
+        assert_eq!(e[ex + 1], "mtxPoolDepositPublic");
+        assert_eq!(e[ex + 2], "mtxPqzPoolExclude");
+        assert_eq!(e[ex + 3], "mtxPoolDepositPublic");
+        assert_eq!(e[ex + 4], "mtxPoolRagequit");
+        assert_eq!(r[ex + 4].at("args").unwrap().n("depositNo").unwrap(), 0);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn script_deposit_after_exclusion_reads_repaired_frontier() {
+        if !at_set() {
+            return;
+        }
+        // poolAssocStep 1: the deposit after an exclusion APPENDs over the repaired frontier; the stage checks op 13's
+        // root against the reference tree, so a frontier left stale fails the run
+        let d = inputs("front", |_| {});
+        let r = rows(
+            &d,
+            "k12-precompile-mds-chain-A1C1L1U1",
+            r#"{"k12-precompile-mds-chain-A1C1L1U1":{"spends":["WITHDRAW-COMMIT"],"excluded":"RAGEQUIT-PUB","depositAfterExclusion":true}}"#,
+        )
+        .unwrap();
+        let n = r
+            .iter()
+            .filter(|x| x.s("entry").unwrap() == "mtxPoolDepositPublic")
+            .count();
+        assert_eq!(n, 3);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn script_public_note_needs_its_value_and_relays() {
+        if !at_set() {
+            return;
+        }
+        let v = "k4-precompile-mds-all-A0C0L0U1";
+        let sc = r#"{"k4-precompile-mds-all-A0C0L0U1":{"spends":["WITHDRAW@public+relay"],"relayer":"0xabababababababababababababababababababab","feeRecipient":"0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}"#;
+        // the fixture's denomination is not the note's value: refused by name
+        let d = inputs("pubno", |_| {});
+        let err = rows(&d, v, sc).err().unwrap();
+        assert!(
+            err.contains("the token's first denomination must be the note's value"),
+            "{err}"
+        );
+        let _ = fs::remove_dir_all(d);
+        // with it: the public deposit, then the relayed public withdraw of its note
+        let want = W + 12_345 + CHANGE;
+        let src =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../smartcontracts/vectors/pqz-pool");
+        let mut fx =
+            jparse(&fs::read_to_string(src.join(SET).join("entries-fixture.json")).unwrap())
+                .unwrap();
+        if let J::Obj(o) = &mut fx {
+            for (k, x) in o.iter_mut() {
+                if k == "tokens" {
+                    if let J::Arr(ts) = x {
+                        for t in ts.iter_mut() {
+                            if t.s("variant").unwrap() == v {
+                                if let J::Obj(f) = t {
+                                    for (k, pc) in f.iter_mut() {
+                                        if k == "poolConfig" {
+                                            if let J::Obj(c) = pc {
+                                                for (k, dn) in c.iter_mut() {
+                                                    if k == "denominations" {
+                                                        *dn = J::Arr(vec![num_j(want)]);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let d = inputs("pub2", |f| *f = jtext(&fx));
+        let r = rows(&d, v, sc).unwrap();
+        assert_eq!(r[0].s("entry").unwrap(), "mtxPoolDepositPublic");
+        assert_eq!(r[0].at("args").unwrap().n("denomination").unwrap(), want);
+        assert_eq!(r[1].s("entry").unwrap(), "mtxPoolWithdraw");
+        let a = r[1].at("args").unwrap();
+        assert_eq!(
+            a.s("relayer").unwrap(),
+            "0xabababababababababababababababababababab"
+        );
+        assert_eq!(
+            a.s("feeRecipient").unwrap(),
+            &format!("0x{}", "cd".repeat(32))
+        );
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn script_none_public_on_default() {
+        if !at_set() {
+            return;
+        }
+        let d = inputs("nopub", |_| {});
+        let r = rows(
+            &d,
+            "k4-precompile-mds-all-A0C0L0U0",
+            r#"{"k4-precompile-mds-all-A0C0L0U0":{"spends":["WITHDRAW-HIDDEN","RAGEQUIT-PUB","RAGEQUIT-HID"],"public":false}}"#,
+        )
+        .unwrap();
+        assert!(!r
+            .iter()
+            .any(|x| x.s("entry").unwrap() == "mtxPoolDepositPublic"));
+        let rq: Vec<u64> = r
+            .iter()
+            .filter(|x| x.s("entry").unwrap() == "mtxPoolRagequit")
+            .map(|x| x.at("args").unwrap().n("payout").unwrap())
+            .collect();
+        assert_eq!(rq, vec![1, 2]);
+        let _ = fs::remove_dir_all(d);
     }
 }

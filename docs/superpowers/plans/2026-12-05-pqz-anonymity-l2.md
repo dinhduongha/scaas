@@ -562,6 +562,18 @@ checks over the whole.
     `pqz_kat.py --check --pool` pass at the three sets; `pqz_kat.py --check` passes at `n2304-kmax4096`. The image
     built from this tree has the reviewed library hash of its set (`ffi/build.rs` embeds `selftest.json`'s rows, not
     the file). The pqz gate's post-check reads these files and runs after this change.
+27. **The `entries` stage serves the chain's flows** (owner ruling 2026-12-17, at Task 28 Step 1's stop): the stage
+    `entries` of `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, compiled only under feature `test-hooks`, may be
+    extended for the remaining Step 1 rows of Task 28, Task 29's D / R / O flows and Task 30. It is the one file
+    under `pqz-core/` these tasks edit; no other `pqz-core` file moves. Under the rule of 2026-11-16 (code compiled only
+    under `test-hooks`) the change runs its affected steps only: the stage's own tests, `pqz-pool-vectors --check`
+    with the committed vectors byte-identical where the stage regenerates them, and the Rust step under `test-hooks`;
+    no full pqz gate. An edit that would reach code compiled without `test-hooks`, or a file a gate step reads, stops
+    and goes to the owner.
+    Controller calls of the same day: (1) a chain without the pool rows runs as the contract and the publish guard
+    behave: the kind 4 release is refused (`PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`, PWR-0016), and a `DEFAULT` token of a
+    kind the deploy publishes there is accepted with `poolOn()` false (Task 28 Step 1's bullet); (2) the e2e deploy's
+    registration order on a second deployment of one copy is fixed in `e2e.py` with the check it failed.
 
 ## Size and gas: where this plan stops for the owner
 
@@ -3340,7 +3352,8 @@ the report names.
   ops 8–15 and the calibrated schedule; Docker with `--memory`): deploy by the scripts of Task 27, then with **real
   proofs** over the statements the token's views return: the pool proofs (ops 8–12 and 14) from Task 9's `entries`
   stage, run on a fixture file the e2e writes from the deployed tokens' views in the schema of
-  `entries-fixture.json` (`pqz-ffi`'s pool prove, a typed witness; no new prover and no edit under `pqz-core/`);
+  `entries-fixture.json` (`pqz-ffi`'s pool prove, a typed witness; no new prover; under `pqz-core/` only the
+  `test-hooks` stage `entries` of `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` is edited, controller call 27);
   step 1's op-1 proof from `pqz_prove`.
   - **A `PRECOMPILE` kind 4 token created with `DEFAULT`, design set:** `poolOn()` true; step 1 and step 2; the
     hidden withdraw in the form `poolWithdrawForm()` returns (merged where the set's `POOL_MERGED_WITHDRAW` is true,
@@ -3376,7 +3389,9 @@ the report names.
     must answer `…01`; only then one row of `cheat.json` per op and `forced.json`'s four rows at the design set, each `…00`; the two
     `"reaches": "verify"` rows are the circuit-dispatch check (L0's rows are
     bound to L0's statements, which no token builds).
-  - **A chain without the pool rows:** `DEFAULT` accepted with `poolOn()` false, `CUSTOM` refused.
+  - **A chain without the pool rows** (controller call 27 (1)): the kind 4 release's publish refused by the guard
+    with `PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE` (PWR-0016), so no `CUSTOM` kind 4 token exists there; a `DEFAULT` token
+    of a kind the deploy publishes there accepted, with `poolOn()` false.
   Progress lines per step (`ok N/M`, `FAIL`), addresses and transaction hashes only, full output in a git-ignored
   log.
 - [ ] **Step 2: The gas rows from the receipts:** regular and state gas per entry of Step 1 beside Task 26's pin,
