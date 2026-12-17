@@ -755,18 +755,9 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **Node + verifier service, one deploy bundle** (owner 2026-10-12: a standalone `scaas-node` docker-compose, not
-  tied to an ERP's docker, multi-stage Dockerfile, one-shot `store init`, store volume, `.env`, its note in COMPLETED.md;
-  owner 2026-12-14; owner 2026-12-16: two images, two containers, everything under `docker/`, ready before the next SCaaS testnet reset;
-  [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
-  `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
-  container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
-  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); until the
-  cutover it is the 2026-10-12 row's second sample on the pull path (there submit + indexer), not dropped (NODE-JOB-0010; a controller call, the owner
-  may override it); after the cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a
-  second sample runs submit + indexer on that queue (the plan's Part D, D3). Plans written, reviewed, not started:
-  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
-  [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
+- [ ] **Node + verifier service, one deploy bundle**: Parts A to C BUILT on branch `docker-bundle` (2026-12-17, UNAUDITED; done
+  and its row in COMPLETED.md). Open: the review (plan Task 8 Step 6), the full CI run and the whole-list mutant sweep
+  once pushed (Step 7); Part D PLANNED (the node's own queue; a second sample).
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

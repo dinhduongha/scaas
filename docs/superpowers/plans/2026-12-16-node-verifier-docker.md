@@ -31,9 +31,9 @@ scripts of `smartcontracts/evm/script/`.
 [plan](2026-12-09-pqz-verifier-service.md) (the lean service, not built: this bundle packages whatever binary the
 crate builds, today's route and probe).
 
-**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 5 done (group end A: docker/runs/2026-12-16-docker-bundle-group-a.txt), Part C in progress; reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
+**Status:** IN PROGRESS on branch `docker-bundle` (from `dev` f9e24b661, 2026-12-16): Tasks 0 to 8 Step 5 done 2026-12-17 (group end A: docker/runs/2026-12-16-docker-bundle-group-a.txt; group end B and C: docker/runs/2026-12-17-docker-bundle-group-end.txt; the e2e record docker/runs/2026-12-16-docker-bundle-e2e.txt), Parts A to C **BUILT**, **UNAUDITED**; open: Step 6 (the review), Step 7 (ci-full and the whole-list mutant sweep, once pushed); reviewed 2026-12-16 (areas A, B, D, E, F), its findings fixed; the
 owner ruled the review's two questions the same day (owner rulings 4 and 5 below: the node sample on the legacy
-pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **SPECIFIED**; Parts A to C are this round;
+pull path; a relayed debit's signers); re-reviewed the same day, its findings fixed; re-reviewed a second time, its findings fixed. The rule is **BUILT** (Parts A to C); Parts A to C are this round;
 Part D is **PLANNED**, a later round. Docs and Docker files only; no crate edit: the password file form (how the verifier's start-up reads the keystore password) is the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b;
 the two services stay **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), and a bundle around them does not change that label.
@@ -376,14 +376,14 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
 
 ### Task 6: The harness; three modes, health, isolation at run time (P4 … P7, P10, P16, P17, P20)
 
-- [ ] **Step 0:** the verifier image rebuilt on the tree that holds the
+- [x] **Step 0:** the verifier image rebuilt on the tree that holds the
   [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Tasks 0a to 4 (its binary now builds `clients/ua-rs`):
   the verifier Dockerfile's copies, its ignore file and the in-stage vendor check follow the service's new
   dependency graph (`clients/ua-rs` and its path dependencies, `vendor/`'s `falcon-rs` packages, as that plan's Task
   0 Step 4 lists them); P3's static test rerun; G-image at the default set green. The record names the image id, and
   every run of Tasks 6 and 7 uses that id (review row RR1-3); Task 8 rebuilds on the final tree and its runs use the
   ids it records.
-- [ ] **Step 1 (red):** write `docker/e2e.sh` up to "the bundle is up", with its run-time assertions, and run it:
+- [x] **Step 1 (red):** write `docker/e2e.sh` up to "the bundle is up", with its run-time assertions, and run it:
   it fails at the first missing piece. Stages, each a printed line and a resumable step:
   1. a fresh copy (`copy.sh init`, the stock image and genesis of controller call 5, `up`), its own `COPY`
      directory under the temp directory; never a copy that is already up (the copy's project and container names
@@ -423,17 +423,17 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
   7. teardown on every exit, only of what this run started (a flag set after its own `up`): the bundle down, the
      copy down, its data dirs wiped through `copy.sh wipe` (they belong to the container user), the temp directory
      removed.
-- [ ] **Step 2:** make it pass. Whatever needs a crate change stops the task (Global Constraints).
-- [ ] **Step 3:** G-run to stage 7, G-static, G-fmt.
-- [ ] **Step 4:** mutants on the harness's own checks: the P4 assertion inverted target (it inspects the verifier
+- [x] **Step 2:** make it pass. Whatever needs a crate change stops the task (Global Constraints).
+- [x] **Step 3:** G-run to stage 7, G-static, G-fmt.
+- [x] **Step 4:** mutants on the harness's own checks: the P4 assertion inverted target (it inspects the verifier
   instead of the node); the verifier started with the password in a variable (P19's search must find it); a P7 negative that reuses the healthy configuration; the stand-in's key check removed (the empty-key negative
   must then fail); the teardown removed (the next run must
   refuse a copy that is up). And the Task 5 mutants that only a run can kill, if any survived G-static.
-- [ ] **Step 5:** commit, mutants, record.
+- [x] **Step 5:** commit, mutants, record.
 
 ### Task 7: One verdict accepted, one refused (P18)
 
-- [ ] **Step 1 (red):** extend the harness after stage 5 and run it; it fails where the verdict is asked.
+- [x] **Step 1 (red):** extend the harness after stage 5 and run it; it fails where the verdict is asked.
   - **Positive, direct:** a proof-carrying debit by an `mldsa65` holder on the `OFFCHAIN` token built by the on-chain
     scripts' own prover; its verdict asked of the bundle's verifier over HTTP (the request of `scaas-pqz-verifier/README.md`),
     placed in the call; the token accepts it; the record shows the transaction hash and the verifier's UA.
@@ -450,30 +450,32 @@ Built by the [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Task 1b (move
     (`NOT_THIS_VERIFIER`), no signature in the answer or its log.
   - **Negative 3 (the node holds nothing):** with the profile `verifier` down and the node up, the gateway answers
     the relayed debit with its built refusal and sends no transaction.
-- [ ] **Step 2:** make it pass with the scripts as they are plus the smallest hook the test needs in the test's own
+- [x] **Step 2:** make it pass with the scripts as they are plus the smallest hook the test needs in the test's own
   files; an edit to `pq.py` or `e2e.py` beyond calling them is Part D's and stops the task.
-- [ ] **Step 3:** G-run whole, twice from a clean state (the second run must not depend on the first).
-- [ ] **Step 4:** mutants: negative 1 signed by the verifier's own key (must be accepted, so the negative's assert
+- [x] **Step 3:** G-run whole, twice from a clean state (the second run must not depend on the first).
+- [x] **Step 4:** mutants: negative 1 signed by the verifier's own key (must be accepted, so the negative's assert
   must fail); negative 2's container given the first key; the "no signature in the log" check removed against a
   fixture log that holds one.
-- [ ] **Step 5:** commit, mutants, the record `docker/runs/2026-12-16-docker-bundle-e2e.txt` (steps, counts, the
+- [x] **Step 5:** commit, mutants, the record `docker/runs/2026-12-16-docker-bundle-e2e.txt` (steps, counts, the
   chain id, addresses, transaction hashes, image ids; no key).
 
 ### Task 8: Group end B and C; the docs
 
-- [ ] **Step 1:** the images first, on the final tree: the verifier binary changed after group A (the
+- [x] **Step 1:** the images first, on the final tree: the verifier binary changed after group A (the
   [verifier key plan](2026-12-16-verifier-pq-sign.md)'s Tasks 0a to 4 add `ua-rs` to its build), so G-image at the
   four sets, P1's canary and Part A's image mutants run again here, and their record, with the image ids, replaces
   `docker/runs/2026-12-16-docker-bundle-group-a.txt`.
-- [ ] **Step 2:** the observed peak memory of each container in Task 7's run; the limits of controller call 8
+- [x] **Step 2:** the observed peak memory of each container in Task 7's run; the limits of controller call 8
   replaced, old → new in the commit; then G-static and G-run on the image ids of Step 1 (the run's record names
   them, and they must equal Step 1's).
-- [ ] **Step 3:** every deferred mutant of Tasks 5 to 7; the whole list once more on the final tree.
-- [ ] **Step 4:** docs: `docs/node/ops.md` §15 and ARCH-POS-0045's status to **BUILT**, **UNAUDITED**, naming the
+- [ ] **Step 3:** every deferred mutant of Tasks 5 to 7; the whole list once more on the final tree. (2026-12-17: no
+  deferred mutant left, Part A's image mutants rerun at ec5724ad7, 2/2; the whole list is CI's manual sweep,
+  ARCH-POS-0032: open until the branch is pushed.)
+- [x] **Step 4:** docs: `docs/node/ops.md` §15 and ARCH-POS-0045's status to **BUILT**, **UNAUDITED**, naming the
   tests; `AGENTS.md`'s `docker/` row from SPECIFIED to BUILT; one line and a link in `scaas-node/README.md` and
   `scaas-pqz-verifier/README.md`; the `TODO.md` row closed into `COMPLETED.md` with the commits (in a commit that
   holds more than `TODO.md`).
-- [ ] **Step 5:** G-fmt, G-docs, `python3 scripts/test_docs_check.py`; the round record.
+- [x] **Step 5:** G-fmt, G-docs, `python3 scripts/test_docs_check.py`; the round record.
 - [ ] **Step 6:** the review ([docs/review.md](../../review.md), skill `scaas-review`): a fresh Fable agent that
   wrote none of it; areas: the node's container, the verifier's container, cross-layer (the two together and the
   copy), cryptography (P9, P10: what the hash check proves and does not), adversarial (a compromised node container

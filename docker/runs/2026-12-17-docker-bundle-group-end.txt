@@ -1,0 +1,34 @@
+# docker-bundle group end B and C (plan Task 8), 2026-12-17. Replaces group A's image table for the final tree;
+# docker/runs/2026-12-16-docker-bundle-group-a.txt stays as group A's record. UNAUDITED.
+# Builds by docker/build.sh at ec5724ad7 (clean: the commit label has no -dirty), one at a time, memory cap 3g, cargo
+# -j 2; each verifier set's libpqz_ffi.so equals SelfTest.cs's ExpectedLibrarySha256. Full output in git-ignored logs.
+step | commit | rc | counts
+node build | ec5724ad7 | 0 | 389 s
+verifier n2304-kmax4096 build | ec5724ad7 | 0 | 293 s, libpqz_ffi.so 3bf139cb...502d = pin
+verifier n2048-kmax1024 build | ec5724ad7 | 0 | 370 s, libpqz_ffi.so 6733407f...9c90 = pin
+verifier n2560-kmax16384 build | ec5724ad7 | 0 | 339 s, libpqz_ffi.so cd3cd7a9...92f8 = pin
+verifier n2816-kmax65536 build | ec5724ad7 | 0 | 292 s, libpqz_ffi.so b19b7cd1...ed88 = pin
+Part A image mutants (runs/2026-12-16-docker-bundle-A-mutants.txt) | ec5724ad7 | 0 | 2/2 killed; the canary mutant's build retagged scaas/scaas-node:local, re-tagged to the id below after
+G-image (python3 docker/test_bundle.py image: node, four verifier sets, P1 canary) | ec5724ad7 | 0 | 9 tests OK; ids unchanged after it
+G-static (python3 docker/test_bundle.py static) | ec5724ad7 | 0 | 41 tests OK
+G-run (docker/e2e.sh, run 3 of docker/runs/2026-12-16-docker-bundle-e2e.txt, on the ids below, limits 256m / 768m) | ec5724ad7 + plan ticks | 0 | 61 ok, 0 FAIL, teardown clean
+mutants of Tasks 6 and 7 (runs/2026-12-16-docker-bundle-{6,6t,7}-mutants.txt) | 363b4b640, ad9d48ca9 | 0 | 4/4, 1/1, 3/3 killed
+limits (controller call 8): observed peak (cgroup memory.peak, three runs) -> new limit | bcb46079f | - | scaas-node 10.35-10.75 MiB: 1g -> 256m; scaas-pqz-verifier 209.7-210.9 MiB: 2g -> 768m; CPUs 2 each, unchanged
+G-fmt (scripts/format.sh --check yaml py sh lint) | final | 0 | ok
+G-docs (docs_check check, paths; decisions_split --check; test_docs_check) | final | 0 | 0 errors (8 budget warnings, none new), 0 paths, 0 problems, ok
+whole-list mutant sweep (ARCH-POS-0032: CI's manual dispatch) | - | - | OPEN: needs the branch pushed
+review (Step 6, fresh Fable, scaas-review) and ci-full (Step 7) | - | - | OPEN: for the owner
+
+image | id | size B | revision label
+scaas/scaas-node:local | sha256:97a94e8c3d718851827b11e93b5766aacd8c6366e1fecb6c6d6aaad7e6afdd10 | 111,629,243 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2048-kmax1024 | sha256:aa81ff7223fb3d9eb261137648404436ee475b423f4988ccfa3330cc4d544c45 | 94,752,079 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2304-kmax4096 | sha256:94fbb7e5f354d220c408e1a26780b4a335e5eb1604dd3f0de874ec70fcb8615e | 94,771,967 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2560-kmax16384 | sha256:4b81e6583e52454768cdc849ffc4625c67b4add2046feff9ab03d49371f8428f | 94,804,943 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2816-kmax65536 | sha256:e8cc3b451ec5a21dc63e13f846299b2b6f9ff276ea6a9ad0fa5e145ca6d81315 | 93,933,103 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+Sizes equal group A's: only the labels moved (no build input changed since group A).
+
+Findings (no crate edit in this round; for the node's owner):
+- the node dropped a gateway operation it had answered 202 queued when its simulation got 429 from a rate-limiting
+  RPC proxy ("transient, requeue", then no job and nothing sent);
+- the copy's follower kept the transactions sent to it (the lane's, and a 100 B and a 60 KB self-send) in its own pool
+  and never passed them to the signer: a copy property, the run uses the signer.
