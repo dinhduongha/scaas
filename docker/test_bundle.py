@@ -659,6 +659,18 @@ class BuildStatic(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_p14_log_emptied_under_the_lock(self):
+        """Review A-7: a second build waiting on the lock never empties the running build's log."""
+        lines = text(D / "build.sh").splitlines()
+        lock = next(i for i, x in enumerate(lines) if re.match(r"\s*flock\b", x))
+        empty = [i for i, x in enumerate(lines) if re.match(r'\s*: >"\$LOG"', x)]
+        self.assertTrue(empty, "the build log emptied once")
+        self.assertGreater(min(empty), lock, "A-7: the log emptied before the lock is held")
+
+    def test_p9_fail_on_stderr(self):
+        """Review E-8: a FAIL inside a command substitution (`CTX=$(context ...)`) reaches the terminal."""
+        self.assertRegex(text(D / "build.sh"), r'fail\(\) \{\n\s*say "FAIL \$\*" >&2\n', "E-8: fail writes to stderr")
+
     def test_p15_no_workflow_builds_an_image(self):
         for wf in (ROOT / ".github/workflows").glob("*.yml"):
             self.assertNotRegex(text(wf), r"docker[/ ](build|buildx|push)|docker/build\.sh|build-push-action", wf.name)

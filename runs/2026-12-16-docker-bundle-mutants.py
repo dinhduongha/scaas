@@ -501,6 +501,18 @@ R = [
         "A-2: a run record under runs/ leaves the label clean",
     ),
     (
+        "A-7: the build log emptied before the lock",
+        [(BUILD, "REC=docker/runs/build-$REF.txt\n", 'REC=docker/runs/build-$REF.txt\n: >"$LOG"\n')],
+        STATIC,
+        "A-7: the log emptied before the lock is held",
+    ),
+    (
+        "E-8: fail back on stdout",
+        [(BUILD, '    say "FAIL $*" >&2\n', '    say "FAIL $*"\n')],
+        STATIC,
+        "E-8: fail writes to stderr",
+    ),
+    (
         "A-3 / E-3: **/*.secret removed from the node's ignore file",
         [(NODE_IG, "**/*.secret\n", "")],
         STATIC,
