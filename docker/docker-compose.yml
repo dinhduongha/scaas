@@ -62,8 +62,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # peak 10.4 MiB in the e2e run (gateway + submit, one debit; cgroup memory.peak): the limit leaves room for a
-    # busier lane and its store
+    # peak 10.6 MiB (11,096,064 B) in the e2e run at n2304-kmax4096 (gateway + submit, one debit, two verdicts asked
+    # through it; cgroup memory.peak): the limit leaves room for a busier lane and its store
     mem_limit: 256m
     cpus: ${SCAAS_NODE_CPUS:-2}
     logging:
@@ -105,8 +105,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # peak 210 MiB in the e2e run (start with scrypt, one mldsa65 verdict and its PQZ verify): concurrency = 2 doubles
-    # the verify
+    # peak 258.5 MiB (271,024,128 B) in the e2e run at n2304-kmax4096 (keystore at the accepted scrypt maximum,
+    # n 2^18 r 8 p 4 = 256 MiB, then two verdicts at once; cgroup memory.peak): about 3x headroom. Measured at
+    # n2304-kmax4096 only (TODO.md): the other sets are unmeasured by owner ruling 2026-12-17
     mem_limit: 768m
     cpus: ${SCAAS_PQZ_VERIFIER_CPUS:-2}
     logging:
