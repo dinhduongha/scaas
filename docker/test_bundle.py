@@ -352,6 +352,15 @@ class SecretStatic(unittest.TestCase):
             self.assertRegex(k.strip(), r"^[A-Z][A-Z0-9_]*$", f"P2: {k}")
             self.assertRegex(v.strip(), ENV_VALUE, f"P2: {k} has a value off the fixed list")
 
+    def test_p2_node_secret_variables_left_unset(self):
+        """Review B-6: a docker/.env copied from the example leaves the node's three secret variables unset (the node
+        then stops naming the variable), never set but empty (an empty value the node would use)."""
+        src = text(D / "env.example")
+        keys = {k.strip() for k, _ in env_assignments(src)}
+        for var in ("SCAAS_GATEWAY_SECRET", "SCAAS_KEYSTORE_PASSPHRASE", "SCAAS_RELAY_API_KEY"):
+            self.assertIn(f"# {var}=", src, f"B-6: env.example names {var}")
+            self.assertNotIn(var, keys, f"B-6: env.example sets {var}")
+
     def test_p2_the_env_checks_own_controls(self):
         """The two checks above, on fixtures: each must refuse its bad row (a negative that can fail)."""
         self.assertIsNotNone(MACHINE_PATH.search("keystore = " + H + "someone/k.json"))
@@ -620,23 +629,35 @@ class BuildStatic(unittest.TestCase):
     def test_p9_dirty_mark_covers_every_admitted_path(self):
         """Review A-2 / E-1: the commit label turns `-dirty` for a change under any path the image's context admits, here
         an untracked file under smartcontracts/vectors/pqz/ (a verifier input outside docker/, the crates, clients/ and
-        pqz-core/); the control: without it the label is the commit's own."""
+        pqz-core/), and stays clean for a run record; the control first: a clean tree gives the commit's own. In a
+        throwaway repository holding build.sh and the ignore files, so a dirty work tree never skips it."""
         import shutil
         import tempfile
 
-        clean = sh(str(D / "build.sh"), "commit", "scaas-pqz-verifier", cwd=ROOT)
-        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
-        head = sh("git", "rev-parse", "HEAD", cwd=ROOT).stdout.strip()
-        self.assertIn(clean.stdout.strip(), (head, head + "-dirty"), "the label is the commit")
-        if clean.stdout.strip().endswith("-dirty"):
-            self.skipTest("the tree already differs from HEAD under an admitted path: no control")
-        d = Path(tempfile.mkdtemp(prefix="zz-dirty-fixture-", dir=ROOT / "smartcontracts/vectors/pqz"))
+        tmp = Path(tempfile.mkdtemp(prefix="db-label-"))
         try:
-            (d / "selftest.json").write_text("{}\n")
-            got = sh(str(D / "build.sh"), "commit", "scaas-pqz-verifier", cwd=ROOT).stdout.strip()
+            for f in ("build.sh", "scaas-node/Dockerfile.dockerignore", "scaas-pqz-verifier/Dockerfile.dockerignore"):
+                (tmp / "docker" / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(D / f, tmp / "docker" / f)
+            g = ("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false")
+            for c in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "t")):
+                self.assertEqual(sh(*g, *c, cwd=tmp).returncode, 0, c)
+            head = sh("git", "rev-parse", "HEAD", cwd=tmp).stdout.strip()
+
+            def label():
+                p = sh("sh", str(tmp / "docker/build.sh"), "commit", "scaas-pqz-verifier", cwd=tmp)
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                return p.stdout.strip()
+
+            self.assertEqual(label(), head, "the control: a clean tree's label is the commit")
+            (tmp / "docker/runs").mkdir()
+            (tmp / "docker/runs/build-x.txt").write_text("a record\n")
+            self.assertEqual(label(), head, "A-2: a run record under runs/ leaves the label clean")
+            (tmp / "smartcontracts/vectors/pqz").mkdir(parents=True)
+            (tmp / "smartcontracts/vectors/pqz/selftest.json").write_text("{}\n")
+            self.assertEqual(label(), head + "-dirty", "A-2: a change under an admitted path marks the image -dirty")
         finally:
-            shutil.rmtree(d)
-        self.assertEqual(got, head + "-dirty", "A-2: a change under an admitted path marks the image -dirty")
+            shutil.rmtree(tmp)
 
     def test_p15_no_workflow_builds_an_image(self):
         for wf in (ROOT / ".github/workflows").glob("*.yml"):

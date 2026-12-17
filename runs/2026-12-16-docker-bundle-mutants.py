@@ -155,10 +155,15 @@ T3 = [
 DC = "docker/docker-compose.yml"
 README = "docker/README.md"
 NODE_SECRETS = "    secrets:\n      - node_lane_keystore\n"
-VER_VOL = "      - ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}:/etc/scaas-pqz-verifier/pqz-verifier.toml:ro\n"
+VER_VOL = (
+    "        target: /etc/scaas-pqz-verifier/pqz-verifier.toml\n"
+    "        read_only: true\n"
+    "        bind: { create_host_path: false }\n"
+)
 VER_ENV = "      SCAAS_PQZ_VERIFIER_PASSWORD_FILE: /run/secrets/verifier_password\n"
 NODE_RESTART = "      start_period: 60s\n    restart: on-failure:3\n"
-VER_TEST = "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]\n"
+VER_TEST = "      test: [CMD, bash, -c, exec 3<>/dev/tcp/$$HOSTNAME/8547]\n"
+VER_MEM = "    mem_limit: 768m\n"
 T5 = [
     (
         "the verifier's keystore granted to the node",
@@ -202,7 +207,7 @@ T5 = [
         STATIC,
         "P5: scaas-node read-only root",
     ),
-    ("a memory limit removed", [(DC, "    mem_limit: 2g\n", "")], STATIC, "P6: scaas-pqz-verifier memory limit"),
+    ("a memory limit removed", [(DC, VER_MEM, "")], STATIC, "P6: scaas-pqz-verifier memory limit"),
     (
         "a health check removed",
         [(DC, VER_TEST, "      disable: true\n")],
@@ -211,7 +216,7 @@ T5 = [
     ),
     (
         "a health check that always passes",
-        [(DC, VER_TEST, "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547 || true]\n")],
+        [(DC, VER_TEST, "      test: [CMD, bash, -c, exec 3<>/dev/tcp/$$HOSTNAME/8547 || true]\n")],
         STATIC,
         "P7: scaas-pqz-verifier always passes",
     ),
@@ -435,7 +440,141 @@ T7 = [
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7}
+# the review's fixes (scratchpad review 2026-12-17, verified and fixed by one fresh agent, ARCH-POS-0037): one mutant per
+# new check, each named by its review row
+SEEDF = "docker/docker-compose.seed.yml"
+SVC_TOML = "scaas-pqz-verifier/Cargo.toml"
+FEE_BIND = "        target: /etc/scaas-node/node.fee.toml\n        read_only: true\n        bind: { create_host_path: false }\n"
+R = [
+    (
+        "A-1: fndsa-multi dropped from the lib stage's cargo line",
+        [(VER, "--features pqzl-rust,set-${PQZ_SET},fndsa-multi", "--features pqzl-rust,set-${PQZ_SET}")],
+        STATIC,
+        "P9: the lib stage's cargo line = the Nethermind image's",
+    ),
+    (
+        "A-1: pqz-core/fndsa-multi not copied into the lib stage",
+        [(VER, "COPY pqz-core/fndsa-multi pqz-core/fndsa-multi\n", "")],
+        STATIC,
+        "P9: the Nethermind library's input pqz-core/fndsa-multi not in the lib stage",
+    ),
+    (
+        "A-1: the service links pqz-ffi without fndsa-multi",
+        [(SVC_TOML, '"pqzl-rust", "fndsa-multi"', '"pqzl-rust"')],
+        STATIC,
+        "P9: the service links pqz-ffi with the library's features",
+    ),
+    (
+        "A-1: the node image without vendor/aerie",
+        [(NODE, "COPY vendor/aerie-49b6c21 vendor/aerie-49b6c21\n", "")],
+        STATIC,
+        "P8: the vendor packages copied = vendor.sh's core group",
+    ),
+    (
+        "A-1: the verifier's ignore file without vendor/akita",
+        [(VER_IG, "!vendor/akita-e023b6a\n", "")],
+        STATIC,
+        "P8: the vendor packages admitted = vendor.sh's core group",
+    ),
+    (
+        "A-5: the lib stage's compare with SelfTest.cs removed",
+        [(VER, ' && { [ "$P" = "${FFI_SHA256}" ] || {', ' && { [ -n "$P" ] || {')],
+        STATIC,
+        "P9: the lib stage compares FFI_SHA256",
+    ),
+    (
+        "A-6: the service's crate copied before the library check",
+        [(VER, "FROM rust AS lib\n", "FROM rust AS lib\nCOPY scaas-pqz-verifier scaas-pqz-verifier\n")],
+        STATIC,
+        "A-6: scaas-pqz-verifier copied before the library check",
+    ),
+    (
+        "A-2: the label's paths back to a fixed list",
+        [(BUILD, 'docker $(admitted "$1") ', "docker scaas-node scaas-pqz-verifier clients pqz-core ")],
+        STATIC,
+        "A-2: a change under an admitted path marks the image -dirty",
+    ),
+    (
+        "A-2: the label counts the run records",
+        [(BUILD, " ':(glob,exclude)**/runs/**'", "")],
+        STATIC,
+        "A-2: a run record under runs/ leaves the label clean",
+    ),
+    (
+        "A-3 / E-3: **/*.secret removed from the node's ignore file",
+        [(NODE_IG, "**/*.secret\n", "")],
+        STATIC,
+        "P3: the deny row **/*.secret",
+    ),
+    (
+        "A-8: the runtime base's review date removed",
+        [(NODE, " Review by\n# 2027-03-16", "\n#")],
+        STATIC,
+        "A-8: the runtime base's review date",
+    ),
+    (
+        "B-2: the verifier's probe back on loopback",
+        [(DC, VER_TEST, "      test: [CMD, bash, -c, exec 3<>/dev/tcp/127.0.0.1/8547]\n")],
+        STATIC,
+        ": B-2",
+    ),
+    (
+        "B-2: the node's gateway probe removed",
+        [(DC, "\n          && exec 4<>/dev/tcp/$$HOSTNAME/8547", "")],
+        STATIC,
+        "P7: scaas-node's health check probes /dev/tcp/$$HOSTNAME/8547",
+    ),
+    (
+        "B-5: the verifier without init",
+        [
+            (
+                DC,
+                '    command: ["/etc/scaas-pqz-verifier/pqz-verifier.toml"]\n    init: true\n',
+                '    command: ["/etc/scaas-pqz-verifier/pqz-verifier.toml"]\n',
+            )
+        ],
+        STATIC,
+        "B-5: scaas-pqz-verifier under init",
+    ),
+    (
+        "B-7: the fee file's bind may create its host path",
+        [(DC, FEE_BIND, FEE_BIND.replace("false", "true"))],
+        STATIC,
+        "B-7: scaas-node /etc/scaas-node/node.fee.toml",
+    ),
+    (
+        "B-8: the verifier's cpus fixed",
+        [(DC, "cpus: ${SCAAS_PQZ_VERIFIER_CPUS:-2}", "cpus: 2")],
+        STATIC,
+        "B-8: scaas-pqz-verifier's cpus from SCAAS_PQZ_VERIFIER_CPUS",
+    ),
+    (
+        "B-6: a node secret variable set empty in env.example",
+        [(ENV_EX, "# SCAAS_RELAY_API_KEY=\n", "SCAAS_RELAY_API_KEY=\n")],
+        STATIC,
+        "B-6: env.example",
+    ),
+    (
+        "D-3: the fee file mounted away from node.toml",
+        [(DC, FEE_BIND, FEE_BIND.replace("node.fee.toml", "fee/node.fee.toml"))],
+        STATIC,
+        "D-3: the node's fee file mounted beside node.toml",
+    ),
+    (
+        "D-2: the seed override keeps the keystore's secrets",
+        [(SEEDF, "    secrets: !override\n", "    secrets:\n")],
+        STATIC,
+        "D-2: the seed file only",
+    ),
+    (
+        "D-2: the seed override keeps the password file's variable",
+        [(SEEDF, "    environment: !override\n", "    environment:\n")],
+        STATIC,
+        "D-2, P21: the verifier's one variable is the seed file's path",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")
