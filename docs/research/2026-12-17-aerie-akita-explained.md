@@ -5,7 +5,7 @@
 The owner's request (2026-12-17): the difference between the LaZer aggregate, Orthus, Akita and Aerie, how Akita
 and Aerie combine into the proof that `fndsa512-multi` checks, and a comparison with Ethereum's hash-based route
 (leanXMSS, leanSTARK); then (same day) Aerie in Ethereum's execution and consensus layers and whether Ethereum has
-settled on leanXMSS (§8), recursion (§9), security above 128 bits (§10), more members (§11) and Falcon-1024 (§12).
+settled on leanXMSS (§8), recursion (§9), security above 128 bits (§10), more members (§11), Falcon-1024 (§12), and the ROM and the QROM (§13).
 A Vietnamese copy is
 [2026-12-17-aerie-akita-explained.vi.md](2026-12-17-aerie-akita-explained.vi.md); this English text is the reference.
 Status: **research**. This note decides nothing. It gathers figures already measured in two earlier notes, explains
@@ -350,3 +350,59 @@ With each member's key as an SSTORE2 blob (CTR-UA-0077), one transaction costs a
 - Build path [inference]: the round-3 patches are shared between the two degrees (the framing sites are the same
   functions); upstream ships Falcon-1024 catalog rows; then the L1 calibration at each `k`, the input limit, vectors,
   and an L2 kind. An owner decision.
+
+## 13. ROM and QROM
+
+The papers named in this section are cited from the literature as background; this note did not re-check their
+statements.
+
+**ROM, the random oracle model.** A proof treats the hash function (here SHAKE256 / cSHAKE256) as an ideal random
+function that the adversary can only query, one input at a time. The proof may **record** every query, **program**
+answers, and **rewind** the adversary (the forking lemma) to extract a witness. Fiat–Shamir, which turns an
+interactive proof into a non-interactive one with a hash, is usually proved in the ROM. Aerie's "128 bits in the
+classical ROM" means a classical adversary making `q` hash queries forges with probability about `q / 2^128`.
+
+**QROM, the quantum random oracle model** (Boneh, Dagdelen, Fischlin, Lehmann, Schaffner, Zhandry, 2011). A quantum
+adversary can run the hash circuit on a superposition of inputs, so the oracle answers quantum queries. Two ROM
+techniques fail:
+
+- queries cannot be recorded: measuring them disturbs the state, and the state cannot be copied (no-cloning);
+- rewinding fails for the same reason, and the forking lemma depends on it.
+
+A ROM proof therefore does not carry over by itself. Where a QROM proof exists, its bound is often quadratic,
+`q² / 2^λ` in place of `q / 2^λ`, like Grover's speed-up: that is why leanVM states 128 bits in the ROM and 64 bits
+in the QROM.
+
+**Where each piece stands.**
+
+| Piece | QROM |
+|---|---|
+| Falcon (one signature) | Proved: GPV hash-and-sign signatures are secure in the QROM (Boneh et al., 2011) |
+| ML-DSA | Proved (Kiltz, Lyubashevsky, Schaffner, 2018) |
+| leanVM | Claimed: 64 bits (README) |
+| Aerie / Akita | **None**: classical ROM only (CTR-PQZ-0048); Akita's SIS sizing uses a quantum attack-cost model, which is not a QROM proof |
+| Our round-3 argument (CTR-PQZ-0046) | ROM only |
+
+The gap matters only against a large fault-tolerant quantum computer that runs SHAKE in superposition. It is still a
+gap in the claim "post-quantum".
+
+**What a QROM version of Aerie would take** [inference]:
+
+1. **New proofs**, with known techniques:
+
+   | Part | Technique |
+   |---|---|
+   | Multi-round Fiat–Shamir (the three sumcheck stages) | Measure-and-reprogram (Don, Fehr, Majenz, Schaffner, 2019; the multi-round form, Don, Fehr, Majenz, 2020): an attack on the non-interactive proof becomes one on the interactive proof, at a loss of order `q²` times a factor in the round count |
+   | Soundness of the PIOP | Round-by-round or state-restoration soundness, which sumcheck has; the QROM results for succinct arguments (Chiesa, Manohar, Spooner, 2019) build on it |
+   | Akita's commitments | Collapse-binding (Unruh's notion); SIS-based hash functions are collapsing (Liu, Zhandry, 2019) |
+   | Extraction (knowledge soundness) | Quantum rewinding or Zhandry's compressed oracle (2019), as in post-quantum Kilian (Chiesa, Ma, Spooner, Zhandry, 2021); the hardest part |
+
+2. **New parameters** to absorb the quadratic loss. 128 bits in the QROM needs targets of about 256 bits in the
+   classical count: a challenge field `F_{p⁴}` (about 2^256) in place of `F_{p²}`, twice the grinding bits, and
+   Akita's SIS and catalogs at the matching level. This is §10's list; 128-bit QROM and 256-bit ROM share one larger
+   parameter set. The cost in proof size and prover time is not measured anywhere.
+3. **The process:** the upstream authors write the proofs, a cryptography review checks them, then the parameters
+   and the wire version change.
+
+For SCaaS: no parameter is ours (CTR-PQZ-0048), so the repository cannot claim QROM security for `fndsa512-multi`. It
+can follow upstream. A QROM version would be a new proof system id and a new kind: an owner decision.

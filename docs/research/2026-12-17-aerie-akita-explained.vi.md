@@ -8,7 +8,7 @@ tham chiếu; khi hai bản khác nhau, bản tiếng Anh đúng.
 Yêu cầu của chủ dự án (2026-12-17): sự khác nhau giữa bản gộp của LaZer, Orthus, Akita và Aerie; cách Akita và Aerie
 kết hợp thành proof mà `fndsa512-multi` kiểm; và so sánh với hướng dựa trên hash của Ethereum (leanXMSS, leanSTARK).
 Sau đó (cùng ngày): Aerie ở execution layer và consensus layer của Ethereum, Ethereum đã chốt leanXMSS chưa (§8), đệ
-quy (§9), bảo mật trên 128 bit (§10), tăng số member (§11) và Falcon-1024 (§12).
+quy (§9), bảo mật trên 128 bit (§10), tăng số member (§11), Falcon-1024 (§12), và ROM với QROM (§13).
 Trạng thái: **nghiên cứu**. Ghi chú này không quyết định gì. Nó gom các số đã đo trong hai ghi chú trước, giải thích
 giao thức của Aerie theo đúng đặc tả của Aerie, và đọc hướng dựa trên hash từ các repository gốc.
 
@@ -345,3 +345,57 @@ là một blob SSTORE2 (CTR-UA-0077), một giao dịch tốn khoảng 6.4 M ở
 - Đường xây [suy luận]: các patch round-3 dùng chung cho hai bậc (các chỗ framing là cùng các hàm); phía gốc có sẵn
   các hàng catalog Falcon-1024; sau đó là hiệu chuẩn L1 ở mỗi `k`, giới hạn input, vectors, và một kind L2. Là quyết
   định của chủ dự án.
+
+## 13. ROM và QROM
+
+Các bài báo nêu trong mục này được dẫn từ tài liệu làm bối cảnh; ghi chú này không kiểm lại các phát biểu của chúng.
+
+**ROM, mô hình random oracle.** Chứng minh coi hàm hash (ở đây là SHAKE256 / cSHAKE256) là một hàm ngẫu nhiên lý
+tưởng mà kẻ tấn công chỉ có thể hỏi, mỗi lần một input. Chứng minh được phép **ghi lại** mọi câu hỏi, **lập trình**
+câu trả lời, và **tua lại** kẻ tấn công (forking lemma) để rút witness. Fiat–Shamir, biến một proof tương tác thành
+non-interactive bằng hash, thường được chứng minh trong ROM. "128 bit trong ROM cổ điển" của Aerie nghĩa là: kẻ tấn
+công cổ điển hỏi hash `q` lần thì làm giả proof với xác suất khoảng `q / 2^128`.
+
+**QROM, mô hình random oracle lượng tử** (Boneh, Dagdelen, Fischlin, Lehmann, Schaffner, Zhandry, 2011). Kẻ tấn công
+lượng tử có thể chạy mạch hash trên một chồng chập các input, nên oracle trả lời các câu hỏi lượng tử. Hai kỹ thuật
+của ROM gãy:
+
+- không ghi lại được câu hỏi: đo chúng làm nhiễu trạng thái, và không sao chép được trạng thái (no-cloning);
+- tua lại cũng gãy vì cùng lý do, mà forking lemma dựa vào nó.
+
+Vì vậy chứng minh ROM không tự động đúng trong QROM. Khi có chứng minh QROM, cận thường là bậc hai, `q² / 2^λ` thay
+vì `q / 2^λ`, giống mức tăng tốc của Grover: đó là lý do leanVM ghi 128 bit trong ROM và 64 bit trong QROM.
+
+**Hiện trạng từng phần.**
+
+| Phần | QROM |
+|---|---|
+| Falcon (một chữ ký) | Đã chứng minh: chữ ký hash-and-sign kiểu GPV an toàn trong QROM (Boneh và cộng sự, 2011) |
+| ML-DSA | Đã chứng minh (Kiltz, Lyubashevsky, Schaffner, 2018) |
+| leanVM | Có claim: 64 bit (README) |
+| Aerie / Akita | **Chưa có**: chỉ ROM cổ điển (CTR-PQZ-0048); việc chọn cỡ SIS của Akita dùng mô hình chi phí tấn công lượng tử, không phải chứng minh QROM |
+| Lập luận round-3 của mình (CTR-PQZ-0046) | Chỉ ROM |
+
+Khoảng hở này chỉ có ý nghĩa khi có máy lượng tử lớn, chịu lỗi được, chạy SHAKE trên chồng chập. Nhưng nó vẫn là một
+khoảng hở trong claim "kháng lượng tử".
+
+**Muốn có bản QROM của Aerie thì cần** [suy luận]:
+
+1. **Chứng minh mới**, với các kỹ thuật đã có:
+
+   | Phần | Kỹ thuật |
+   |---|---|
+   | Fiat–Shamir nhiều vòng (ba tầng sumcheck) | Measure-and-reprogram (Don, Fehr, Majenz, Schaffner, 2019; bản nhiều vòng, Don, Fehr, Majenz, 2020): một tấn công lên proof non-interactive thành tấn công lên proof tương tác, mất hệ số cỡ `q²` nhân một hệ số theo số vòng |
+   | Soundness của PIOP | Round-by-round soundness hoặc state-restoration soundness, mà sumcheck có sẵn; các kết quả QROM cho succinct argument (Chiesa, Manohar, Spooner, 2019) dựa trên nó |
+   | Commitment của Akita | Collapse-binding (khái niệm của Unruh); hàm hash dựa trên SIS là collapsing (Liu, Zhandry, 2019) |
+   | Rút witness (knowledge soundness) | Tua lại lượng tử hoặc compressed oracle của Zhandry (2019), như trong post-quantum Kilian (Chiesa, Ma, Spooner, Zhandry, 2021); phần khó nhất |
+
+2. **Tham số mới** để bù phần mất bậc hai. 128 bit trong QROM cần mục tiêu khoảng 256 bit theo cách tính cổ điển:
+   trường challenge `F_{p⁴}` (khoảng 2^256) thay vì `F_{p²}`, gấp đôi số bit grind, và SIS cùng catalog của Akita ở
+   mức tương ứng. Đây là danh sách của §10; QROM 128 bit và ROM 256 bit dùng chung một bộ tham số lớn hơn. Chi phí về
+   kích thước proof và thời gian prover chưa ai đo.
+3. **Quy trình:** tác giả phía gốc viết chứng minh, một vòng review mật mã kiểm lại, rồi mới đổi tham số và wire
+   version.
+
+Với SCaaS: không tham số nào là của mình (CTR-PQZ-0048), nên repository không thể claim an toàn QROM cho
+`fndsa512-multi`. Mình theo dõi phía gốc. Một bản QROM sẽ là proof system id mới và kind mới: quyết định của chủ dự án.
