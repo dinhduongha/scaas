@@ -636,7 +636,26 @@ R1 = [
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1}
+# re-review R2 (scratchpad review 2026-12-17, row E-3, verified and fixed by one fresh agent)
+R2 = [
+    (
+        "E-3: a non-file at an indexed path no longer refused",
+        [(BUILD, '    [ -z "$bad" ] || fail', '    [ -z "$bad" ] || :')],
+        STATIC,
+        "R2 E-3: a directory at an indexed file path must refuse the context",
+    ),
+    (
+        "E-3: only directories refused and the archive's error ignored",
+        [
+            (BUILD, '[ -L "$f" ] || [ -f "$f" ] ||', '[ ! -d "$f" ] ||'),
+            (BUILD, '|| fail "the context archive ($2/ctx.tar)"', "|| :"),
+        ],
+        STATIC,
+        "R2 E-3: a deleted indexed file (an archive error) must refuse it",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1, "R2": R2}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")

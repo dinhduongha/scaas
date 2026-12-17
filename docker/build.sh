@@ -51,14 +51,22 @@ label() {
 # the context of image $1 into the empty directory $2, always a copy (review A-4: one mode, whatever vendor/ holds): the
 # tracked files (the index: a new file is `git add`ed first) under the paths the image's ignore file admits, in their
 # work-tree state; an untracked file, git-ignored or not (a .env, *.secret, seed.words or keystore under an admitted
-# directory), never reaches a build stage (review R1 E-3); the vendor packages copied (links followed, F10), the core
+# directory), never reaches a build stage (review R1 E-3); an indexed path that is not a file or a link in the work tree
+# (a tracked file replaced by a directory holding untracked files, or deleted) refuses the context, tar never recurses
+# and each step's error fails the build (review R2 E-3); the vendor packages copied (links followed, F10), the core
 # group installed and checked. Prints the context path.
 context() {
     paths=$(admitted "$1")
     c=$2/ctx
     mkdir -p "$c/vendor"
     # shellcheck disable=SC2086 # one pattern per word: the admitted paths hold no space
-    git ls-files -cz -- $paths | tar -c --null -T - | tar -x -C "$c"
+    git ls-files -cz -- $paths >"$2/files" || fail "git ls-files of the admitted paths"
+    # shellcheck disable=SC2016 # $f expands in the inner sh
+    bad=$(xargs -0r sh -c 'for f; do [ -L "$f" ] || [ -f "$f" ] || printf "%s " "$f"; done' sh <"$2/files")
+    [ -z "$bad" ] || fail "not a file in the work tree at an indexed path (a directory or deleted): $bad"
+    tar -c --null --no-recursion -T "$2/files" -f "$2/ctx.tar" || fail "the context archive ($2/ctx.tar)"
+    tar -x -C "$c" -f "$2/ctx.tar" || fail "the context extraction ($2/ctx.tar)"
+    rm -f "$2/ctx.tar"
     sed -n 's/^!vendor\/\([^/]*\)$/\1/p' "docker/$1/Dockerfile.dockerignore" | while read -r P; do
         cp -RL "vendor/$P" "$c/vendor/"
     done

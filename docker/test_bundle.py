@@ -689,6 +689,50 @@ class BuildStatic(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_p3_context_refuses_a_non_file_at_an_indexed_path(self):
+        """Review R2 E-3: a tracked file replaced by a directory holding an untracked seed.words, or deleted, refuses the
+        context (tar never recurses into an indexed path, an archive error fails the build); the control first: the clean
+        tree's context holds the file. In a throwaway repository holding build.sh, a one-row ignore file and a stub
+        scripts/vendor.sh, so no canary is ever planted in the work tree."""
+        import shutil
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp(prefix="db-ctx-"))
+        try:
+            (tmp / "docker/scaas-node").mkdir(parents=True)
+            shutil.copy2(D / "build.sh", tmp / "docker/build.sh")
+            (tmp / "docker/scaas-node/Dockerfile.dockerignore").write_text("*\n!scaas-node\n")
+            (tmp / "scripts").mkdir()
+            (tmp / "scripts/vendor.sh").write_text("exit 0\n")
+            (tmp / "scaas-node").mkdir()
+            (tmp / "scaas-node/README.md").write_text("tracked\n")
+            (tmp / "scaas-node/Cargo.toml").write_text("tracked\n")
+            g = ("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false")
+            for c in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "t")):
+                self.assertEqual(sh(*g, *c, cwd=tmp).returncode, 0, c)
+
+            def context(n):
+                out = tmp / f"out{n}"
+                out.mkdir()
+                return sh("sh", str(tmp / "docker/build.sh"), "context", "scaas-node", str(out), cwd=tmp), out / "ctx"
+
+            p, ctx = context(0)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertTrue((ctx / "scaas-node/README.md").is_file(), "the control: the clean tree's file is copied")
+            (tmp / "scaas-node/README.md").unlink()
+            (tmp / "scaas-node/README.md").mkdir()
+            (tmp / "scaas-node/README.md/seed.words").write_text("canary\n")
+            p, ctx = context(1)
+            self.assertFalse((ctx / "scaas-node/README.md/seed.words").exists(), "R2 E-3: seed.words in the context")
+            self.assertNotEqual(p.returncode, 0, "R2 E-3: a directory at an indexed file path must refuse the context")
+            self.assertIn("scaas-node/README.md", p.stderr, "R2 E-3: the refusal names the path")
+            shutil.rmtree(tmp / "scaas-node/README.md")
+            p, _ = context(2)
+            self.assertNotEqual(p.returncode, 0, "R2 E-3: a deleted indexed file (an archive error) must refuse it")
+            self.assertIn("scaas-node/README.md", p.stderr, "R2 E-3: the refusal names the path")
+        finally:
+            shutil.rmtree(tmp)
+
     def test_p14_log_emptied_under_the_lock(self):
         """Review A-7: a second build waiting on the lock never empties the running build's log."""
         lines = text(D / "build.sh").splitlines()
