@@ -13,6 +13,13 @@ mod sign;
 mod soft;
 #[path = "../timing.rs"]
 mod timing;
+// zether-pool L3 Task 24 (ZAP-0076): the pool's derivation and delivery readers, their row functions called by `pool`.
+#[allow(dead_code, unused_imports)]
+#[path = "../../zether_pool_delivery.rs"]
+mod pool_delivery;
+#[allow(dead_code, unused_imports)]
+#[path = "../../zether_pool_derive.rs"]
+mod pool_derive;
 
 use scaas_ua::pq;
 use serde_json::Value;
@@ -74,4 +81,35 @@ extern "C" {
 #[wasm_bindgen]
 pub fn timing(scale: usize) -> String {
     timing::run(&|| now() * 1e6, scale)
+}
+
+/// The vector files the pool readers' `load` takes in wasm32, compiled in.
+pub(crate) fn vector(name: &str) -> &'static str {
+    macro_rules! file {
+        ($f:literal) => {
+            include_str!(concat!("../../../../../smartcontracts/vectors/", $f))
+        };
+    }
+    match name {
+        "ua/keys.json" => file!("ua/keys.json"),
+        "zether-pool/derivations.json" => file!("zether-pool/derivations.json"),
+        "zether-pool/delivery.json" => file!("zether-pool/delivery.json"),
+        other => panic!("{other}"),
+    }
+}
+
+/// zether-pool L3 Task 24 (ZAP-0076's wasm32 sentence): tests/zether_pool_derive.rs's and tests/zether_pool_delivery.rs's
+/// row readers in wasm32 (each asserts its rows and their count; a failed assertion traps, pool.cjs prints `FAIL`).
+#[wasm_bindgen]
+pub fn pool() -> String {
+    pool_derive::address_rows();
+    pool_derive::derivation_rows();
+    pool_derive::derivation_words_are_canonical();
+    pool_delivery::control_opened_by_its_seed();
+    pool_delivery::rows::sealed_rows();
+    pool_delivery::rows::opening_rows();
+    pool_delivery::rows::control_sealed_byte_for_byte();
+    pool_delivery::rows::box_key_and_aad_known_answers();
+    pool_delivery::rows::record_key_and_aad_known_answers();
+    "ok pool: 3 derivation readers, 6 delivery readers".into()
 }

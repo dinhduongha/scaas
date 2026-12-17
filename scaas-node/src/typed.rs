@@ -4531,6 +4531,31 @@ mod tests {
             .starts_with("BAD_PAYLOAD: attrs.paymentKems[0].version"));
     }
 
+    /// Zether pool L3 Task 9 (plan review U-18; ZAP-0079's ABI-calldata row): portable.json's `registrationCalldata` rows,
+    /// the six registration entries with 0, 1 and 2 payment KEM entries, assembled from their named `args` byte for byte;
+    /// `UARegistered`'s topic 0 is the `sol!` event's.
+    #[test]
+    fn typed_registration_calldata_rows() {
+        use alloy::sol_types::SolEvent;
+        let p = ua_vectors("portable.json");
+        let rc = &p["registrationCalldata"];
+        let h = |v: &Value| alloy::hex::decode(v.as_str().unwrap()).unwrap();
+        let list = rc["rows"].as_array().unwrap();
+        assert_eq!(list.len(), 18);
+        for r in list {
+            let name = r["entry"].as_str().unwrap();
+            let row = rows().iter().find(|x| x.name == name).unwrap();
+            let mut args = r["args"].clone();
+            args.as_object_mut().unwrap().remove("entry");
+            let a = assemble(row, None, &args, None, None).unwrap();
+            assert_eq!(a.data, h(&r["calldata"]), "{name} {}", r["paymentKemCount"]);
+        }
+        assert_eq!(
+            crate::abi::IUARegistry::UARegistered::SIGNATURE_HASH.to_vec(),
+            h(&rc["uaRegistered"]["topic0"])
+        );
+    }
+
     /// bls-multi Task 10 (spec 2026-11-19-bls12381-multi §2): `registerBlsMulti` from portable.json's named `args` builds the
     /// registry's calldata, the same as the `sol!` encoder's of the row's values; at most 64 members, by name.
     #[test]

@@ -60,6 +60,8 @@ pub mod pairing;
 mod pairing;
 #[cfg(feature = "wallet")]
 mod policy;
+#[cfg(feature = "zether")]
+mod pool;
 #[cfg(feature = "app-core")]
 pub mod pqchat;
 #[cfg(feature = "app-core")]
@@ -130,10 +132,17 @@ pub use eip712::{
     liquidity_order_typed_data, pqz_verdict_typed_data, rescue_vault_typed_data, scaas_typed_data,
     Erc7739Wallet, RescueVaultOp, TypedData,
 };
+#[cfg(feature = "zether")]
+pub(crate) use eip712::{
+    pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string,
+};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
-pub use kem::{is_kem_holder, kem_encaps, KemKeyPair};
+pub use kem::{
+    is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
+    RegistrationFields, RegistrationOptions, RegistrationSignatures,
+};
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
@@ -152,6 +161,59 @@ pub use policy::{
     fee_due, scaas_bls_multi_message, scaas_purpose, sign_auditor_consent_native, sign_scaas,
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
     Invalidate, SubjectKey,
+};
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::vectors_deposit_hidden_row;
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::vectors_ragequit_row;
+#[cfg(feature = "zether")]
+pub use pool::{
+    cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
+    KeptRead, Opened, OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery,
+    ZetherPoolSpend, POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX,
+    POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
+    POOL_MARK_REOPENABLE, POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
+    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
+    CustodyShown, CustodyVerdict, RequestShown,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
+    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
+    ExcludeShown, RecordSigner,
+};
+#[cfg(feature = "zether")]
+pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::{
+    vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,
+    vectors_delivery_aad, vectors_delivery_key, vectors_open_with, vectors_pool_entry_parses,
+    vectors_pool_fs, vectors_pool_key_uses, vectors_pool_views, vectors_record_key_aad,
+    vectors_seal_to, vectors_view_key_parse, PoolChain,
+};
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
+#[cfg(feature = "zether")]
+pub use pool::{
+    zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
+    ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
+    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX, POOL_VIEW_KEY_MAX,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
+    CreditBytes, LinkBytes, NoteOpening, TransferShown, WithdrawArgs, WithdrawAuditor,
+    WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
+};
+#[cfg(feature = "zether")]
+pub use pool::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
+#[cfg(feature = "zether")]
+pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
+#[cfg(feature = "zether")]
+pub use pool::{
+    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
+    RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
@@ -174,11 +236,12 @@ pub use sign::{sign_digest_by, sign_key_proof_by, sign_message_by, MAX_RAW_MESSA
 #[cfg(feature = "vectors")]
 pub use sign::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
+    vectors_ua_signatures,
 };
 #[cfg(feature = "vectors")]
 pub use signer::TestExternalKey;
 #[cfg(feature = "wallet")]
-pub use signer::{AllowRawDigest, ExternalKey, KeyRef, SigRole, SignRequest, Signer};
+pub use signer::{AllowRawDigest, ExternalKey, KeyRef, SigRole, SignRequest, Signer, StoreId};
 #[cfg(feature = "fam-dot")]
 pub use substrate::{ss58_public_key, system_account_key};
 #[cfg(feature = "wallet")]
@@ -318,6 +381,28 @@ pub enum Error {
     ArweaveItem,
     /// Argon2id could not allocate its memory (argon2's `OutOfMemory`; user-profiles spec §7.5): never `Argument`.
     KdfOutOfMemory,
+    /// A Zether pool transcript that is not the release's (its length, then its sha256 against `POOL_TRANSCRIPT_SHA256`),
+    /// or a key built from it whose digest is not `POOL_KEY_DIGESTS[circuitId]` (ZAP-0074 "Proving keys"): no key.
+    PoolTranscript,
+    /// A Zether pool circuit specified and not built: 19, LegoGroth16 (ZAP-0043, PLANNED): no key, no proof. Also a
+    /// circuit other than 16 or 17 given to `poolVerifyRagequit` (ZAP-0073).
+    PoolCircuit,
+    /// A Zether pool key not made for the `circuitId` named (ZAP-0073's strict entry): nothing verified.
+    PoolKeyMismatch,
+    /// A Zether pool proof refused by the strict entry: its length, a scalar `>= r`, a point's encoding, curve, subgroup
+    /// or identity, or the reference verifier (ZAP-0036, ZAP-0073).
+    PoolProof,
+    /// A payment request whose `kemPk` does not hash to its `kemPkHash` (ZAP-0076's payer check): nothing built.
+    KemHashMismatch,
+    /// A payment request of another chain word or token than the pool paid (ZAP-0055's payer refusal): nothing built.
+    AnonRequestForeign,
+    /// A delivery whose opened note does not rebuild the leaf given (ZAP-0055, ZAP-0074): the note dropped, nothing
+    /// returned.
+    LeafMismatch,
+    /// A published payment request the check could not verify from the reads given (ZAP-0076, ZAP-0054's payer
+    /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
+    /// without agreed reads: nothing built.
+    AnonRequestUnverified,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -367,6 +452,14 @@ impl Error {
             Error::FileHashMismatch => "FileHashMismatch",
             Error::ArweaveItem => "ArweaveItem",
             Error::KdfOutOfMemory => "KdfOutOfMemory",
+            Error::PoolTranscript => "PoolTranscript",
+            Error::PoolCircuit => "PoolCircuit",
+            Error::PoolKeyMismatch => "PoolKeyMismatch",
+            Error::PoolProof => "PoolProof",
+            Error::KemHashMismatch => "KemHashMismatch",
+            Error::AnonRequestForeign => "AnonRequestForeign",
+            Error::LeafMismatch => "LeafMismatch",
+            Error::AnonRequestUnverified => "AnonRequestUnverified",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
@@ -598,11 +691,16 @@ pub(crate) enum KeyId {
     Polkadot([u8; 32]),
     /// A UA's KEM key: its UA and the KEM record's version (spec §6.1).
     Kem([u8; 32], u64),
+    /// A payment KEM key: its UA, family and version (ZAP-0054).
+    PaymentKem([u8; 32], u8, u64),
     /// Imported key `n` (`native-import:<network>:<n>`, spec §8.3).
     Import(u32),
     /// The Zether key `m/12381/<coin>/<account>/<use>` (spec §10.1, feature `zether`).
     #[cfg(feature = "zether")]
     Zether(u32, u32, u32),
+    /// The Zether pool's spend handle: `poolSeed` of a UA, the handle's `(chainUid, token)` (ZAP-0053, feature `zether`).
+    #[cfg(feature = "zether")]
+    ZetherPool([u8; 32], [u8; 32], [u8; 20]),
     /// The PQZ leaf `seed32` of `account` / `index` / key version (spec §10.2, group 3g C8; feature `pqz`).
     #[cfg(feature = "pqz")]
     Pqz(u32, u32, u64),
@@ -1187,6 +1285,19 @@ impl Wallet {
         key_use: u32,
     ) -> Result<crate::facade::zether::ZetherKey> {
         crate::facade::zether::derive(&self.store, coin, account, key_use)
+    }
+
+    /// The Zether pool's spend handle of `ua` on `(chain_uid, token)` (ZAP-0053; zether-pool L3 Task 8): `poolSeed` of `ua`
+    /// from this wallet's own seed stays in its arena (`lock()` revokes the handle). `ua` is the UA the note's secrets are
+    /// keyed by, of any kind: this wallet's own UA, the native id of a public depositor, or the `msig` or group-key UA whose
+    /// deposit or KEM version this wallet's member builds. `WalletLocked` while locked.
+    pub fn zether_pool_spend(
+        &self,
+        ua: [u8; 32],
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+    ) -> Result<ZetherPoolSpend> {
+        pool::derive(&self.store, ua, chain_uid, token)
     }
 }
 

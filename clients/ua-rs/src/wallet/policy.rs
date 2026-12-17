@@ -659,8 +659,13 @@ impl NativeKey {
     }
 }
 
-/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy).
+/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy). The pool's
+/// four statements and `UAZetherPoolExclude` are `Argument` under a checked expectation (review A-4, plan call 13 (a):
+/// only the pool's checked calls sign them); `Expect::Any` signs the value as supplied (class (d)).
 pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result<Vec<u8>> {
+    if pool_struct(td) && !matches!(expect, Expect::Any(_)) {
+        return Err(Error::Argument);
+    }
     let req = eip712::request(td)?;
     let SignRequest::Eip712 {
         domain_separator,
@@ -684,32 +689,25 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 /// owner statements `ZetherRollOver` and `ZetherSetRollOverMode` (`ZetherLib`, owner 2026-11-19 C3; the outer `UA*` forms carry
 /// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-0041) and a debit's `PqzAuth`
 /// (`PqzCore.requireHolder`, P-T16-1), `auditor-consent` for
-/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `zether-pool` for the pool's four statements (`ZetherPoolLib`), `metatx` for
-/// every other envelope. A native key is `Argument` for `AuditorConsent` and the pool's four statements: their contracts check
-/// them through the registry (`requireAuthorized`), so a native id would sign the registry-domain `UAAuth(id, purpose, digest)`
-/// digest, which this function cannot build (it takes no registry domain; [`sign_auditor_consent_native`] does for a consent).
-/// Of the four, only a hidden deposit's depositor must be a Zether UA (`AccountNotRegistered`); a public deposit's depositor,
-/// a ragequit's recorded depositor and the pool's `aspUA` are any identity the registry authorizes (review S-6, R1-4). `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
+/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. A native key is `Argument` for
+/// `AuditorConsent`: its contract checks it through the registry (`requireAuthorized`), so a native id would sign the
+/// registry-domain `UAAuth(id, purpose, digest)` digest, which this function cannot build (it takes no registry domain;
+/// [`sign_auditor_consent_native`] does). The pool's four statements and the router's `UAZetherPoolExclude` are
+/// `Argument` for every key: only the pool's checked calls sign them (zether-pool L3 Tasks 16, 19; U-6). `Expect::Any`
+/// and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
     expect: Expect,
 ) -> Result<crate::ua_portable::UASig> {
     // review A2-8: an ERC-7739 nested signature is an app's typed data, never a SCaaS entry's
-    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) || pool_struct(td) {
         return Err(Error::Argument);
     }
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
         // checked through the registry, never the digest itself: a native id signs the registry-domain `UAAuth` digest
-        // ([`sign_auditor_consent_native`] for a consent; the pool's four statements, review S-6, R1-4)
-        if matches!(
-            td.primary_type(),
-            "AuditorConsent"
-                | "ZetherPoolDepositPublic"
-                | "ZetherPoolDepositHidden"
-                | "ZetherPoolRagequit"
-                | "ZetherPoolAspRoot"
-        ) {
+        // ([`sign_auditor_consent_native`] for a consent)
+        if td.primary_type() == "AuditorConsent" {
             return Err(Error::Argument);
         }
         return Ok(crate::ua_portable::UASig {
@@ -723,6 +721,21 @@ pub fn sign_scaas(
         return Err(Error::PolicyRefused);
     }
     super::uasig::ua_sig(key, None, &scaas_purpose(td)?, &digest)
+}
+
+/// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)): the pool's four statements and (Task 19) the
+/// router's exclusion, which only the pool's checked calls sign (they take ZAP-0075's shown terms and build any proof
+/// hash themselves); the generic routes ([`sign_scaas`], [`sign_scaas_bls_multi`]) refuse them for every key
+/// (`Argument`, nothing signed).
+fn pool_struct(td: &TypedData) -> bool {
+    matches!(
+        td.primary_type(),
+        "ZetherPoolDepositPublic"
+            | "ZetherPoolDepositHidden"
+            | "ZetherPoolRagequit"
+            | "ZetherPoolAspRoot"
+            | "UAZetherPoolExclude"
+    )
 }
 
 /// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2): the PQZ token checks it
@@ -801,7 +814,7 @@ pub fn sign_scaas_bls_multi(
     td: &TypedData,
     expect: Expect,
 ) -> Result<Vec<u8>> {
-    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) || pool_struct(td) {
         return Err(Error::Argument);
     }
     if check(td, &expect)? != td.digest()? {

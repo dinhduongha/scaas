@@ -117,12 +117,67 @@ jobs:
       - name: clientkeys dependencies
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
-      # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names
+      # a signer wrapper's toolchain, as its own CI job provisions it, when the runner's text names the wrapper (zether-pool L3
+      # Task 25, fix round 2 R2-8: a shard without its toolchain is red, never skipped)
+      - id: wrap
+        name: wrappers the runner names
+        run: |
+          # the name whole: clients/ua-dart must not match inside clients/ua-dart-frb (zether-pool L3 Task 25b)
+          for w in ua-py ua-go ua-cs ua-cxx ua-qt ua-dart-frb ua-dart; do
+            if grep -rqE -- "clients/$w([^-A-Za-z0-9_]|\$)" "$RUNNER" runs/mutants/; then echo "${w//-/_}=true" >>"$GITHUB_OUTPUT"; fi
+          done
+      - name: ua-py dependencies
+        if: steps.wrap.outputs.ua_py == 'true'
+        run: pip install -r clients/ua-py/requirements.txt
+      - uses: actions/setup-go@v7
+        if: steps.wrap.outputs.ua_go == 'true'
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: clients/ua-go/go.sum
+      - uses: actions/setup-dotnet@v6
+        if: steps.wrap.outputs.ua_cs == 'true'
+        with:
+          dotnet-version: "10.0.x"
+      # ua-cxx: CMake and Ninja of the runner image, as the ua-cxx job uses them (its FetchContent pins nlohmann/json)
+      - name: ua-cxx toolchain (cmake, ninja)
+        if: steps.wrap.outputs.ua_cxx == 'true'
+        run: cmake --version && ninja --version
+      # ua-qt: Qt as the ua-qt job installs it (QT_ROOT_DIR, which the runner's ua-qt commands read), with its packages
+      - uses: jurplel/install-qt-action@v4
+        if: steps.wrap.outputs.ua_qt == 'true'
+        with:
+          version: 6.12.1
+          cache: true
+      - name: ua-qt packages
+        if: steps.wrap.outputs.ua_qt == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+      # ua-dart-frb, ua-dart: Dart as their jobs pin it; frb's dependencies at its lockfile, ua-dart's (no lockfile) resolved
+      - uses: dart-lang/setup-dart@v1
+        if: steps.wrap.outputs.ua_dart_frb == 'true' || steps.wrap.outputs.ua_dart == 'true'
+        with:
+          sdk: 3.14.1
+      # and its Rust core's crates: the runner builds rust/ offline from inside clients/ua-dart-frb, a path the fetch step's
+      # match on clients/ua-dart-frb/rust does not see (zether-pool L3 T28)
+      - name: ua-dart-frb dependencies
+        if: steps.wrap.outputs.ua_dart_frb == 'true'
+        working-directory: clients/ua-dart-frb
+        run: |
+          dart pub get --enforce-lockfile
+          cargo fetch --locked --manifest-path rust/Cargo.toml
+      - name: ua-dart dependencies
+        if: steps.wrap.outputs.ua_dart == 'true'
+        working-directory: clients/ua-dart
+        run: dart pub get --enforce-lockfile
+      # runners build with cargo --offline: fetch each workspace (at its lockfile) whose directory the runner's text names, or
+      # the text of a scripts/*.py it names (zether-pool L3 T28: scripts/check_test_features.py runs cargo tree over its
+      # ARTIFACTS, offline)
       - name: cargo fetch (locked)
         run: |
+          mapfile -t scripts < <(grep -rhoE 'scripts/[A-Za-z0-9_]+\.py' "$RUNNER" runs/mutants/ | sort -u)
+          srcs=("$RUNNER" runs/mutants/ "${scripts[@]}")
           for l in $(git ls-files '*Cargo.lock' | grep -v /legacy/); do
             d=$(dirname "$l")
-            if grep -rqF -- "$d" "$RUNNER" runs/mutants/; then cargo fetch --locked --manifest-path "$d/Cargo.toml"; fi
+            if grep -rqF -- "$d" "${srcs[@]}"; then cargo fetch --locked --manifest-path "$d/Cargo.toml"; fi
           done
       - name: scripts/capped as a pass-through
         run: printf '#!/bin/sh\necho "[capped] slot acquired" >&2\nexec "$@"\n' >scripts/capped
@@ -153,8 +208,9 @@ jobs:
           recs=()
           for r in $(git ls-files -m -o --exclude-standard -- 'runs/*-mutants.txt'); do
             cp "$r" "$o/" && recs+=("$(basename "$r")")
-            if [ -f "${r%.txt}.log" ]; then cp "${r%.txt}.log" "$o/"; fi
           done
+          # every log, a baseline red's too (it writes no record; its output is only in the log)
+          for l in runs/*-mutants.log; do if [ -f "$l" ]; then cp "$l" "$o/"; fi; done
           python3 -I -c 'import json, sys; print(json.dumps({"task": sys.argv[1], "rc": int(sys.argv[2]), "records": sys.argv[3:]}))' \
             "$TASK" "$rc" "${recs[@]}" >"$o/result.json"
           cat "$o/result.json"

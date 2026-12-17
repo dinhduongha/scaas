@@ -5,7 +5,8 @@ hold (the named test's own failure reason), else the outcome is `killed elsewher
 "survives" is a control (a mutation a narrower test is shown not to see, beside the row that kills it): not scored, its
 survival recorded `survived (expected)`, and its kill (`killed (expected to survive)`) fails the run (review CX-4); `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
-byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
+byte for byte, and records the outcome in the task's `-mutants.txt` (the whole list's run replaces it, a run of named mutants
+adds its batch below): `killed` (the test failed), `survived` (it passed),
 `not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
 pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
 nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
@@ -134,7 +135,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
             summary += f", {controls['killed (expected to survive)']} killed (expected to survive)"
         if controls["broken"]:
             summary += f", {controls['broken']} not run as a control (not loaded or killed elsewhere)"
-    out.write_text(f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n")
+    batch = f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n"
+    # a run of named mutants adds its batch; the whole list's run replaces the record (zether-pool L3 re-review FR1-6)
+    out.write_text((out.read_text() if only and out.exists() else "") + batch)
     print(summary)
     return 0 if counts["killed"] == total and not controls["killed (expected to survive)"] and not controls["broken"] else 1
 

@@ -282,3 +282,73 @@ fn gate_counts_ragequit() {
         1_024
     );
 }
+
+/// zether-pool L3 Task 18: the ragequits' byte entry (ZAP-0074: `ua-rs` and this crate exchange bytes only). At a seed it
+/// gives the circuit's own seeded proof byte for byte (circuits 16 and 17, both values of `passed`); the product entry's
+/// proof passes the strict entry (ZAP-0073). Refused, each beside that control: a `circuitId` that is no ragequit (a
+/// withdraw's, under its own key), the key of the other ragequit, a key of this circuit pinned to no `circuitId`, the
+/// public words one short, a word `≥ r`, a witness the relation refuses.
+#[test]
+fn byte_entry() {
+    use zether_pool::plonk::{fr_bytes, prove_seeded};
+    use zether_pool::sigma::{prove_ragequit_bytes, prove_ragequit_bytes_seeded, RagequitWitBytes};
+    use zether_pool::strict::verify_strict;
+    let srs = zether_pool::setup::Powers::test_insecure(16_384 + 3, 2, zether_pool::kat::SRS_SEED)
+        .srs()
+        .unwrap();
+    let key = |id| zether_pool::keys::preprocess_id(&srs, id).unwrap();
+    let (w0, _, _) = key(0);
+    for (creator, passed) in [(false, 0), (true, 0), (true, 1)] {
+        let id = 16 + u8::from(creator);
+        let (pk, vk, _) = key(id);
+        let (p, w, _) = example(creator, passed);
+        let public: Vec<u8> = p.inputs().iter().flat_map(fr_bytes).collect();
+        let wb = RagequitWitBytes {
+            ask: fr_bytes(&w.ask),
+            nk: fr_bytes(&w.nk),
+            d: fr_bytes(&w.d),
+            rho: fr_bytes(&w.rho),
+            a: fr_bytes(&w.a),
+            passed: w.passed,
+        };
+        let c = ragequit::build(creator, &p, Some(w)).unwrap();
+        let want = prove_seeded(&pk, &c, &[], [7; 32]).unwrap().0.to_bytes();
+        assert_eq!(
+            prove_ragequit_bytes_seeded(&pk, id, &public, &wb, [7; 32]).unwrap(),
+            want,
+            "circuit {id}, passed {passed}: the seeded proof"
+        );
+        let proof = prove_ragequit_bytes(&pk, id, &public, &wb).unwrap();
+        assert_ne!(proof, want, "the product proof draws its own seed");
+        assert_eq!(verify_strict(&vk, id, &public, &proof), Ok(()));
+        assert!(
+            prove_ragequit_bytes(&w0, 0, &public, &wb).is_err(),
+            "circuit 0 under its own key"
+        );
+        let (other, _, _) = key(33 - id);
+        assert!(
+            prove_ragequit_bytes(&other, id, &public, &wb).is_err(),
+            "the key of circuit {}",
+            33 - id
+        );
+        let c0 = ragequit::build(creator, &p, None).unwrap();
+        let (unpinned, _) = preprocess(&srs, &c0, &[]).unwrap();
+        assert!(
+            prove_ragequit_bytes(&unpinned, id, &public, &wb).is_err(),
+            "a key of this circuit pinned to no circuitId"
+        );
+        assert!(
+            prove_ragequit_bytes(&pk, id, &public[..6 * 32], &wb).is_err(),
+            "six words"
+        );
+        let mut big = public.clone();
+        big[6 * 32..].fill(0xff);
+        assert!(prove_ragequit_bytes(&pk, id, &big, &wb).is_err(), "ctx ≥ r");
+        let mut off = public.clone();
+        off[3 * 32 + 31] ^= 1;
+        assert!(
+            prove_ragequit_bytes(&pk, id, &off, &wb).is_err(),
+            "a value the witness does not open"
+        );
+    }
+}

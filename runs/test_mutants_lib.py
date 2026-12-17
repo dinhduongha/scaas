@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Control of runs/mutants_lib.py's name selection (review CX56 X-3) and its refusal of a run of no test: `run` with a name outside the task's list, alone or
+"""Control of runs/mutants_lib.py's name selection (review CX56 X-3), its record (a run of named mutants adds its batch,
+the whole list's run replaces it: zether-pool L3 re-review FR1-6) and its refusal of a run of no test: `run` with a name outside the task's list, alone or
 beside a valid one, is refused (rc 2) before the log or the record is opened, and the previous record stays. A copy of
 the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written. `--list-tasks` (the CI
 sweep's task list, ARCH-POS-0032): a runner's `TASKS` keys in its order without the aggregate `all`, `one` for a runner
@@ -88,6 +89,15 @@ class UnknownName(unittest.TestCase):
         rc = self.lib.run("t", self.mutants, {"valid"}, "p")
         self.assertEqual(rc, 1)  # the edit-less mutant survives
         self.assertIn("valid | survived", self.record.read_text())
+
+    def test_subset_appends_whole_list_replaces(self):
+        # zether-pool L3 re-review FR1-6: a run of named mutants adds its batch to the record, the list's run replaces it
+        self.lib.run("t", self.mutants, {"valid"}, "p")
+        text = self.record.read_text()
+        self.assertTrue(text.startswith("the previous record\n"), "a subset run replaced the record")
+        self.assertIn("valid | survived", text)
+        self.lib.run("t", self.mutants, None, "p")
+        self.assertNotIn("the previous record", self.record.read_text(), "the whole list's run kept the old record")
 
 
 class NoTestRan(unittest.TestCase):

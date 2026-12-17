@@ -1,0 +1,33 @@
+# 25 mutants (name | outcome | test); runs per wrapper: ua-c at 8454b7a84 (two runs, 5 + 2), ua-py at 64654ecf0, ua-go at c458b7ee6, ua-cs at 6e9310628, ua-cxx at ba1baf585, ua-qt at 74bca619f, ua-dart-frb at 384dde35f
+uac-request-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
+uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
+uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
+uac-published-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolPayment
+uac-command-dropped | killed | python3 -m unittest tests.test_vectors.WalletPool.test_pool_commands_are_the_facade_list
+uac-entry-row-ctx | killed | python3 -m unittest tests.test_vectors.PoolEntryRows.test_withdraw_rows
+uac-ragequit-public-short | killed | python3 -m unittest tests.test_vectors.WalletPoolRelease.test_proving_end_to_end
+uapy-request-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolDelivery.test_request_rows
+uapy-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolDelivery.test_opening_rows
+uapy-published-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolPayment
+uapy-command-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_pool_commands_are_the_facade_list
+uago-request-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolDeliveryRows$' ./wallet/
+uago-opening-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolDeliverySecretRows$' ./wallet/
+uago-published-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolPaymentRows$' ./wallet/
+uago-command-dropped | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolCommandsAreTheFacadeList$' ./wallet/
+uacs-request-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliveryRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliverySecretRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-published-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.PaymentRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacs-command-dropped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.CommandsAreTheFacadeList; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacxx-request-outcome-replaced | killed | ./build/pool_test delivery_rows
+uacxx-opening-outcome-replaced | killed | ./build/pool_test delivery_secret_rows
+uacxx-published-outcome-replaced | killed | ./build/pool_test payment_rows
+uacxx-command-dropped | killed | ./build/pool_test commands_are_the_facade_list
+uaqt-request-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows
+uaqt-custody-check-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows
+uaqt-published-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_payment_rows
+uaqt-command-dropped | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_commands_are_the_facade_list
+uafrb-request-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'delivery_rows'
+uafrb-opening-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'delivery_secret_rows'
+uafrb-published-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'payment_rows'
+uafrb-command-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'commands_are_the_facade_list'
+31 mutants, 31 killed, 0 survived (0 killed elsewhere), 0 not loaded

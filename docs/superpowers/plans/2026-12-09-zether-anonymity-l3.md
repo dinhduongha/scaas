@@ -3,13 +3,14 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09; re-baselined 2026-12-14 to the spec on `dev` and to L2 as merged, with
+**Status:** BUILT through Task 27 on branch `zether-pool-l3-build` (2026-12-16; Task 28, the CI runs and the review, the
+owner's next); PLAN of 2026-12-09 (re-baselined 2026-12-14 to the spec on `dev` and to L2 as merged, with
 the fixes of the plan review of 2026-12-14: Codex, five areas, 23 issues U-1 … U-23, each P0–P2 verified under
 [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md); Codex's re-read of that round, verdict rework, and its fix round
 2 of the same day, rows R2-1 … R2-10; its re-reads 2 and 3, verdict rework, and fix
 rounds 3 and 4, rows R3-1 … R3-6 and R4-1 … R4-6, round 4 under the owner's ruling of 2026-12-14 that removes the
-kept entries' count limit and eviction (ZAP-0078's Change); the plan after round 4 is not read again yet). The spec is SPECIFIED;
-nothing here is built. Every derivation, sealing,
+kept entries' count limit and eviction (ZAP-0078's Change); the plan after round 4 is not read again yet). The spec was SPECIFIED
+when this plan was written. Every derivation, sealing,
 proving call, reading call and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool on BLS12-381; no
 PQZ rule, set or gate applies, and the PQZ pool's signer layer has its own plan.

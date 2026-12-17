@@ -1,0 +1,10 @@
+# 9 mutants at commit b993e06be (name | outcome | test)
+pkem-family-byte-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_payment_kem
+pkem-chat-salt | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_payment_kem
+pkem-holder-lift-for-chat | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_payment_kem
+reg-group-entry-by-default | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries
+reg-split-resigned | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries
+registration-build-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries
+registration-sign-reproves | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test registration_entries
+registration-sign-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

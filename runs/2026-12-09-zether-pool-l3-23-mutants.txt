@@ -1,0 +1,10 @@
+# 23 mutants at commit c19f19a39 (name | outcome | test)
+link-epoch-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-epoch-checked-after-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-absent-as-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-second-refusal-code | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-absent-link-epoch-checked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-credit-epoch-from-link | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-above-bound-as-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+link-caller-bytes-path | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

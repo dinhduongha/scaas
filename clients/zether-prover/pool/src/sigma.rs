@@ -783,6 +783,157 @@ pub fn verify_deposit_skipping(
     deposit_verify(vk, st, out, skip)
 }
 
+// ---- the deposit in bytes (zether-pool L3 Task 16; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
+
+/// [`DepositStmt`] in bytes: each point in ZAP-0036's 128-byte G1, each word big-endian.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepositStmtBytes {
+    pub domain: Domain,
+    pub digest: [u8; 32],
+    pub h_pool: [u8; 128],
+    pub c_out: [u8; 128],
+    pub d_out: [u8; 128],
+    pub label: [u8; 32],
+    pub depositor: [u8; 32],
+    pub entry_ref: [u8; 32],
+}
+
+/// [`DepositProof`] in bytes: the leaf, the proof (ZAP-0070), `cCp` and the Σ link with its opening PoK
+/// (`ZetherPoolSigma`'s fields).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DepositBytes {
+    pub leaf: [u8; 32],
+    pub proof: Vec<u8>,
+    pub ccp: [u8; 128],
+    pub a1: [u8; 128],
+    pub a2: [u8; 128],
+    pub z_v: [u8; 32],
+    pub z_s: [u8; 32],
+    pub z_r0: [u8; 32],
+    pub z_r1: [u8; 32],
+    pub pok: [u8; 224],
+}
+
+/// A proof's decoding refusal (review F-5: a word `>= r` named apart from a point).
+fn proof_err(c: crate::strict::Check) -> SigmaError {
+    SigmaError::Input(match c {
+        crate::strict::Check::Scalar => "proof: a scalar",
+        _ => "proof: a point",
+    })
+}
+
+fn g1_in(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
+    g1_from_bytes(b).map_err(|_| SigmaError::Input(name))
+}
+
+fn fr_in(b: &[u8; 32], name: &'static str) -> Result<Fr, SigmaError> {
+    fr_from_be32(b).ok_or(SigmaError::Input(name))
+}
+
+impl DepositStmtBytes {
+    /// ZAP-0036's decoding of every point, the label `< r`.
+    pub fn parse(&self) -> Result<DepositStmt, SigmaError> {
+        Ok(DepositStmt {
+            domain: self.domain,
+            digest: self.digest,
+            h_pool: g1_in(&self.h_pool, "H_pool")?,
+            c_out: g1_in(&self.c_out, "C_out")?,
+            d_out: g1_in(&self.d_out, "D_out")?,
+            label: fr_in(&self.label, "label")?,
+            depositor: self.depositor,
+            entry_ref: self.entry_ref,
+        })
+    }
+}
+
+impl DepositBytes {
+    fn of(o: &DepositProof) -> DepositBytes {
+        let s = &o.sigma;
+        DepositBytes {
+            leaf: fr_bytes(&o.leaf),
+            proof: o.proof.to_bytes(),
+            ccp: g1_bytes(&o.ccp),
+            a1: g1_bytes(&s.a1),
+            a2: g1_bytes(&s.a2),
+            z_v: fr_bytes(&s.z_v),
+            z_s: fr_bytes(&s.z_s),
+            z_r0: fr_bytes(&s.z_r0),
+            z_r1: fr_bytes(&s.z_r1),
+            pok: s.pok.to_bytes(),
+        }
+    }
+
+    /// The length (one committed value), every point and every scalar as ZAP-0036 reads them.
+    pub fn parse(&self) -> Result<DepositProof, SigmaError> {
+        if self.proof.len() != crate::strict::proof_len(1) {
+            return Err(SigmaError::Input("proof: length"));
+        }
+        Ok(DepositProof {
+            leaf: fr_in(&self.leaf, "leaf")?,
+            proof: crate::strict::proof_canonical(&self.proof).map_err(proof_err)?,
+            ccp: g1_in(&self.ccp, "cCp")?,
+            sigma: DepositSigma {
+                a1: g1_in(&self.a1, "a1")?,
+                a2: g1_in(&self.a2, "a2")?,
+                z_v: fr_in(&self.z_v, "zV")?,
+                z_s: fr_in(&self.z_s, "zS")?,
+                z_r0: fr_in(&self.z_r0, "zR0")?,
+                z_r1: fr_in(&self.z_r1, "zR1")?,
+                pok: OpeningPok::from_bytes(&self.pok)?,
+            },
+        })
+    }
+}
+
+/// [`prove_deposit`] in bytes: `p` the note's right pair and `s` the transfer's opening, each a word `< r`.
+pub fn prove_deposit_bytes(
+    pk: &ProvingKey,
+    st: &DepositStmtBytes,
+    v: u64,
+    p: &[u8; 32],
+    s: &[u8; 32],
+) -> Result<DepositBytes, SigmaError> {
+    let wit = DepositWit {
+        v,
+        p: fr_in(p, "p")?,
+    };
+    let o = prove_deposit(pk, &st.parse()?, wit, fr_in(s, "s")?)?;
+    Ok(DepositBytes::of(&o))
+}
+
+/// Test only: [`prove_deposit_bytes`] from `seed` (P6), the witness's value `v`; `sigma_value` the condition-4 forgery
+/// (the Σ over another value, the opening not checked), as the generator's entry rows.
+#[cfg(feature = "test-hooks")]
+pub fn prove_deposit_bytes_seeded(
+    pk: &ProvingKey,
+    st: &DepositStmtBytes,
+    v: u64,
+    p: &[u8; 32],
+    s: &[u8; 32],
+    seed: [u8; 32],
+    sigma_value: Option<u64>,
+) -> Result<DepositBytes, SigmaError> {
+    let wit = DepositWit {
+        v,
+        p: fr_in(p, "p")?,
+    };
+    let forge = Forge {
+        sigma_value: sigma_value.map(Fr::from),
+        ..Forge::default()
+    };
+    let (o, _) = prove_deposit_traced(pk, &st.parse()?, wit, fr_in(s, "s")?, Some(seed), forge)?;
+    Ok(DepositBytes::of(&o))
+}
+
+/// [`verify_deposit`] in bytes, after ZAP-0036's decoding of both (a decoding refusal is `Input`).
+pub fn verify_deposit_bytes(
+    vk: &VerifyingKey,
+    st: &DepositStmtBytes,
+    out: &DepositBytes,
+) -> Result<(), SigmaError> {
+    verify_deposit(vk, &st.parse()?, &out.parse()?)
+}
+
 // ---- the committing withdraws (ZAP-0030, ZAP-0064, ZAP-0040, ZAP-0065) ----
 
 /// A committing withdraw's statement: the fields of `ZetherPoolWithdraw` / `ZetherPoolWithdrawHidden` the witness does
@@ -1557,6 +1708,459 @@ pub fn verify_withdraw_skipping(
     skip: Skip,
 ) -> Result<(), SigmaError> {
     withdraw_verify(vk, var, st, out, skip)
+}
+
+// ---- the withdraws in bytes (zether-pool L3 Task 17; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
+
+/// The withdraw variant of `circuitId` `id` (ZAP-0009: `8·hidden + 4·creator + 2·association + link`), 0–15 only.
+pub fn withdraw_variant(id: u8) -> Result<Variant, SigmaError> {
+    if id > 15 {
+        return Err(SigmaError::Input("circuitId: not a withdraw"));
+    }
+    Ok(Variant {
+        hidden: id & 8 != 0,
+        creator: id & 4 != 0,
+        association: id & 2 != 0,
+        link: id & 1 != 0,
+    })
+}
+
+/// [`WithdrawStmt`] in bytes: each point in ZAP-0036's 128-byte G1, each word big-endian; `y_rcpt` on the hidden
+/// variants only, `y_a` when the token has an auditor key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WithdrawStmtBytes {
+    pub domain: Domain,
+    pub pool_id: [u8; 32],
+    pub leg: u8,
+    pub recipient: [u8; 32],
+    pub relayer: [u8; 32],
+    pub fee: u64,
+    pub valid_until: u64,
+    pub delivery_hash: [u8; 32],
+    pub y_rcpt: Option<[u8; 128]>,
+    pub y_a: Option<[u8; 128]>,
+    pub key_epoch: u64,
+    pub credit_copy: bool,
+}
+
+/// A point that may be `O` (128 zero bytes): the credit's absent copy `(cWa, dWa)` and its `a3`, `a4` (ZAP-0062 (7)).
+fn g1_or_o(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
+    if b.iter().all(|x| *x == 0) {
+        return Ok(G1Affine::zero());
+    }
+    g1_in(b, name)
+}
+
+impl WithdrawStmtBytes {
+    /// ZAP-0036's decoding of every point, `poolId < r`; no `Y_rcpt` reads as the generator (the public variants').
+    pub fn parse(&self) -> Result<WithdrawStmt, SigmaError> {
+        Ok(WithdrawStmt {
+            domain: self.domain,
+            pool_id: fr_in(&self.pool_id, "poolId")?,
+            leg: self.leg,
+            recipient: self.recipient,
+            relayer: self.relayer,
+            fee: self.fee,
+            valid_until: self.valid_until,
+            delivery_hash: self.delivery_hash,
+            y_rcpt: match &self.y_rcpt {
+                Some(y) => g1_in(y, "Y_rcpt")?,
+                None => G1Affine::generator(),
+            },
+            y_a: self.y_a.as_ref().map(|y| g1_in(y, "Y_a")).transpose()?,
+            key_epoch: self.key_epoch,
+            credit_copy: self.credit_copy,
+        })
+    }
+}
+
+/// [`WithdrawWit`] in bytes, each word big-endian `< r`. Not `Copy`, wiped on drop, its Debug redacted.
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
+pub struct WithdrawWitBytes {
+    pub v: u64,
+    pub w: u64,
+    pub label: [u8; 32],
+    pub ask: [u8; 32],
+    pub d: [u8; 32],
+    pub nk: [u8; 32],
+    pub rho: [u8; 32],
+    pub rho2: [u8; 32],
+    pub path: [[u8; 32]; DEPTH],
+    pub index: u32,
+    pub asp_path: [[u8; 32]; DEPTH],
+    pub asp_index: u32,
+    pub passed: bool,
+    pub x: bool,
+    pub a2: [u8; 32],
+    pub rho2_free: [u8; 32],
+}
+
+impl core::fmt::Debug for WithdrawWitBytes {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("WithdrawWitBytes { .. }")
+    }
+}
+
+impl WithdrawWitBytes {
+    fn parse(&self) -> Result<WithdrawWit, SigmaError> {
+        let mut path = [Fr::zero(); DEPTH];
+        let mut asp_path = [Fr::zero(); DEPTH];
+        for (o, i) in path.iter_mut().zip(&self.path) {
+            *o = fr_in(i, "path")?;
+        }
+        for (o, i) in asp_path.iter_mut().zip(&self.asp_path) {
+            *o = fr_in(i, "aspPath")?;
+        }
+        Ok(WithdrawWit {
+            v: self.v,
+            w: self.w,
+            label: fr_in(&self.label, "label")?,
+            ask: fr_in(&self.ask, "ask")?,
+            d: fr_in(&self.d, "d")?,
+            nk: fr_in(&self.nk, "nk")?,
+            rho: fr_in(&self.rho, "rho")?,
+            rho2: fr_in(&self.rho2, "rho2")?,
+            path,
+            index: self.index,
+            asp_path,
+            asp_index: self.asp_index,
+            passed: self.passed,
+            x: self.x,
+            a2: fr_in(&self.a2, "a2")?,
+            rho2_free: fr_in(&self.rho2_free, "rho2Free")?,
+        })
+    }
+}
+
+/// `ZetherPoolCredit` and its `ZetherPoolCreditSigma` in bytes (ZAP-0065).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CreditBytes {
+    pub c_w: [u8; 128],
+    pub d_w: [u8; 128],
+    pub c_wa: [u8; 128],
+    pub d_wa: [u8; 128],
+    pub ccp_w: [u8; 128],
+    pub a: [[u8; 128]; 5],
+    pub z_w: [u8; 32],
+    pub z_s: [u8; 32],
+    pub z_t: [u8; 32],
+    pub z_r0: [u8; 32],
+    pub z_r1: [u8; 32],
+    pub pok: [u8; 224],
+}
+
+/// `ZetherPoolAuditorLink` in bytes (ZAP-0040).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkBytes {
+    pub c_a: [u8; 128],
+    pub d_a: [u8; 128],
+    pub ccp: [u8; 128],
+    pub a1: [u8; 128],
+    pub a2: [u8; 128],
+    pub a3: [u8; 128],
+    pub z_l: [u8; 32],
+    pub z_t: [u8; 32],
+    pub z_r0: [u8; 32],
+    pub z_r1: [u8; 32],
+    pub pok: [u8; 224],
+}
+
+/// [`WithdrawProof`] in bytes: the public words the contract reads (`w` on the public-amount variants, `wMemo` on the
+/// hidden ones, `aspRoot` with association; the others zero), the statement digest, the proof (ZAP-0070), the credit
+/// with its Σ (hidden) and the auditor link (linked). `fee` and `poolId` are the statement's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WithdrawBytes {
+    pub root: [u8; 32],
+    pub nf: [u8; 32],
+    pub change_leaf: [u8; 32],
+    pub w: [u8; 32],
+    pub wmemo: [u8; 32],
+    pub ctx: [u8; 32],
+    pub asp_root: [u8; 32],
+    pub digest: [u8; 32],
+    pub proof: Vec<u8>,
+    pub credit: Option<CreditBytes>,
+    pub link: Option<LinkBytes>,
+}
+
+impl WithdrawBytes {
+    fn of(o: &WithdrawProof) -> WithdrawBytes {
+        let p = &o.public;
+        WithdrawBytes {
+            root: fr_bytes(&p.root),
+            nf: fr_bytes(&p.nf),
+            change_leaf: fr_bytes(&p.change_leaf),
+            w: fr_bytes(&p.w),
+            wmemo: fr_bytes(&p.wmemo),
+            ctx: fr_bytes(&p.ctx),
+            asp_root: fr_bytes(&p.asp_root),
+            digest: o.digest,
+            proof: o.proof.to_bytes(),
+            credit: o.credit.as_ref().map(|(c, s)| CreditBytes {
+                c_w: g1_bytes(&c.c_w),
+                d_w: g1_bytes(&c.d_w),
+                c_wa: g1_bytes(&c.c_wa),
+                d_wa: g1_bytes(&c.d_wa),
+                ccp_w: g1_bytes(&c.ccp_w),
+                a: s.a.map(|a| g1_bytes(&a)),
+                z_w: fr_bytes(&s.z_w),
+                z_s: fr_bytes(&s.z_s),
+                z_t: fr_bytes(&s.z_t),
+                z_r0: fr_bytes(&s.z_r0),
+                z_r1: fr_bytes(&s.z_r1),
+                pok: s.pok.to_bytes(),
+            }),
+            link: o.link.as_ref().map(|l| LinkBytes {
+                c_a: g1_bytes(&l.c_a),
+                d_a: g1_bytes(&l.d_a),
+                ccp: g1_bytes(&l.ccp),
+                a1: g1_bytes(&l.a1),
+                a2: g1_bytes(&l.a2),
+                a3: g1_bytes(&l.a3),
+                z_l: fr_bytes(&l.z_l),
+                z_t: fr_bytes(&l.z_t),
+                z_r0: fr_bytes(&l.z_r0),
+                z_r1: fr_bytes(&l.z_r1),
+                pok: l.pok.to_bytes(),
+            }),
+        }
+    }
+
+    /// The length (the committed values the credit and the link carry), every point and every scalar as ZAP-0036
+    /// reads them; `fee` and `poolId` from `st`.
+    fn parse(&self, st: &WithdrawStmt) -> Result<WithdrawProof, SigmaError> {
+        let nb = usize::from(self.credit.is_some()) + usize::from(self.link.is_some());
+        if self.proof.len() != crate::strict::proof_len(nb) {
+            return Err(SigmaError::Input("proof: length"));
+        }
+        let credit = match &self.credit {
+            Some(c) => {
+                // without the copy `a3 = a4 = O` (ZAP-0065): the verifier checks the credit's shape
+                let mut a = [G1Affine::zero(); 5];
+                for (k, (o, i)) in a.iter_mut().zip(&c.a).enumerate() {
+                    *o = if k == 2 || k == 3 {
+                        g1_or_o(i, "credit a")?
+                    } else {
+                        g1_in(i, "credit a")?
+                    };
+                }
+                Some((
+                    Credit {
+                        c_w: g1_in(&c.c_w, "cW")?,
+                        d_w: g1_in(&c.d_w, "dW")?,
+                        c_wa: g1_or_o(&c.c_wa, "cWa")?,
+                        d_wa: g1_or_o(&c.d_wa, "dWa")?,
+                        ccp_w: g1_in(&c.ccp_w, "cCpW")?,
+                    },
+                    CreditSigma {
+                        a,
+                        z_w: fr_in(&c.z_w, "zW")?,
+                        z_s: fr_in(&c.z_s, "zS")?,
+                        z_t: fr_in(&c.z_t, "zT")?,
+                        z_r0: fr_in(&c.z_r0, "zR0")?,
+                        z_r1: fr_in(&c.z_r1, "zR1")?,
+                        pok: OpeningPok::from_bytes(&c.pok)?,
+                    },
+                ))
+            }
+            None => None,
+        };
+        let link = match &self.link {
+            Some(l) => Some(AuditorLink {
+                c_a: g1_in(&l.c_a, "cA")?,
+                d_a: g1_in(&l.d_a, "dA")?,
+                ccp: g1_in(&l.ccp, "cCp")?,
+                a1: g1_in(&l.a1, "link a1")?,
+                a2: g1_in(&l.a2, "link a2")?,
+                a3: g1_in(&l.a3, "link a3")?,
+                z_l: fr_in(&l.z_l, "zL")?,
+                z_t: fr_in(&l.z_t, "zT")?,
+                z_r0: fr_in(&l.z_r0, "zR0")?,
+                z_r1: fr_in(&l.z_r1, "zR1")?,
+                pok: OpeningPok::from_bytes(&l.pok)?,
+            }),
+            None => None,
+        };
+        Ok(WithdrawProof {
+            public: WithdrawPublic {
+                root: fr_in(&self.root, "root")?,
+                nf: fr_in(&self.nf, "nf")?,
+                change_leaf: fr_in(&self.change_leaf, "changeLeaf")?,
+                w: fr_in(&self.w, "w")?,
+                wmemo: fr_in(&self.wmemo, "wMemo")?,
+                fee: Fr::from(st.fee),
+                ctx: fr_in(&self.ctx, "ctx")?,
+                pool_id: st.pool_id,
+                asp_root: fr_in(&self.asp_root, "aspRoot")?,
+            },
+            digest: self.digest,
+            proof: crate::strict::proof_canonical(&self.proof).map_err(proof_err)?,
+            credit,
+            link,
+        })
+    }
+}
+
+/// [`prove_withdraw`] in bytes, `circuitId` `id` (0–15).
+pub fn prove_withdraw_bytes(
+    pk: &ProvingKey,
+    id: u8,
+    st: &WithdrawStmtBytes,
+    wit: &WithdrawWitBytes,
+) -> Result<WithdrawBytes, SigmaError> {
+    let o = prove_withdraw(pk, withdraw_variant(id)?, &st.parse()?, wit.parse()?)?;
+    Ok(WithdrawBytes::of(&o))
+}
+
+/// One logged secret of [`prove_withdraw_bytes_traced`] (ZAP-0068's names, the value big-endian).
+#[cfg(feature = "test-hooks")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawBytes {
+    pub link: &'static str,
+    pub role: u8,
+    pub coord: &'static str,
+    pub value: [u8; 32],
+}
+
+/// Test only: [`prove_withdraw_bytes`] from `seed` (P6) or fresh, with the generator's forgeries (`sigma_value`
+/// condition 4, `cp_on_nf` the first column's `δ` on `nf`'s row) and the call's draw log. As the generator's rows: the
+/// recipient is not checked against `Y_rcpt` here (a forged row names another key).
+#[cfg(feature = "test-hooks")]
+pub fn prove_withdraw_bytes_traced(
+    pk: &ProvingKey,
+    id: u8,
+    st: &WithdrawStmtBytes,
+    wit: &WithdrawWitBytes,
+    seed: Option<[u8; 32]>,
+    sigma_value: Option<u64>,
+    cp_on_nf: Option<u64>,
+) -> Result<(WithdrawBytes, Vec<DrawBytes>), SigmaError> {
+    let forge = Forge {
+        sigma_value: sigma_value.map(Fr::from),
+        cp_on_nf: cp_on_nf.map(Fr::from),
+        ..Forge::default()
+    };
+    let (o, t) = prove_withdraw_traced(
+        pk,
+        withdraw_variant(id)?,
+        &st.parse()?,
+        wit.parse()?,
+        seed,
+        forge,
+    )?;
+    let draws = t
+        .draws
+        .iter()
+        .map(|d| DrawBytes {
+            link: d.link,
+            role: d.role,
+            coord: d.coord,
+            value: fr_bytes(&d.value),
+        })
+        .collect();
+    Ok((WithdrawBytes::of(&o), draws))
+}
+
+/// [`verify_withdraw`] in bytes, after ZAP-0036's decoding of both (a decoding refusal is `Input`).
+pub fn verify_withdraw_bytes(
+    vk: &VerifyingKey,
+    id: u8,
+    st: &WithdrawStmtBytes,
+    out: &WithdrawBytes,
+) -> Result<(), SigmaError> {
+    let st = st.parse()?;
+    verify_withdraw(vk, withdraw_variant(id)?, &st, &out.parse(&st)?)
+}
+
+// ---- the ragequits in bytes (zether-pool L3 Task 18; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
+
+/// [`crate::circuit::ragequit::RagequitWit`] in bytes, each word big-endian `< r`: `LINEAGE` reads `ask`, `nk`, `d`,
+/// `rho`; `CREATOR` reads `a`, `rho`, `passed`. Not `Copy`, wiped on drop, its Debug redacted.
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
+pub struct RagequitWitBytes {
+    pub ask: [u8; 32],
+    pub nk: [u8; 32],
+    pub d: [u8; 32],
+    pub rho: [u8; 32],
+    pub a: [u8; 32],
+    pub passed: bool,
+}
+
+impl core::fmt::Debug for RagequitWitBytes {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("RagequitWitBytes { .. }")
+    }
+}
+
+/// The ragequit circuit of `circuitId` `id` (16 or 17) under `pk` over `public` (ZAP-0031's seven words, 32 bytes each,
+/// in circuit order: `leaf, index, label, v, nf, poolId, ctx`); `Input` for another `circuitId`, a key not pinned to
+/// it, public words not seven or a word `≥ r`.
+fn ragequit_circuit(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+) -> Result<jf_relation::PlonkCircuit<Fr>, SigmaError> {
+    use crate::circuit::ragequit::{self, RagequitPublic, RagequitWit};
+    if !matches!(id, 16 | 17) || pk.vk().circuit_id() != Some(id) {
+        return Err(SigmaError::Input(
+            "circuitId: not a ragequit, or a key not pinned to it",
+        ));
+    }
+    let (words, rest) = public.as_chunks::<32>();
+    if words.len() != 7 || !rest.is_empty() {
+        return Err(SigmaError::Input("public: seven words"));
+    }
+    let w = |i: usize| fr_in(&words[i], "public");
+    let p = RagequitPublic {
+        leaf: w(0)?,
+        index: w(1)?,
+        label: w(2)?,
+        v: w(3)?,
+        nf: w(4)?,
+        pool_id: w(5)?,
+        ctx: w(6)?,
+    };
+    let wit = RagequitWit {
+        ask: fr_in(&wit.ask, "ask")?,
+        nk: fr_in(&wit.nk, "nk")?,
+        d: fr_in(&wit.d, "d")?,
+        rho: fr_in(&wit.rho, "rho")?,
+        a: fr_in(&wit.a, "a")?,
+        passed: wit.passed,
+    };
+    ragequit::build(id == 17, &p, Some(wit)).map_err(|_| SigmaError::Input("the ragequit circuit"))
+}
+
+/// A ragequit's proof (circuits 16, 17) in bytes by P4's plain prover, its blinding from the operating system (ZAP-0068);
+/// the circuit's assignment wiped after. `Input`: another `circuitId`, a key not pinned to it, public words not seven or
+/// a word `≥ r`, a witness the relation refuses (the prover's own quotient check: no proof leaves).
+pub fn prove_ragequit_bytes(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+) -> Result<Vec<u8>, SigmaError> {
+    let mut c = ragequit_circuit(pk, id, public, wit)?;
+    let proof = plonk::prove(pk, &c).map_err(|_| SigmaError::Input("the ragequit proof"));
+    plonk::wipe(&mut c, &mut []);
+    Ok(proof?.to_bytes())
+}
+
+/// Test only: [`prove_ragequit_bytes`] from `seed` (P6; the generator's rows).
+#[cfg(feature = "test-hooks")]
+pub fn prove_ragequit_bytes_seeded(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+    seed: [u8; 32],
+) -> Result<Vec<u8>, SigmaError> {
+    let mut c = ragequit_circuit(pk, id, public, wit)?;
+    let proof =
+        plonk::prove_seeded(pk, &c, &[], seed).map_err(|_| SigmaError::Input("the ragequit proof"));
+    plonk::wipe(&mut c, &mut []);
+    Ok(proof?.0.to_bytes())
 }
 
 /// Review Z-4 (Codex A-3, X-2, C-2, E-5): a product build's trace keeps no drawn secret (the nonce log is a

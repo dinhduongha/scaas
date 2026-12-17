@@ -10,7 +10,7 @@
 //! digest)` under the registry's domain; as an `msig` member, at either level, the record's typed data itself in the portable
 //! purposes (`pop` v2, `kem`, `pqz-key`, `membership`), else `UAAuth(id, member, md)` of its level's member digest. UNAUDITED.
 use super::eip712::{self, TypedData};
-use super::sign::{app_request, check_purpose, member_request, ua_request};
+use super::sign::{app_request, check_told_purpose, member_request, ua_request};
 use super::signer::{KeyRef, SignRequest, Signer};
 use super::{bounded, Error, Network, Result};
 use crate::ua_portable::{
@@ -82,7 +82,7 @@ pub fn ua_sig(
 ) -> Result<UASig> {
     let r = key.key_ref();
     if let KeyRef::Native { .. } = r {
-        check_purpose(purpose)?;
+        check_told_purpose(purpose)?;
         let id = native_id(&r).ok_or(Error::Argument)?;
         if is_portable_purpose(purpose) || portable_record_purposes().contains(purpose) {
             return Err(Error::Argument);
@@ -214,7 +214,7 @@ pub fn msig_sig_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
     msig_members_current(
         key_data, current, inner, purpose, digest, domain, record, slots,
     )
@@ -376,9 +376,32 @@ fn msig_members_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
+    no_payment_record(purpose, record)?;
     msig_build(first, current, inner, purpose, digest, slots, || {
         native_of(purpose, digest, domain, record)
     })
+}
+
+/// zether-pool L3 Task 16 (R4-1, R5-5; controller call 13 (a)): a `UAPaymentKemRecord` or a published request
+/// (`UAPaymentRequestRecord`) handed to an `msig` route is refused (`Argument`), by its type and under any purpose, whether
+/// or not a native slot signs: the checked calls of Tasks 9, 12 and 13 are the only path to a member's signature over
+/// either. Every other record passes unchanged. Review E-3 (owner ruling 2026-12-16, ZAP-0053, ZAP-0075; supersedes
+/// controller call 13 (c) for an `msig`): a group KEM version or a group published request is signed only through
+/// `sign_group_kem_record` / `sign_group_request`, so the digest route refuses `PURPOSE_PAYMENT_KEM` itself, with or
+/// without a record (a slot of UA members only signs no record).
+fn no_payment_record(purpose: &[u8; 32], record: Option<&TypedData>) -> Result<()> {
+    if *purpose == crate::ua_portable::purpose_payment_kem() {
+        return Err(Error::Argument);
+    }
+    match record {
+        Some(r)
+            if r.fields_of("UAPaymentKemRecord").is_some()
+                || r.fields_of("UAPaymentRequestRecord").is_some() =>
+        {
+            Err(Error::Argument)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// One slot's `MemberSig` of the `msig` whose first structure is `first` over `uaMessage(msig, purpose, digest)` (M1, owner
@@ -395,8 +418,107 @@ pub fn msig_slot_sig_current(
     record: Option<&TypedData>,
     slot: &Slot,
 ) -> Result<MemberSig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
+    no_payment_record(purpose, record)?;
     let ua = derive_ua(MSIG, first, false)?;
+    slot_sig(
+        ua, first, current, inner, purpose, digest, domain, record, slot,
+    )
+}
+
+/// The pool's checked calls only (zether-pool L3 Task 16): the `UASig` of a single UA key over `uaMessage(kind,
+/// PURPOSE_ZETHER_POOL, digest)`, or of a native EVM key over `UAAuth(id, PURPOSE_ZETHER_POOL, digest)` under `registry`, as
+/// [`ua_sig`] builds them; never a caller's digest.
+#[cfg(feature = "zether")]
+pub(crate) fn ua_sig_pool(
+    key: &dyn Signer,
+    registry: Option<&Domain>,
+    digest: &[u8; 32],
+) -> Result<UASig> {
+    let purpose = purpose_tag("zether-pool")?;
+    let r = key.key_ref();
+    if let KeyRef::Native { .. } = r {
+        let id = native_id(&r).ok_or(Error::Argument)?;
+        let td = eip712::ua_auth(registry.ok_or(Error::Argument)?, &id, &purpose, digest)?;
+        return Ok(UASig {
+            key_data: vec![],
+            signature: key.sign_request(&eip712::request(&td)?)?,
+            members: vec![],
+        });
+    }
+    let KeyRef::Ua { kind, key_data } = r else {
+        return Err(Error::Argument);
+    };
+    if kind == MSIG {
+        return Err(Error::Argument);
+    }
+    let signature = super::webauthn::answer(key, &super::sign::pool_request(kind, digest)?)?;
+    Ok(UASig {
+        key_data: if stored_kind(kind) { vec![] } else { key_data },
+        signature,
+        members: vec![],
+    })
+}
+
+/// The pool's checked calls only (zether-pool L3 Task 16): one slot's `MemberSig` of the `msig` whose first structure is
+/// `first` over `uaMessage(msig, PURPOSE_ZETHER_POOL, digest)`, as [`msig_slot_sig_current`] signs it (a native member
+/// `UAAuth(id, member, md)` under `domain`).
+#[cfg(feature = "zether")]
+pub(crate) fn msig_slot_sig_pool(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = purpose_tag("zether-pool")?;
+    slot_sig(
+        ua, first, current, inner, &purpose, digest, domain, None, slot,
+    )
+}
+
+/// The pool's checked calls only (zether-pool L3 Task 19): one slot's `MemberSig` of the `msig` whose first structure is
+/// `first` over a payment record `record` (`UAPaymentKemRecord`, `UAPaymentRequestRecord`) under `PURPOSE_PAYMENT_KEM`,
+/// as [`msig_slot_sig_current`] signs a portable record (a native member signs `record` itself), past the record check
+/// every other route keeps.
+#[cfg(feature = "zether")]
+pub(crate) fn msig_slot_sig_record(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    record: &TypedData,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = crate::ua_portable::purpose_payment_kem();
+    slot_sig(
+        ua,
+        first,
+        current,
+        inner,
+        &purpose,
+        &record.digest()?,
+        None,
+        Some(record),
+        slot,
+    )
+}
+
+/// [`msig_slot_sig_current`] after its purpose and record checks.
+#[allow(clippy::too_many_arguments)]
+fn slot_sig(
+    ua: [u8; 32],
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    record: Option<&TypedData>,
+    slot: &Slot,
+) -> Result<MemberSig> {
     let (key_data, enabled, _) = now(&ua, first, current);
     if !on(&enabled, slot.index()) {
         return Err(Error::Argument);
@@ -882,7 +1004,7 @@ pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
         || super::app_refusals::SCAAS_APP_IDS
             .iter()
             .any(|(_, s)| app_purpose(&keccak256(s.as_bytes())).ok() == Some(*purpose))
-        || check_purpose(purpose).is_ok()
+        || super::sign::check_purpose(purpose).is_ok()
         || *purpose == crate::seal_purpose_tag()
 }
 

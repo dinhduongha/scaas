@@ -36,6 +36,7 @@ import {
   pqzPopOf,
   kemPublicKey,
 } from "./ua-signers.mjs";
+import { paymentRows } from "./ua-payment-vectors.mjs";
 
 const OUT = fileURLToPath(new URL("../../../smartcontracts/vectors/ua/", import.meta.url));
 const NONE = new Uint8Array(0);
@@ -1486,7 +1487,119 @@ const note = [
     "(2 at scope 0, else 3), chainUid, token = scope, version, pqzKeyHash, pqzPopHash, openKemHash = keccak256(openKem) (0: openKem empty), validUntilBlock}), sig by the " +
     "current slots over ua_msg(0x0120, pqz-scoped-key, recordDigest) as msigUpdated's; valid without error, else refused with error (scope 0: " +
     "no msig holds the shared key, ruling 9). The one other chain-bound section beside msigUpdates.",
+  "registrationCalldata (zether-pool L3 Task 9, ZAP-0079's ABI-calldata row): the six registration entries' calldata " +
+    "(selector = keccak256(entry(ABI types))[0:4] ‖ abi.encode(args)) with 0, 1 and 2 UAAttrs.paymentKems entries (family 1's " +
+    "entry of payment_request.json's registration, then family 2's of its mldsaRegistration), on the bases of the rows above " +
+    "(secp256k1, the first registerMsig and registerWebAuthn rows, blsMultiRegistrations[0]) and labelled bytes for " +
+    "registerMuSig2 / registerFrost; uaRegistered: the event's ABI signature and topic 0. ABI encoding rows only: no " +
+    "signature in them is checked against its row's UA.",
 ].join(" ");
+// Zether pool L3 Task 9 (plan review U-18; ZAP-0079's ABI-calldata row): the registry's six registration entries'
+// calldata with zero, one and two `UAPaymentKemAttr` entries, and `UARegistered`'s topic 0. The struct table is the
+// registry's (`IUARegistry`; ua-rs `entries/mod.rs`, the node's `typed.rs` hold the same rows). ABI encoding rows only.
+const REG_STRUCTS = {
+  InnerSig: "uint16 index,bytes sig",
+  MemberSig: "uint16 index,InnerSig[] members,bytes sig",
+  UASig: "bytes keyData,bytes signature,MemberSig[] members",
+  KemKey: "uint8 scheme,bytes mlkemEk,bytes32 x25519",
+  UAPaymentKemAttr: "uint8 family,uint64 version,KemKey kem,UASig sig",
+  UAAttrs: "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems",
+  MsigMember: "uint16 kind,bytes32 id,uint16 weight",
+  MsigStructure: "uint16 threshold,MsigMember[] members",
+  WebAuthnKey: "bytes32 x,bytes32 y,bytes32 rpIdHash",
+  MuSig2Key: "bytes aggKey,bytes[] memberKeys",
+  FrostMember: "bytes[] commitments,bytes r,bytes32 z",
+  FrostKey: "bytes groupKey,uint16 threshold,FrostMember[] members",
+  BlsMultiMember: "bytes key,uint16 weight",
+  BlsMultiKey: "bytes aggKey,uint16 threshold,BlsMultiMember[] members",
+};
+const REG_ENTRIES = {
+  register: "uint16 kind,bytes keyData,UAAttrs attrs,bytes pop,bytes pqzPop",
+  registerMsig: "MsigStructure structure,UAAttrs attrs,MemberSig[] pop,bytes pqzPop",
+  registerWebAuthn: "WebAuthnKey key,UAAttrs attrs,bytes pop,bytes pqzPop",
+  registerMuSig2: "uint16 kind,MuSig2Key key,UAAttrs attrs,bytes pop,bytes pqzPop",
+  registerFrost: "uint16 kind,FrostKey key,UAAttrs attrs,bytes pop,bytes pqzPop",
+  registerBlsMulti: "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop",
+};
+const regFields = (list) => list.split(",").map((f) => f.split(" "));
+const regAbiType = (t) => {
+  if (t.endsWith("[]")) return `${regAbiType(t.slice(0, -2))}[]`;
+  return REG_STRUCTS[t]
+    ? `(${regFields(REG_STRUCTS[t])
+        .map(([u]) => regAbiType(u))
+        .join(",")})`
+    : t;
+};
+const regAbiValue = (t, v) => {
+  if (t.endsWith("[]")) return v.map((x) => regAbiValue(t.slice(0, -2), x));
+  return REG_STRUCTS[t] ? regFields(REG_STRUCTS[t]).map(([u, n]) => regAbiValue(u, v[n])) : v;
+};
+function registrationCalldata(entry, args) {
+  const fs = regFields(REG_ENTRIES[entry]);
+  const types = fs.map(([t]) => regAbiType(t));
+  const selector = keccak_256(utf8ToBytes(`${entry}(${types.join(",")})`)).subarray(0, 4);
+  return {
+    selector: hex(selector),
+    calldata: hex(
+      concatBytes(
+        selector,
+        abiEncode(
+          types,
+          fs.map(([t, n]) => regAbiValue(t, args[n])),
+        ),
+      ),
+    ),
+  };
+}
+const registrationCalldataSection = (() => {
+  const pr = paymentRows();
+  const kems = [pr.registration.attrs.paymentKems[0], pr.mldsaRegistration.attrs.paymentKems[0]];
+  const argsOf = (name) => registrations.find((r) => r.name === name).args;
+  const lbl = (s, n = 33) => hex(keccak_256(utf8ToBytes(`scaas.vectors.registration-calldata.${s}`)).subarray(0, n));
+  const bases = {
+    register: argsOf("secp256k1"),
+    registerMsig: registrations.find((r) => r.args.entry === "registerMsig").args,
+    registerWebAuthn: registrations.find((r) => r.args.entry === "registerWebAuthn").args,
+    registerMuSig2: {
+      kind: 0x0110,
+      key: { aggKey: lbl("musig2-agg"), memberKeys: [lbl("musig2-m0"), lbl("musig2-m1")] },
+      pop: lbl("musig2-pop", 64),
+      pqzPop: "0x",
+    },
+    registerFrost: {
+      kind: 0x0111,
+      key: {
+        groupKey: lbl("frost-group"),
+        threshold: 2,
+        members: [0, 1].map((i) => ({
+          commitments: [lbl(`frost-c${i}0`), lbl(`frost-c${i}1`)],
+          r: lbl(`frost-r${i}`),
+          z: lbl(`frost-z${i}`, 32),
+        })),
+      },
+      pop: lbl("frost-pop", 64),
+      pqzPop: "0x",
+    },
+    registerBlsMulti: blsMultiRegistrations[0].args,
+  };
+  const event = "UARegistered(bytes32,uint16,bytes," + regAbiType("UAAttrs") + ",bytes32,bytes,uint8,uint8,uint8)";
+  return {
+    uaRegistered: { signature: event, topic0: hex(keccak_256(utf8ToBytes(event))) },
+    rows: Object.keys(REG_ENTRIES).flatMap((entry) =>
+      [0, 1, 2].map((n) => {
+        const base = bases[entry];
+        const args = {
+          entry,
+          ...base,
+          attrs: { ...(base.attrs ?? registrations[1].args.attrs), paymentKems: kems.slice(0, n) },
+        };
+        delete args.entry;
+        return { entry, paymentKemCount: n, args: { entry, ...args }, ...registrationCalldata(entry, args) };
+      }),
+    ),
+  };
+})();
+
 const typedSection = {
   domain: ua.PORTABLE_DOMAIN,
   domainType: encodeType(ua.PORTABLE_TYPES, "EIP712Domain"),
@@ -1524,6 +1637,7 @@ const build = () => ({
   msigUpdates,
   msigUpdated,
   msigScopedKeyRecords,
+  registrationCalldata: registrationCalldataSection,
 });
 
 /** portable.json's exact text. */

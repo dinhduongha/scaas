@@ -32,6 +32,10 @@ ignore = [
   # alloy-signer / alloy-primitives -> k256 0.13.4); every alloy release still requires k256 ^0.13
   # (checked on crates.io 2026-11-29: alloy 2.6.1 of 2026-11-16, the newest, and alloy-primitives 1.7.3).
   { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.6.1 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
+  # zether-pool L3 Task 1: two rows of clients/zether-prover/pool/deny.toml (paste is above), the same reasons: they reach
+  # the graph through arkworks 0.5, held by Jellyfish (scaas-ua's feature `zether`, the pool crate; ARCH-POS-0030 `ark-*`)
+  { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
+  { id = "RUSTSEC-2025-0055", reason = "tracing-subscriber 0.2.25 via ark-relations 0.5: nothing here installs a subscriber or logs input; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
 ]
 
 [licenses]
@@ -100,3 +104,10 @@ deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# zether-pool L3 Task 1 (plan review U-16): exactly the pinned git sources of clients/zether-prover/pool/deny.toml, no other.
+# Jellyfish is published from git only; its crates pull two git crates of the same owner (feature `zether`, the pool crate).
+allow-git = [
+  "https://github.com/EspressoSystems/jellyfish",
+  "https://github.com/espressosystems/espresso-systems-common",
+  "https://github.com/arkworks-rs/spongefish.git",
+]

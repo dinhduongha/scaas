@@ -315,8 +315,9 @@ fn single_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
     ))
 }
 
-/// `ZetherMulti` from the packed `payload` of `proveTransferMulti`.
-fn multi_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
+/// `ZetherMulti` from the packed `payload` of `proveTransferMulti` (also `ua-rs`'s pool deposit statement, zether-pool L3
+/// Task 16).
+pub fn multi_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
     let bad = || "`payload` is not a multi transfer's";
     let (m, legs_end) = envelope::multi_legs(p).ok_or_else(bad)?;
     let pts = 176 + 3 * 128;

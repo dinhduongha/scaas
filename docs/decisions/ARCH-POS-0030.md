@@ -398,3 +398,12 @@ script sets that only when the compiler is a nightly `rustc`. So it is not reach
 default. A manual CI run with a nightly toolchain (the `rust_toolchain` input of `ci.yml`) is not a shipped build
 (call 15-B, controller, owner: no, 2026-12-15, on a review finding that the input can select a nightly).
 `RUSTC_BOOTSTRAP`, which one sanitizer script sets, does not change the channel the build script reads.
+
+Change (controller, owner: no, owner may override, 2026-12-16; status: BUILT on branch `zether-pool-l3-fix-vectors`, the
+zether-pool L3 round-end review D-5): **the arkworks 0.5 advisories carry the `ark-*` exception's exit.** RUSTSEC-2024-0436
+(paste), RUSTSEC-2024-0388 (derivative) and RUSTSEC-2025-0055 (tracing-subscriber 0.2.25) reach ua-rs's default graph again
+through arkworks 0.5, held by Jellyfish for the Zether pool (feature `zether`, the pool crate), so the removal of
+RUSTSEC-2024-0436 from ua-rs's `deny.toml` recorded above no longer holds. Each of their rows in the `deny.toml` of ua-rs,
+scaas-sdk and zether-prover/pool and in the `audit.toml` of scaas-sdk and pqchat-core names the exit "a Jellyfish release
+on arkworks 0.6" and "review by 2027-02-28", the `ark-*` exception's (`scripts/deps_exceptions.toml`), which
+`scripts/check_advisory_exits.py` reads.

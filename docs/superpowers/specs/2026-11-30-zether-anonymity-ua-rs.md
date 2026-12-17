@@ -1,6 +1,8 @@
 # Zether anonymity: the signer layer (`ua-rs`)
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
+**Status:** BUILT on branch `zether-pool-l3-build` (plan [2026-12-09-zether-anonymity-l3](../plans/2026-12-09-zether-anonymity-l3.md)
+Tasks 1-26, 2026-12-16; the component doc: [ua-libraries](../../clients/ua-libraries.md), "The Zether pool's signer layer");
+the round's CI matrix and review (Task 28) pending; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security,
 privacy (§12), the vectors (§14) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 Zether ≠ PQZ.
@@ -438,7 +440,7 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 |---|---|---|---|---|
 | hidden deposit | `ZetherPoolDepositHidden`, nesting `ZetherPoolDepositHiddenStatement` and the typed `ZetherMulti` | `PURPOSE_ZETHER_POOL` | the depositor Zether UA (`kindOf == 0x0141`), its Schnorr | ZAP-0015 |
 | public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig`, or a native id (Codex L3L4 A-1) (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-0017 |
-| ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-0022 |
+| ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs; under `CREATOR` the depositor may also prove, without the owner, the ragequit of a note it deposited for another owner, from its creator opening (its outgoing entry or the leaf's creator memo), rebuilt to the leaf, its label the record's ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) ruling 11's option; review cx-F-3, cx-F-4) | ZAP-0022 |
 | ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-0026 |
 | exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); review X-12) | a holder of bit 5 `FREEZE` | ZAP-0025, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
 | payment KEM version | `UAPaymentKemRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, a Zether UA's Schnorr included | ZAP-0054 |
@@ -536,8 +538,10 @@ seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the
 of the calls that need an entry. "`ua-rs`'s vault" above, in ZAP-0054's import and in ZAP-0078 reads as this box. No
 entry of it is returned in clear. **The box's key and scope** (Codex L3L4 D-9): `seal_balance_cache`'s own key comes
 from the Zether account secret `x`, which a view handle and the pool handle of a non-Zether depositor lack, so the pool
-box takes that call's form (AES-256-GCM, a fresh 12-byte IV from the OS generator per seal, the box `{iv, ct}`) and a
-key of its own: `boxKey = HKDF-SHA256(ikm = branchSeed, salt = ∅, info = "SCAAS-ZAP-BOX-V1" ‖ u8(tier) ‖ u8(scope) ‖
+box takes that call's form (AES-256-GCM, a fresh 12-byte IV from the OS generator per seal, the box `{iv, ct}`; random
+IVs bound one box key to 2^32 seals, NIST SP 800-38D §8.3, review F-6: a key is one handle's per tier, scope, token and
+version, and each seal is one entry or record the handle keeps, far below the bound in any wallet; `ua-rs` counts no
+seals) and a key of its own: `boxKey = HKDF-SHA256(ikm = branchSeed, salt = ∅, info = "SCAAS-ZAP-BOX-V1" ‖ u8(tier) ‖ u8(scope) ‖
 chainUid ‖ token(20) ‖ u64be(version), L = 32)`, `branchSeed` the handle's own top secret for that token (the spend
 handle `poolSeed`, `tier` 0; the full handle `fvkSeed`; the shared incoming handle `ivkSeed`; a per-version one
 `ivkSeed_v`), `tier` and `scope` ZAP-0087's wire values, `version` 0 unless `scope` is 1; the AAD is
@@ -681,12 +685,16 @@ call run under a fixed memory bound, a mutant that fills the gaps leaf by leaf k
 payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-0055): `chainUid` (32 B), `token`
 (20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64be`), `kemPkHash` (32 B), `kemPk` (1,601 B,
-controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
+controller call 64), `k` (`u32be`, `≥ 1`: ZAP-0053's `d_0` is the own-note address, so the payer's check refuses `k = 0`
+(`Argument`) and the payee's open refuses a delivered `k = 0` as a note that does not rebuild its leaf; review F-4),
+`a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
 `kemCt` (1,600 B, split as a delivery record's, [ZAP-0055](2026-11-30-zether-anonymity-contract.md#ZAP-0055); Codex L3L4 D-7), `sealedNote` (93 B). **What the payer resends** ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md);
 Codex full read of 2026-12-14, A-1, B-25, C-3): the resend is the delivery's own seal (ZAP-0055) made again, on the
 spend handle, for a leaf this handle built for another owner: a deposit's leaf, or under `CREATOR` the change leaf of a
 withdraw of either form with an in-pool transfer (ZAP-0033), whose record is the spend's and whose position is its
-`changeIndex`. Its inputs are the payee's checked request, which the payer kept (ZAP-0078), and the leaf's opening as
+`changeIndex`. Its inputs are the payee's checked request, which the payer kept (ZAP-0078), with the `kemPkHash` kept
+with that payment as a named term the request's must equal (`Argument` otherwise; review E-9: the leaf binds `a_k`
+only, so a request of the same `a_k` and `k` with another key would pass the other checks), and the leaf's opening as
 recovery rebuilds it (ZAP-0053 (1) a deposit's; (2) a change's: the owner the request's `a_k`, `v′` by the landed
 record's `fee`, `ρ′` by its rule); the leaf rebuilt from them must equal `leaves[leafIndex]` of the pages the caller
 passes before anything is sealed, so an opening of an attempt that did not land (another fee, another payee) is
@@ -780,7 +788,9 @@ reader: the one exception to "no wrapper answers 'no entry point' for a pool lis
 rows keep readers of their own, each with a red-first test and mutants. Tests: every typed row's typehash and
 digests built in Dart, byte-equal to `clientkeys`' rows; per display row, the equal terms and one differing term;
 for each signing row, the signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same
-named fields; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
+named fields (the ragequit's too: its struct carries the proof's hash and the label the deposit's record rebuilds,
+neither a proving run), one row excepted (review B-8): the hidden deposit, signed by the Zether key, a signature
+`ua-dart` has no verifier for; for it the typed row's digest, built in Dart byte-equal to `clientkeys`', is the check; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
 secret, a signing key) and none that signs, derives, seals, opens or proves; mutants on a builder, a digest and the
 display check.
 
