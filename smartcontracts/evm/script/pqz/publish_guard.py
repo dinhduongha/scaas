@@ -19,7 +19,14 @@ SCHEDULE_NOT_IN_FORCE = "PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE"
 SINK_POINTER = "PUBLISH_SINK_POINTER"
 KIND5_NO_PROVEN_KEY = "PUBLISH_KIND5_NO_PROVEN_KEY"
 HARNESS_ENV = "PUBLISH_HARNESS_ENV"
-NAMES = {ENV_VERIFIER_NO_PRECOMPILE, PRECOMPILE_UNREAD, SCHEDULE_NOT_IN_FORCE, SINK_POINTER, KIND5_NO_PROVEN_KEY, HARNESS_ENV}
+NAMES = {
+    ENV_VERIFIER_NO_PRECOMPILE,
+    PRECOMPILE_UNREAD,
+    SCHEDULE_NOT_IN_FORCE,
+    SINK_POINTER,
+    KIND5_NO_PROVEN_KEY,
+    HARNESS_ENV,
+}
 
 PQZ = "0x000000000000000000000000000000005caa0f01"  # PqzSafety.PQZ
 PQZ_MLWE = 0x0142
@@ -59,7 +66,10 @@ def sink_key(chain_uid, c):
     words of keccak256(seed ‖ be64(ctr)) from the top, masked to the bit length of q − 1, kept below q."""
     tag = b"SCAAS-PQZ-POOL-SINK-V1"
     seed = keccak256(
-        (96).to_bytes(32, "big") + chain_uid + keccak256(c["NAME"].encode()) + len(tag).to_bytes(32, "big")
+        (96).to_bytes(32, "big")
+        + chain_uid
+        + keccak256(c["NAME"].encode())
+        + len(tag).to_bytes(32, "big")
         + tag.ljust(32, b"\0")
     )
     q, mask, out, ctr = c["Q"], (1 << (c["Q"] - 1).bit_length()) - 1, [], 0
@@ -150,4 +160,6 @@ def harness_env(deps):
     """The env-shape check of the on-chain run's publishers: exactly one dependency and it is zero, else
     PUBLISH_HARNESS_ENV, before any send."""
     if not (len(deps) == 1 and _zero(deps[0])):
-        raise Refused(f"{HARNESS_ENV}: the harness env is not one zero dependency ({deps}): a pool or a verifier moves to the guard")
+        raise Refused(
+            f"{HARNESS_ENV}: the harness env is not one zero dependency ({deps}): a pool or a verifier moves to the guard"
+        )

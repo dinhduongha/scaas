@@ -93,7 +93,10 @@ def out_of_scope(path):
 def tree(root=ROOT):
     """{path: text} of the tree: tracked files and new ones not ignored (a new script counts before its commit)."""
     out = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root, capture_output=True, check=True
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        check=True,
     ).stdout
     files = {}
     for p in out.decode().split("\0"):
@@ -170,7 +173,7 @@ def test_publishOrder_namesAgree():
     """The refusal names of the Solidity and the Python helper are one set of strings."""
     sol = open(os.path.join(HERE, "pqz/PublishGuard.sol")).read()
     names = set(re.findall(r'string internal constant \w+ = "(PUBLISH_\w+)";', sol))
-    assert names == PG.NAMES, (names ^ PG.NAMES)
+    assert names == PG.NAMES, names ^ PG.NAMES
     assert len(names) == 6
 
 
