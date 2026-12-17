@@ -34,11 +34,18 @@ admitted() {
     sed -n 's/^!//p' "$ig" | grep -v -e '^vendor/' -e '^smartcontracts/evm/lib'
 }
 
-# the commit, `-dirty` when docker/ or a path image $1's context admits differs from it (untracked files included; the
-# run records under */runs/, which no image holds and which this script itself writes, excluded; review A-2 / E-1)
+# the files image $1's build reads from the work tree outside its context: the verifier's library build's Dockerfile and
+# its ignore file (review R1 A-2)
+outside() {
+    [ "$1" != scaas-pqz-verifier ] || echo pqz-core/nethermind/Dockerfile pqz-core/nethermind/Dockerfile.dockerignore
+}
+
+# the commit, `-dirty` when docker/, a path image $1's context admits or a file its build reads outside it differs from
+# it (untracked files included whatever status.showUntrackedFiles says, review R1 E-1; the run records under */runs/,
+# which no image holds and which this script itself writes, excluded; review A-2 / E-1)
 label() {
     # shellcheck disable=SC2046 # one pattern per word: the admitted paths hold no space
-    echo "$(git rev-parse HEAD)$([ -z "$(git status --porcelain -- docker $(admitted "$1") ':(glob,exclude)**/runs/**')" ] || echo -dirty)"
+    echo "$(git rev-parse HEAD)$([ -z "$(git status --porcelain --untracked-files=all -- docker $(admitted "$1") $(outside "$1") ':(glob,exclude)**/runs/**')" ] || echo -dirty)"
 }
 
 # the context of image $1 into the empty directory $2, always a copy (review A-4: one mode, whatever vendor/ holds): the

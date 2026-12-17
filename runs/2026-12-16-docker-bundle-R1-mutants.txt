@@ -1,0 +1,4 @@
+# R1 mutants at commit 470fd5fca (name | outcome | test)
+D-10: the fee file mounted by the bundle again, from /dev/null | killed | python3 -I docker/test_bundle.py static
+D-10: the fee override defaults an unset path to /dev/null | killed | python3 -I docker/test_bundle.py static
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

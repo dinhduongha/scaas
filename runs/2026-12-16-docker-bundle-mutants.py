@@ -614,6 +614,18 @@ R1 = [
         STATIC,
         "D-10: the override with SCAAS_NODE_FEE_PATH unset evaluates",
     ),
+    (
+        "E-1: the label's status back to the configured untracked mode",
+        [(BUILD, "--porcelain --untracked-files=all --", "--porcelain --")],
+        STATIC,
+        "R1 E-1: an untracked admitted file under showUntrackedFiles=no",
+    ),
+    (
+        "A-2: the label without the verifier's files outside its context",
+        [(BUILD, ' $(outside "$1")', "")],
+        STATIC,
+        "R1 A-2: a change to pqz-core/nethermind/Dockerfile marks the verifier -dirty",
+    ),
 ]
 
 TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1}

@@ -651,6 +651,11 @@ class BuildStatic(unittest.TestCase):
             for f in ("build.sh", "scaas-node/Dockerfile.dockerignore", "scaas-pqz-verifier/Dockerfile.dockerignore"):
                 (tmp / "docker" / f).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(D / f, tmp / "docker" / f)
+            # the verifier's library build reads these two from the work tree, outside its context (review R1 A-2)
+            nm = ("pqz-core/nethermind/Dockerfile", "pqz-core/nethermind/Dockerfile.dockerignore")
+            for f in nm:
+                (tmp / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / f, tmp / f)
             g = ("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false")
             for c in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "t")):
                 self.assertEqual(sh(*g, *c, cwd=tmp).returncode, 0, c)
@@ -668,6 +673,16 @@ class BuildStatic(unittest.TestCase):
             (tmp / "smartcontracts/vectors/pqz").mkdir(parents=True)
             (tmp / "smartcontracts/vectors/pqz/selftest.json").write_text("{}\n")
             self.assertEqual(label(), head + "-dirty", "A-2: a change under an admitted path marks the image -dirty")
+            # review R1 E-1: a configuration that hides untracked files from `git status` hides none from the label
+            self.assertEqual(sh("git", "config", "status.showUntrackedFiles", "no", cwd=tmp).returncode, 0)
+            self.assertEqual(label(), head + "-dirty", "R1 E-1: an untracked admitted file under showUntrackedFiles=no")
+            (tmp / "smartcontracts/vectors/pqz/selftest.json").unlink()
+            self.assertEqual(label(), head, "the control again: clean")
+            for f in nm:
+                orig = (tmp / f).read_bytes()
+                (tmp / f).write_bytes(orig + b"# changed\n")
+                self.assertEqual(label(), head + "-dirty", f"R1 A-2: a change to {f} marks the verifier -dirty")
+                (tmp / f).write_bytes(orig)
         finally:
             shutil.rmtree(tmp)
 
