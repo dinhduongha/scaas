@@ -11,7 +11,8 @@
 
 # The root rust-toolchain.toml's 1.100.1, by the digest pqz-core/nethermind/Dockerfile pins (one Rust image for both)
 ARG RUST=rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
-# the runtime base: the build image's distribution release (Debian trixie), slim, by digest (2026-12-16)
+# the runtime base: the build image's distribution release (Debian trixie), slim, by digest (2026-12-16). Review by
+# 2027-03-16 (Debian's security updates move the tag): docker/README.md "Moving the runtime base"
 ARG BASE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # the parameter set: no default (docker/build.sh names it); an unknown one fails before any compile
 ARG PQZ_SET

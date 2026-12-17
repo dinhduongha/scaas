@@ -758,6 +758,14 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] **Node + verifier service, one deploy bundle**: Parts A to C BUILT on branch `docker-bundle` (2026-12-17, UNAUDITED; done
   and its row in COMPLETED.md). Open: the review (plan Task 8 Step 6), the full CI run and the whole-list mutant sweep
   once pushed (Step 7); Part D PLANNED (the node's own queue; a second sample).
+  - [ ] **Node: a gateway operation queued (202) is dropped on a transient refusal** (review B-1 of the bundle, P2,
+    confirmed): seen in the e2e run, the node's simulation of a PQZ debit got 429 from a rate-limiting RPC and the
+    operation was never sent and never reported. `scaas-node/src/submit.rs` `requeue` reports a failure only for a job
+    with a `job_id`; `scaas-node/src/gateway.rs` queues gateway operations with `job_id = None`; `docs/node/gateway.md`
+    step 9 promises G2 (durable once 202). Fix in the node: retry or report a gateway operation as a pulled job is.
+  - [ ] **Node: `…_FILE` forms for its three secret variables** (review E-7 of the bundle): `SCAAS_GATEWAY_SECRET`,
+    `SCAAS_KEYSTORE_PASSPHRASE`, `SCAAS_RELAY_API_KEY` read from a secret file as the verifier's password is, so they
+    leave `docker inspect`.
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

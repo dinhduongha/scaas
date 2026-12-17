@@ -139,6 +139,13 @@ class Common:
     def test_p8_rust_digest_is_the_nethermind_images(self):
         self.assertEqual(args_of(self.df()).get("RUST"), args_of(text(NM))["RUST"], "P8: the Rust image digest")
 
+    def test_p8_runtime_base_has_a_review_date(self):
+        # review A-8: the runtime base is one digest in both images, with the date to review it by written beside it
+        src = self.df()
+        self.assertEqual(args_of(src).get("BASE"), args_of(dockerfile("scaas-node"))["BASE"], "A-8: one runtime base")
+        head = src.split("\nARG BASE=", 1)[0].rsplit("\nARG ", 1)[-1]
+        self.assertRegex(head, r"Review by\s+(#\s*)?\d{4}-\d{2}-\d{2}", "A-8: the runtime base's review date")
+
     def _runs(self):
         return [rest for kw, rest in instructions(self.df()) if kw == "RUN"]
 

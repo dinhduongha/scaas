@@ -1035,7 +1035,8 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   --profile node up -d` starts the node alone, `--profile verifier` the verifier alone, both profiles both
   (`COMPOSE_PROFILES` in the git-ignored `docker/.env`, made from the committed example, may hold `node`, `verifier`
   or `node,verifier`). Neither service waits for or requires the other. The store is created once, before the first start, by the node's own
-  `store init` run as a one-off container; the node never creates it. The node needs its `[external_pull]` endpoint
+  `store init` run as a one-off container; the node never creates it. It lives in the node's named volume:
+  `down -v` removes it with every job it held, so the bundle stops with `down` alone. The node needs its `[external_pull]` endpoint
   today: the gateway needs `submit`, `submit` the legacy pull path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), and the node
   reads that endpoint before its listeners bind. The bundle's node sample therefore runs gateway + submit on the
   legacy pull path, with the admin listener and `/healthz` as its health check (owner 2026-12-16,
@@ -1043,8 +1044,9 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)), and once the node's own queue
   ([NODE-JOB-0021](job-api.md#NODE-JOB-0021)) replaces the pull path the default sample is gateway-only, with no
   `[external_pull]`.
-- **Configuration.** Each service reads its own file, mounted read-only: the node's `node.toml`
-  ([node.example.toml](../../scaas-node/node.example.toml)), the verifier's `pqz-verifier.toml`
+- **Configuration.** Each service reads its own file, mounted read-only (a host path that does not exist stops
+  `up`): the node's `node.toml` ([node.example.toml](../../scaas-node/node.example.toml)) with its optional fee file
+  beside it ([NODE-JOB-0037](job-api.md#NODE-JOB-0037)), the verifier's `pqz-verifier.toml`
   ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC
   nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
   verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each
@@ -1052,7 +1054,8 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
 - **The verifier's key** (BUILT, UNAUDITED, [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014);
   tests named there) is post-quantum, `mldsa65` by default, from its keystore or from a BIP-39 seed in a secret file
   (the seed file is the operator's path: a tool makes, caches and registers its key; the keystore source has no such
-  tool yet). The verifier starts only when its UA is registered with this key and, where the chain needs it, its
+  tool yet). The bundle's committed seed override grants the seed file to the verifier in place of the keystore and
+  its password. The verifier starts only when its UA is registered with this key and, where the chain needs it, its
   expanded key cached; it refuses a `secp256k1` key without its setting. That seed is made
   for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
 - **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
@@ -1064,11 +1067,12 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   different paths. The verifier refuses at start a password or seed file with any group or other permission bit
   (the mode in the container is the host file's). The node's own secrets that stay variables (the gateway secret,
   the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names: unset, the node does
-  not start; set but empty, it sends an empty key) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
+  not start; set but empty, the secret is refused, the keystore does not open, the empty key is refused 401) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
 - **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
-  and a CPU limit, a restart policy `on-failure` with a bounded count (a start that fails closed does not loop), and a
-  health check that turns healthy only after the process passed its start
-  checks (the node: [NODE-OPS-0001](#NODE-OPS-0001); the verifier: its self-test and its pinned chain reads).
+  and a CPU limit, a restart policy `on-failure` with a bounded count over the container's life (a start that fails closed does not
+  loop), Docker's init as PID 1, and a health check that turns healthy only after the process passed its start
+  checks and accepts on the container's own address (the node: [NODE-OPS-0001](#NODE-OPS-0001); the verifier: its
+  self-test and its pinned chain reads).
 - **Logs.** Both write to stdout; [NODE-OPS-0010](#NODE-OPS-0010) binds the node's lines, and the bundle bounds each
   container's log by size.
 - **Images.** Built locally with a memory cap and limited jobs, never pushed to GitHub
