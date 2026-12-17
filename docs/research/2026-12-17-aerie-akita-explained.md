@@ -1,10 +1,12 @@
 > **Research note — background and rationale only, not normative; the current rules are in docs/ (see decisions.md).**
 
-# Falcon aggregation: LaZer, Orthus, Akita and Aerie compared, how Aerie uses Akita, and the hash-based route (leanXMSS, leanSTARK) (2026-12-17)
+# Falcon aggregation: LaZer, Orthus, Akita and Aerie compared, how Aerie uses Akita, the hash-based route, and the directions from here (2026-12-17)
 
 The owner's request (2026-12-17): the difference between the LaZer aggregate, Orthus, Akita and Aerie, how Akita
 and Aerie combine into the proof that `fndsa512-multi` checks, and a comparison with Ethereum's hash-based route
-(leanXMSS, leanSTARK). A Vietnamese copy is
+(leanXMSS, leanSTARK); then (same day) Aerie in Ethereum's execution and consensus layers and whether Ethereum has
+settled on leanXMSS (§8), recursion (§9), security above 128 bits (§10), more members (§11) and Falcon-1024 (§12).
+A Vietnamese copy is
 [2026-12-17-aerie-akita-explained.vi.md](2026-12-17-aerie-akita-explained.vi.md); this English text is the reference.
 Status: **research**. This note decides nothing. It gathers figures already measured in two earlier notes, explains
 Aerie's protocol as its own specification states it, and reads the hash-based route from its upstream repositories.
@@ -202,3 +204,149 @@ Ethereum's Lean roadmap aggregates **hash-based** signatures with a **hash-based
 - Worth watching: leanVM's QROM claim, its formal verification, its recursion, and whether leanSTARK reaches a
   final specification. A leanVM aggregate of `slhdsa128s` signatures would be a new relation and a new kind, and so
   an owner decision.
+
+## 8. Aerie in Ethereum's execution and consensus layers [inference]
+
+Nothing here is decided. The figures are those of §2, §7 and §9 to §12.
+
+**Execution layer: the better fit.**
+
+1. **An aggregate-Falcon precompile**, the shape `fndsa512-multi` already has on our chains. A contract verifies N
+   signatures in one call. It serves multisig wallets, accounts, and ERC-4337 signature aggregators: a bundler folds
+   the Falcon signatures of many UserOperations into one Aerie proof, as BLS aggregators do today. It breaks even
+   near N ≈ 130 against single Falcon-512 precompile verifies (§2), and much earlier against `fndsa1024`, whose
+   single verify is 4.73 M gas in Solidity (§12).
+2. **Aerie as a dependency scheme in an EIP-8288-like frame.** The builder makes one Aerie proof per block over
+   every Falcon-signed transaction, and nodes verify it in milliseconds. Three obstacles:
+   - Aerie has **no merge** (§9). Mempool nodes cannot combine partial aggregates; the builder needs every
+     signature and proves once.
+   - EIP-8288 chose another route for schemes other than leanSPHINCS: wrap them client-side in a leanSTARK, that
+     is, prove the Falcon verification inside leanVM (about 146,664 cycles per signature, §9).
+   - Framing: upstream Aerie proves FN-DSA framing, closer to FIPS 206 than our round-3 patch; a Keccak-based
+     hash-to-point variant would need another change.
+
+**Consensus layer: a poor fit.**
+
+- Ethereum's plan is hash-based signatures aggregated by leanVM (§7). It is the only scheme being built, but it is
+  **not final** (§8.1).
+- Attestation aggregation is **layered**: subnet, aggregator, block. EIP-8292 specifies an aggregate of aggregates.
+  BLS adds aggregates; leanVM recurses; Aerie does neither, so a block would carry one proof per committee of about
+  65 KiB each.
+- Per-record salts grow with N: 40 B a signature, 2.6 MB at 65,536 (§11). The common-salt mode removes them and
+  suits consensus, where many validators sign the same data, but it needs a deterministic fixed-target signer with
+  no known reduction to a standard lattice assumption.
+- Falcon signing uses floating point and is hard to protect from side channels, across a very large validator set.
+- A plausible niche: a private chain or rollup whose validators use Falcon keys. The SCaaS testnet runs Clique, and
+  consensus PQ is out of its scope.
+
+### 8.1 Has Ethereum settled on leanXMSS? No [web, 2026-12-17]
+
+- leanXMSS is the only consensus signature being built, but every EIP that carries it is a **Draft** with no fork
+  assigned: EIP-8530 "Replace BLS with XMSS" (created 2026-12-03), EIP-8483 preregistration (2026-11-02), EIP-8450
+  key registry (2026-10-15), EIP-8292 aggregators (2026-06-07), EIP-8310 keystore (2026-06-19).
+- The reference code says "under audit … may change for security reasons … do not use in production".
+- The parameters differ between documents (signature 2,260 B at `58a2b86`, 2,264 B in later READMEs and EIP-8483,
+  2,404 B in EIP-8450; EIP-8310 says Poseidon1 is "still being evaluated"). pq.ethereum.org states "the parameter
+  set is not fixed" (2026-11-25) and "the consensus choice and fork placement are open" (2026-12-12).
+- Fork: the planning page (dated 2026-12-15, itself marked a review draft) names the fork Izar, about April 2027
+  for PQ Orbit (no aggregation) or about August 2027 for PQ Gasper (leanVM aggregation): "neither is chosen yet".
+- What is settled is the **direction**: hash-only, no lattices, with recursive aggregation as a hard requirement.
+  No single EF document explains why hashes over lattices; the stated reasons are minimal assumptions and the need
+  to merge aggregates [secondary].
+
+## 9. Recursion [web]
+
+- **Aerie has none and plans none.** The paper's abstract: "a single proof covers the whole batch, with no
+  recursion". Its authors argue that recursion "is intricate and bug-prone" and that its security "can't be
+  established even in the random oracle model" (a16z, 2026-10-16). `specs/falcon.md` §12.2 lists no merge item.
+- **Akita has recursion work, all through the Jolt zkVM:** a harness that verifies Akita inside Jolt (about 65.3 M
+  cycles at 2^20 variables; the full run at 2^32 is open), and an accumulation scheme (ePrint 2026/3289, 2026-12-09)
+  that merges two proofs in about 768 M RISC-V cycles, proved in the classical ROM only. None of it is applied to
+  Aerie aggregates.
+- **Lattice folding** (LatticeFold+, Neo/SuperNeo, Cyclo, PikkuFold, SALSAA) is active, mostly with estimates or
+  per-step costs; the one benchmarked lattice IVC (ePrint 2026/1127) takes about 24 minutes a step [secondary].
+- **Falcon inside leanVM** (PR #490, branch `riscv-exploration`, 2026-10-05; Ryzen 9 9950X3D, 32 threads):
+  28 signatures in 1.902 s, proof 355.5 KiB, verify 3.33 ms, 10.8 GiB. Far slower than Aerie per signature, but it
+  joins leanVM's existing 2-to-1 recursion.
+- **For SCaaS:** nothing in `fndsa512-multi` needs recursion: one proof per call, the group's members known.
+  Recursion matters only if partial aggregates from several parties must merge (consensus, a mempool). The two
+  routes are an Akita accumulation applied to Aerie (research nobody has published) or a Falcon verifier inside a
+  hash-based zkVM (measured, slow).
+
+## 10. Security above 128 bits
+
+**Where it stands** [pin]:
+
+- Aerie's PIOP: 128-bit knowledge soundness in the **classical** ROM. Challenges live in `K = F_{p²}`, so
+  `|K| ≈ 2^128`; the transcript grinds every challenge site so that its weight is at most 2^-128.
+- Akita's commitments: SIS sized to at least 128 bits under the ADPS16 **quantum** cost model (Akita
+  `sis-quantum128-scalar-n-table.md`). That is an attack-cost estimate, not a proof in the QROM.
+- No QROM claim for the Fiat–Shamir transform (CTR-PQZ-0048). leanVM claims 128 bits in the ROM and **64 bits in
+  the QROM**; neither system is above 128 bits today.
+- The aggregate is only as strong as its weakest part: the signature, the proof, and the hashes. Falcon-1024 alone
+  (NIST level V) does not raise an Aerie aggregate above 128 bits (§12).
+
+**What a 192- or 256-bit version would take** [inference; nothing measured]:
+
+1. A larger challenge field, `F_{p³}` or `F_{p⁴}` (`|K|` about 2^192 or 2^256): every sumcheck message grows, and
+   the transcript and the wire change (a new wire version).
+2. Grinding targets raised to the new level at every site: more prover work.
+3. Akita's SIS policy at 192 or 256 bits: larger ring dimensions or ranks, so larger commitments, openings and setup,
+   and the catalogs regenerated and audited.
+4. The soundness ledgers (`falcon-ledger.md`, `falcon-1024-ledger.md`) re-derived; the projection certificate
+   re-checked.
+5. A QROM argument, if "post-quantum" is to mean more than the SIS estimate. Nobody has one for these systems.
+
+This is upstream research, not a local patch: CTR-PQZ-0048 says no parameter is ours. It would be a new proof
+system id, a new kind, and an owner decision.
+
+## 11. More members
+
+**Limits** [pin, README]:
+
+- Aerie accepts 1 to 65,536 records (`N*_sig ≤ 2^16`); the verifier rejects more. The bound comes from the
+  projection certificate (order-46 moment caps); going above needs a new certificate upstream.
+- At 65,536 (README, M4 Max, Falcon-512): prove 1,071 ms on 16 threads, verify 101.2 ms on one thread (15.8 ms on
+  16), aggregate 2,627 KiB with per-record salts or 67 KiB with a common salt, peak memory 4.1 GiB.
+
+**Our cap is 1,024 (`k` ≤ 10, owner 2026-12-15).** The verify is never the obstacle; the keys are
+([2026-12-15-fndsa-multi-larger-n.md](2026-12-15-fndsa-multi-larger-n.md) §3, estimates). Aerie's verifier needs
+every key (the ring weights are built from them), and a precompile reads no state, so every key is in its input.
+With each member's key as an SSTORE2 blob (CTR-UA-0077), one transaction costs about 6.4 M at 512, **9.7 M at
+1,024 (fits)**, 17.0 M at 2,048 (just over 2^24) and 41 M at 4,096.
+
+**Levers above 1,024** [inference]:
+
+- The common-salt mode removes 40 B per record, at the cost of the fixed-target signer assumption (refused today,
+  CTR-PQZ-0047).
+- Several proofs in several transactions: no merge without recursion (§9), so one decision needs one transaction or
+  an on-chain tally across proofs.
+- Keys committed instead of passed: the proof would show each key belongs to a committed list (for example a
+  Merkle root the registry holds). That changes the relation: new research, a new proof system id.
+- The calldata per record is the salt only (40 B); keys and messages are the verifier's inputs.
+
+## 12. Falcon-1024
+
+- Aerie supports Falcon-1024 (parameter byte 10, the same wire version 1, a padded minimum of 4 rows).
+  `fndsa512-multi` refuses degree byte 10 (CTR-PQZ-0047); `fndsa1024-multi` is named in the spec and not built.
+- The registry's kind `fndsa1024` (0x0135, round-3, NIST level V, CTR-UA-0040) exists. Its single verify is
+  4.73 M gas in pure Solidity (no EIP defines a Falcon-1024 precompile), so an aggregate pays from a few signatures
+  [inference].
+
+| Signatures | Falcon-512: prove (16 threads) / verify (1 thread) / aggregate / memory | Falcon-1024: same |
+|---|---|---|
+| 1,024 | 132 ms / 5.5 ms / 102 KiB / 198 MiB | 169 ms / 7.2 ms / 103 KiB / 286 MiB |
+| 8,192 | 263 ms / 16.9 ms / 385 KiB / 658 MiB | 384 ms / 26.9 ms / 385 KiB / 1,126 MiB |
+| 65,536 | 1,071 ms / 101.2 ms / 2,627 KiB / 4,127 MiB | 1,861 ms / 177.0 ms / 2,627 KiB / 7,947 MiB |
+
+(Aerie README, M4 Max, per-record salts.)
+
+- The proof is the same size: signatures never reach the verifier. Verify is about 1.3 to 1.75 times slower.
+- What doubles is the key data: 1,793 B against 897 B. With keys as blobs, the member cap at the same gas falls to
+  about half [estimate]. The precompile needs its own calibration and input limit (`35 + 1,793·N + 27 + 40·N +
+  MAX_BODY`).
+- **Security:** the signature is level V, but the aggregate proof stays at 128 bits in the classical ROM (§10). The
+  gain is the key and the single-verify path; the aggregate's bound is unchanged until §10's work exists.
+- Build path [inference]: the round-3 patches are shared between the two degrees (the framing sites are the same
+  functions); upstream ships Falcon-1024 catalog rows; then the L1 calibration at each `k`, the input limit, vectors,
+  and an L2 kind. An owner decision.

@@ -1,12 +1,14 @@
 > **Research note — background and rationale only, not normative; the current rules are in docs/ (see decisions.md).**
 
-# Gộp chữ ký Falcon: so sánh LaZer, Orthus, Akita và Aerie, cách Aerie dùng Akita, và hướng dựa trên hash (leanXMSS, leanSTARK) (2026-12-17)
+# Gộp chữ ký Falcon: so sánh LaZer, Orthus, Akita và Aerie, cách Aerie dùng Akita, hướng dựa trên hash, và các hướng tiếp theo (2026-12-17)
 
 Bản tiếng Việt của [2026-12-17-aerie-akita-explained.md](2026-12-17-aerie-akita-explained.md). Bản tiếng Anh là bản
 tham chiếu; khi hai bản khác nhau, bản tiếng Anh đúng.
 
 Yêu cầu của chủ dự án (2026-12-17): sự khác nhau giữa bản gộp của LaZer, Orthus, Akita và Aerie; cách Akita và Aerie
 kết hợp thành proof mà `fndsa512-multi` kiểm; và so sánh với hướng dựa trên hash của Ethereum (leanXMSS, leanSTARK).
+Sau đó (cùng ngày): Aerie ở execution layer và consensus layer của Ethereum, Ethereum đã chốt leanXMSS chưa (§8), đệ
+quy (§9), bảo mật trên 128 bit (§10), tăng số member (§11) và Falcon-1024 (§12).
 Trạng thái: **nghiên cứu**. Ghi chú này không quyết định gì. Nó gom các số đã đo trong hai ghi chú trước, giải thích
 giao thức của Aerie theo đúng đặc tả của Aerie, và đọc hướng dựa trên hash từ các repository gốc.
 
@@ -200,3 +202,146 @@ Lộ trình Lean của Ethereum gộp chữ ký **dựa trên hash** bằng mộ
   Ethereum: [pq-eips-vs-scaas.md](pq-eips-vs-scaas.md).
 - Đáng theo dõi: claim QROM của leanVM, kiểm chứng hình thức, đệ quy, và việc leanSTARK có đặc tả cuối hay không. Một
   bản gộp leanVM cho chữ ký `slhdsa128s` sẽ là quan hệ mới và kind mới, nên là quyết định của chủ dự án.
+
+## 8. Aerie ở execution layer và consensus layer của Ethereum [suy luận]
+
+Chưa có gì được quyết định. Số liệu lấy từ §2, §7 và §9 đến §12.
+
+**Execution layer: hợp hơn.**
+
+1. **Một precompile gộp Falcon**, đúng dạng `fndsa512-multi` đã có trên chuỗi của mình. Hợp đồng verify N chữ ký
+   trong một lần gọi. Dùng cho ví multisig, account, và bộ gộp chữ ký của ERC-4337: bundler gộp chữ ký Falcon của
+   nhiều UserOperation thành một proof Aerie, như các bộ gộp BLS hiện nay. Hòa vốn ở khoảng N ≈ 130 so với verify
+   đơn qua precompile Falcon-512 (§2), và sớm hơn nhiều so với `fndsa1024`, vốn verify đơn tốn 4.73 M gas bằng
+   Solidity (§12).
+2. **Aerie làm một scheme dependency trong frame kiểu EIP-8288.** Builder tạo một proof Aerie cho mỗi block, gồm mọi
+   giao dịch ký bằng Falcon, và node verify trong vài mili giây. Ba trở ngại:
+   - Aerie **không gộp được proof với nhau** (§9). Node mempool không ghép được các bản gộp một phần; builder phải có
+     đủ mọi chữ ký và chứng minh một lần.
+   - EIP-8288 đã chọn đường khác cho các scheme ngoài leanSPHINCS: bọc chúng trong leanSTARK ở phía client, tức là
+     chứng minh việc verify Falcon bên trong leanVM (khoảng 146,664 cycle mỗi chữ ký, §9).
+   - Framing: Aerie gốc chứng minh framing FN-DSA, gần FIPS 206 hơn bản patch round-3 của mình; một biến thể
+     hash-to-point dựa trên Keccak sẽ cần sửa thêm.
+
+**Consensus layer: không hợp.**
+
+- Kế hoạch của Ethereum là chữ ký dựa trên hash, gộp bằng leanVM (§7). Đó là scheme duy nhất đang được xây, nhưng
+  **chưa chốt** (§8.1).
+- Gộp attestation là **gộp theo tầng**: subnet, aggregator, block. EIP-8292 đặc tả việc gộp các bản gộp. BLS cộng
+  được các bản gộp; leanVM đệ quy; Aerie không làm được cả hai, nên mỗi block phải mang một proof cho mỗi committee,
+  mỗi proof khoảng 65 KiB.
+- Salt theo từng bản ghi tăng theo N: 40 B mỗi chữ ký, 2.6 MB ở 65,536 (§11). Chế độ common-salt bỏ được salt và hợp
+  với consensus, nơi nhiều validator ký cùng một dữ liệu, nhưng cần một signer tất định ở target cố định, chưa có
+  chứng minh quy về giả thiết lattice chuẩn.
+- Ký Falcon dùng số thực dấu phẩy động và khó chống side-channel, trên một tập validator rất lớn.
+- Chỗ có thể hợp: một chuỗi riêng hoặc rollup có validator dùng key Falcon. SCaaS testnet chạy Clique, và PQ ở tầng
+  consensus nằm ngoài phạm vi của nó.
+
+### 8.1 Ethereum đã chốt leanXMSS chưa? Chưa [web, 2026-12-17]
+
+- leanXMSS là chữ ký consensus duy nhất đang được xây, nhưng mọi EIP mang nó đều là **Draft** và chưa gán fork nào:
+  EIP-8530 "Replace BLS with XMSS" (tạo 2026-12-03), EIP-8483 đăng ký trước (2026-11-02), EIP-8450 key registry
+  (2026-10-15), EIP-8292 aggregator (2026-06-07), EIP-8310 keystore (2026-06-19).
+- Code tham chiếu ghi "under audit … may change for security reasons … do not use in production".
+- Tham số khác nhau giữa các tài liệu (chữ ký 2,260 B ở `58a2b86`, 2,264 B ở README sau đó và EIP-8483, 2,404 B ở
+  EIP-8450; EIP-8310 ghi Poseidon1 "still being evaluated"). pq.ethereum.org ghi "the parameter set is not fixed"
+  (2026-11-25) và "the consensus choice and fork placement are open" (2026-12-12).
+- Fork: trang kế hoạch (ngày 2026-12-15, tự ghi là bản nháp đang review) gọi fork là Izar, khoảng tháng 4/2027 cho
+  PQ Orbit (không gộp) hoặc khoảng tháng 8/2027 cho PQ Gasper (gộp bằng leanVM): "neither is chosen yet".
+- Điều đã chốt là **hướng đi**: chỉ dùng hash, không lattice, và gộp đệ quy là yêu cầu bắt buộc. Không có tài liệu EF
+  nào giải thích riêng vì sao chọn hash thay vì lattice; các lý do được nêu là giả thiết tối thiểu và nhu cầu ghép
+  các bản gộp [nguồn thứ cấp].
+
+## 9. Đệ quy [web]
+
+- **Aerie không có và không định làm.** Tóm tắt bài báo: "a single proof covers the whole batch, with no
+  recursion". Tác giả cho rằng đệ quy "is intricate and bug-prone" và an toàn của nó "can't be established even in
+  the random oracle model" (a16z, 2026-10-16). `specs/falcon.md` §12.2 không có mục nào về ghép proof.
+- **Akita có nghiên cứu đệ quy, đều đi qua zkVM Jolt:** một harness verify Akita bên trong Jolt (khoảng 65.3 M cycle
+  ở 2^20 biến; lần chạy đầy đủ ở 2^32 chưa xong), và một accumulation scheme (ePrint 2026/3289, 2026-12-09) ghép hai
+  proof trong khoảng 768 M cycle RISC-V, chỉ chứng minh trong ROM cổ điển. Chưa có gì áp dụng cho bản gộp Aerie.
+- **Folding trên lattice** (LatticeFold+, Neo/SuperNeo, Cyclo, PikkuFold, SALSAA) đang phát triển, phần lớn chỉ có
+  ước lượng hoặc chi phí từng bước; IVC lattice duy nhất có benchmark (ePrint 2026/1127) mất khoảng 24 phút mỗi
+  bước [nguồn thứ cấp].
+- **Falcon bên trong leanVM** (PR #490, nhánh `riscv-exploration`, 2026-10-05; Ryzen 9 9950X3D, 32 luồng):
+  28 chữ ký trong 1.902 s, proof 355.5 KiB, verify 3.33 ms, 10.8 GiB. Chậm hơn Aerie rất nhiều tính theo mỗi chữ ký,
+  nhưng nối được vào đệ quy 2-thành-1 sẵn có của leanVM.
+- **Với SCaaS:** `fndsa512-multi` không cần đệ quy: mỗi lần gọi một proof, member của nhóm đã biết. Đệ quy chỉ cần khi
+  phải ghép các bản gộp một phần từ nhiều bên (consensus, mempool). Hai đường: áp accumulation của Akita cho Aerie
+  (chưa ai công bố), hoặc đặt verifier Falcon trong một zkVM dựa trên hash (đã đo, chậm).
+
+## 10. Bảo mật trên 128 bit
+
+**Hiện trạng** [pin]:
+
+- PIOP của Aerie: knowledge soundness 128 bit trong ROM **cổ điển**. Challenge nằm trong `K = F_{p²}`, nên
+  `|K| ≈ 2^128`; transcript grind mọi vị trí challenge để trọng số mỗi chỗ không quá 2^-128.
+- Commitment của Akita: SIS được chọn cỡ ít nhất 128 bit theo mô hình chi phí **lượng tử** ADPS16 (Akita
+  `sis-quantum128-scalar-n-table.md`). Đó là ước lượng chi phí tấn công, không phải chứng minh trong QROM.
+- Không có claim QROM cho phép biến đổi Fiat–Shamir (CTR-PQZ-0048). leanVM claim 128 bit trong ROM và **64 bit trong
+  QROM**; hiện chưa hệ nào vượt 128 bit.
+- Bản gộp chỉ mạnh bằng phần yếu nhất: chữ ký, proof và hash. Chỉ dùng Falcon-1024 (NIST level V) không đưa bản gộp
+  Aerie lên trên 128 bit (§12).
+
+**Muốn có bản 192 hoặc 256 bit thì cần** [suy luận; chưa đo gì]:
+
+1. Trường challenge lớn hơn, `F_{p³}` hoặc `F_{p⁴}` (`|K|` khoảng 2^192 hoặc 2^256): mọi message sumcheck to ra,
+   transcript và wire đổi (wire version mới).
+2. Nâng mục tiêu grind lên mức mới ở mọi vị trí: prover tốn thêm công.
+3. Chính sách SIS của Akita ở 192 hoặc 256 bit: chiều ring hoặc rank lớn hơn, nên commitment, opening và setup lớn
+   hơn, và catalog phải sinh lại và audit lại.
+4. Tính lại các ledger soundness (`falcon-ledger.md`, `falcon-1024-ledger.md`); kiểm lại chứng chỉ phép chiếu.
+5. Một lập luận QROM, nếu "kháng lượng tử" phải có nghĩa hơn ước lượng SIS. Chưa ai có cho các hệ này.
+
+Đây là nghiên cứu của phía gốc, không phải một patch cục bộ: CTR-PQZ-0048 ghi không có tham số nào là của mình. Nó
+sẽ là proof system id mới, kind mới, và là quyết định của chủ dự án.
+
+## 11. Tăng số member
+
+**Giới hạn** [pin, README]:
+
+- Aerie nhận 1 đến 65,536 bản ghi (`N*_sig ≤ 2^16`); verifier từ chối nhiều hơn. Giới hạn đến từ chứng chỉ phép
+  chiếu (moment cap bậc 46); vượt lên cần chứng chỉ mới từ phía gốc.
+- Ở 65,536 (README, M4 Max, Falcon-512): prove 1,071 ms trên 16 luồng, verify 101.2 ms trên một luồng (15.8 ms trên
+  16), bản gộp 2,627 KiB với salt từng bản ghi hoặc 67 KiB với common salt, bộ nhớ đỉnh 4.1 GiB.
+
+**Trần của mình là 1,024 (`k` ≤ 10, chủ dự án 2026-12-15).** Verify không bao giờ là trở ngại; key mới là
+([2026-12-15-fndsa-multi-larger-n.md](2026-12-15-fndsa-multi-larger-n.md) §3, ước lượng). Verifier của Aerie cần mọi
+key (trọng số ring dựng từ chúng), và precompile không đọc state, nên mọi key nằm trong input. Với key của mỗi member
+là một blob SSTORE2 (CTR-UA-0077), một giao dịch tốn khoảng 6.4 M ở 512, **9.7 M ở 1,024 (vừa)**, 17.0 M ở 2,048
+(vượt nhẹ 2^24) và 41 M ở 4,096.
+
+**Đòn bẩy trên 1,024** [suy luận]:
+
+- Chế độ common-salt bỏ 40 B mỗi bản ghi, đổi lại giả thiết signer ở target cố định (hiện bị từ chối,
+  CTR-PQZ-0047).
+- Nhiều proof trong nhiều giao dịch: không ghép được nếu không có đệ quy (§9), nên một quyết định cần một giao dịch
+  hoặc phải cộng dồn trên chuỗi qua nhiều proof.
+- Cam kết key thay vì truyền key: proof chứng minh mỗi key thuộc một danh sách đã cam kết (ví dụ một Merkle root do
+  registry giữ). Việc này đổi quan hệ: nghiên cứu mới, proof system id mới.
+- Calldata cho mỗi bản ghi chỉ là salt (40 B); key và message là đầu vào của verifier.
+
+## 12. Falcon-1024
+
+- Aerie hỗ trợ Falcon-1024 (parameter byte 10, cùng wire version 1, pad tối thiểu 4 hàng). `fndsa512-multi` từ chối
+  degree byte 10 (CTR-PQZ-0047); `fndsa1024-multi` có tên trong spec nhưng chưa xây.
+- Kind `fndsa1024` của registry (0x0135, round-3, NIST level V, CTR-UA-0040) đã có. Verify đơn tốn 4.73 M gas bằng
+  Solidity thuần (chưa EIP nào định nghĩa precompile Falcon-1024), nên bản gộp có lời ngay từ vài chữ ký [suy luận].
+
+| Chữ ký | Falcon-512: prove (16 luồng) / verify (1 luồng) / bản gộp / bộ nhớ | Falcon-1024: tương tự |
+|---|---|---|
+| 1,024 | 132 ms / 5.5 ms / 102 KiB / 198 MiB | 169 ms / 7.2 ms / 103 KiB / 286 MiB |
+| 8,192 | 263 ms / 16.9 ms / 385 KiB / 658 MiB | 384 ms / 26.9 ms / 385 KiB / 1,126 MiB |
+| 65,536 | 1,071 ms / 101.2 ms / 2,627 KiB / 4,127 MiB | 1,861 ms / 177.0 ms / 2,627 KiB / 7,947 MiB |
+
+(README của Aerie, M4 Max, salt từng bản ghi.)
+
+- Proof cùng kích thước: chữ ký không bao giờ tới verifier. Verify chậm hơn khoảng 1.3 đến 1.75 lần.
+- Phần tăng gấp đôi là dữ liệu key: 1,793 B so với 897 B. Với key là blob, trần member ở cùng mức gas giảm còn khoảng
+  một nửa [ước lượng]. Precompile cần hiệu chuẩn riêng và giới hạn input riêng (`35 + 1,793·N + 27 + 40·N +
+  MAX_BODY`).
+- **Bảo mật:** chữ ký ở level V, nhưng proof gộp vẫn ở 128 bit trong ROM cổ điển (§10). Cái được là key và đường
+  verify đơn; giới hạn của bản gộp không đổi cho tới khi có phần việc của §10.
+- Đường xây [suy luận]: các patch round-3 dùng chung cho hai bậc (các chỗ framing là cùng các hàm); phía gốc có sẵn
+  các hàng catalog Falcon-1024; sau đó là hiệu chuẩn L1 ở mỗi `k`, giới hạn input, vectors, và một kind L2. Là quyết
+  định của chủ dự án.
