@@ -173,6 +173,9 @@ place in the bounded queue (a slow body never holds one); bounded verification c
 
 ## Build and test
 
+Container: one image per parameter set, beside the node in one compose bundle: [`docker/`](../docker/README.md) ([ops.md §15](../docs/node/ops.md#container-bundle)).
+
+
 ```bash
 ../scripts/capped cargo test --offline --locked -j2
 ../scripts/capped cargo clippy --offline --locked --all-targets -- -D warnings

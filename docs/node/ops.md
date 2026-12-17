@@ -1026,7 +1026,7 @@ Alerts: the indexer marks `alert` on `OrderRecorded`, `RelaxProposed`, `AccountF
 
 ## <a id="container-bundle"></a>15. Container bundle
 
-**SPECIFIED, nothing built** ([ARCH-POS-0045](../decisions/ARCH-POS-0045.md); plan
+**BUILT, UNAUDITED** ([ARCH-POS-0045](../decisions/ARCH-POS-0045.md); tests: `docker/test_bundle.py` (`static`, `image`), `docker/e2e.sh` (beside a stock Nethermind copy: the three modes, the negatives, a verdict accepted and refused, a relayed debit through the node); plan
 [2026-12-16-node-verifier-docker](../superpowers/plans/2026-12-16-node-verifier-docker.md)). `docker/` holds one compose
 bundle of two images: the node's and the PQZ verifier service's. They are two containers and two trust roles
 ([the PQZ verifier](#pqz-verifier)); the bundle only starts them together.

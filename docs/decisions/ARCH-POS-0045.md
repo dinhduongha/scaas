@@ -40,7 +40,7 @@ service, never linked into the node) with separate specs ([ARCH-POS-0035](ARCH-P
 - (h) **The test chain without the PQZ precompile** is the stock Nethermind image with no plugin: no PQZ, ML-DSA or
   Falcon precompile, so the software paths of [ARCH-POS-0018](ARCH-POS-0018.md) run there too.
 
-**Status.** SPECIFIED, nothing built. Plan:
+**Status.** BUILT on branch `docker-bundle`, UNAUDITED; tests: `docker/test_bundle.py` (`static`, `image`), `docker/e2e.sh` (beside a stock Nethermind copy: the three modes, the negatives, a verdict accepted and refused, a relayed debit through the node); Part D PLANNED. Plan:
 [superpowers/plans/2026-12-16-node-verifier-docker.md](../superpowers/plans/2026-12-16-node-verifier-docker.md), which
 states each property with its test. Operator text: [node/ops.md](../node/ops.md#container-bundle).
 **Why.** An operator of a chain without the PQZ precompile needs both services; one bundle starts them with one flag

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0 -->
 # The node and verifier bundle (`docker/`)
 
-Status: the images and the compose file are **BUILT**, the run beside a Nethermind copy is in progress; **UNAUDITED**. Rule: [ARCH-POS-0045](../docs/decisions/ARCH-POS-0045.md). Operator text:
+Status: **BUILT** (the images, the compose file, the run beside a Nethermind copy); **UNAUDITED**. Rule: [ARCH-POS-0045](../docs/decisions/ARCH-POS-0045.md). Operator text:
 [docs/node/ops.md](../docs/node/ops.md#container-bundle).
 
 There are two images and two containers. `scaas-node` is the open relayer and indexer. `scaas-pqz-verifier` is the
@@ -191,6 +191,11 @@ or log setting. Do not raise a log level that prints request bodies.
   - The start line prints the UA. Check it against the token's verifier.
   - Never reuse a key's bytes under another kind.
 - **The node's container** holds its lane keystore and its secret variables, and nothing of the verifier's.
+- **The node's RPC list.** Give the node RPC nodes that do not rate-limit it and that pass its transactions on to a
+  block producer. Seen in the e2e run: behind the copy's proxy (10 requests a second per address) the node's
+  simulation of a PQZ debit got 429, and the node dropped the gateway operation it had queued (202) without sending
+  it; the copy's follower kept the lane's transaction in its own pool and never passed it to the signer. The run
+  points the node at the copy's signer.
 - **Not reproducible yet.** The verifier binary's own pinned hash per set is PLANNED. Today the build checks the
   library built beside it.
 
