@@ -24,7 +24,10 @@ What the script does:
 - The verifier build first makes the PQZ library of the set from the same tree. It requires the library to match the
   set's reviewed hash, read from `Nethermind.Pqz/SelfTest.cs`. The Dockerfile builds it again with the Nethermind
   image's own cargo line (features `pqzl-rust`, the set, `fndsa-multi`; the service links `pqz-ffi` with the same
-  features, owner 2026-12-17) and checks the hash a second time, against `SelfTest.cs` itself.
+  features, owner 2026-12-17) and checks the hash a second time, against `SelfTest.cs` itself. That library is a
+  sibling build of the sources the service links, under `pqz-ffi`'s lock; the service resolves them under its own
+  `Cargo.lock` (exempt from the pinned Aerie lock, ARCH-POS-0030's Change of 2026-12-17), so the check covers the
+  sources and the toolchain, not the binary's dependencies. The binary's own pinned hash is D5, PLANNED.
 - It builds from a copy of the paths the image's ignore file admits, never from the work tree itself, with the vendor
   core group checked (`scripts/vendor.sh check core`).
 - It writes a record to `docker/runs/build-<image>.txt`, and the full output to a git-ignored `.log`. The record holds the image id, the labels and

@@ -553,7 +553,8 @@ ARCH-POS-0045 is confirmed `owner: yes`.
 6. **The verifier links the Nethermind image's library** (review rows A-1, D-1, F-2): the merge of `dev` moved the
    Nethermind library line to `pqzl-rust,set-<set>,fndsa-multi` and its `SelfTest.cs` pins with it, so a library built
    without `fndsa-multi` can match no pin. `scaas-pqz-verifier` enables `pqz-ffi`'s feature `fndsa-multi`: the service
-   links exactly the library the Nethermind image builds and `SelfTest.cs` pins. The verifier image's `lib` stage uses
+   links `pqz-ffi` from the sources and with the features of the library the Nethermind image builds and `SelfTest.cs`
+   pins (that library a sibling build under `pqz-ffi`'s lock, the service's under its own: owner ruling 9). The verifier image's `lib` stage uses
    the Nethermind image's recipe exactly: the same cargo line and features, and its inputs (`pqz-core/fndsa-multi`, the
    vector file `smartcontracts/vectors/fndsa-multi/vectors.json`, the vendor trees `aerie-49b6c21` and `akita-e023b6a`).
    Both images copy every row of `scripts/vendor.sh`'s core group, so `vendor.sh check core` passes in each. Static
@@ -561,3 +562,18 @@ ARCH-POS-0045 is confirmed `owner: yes`.
    `scripts/vendor.sh` and the features from `scaas-pqz-verifier/Cargo.toml`, so the next drift is red in CI's `static`
    step. This is a crate edit (`Cargo.toml`, `Cargo.lock` by cargo), with the crate's own tests and clippy. Owner ruling 1
    still holds; this ruling extends it.
+
+## Owner rulings (2026-12-17, on the re-review R1 of the bundle)
+
+9. **The verifier's lock and the pinned Aerie lock** (re-review row F-5): `scaas-pqz-verifier/Cargo.lock` is exempt from
+   the pinned Aerie lock ([ARCH-POS-0030](../../decisions/ARCH-POS-0030.md), its Change of 2026-12-14) until the service
+   binary's own hash is pinned (D5, PLANNED); ARCH-POS-0030's Change of 2026-12-17 holds it. The library the `lib` stage
+   checks against `SelfTest.cs` is a sibling build of the sources the service links, under `pqz-ffi`'s lock; the
+   service resolves the same sources under its own lock, so P9's check covers the sources and the toolchain, not the
+   binary's dependency graph (owner ruling 1 already says it does not pin the binary). No lock edit, no change to
+   `pqz-core/fndsa-multi/backends.sh`. TODO.md ties the exemption's end to D5.
+10. **The verifier's dependency gate and Aerie's git sources** (re-review row D-9), for the verifier only:
+   `scaas-pqz-verifier/deny.toml` allows the git sources `https://github.com/a16z/jolt` and
+   `https://github.com/arkworks-rs/spongefish` (the forms `Cargo.lock` holds) and sets `wildcards = "warn"` (the vendored
+   `akita-transcript` names spongefish by git without a version; cargo-deny has no per-crate exception). No other
+   `deny.toml` changes.

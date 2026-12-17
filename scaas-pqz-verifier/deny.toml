@@ -66,7 +66,10 @@ ignore = true
 
 [bans]
 multiple-versions = "warn"
-wildcards = "deny"
+# owner ruling 10 of the docker bundle (2026-12-17, re-review R1 D-9): "warn", for the verifier only. pqz-ffi's feature
+# fndsa-multi brings the vendored Akita, whose akita-transcript names spongefish by git and rev without a version
+# (vendor/akita-e023b6a/crates/akita-transcript/Cargo.toml); cargo-deny has no per-crate wildcard exception.
+wildcards = "warn"
 allow-wildcard-paths = true
 deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
 # aes 0.8.4 is eth-keystore 0.5.0's, the verifier's direct dependency (its keystore reader: AES-128-CTR, read once at
@@ -79,3 +82,7 @@ skip = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# owner ruling 10 of the docker bundle (2026-12-17, re-review R1 D-9), for the verifier only: the git sources of the
+# vendored Aerie and Akita that pqz-ffi's feature fndsa-multi brings, in the URL forms Cargo.lock holds (jolt-field,
+# jolt-poly, jolt-* at rev c7c2d08; spongefish at rev ef97413, the revs Aerie's own lock pins)
+allow-git = ["https://github.com/a16z/jolt", "https://github.com/arkworks-rs/spongefish"]

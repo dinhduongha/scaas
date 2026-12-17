@@ -770,6 +770,12 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
     (270,573,568 B, its image labelled `86222dc02-dirty`, `docker/runs/2026-12-16-docker-bundle-e2e.txt`), no pool
     circuits at that set. Read `memory.peak` at each with `docker/e2e.sh`
     (`PQZ_SET`, `E2E_EVM`, `PQZ_PROVE`) and raise the compose limit if one needs it.
+  - [ ] **End the verifier lock's exemption from the pinned Aerie lock with D5** (re-review R1 F-5 of the bundle, owner
+    ruling 9, [ARCH-POS-0030](docs/decisions/ARCH-POS-0030.md)'s Change of 2026-12-17): `scaas-pqz-verifier/Cargo.lock`
+    resolves the packages below Aerie and Akita under the service's own constraints (27 differences on 2026-12-17), so
+    the `SelfTest.cs`-pinned library is a sibling build, not the binary's graph. When D5 pins the service binary's own
+    hash, the exemption ends: bring the lock under `scripts/aerie_lock_check.py` (`lock` and `sources`) and
+    `pqz-core/fndsa-multi/backends.sh locks`, or rule again. The next Aerie pin re-decides it earlier.
   - [ ] **Node: `…_FILE` forms for its three secret variables** (review E-7 of the bundle): `SCAAS_GATEWAY_SECRET`,
     `SCAAS_KEYSTORE_PASSPHRASE`, `SCAAS_RELAY_API_KEY` read from a secret file as the verifier's password is, so they
     leave `docker inspect`.
