@@ -318,8 +318,57 @@ là một blob SSTORE2 (CTR-UA-0077), một giao dịch tốn khoảng 6.4 M ở
 - Nhiều proof trong nhiều giao dịch: không ghép được nếu không có đệ quy (§9), nên một quyết định cần một giao dịch
   hoặc phải cộng dồn trên chuỗi qua nhiều proof.
 - Cam kết key thay vì truyền key: proof chứng minh mỗi key thuộc một danh sách đã cam kết (ví dụ một Merkle root do
-  registry giữ). Việc này đổi quan hệ: nghiên cứu mới, proof system id mới.
+  registry giữ). Việc này đổi quan hệ: nghiên cứu mới, proof system id mới (§11.1).
 - Calldata cho mỗi bản ghi chỉ là salt (40 B); key và message là đầu vào của verifier.
+
+
+### 11.1 Cam kết key thay vì truyền key [suy luận]
+
+Chưa có prototype hay số đo nào.
+
+**Vì sao Merkle tree key thông thường không giúp được.** Ở N lớn, trở ngại là dữ liệu key, không phải verify: mọi key
+đi qua bộ nhớ EVM vào input của precompile, và bộ nhớ tốn `3w + w²/512` (1.7 M gas ở 1,024 key, 6.6 M ở 2,048, 26 M ở
+4,096; [2026-12-15-fndsa-multi-larger-n.md](2026-12-15-fndsa-multi-larger-n.md) §3). Verifier của Aerie dùng key hai
+lần: trọng số ring `w_ring` dựng từ mọi hệ số của mọi `h_i` (spec §8), và `hpk_i = SHAKE256(pk_i)` đi vào digest bản
+ghi (CTR-PQZ-0046). Nếu chỉ có Merkle root trên chuỗi, người gọi vẫn phải gửi mọi key kèm path, và verifier vẫn đọc mọi
+hệ số; calldata còn đắt hơn blob (897 B với 16 đến 64 gas mỗi byte, khoảng 14k đến 57k gas mỗi key). Chứng minh "key
+này nằm dưới root" ngay trong proof cần Keccak hoặc SHAKE trong mạch, mà Aerie không có (cùng khoảng trống đang chặn
+ML-DSA).
+
+**Hướng có thể làm được: commitment Akita cho bảng key.** Verifier không cần từng key riêng. Nó cần một giá trị là hàm
+tuyến tính của cả bảng key tại một điểm ngẫu nhiên: tích chập negacyclic tuyến tính theo `h`, và verifier đã tính
+trọng số tensor của nó bằng prefix trie (§8). Đó đúng là thứ một PCS mở được.
+
+1. **Khi lập nhóm:** tính commitment Akita `C_keys` cho bảng `h(j,i)` của mọi member (độ rộng 14 bit, vì hệ số nhỏ hơn
+   q = 12,289). Contract lưu `C_keys` thay cho N blob.
+2. **Khi nhóm ký:** prover thêm một sumcheck tích trong `Σ h(x)·T(x)`, với `T` là tensor negacyclic verifier tự tính.
+   Nó dồn về **một opening `C_keys` tại một điểm**, gộp vào opening Akita sẵn có thành nhóm thứ năm.
+3. **`hpk_i`** trong digest bản ghi được thay bằng `(C_keys, chỉ số i)`.
+4. **Ai đã ký:** bitmap là selector công khai; verifier tính MLE của nó từ N bit (128 B ở 1,024).
+
+Input của precompile chỉ còn `C_keys` (vài KB, chép từ blob), bitmap, message, salt (40 B mỗi người ký) và proof
+(khoảng 65 KiB). **Không còn key trong input**, bộ nhớ EVM nhỏ, và verify gần như không phụ thuộc N. Trần lúc đó do
+salt quyết định: salt từng bản ghi ở 4,096 người ký là 164 KB calldata (khoảng 2.6 đến 10.5 M gas), nên cỡ vài
+nghìn; với common salt thì lên tới 65,536 của Aerie, đổi lại giả thiết signer ở target cố định (hiện bị từ chối,
+CTR-PQZ-0047).
+
+**Điểm mở và rủi ro.**
+
+- **Tính `C_keys` trên chuỗi.** Commitment Ajtai tuyến tính, nên thêm một member có thể chỉ cập nhật khối của nó;
+  nhưng Akita có hai tầng và phép decompose `G⁻¹` ở tầng ngoài không tuyến tính: phải kiểm việc cập nhật theo khối.
+  Nếu không được thì dùng một op precompile `commitKeys` chạy một lần khi lập nhóm.
+- **Tích chập trong sumcheck.** Quan hệ ring hiện dùng `h` như dữ liệu công khai; khi `h` bị commit, `h ⊛ S2` thành
+  tích của hai bảng đã commit và cần sumcheck tích chập riêng (có thể ở bậc 3 hoặc 4; chưa tính).
+- **Soundness:** ledger mới cho nhóm thứ năm và lập luận binding cho `C_keys`. Đây là thay đổi giao thức của riêng
+  mình, vượt xa patch framing, trái với "không tham số nào là của mình" của CTR-PQZ-0048: proof system id mới, wire
+  mới, vòng review mật mã, và UNAUDITED.
+- **Lệch khỏi phía gốc:** mỗi pin Aerie mới đều phải port lại thay đổi này.
+
+**Các bước, nếu làm:** R1, ghi chú khả thi (sumcheck tích chập; Akita có commit một bảng key cố định, mở tại điểm của
+transcript và gộp với bốn nhóm kia được không; `C_keys` có cập nhật theo khối được không). R2, prototype trên một fork
+Aerie trong thư mục research, đo kích thước proof, thời gian verify và gas ước lượng ở N = 1,024, 4,096 và 16,384. Sau
+đó là spec (Fable), review (Codex và Fable), plan và build: quyết định của chủ dự án, vì giao thức và proof system id
+đổi.
 
 ## 12. Falcon-1024
 

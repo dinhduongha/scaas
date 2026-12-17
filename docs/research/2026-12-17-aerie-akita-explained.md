@@ -322,8 +322,60 @@ With each member's key as an SSTORE2 blob (CTR-UA-0077), one transaction costs a
 - Several proofs in several transactions: no merge without recursion (§9), so one decision needs one transaction or
   an on-chain tally across proofs.
 - Keys committed instead of passed: the proof would show each key belongs to a committed list (for example a
-  Merkle root the registry holds). That changes the relation: new research, a new proof system id.
+  Merkle root the registry holds). That changes the relation: new research, a new proof system id (§11.1).
 - The calldata per record is the salt only (40 B); keys and messages are the verifier's inputs.
+
+
+### 11.1 Keys committed instead of passed [inference]
+
+Nothing here is prototyped or measured.
+
+**Why a plain Merkle tree of keys does not help.** At large N the obstacle is the key data, not the verify: every
+key goes through EVM memory into the precompile's input, and memory costs `3w + w²/512` (1.7 M gas at 1,024 keys,
+6.6 M at 2,048, 26 M at 4,096; [2026-12-15-fndsa-multi-larger-n.md](2026-12-15-fndsa-multi-larger-n.md) §3). Aerie's
+verifier uses the keys twice: the ring weights `w_ring` are built from every coefficient of every `h_i` (spec §8), and
+`hpk_i = SHAKE256(pk_i)` enters the record digest (CTR-PQZ-0046). With only a Merkle root on chain, the caller still
+sends every key with its path, and the verifier still reads every coefficient; calldata costs more than blobs
+(897 B at 16 to 64 gas a byte, about 14k to 57k gas a key). Proving "this key is under the root" inside the proof needs
+Keccak or SHAKE in the circuit, which Aerie does not have (the same gap that blocks ML-DSA).
+
+**The direction that could work: an Akita commitment to the key table.** The verifier never needs the keys one by one.
+It needs one value that is a linear function of the whole key table at a random point: the negacyclic convolution is
+linear in `h`, and the verifier already computes its tensor weights by a prefix trie (§8). That is exactly what a PCS
+opens.
+
+1. **When the group is formed:** compute an Akita commitment `C_keys` to the table `h(j,i)` of every member (width
+   14 bits, since coefficients are below q = 12,289). The contract stores `C_keys` in place of N blobs.
+2. **When the group signs:** the prover adds an inner-product sumcheck `Σ h(x)·T(x)`, with `T` the negacyclic tensor
+   the verifier evaluates itself. It reduces to **one opening of `C_keys` at one point**, batched into the existing
+   Akita opening as a fifth group.
+3. **`hpk_i`** in the record digest is replaced by `(C_keys, index i)`.
+4. **Who signed:** the bitmap is a public selector; the verifier evaluates its MLE from N bits (128 B at 1,024).
+
+The precompile's input becomes `C_keys` (a few KB, copied from a blob), the bitmap, the message, the salts (40 B a
+signer) and the proof (about 65 KiB). **No key is in the input**, EVM memory stays small, and the verify barely
+depends on N. The cap is then set by the salts: per-record salts at 4,096 signers are 164 KB of calldata (about
+2.6 to 10.5 M gas), so a few thousand; with a common salt, up to Aerie's 65,536, at the cost of the fixed-target
+signer assumption (refused today, CTR-PQZ-0047).
+
+**Open points and risks.**
+
+- **Computing `C_keys` on chain.** An Ajtai commitment is linear, so adding a member could update its block alone;
+  but Akita has two tiers and the outer gadget decomposition `G⁻¹` is not linear: a per-block update must be
+  checked. Otherwise a precompile op `commitKeys` run once when the group is formed.
+- **The convolution in the sumcheck.** The ring relation uses `h` as public data today; with `h` committed,
+  `h ⊛ S2` becomes a product of two committed tables and needs its own convolution sumcheck (perhaps at degree 3
+  or 4; not worked out).
+- **Soundness:** a new ledger for the fifth group and a binding argument for `C_keys`. It is our own change to the
+  protocol, well beyond the framing patch, against CTR-PQZ-0048's "no parameter is ours": a new proof system id,
+  a new wire, a cryptography review, and UNAUDITED.
+- **Drift from upstream:** every new Aerie pin needs the change ported.
+
+**Steps, if taken:** R1, a feasibility note (the convolution sumcheck; whether Akita commits a fixed key table, opens
+it at a transcript point and batches it with the other four groups; whether `C_keys` updates per block). R2, a
+prototype on an Aerie fork in the research directory, measuring proof size, verify time and estimated gas at
+N = 1,024, 4,096 and 16,384. Then a spec (Fable), its review (Codex and Fable), a plan and the build: an owner
+decision, since the protocol and the proof system id change.
 
 ## 12. Falcon-1024
 
