@@ -24,9 +24,8 @@ case $cmd in
         C=${MO_COPY:?MO_COPY: the copy directory (git-ignored, e.g. scratchpad/)}
         COPY=$C sh $CS/copy.sh init
         COPY=$C sh $CS/copy.sh genesis0 "${MO_ENGINE:-$CS/engine-pqz.json}"
-        python3 -I script/onchain/copygen.py "$C"
-        python3 -I -c 'import json,sys; p=sys.argv[1]; g=json.load(open(p)); g["engine"]["Clique"]["params"]["period"]=2; c=hex(int(sys.argv[2]))
-g["params"]["chainId"]=g["params"]["networkID"]=c; json.dump(g,open(p,"w"),indent=1)' "$C/genesis.pqz0.json" "${MO_CHAIN:-1337}"
+        # the period and the chain id in copygen's one checked write (its placeholder refusal covers them; Task 20)
+        python3 -I script/onchain/copygen.py "$C" --period 2 --chain-id "${MO_CHAIN:-1337}"
         ;;
     up)
         C=$(cd "${MO_COPY:?MO_COPY}" && pwd)

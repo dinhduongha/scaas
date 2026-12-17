@@ -1,0 +1,24 @@
+# 14 mutants at commit 36e16ca91 (name | outcome | test)
+vk-export-without-confirm | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-export-above-tier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-incoming-carries-fvkseed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-kem-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-count-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-scope1-other-version-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-check-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-chainUid | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-token | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-tier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-named-field-unchecked-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+vk-import-empty-kemrecords-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-key-without-tier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-key-without-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-key-without-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-aad-without-tier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-aad-without-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+box-aad-without-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+known-versions-order-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+known-versions-outside-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded

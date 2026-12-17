@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-0053's issuance check ("One seed for both", Codex RR-8) and ZAP-0074's published-request row (zether-pool L3
+//! Task 12): a handle issues a payment request, and signs a `UAPaymentRequestRecord`, only when the KEM public key it
+//! rebuilds for `(ua, 1, version)` hashes to the registry's `kemPkHash` the caller read (`KemHashMismatch`) and the
+//! address is its own `a_k` of that version and `k` (`Argument`). The record's `kemPkHash` word (ZAP-0054, owner
+//! 2026-12-13): the rebuilt key's hash, or zero when the caller asks for it by passing a zero word, no other value
+//! (`KemHashMismatch`, nothing signed); an `msig` cosigner signs the issuing member's record when its word is zero or the
+//! version's registered hash. On a view handle (ZAP-0087) the KEM seed is the export's and `a_k` its `o` and
+//! `ivkSeed_v`'s; the check is the same. The dedications and the gap limit are the SDK's. UNAUDITED.
+use super::{Word, ZetherPoolSpend};
+use crate::ua_portable::{purpose_payment_kem, PaymentRequestRecord};
+use crate::wallet::eip712::to_hex;
+use crate::wallet::kem::payment_kem_key_of;
+use crate::wallet::{Error, Result, UaKey};
+use serde_json::{json, Value};
+
+/// What the signer of a published request was shown (ZAP-0075's published-request row, zether-pool L3 Task 19): the
+/// chain, the token, the version, `k` and `kemPkHash`; with `kemPkHash` zero, `zero_limit`: ZAP-0054's stated limit was
+/// shown (the request names no key: a payment made on it can be undeliverable). The other lines are the caller's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequestShown {
+    pub chain_uid: Word,
+    pub token: [u8; 20],
+    pub version: u64,
+    pub k: u32,
+    pub kem_pk_hash: Word,
+    pub zero_limit: bool,
+}
+
+/// The shown terms those of the record `r`, the stated limit shown when its `kemPkHash` is zero (`Argument`).
+pub(super) fn request_shown(s: &RequestShown, r: &PaymentRequestRecord) -> Result<()> {
+    if s.chain_uid != r.chain_uid {
+        return Err(Error::Argument);
+    }
+    if s.token != r.token {
+        return Err(Error::Argument);
+    }
+    if s.version != r.kem_version {
+        return Err(Error::Argument);
+    }
+    if s.k != r.k {
+        return Err(Error::Argument);
+    }
+    if s.kem_pk_hash != r.kem_pk_hash {
+        return Err(Error::Argument);
+    }
+    if r.kem_pk_hash == [0; 32] && !s.zero_limit {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
+/// What a handle that issues requests gives the check: its pool, its payment KEM key of a version, its `a_k`.
+pub(super) trait Issuer {
+    fn pool(&self) -> (Word, Word, [u8; 20]);
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>>;
+    fn addr(&self, version: u64, k: u32) -> Result<Word>;
+
+    /// The rebuilt key and `a_k` of `(version, k)`, `k ≥ 1`, once the key's hash is `registered`.
+    fn checked(&self, version: u64, k: u32, registered: &Word) -> Result<(Vec<u8>, Word)> {
+        if k == 0 {
+            return Err(Error::Argument);
+        }
+        let kem_pk = self.kem_pk(version)?;
+        if crate::keccak256(&kem_pk) != *registered {
+            return Err(Error::KemHashMismatch);
+        }
+        Ok((kem_pk, self.addr(version, k)?))
+    }
+
+    /// ZAP-0076's request form (the named fields `wire::request_check` reads) of `(version, k)`.
+    fn issue(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {
+        let (kem_pk, a_k) = self.checked(version, k, registered)?;
+        let (ua, chain_uid, token) = self.pool();
+        Ok(json!({
+            "chainUid": to_hex(&chain_uid),
+            "token": to_hex(&token),
+            "recipient": to_hex(&ua),
+            "family": "0x01",
+            "kemVersion": to_hex(&version.to_be_bytes()),
+            "kemPkHash": to_hex(registered),
+            "kemPk": to_hex(&kem_pk),
+            "k": to_hex(&k.to_be_bytes()),
+            "aK": to_hex(&a_k),
+        }))
+    }
+
+    /// `key`'s signature of the record `r` once it passed the check and `shown` equals it (the UA's own key, or an
+    /// `msig` member's).
+    fn sign(
+        &self,
+        key: &UaKey,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+        shown: &RequestShown,
+    ) -> Result<Vec<u8>> {
+        let (ua, chain_uid, token) = self.pool();
+        if (r.ua, r.family, r.chain_uid, r.token) != (ua, 1, chain_uid, token) {
+            return Err(Error::Argument);
+        }
+        let (_, a_k) = self.checked(r.kem_version, r.k, registered)?;
+        if r.a_k != a_k {
+            return Err(Error::Argument);
+        }
+        if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
+            return Err(Error::KemHashMismatch);
+        }
+        request_shown(shown, r)?;
+        signed(key, r)
+    }
+}
+
+/// The record's signature: under `PURPOSE_PAYMENT_KEM` by the UA's own key, or as a member of the `msig` `r.ua`.
+fn signed(key: &UaKey, r: &PaymentRequestRecord) -> Result<Vec<u8>> {
+    if key.ua() == Some(r.ua) {
+        let digest = r.digest().map_err(|_| Error::Argument)?;
+        return key.sign_ua(&purpose_payment_kem(), &digest);
+    }
+    key.sign_member(&r.ua, &r.message(0x0120).map_err(|_| Error::Argument)?)
+}
+
+impl Issuer for ZetherPoolSpend {
+    fn pool(&self) -> (Word, Word, [u8; 20]) {
+        (self.ua, self.chain_uid, self.token)
+    }
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        Ok(payment_kem_key_of(&self.secret, self.ua, 1, version)?.kem_pk())
+    }
+    fn addr(&self, version: u64, k: u32) -> Result<Word> {
+        self.address(version, k)
+    }
+}
+
+impl ZetherPoolSpend {
+    /// A payment request of this handle's UA under payment KEM `version` at `k ≥ 1`, in ZAP-0076's named fields, issued
+    /// only when this seed's key of `(ua, 1, version)` hashes to `registered`, the registry's `kemPkHash` the caller read
+    /// (`KemHashMismatch`; `k = 0` `Argument`).
+    pub fn issue_request(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {
+        self.issue(version, k, registered)
+    }
+
+    /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r` of this
+    /// handle's UA, family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash
+    /// `registered` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075,
+    /// `Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    pub fn sign_payment_request(
+        &self,
+        key: &UaKey,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+        shown: &RequestShown,
+    ) -> Result<Vec<u8>> {
+        self.sign(key, r, registered, shown)
+    }
+}
+
+impl UaKey {
+    /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
+    /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
+    /// `shown` equals it (ZAP-0075, `Argument`).
+    pub fn cosign_payment_request(
+        &self,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+        shown: &RequestShown,
+    ) -> Result<Vec<u8>> {
+        if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
+            return Err(Error::KemHashMismatch);
+        }
+        request_shown(shown, r)?;
+        self.sign_member(&r.ua, &r.message(0x0120).map_err(|_| Error::Argument)?)
+    }
+}

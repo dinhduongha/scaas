@@ -1,0 +1,10 @@
+# 11b mutants at commit bd5622de6 (name | outcome | test)
+pub-kemsig-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-reqsig-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-msig-without-agreement-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-stored-key-alone-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-request-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-request-kemhash-zero-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-digest-without-kemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+pub-seq-not-the-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

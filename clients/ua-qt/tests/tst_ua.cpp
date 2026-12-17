@@ -28,6 +28,11 @@ class Vectors : public QObject {
     Q_OBJECT
   public:
     Q_INVOKABLE QVariant load(const QString &name) const { return file(name).toVariant(); }
+    // a file's text (zether-pool L3: ua-rs's cmd.rs, for the surface test)
+    Q_INVOKABLE QString text(const QString &name) const {
+        QFile f(QStringLiteral(UA_VECTORS_DIR "/") + name);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    }
 };
 
 static su::Bytes unhex(const QString &h) {
@@ -38,6 +43,52 @@ static QString hex(const su::Bytes &b) {
     return "0x" +
            QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(b.data()), qsizetype(b.size())).toHex());
 }
+
+// 256-bit words for the pool's rows (test only): x mod r and a word's digits
+static const char *R_HEX = "73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001";
+struct U256 {
+    uint64_t w[4] = {0, 0, 0, 0}; // big-endian limbs
+    static U256 of(const su::Bytes &b) {
+        U256 x;
+        for (int i = 0; i < 32 && i < int(b.size()); ++i)
+            x.w[i / 8] = (x.w[i / 8] << 8) | b[i];
+        return x;
+    }
+    bool ge(const U256 &o) const {
+        for (int i = 0; i < 4; ++i)
+            if (w[i] != o.w[i])
+                return w[i] > o.w[i];
+        return true;
+    }
+    void sub(const U256 &o) {
+        unsigned __int128 borrow = 0;
+        for (int i = 3; i >= 0; --i) {
+            unsigned __int128 d = (unsigned __int128)w[i] - o.w[i] - borrow;
+            w[i] = uint64_t(d);
+            borrow = (d >> 64) ? 1 : 0;
+        }
+    }
+    su::Bytes be() const {
+        su::Bytes b(32);
+        for (int i = 0; i < 32; ++i)
+            b[i] = uint8_t(w[i / 8] >> (8 * (7 - i % 8)));
+        return b;
+    }
+    QString dec() const {
+        U256 x = *this;
+        QString s;
+        while (x.w[0] | x.w[1] | x.w[2] | x.w[3]) {
+            unsigned __int128 rem = 0;
+            for (int i = 0; i < 4; ++i) {
+                unsigned __int128 cur = (rem << 64) | x.w[i];
+                x.w[i] = uint64_t(cur / 10);
+                rem = cur % 10;
+            }
+            s.prepend(QChar('0' + int(rem)));
+        }
+        return s.isEmpty() ? QStringLiteral("0") : s;
+    }
+};
 
 static uint32_t g_abi = 0;
 static uint64_t g_features = 0;
@@ -119,6 +170,38 @@ class Fixture : public QObject {
         } catch (const su::Error &) {
         }
         return w.size() > 100 && zero(w) && zero(p) && zero(bad);
+    }
+    // zether-pool L3 Task 25 (test only): keccak256 of a text or of hex bytes; a word mod r; a word's digits
+    Q_INVOKABLE QString keccakText(const QString &t) {
+        std::string u = t.toStdString();
+        return hex(su::keccak256(su::Bytes(u.begin(), u.end())));
+    }
+    Q_INVOKABLE QString keccakHex(const QString &h) { return hex(su::keccak256(unhex(h))); }
+    Q_INVOKABLE QString modR(const QString &h) {
+        U256 x = U256::of(unhex(h)), r = U256::of(unhex(R_HEX));
+        while (x.ge(r))
+            x.sub(r);
+        return hex(x.be());
+    }
+    Q_INVOKABLE QString digits(const QString &h) { return U256::of(unhex(h)).dec(); }
+    // the C++ side's transcript load (ua-cxx's poolKeysLoad): the release file, or it one byte changed / one byte long; the
+    // error code or ""
+    Q_INVOKABLE QString poolKeysLoad(const QString &mode) {
+        QFile f(QStringLiteral(UA_VECTORS_DIR "/../zether-pool/srs/eip4844-2p15.json"));
+        if (!f.open(QIODevice::ReadOnly))
+            return QStringLiteral("no transcript");
+        QByteArray t = f.readAll();
+        su::Bytes b(t.begin(), t.end());
+        if (mode == "changed")
+            b[b.size() / 2] ^= 1;
+        else if (mode == "long")
+            b.push_back(0);
+        try {
+            su::poolKeysLoad(b);
+        } catch (const su::Error &e) {
+            return QString::fromStdString(e.code());
+        }
+        return QString();
     }
     // the load hook of scaas_ua.hpp: the QML singleton runs the same check
     Q_INVOKABLE int abiVersion() const { return int(su::kAbiVersion); }

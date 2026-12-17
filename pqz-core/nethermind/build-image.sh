@@ -49,7 +49,8 @@ if [ -n "${FFI_REV:-}" ]; then
     # the core group into it, checked, before any build (the Dockerfile's rust stage checks it again before cargo)
     # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
     git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
-        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json \
+            smartcontracts/vectors/fndsa-multi/vectors.json) |
         tar -x -C bin/ffi-src
     if [ -f bin/ffi-src/scripts/vendor.sh ]; then
         run sh bin/ffi-src/scripts/vendor.sh install core
@@ -69,7 +70,8 @@ elif [ -n "$(find "$ROOT/vendor" -maxdepth 1 -type l)" ]; then
     # copied; install writes the forge links inside the copy and fetches nothing that passes its pin
     rm -rf bin/ffi-src && mkdir -p bin/ffi-src/vendor
     (cd "$ROOT" && git ls-files -coz --exclude-standard -- LICENSE scripts/vendor.sh pqz-core smartcontracts/vectors/pqz \
-        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json ':(exclude)pqz-core/nethermind/runs' \
+        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json smartcontracts/vectors/fndsa-multi/vectors.json \
+        ':(exclude)pqz-core/nethermind/runs' \
         ':(exclude)pqz-core/research' | tar -c --null -T -) | tar -x -C bin/ffi-src
     for P in $(sed -n 's/^core|\([^|]*\)|.*/\1/p' "$ROOT/scripts/vendor.sh"); do
         cp -RL "$ROOT/vendor/$P" bin/ffi-src/vendor/
@@ -94,6 +96,9 @@ CT=calib
 if [ "${CALIB:-0}" = 1 ]; then
     rm -rf "bin/calib-$SET" && mkdir -p "bin/calib-$SET"
     cp "$C" "bin/calib-$SET/corpus.jsonl"
+    # FNDSA_MULTI's calibration corpus (plan 2026-12-13-fndsa-multi-l01 Task 14, CTR-PQZ-0054): the crate's generator,
+    # deterministic, the same at every set; Calibrate --fndsa-multi refuses an image without it
+    run sh -c "cd ../fndsa-multi && cargo run --release --locked --features prove --bin fndsa-multi-vectors -- --corpus '$(pwd)/bin/calib-$SET/fndsa-multi'"
     if [ -d "$ROOT/smartcontracts/vectors/pqz-pool/$SET" ]; then
         run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
     else
@@ -163,12 +168,22 @@ for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
         echo "FAIL $I: LICENSE-falcon-rs.txt is not vendor/falcon-rs-0.4.0/LICENSE"
         exit 1
     }
+    # Aerie and Akita, linked into the library (plan 2026-12-13-fndsa-multi-l01 Task 16, review B-4): both licences of
+    # each, as the vendored trees hold them
+    for v in aerie-49b6c21 akita-e023b6a; do
+        for l in MIT APACHE; do
+            cmp -s "$Y/LICENSE-${v%-*}-$l.txt" "$ROOT/vendor/$v/LICENSE-$l" || {
+                echo "FAIL $I: no /nethermind/plugins/LICENSE-${v%-*}-$l.txt equal to vendor/$v/LICENSE-$l"
+                exit 1
+            }
+        done
+    done
     G=$(sha256sum $Y/libpqz_ffi.so | cut -d' ' -f1)
     [ "$G" = "$EXP" ] || {
         echo "FAIL $I: libpqz_ffi.so sha256 $G, pin $EXP"
         exit 1
     }
-    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin $EXP"
+    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt LICENSE-{aerie,akita}-{MIT,APACHE}.txt, library = pin $EXP"
 done
 # FnDsaKat's pinned digest in the node image's PQZ-START line (fndsa-precompile FP-5, FP-15; the Merkle hash plan's Task
 # 9a): a throwaway node (no network; the test chainspec with the set's provisional schedule from genesis) up to its

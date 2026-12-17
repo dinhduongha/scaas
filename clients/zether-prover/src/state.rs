@@ -22,6 +22,19 @@
 //!   the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]` (slot 16, an earlier
 //!   epoch), then its data slots.
 //!
+//! - a hidden withdraw's credit (zether-pool, `scaas.zether.pool`, ZAP-0013 / ZAP-0065; [`POOL_LAYOUT`]): `nf`, and
+//!   `creditWords` `[{slot, word}]`: the word of `poolCredits[nf]` (`pointer ‖ keyEpoch`), then the `record` `bytes` at the
+//!   next slot (its length slot, then its data slots); when the pointer is non-zero (commit-reveal) `record` is empty and
+//!   `blob` `{address, code}` is the pointer's code (`0x00 ‖ R_w`). `R_w = Y_rcpt ‖ C_w ‖ D_w ‖ C_wa ‖ D_wa`.
+//!
+//! - an auditor's read of a spend (zether-pool `zetherPoolLinkRead`, ZAP-0074; ZAP-0013, ZAP-0040, ZAP-0065; L3 Task 23):
+//!   `index` the spend's position in `poolSpends`, `spendWords` the one word of `spends[index]` (its nullifier `nf`),
+//!   `linkWords` the one word of `auditorLinks[nf]` (`pointer ‖ keyEpoch`, all zero when none) and, when its pointer is
+//!   non-zero, `linkBlob` `{address, code}` (`0x00 ‖ C_a ‖ D_a ‖ C_cp`); the credit's words as above (all zero when none);
+//!   `modes` and `auditorKeyWords` the key of the present records' epoch (as an entry's auditor). Each record's presence
+//!   is read first (an all-zero link; a credit whose copy is `(O, O)`); every present one's `keyEpoch` must name this
+//!   reader's key, before any key use.
+//!
 //! UNAUDITED.
 
 use rand_core::{CryptoRng, RngCore};
@@ -32,7 +45,10 @@ use crate::api::{
     prove_transfer_with, recover_transfer_with,
 };
 use crate::bulletproofs::Gens;
-use crate::curve::{decode_point, keccak256, point_len, proof_system_id, ua_of, Bls12381, G};
+use crate::curve::{
+    decode_point, decode_scalar, generator, keccak256, point_len, proof_system_id, secret_mul,
+    ua_of, Bls12381, G,
+};
 use crate::elgamal::{cached_table, check_balance, BsgsParams, BsgsTable, Ciphertext};
 use crate::keys::ZetherKey;
 use crate::schnorr::{self, OpeningKind};
@@ -72,6 +88,23 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("entryAuditorEpoch[V]", 17, 0, 0, 4),
 ];
 
+/// The namespace root of `scaas.zether.pool` (`keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~0xff`).
+pub const POOL_ROOT: W = [
+    0x23, 0x59, 0xbe, 0xa7, 0x03, 0xa3, 0xca, 0xd9, 0x3d, 0xca, 0x39, 0x0e, 0xf1, 0xce, 0xa2, 0xb3,
+    0x40, 0x24, 0x9b, 0xc1, 0x1d, 0x21, 0x3b, 0xec, 0x74, 0x17, 0x9f, 0x02, 0xd9, 0x6d, 0xfd, 0x00,
+];
+
+/// The pool fields the words parse (`ZetherPoolStore.Layout.poolCredits`, pinned in `test/v2/layout/namespaces.json`
+/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows.
+pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("poolCredits[V].pointer", 170, 0, 0, 20),
+    ("poolCredits[V].keyEpoch", 170, 0, 20, 4),
+    ("poolCredits[V].record", 170, 1, 0, 32),
+    ("spends[U]", 71, 0, 0, 32),
+    ("auditorLinks[V].pointer", 169, 0, 0, 20),
+    ("auditorLinks[V].keyEpoch", 169, 0, 20, 4),
+];
+
 /// The families whose layout parser exists (EVM first; another family's words are refused until its parser exists).
 pub const FAMILIES: &[&str] = &["evm"];
 
@@ -86,6 +119,8 @@ pub const COMMANDS: &[&str] = &[
     "openMemo",
     "recoverTransfer",
     "openDisclosure",
+    "poolCredit",
+    "poolLink",
 ];
 
 const LOC: &[&str] = &[
@@ -131,6 +166,12 @@ const WORDS: &[&str] = &[
     "modes",
     "entryAuditorEpoch",
     "auditorKeyWords",
+    "nf",
+    "creditWords",
+    "spendWords",
+    "linkWords",
+    "linkBlob",
+    "labels",
 ];
 /// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
 const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
@@ -158,6 +199,22 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
         "recoverTransfer" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR),
         "openDisclosure" => {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
+        }
+        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),
+        "poolLink" => {
+            has(LOC)
+                || has(BSGS)
+                || has(&[
+                    "index",
+                    "spendWords",
+                    "linkWords",
+                    "linkBlob",
+                    "creditWords",
+                    "blob",
+                    "modes",
+                    "auditorKeyWords",
+                    "labels",
+                ])
         }
         _ => false,
     }
@@ -495,9 +552,14 @@ fn entry_auditor_key(v: &Value) -> R<G<B>> {
     if w[..32 - byte - width].iter().any(|b| *b != 0) {
         return Err("not an entryAuditorEpoch word".into());
     }
-    let at = field_u64(&w, "entryAuditorEpoch[V]")?;
+    auditor_key_at(v, field_u64(&w, "entryAuditorEpoch[V]")?, current)
+}
+
+/// The token's auditor key of epoch `at` from `auditorKeyWords`: the current key (slot 5) at the token's epoch
+/// `current`, else `auditorKeys[at]` (slot 16); `O` when empty. An epoch past the token's is refused. Public data.
+fn auditor_key_at(v: &Value, at: u64, current: u64) -> R<G<B>> {
     if at > current {
-        return Err("the entry's auditor epoch is past the token's".into());
+        return Err("the record's auditor epoch is past the token's".into());
     }
     let slot = if at == current {
         ns("auditorKey")?
@@ -505,6 +567,190 @@ fn entry_auditor_key(v: &Value) -> R<G<B>> {
         map_slot(&abi_u64(at), &ns("auditorKeys[E]")?)
     };
     point(&bytes_list(&slot, &slot_words(v, "auditorKeyWords")?)?)
+}
+
+/// A hidden withdraw's credit to the reader, rebuilt from the words of `poolCredits[nf]` (module doc).
+#[derive(Clone)]
+pub struct Credit {
+    pub nf: W,
+    pub key_epoch: u32,
+    pub ct: Ciphertext<B>,
+}
+
+/// The pool row `label` of [`POOL_LAYOUT`]: its namespace slot and its slot inside the value.
+fn pool_lay(label: &str) -> R<(u64, u64)> {
+    POOL_LAYOUT
+        .iter()
+        .find(|r| r.0 == label)
+        .map(|r| (r.1, r.2))
+        .ok_or_else(|| format!("no pool layout row {label}"))
+}
+
+/// The value slot of the pool mapping `label` at `key`.
+fn pool_map(key: &W, label: &str) -> R<W> {
+    Ok(map_slot(key, &add(&POOL_ROOT, pool_lay(label)?.0)))
+}
+
+/// `k`: `[{slot, word}]` holding the one word of `slot`.
+fn one_word(v: &Value, k: &str, slot: &W) -> R<W> {
+    match slot_words(v, k)?.as_slice() {
+        [(s, w)] if s == slot => Ok(*w),
+        _ => Err(format!("`{k}` is the one word of its slot")),
+    }
+}
+
+/// An SSTORE2 record's data: `b` is `{address, code}` of `ptr`, the code `0x00 ‖ data`.
+fn sstore2(b: &Value, ptr: &[u8]) -> R<Vec<u8>> {
+    if b.as_object().is_none_or(|o| o.len() != 2) || hexb(get(b, "address")?)? != ptr {
+        return Err("a blob is {address, code} of its record's pointer".into());
+    }
+    match hexb(get(b, "code")?)?.split_first() {
+        Some((0, r)) => Ok(r.to_vec()),
+        _ => Err("not an SSTORE2 code".into()),
+    }
+}
+
+/// `R_w` of `nf` and its `keyEpoch` from `creditWords` (and `blob`); `None` when the record is absent (its word zero, no
+/// inline record, no blob). Public data: no key is used.
+fn credit_record(v: &Value, nf: &W) -> R<Option<(u32, Vec<u8>)>> {
+    let base = pool_map(nf, "poolCredits[V].pointer")?;
+    let words = slot_words(v, "creditWords")?;
+    let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;
+    if *s0 != base || w0[..8].iter().any(|b| *b != 0) {
+        return Err("`creditWords` start at the word of poolCredits[nf]".into());
+    }
+    let inline = bytes_list(&add(&base, pool_lay("poolCredits[V].record")?.1), rest)?;
+    let has_blob = v.get("blob").is_some_and(|x| !x.is_null());
+    if *w0 == [0; 32] && inline.is_empty() && !has_blob {
+        return Ok(None);
+    }
+    let rw = if w0[12..] == [0; 20] {
+        if inline.is_empty() || has_blob {
+            return Err("an inline credit has its record and no blob".into());
+        }
+        inline
+    } else {
+        if !inline.is_empty() {
+            return Err("a credit by pointer has no inline record".into());
+        }
+        sstore2(get(v, "blob")?, &w0[12..])?
+    };
+    if rw.len() != 5 * point_len::<B>() {
+        return Err("not a credit record R_w".into());
+    }
+    let e = u32::from_be_bytes(w0[8..12].try_into().map_err(|_| "keyEpoch")?);
+    Ok(Some((e, rw)))
+}
+
+/// The credit of `nf` from `creditWords` (and `blob`), its `Y_rcpt` the reader's `y`. Public data: no key is used.
+fn credit(v: &Value, y: &G<B>) -> R<Credit> {
+    let p = point_len::<B>();
+    let nf = wordf(v, "nf")?;
+    let (key_epoch, rw) = credit_record(v, &nf)?.ok_or("no credit record at nf")?;
+    if point(&rw[..p])? != *y {
+        return Err("not the recipient of this credit".into());
+    }
+    Ok(Credit {
+        nf,
+        key_epoch,
+        ct: Ciphertext {
+            c: point(&rw[p..2 * p])?,
+            d: point(&rw[2 * p..3 * p])?,
+        },
+    })
+}
+
+/// A present auditor record of a spend: the link's `(C_a, D_a)` or the credit's auditor copy `(C_wa, D_wa)`, and its
+/// `keyEpoch`.
+#[derive(Clone)]
+pub struct AuditorRecord {
+    pub key_epoch: u32,
+    pub ct: Ciphertext<B>,
+}
+
+/// A spend's auditor records rebuilt from its words (module doc): `link` `None` for the all-zero link record, `copy`
+/// `None` without a credit record or with its copy `(O, O)`; the caller's labels with `[label]G`.
+#[derive(Clone)]
+pub struct PoolLink {
+    pub nf: W,
+    pub link: Option<AuditorRecord>,
+    pub copy: Option<AuditorRecord>,
+    labels: Vec<(W, G<B>)>,
+}
+
+/// The spend at `index`, its link and its credit's auditor copy, each present record's epoch bound to the reader's
+/// key `y` (one epoch, its key read in `auditorKeyWords`). Public data: no key is used.
+fn pool_link(v: &Value, y: &G<B>) -> R<PoolLink> {
+    let p = point_len::<B>();
+    let slot = map_slot(
+        &abi_u64(u64f(v, "index")?),
+        &add(&POOL_ROOT, pool_lay("spends[U]")?.0),
+    );
+    let nf = one_word(v, "spendWords", &slot)?;
+    if nf == [0; 32] {
+        return Err("no spend at this position".into());
+    }
+    let lw = one_word(v, "linkWords", &pool_map(&nf, "auditorLinks[V].pointer")?)?;
+    let link_blob = v.get("linkBlob").filter(|x| !x.is_null());
+    let link = if lw == [0; 32] {
+        if link_blob.is_some() {
+            return Err("an absent link has no blob".into());
+        }
+        None
+    } else {
+        if lw[..8].iter().any(|b| *b != 0) || lw[12..] == [0; 20] {
+            return Err("not an auditorLinks word".into());
+        }
+        let r = sstore2(link_blob.ok_or("missing `linkBlob`")?, &lw[12..])?;
+        if r.len() != 3 * p {
+            return Err("not a link record (C_a, D_a, C_cp)".into());
+        }
+        Some(AuditorRecord {
+            key_epoch: u32::from_be_bytes(lw[8..12].try_into().map_err(|_| "keyEpoch")?),
+            ct: Ciphertext {
+                c: point(&r[..p])?,
+                d: point(&r[p..2 * p])?,
+            },
+        })
+    };
+    let copy = match credit_record(v, &nf)? {
+        None => None,
+        Some((key_epoch, rw)) => {
+            let ct = Ciphertext {
+                c: point(&rw[3 * p..4 * p])?,
+                d: point(&rw[4 * p..])?,
+            };
+            let o = G::<B>::default();
+            (ct.c != o || ct.d != o).then_some(AuditorRecord { key_epoch, ct })
+        }
+    };
+    // every present record names this reader's key: one epoch, its key read in the same words
+    let mut epochs = link.iter().chain(copy.iter()).map(|r| r.key_epoch);
+    if let Some(e) = epochs.next() {
+        if epochs.any(|x| x != e) {
+            return Err("the records name two auditor epochs".into());
+        }
+        let current = field_u64(&wordf(v, "modes")?, "auditorEpoch")?;
+        if auditor_key_at(v, u64::from(e), current)? != *y {
+            return Err("not this auditor's epoch".into());
+        }
+    }
+    let labels = get(v, "labels")?
+        .as_array()
+        .ok_or("`labels` must be [word]")?
+        .iter()
+        .map(|x| {
+            let w = word(x)?;
+            let l = decode_scalar::<B>(&w).map_err(|e| e.to_string())?;
+            Ok((w, generator::<B>() * l))
+        })
+        .collect::<R<Vec<_>>>()?;
+    Ok(PoolLink {
+        nf,
+        link,
+        copy,
+        labels,
+    })
 }
 
 /// `abi.encode(uint256(n))`: a mapping key of a value type.
@@ -526,6 +772,8 @@ pub struct Prepared {
     token: [u8; 20],
     account: Option<Account>,
     entry: Option<Entry>,
+    credit: Option<Credit>,
+    link: Option<PoolLink>,
     y_aud: G<B>,
 }
 
@@ -538,6 +786,12 @@ impl Prepared {
     }
     pub fn entry(&self) -> Option<&Entry> {
         self.entry.as_ref()
+    }
+    pub fn credit(&self) -> Option<&Credit> {
+        self.credit.as_ref()
+    }
+    pub fn pool_link(&self) -> Option<&PoolLink> {
+        self.link.as_ref()
     }
 }
 
@@ -590,6 +844,8 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         token,
         account: None,
         entry: None,
+        credit: None,
+        link: None,
         y_aud: G::<B>::default(),
     };
     match cmd {
@@ -626,6 +882,8 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             }
             p.entry = Some(e);
         }
+        "poolCredit" => p.credit = Some(credit(v, y)?),
+        "poolLink" => p.link = Some(pool_link(v, y)?),
         _ => p.account = Some(account(v, &ua)?),
     }
     Ok(p)
@@ -667,17 +925,8 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             }
             _ => {
                 let mut m = p.fields.clone();
-                let hint = match m.remove("cacheBox") {
-                    Some(bx) => {
-                        let (b, seq) = open_cache_entry(k, &bx, &p.token)?;
-                        (seq == a.acc_seq).then_some(b)
-                    }
-                    None => None,
-                };
-                let b = match hint {
-                    Some(b) => b,
-                    None => amount_of(&a.acc, k, &f, BsgsParams::for_target())?,
-                };
+                m.remove("cacheBox");
+                let b = balance_of(p, a, k)?;
                 m.insert("balance".into(), json!(b.to_string()));
                 for x in BSGS {
                     m.remove(*x);
@@ -697,6 +946,29 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
                 }
             }
         };
+    }
+    if let Some(c) = &p.credit {
+        let w = amount_of(&c.ct, k, &f, BsgsParams::for_target())?;
+        return Ok(json!({"nf": hx(&c.nf), "keyEpoch": c.key_epoch, "amount": w.to_string()}));
+    }
+    if let Some(l) = &p.link {
+        // the link's label: `[label]G == C_a − x·D_a` (the product through `secret_mul`); the copy's `w` within the bound
+        let mut out = json!({"nf": hx(&l.nf), "link": null, "credit": null});
+        if let Some(r) = &l.link {
+            let m = r.ct.c - secret_mul::<B>(&r.ct.d, &k.x).map_err(|e| e.to_string())?;
+            let label = l.labels.iter().find(|(_, g)| *g == m).map(|(w, _)| hx(w));
+            out["link"] = json!({"keyEpoch": r.key_epoch, "label": label});
+        }
+        if let Some(r) = &l.copy {
+            out["credit"] = match amount_of(&r.ct, k, &f, BsgsParams::for_target()) {
+                Ok(w) => json!({"keyEpoch": r.key_epoch, "amount": w.to_string()}),
+                Err(e) if e == crate::ZError::DecryptBound.to_string() => {
+                    json!({"keyEpoch": r.key_epoch, "aboveBound": true})
+                }
+                Err(e) => return Err(e),
+            };
+        }
+        return Ok(out);
     }
     let e = p.entry.as_ref().ok_or("no words")?;
     let mut m = Map::new();
@@ -751,6 +1023,30 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             )
         }
     }
+}
+
+/// A debit's balance: the holder's cache box entry at the words' `accSeq`, else BSGS of the rebuilt `acc`.
+fn balance_of(p: &Prepared, a: &Account, k: &ZetherKey<B>) -> R<u64> {
+    let f = Value::Object(p.fields.clone());
+    if let Some(bx) = p.fields.get("cacheBox") {
+        let (b, seq) = open_cache_entry(k, bx, &p.token)?;
+        if seq == a.acc_seq {
+            return Ok(b);
+        }
+    }
+    amount_of(&a.acc, k, &f, BsgsParams::for_target())
+}
+
+/// zether-pool L3 Task 16: the debited account and its balance for a builder outside this module (the pool deposit's
+/// transfer, whose two steps `ua-rs`'s facade runs around the statement digest): `p` prepared as `checkBalance` (the
+/// location, the account words, the cache box), the balance as a debit's ([`run`]'s). Never returned to a caller of a
+/// command.
+pub fn debit(p: &Prepared, k: &ZetherKey<B>) -> R<(Account, u64)> {
+    let a = match (&p.account, p.cmd) {
+        (Some(a), "checkBalance") => a,
+        _ => return Err("a debit reads the account words of `checkBalance`".into()),
+    };
+    Ok((a.clone(), balance_of(p, a, k)?))
 }
 
 /// zether.js `CACHE_INFO` and the AAD of `sealBalanceCache` on BLS12-381.

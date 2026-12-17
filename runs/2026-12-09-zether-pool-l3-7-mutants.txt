@@ -1,0 +1,3 @@
+# 7 mutants at commit 8be8c1548 (name | outcome | test)
+cus-role1-digest-left-as-the-deposit-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_typed
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

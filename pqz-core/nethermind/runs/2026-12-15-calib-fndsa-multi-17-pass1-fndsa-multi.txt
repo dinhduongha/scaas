@@ -1,0 +1,20 @@
+# FNDSA_MULTI calibration (2026-12-15-calib-fndsa-multi-17-pass1-fndsa-multi); libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 e53edaed0dbae230e23f2eef4558fee0bf2253b7a1aeb92dcf74e02f8c23b5bd; corpus /opt/pqz-calibrate/data/fndsa-multi; n = 1000 per k; cold 20 processes per k
+fndsa-multi k = 3: 33 inputs, 67,724 to 67,769 B, wrong 0
+fndsa-multi k = 4: 33 inputs, 75,400 to 75,454 B, wrong 0
+fndsa-multi k = 5: 33 inputs, 90,543 to 90,632 B, wrong 0
+fndsa-multi k = 6: 33 inputs, 120,709 to 120,800 B, wrong 0
+fndsa-multi k = 7: 33 inputs, 181,038 to 181,139 B, wrong 0
+fndsa-multi k = 8: 33 inputs, 302,748 to 302,820 B, wrong 0
+fndsa-multi k = 9: 33 inputs, 542,885 to 542,952 B, wrong 0
+t_ecMul median 0.016 ms (0.372 M gas per ms)
+| k | N | inputs | p50 ms | p95 ms | p99 ms (t_k) | gas | cold first call p99 ms | peak RSS MiB |
+|---|---|---|---|---|---|---|---|---|
+| 3 | 8 | 33 | 5.381 | 6.197 | 7.662 | 2,854,000 | 85.893 | 177.5 |
+| 4 | 16 | 33 | 5.312 | 5.727 | 6.065 | 2,259,000 | 71.510 | 181.4 |
+| 5 | 32 | 33 | 5.594 | 6.020 | 6.590 | 2,455,000 | 74.140 | 183.0 |
+| 6 | 64 | 33 | 5.875 | 7.146 | 9.524 | 3,548,000 | 81.709 | 183.1 |
+| 7 | 128 | 33 | 6.278 | 6.729 | 7.136 | 2,658,000 | 77.738 | 185.2 |
+| 8 | 256 | 33 | 7.676 | 8.229 | 8.853 | 3,298,000 | 79.602 | 181.6 |
+| 9 | 512 | 33 | 9.160 | 9.951 | 10.582 | 3,942,000 | 82.009 | 180.8 |
+fndsaMultiSelftestGas = the smallest row = 2,259,000
+# image scaas/nethermind-pqz:2.2.0-fndsa-multi-17-calib sha256:3bc63e2186f080c7a24e6d43c5e263e17caa3f99b2c16f5cd1b432908a4273d6; host load before: 2.05 1.87 3.95, after: 1.72 1.90 3.79

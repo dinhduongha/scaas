@@ -5,3 +5,4 @@
 **Cost if wrong.** None known.
 **Status.** BUILT: T7 `4629d4fa`, T12 `b62cb2b4`.
 **Source.** [signer spec](../superpowers/specs/2026-11-05-ua-rs-sign.md) §6.1, §17; [Codex review](../research/ua-rs-sign-codex-review.md).
+Change (2026-12-16, zether-pool L3 Task 27; status: BUILT on branch `zether-pool-l3-build`, Task 9 `d71740420`, UNAUDITED): `Wallet::payment_kem_key(ua, family, version)` takes no seed argument either: the pool's payment KEM key comes from the wallet's own store, with no `KemHolder` refusal.

@@ -30,7 +30,7 @@ use zether_pool::sigma::{
     WithdrawStmt,
 };
 use zether_pool::strict::{self, Check};
-use zether_pool::tree::Tree;
+use zether_pool::tree::{zeros, Tree, DEPTH};
 
 use zether_pool::kat::{
     domain, dstmt, ragequit_case, var, withdraw_wit, wstmt, D, SRS_SEED, V, W, X_S,
@@ -197,7 +197,125 @@ fn trees_body() -> Value {
     }
     let (sib, bits) = t.path(2).unwrap();
     json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits},
-        "association": association_body()})
+        "association": association_body(), "asp": asp_body(), "olderRoot": older_root_body()})
+}
+
+/// Zether pool L3 Task 2 (ZAP-0026, ZAP-0079; Codex L3L4 A-5): an ASP list in non-deposit order at sparse positions,
+/// its root rebuilt densely (an empty leaf at every position the list leaves out), a member's position and siblings,
+/// the path the same labels in deposit order would give (which does not verify against the ASP's root), and `rows`
+/// (review C-6, RFP-0001, RFP-0008: a mixed list every reader runs through the call `poolAspTree`): each a call's
+/// `list` and optional `label` with its outcome, the root and the label's path (`null` for a label the list does not
+/// name) when accepted; a list naming one position twice is refused (`Argument`) beside the same list without it.
+fn asp_body() -> Value {
+    let labels = [0x1abe1u64, 0x1abe2, 0x1abe3, 0x1abe4, 0x1abe5].map(f);
+    let list = [
+        (9u32, labels[3]),
+        (2, labels[0]),
+        (12, labels[4]),
+        (5, labels[1]),
+    ];
+    let dense = |list: &[(u32, Fr)]| {
+        let top = list.iter().map(|e| e.0).max().unwrap();
+        let mut t = Tree::new();
+        for p in 0..=top {
+            let leaf = list
+                .iter()
+                .find(|e| e.0 == p)
+                .map_or(Fr::zero(), |e| note::assoc_leaf(e.1));
+            t.insert(leaf).unwrap();
+        }
+        t
+    };
+    let entries = |list: &[(u32, Fr)]| {
+        list.iter()
+            .map(|(p, l)| json!({"position": p, "label": fr(l)}))
+            .collect::<Vec<_>>()
+    };
+    let t = dense(&list);
+    let member = list[3];
+    let (sib, bits) = t.path(member.0).unwrap();
+    let mut by_deposit = Tree::new();
+    for l in &labels[..2] {
+        by_deposit.insert(note::assoc_leaf(*l)).unwrap();
+    }
+    let (dsib, _) = by_deposit.path(1).unwrap();
+    let dup = [(9u32, labels[3]), (2, labels[0]), (9, labels[2])];
+    let path = |position: u32, sib: &[Fr]| json!({"position": position, "siblings": sib.iter().map(fr).collect::<Vec<_>>()});
+    let accept = |name: &str, list: &[(u32, Fr)], label: Option<Fr>, root: &Value, at: Value| {
+        let mut r = json!({"name": name, "list": entries(list), "outcome": "accept", "root": root, "path": at});
+        if let Some(l) = label {
+            r["label"] = json!(fr(&l));
+        }
+        r
+    };
+    let last = last_position_body();
+    let last_label = f(0x1abe6);
+    let last_sib: Vec<Fr> = zeros()[..DEPTH].to_vec();
+    let root = json!(fr(&t.root()));
+    let rows = vec![
+        accept("member", &list, Some(member.1), &root, path(member.0, &sib)),
+        accept("unnamed-label", &list, Some(labels[2]), &root, Value::Null),
+        accept("no-label", &list, None, &root, Value::Null),
+        json!({"name": "duplicate", "list": entries(&dup), "outcome": "Argument"}),
+        accept(
+            "duplicateTwin",
+            &dup[..2],
+            None,
+            &json!(fr(&dense(&dup[..2]).root())),
+            Value::Null,
+        ),
+        accept(
+            "lastPosition",
+            &[(u32::MAX, last_label)],
+            Some(last_label),
+            &last["root"],
+            path(u32::MAX, &last_sib),
+        ),
+    ];
+    json!({
+        "list": entries(&list),
+        "root": fr(&t.root()),
+        "member": {"label": fr(&member.1), "position": member.0, "siblings": sib.iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
+        "depositOrder": {"label": fr(&labels[1]), "position": 1, "siblings": dsib.iter().map(fr).collect::<Vec<_>>(),
+            "note": "the deposit-order path of the member's label: it does not verify against the ASP's root"},
+        "rows": rows,
+        "lastPosition": last,
+    })
+}
+
+/// Spec fix of 2026-12-14 (C-5; ZAP-0076: the ASP calls are sparse): a one-record list at position `2^32 − 1`. Every
+/// index bit is 1, so each sibling is the empty subtree of its height and the root folds the leaf under them; built
+/// from that definition, never from a dense tree of `2^32` leaves.
+fn last_position_body() -> Value {
+    let label = f(0x1abe6);
+    let z = zeros();
+    let mut root = note::assoc_leaf(label);
+    for zh in &z[..DEPTH] {
+        root = hash2(tag::NODE, *zh, root);
+    }
+    let bits = vec![true; DEPTH];
+    json!({
+        "list": [{"position": u32::MAX, "label": fr(&label)}],
+        "root": fr(&root),
+        "member": {"label": fr(&label), "position": u32::MAX, "siblings": z[..DEPTH].iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
+    })
+}
+
+/// Zether pool L3 Task 2 (ZAP-0007, ZAP-0076; Codex L3L4 A-5): a path under an older root of the ring, from the pages as
+/// they stood at that root: the five inserts of `inserts`, index 2's path at 4 leaves against the root at 4 leaves,
+/// beside the root at 5 leaves, which it does not reach.
+fn older_root_body() -> Value {
+    let mut t = Tree::new();
+    for i in 0..4u64 {
+        t.insert(f(100 + i)).unwrap();
+    }
+    let (sib, bits) = t.path(2).unwrap();
+    let older = t.root();
+    t.insert(f(104)).unwrap();
+    json!({"leaves": 4, "index": 2, "leaf": fr(&f(102)), "root": fr(&older),
+        "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits, "currentLeaves": 5, "currentRoot": fr(&t.root())})
 }
 
 /// The association tree (review Z-23, Codex X-10): three labels' `hash2(ASSOC, label, 0)` leaves, the exclusion of
@@ -517,7 +635,7 @@ impl Gen {
         );
         self.put(
             "trees.json",
-            "ZAP-7: the empty root, inserts with their roots and frontier, a path.",
+            "ZAP-7: the empty root, inserts with their roots and frontier, a path; ZAP-26: an ASP list's root, a member's path, the duplicate-position refusal (L3 Task 2); a path under an older ring root.",
             &["poseidon.json"],
             trees_body(),
             dir,

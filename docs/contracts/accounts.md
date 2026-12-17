@@ -519,7 +519,8 @@ anonymity design's [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-c
 taking family 2; [decisions.md](../decisions.md)). Status: **BUILT on EVM** (plan 2026-12-05-pqz-anonymity-l2 Tasks
 25a-25c, `UARegistryPayLib`, `UAPayKem`, `UARegistryRegLib._entries`; `test/ua/{PaymentKem,PaymentRequest,PaymentKemRegister}.t.sol`),
 **UNAUDITED**; the seed path, the payer by UA, the wallet's default and the registration auto-split are the wallet's (ZAP-0054,
-L3 and L4), not this rule.
+L3 and L4), not this rule: the seed path, the registration entries and the payer's checks are BUILT in `ua-rs` (zether-pool
+L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the wallet's default and the auto-split are L4's.
 
 - **Families:** `paymentKemFamilies()`, a bit mask, bit 1 `zether-pool`, bit 2 `pqz-pool`; family 0 and any unlisted value
   revert `PaymentKemFamily(f)`. The chat KEM key ([CTR-UA-0032](#CTR-UA-0032)) is never a payment key: the payment record

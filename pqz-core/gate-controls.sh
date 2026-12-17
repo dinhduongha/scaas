@@ -37,10 +37,12 @@ printf '#!/bin/sh\n[ "${CTL_HOOKS:-0}" = 1 ] && echo TEST_ARENA_MB\nexit 0\n' >"
 # clang: an executable that exits 0
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "#!/bin/sh\\nexit 0\\n" > "$2" && chmod +x "$2"\n' >"$T/bin/clang"
 for t in readelf llvm-nm-18; do printf '#!/bin/sh\nexit 0\n' >"$T/bin/$t"; done
-# nm: the cdylib's C ABI exports, pqz_ffi.h's five (CTL_SYMS=1: pqz_pool_rows missing)
+# nm: the cdylib's C ABI exports, pqz_ffi.h's seven (CTL_SYMS=1: pqz_pool_rows missing)
 cat >"$T/bin/nm" <<'EOF'
 #!/bin/sh
 case "$*" in *--defined-only*)
+  echo "0000000000000d00 T pqz_fndsa_multi"
+  echo "0000000000000e00 T pqz_fndsa_multi_max_input"
   echo "0000000000000f00 T pqz_fndsa_verify"
   echo "0000000000001000 T pqz_max_input"
   [ "${CTL_SYMS:-0}" = 1 ] || echo "0000000000001100 T pqz_pool_rows"

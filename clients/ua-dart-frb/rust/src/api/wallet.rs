@@ -10,6 +10,7 @@
 use crate::api::ua::{n as int, UAError};
 use crate::frb_generated::RustAutoOpaque;
 use flutter_rust_bridge::frb;
+use scaas_ua::facade::zether_pool::cmd as pool;
 use scaas_ua::facade::{pqz as fpqz, zether as fzether};
 use scaas_ua::wallet as uw;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -81,7 +82,7 @@ pub struct UaLinkSession(Mutex<Option<uw::LinkSession>>, Live);
 #[frb(opaque)]
 pub struct UaSeedBackup(Mutex<uw::SeedBackup>, Live);
 #[frb(opaque)]
-pub struct UaZetherKey(fzether::ZetherKey, Live);
+pub struct UaZetherKey(Arc<fzether::ZetherKey>, Live);
 #[frb(opaque)]
 pub struct UaPqzKey(fpqz::PqzKey, Live);
 
@@ -820,8 +821,10 @@ impl UaWallet {
     }
     pub fn zether_key(&self, coin: i64, account: i64, key_use: i64) -> R<UaZetherKey> {
         Ok(UaZetherKey(
-            self.0
-                .zether_key(int(coin)?, int(account)?, int(key_use)?)?,
+            Arc::new(
+                self.0
+                    .zether_key(int(coin)?, int(account)?, int(key_use)?)?,
+            ),
             Live::new(),
         ))
     }
@@ -1213,8 +1216,14 @@ mod tests {
     /// Every secret parameter of this file is a `SecretBytes`, every secret output too (the surface frb generates from).
     #[test]
     fn secrets_never_cross_the_codec() {
-        let src = include_str!("wallet.rs");
-        let src = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
+        let all = include_str!("wallet.rs");
+        // the file less this test module (the pool's calls follow it)
+        let pool = all.rfind("// --- the Zether pool (zether-pool L3").unwrap();
+        let src = &[
+            &all[..all.find("#[cfg(test)]\nmod tests").unwrap()],
+            &all[pool..],
+        ]
+        .concat();
         for p in [
             "words",
             "bip39_passphrase",
@@ -1230,6 +1239,7 @@ mod tests {
             "key_bytes",
             "entries_json",
             "entries",
+            "view_key",
         ] {
             let decl = format!("{p}: ");
             let at: Vec<usize> = src
@@ -1264,6 +1274,7 @@ mod tests {
             "fn reveal(",
             "fn take(",
             "fn open_balance_cache(",
+            "fn view_key_export(",
         ] {
             for at in src.match_indices(f).map(|(i, _)| i) {
                 let sig = &src[at..at + src[at..].find('{').unwrap()];
@@ -1274,5 +1285,143 @@ mod tests {
             }
         }
         assert!(src.contains("pub ss: SecretBytes,"));
+    }
+}
+
+// --- the Zether pool (zether-pool L3 Task 25, ZAP-0076, ZAP-0079) -----------------------------------------------------------
+
+/// The pool's spend handle of a UA on one (chainUid, token) (`UaWallet::pool_spend`): `poolSeed` stays in the wallet's store
+/// (lock and disposal revoke it: `UAKeyRevoked`).
+#[frb(opaque)]
+pub struct UaPoolSpend(uw::ZetherPoolSpend, Live);
+/// A viewing handle of the pool (`pool_view_import`: the full or the incoming tier of a view key, as exported).
+#[frb(opaque)]
+pub struct UaPoolView(uw::ZetherPoolViewHandle, Live);
+/// A payment KEM key of a UA (`UaWallet::payment_kem_key`): its secret stays in the wallet's store.
+#[frb(opaque)]
+pub struct UaPaymentKemKey(Arc<uw::PaymentKemKey>, Live);
+/// The handles a pool command may use: the signers by position (a command's `by` names them), a UA key, a Zether key and a
+/// payment KEM key, each optional; the bundle shares the handles. A UA key slot given a native key answers `UAArgument`.
+#[frb(opaque)]
+pub struct UaPoolHandles {
+    signers: Vec<Arc<KeyInner>>,
+    ua: Option<Arc<KeyInner>>,
+    zether: Option<Arc<fzether::ZetherKey>>,
+    payment_kem: Option<Arc<uw::PaymentKemKey>>,
+}
+
+pub fn pool_handles_new() -> UaPoolHandles {
+    UaPoolHandles {
+        signers: Vec::new(),
+        ua: None,
+        zether: None,
+        payment_kem: None,
+    }
+}
+impl UaPoolHandles {
+    /// Adds `k` as the next signer.
+    #[frb(sync)]
+    pub fn push_signer(&mut self, k: &UaKey) {
+        self.signers.push(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_ua(&mut self, k: &UaKey) {
+        self.ua = Some(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_zether(&mut self, k: &UaZetherKey) {
+        self.zether = Some(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_payment_kem(&mut self, k: &UaPaymentKemKey) {
+        self.payment_kem = Some(Arc::clone(&k.0));
+    }
+    fn with<T>(&self, f: impl FnOnce(&pool::PoolHandles<'_>) -> R<T>) -> R<T> {
+        let signers: Vec<&dyn uw::Signer> = self.signers.iter().map(|k| signer(k)).collect();
+        let ua = match self.ua.as_deref() {
+            None => None,
+            Some(KeyInner::Ua(u)) => Some(u),
+            Some(KeyInner::Native(_)) => return Err(arg()),
+        };
+        f(&pool::PoolHandles {
+            signers: &signers,
+            ua,
+            zether: self.zether.as_deref(),
+            payment_kem: self.payment_kem.as_deref(),
+        })
+    }
+}
+
+/// Loads the pool's proving and verifying keys from the release transcript, once per process (`UAPoolTranscript` unless it is
+/// the release file byte for byte); a second load changes nothing. The transcript is a byte input, never a command field.
+pub fn pool_keys_load(transcript: Vec<u8>) -> R<()> {
+    Ok(pool::pool_keys_load(&transcript)?)
+}
+/// The pool's commands: JSON `[{name, doors, fields}]`, ua-rs's `POOL_COMMANDS` (doors: 1 free, 2 spend, 4 and 8 view).
+pub fn pool_commands() -> String {
+    pool::pool_commands_json()
+}
+/// A free pool command (door 1): JSON in, JSON out.
+pub fn pool_call(cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {
+    h.with(|h| Ok(pool::pool_call(&cmd, request_json.as_bytes(), h)?))
+}
+/// A registration's `args` -> `{calldata}` (the registry entry's calldata byte for byte).
+pub fn registry_calldata(args_json: String) -> R<String> {
+    Ok(scaas_ua::json::registry_call_json(&args_json)?)
+}
+/// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON, review
+/// cx-F-7) and `request_json` `{named, kemRecords}`, and the import's JSON answer.
+pub fn pool_view_import(view_key: &SecretBytes, request_json: String) -> R<(UaPoolView, String)> {
+    let (v, json) = pool::pool_view_import(view_key.get(), request_json.as_bytes())?;
+    Ok((UaPoolView(v, Live::new()), json))
+}
+fn word<const N: usize>(b: &[u8]) -> R<[u8; N]> {
+    b.try_into().map_err(|_| arg())
+}
+impl UaWallet {
+    /// The pool's spend handle of `ua` (32 bytes) on `chain_uid` (32) and `token` (20).
+    pub fn pool_spend(&self, ua: Vec<u8>, chain_uid: Vec<u8>, token: Vec<u8>) -> R<UaPoolSpend> {
+        Ok(UaPoolSpend(
+            self.0
+                .zether_pool_spend(word(&ua)?, word(&chain_uid)?, word(&token)?)?,
+            Live::new(),
+        ))
+    }
+    /// The payment KEM key of `ua` (32 bytes) for a family at a version.
+    pub fn payment_kem_key(&self, ua: Vec<u8>, family: u8, version: u64) -> R<UaPaymentKemKey> {
+        Ok(UaPaymentKemKey(
+            Arc::new(self.0.payment_kem_key(word(&ua)?, family, version)?),
+            Live::new(),
+        ))
+    }
+}
+impl UaPoolSpend {
+    /// A spend-door command (door 2) with this handle's seed.
+    pub fn call(&self, cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {
+        h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
+    }
+    /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the check `call` showed): a `SecretBytes`, never in JSON.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
+    }
+}
+impl UaPoolView {
+    /// A viewing-door command (doors 4 and 8) with this handle's key.
+    pub fn call(&self, cmd: String, request_json: String, h: &UaPoolHandles) -> R<String> {
+        h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
+    }
+    /// A view key below this handle's tier, as `UaPoolSpend::view_key_export`.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
+    }
+}
+impl UaPaymentKemKey {
+    #[frb(sync)]
+    pub fn kem_pk(&self) -> Vec<u8> {
+        self.0.kem_pk()
+    }
+    #[frb(sync)]
+    pub fn kem_pk_hash(&self) -> Vec<u8> {
+        self.0.kem_pk_hash().to_vec()
     }
 }

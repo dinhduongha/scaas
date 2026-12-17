@@ -26,6 +26,10 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
      [CTR-PQZ-0011](CTR-PQZ-0011.md#calibration-raise); before that ruling such a figure went to the owner).
    - On a chain reset the genesis schedule carries the calibrated price (FP-4, "Where the calibrated prices enter").
      Every chain is test-only today, so a reset is how a higher figure enters.
+   - `FNDSA_MULTI` (owner 2026-12-14): the item holds for the key `fndsaMulti` as written, with the keep rule: per
+     row `k` and for `fndsaMultiSelftestGas`. It is not narrowed for this key, although no contract holds a cap for
+     it yet. Rules: [CTR-PQZ-0052](../contracts/pq-zero-knowledge.md#CTR-PQZ-0052),
+     [CTR-PQZ-0053](../contracts/pq-zero-knowledge.md#CTR-PQZ-0053).
 6. **The ML-DSA Draft-candidate probing and the verify-only carry are refused by name in this round** (FP-16); their
    redesign comes later. The reviews of the spec's revisions 1 to 4 kept finding gaps in them, and no chain uses them.
 7. **One decider for the deploy of the five PQ kinds** (ML-DSA-44, 65 and 87, Falcon-512 and 1024; FP-6, FP-9, FP-13,
@@ -61,7 +65,8 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
   `fndsa_vectors.rs`, `Nethermind.Pqz.Test/FnDsaTests.cs`; rows `smartcontracts/vectors/fndsa/verify.json`.
 - Items 3 and 4: done (the spec, its §7).
 - Item 5: **BUILT**. `PqzChainSpecEngineParameters.cs` and `chain/add-schedule.py` refuse `PQ_PRICE_RAISED` and
-  `PQ_KEY_DROPPED`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs`, `add-schedule.py --check`.
+  `PQ_KEY_DROPPED`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs`, `add-schedule.py --check`. For `fndsaMulti`
+  the same two refusals are built on branch `fndsa-multi-build` (not merged).
   The calibrated ML-DSA prices are in the genesis schedule of `pqz-core/nethermind/chain/engine-pqz.json`; the Falcon
   keys are first active in its schedule 1 (`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`).
 - Items 6 and 7: **BUILT** (status of 2026-12-14, branch `pqz-pool-l2-u`: `5126b3e4f`, `0a3491fc0`, `2f6699397`,
@@ -83,4 +88,4 @@ between two deploy stages, which the reviews of the spec's revisions 1 to 7 kept
 chains that use it; a price that rose after activation could strand the holders of a verifier whose cap is immutable.
 
 **Source.** Owner 2026-12-08 (items 1 to 7; item 7 (e) the same day, replacing one flag by two), 2026-12-09 (the scope
-of item 5; Part C leaves the round), 2026-12-13 (item 5's raise rule). Spec: [Falcon precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0, revision 10.
+of item 5; Part C leaves the round), 2026-12-13 (item 5's raise rule), 2026-12-14 (item 5 holds for `fndsaMulti` as written). Spec: [Falcon precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0, revision 10.

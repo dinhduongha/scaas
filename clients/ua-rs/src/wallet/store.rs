@@ -433,6 +433,7 @@ pub(crate) struct SecretStore {
 /// do not wait for each other (a lease begun while `lock` waits is let in: no lease waits for another, so nested leases
 /// cannot deadlock); `lock` waits until none is in flight. A lease checks nothing itself: the store access inside it refuses
 /// after `lock` (`WalletLocked`, `KeyRevoked`). `lock` on a thread that holds a lease of the same store never returns.
+/// So no lease is held across caller-provided code (a `Signer`, a hook, a closure): it may call `lock` (RR2-1).
 // ponytail: reader-preferring, so a stream of overlapping leases delays `lock` until a gap; a writer-preferring count if a
 // wallet ever runs leased operations back to back on many threads.
 pub(crate) struct Lease<'a>(&'a SecretStore);
@@ -794,6 +795,12 @@ impl Handle {
         Arc::ptr_eq(&self.store, s)
     }
 
+    #[cfg(feature = "wallet")]
+    /// This handle's store as an identity only ([`super::signer::StoreId`]).
+    pub(crate) fn store_id(&self) -> super::signer::StoreId {
+        super::signer::StoreId(Arc::as_ptr(&self.store) as usize)
+    }
+
     /// A read lease of this handle's store ([`Lease`]).
     pub(crate) fn lease(&self) -> Lease<'_> {
         self.store.lease()
@@ -824,6 +831,35 @@ impl Handle {
         }
         let arena = g.arena.as_mut().ok_or(Error::KeyRevoked)?;
         self.store.key_in(arena, self.generation, id, derive)
+    }
+
+    #[cfg(feature = "zether")]
+    /// Whether this handle's own store holds key `id`, nothing derived (review A-6): `KeyRevoked` once the store's
+    /// generation moved.
+    pub(crate) fn holds(&self, id: KeyId) -> Result<bool> {
+        let g = self.store.read();
+        if g.generation != self.generation {
+            return Err(Error::KeyRevoked);
+        }
+        Ok(g.arena
+            .as_ref()
+            .ok_or(Error::KeyRevoked)?
+            .keys
+            .contains_key(&id))
+    }
+
+    #[cfg(feature = "zether")]
+    /// `f` over this handle's own store's seed under the read guard, storing nothing (a pool view key's payment KEM root,
+    /// zether-pool L3 Task 14): `KeyRevoked` once the store's generation moved.
+    pub(crate) fn with_store_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
+        let g = self.store.read();
+        if g.generation != self.generation {
+            return Err(Error::KeyRevoked);
+        }
+        let a = g.arena.as_ref().ok_or(Error::KeyRevoked)?;
+        f(&Zeroizing::new(
+            a.get(a.seed)?.try_into().map_err(|_| Error::Argument)?,
+        ))
     }
 
     #[cfg(feature = "wallet")]

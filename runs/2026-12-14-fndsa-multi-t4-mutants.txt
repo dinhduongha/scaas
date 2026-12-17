@@ -1,0 +1,9 @@
+# t4 mutants at commit 5fa390fa9 (name | outcome | test)
+hpk restored at the streamed site | killed | cargo test --locked --release --test round3_framing'
+hpk restored at the batched site | killed | cargo test --locked --release --test round3_framing'
+hpk restored at the scalar site | killed | cargo test --locked --release --test round3_framing'
+the salt dropped (scalar site) | killed | cargo test --locked --release --test round3_framing'
+the message dropped (streamed site) | killed | cargo test --locked --release --test round3_framing'
+hpk removed from the record digest | killed | cargo test --locked --release --test round3_framing'
+the per-record magic left as upstream's | killed | cargo test --locked --release --test round3_framing'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

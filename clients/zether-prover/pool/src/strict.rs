@@ -75,15 +75,36 @@ fn check_bytes(
     {
         return Err(Check::Scalar);
     }
+    let p = proof_from(proof)?;
+    plonk::verify_words(vk, &public, ccp, &p, &evals)
+        .then_some(())
+        .ok_or(Check::Verify)
+}
+
+/// [`proof_from`] after ZAP-0036's `< r` check of the evaluation words, before any point (review F-5): the decoding of
+/// the bytes entries (`verify_deposit_bytes`, `verify_withdraw_bytes`). A word `>= r` is `Scalar`.
+pub(crate) fn proof_canonical(proof: &[u8]) -> Result<Proof, Check> {
+    if words(&proof[13 * 128..])
+        .iter()
+        .any(|w| fr_from_be32(w).is_none())
+    {
+        return Err(Check::Scalar);
+    }
+    proof_from(proof)
+}
+
+/// ZAP-0070's proof of a length the caller checked (`proof_len`, at least one evaluation word past the ten): the 13
+/// points by ZAP-0036's decoding (the first failed check), the evaluation words reduced mod `r`.
+pub(crate) fn proof_from(proof: &[u8]) -> Result<Proof, Check> {
     let pts = proof[..13 * 128]
         .chunks(128)
         .map(|c| g1_from_bytes(c.try_into().expect("128 bytes")))
         .collect::<Result<Vec<G1Affine>, _>>()?;
-    let e: Vec<Fr> = evals
+    let e: Vec<Fr> = words(&proof[13 * 128..])
         .iter()
         .map(|w| Fr::from_be_bytes_mod_order(w))
         .collect();
-    let p = Proof {
+    Ok(Proof {
         wires: pts[..5].to_vec(),
         prod_perm: pts[5],
         quot: pts[6..11].to_vec(),
@@ -95,10 +116,7 @@ fn check_bytes(
             perm_next: e[9],
             cp: e[10..].to_vec(),
         },
-    };
-    plonk::verify_words(vk, &public, ccp, &p, &evals)
-        .then_some(())
-        .ok_or(Check::Verify)
+    })
 }
 
 /// ZAP-0073's strict entry: circuits 16 and 17 only, under the ragequit key `vk` of that `circuitId` (a key made by
