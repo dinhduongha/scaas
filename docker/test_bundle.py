@@ -373,6 +373,7 @@ class SecretStatic(unittest.TestCase):
 
 COMPOSE = D / "docker-compose.yml"
 SEED = D / "docker-compose.seed.yml"
+FEE = D / "docker-compose.fee.yml"
 SERVICES = {"node": "scaas-node", "verifier": "scaas-pqz-verifier"}
 
 
@@ -528,15 +529,26 @@ class ComposeStatic(unittest.TestCase):
                     self.assertTrue(v.get("read_only"), f"{name} {v['target']} read-only")
 
     def test_p4_fee_file_beside_the_nodes_configuration(self):
-        """Review D-3: node.toml's `fee_file` is read beside it (relative to its directory): the bundle mounts the fee
-        file at /etc/scaas-node/node.fee.toml, read-only, the node only, from its own path variable."""
-        n, v = self.both["scaas-node"], self.both["scaas-pqz-verifier"]
-        fee = [x for x in n.get("volumes", []) if x["target"] == "/etc/scaas-node/node.fee.toml"]
+        """Review D-3 / R1 D-10: node.toml's `fee_file` is read beside it (relative to its directory). The fee file is
+        opt-in, by docker/docker-compose.fee.yml: the bundle alone mounts nothing there, so a node.toml naming fee_file
+        without the override stops at FEE_FILE_MISSING (never an empty /dev/null read as no fee table); with it, the file
+        at /etc/scaas-node/node.fee.toml, read-only, the node only, from SCAAS_NODE_FEE_PATH, which must be set."""
+        t = "/etc/scaas-node/node.fee.toml"
+        for c, cfg in self.cfg.items():
+            for name, a in cfg.get("services", {}).items():
+                self.assertFalse(
+                    [x for x in a.get("volumes", []) if x["target"] == t], f"D-10: {name} {c}: no fee mount"
+                )
+        self.assertNotIn("SCAAS_NODE_FEE_PATH", self.raw, "D-10: the bundle names no fee file")
+        cfg = compose_config("node", "verifier", env={"SCAAS_NODE_FEE_PATH": "/dev/null"}, extra=(FEE,))
+        n, v = cfg["services"]["scaas-node"], cfg["services"]["scaas-pqz-verifier"]
+        fee = [x for x in n.get("volumes", []) if x["target"] == t]
         self.assertEqual(len(fee), 1, "D-3: the node's fee file mounted beside node.toml")
         self.assertTrue(fee[0].get("read_only"), "D-3: read-only")
-        self.assertIn("${SCAAS_NODE_FEE_PATH:-/dev/null}", self.raw, "D-3: from SCAAS_NODE_FEE_PATH")
-        self.assertIn("SCAAS_NODE_FEE_PATH=", text(D / "env.example"), "D-3: env.example names it")
         self.assertFalse([x for x in v.get("volumes", []) if "scaas-node" in x["target"]], "D-3: the node's only")
+        with self.assertRaises(AssertionError, msg="D-10: the override with SCAAS_NODE_FEE_PATH unset evaluates"):
+            compose_config("node", extra=(FEE,))
+        self.assertIn("SCAAS_NODE_FEE_PATH=", text(D / "env.example"), "D-3: env.example names it")
 
     def test_p4_p21_seed_file_override(self):
         """Review D-2 / F-3: docker/docker-compose.seed.yml gives the verifier the seed-file source (VS-0014 (b)) in place

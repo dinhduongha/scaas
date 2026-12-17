@@ -62,6 +62,7 @@ NODE_UID, VERIFIER_UID = 10001, 10002
 with open(os.path.join(D, "scaas-node/Dockerfile")) as _f:
     HELPER = re.search(r"^ARG BASE=(\S+)$", _f.read(), re.MULTILINE).group(1)
 SEED_OVERRIDE = os.path.join(D, "docker-compose.seed.yml")
+FEE_OVERRIDE = os.path.join(D, "docker-compose.fee.yml")
 # the verifier's accepted scrypt maximum (scaas-pqz-verifier/src/key.rs SCRYPT_*_MAX): the keystores of this run use it, so
 # every start's peak memory holds the largest key derivation an operator's keystore may ask for (review B-3)
 SCRYPT_MAX = {"n": 1 << 18, "r": 8, "p": 4}
@@ -774,9 +775,9 @@ def logs(c):
     return p.stdout + p.stderr
 
 
-def store_init(project=PROJECT, env=None):
+def store_init(project=PROJECT, env=None, extra=()):
     p = compose("run", "--rm", "--no-deps", "scaas-node", "store", "init", "--config", "/etc/scaas-node/node.toml",
-                project=project, env=env, profiles=("node",))  # fmt: skip
+                project=project, env=env, profiles=("node",), extra=extra)  # fmt: skip
     return p.returncode == 0, (p.stdout + p.stderr)[-400:]
 
 
@@ -901,16 +902,16 @@ def g_bundle():
             secret("seed.words").decode() not in json.dumps(inspect(c)), "D-2: the seed appears nowhere in its inspect"
         )
     down(PROJECT + "-seed", se)
-    # D-3: a node.toml naming fee_file, the fee file mounted beside it by SCAAS_NODE_FEE_PATH
+    # D-3: a node.toml naming fee_file, the fee file mounted beside it by docker-compose.fee.yml from SCAAS_NODE_FEE_PATH
     fe = bundle_env(
         SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-fee.toml"), SCAAS_NODE_FEE_PATH=os.path.join(f, "node.fee.toml")
     )
-    ok, out = store_init(PROJECT + "-fee", fe)
-    ok = ok and up(("node",), project=PROJECT + "-fee", env=fe)[0]
+    ok, out = store_init(PROJECT + "-fee", fe, extra=(FEE_OVERRIDE,))
+    ok = ok and up(("node",), project=PROJECT + "-fee", env=fe, extra=(FEE_OVERRIDE,))[0]
     c = cid("scaas-node", PROJECT + "-fee")
     lg = ANSI.sub("", logs(c)) if c else ""
     check(ok and "FEE_FILE" not in lg, f"D-3: a node whose node.toml names fee_file: healthy with the fee file beside it {'' if ok else lg[-200:]}")  # fmt: skip
-    down(PROJECT + "-fee", fe, volumes=True)
+    down(PROJECT + "-fee", fe, volumes=True, extra=(FEE_OVERRIDE,))
     # stage 6: P7's and P10's negatives, one change each against the healthy control
     negs = [
         ("P7: a verifier pinning another chain_id", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_CONFIG_PATH=os.path.join(f, "pqz-verifier-chain.toml")), "scaas-pqz-verifier", f"is not chain {st['chain_id'] + 1}"),
@@ -926,6 +927,9 @@ def g_bundle():
         ("P7: a verifier with SCAAS_PQZ_VERIFIER_KEYSTORE_PATH unset", ("verifier",), bundle_env(SCAAS_PQZ_VERIFIER_KEYSTORE_PATH=None), "scaas-pqz-verifier", "not a regular file"),
         # review D-3: the mounted fee file is the one the node reads (one naming another chain is refused)
         ("D-3: a node whose fee file names another chain", ("node",), bundle_env(SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-fee.toml"), SCAAS_NODE_FEE_PATH=os.path.join(f, "node-unknown.fee.toml")), "scaas-node", "FEE_FILE_UNKNOWN_CHAIN"),
+        # review R1 D-10: a node.toml naming fee_file without the fee override (one change against the D-3 control):
+        # nothing beside node.toml, the node's own refusal, never an empty fee table
+        ("D-10: a node whose node.toml names a fee file, the fee override left out", ("node",), bundle_env(SCAAS_NODE_CONFIG_PATH=os.path.join(f, "node-fee.toml"), SCAAS_NODE_FEE_PATH=os.path.join(f, "node.fee.toml")), "scaas-node", "FEE_FILE_MISSING"),
     ]  # fmt: skip
     pw0444 = os.path.join(f, "verifier.password.0444")
     sh(
@@ -950,10 +954,10 @@ def g_bundle():
     )
     for what, prof, env, svc, want in negs:
         project = PROJECT + "-neg"
-        extra = (SEED_OVERRIDE,) if what.startswith("D-2") else ()
+        extra = {"D-2": (SEED_OVERRIDE,), "D-3": (FEE_OVERRIDE,)}.get(what[:3], ())
         # a store first, but where the configuration itself is the refused part (it stops store init too)
         if svc == "scaas-node" and not any(x in what for x in ("store", "CONFIG_PATH unset", "fee file")):
-            ok, out = store_init(project, env)
+            ok, out = store_init(project, env, extra)
             if not ok:
                 check(False, f"{what}: store init: {out[-160:]}")
                 continue

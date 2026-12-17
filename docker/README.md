@@ -96,7 +96,7 @@ namespace remap: a host account with that uid could read the file.
 | File | Variable | Owner | Mode | Read by |
 |---|---|---|---|---|
 | the node's `node.toml` | `SCAAS_NODE_CONFIG_PATH` | the operator | 0644 | the node (read-only) |
-| the node's fee file, when `node.toml` names `fee_file = "node.fee.toml"` | `SCAAS_NODE_FEE_PATH` | the operator | 0644 | the node (read-only, beside `node.toml`) |
+| the node's fee file, when `node.toml` names `fee_file = "node.fee.toml"` (with `-f docker/docker-compose.fee.yml`) | `SCAAS_NODE_FEE_PATH` | the operator | 0644 | the node (read-only, beside `node.toml`) |
 | the node's lane keystore | `SCAAS_NODE_LANE_KEYSTORE_PATH` | uid 10001 | 0400 | the node only (`/run/secrets/node_lane_keystore`) |
 | the verifier's `pqz-verifier.toml` | `SCAAS_PQZ_VERIFIER_CONFIG_PATH` | the operator | 0644 | the verifier (read-only) |
 | the verifier's keystore | `SCAAS_PQZ_VERIFIER_KEYSTORE_PATH` | uid 10002 | 0400 | the verifier only (`/run/secrets/verifier_keystore`) |
@@ -168,8 +168,10 @@ The node's sample runs gateway and submit on the legacy pull path, as built
 - The gateway listens on `gateway_bind = "0.0.0.0:8547"` with `gateway_auth = "bearer"` or `"hmac"`. A non-loopback
   bind refuses `"none"`.
 - The store is `url = "sqlite:///var/lib/scaas/node.db"`, on the node's own volume.
-- A fee table: `fee_file = "node.fee.toml"` reads the file beside `node.toml`, which `SCAAS_NODE_FEE_PATH` mounts. With
-  the variable unset that file is empty, and the node has no fee table.
+- A fee table: `fee_file = "node.fee.toml"` reads the file beside `node.toml`, which the override
+  `docker/docker-compose.fee.yml` mounts from `SCAAS_NODE_FEE_PATH` (add `-f docker/docker-compose.fee.yml`; compose
+  refuses it with the variable unset). Without the override nothing is there, and a `node.toml` naming `fee_file` stops
+  at start with `FEE_FILE_MISSING`. A `node.toml` without `fee_file` needs neither.
 
 This sample is transitional:
 

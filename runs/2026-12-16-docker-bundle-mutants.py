@@ -444,6 +444,7 @@ T7 = [
 # new check, each named by its review row
 SEEDF = "docker/docker-compose.seed.yml"
 SVC_TOML = "scaas-pqz-verifier/Cargo.toml"
+FEEF = "docker/docker-compose.fee.yml"
 FEE_BIND = "        target: /etc/scaas-node/node.fee.toml\n        read_only: true\n        bind: { create_host_path: false }\n"
 R = [
     (
@@ -550,7 +551,7 @@ R = [
     ),
     (
         "B-7: the fee file's bind may create its host path",
-        [(DC, FEE_BIND, FEE_BIND.replace("false", "true"))],
+        [(FEEF, FEE_BIND, FEE_BIND.replace("false", "true"))],
         STATIC,
         "B-7: scaas-node /etc/scaas-node/node.fee.toml",
     ),
@@ -568,7 +569,7 @@ R = [
     ),
     (
         "D-3: the fee file mounted away from node.toml",
-        [(DC, FEE_BIND, FEE_BIND.replace("node.fee.toml", "fee/node.fee.toml"))],
+        [(FEEF, FEE_BIND, FEE_BIND.replace("node.fee.toml", "fee/node.fee.toml"))],
         STATIC,
         "D-3: the node's fee file mounted beside node.toml",
     ),
@@ -586,7 +587,36 @@ R = [
     ),
 ]
 
-TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R}
+# re-review R1 (scratchpad review 2026-12-17, R1 rows, verified and fixed by one fresh agent): one mutant per new check
+NODE_STORE = "      - node-store:/var/lib/scaas\n"
+R1 = [
+    (
+        "D-10: the fee file mounted by the bundle again, from /dev/null",
+        [
+            (
+                DC,
+                NODE_STORE,
+                "      - type: bind\n        source: ${SCAAS_NODE_FEE_PATH:-/dev/null}\n" + FEE_BIND + NODE_STORE,
+            )
+        ],
+        STATIC,
+        "D-10: scaas-node",
+    ),
+    (
+        "D-10: the fee override defaults an unset path to /dev/null",
+        [
+            (
+                FEEF,
+                "${SCAAS_NODE_FEE_PATH:?SCAAS_NODE_FEE_PATH, the node's fee file, is not set}",
+                "${SCAAS_NODE_FEE_PATH:-/dev/null}",
+            )
+        ],
+        STATIC,
+        "D-10: the override with SCAAS_NODE_FEE_PATH unset evaluates",
+    ),
+]
+
+TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")

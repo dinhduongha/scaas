@@ -1046,7 +1046,8 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   `[external_pull]`.
 - **Configuration.** Each service reads its own file, mounted read-only (a host path that does not exist stops
   `up`): the node's `node.toml` ([node.example.toml](../../scaas-node/node.example.toml)) with its optional fee file
-  beside it ([NODE-JOB-0037](job-api.md#NODE-JOB-0037)), the verifier's `pqz-verifier.toml`
+  beside it ([NODE-JOB-0037](job-api.md#NODE-JOB-0037); mounted only by the override `docker/docker-compose.fee.yml`, so a
+  `node.toml` naming `fee_file` without it stops at `FEE_FILE_MISSING`), the verifier's `pqz-verifier.toml`
   ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC
   nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
   verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each

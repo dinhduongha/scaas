@@ -6,9 +6,10 @@
 #   docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait   both
 # or COMPOSE_PROFILES in docker/.env (from docker/env.example). The images are docker/build.sh's local tags, never pulled
 # and never built here. Every secret comes from a `secrets:` file or a variable passed by name: no value in this file.
-# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy);
-# the fee file's, empty, gives the node no fee table. A host path that does not exist stops `up` (no directory made).
-# The verifier from a BIP-39 seed file instead of its keystore: add -f docker/docker-compose.seed.yml.
+# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy).
+# A host path that does not exist stops `up` (no directory made). The verifier from a BIP-39 seed file instead of its
+# keystore: add -f docker/docker-compose.seed.yml. A node.toml naming fee_file: add -f docker/docker-compose.fee.yml
+# (without it such a node stops at FEE_FILE_MISSING).
 # Two trust roles (ARCH-POS-0039): the verdict key reaches the verifier only, the lane key the node only. UNAUDITED.
 name: scaas-bundle
 
@@ -25,12 +26,6 @@ services:
       - type: bind
         source: ${SCAAS_NODE_CONFIG_PATH:-/dev/null}
         target: /etc/scaas-node/node.toml
-        read_only: true
-        bind: { create_host_path: false }
-      # node.toml's fee_file = "node.fee.toml" reads this file (beside node.toml, NODE-JOB-0037)
-      - type: bind
-        source: ${SCAAS_NODE_FEE_PATH:-/dev/null}
-        target: /etc/scaas-node/node.fee.toml
         read_only: true
         bind: { create_host_path: false }
       - node-store:/var/lib/scaas
