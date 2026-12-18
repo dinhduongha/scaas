@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {MetaTxLib} from "../../../../src/common/MetaTxLib.sol";
+import {SSTORE2} from "../../../../src/common/SSTORE2.sol";
 import {IFactoryToken} from "../../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../../src/factory/IOpenFactory.sol";
 import {GovernanceBits} from "../../../../src/governance/GovernanceBits.sol";
@@ -42,7 +43,8 @@ import {PqzPoolAssocBase} from "../PqzPoolAssoc.t.sol";
 ///         `invariant_ledgerPartition` (deposited = pending sink credits + live notes + waiting for the link + waiting for
 ///         step B + paid out; `totalShielded` = the accounts' units + the pool's four held components; the public payouts
 ///         on the payees' balances), `invariant_reserved` (`reservedLeaves` = the sink credits not consumed),
-///         `invariant_capacity` (the leaves and deposits counted, below 2^32). The merged form's ledger line is
+///         `invariant_capacity` (the leaves and deposits counted, below 2^32),
+///         `invariant_payoutCredits` (each hidden payout one pending slot of its receiver, holding its entry's blob). The merged form's ledger line is
 ///         `test_mergedWithdraw_ledger`'s, once, on a `PRECOMPILE` token where the set merges. Positive control:
 ///         `FAULT=fee` makes the handler misbook every fee-carrying receipt, turning each invariant red. UNAUDITED.
 contract PqzPoolLedgerTest is PqzPoolAssocBase {
@@ -78,12 +80,22 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         bool stepB; // step B owed
     }
 
+    /// a hidden payout's credit: its receiver's pending slot and the record it came from
+    struct Credit {
+        uint8 tok;
+        bytes32 ua;
+        uint64 slot;
+        PqzPoolDigest nf;
+    }
+
     address[2] internal toks; // 0: kind 4 plain, 1: kind 13 linked CHAIN_DERIVED
     bool internal fault;
     uint256 internal seq;
     Note[] internal notes;
     Pend[] internal pends;
     Wait[] internal waits;
+    Credit[] internal credits;
+    mapping(bytes32 ua => uint64)[2] internal pendN; // pending slots, per token and receiver
 
     // the shadow ledger, per token
     int256[2] internal acc; // the accounts' shielded units
@@ -112,6 +124,8 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         for (uint256 i; i < 2; ++i) {
             acc[i] = int256(NormalPqzToken(toks[i]).totalShielded());
             pub0[i] = _payeeUnits(i);
+            pendN[i][alice] = IPqzToken(toks[i]).pqzAccount(alice, 0).pendingCount;
+            pendN[i][bob] = IPqzToken(toks[i]).pqzAccount(bob, 0).pendingCount;
         }
         targetContract(address(this));
         bytes4[] memory s = new bytes4[](9);
@@ -344,6 +358,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
             paidHid[i] += W;
             acc[i] += int256(uint256(W));
             x.stepB = false;
+            _expectCredit(i, bob, x.nf);
             ++hits[i][6];
             _fault(i, FEEB);
         } catch {}
@@ -355,7 +370,8 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         Note storage x = notes[k];
         uint8 i = x.tok;
         uint8 payout = uint8(1 + (seed >> 128) % 2);
-        try this.doRagequit(i, x.depositNo, x.leaf, payout, x.v, _next()) {
+        uint256 s = _next();
+        try this.doRagequit(i, x.depositNo, x.leaf, payout, x.v, s) {
             uint64 v = x.v;
             x.live = false;
             live[i] -= v;
@@ -364,6 +380,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
             } else {
                 paidHid[i] += v;
                 acc[i] += int256(uint256(v));
+                _expectCredit(i, alice, _c(s));
             }
             ++hits[i][7];
         } catch {}
@@ -380,6 +397,11 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
     }
 
     // ------------------------------------------------------------------ the shadow's helpers
+
+    /// A hidden payout under `nf` owes `ua` one pending slot, the next.
+    function _expectCredit(uint8 i, bytes32 ua, PqzPoolDigest memory nf) internal {
+        credits.push(Credit(i, ua, pendN[i][ua]++, nf));
+    }
 
     /// The positive control (`FAULT=fee`): a fee-carrying receipt misbooked once in each ledger the invariants read: the
     /// fee kept in `totalShielded` though paid (`invariant_shieldPoolBalance`, `invariant_ledgerPartition`), a sink credit
@@ -487,7 +509,29 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         }
     }
 
+    /// Review E-4: every hidden payout is a pending credit of its receiver: the count (no other entry of the run credits
+    /// `alice` or `bob`), and each slot holds its own entry's blob.
+    /// forge-config: default.invariant.runs = 16
+    /// forge-config: default.invariant.depth = 32
+    function invariant_payoutCredits() public view {
+        for (uint256 i; i < 2; ++i) {
+            IPqzToken t = IPqzToken(toks[i]);
+            assertEq(t.pqzAccount(alice, 0).pendingCount, pendN[i][alice], "the ragequits' credits");
+            assertEq(t.pqzAccount(bob, 0).pendingCount, pendN[i][bob], "step B's credits");
+        }
+        for (uint256 k; k < credits.length; ++k) {
+            Credit storage c = credits[k];
+            address t = toks[c.tok];
+            bytes32 ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", EnvKit.codeUidOf(t), t, c.nf));
+            bytes memory blob = IPqzToken(t).pqzEntryBlob(ref);
+            assertGt(blob.length, 0, "the entry's blob");
+            address at = address(uint160(IPqzToken(t).pqzPending(c.ua, 0, c.slot) >> 96));
+            assertEq(keccak256(SSTORE2.read(at)), keccak256(blob), "the slot is the entry's");
+        }
+    }
+
     function _all() internal view {
+        invariant_payoutCredits();
         invariant_shieldPoolBalance();
         invariant_ledgerPartition();
         invariant_reserved();
@@ -529,6 +573,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
             _h(7, _origOf(i)); // a ragequit, payout 1
             _h(7, _origOf(i) | (uint256(1) << 128)); // payout 2
         }
+        assertEq(credits.length, 4, "a step B and a hidden ragequit on each token");
         _h(8, 0); // an exclusion on kind 13
         for (uint256 i; i < 2; ++i) {
             for (uint256 j; j < 9; ++j) {

@@ -280,6 +280,7 @@ contract PqzPoolProbe {
         l.pi[0] = 0xc1;
         l.pi[5] = 0xc2;
         l.config.mode = 1;
+        (l.config.hashMatrix, l.config.hashKind, l.config.ragequitMode) = (0xe6, 0xe7, 0xe8); // review B-5
         l.config.associationMode = 2;
         l.config.aspUA = U;
         l.config.auditorLink = true;
@@ -788,7 +789,7 @@ contract LayoutTest is V2Fixture {
         PqzPoolProbe p = new PqzPoolProbe();
         p.poke();
         uint256 u = uint256(NamespaceProbeIds.U);
-        F[] memory f = new F[](80);
+        F[] memory f = new F[](83);
         f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
         f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
         f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
@@ -872,6 +873,10 @@ contract LayoutTest is V2Fixture {
         f[77] = F("sinkCredit[7].uOff", 7, 0, 0xe4, 2);
         f[78] = F("sinkCredit[7].vOff", 7, 0, 0xe5, 2);
         f[79] = F("sinkCredit[7].consumed", 7, 0, 0x1, 1);
+        // the three bytes between `mode` and `associationMode` (review B-5), appended
+        f[80] = F("config.hashMatrix", 0, 0, 0xe6, 1);
+        f[81] = F("config.hashKind", 0, 0, 0xe7, 1);
+        f[82] = F("config.ragequitMode", 0, 0, 0xe8, 1);
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

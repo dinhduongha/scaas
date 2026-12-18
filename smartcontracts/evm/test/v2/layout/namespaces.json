@@ -1689,7 +1689,10 @@
       "sinkCredit[7].blob",
       "sinkCredit[7].uOff",
       "sinkCredit[7].vOff",
-      "sinkCredit[7].consumed"
+      "sinkCredit[7].consumed",
+      "config.hashMatrix",
+      "config.hashKind",
+      "config.ragequitMode"
     ],
     "slots": [
       0,
@@ -1771,7 +1774,10 @@
       332,
       332,
       332,
-      332
+      332,
+      325,
+      325,
+      325
     ],
     "inner": [
       0,
@@ -1835,6 +1841,9 @@
       0,
       0,
       1,
+      0,
+      0,
+      0,
       0,
       0,
       0,
@@ -1935,7 +1944,10 @@
       0,
       20,
       22,
-      24
+      24,
+      1,
+      2,
+      3
     ],
     "widths": [
       8,
@@ -2017,9 +2029,15 @@
       20,
       2,
       2,
+      1,
+      1,
+      1,
       1
     ],
     "encodings": [
+      "inplace",
+      "inplace",
+      "inplace",
       "inplace",
       "inplace",
       "inplace",
