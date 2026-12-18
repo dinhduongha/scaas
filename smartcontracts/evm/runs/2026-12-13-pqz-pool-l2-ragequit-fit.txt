@@ -1,26 +1,49 @@
 # pqz-pool L2 Task 30: the ragequit's fit per depositor kind on a real chain (owner 2026-12-13). UNAUDITED.
-# Status 2026-12-17: the offline part is built (the row list, the verdicts, the gas columns, the self-test, the mutants);
-# the chain run (Step 4) has not run. It stops on one item for the controller (below) and has open build work.
+# Status 2026-12-18: the list, the verdicts, the gas columns and the chain driver are built, with their self-tests and
+# mutants. The chain run (Step 4) has NOT run: no row below has a chain verdict. It waits for the images of the final tree
+# (controller call 28 (4)).
 
 ## step | commit | rc | counts
 red (Step 2)  | before 6500a588b | 2 | `ragequitfit.py self-test`: no such file
 self-test     | 6500a588b        | 0 | 25 checks ok
 mutants       | 6500a588b        | 0 | 5 mutants, 5 killed, 0 survived (runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
 image n2048   | 051ab596b        | 0 | scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024 (build-image.sh, PQZ_SET=n2048-kmax1024)
+self-test     | dc5d41a9c        | 0 | ragequitfit.py ok; ragequitfit_chain.py ok (every kind's signature by clientkeys' verifyUA); e2e.py --self-test 0 failures
+mutants       | 906836b08, dc5d41a9c | 0 | 23 mutants, 23 killed after one test fix (below)
 
 ## the rows (ragequitfit.py rows --set <set>; read from pool-ceilings.json, priced by the record's schedule)
 set            | rows | single-key | msig | hidden unfit
-n2048-kmax1024 | 108  | 96         | 12   | read by `rows --set n2048-kmax1024`
-n2304-kmax4096 | 108  | 96         | 12   | 28: mldsa65 and mldsa87 on the cache (every hidden shape), fndsa1024 (A0C0L0U0 p2, A0C1L0U0 p2), the msig at w 10,195,070 (every hidden shape)
+n2048-kmax1024 | 108  | 96         | 12   | 20: mldsa87 on the cache and the msig at w 9,091,586 (every hidden shape), mldsa65 on the cache and fndsa1024 (A0C0L0U1 mds, A0C1L0U1 mds)
+n2304-kmax4096 | 108  | 96         | 12   | 26 (28 until 2026-12-18: that count held the two public overFigure rows below): mldsa65 and mldsa87 on the cache (every hidden shape), fndsa1024 (A0C0L0U0 p2, A0C1L0U0 p2), the msig at w 10,195,070 (every hidden shape)
 The public msig rows at n2304-kmax4096 p2 are overFigure (figure 2,538,058 / 2,573,078 under op 12's 2,627,000): the
 band the owner accepted (over the 7825-margin figure, under 2^24); they are expected to land.
 
-## mutants (POOL_TASK=30; each killed by `ragequitfit.py self-test`)
-fit-any-revert-is-cap    | killed | ProofRejected() is not the cap; an unfunded sender is not the cap; out of gas below the cap
-fit-accepted-unfit-ok    | killed | an unfit row that lands: ACCEPTED_UNDER_BOUND
-fit-control-not-required | killed | a refusal without its landed control: NO_CONTROL
-fit-gas-from-estimate    | killed | the gas columns from the receipt, the block and the trace
-fit-row-list-by-hand     | killed | a row added to the fixture appears
+## mutants (POOL_TASK=30 and controller call 28's erin rule; runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
+At 906836b08: 23 mutants, 22 killed, fit-auth-any-ua survived (the test's trace held the depositor's frame first). The test
+puts another UA's frame first at dc5d41a9c; there the 14 fit- mutants again: 14 killed. The other nine are of 906836b08.
+fit-any-revert-is-cap          | killed | an unfunded sender is not the cap: FAIL
+fit-accepted-unfit-ok          | killed | an unfit row that lands: ACCEPTED_UNDER_BOUND
+fit-control-not-required       | killed | a refusal without its landed control: NO_CONTROL
+fit-gas-from-estimate          | killed | gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization 4,000,000 and its verifiers 3,600,000 from th
+fit-row-list-by-hand           | killed | a row added to the fixture appears (unfit at figure 1)
+fit-call-at-cap-is-cap         | killed | out of gas at 2^24 exactly may be the state gas (EIP-8037): not the cap
+fit-auth-any-ua                | killed | gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization 4,000,000 and its verifiers 3,600,000 from th
+fit-gap-without-length-charge  | killed | gap: 96 B of padded calldata at 16 gas and op 12's length charge; at_max: the measured regular gas plus the gap
+fit-no-calldata-floor          | killed | at_max: the calldata floor where it is larger
+fit-msig-no-debit-bound        | killed | msig_shape: 8 members, w 11,240,484 inside the registry's limit; an msig over the debit bound does not fit
+fit-msig-classical-holder      | killed | an msig of classical members alone is no PQZ holder
+fit-coverage-skips-missing     | killed | coverage: a row not run is listed by name
+fit-coverage-no-max-length     | killed | coverage: over 2^24 at the maximum proof length is a finding (IndexError: none found)
+fit-engine-without-base        | killed | engine(n2304-kmax4096) = engine-pqz.json's pool schedule, from block 0; engine(n2048-kmax1024): the set's own base rows and the record's op 12 rows
+chain-control-after-unfit      | killed | n2048-kmax1024 soft: each unfit row after its control; n2304-kmax4096 soft: each unfit row after its control
+chain-shape-auditor-dropped    | killed | token_cfg: the matrix, the ragequit mode, the one denomination and the auditor of the shape
+chain-one-key-part             | killed | mldsa87 holder: its three key parts cached, register, storePqzPop; asked again, nothing sent
+chain-offchain-proves-key      | killed | fndsa1024 holder without a 0x0142 verifier: register alone, its key unproven; msig holder: its 6 members registered, then registerMsig, w 10,050,484 o
+chain-first-line-wins          | killed | the state file: a row's last line wins
+e2e-falcon-signs-hash          | killed | fndsa512: 666 B over (purpose, digest), clientkeys verifyUA accepts it; fndsa1024: 1280 B over (purpose, digest), clientkeys verifyUA accepts it
+erin-budget-only               | killed | msig2_fits n2816-kmax65536 0x0130 cap 4,250,000 = False
+erin-no-budget                 | killed | msig2_fits: the verify budget alone refuses
+erin-signer-ignores-members    | killed | debit_signer: the cached kind alone goes to the EOA
 
 ## the n2048-kmax1024 image (docker image inspect)
 tag scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024, id 9b78c3ddedb0, built from 051ab596b, never pushed (RepoDigests [])
@@ -28,25 +51,36 @@ scaas.pqz.ffi.sha256=6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa
 scaas.pqz.selftest=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d (= n2048-kmax1024's ExpectedHash)
 PQZ-START pool_rows=46; Nethermind 2.2.0+1d2aff00
 
-## the stop: a valid proof at the verifier's maximum proof length
-The property asks each row's proof "built at the verifier's maximum proof length for the shape". The bound
-(pqzh_ligero max_len_rows) is the Merkle multiproof's worst case: t columns spread so that no two share a node at any
-level. The columns are drawn by Fiat-Shamir from the transcript, so the prover cannot choose them; an honest proof is
-shorter (n2304-kmax4096 RAGEQUIT-PUB mds: 165,096 B on the copy against the bound 168,088 B; RAGEQUIT-HID 205,624 B
-against 208,408 B). A padded proof is not an honest one (the verifier parses the proof by its length; the vectors'
-negatives refuse a proof one byte short or over the bound; a zero-padded proof under the bound was not tried), so
-padding does not give the row its chain verdict. Options for the controller: (a) honest proofs, the gap to the bound priced per row (16 gas per
-byte of calldata, 64 at the floor, and op 12's length charge 3 per 32 B) and named beside the row's verdict; (b) the
-longest of K honest proofs per row (closer, still under the bound; the gap still priced); (c) the rows run at the
-bound only by arithmetic (no chain verdict for the last bytes). Not chosen here.
+## the proof length (the stop of 2026-12-17, ruled: controller call 28 (1), option (a))
+The bound (pqzh_ligero max_len_rows) is the Merkle multiproof's worst case: t columns spread so that no two share a node at
+any level. The columns are drawn by Fiat-Shamir, so an honest proof is shorter and the prover cannot lengthen it
+(n2304-kmax4096 RAGEQUIT-PUB mds: 165,096 B on the copy against 168,088 B; RAGEQUIT-HID 205,624 B against 208,408 B).
+Each row therefore takes an honest proof, and the gap to the maximum is priced per row: 16 gas a byte of padded calldata and
+op 12's length charge (3 per 32 B, pool_ceilings.py's). Both figures are in the table: `regular` as measured and `at the
+maximum length` (regular + gap, or the calldata floor 15,000 + 64 a byte where that is larger). Over 2^24 there is a finding.
 
-## open build work (named, not designed around)
-- depositors of every kind as PQZ holders: mldsa44 / mldsa65 / mldsa87 on the cache (cacheExpandedKey parts), fndsa512
-  and fndsa1024 (a signer from clients/clientkeys' pq.js: e2e.py's mldsa.mjs signs ML-DSA-44 / 65 only), an msig at the
-  largest registrable w (10,195,070 at n2304-kmax4096, 9,091,586 at n2048-kmax1024: a member set whose worst case lands
-  in the band);
-- the n2048-kmax1024 deploy (e2e.py at that set's build) and the copy at that set (this image, the record's
-  2026-12-13-t13-pool-n2048-kmax1024 schedule);
-- the trace: the copy's RPC has the Debug namespace off (debug_traceTransaction refused), so the authorization column
-  needs a copy started with it on;
-- the soft configuration's OFFCHAIN rows on a node with no plugin (nethermind/nethermind:2.2.0 is present locally).
+## what the chain run does (ragequitfit.sh run <set>; ragequitfit_chain.py)
+configurations | soft and precompile on one copy of the pool image at the set (engine.Pqz from block 0: ragequitfit.py
+                 engine = the set's base rows, the record's pool rows, Falcon's prices); offchain on the stock Nethermind
+                 2.2.0 image, the same chain without engine.Pqz
+rows a set     | soft 72, precompile 36 of the record + 24 new (Falcon on its precompile, no bound in the record), offchain 72
+                 (the soft rows on OFFCHAIN tokens, which pay no op 12: each expected to land)
+depositors     | one a kind, from fixed labels: ML-DSA-44 / 65 / 87 (the cached key's 1 / 2 / 3 parts), Falcon-512 / 1024, and
+                 an n-of-n msig whose members are the search's largest worst case the registry admits on that chain's caps
+                 (n2304-kmax4096: w 10,050,484 of the 10,195,070 registrable; n2048-kmax1024: 9,032,626 of 9,091,586)
+a row          | its own kind 4 token, a public deposit of the stage's ragequit note by the depositor, the ragequit's
+                 proof, then the signed call by eth_estimateGas and by eth_call with 2^24 + 24,000,000 gas (room for the
+                 state gas, so a refusal is the regular part's); a call that runs is sent alone in its block and the
+                 nullifier read spent, a refused one's read unspent
+gas            | receipt and block (regular, state), trace_transaction (the registry's frame, its verifiers' frames)
+Differences from the plan's text, for the reviewer:
+- an unfit row and its control are on two tokens of the same release, shape and configuration, not on one token: the stage
+  serves one depositor and one fixed ragequit note per fresh token;
+- the trace is `trace_transaction` (the module `trace`, already on in the copy), so no copy with the Debug namespace is
+  needed: its frames carry gasUsed;
+- a cap refusal may read UAVerifyGas() (a signature check that would start with less gas than it must hand over) beside
+  `out of gas`; it counts only at 2^24 + the state gas's room, after the row's control landed.
+
+## refusals of the script, by hand (nothing started)
+run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
+FIT_STATE_MISSING rc 1 | run with a prover older than its sources -> FIT_BUILD POOL_VECTORS_STALE rc 1
