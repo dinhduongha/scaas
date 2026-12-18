@@ -10,17 +10,20 @@ the owner accepted: over its 7825-margin figure, under 2^24).
 
 The verdicts (classify):
   LANDED                 an expected-fit row's call landed (a control, a public ragequit)
-  REFUSED_CAP            an unfit row refused by the node for the cap (tx_gas_cap.CAP_REFUSAL's words, or `out of gas` at
-                         the 2^24 cap), after its control (the same call by a depositor of a fitting kind) landed
+  REFUSED_CAP            an unfit row refused by the node for the cap (tx_gas_cap.CAP_REFUSAL's words; or `out of gas` or
+                         UAVerifyGas() for a call offered 2^24 and ROOM of state gas above it, EIP-8037), after its
+                         control (the same call by a depositor of a fitting kind) landed
   NO_CONTROL             an unfit row refused while its control did not land: counts for nothing
   ACCEPTED_UNDER_BOUND   an unfit row the chain accepted: recorded with its real gas and reported, never relabelled ok
   FAIL <error>           any other refusal (ProofRejected(), AuthRejected(), an unfunded sender), by name
 Gas columns (gas): the receipt (the transaction alone in its block: receipt gasUsed = regular + state, the block's
-gasUsed = their max, EIP-8037) and the trace (the registry's capped verify frame = the authorization); never the
-estimate.
+gasUsed = their max, EIP-8037) and the trace (the registry's frame = the authorization, its verifier frames inside it);
+never the estimate. The proofs are honest, so shorter than the verifier's maximum; the gap is priced per row (gap, at_max)
+and both figures are recorded (controller call 28 (a)). The chain part is ragequitfit_chain.py, run by ragequitfit.sh.
 
     ragequitfit.py self-test
     ragequitfit.py rows --set <set>            the rows and their expectation, per configuration
+    ragequitfit.py engine --set <set>          engine.Pqz of a copy at the set, from block 0
 UNAUDITED."""
 
 import json
@@ -34,6 +37,11 @@ ROOT = os.path.normpath(os.path.join(EVM, "../.."))
 NM = os.path.join(ROOT, "pqz-core/nethermind")
 CEILINGS = os.path.join(NM, "pool-ceilings.json")
 CAP = 1 << 24
+ROOM = (
+    24_000_000  # state gas above the regular cap in an offered call (EIP-8037): its refusal is then the regular part's
+)
+STARVED = "0xedd8d6f8"  # UAVerifyGas(): a check that would start with less gas than it must hand over (T-AUTH-4)
+SEL_AUTH = "0x9600639d"  # requireAuthorized(bytes32,bytes32,bytes32,UASig); ragequitfit_chain.py checks it
 sys.path.insert(0, os.path.join(EVM, "script"))
 from tx_gas_cap import CAP_REFUSAL  # noqa: E402  (the clients' words for a gas above the per-transaction cap)
 
@@ -49,9 +57,10 @@ def prices(path):
     return {(r["id"], r["stmtLen"]): r["gas"] for s in sch for r in s["pqz"] if r["op"] == 12}
 
 
-def rows(set_, ceilings=CEILINGS, price=None):
+def rows(set_, ceilings=CEILINGS, price=None, offchain=False):
     """Every per-kind ragequit row of the set: one per (shape, depositor kind) and one msig per shape at the largest w
-    registration admits; `config` soft (cache, Solidity, msig) or precompile."""
+    registration admits; `config` soft (cache, Solidity, msig) or precompile. `offchain`: the soft rows on an OFFCHAIN
+    token (config offchain), which pays no op 12: price 0."""
     with open(ceilings) as f:
         keys = json.load(f)["sets"][set_]["keys"]
     price = price if price is not None else prices(schedule(set_))
@@ -60,20 +69,100 @@ def rows(set_, ceilings=CEILINGS, price=None):
         for x in k["shapes"]:
             if "depositorKinds" not in x:
                 continue
-            p = price[(k["id"], k["stmtLen"])]
+            p = 0 if offchain else price[(k["id"], k["stmtLen"])]
             pay = "public" if x["variant"].startswith("RAGEQUIT-PUB") else "hidden"
             base = {"set": set_, "variant": x["variant"], "shape": x["shape"], "payout": pay, "id": k["id"],
-                    "stmtLen": k["stmtLen"], "price": p}  # fmt: skip
+                    "stmtLen": k["stmtLen"], "maxProofLen": x["maxProofLen"], "price": p}  # fmt: skip
             m = x["msig"]
             w = m["registrableW"]
             ks = [(d["kind"], d["path"], d["verify"], d["figure"]) for d in x["depositorKinds"]]
             for kind, path, bound, fig in ks + [("msig", "cache", w, m["figureBeforeAuth"] - w)]:
+                if offchain and path == "precompile":
+                    continue
                 over = fig < p
-                out.append(base | {"config": "precompile" if path == "precompile" else "soft", "kind": kind,
+                out.append(base | {"config": "offchain" if offchain else "precompile" if path == "precompile" else "soft", "kind": kind,
                                    "path": path, "bound": bound, "figure": fig, "overFigure": over,
                                    "expected": "unfit" if over and pay == "hidden" else "fit"}
                            | ({"w": w} if kind == "msig" else {}))  # fmt: skip
     return out
+
+
+def new_rows(set_):
+    """The kinds the record holds no bound for: Falcon on its precompile, at every shape. Recorded as measured, named as
+    new rows, outside the record's count."""
+    base = {(r["variant"], r["shape"]): r for r in rows(set_) if r["config"] == "precompile"}
+    return [r | {"kind": k, "bound": None, "figure": None, "overFigure": False, "expected": "fit", "new": True}
+            for r in base.values() for k in ("fndsa512", "fndsa1024")]  # fmt: skip
+
+
+def engine(set_):
+    """engine.Pqz of a copy at the set, from block 0: the set's base rows and ML-DSA prices (engine-pqz.json's first
+    schedule at its own set, else chain/engine-pqz-provisional-<n>.json), the record's pool rows and prices, Falcon's
+    prices (engine-pqz.json's pool schedule). A ragequit pays a pool row alone (op 12)."""
+    own = "engine-pqz" if set_ == "n2304-kmax4096" else f"engine-pqz-provisional-{set_.split('-')[0]}"
+    with open(os.path.join(NM, f"chain/{own}.json")) as f:
+        base = json.load(f)["schedules"][0]
+    with open(schedule(set_)) as f:
+        pool = json.load(f)["schedules"][0]
+    with open(os.path.join(NM, "chain/engine-pqz.json")) as f:
+        fn = json.load(f)["schedules"][1]
+    return {"schedules": [base | pool | {k: fn[k] for k in ("fndsa512Gas", "fndsa1024Gas")}
+                          | {"timestamp": "0x0", "pqz": base["pqz"] + pool["pqz"]}]}  # fmt: skip
+
+
+def pad32(n):
+    return (n + 31) // 32 * 32
+
+
+def registrable(set_):
+    """The largest msig worst case registration admits at the set, as the record takes it (pool_ceilings.py)."""
+    sys.path.insert(0, NM)
+    import pool_ceilings
+
+    return pool_ceilings.registrable_w(set_)
+
+
+def msig_w(ms, caps):
+    """An n-of-n msig's registered worst case (UARegistryRegLib `_worst` + `_worstHeld`); `caps`: {kind: (verify cap,
+    signature bytes, post-quantum)}."""
+    cs = [caps[m][0] for m in ms]
+    return sum(cs) + 45_000 * len(ms) + 3_500 + max(0, max(cs) - 400_000) // 63
+
+
+def msig_fits(ms, caps, budget, tx_cap, debit):
+    """The registry admits the n-of-n msig as a PQZ holder: PQ-eligible (`_pqEligible`: the classical weight below the
+    threshold), `verifyBudget`, the debit bound (`_debitFits`). The registration itself checks the rest on the chain."""
+    w, a = msig_w(ms, caps), sum(192 + pad32(caps[m][1]) for m in ms)
+    return (any(caps[m][2] for m in ms) and w <= budget and w + w // 63 + 5_000 + debit + 16 * a <= tx_cap
+            and debit + 64 * a <= tx_cap)  # fmt: skip
+
+
+def msig_shape(caps, budget, tx_cap, debit, n=8):
+    """(w, members): the n-of-n msig (at most `n` members) of the largest worst case the registry admits."""
+    import itertools
+
+    best = max((c for k in range(1, n + 1) for c in itertools.combinations_with_replacement(sorted(caps), k)
+                if msig_fits(c, caps, budget, tx_cap, debit)), key=lambda c: (msig_w(c, caps), -len(c)))  # fmt: skip
+    return msig_w(best, caps), list(best)
+
+
+def gap(row, proof_len):
+    """(calldata bytes, gas) between a proof of `proof_len` bytes and the verifier's maximum for the row's shape: 16 gas a
+    byte of padded calldata and op 12's length charge (pool_ceilings.py's). An honest proof cannot be made longer: its
+    opened columns are drawn by Fiat-Shamir (controller call 28 (a))."""
+    mx = row["maxProofLen"]
+    if proof_len > mx:
+        raise ValueError(f"PROOF_OVER_MAX: {proof_len} > {mx}")
+    charge = lambda n: 3 * ((5 + row["stmtLen"] + n + 31) // 32)  # noqa: E731
+    d = pad32(mx) - pad32(proof_len)
+    return d, 16 * d + charge(mx) - charge(proof_len)
+
+
+def at_max(row, proof_len, regular, calldata):
+    """The transaction's regular gas at the verifier's maximum proof length: the measured gas plus the gap, or the
+    calldata floor (15,000 + 64 a byte) where that is larger."""
+    d, g = gap(row, proof_len)
+    return max(regular + g, 15_000 + 64 * (calldata + d))
 
 
 def control_of(row, all_rows):
@@ -85,10 +174,14 @@ def control_of(row, all_rows):
 
 
 def is_cap(ans):
-    """The node's refusal for the per-transaction cap, and only that."""
+    """The node's refusal for the per-transaction cap, and only that: its own words for a gas above the cap, or a call
+    offered 2^24 plus ROOM of state gas that ran out of regular gas (`out of gas`, or the registry's UAVerifyGas())."""
     e = ans.get("error") or ""
-    if ans.get("stage") == "call" and ans.get("gas") == CAP and re.search(r"out of gas", e, re.I):
-        return True
+    if ans.get("stage") == "call":
+        return ans.get("gas", 0) >= CAP + ROOM and (e == STARVED or bool(re.search(r"out of gas", e, re.I)))
+    m = re.search(r"allowance \((\d+)\)", e)
+    if m and int(m.group(1)) < CAP:
+        return False
     return bool(e) and not e.startswith("0x") and bool(CAP_REFUSAL.search(e))
 
 
@@ -105,25 +198,48 @@ def classify(row, ans, control_landed):
     return "REFUSED_CAP" if control_landed else "NO_CONTROL"
 
 
-def gas(receipt, block, trace, registry, verify_sel):
-    """(regular, state, authorization) of a transaction alone in its block. receipt gasUsed = regular + state; the
-    block's gasUsed = max(regular, state); the trace's top frame says which is the regular one (its gasUsed is regular
-    gas); the authorization = the gasUsed of the registry's frame whose input starts with the verify selector."""
+def gas(receipt, block, trace, registry, ua, verifiers):
+    """(regular, state, authorization, verifiers) of a transaction alone in its block. receipt gasUsed = regular + state;
+    the block's gasUsed = max(regular, state); the trace's top frame says which is the regular one (its gasUsed is regular
+    gas). The authorization = the registry frame `requireAuthorized(ua, ...)` of the depositor `ua` (trace_transaction's
+    frames), verifiers = the frames of the registry's `verifiers` under it."""
     if int(receipt["transactionIndex"], 16) != 0 or len(block["transactions"]) != 1:
         raise ValueError("GAS_NOT_ALONE: the transaction is not alone in its block")
     tot, mx = int(receipt["gasUsed"], 16), int(block["gasUsed"], 16)
     lo = tot - mx
-    top = int(trace["gasUsed"], 16)
+    used = lambda f: int((f.get("result") or {}).get("gasUsed", "0x0"), 16)  # noqa: E731
+    top = used(next(f for f in trace if not f["traceAddress"]))
     regular, state = (mx, lo) if abs(top - mx) <= abs(top - lo) else (lo, mx)
-    auth = None
-    stack = [trace]
-    while stack:
-        f = stack.pop()
-        if (f.get("to") or "").lower() == registry.lower() and (f.get("input") or "").startswith(verify_sel):
-            auth = int(f["gasUsed"], 16)
-            break
-        stack += f.get("calls") or []
-    return regular, state, auth
+    to = lambda f: (f["action"].get("to") or "").lower()  # noqa: E731
+    want = SEL_AUTH + ua.removeprefix("0x")
+    reg = [f for f in trace if to(f) == registry.lower() and f["action"].get("input", "").startswith(want)]
+    if not reg:
+        return regular, state, None, None
+    at = reg[0]["traceAddress"]
+    vs = {v.lower() for v in verifiers}
+    under = [f for f in trace if f["traceAddress"][: len(at)] == at and to(f) in vs]
+    return regular, state, used(reg[0]), sum(map(used, under))
+
+
+def coverage(rs, res):
+    """The rows against their results {name: {verdict, regular, state, auth, verify, atMax}}: the ones not run, the ones
+    as expected, the findings (a failure, an unfit row that landed, an authorization over its bound, over 2^24 at the
+    maximum proof length)."""
+    out = {"missing": [r["name"] for r in rs if r["name"] not in res], "ok": 0, "findings": []}
+    for r in rs:
+        x = res.get(r["name"])
+        if x is None:
+            continue
+        bad = []
+        if x["verdict"] not in ("LANDED", "REFUSED_CAP"):
+            bad.append(x["verdict"])
+        if x.get("auth") is not None and r["bound"] is not None and x["auth"] > r["bound"]:
+            bad.append(f"the authorization {x['auth']:,} over its bound {r['bound']:,}")
+        if x.get("atMax") is not None and x["atMax"] > CAP:
+            bad.append(f"{x['atMax']:,} at the maximum proof length, over 2^24")
+        out["ok"] += not bad
+        out["findings"] += [f"{r['name']}: {b}" for b in bad]
+    return out
 
 
 def self_test():
@@ -156,7 +272,7 @@ def self_test():
     rs = rows("n2304-kmax4096")
     want(all(caps[(r["kind"], r["path"])] == r["bound"] for r in rs if r["kind"] != "msig"),
          "every single-key row's bound = pool_ceilings.DEPOSITOR_KINDS' cap")  # fmt: skip
-    want(all(r["w"] == pool_ceilings.registrable_w("n2304-kmax4096") for r in rs if r["kind"] == "msig"),
+    want(all(r["w"] == registrable("n2304-kmax4096") for r in rs if r["kind"] == "msig"),
          "the msig rows' w = pool_ceilings.registrable_w")  # fmt: skip
     # a row added to the fixture appears; none kept by hand
     with tempfile.TemporaryDirectory() as d:
@@ -174,13 +290,23 @@ def self_test():
              "a row added to the fixture appears (unfit at figure 1)")  # fmt: skip
     unfit = {"expected": "unfit"}
     fit = {"expected": "fit"}
-    cap_call = {"stage": "call", "gas": CAP, "error": "out of gas"}
+    cap_call = {"stage": "call", "gas": CAP + ROOM, "error": "out of gas"}
+    starved = {"stage": "call", "gas": CAP + ROOM, "error": "0xedd8d6f8"}  # UAVerifyGas()
     cap_est = {"stage": "estimate", "error": "gas required exceeds allowance (16777216)"}
     cap_send = {"stage": "send", "error": "transaction gas limit too high (cap: 16777216, tx: 16900000)"}
-    proof = {"stage": "call", "gas": CAP, "error": "0xc3b0d8cd"}  # ProofRejected()
+    proof = {"stage": "call", "gas": CAP + ROOM, "error": "0xc3b0d8cd"}  # ProofRejected()
     funds = {"stage": "send", "error": "insufficient funds for gas * price + value"}
     landed = {"stage": "send", "landed": True}
-    want(classify(unfit, cap_call, True) == "REFUSED_CAP", "the cap at eth_call (out of gas at 2^24): REFUSED_CAP")
+    want(classify(unfit, cap_call, True) == "REFUSED_CAP",
+         "the cap at eth_call (out of gas with the state gas's room above 2^24): REFUSED_CAP")  # fmt: skip
+    want(classify(unfit, dict(cap_call, gas=CAP), True).startswith("FAIL"),
+         "out of gas at 2^24 exactly may be the state gas (EIP-8037): not the cap")  # fmt: skip
+    want(classify(unfit, starved, True) == "REFUSED_CAP",
+         "UAVerifyGas() with the state gas's room above 2^24 (a check starved by the cap): REFUSED_CAP")  # fmt: skip
+    want(classify(unfit, dict(starved, gas=15_000_000), True).startswith("FAIL"),
+         "UAVerifyGas() below the cap is not the cap")  # fmt: skip
+    want(classify(unfit, {"stage": "estimate", "error": "gas required exceeds allowance (15000000)"}, True).startswith(
+         "FAIL"), "an estimate refused at an allowance below 2^24 is not the cap")  # fmt: skip
     want(classify(unfit, cap_est, True) == "REFUSED_CAP", "the cap at the estimate: REFUSED_CAP")
     want(classify(unfit, cap_send, True) == "REFUSED_CAP", "the cap at the send: REFUSED_CAP")
     want(classify(unfit, proof, True) == "FAIL 0xc3b0d8cd", "ProofRejected() is not the cap: FAIL by name")
@@ -191,20 +317,98 @@ def self_test():
     want(classify(unfit, cap_call, False) == "NO_CONTROL", "a refusal without its landed control: NO_CONTROL")
     want(classify(fit, landed, False) == "LANDED", "a fitting row that lands: LANDED")
     want(classify(fit, proof, False).startswith("FAIL"), "a fitting row refused: FAIL")
-    reg, sel = "0x" + "aa" * 20, "0x12345678"
+    reg, ver, ua = "0x" + "aa" * 20, "0x" + "cc" * 20, "0x" + "11" * 32
     rc = {"transactionIndex": "0x0", "gasUsed": hex(9_000_000), "gasEstimate": hex(1)}
     blk = {"transactions": ["0x01"], "gasUsed": hex(7_000_000)}
-    tr = {"gasUsed": hex(7_000_000), "to": "0x" + "bb" * 20, "input": "0x",
-          "calls": [{"to": reg, "input": sel + "00", "gasUsed": hex(4_000_000)}]}  # fmt: skip
-    want(gas(rc, blk, tr, reg, sel) == (7_000_000, 2_000_000, 4_000_000),
-         "gas: regular 7,000,000 and state 2,000,000 from the receipt and the block, the authorization from the trace")  # fmt: skip
-    tr2 = dict(tr, gasUsed=hex(2_000_000))
-    want(gas(rc, blk, tr2, reg, sel)[:2] == (2_000_000, 7_000_000), "gas: the trace's top frame names the regular side")
+
+    def frame(at, to, inp, used):
+        return {"action": {"to": to, "input": inp}, "result": {"gasUsed": hex(used)}, "traceAddress": at}
+
+    # the verdict's own authorization (another UA) after the depositor's; the depositor's frame holds two verifier frames
+    tr = [frame([], "0x" + "bb" * 20, "0x", 6_984_000), frame([0], reg, SEL_AUTH + ua[2:], 4_000_000),
+          frame([0, 1], ver, "0x01", 3_000_000), frame([0, 2], ver, "0x01", 600_000),
+          frame([1], reg, SEL_AUTH + "22" * 32, 50_000), frame([1, 0], ver, "0x01", 40_000)]  # fmt: skip
+    want(gas(rc, blk, tr, reg, ua, {ver}) == (7_000_000, 2_000_000, 4_000_000, 3_600_000),
+         "gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization "
+         "4,000,000 and its verifiers 3,600,000 from the trace, the verdict's frame left out")  # fmt: skip
+    tr2 = [frame([], "0x" + "bb" * 20, "0x", 1_990_000)] + tr[1:]
+    want(
+        gas(rc, blk, tr2, reg, ua, {ver})[:2] == (2_000_000, 7_000_000),
+        "gas: the trace's top frame names the regular side",
+    )
+    r0 = {"maxProofLen": 1000, "stmtLen": 480}
+    want(
+        gap(r0, 900) == (96, 96 * 16 + 3 * (47 - 44)),
+        "gap: 96 B of padded calldata at 16 gas and op 12's length charge",
+    )
+    want(gap(r0, 1000) == (0, 0), "gap: none at the maximum length")
+    want(at_max(r0, 900, 7_000_000, 10_000) == 7_000_000 + 1_545, "at_max: the measured regular gas plus the gap")
+    want(at_max(r0, 900, 655_000, 10_000) == 15_000 + 64 * 10_096, "at_max: the calldata floor where it is larger")
     try:
-        gas(dict(rc, transactionIndex="0x1"), blk, tr, reg, sel)
+        gap(r0, 1001)
+        want(False, "a proof over the verifier's maximum refused")
+    except ValueError as e:
+        want("OVER_MAX" in str(e), "a proof over the verifier's maximum refused PROOF_OVER_MAX")
+    try:
+        gas(dict(rc, transactionIndex="0x1"), blk, tr, reg, ua, {ver})
         want(False, "a transaction not alone in its block refused")
     except ValueError as e:
         want("GAS_NOT_ALONE" in str(e), "a transaction not alone in its block refused GAS_NOT_ALONE")
+    # the msig shape of the largest admitted worst case (UARegistryRegLib's rules)
+    caps = {"a": (4_250_000, 2_420, True), "b": (5_250_000, 1_280, True), "c": (50_000, 1_024, False)}
+    w, ms = msig_shape(caps, 12_000_000, CAP, 6_359_000)
+    want(w == msig_w(ms, caps) and w <= 10_195_070 and msig_fits(ms, caps, 12_000_000, CAP, 6_359_000),
+         f"msig_shape: {len(ms)} members, w {w:,} inside the registry's limit")  # fmt: skip
+    want(
+        msig_w(["a", "a"], caps) == 2 * 4_295_000 + 3_500 + 3_850_000 // 63,
+        "msig_w: the two caps, 45,000 each, the hold",
+    )
+    want(
+        not msig_fits(["c"] * 3, caps, 12_000_000, CAP, 6_359_000),
+        "an msig of classical members alone is no PQZ holder",
+    )
+    want(not msig_fits(["b", "b"], caps, 12_000_000, CAP, 6_359_000), "an msig over the debit bound does not fit")
+    want(not msig_fits(["a", "a"], caps, 8_000_000, CAP, 0), "an msig over verifyBudget does not fit")
+    # the OFFCHAIN rows and the kinds without a record row
+    s = "n2304-kmax4096"
+    off, soft = rows(s, offchain=True), [r for r in rows(s) if r["config"] == "soft"]
+    want(len(off) == len(soft) and all(r["config"] == "offchain" and r["price"] == 0 and r["expected"] == "fit"
+         for r in off), "the OFFCHAIN rows: the soft rows without op 12's price, each expected to land")  # fmt: skip
+    new = new_rows(s)
+    want({r["kind"] for r in new} == {"fndsa512", "fndsa1024"} and len(new) == 24 and all(r["bound"] is None for r in new),
+         "new_rows: Falcon on its precompile at every shape, no bound of the record")  # fmt: skip
+    # coverage: a row not run is listed; a finding never passes as ok
+    two = [dict(soft[0], name="x"), dict(soft[1], name="y")]
+    res = {"x": {"verdict": "LANDED", "regular": 5, "state": 1, "auth": 3, "verify": 2, "atMax": 6}}
+    rep = coverage(two, res)
+    want(
+        rep["missing"] == ["y"] and rep["ok"] == 1 and not rep["findings"], "coverage: a row not run is listed by name"
+    )
+    res["y"] = dict(res["x"], verdict="ACCEPTED_UNDER_BOUND")
+    want(
+        coverage(two, res)["findings"] == ["y: ACCEPTED_UNDER_BOUND"], "coverage: an unfit row that landed is a finding"
+    )
+    res["y"] = dict(res["x"], auth=two[1]["bound"] + 1)
+    want(
+        "over its bound" in coverage(two, res)["findings"][0], "coverage: an authorization over its bound is a finding"
+    )
+    res["y"] = dict(res["x"], atMax=CAP + 1)
+    want(
+        "maximum proof length" in coverage(two, res)["findings"][0],
+        "coverage: over 2^24 at the maximum proof length is a finding",
+    )
+    # the engine of a copy at the set: the base rows, the record's pool rows, Falcon's prices
+    e = engine(s)["schedules"]
+    with open(os.path.join(NM, "chain/engine-pqz.json")) as f:
+        ref = json.load(f)["schedules"][1]
+    key = lambda x: sorted((r["op"], r["id"], r["stmtLen"], r["gas"]) for r in x["pqz"])  # noqa: E731
+    want(len(e) == 1 and key(e[0]) == key(ref) and {k: v for k, v in e[0].items() if k not in ("pqz", "timestamp")} == {
+         k: v for k, v in ref.items() if k not in ("pqz", "timestamp")},
+         "engine(n2304-kmax4096) = engine-pqz.json's pool schedule, from block 0")  # fmt: skip
+    ops = lambda x: sorted((r["op"], r["stmtLen"]) for r in x["pqz"] if r["op"] < 8)  # noqa: E731
+    e2 = engine("n2048-kmax1024")["schedules"][0]
+    want(len(ops(e2)) == len(ops(e[0])) > 0 and sum(r["op"] == 12 for r in e2["pqz"]) == 6,
+         "engine(n2048-kmax1024): the set's own base rows and the record's op 12 rows")  # fmt: skip
     if bad:
         print(f"ragequitfit self-test: {len(bad)} FAIL")
         return 1
@@ -221,6 +425,9 @@ def main(argv):
             print(f"{r['config']} | {r['set']} | {r['kind']} {r['path']} | {r['variant']} | {r['payout']} | "
                   f"{r['expected']} | figure {r['figure']:,} | price {r['price']:,}")  # fmt: skip
         print(f"{len(rs)} rows")
+        return 0
+    if argv[:1] == ["engine"] and len(argv) == 3 and argv[1] == "--set":
+        print(json.dumps(engine(argv[2]), indent=1))
         return 0
     print(__doc__)
     return 2

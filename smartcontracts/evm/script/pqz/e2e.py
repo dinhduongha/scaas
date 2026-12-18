@@ -84,13 +84,21 @@ MIN_DECOY, DEC_FEE = (
 ROLL_AGE = 5  # PqzCore.ROLL_AGE: an entry rolls up at block_i + ROLL_AGE
 SHIELD_POOL = "0x" + keccak256(b"scaas.shield.pool.v1")[12:].hex()
 MLDSA44, MLDSA65, PQZ_MLWE, SECP256K1, MSIG = 0x0130, 0x0131, 0x0142, 0x0108, 0x0120
+MLDSA87, FNDSA512, FNDSA1024 = 0x0134, 0x0132, 0x0135
+LEVEL = {MLDSA44: 44, MLDSA65: 65, MLDSA87: 87, FNDSA512: 512, FNDSA1024: 1024}  # mldsa.mjs' level of a kind
+FALCON = (FNDSA512, FNDSA1024)  # they sign ua_msg itself (CTR-UA-0023)
 # CAP_PQZ: the registry's verify cap for the PQZ key's R_REG proof; it must cover the precompile's register row + 3 per
 # input word + the verifier (plan 5h Task 8d part 2b: PQZL 3.62-3.67 M at the four sets, 3,634,962 at n2304-kmax4096's
 # provisional row 3,504,000, test PqzStatePinGasTest.test_gasTable_pqzl; 3,000,000 refused every PQZ key registration
 # under those rows). PQZL only: a PQZH registry needs >= 5.1 M (its verifyPop 4.82-5.03 M)
 CAP_ML, CAP_PQZ, BUDGET = 200_000, 4_500_000, 12_000_000
-CAP_ML_CACHE = (4_250_000, 5_950_000)  # DeployBase.CAP_MLDSA44 / CAP_MLDSA65: the cache path's caps (MD-11)
-ML_PARTS = {0x0130: 1, 0x0131: 2}  # PqUA.mldsaParts
+# DeployBase.CAP_MLDSA44 / CAP_MLDSA65 / CAP_MLDSA87, the cache path's caps (MD-11), then CAP_FNDSA512 / CAP_FNDSA1024
+# (Falcon in Solidity): index j as script/pq_verifiers.py's KINDS
+CAP_ML_CACHE = (4_250_000, 5_950_000, 8_850_000, 2_500_000, 5_250_000)
+ML_PARTS = {0x0130: 1, 0x0131: 2, 0x0134: 3}  # PqUA.mldsaParts
+EXTRA_KINDS = ()  # kinds j past ML-DSA-44 / -65 the registry also takes (pool L2 Task 30: 2, 3, 4)
+NO_PQZ = False  # a chain without the PQZ precompile (Task 30's OFFCHAIN rows): no self-test read, no 0x0142 verifier
+AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are published, in place of sections 2-7
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
 TX_GAS_CAP = int(os.environ.get("TX_GAS_CAP", str(1 << 24)))
@@ -187,6 +195,9 @@ MSG_TAG = kc("scaas.ua.msg.v1")
 TAG = {
     MLDSA44: kc("scaas.ua.mldsa44.v1"),
     MLDSA65: kc("scaas.ua.mldsa65.v1"),
+    MLDSA87: kc("scaas.ua.mldsa87.v1"),
+    FNDSA512: kc("scaas.ua.fndsa512.v1"),
+    FNDSA1024: kc("scaas.ua.fndsa1024.v1"),
     SECP256K1: kc("scaas.ua.secp256k1.v1"),
     PQZ_MLWE: kc("scaas.ua.pqz-mlwe.v1"),
     MSIG: kc("scaas.ua.msig.v1"),
@@ -232,14 +243,14 @@ CK = (
 )
 # the arguments come on stdin (a proof is over argv's 128 KiB per-argument limit)
 _PORTABLE_JS = """
-const U = await import(process.argv[1] + '/src/ua.js'), B = await import(process.argv[1] + '/src/bytes.js'), E = await import(process.argv[1] + '/src/evm.js');
+const U = await import(process.argv[1] + '/src/ua.js'), B = await import(process.argv[1] + '/src/bytes.js'), E = await import(process.argv[1] + '/src/evm.js'), P = await import(process.argv[1] + '/src/pq.js');
 const a = JSON.parse((await import('node:fs')).readFileSync(0, 'utf8')), h = (k) => (a[k] === undefined ? undefined : B.fromHex(a[k]));
 const o = { ua: h('ua'), pqzKey: h('pqzKey'), kemPk: h('kemPk') };
 if (a.fn === 'args') {
   const r = U.registrationArgs({ kind: a.kind, keyData: h('keyData'), pqzKey: o.pqzKey, pqzPop: h('pqzPop'), kemPk: o.kemPk,
     pop: Array.isArray(a.pop) ? a.pop : h('pop'), kemCommit: a.kemCommit });
   console.log(JSON.stringify({ ...r, length: U.registryCalldataLength(r.entry, r.args) }));
-} else console.log(B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
+} else console.log(a.fn === 'verify' ? P.verifyUA(a.name, h('pk'), h('purpose'), h('digest'), h('sig')) : B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
   : a.fn === 'msig' ? U.encodeMsig(a.threshold, a.members)
   : a.fn === 'reg' ? U.pqzRegMessage({ ...o, kind: a.kind })
   : a.fn === 'kem' ? U.kemRecordMessage(a.kind, { ua: o.ua, version: a.kemVersion, kemPk: o.kemPk })
@@ -1069,9 +1080,16 @@ def ua_msg(kind, purpose, digest):
 
 def ml_sig(pq, signer, purpose, digest):
     """`UASig{keyData: "", signature, members: []}` (a stored kind, CTR-UA-0017), the ML-DSA signature over `pq_msg =
-    keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1)."""
+    keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1). Falcon and
+    secp256k1 sign `ua_msg` itself."""
     m = ua_msg(signer.kind, purpose, digest)
-    return [b"", pq.ml_sign(44 if signer.kind == MLDSA44 else 65, signer.seed, kc(TAG[signer.kind], m)), []]
+    if signer.kind == SECP256K1:
+        return [b"", ecdsa(signer.key, m), []]
+    return [
+        b"",
+        pq.ml_sign(LEVEL[signer.kind], signer.seed, m if signer.kind in FALCON else kc(TAG[signer.kind], m)),
+        [],
+    ]
 
 
 def ua_sig(pq, signer, purpose, digest):
@@ -1927,9 +1945,10 @@ def run(kd, kr, ke):
             else "PRECOMPILE, the empty verdict"
         )
     )
-    st = call(PQZ, bytes.fromhex("0600000000"))
-    want = json.load(open(os.path.join(K.VEC_DIR, "selftest.json")))["hash"]
-    check(st[2:] == want, f"PQZ OP_SELFTEST = {st[:18]}… (set {K.SET})")
+    if not NO_PQZ:
+        st = call(PQZ, bytes.fromhex("0600000000"))
+        want = json.load(open(os.path.join(K.VEC_DIR, "selftest.json")))["hash"]
+        check(st[2:] == want, f"PQZ OP_SELFTEST = {st[:18]}… (set {K.SET})")
     pq = PQ()
     D = Deployer(sd)
 
@@ -1945,7 +1964,8 @@ def run(kd, kr, ke):
     prof = PV.profile(chain, g["hash"], os.environ)
     mlv, mlcache = {}, {}
     ML_CACHED.clear()
-    for j, kind in ((0, MLDSA44), (1, MLDSA65)):
+    for j in (0, 1, *EXTRA_KINDS):
+        kind, kname = PV.KINDS[j]
         at, cap = ml_path(
             PV,
             j,
@@ -1956,16 +1976,18 @@ def run(kd, kr, ke):
         )
         if at is None:  # the production cache path (MD-11): its caps, every key part cached before a register
             at = D.deploy2(
-                "MldsaVerifier",
+                "MldsaVerifier" if j < 3 else "FndsaVerifier",
                 encs(["w", "w", "b", "b", "w"], [kind, 0, b"", b"", 0]),
-                f"mldsa{44 if j == 0 else 65}_verifier",
-                src="MlDsa",
+                f"{kname}_verifier",
+                src="MlDsa" if j < 3 else "FnDsa",
             )
-            mlcache[kind] = True
-            ML_CACHED.add(kind)
-        log(
-            f"      mldsa{44 if j == 0 else 65}: {'the cache' if mlcache.get(kind) else 'the precompile wrapper'} {at}, cap {cap:,}"
-        )
+            path = "the cache" if j < 3 else "Solidity"
+            if j < 3:
+                mlcache[kind] = True
+                ML_CACHED.add(kind)
+        else:
+            path = "the precompile wrapper"
+        log(f"      {kname}: {path} {at}, cap {cap:,}")
         mlv[kind] = (at, cap)
     # the set's self-test R_REG vector (PqzKeyVerifier's pinned probe, PqzSet.PROBE_PQZL; review 8d1 N1: per set).
     # --zero-dep KEEPS PqzKeyVerifier and the registry's 0x0142 slot: only the releases' env drops it (deps = [0x0]). The
@@ -1976,19 +1998,19 @@ def run(kd, kr, ke):
     # keys stay unproven (an OFFCHAIN token takes them, spec §6), a registration form this script does not build.
     reg_stmt = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "statement_register.json")))["rows"][0]["stmt"])
     reg_proof = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "proof_pqzl.json")))["rows"][4]["proof"])
-    pqv = D.deploy(
-        "PqzKeyVerifier",
-        encs(["w", "w", "b", "w", "b"], [PQZ, PQZL_ID, reg_stmt[96:], reg_stmt[64:96], reg_proof]),
-        label="PqzKeyVerifier PQZL",
-    )
-    check(words(call(pqv, cd("isSupportedOnThisChain()", [])))[0][-1] == 1, "PqzKeyVerifier.isSupportedOnThisChain()")
+    pqv = None
+    if not NO_PQZ:
+        pqv = D.deploy(
+            "PqzKeyVerifier",
+            encs(["w", "w", "b", "w", "b"], [PQZ, PQZL_ID, reg_stmt[96:], reg_stmt[64:96], reg_proof]),
+            label="PqzKeyVerifier PQZL",
+        )
+        check(
+            words(call(pqv, cd("isSupportedOnThisChain()", [])))[0][-1] == 1, "PqzKeyVerifier.isSupportedOnThisChain()"
+        )
     secv = D.deploy("Secp256k1Verifier", b"", label="Secp256k1Verifier")
-    kinds = [
-        (MLDSA44, *mlv[MLDSA44]),
-        (MLDSA65, *mlv[MLDSA65]),
-        (PQZ_MLWE, pqv, CAP_PQZ),
-        (SECP256K1, secv, 50_000),
-    ]
+    kinds = [(k, *v) for k, v in mlv.items()]
+    kinds += ([(PQZ_MLWE, pqv, CAP_PQZ)] if pqv else []) + [(SECP256K1, secv, 50_000)]
     require_release_gas("UARegistry")
     require_release_gas("UARegistryCoreLib")  # D.deploy links all four (D.linked)
     require_release_gas("UARegistryAuxLib")
@@ -2154,6 +2176,10 @@ def run(kd, kr, ke):
         lambda kind: pqz_deps(pqv, sink) if kind else [],
         lambda: first.append(pqz_ua("alice", sk("pqz-alice"), sk("ml-alice"))),
     )
+    if AFTER_RELEASES:
+        AFTER_RELEASES(dict(sd=sd, pq=pq, reg=reg, fac=fac))
+        log(f"elapsed {time.time() - t0:.0f} s")
+        return
 
     # -------------------------------------------------------------- 2. UAs
     log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
