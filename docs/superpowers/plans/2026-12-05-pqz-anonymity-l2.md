@@ -598,6 +598,25 @@ checks over the whole.
     band stay covered by the bound's arithmetic, not by a landed transaction. No cap of the run's own registry: that is
     no deployed configuration. The self-test pins the search's maximum, over the signed kinds and over every deployed
     kind, so a new kind or cap moves the row.
+29. **The L2 review's fixes** (2026-12-19, review of 2026-12-18 and its verification; owner: no, the owner may
+    override each):
+    (a) *The auditor's key before the spend* (E-2). A public withdraw with the link, and step A wherever
+    `auditorMode != NONE`, read the key of `auditorAt(auditorEpoch)` at the token's exact length before the nullifier is
+    consumed, and refuse with nothing written (PQP-0026, PQP-0028;
+    [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#auditor-key-before-spend)).
+    (b) *The verifier bound along the registry line* (E-1). A verifier's record held by another generation counts its
+    holder's worst, the hand-off and the walk, and this generation's own cap where it carries the kind verify-only
+    ([CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md#verifier-bound-line)); the Rule and the bound's two lines stand.
+    (c) *The release's publish under forge* (G-1). The deploy scripts read ops 6 and 15 from the chain by `eth_call` and
+    etch what forge's simulation lacks; proven by `deploy.sh evm` and the continuation on the local Nethermind copy. If
+    forge's replay before the broadcast refuses the stub, the publish goes through the driver's own sender instead, the
+    failing output recorded.
+    (d) *The gas rows of the envelope twin and the creation* (G-4). L2 measures the hidden deposit's `UAEnvelope` twin and
+    each kind's creation; the `reference/` rows with the `variant` key are L4 Task 18's (Task 26, PQP-0120).
+    (e) *`REST` and `REST_FLOOR`* (B-1, B-6, D-1). The figures are measured outputs under R1 of
+    [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md): regenerated over the costliest entry of an opening token, the first
+    use of a high tree level and a full root ring, old -> new in the commit and the entry's table; a verifier shape
+    whose admission flips is listed for the owner (R5).
 
 ## Size and gas: where this plan stops for the owner
 
