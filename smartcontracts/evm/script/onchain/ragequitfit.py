@@ -324,10 +324,11 @@ def self_test():
     def frame(at, to, inp, used):
         return {"action": {"to": to, "input": inp}, "result": {"gasUsed": hex(used)}, "traceAddress": at}
 
-    # the verdict's own authorization (another UA) after the depositor's; the depositor's frame holds two verifier frames
-    tr = [frame([], "0x" + "bb" * 20, "0x", 6_984_000), frame([0], reg, SEL_AUTH + ua[2:], 4_000_000),
-          frame([0, 1], ver, "0x01", 3_000_000), frame([0, 2], ver, "0x01", 600_000),
-          frame([1], reg, SEL_AUTH + "22" * 32, 50_000), frame([1, 0], ver, "0x01", 40_000)]  # fmt: skip
+    # the verdict's own authorization (another UA) before the depositor's; the depositor's frame holds two verifier frames
+    tr = [frame([], "0x" + "bb" * 20, "0x", 6_984_000),
+          frame([0], reg, SEL_AUTH + "22" * 32, 50_000), frame([0, 0], ver, "0x01", 40_000),
+          frame([1], reg, SEL_AUTH + ua[2:], 4_000_000),
+          frame([1, 1], ver, "0x01", 3_000_000), frame([1, 2], ver, "0x01", 600_000)]  # fmt: skip
     want(gas(rc, blk, tr, reg, ua, {ver}) == (7_000_000, 2_000_000, 4_000_000, 3_600_000),
          "gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization "
          "4,000,000 and its verifiers 3,600,000 from the trace, the verdict's frame left out")  # fmt: skip
