@@ -93,20 +93,20 @@ library PqzPoolInitLib {
     }
 
     /// @dev Controller call 12: 1 iff the registry's `verifierOf(mldsa65)` is non-zero and its `PRECOMPILE()` call succeeds
-    ///      with exactly one non-zero word; every other outcome 2 (`UAStore.noPrecompile` is not this read).
+    ///      with exactly one non-zero word; every other outcome 2, a registry whose `verifierOf` fails too
+    ///      (`UAStore.noPrecompile` is not this read).
     function _assocStep(address registry) private view returns (uint8) {
-        address v = IUARegistry(registry).verifierOf(UAKinds.MLDSA65);
-        if (v == address(0)) return 2;
-        bool ok;
-        uint256 n;
-        uint256 w;
+        uint256 v = _word(registry, abi.encodeCall(IUARegistry.verifierOf, (UAKinds.MLDSA65)));
+        if (v == 0 || v >> 160 != 0) return 2;
+        return _word(address(uint160(v)), hex"0709d0b1") != 0 ? 1 : 2; // PRECOMPILE()
+    }
+
+    /// @dev The one word `data` answers at `a`, 0 when the call fails or answers anything but 32 bytes.
+    function _word(address a, bytes memory data) private view returns (uint256 w) {
         assembly ("memory-safe") {
-            mstore(0, shl(224, 0x0709d0b1)) // PRECOMPILE()
-            ok := staticcall(gas(), v, 0, 4, 0, 0x20)
-            n := returndatasize()
-            w := mload(0)
+            let ok := staticcall(gas(), a, add(data, 32), mload(data), 0, 0x20)
+            if and(ok, eq(returndatasize(), 0x20)) { w := mload(0) }
         }
-        return ok && n == 32 && w != 0 ? 1 : 2;
     }
 
     /// @dev `CUSTOM`'s field checks, each `PoolConfigInvalid(<field>)` (PQP-0002's numbers and order).

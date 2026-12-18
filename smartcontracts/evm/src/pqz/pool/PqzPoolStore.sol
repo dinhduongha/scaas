@@ -193,18 +193,9 @@ library PqzPoolStore {
         }
     }
 
-    /// PQP-0005's check: `ptr` has code and its data past the leading byte (SSTORE2's) is the sink key of `chainUid`
-    function sinkMatches(bytes32 chainUid, address ptr) internal view returns (bool ok) {
-        bytes32 want = keccak256(sinkKey(sinkSeed(chainUid)));
-        assembly ("memory-safe") {
-            let n := extcodesize(ptr)
-            if n {
-                n := sub(n, 1)
-                let m := mload(0x40)
-                extcodecopy(ptr, m, 1, n)
-                ok := eq(keccak256(m, n), want)
-            }
-        }
+    /// PQP-0005's check: `ptr`'s code is exactly SSTORE2's stored form of the sink key of `chainUid` (`0x00 ‖ key`)
+    function sinkMatches(bytes32 chainUid, address ptr) internal view returns (bool) {
+        return ptr.codehash == keccak256(bytes.concat(hex"00", sinkKey(sinkSeed(chainUid))));
     }
 
     function layout() internal pure returns (Layout storage l) {

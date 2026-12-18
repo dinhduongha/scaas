@@ -295,6 +295,25 @@ contract PqzPoolInitTest is PqzPoolFixture {
         assertEq(_create(false, _kindCfg(false, _custom())).poolWithdrawForm(), PqzSet.POOL_MERGED_WITHDRAW ? 1 : 2);
     }
 
+    /// Review F-2: the sink's whole code is checked, `0x00 ‖ key`: the key behind another first byte (a contract that runs) is
+    /// `PoolSinkKeyMismatch()`, as a byte more; the stored form is accepted.
+    function test_sinkCheck_firstByteAndLength() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        SinkCheckProbe h = new SinkCheckProbe();
+        bytes memory code = poolSink.code;
+        assertEq(code[0], bytes1(0), "SSTORE2's STOP");
+        address p = address(0x51A7);
+        vm.etch(p, code);
+        assertTrue(h.check(PQZ_UID, p), "the control");
+        code[0] = 0x5b;
+        vm.etch(p, code);
+        assertFalse(h.check(PQZ_UID, p), "a JUMPDEST before the key");
+        code[0] = 0;
+        vm.etch(p, bytes.concat(code, hex"00"));
+        assertFalse(h.check(PQZ_UID, p), "a byte more");
+        assertFalse(h.check(PQZ_UID, address(0xDEAD51)), "no code");
+    }
+
     /// The sink check's regular gas (PQP-0005: under 1 M) and a pool-on creation's whole gas, under 2^24 (EIP-7825).
     function test_gas_sinkCheckAndCreation() public {
         vm.skip(!PqzSet.HAS_POOL);
@@ -398,6 +417,12 @@ abstract contract PqzPoolInitRegCases is PqzRegFixture {
         _mockPoolSelftest(PqzSet.POOL_SELFTEST);
         _verifier(address(0));
         assertEq(_new(_derived(1)).poolAssocStep(), 2, "no verifier");
+        // review A-4: the registry's own answer is read the same way; a failing or short one is 2, never the creation's revert
+        bytes memory q = abi.encodeCall(IUARegistry.verifierOf, (UAKinds.MLDSA65));
+        vm.mockCallRevert(address(reg), q, "");
+        assertEq(_new(_derived(1)).poolAssocStep(), 2, "verifierOf fails");
+        vm.mockCall(address(reg), q, hex"01");
+        assertEq(_new(_derived(1)).poolAssocStep(), 2, "verifierOf answers one byte");
         _ver(hex"00", "");
         assertEq(_new(_derived(1)).poolAssocStep(), 2, "no getter: no word");
         _ver(hex"5f5ffd", "");
