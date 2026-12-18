@@ -299,6 +299,7 @@ interface IWrappedPqzTokenAbi {
     error PoolLinkDone();
     error PoolLinkPending();
     error PoolLinkUnknown();
+    error PoolMerkleHashFailed();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolNotDepositor();
@@ -334,6 +335,9 @@ interface IWrappedPqzTokenAbi {
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error ProofStoreInvalid(uint8 proofStore);
+    error PublishEnvVerifierNoPrecompile();
+    error PublishPoolScheduleNotInForce();
+    error PublishPrecompileUnread();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
     error RateChangePending();

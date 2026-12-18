@@ -8,6 +8,8 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {WrappedZetherToken, IWrappedZetherTokenAbi} from "../../src/zether/WrappedZetherToken.sol";
 import {INormalZetherTokenAbi} from "../../src/zether/NormalZetherToken.sol";
+import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
+import {PqzPoolTree} from "../../src/pqz/pool/PqzPoolTree.sol";
 import {INormalPqzTokenAbi} from "../../src/pqz/NormalPqzToken.sol";
 import {IWrappedPqzTokenAbi} from "../../src/pqz/WrappedPqzToken.sol";
 import {INormalPqzRegulatedTokenAbi} from "../../src/regulated/NormalPqzRegulatedToken.sol";
@@ -459,5 +461,43 @@ contract PoolConfigInvalidInFaceAbiTest is Test {
         assertEq(IWrappedZetherTokenAbi.PoolConfigInvalid.selector, want);
         assertEq(INormalZetherRegulatedTokenAbi.PoolConfigInvalid.selector, want);
         assertEq(IWrappedZetherRegulatedTokenAbi.PoolConfigInvalid.selector, want);
+    }
+
+    /// Review B-4: the errors a PQZ face bubbles from its linked libraries (op 13's answer in `PqzPoolTree`, `validateEnv`'s
+    /// publish order in `PqzPoolInitLib`) are in its ABI too.
+    function test_pqzPoolLibraryErrors_inEveryPqzFace() public pure {
+        bytes4[4] memory w = [
+            PqzPoolTree.PoolMerkleHashFailed.selector,
+            IPqzToken.PublishEnvVerifierNoPrecompile.selector,
+            IPqzToken.PublishPrecompileUnread.selector,
+            IPqzToken.PublishPoolScheduleNotInForce.selector
+        ];
+        bytes4[4] memory a = [
+            INormalPqzTokenAbi.PoolMerkleHashFailed.selector,
+            INormalPqzTokenAbi.PublishEnvVerifierNoPrecompile.selector,
+            INormalPqzTokenAbi.PublishPrecompileUnread.selector,
+            INormalPqzTokenAbi.PublishPoolScheduleNotInForce.selector
+        ];
+        bytes4[4] memory b = [
+            IWrappedPqzTokenAbi.PoolMerkleHashFailed.selector,
+            IWrappedPqzTokenAbi.PublishEnvVerifierNoPrecompile.selector,
+            IWrappedPqzTokenAbi.PublishPrecompileUnread.selector,
+            IWrappedPqzTokenAbi.PublishPoolScheduleNotInForce.selector
+        ];
+        bytes4[4] memory c = [
+            INormalPqzRegulatedTokenAbi.PoolMerkleHashFailed.selector,
+            INormalPqzRegulatedTokenAbi.PublishEnvVerifierNoPrecompile.selector,
+            INormalPqzRegulatedTokenAbi.PublishPrecompileUnread.selector,
+            INormalPqzRegulatedTokenAbi.PublishPoolScheduleNotInForce.selector
+        ];
+        bytes4[4] memory d = [
+            IWrappedPqzRegulatedTokenAbi.PoolMerkleHashFailed.selector,
+            IWrappedPqzRegulatedTokenAbi.PublishEnvVerifierNoPrecompile.selector,
+            IWrappedPqzRegulatedTokenAbi.PublishPrecompileUnread.selector,
+            IWrappedPqzRegulatedTokenAbi.PublishPoolScheduleNotInForce.selector
+        ];
+        for (uint256 i; i < 4; ++i) {
+            assertTrue(w[i] == a[i] && w[i] == b[i] && w[i] == c[i] && w[i] == d[i]);
+        }
     }
 }

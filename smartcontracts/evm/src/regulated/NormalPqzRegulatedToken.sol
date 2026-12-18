@@ -302,6 +302,7 @@ interface INormalPqzRegulatedTokenAbi {
     error PoolLinkDone();
     error PoolLinkPending();
     error PoolLinkUnknown();
+    error PoolMerkleHashFailed();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolNotDepositor();
@@ -338,6 +339,9 @@ interface INormalPqzRegulatedTokenAbi {
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error ProofStoreInvalid(uint8 proofStore);
+    error PublishEnvVerifierNoPrecompile();
+    error PublishPoolScheduleNotInForce();
+    error PublishPrecompileUnread();
     error RecordFreezeShorter(uint64 until);
     error RefRequired();
     error RefreshRecipient(bytes32 recipient);

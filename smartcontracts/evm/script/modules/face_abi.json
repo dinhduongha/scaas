@@ -1393,6 +1393,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -1653,6 +1658,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -5365,6 +5385,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -5620,6 +5645,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -19825,6 +19865,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -20085,6 +20130,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -24469,6 +24529,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -24724,6 +24789,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {

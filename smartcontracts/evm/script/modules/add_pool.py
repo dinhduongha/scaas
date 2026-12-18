@@ -288,6 +288,11 @@ REG_EVENTS = [
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
+    # review B-4: raised in a linked library and bubbled through the face (op 13's answer; `validateEnv`'s publish order)
+    {"inputs": [], "name": "PoolMerkleHashFailed", "type": "error"},
+    {"inputs": [], "name": "PublishEnvVerifierNoPrecompile", "type": "error"},
+    {"inputs": [], "name": "PublishPrecompileUnread", "type": "error"},
+    {"inputs": [], "name": "PublishPoolScheduleNotInForce", "type": "error"},
     {"inputs": [], "name": "PoolSinkKeyMismatch", "type": "error"},
     {"inputs": [], "name": "PoolUnsupportedOnThisChain", "type": "error"},
     {"inputs": [], "name": "PoolUnsupportedSet", "type": "error"},
