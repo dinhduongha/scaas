@@ -1355,6 +1355,9 @@ library PqzCore {
     /// @dev The registry's `msig` bound terms (`UARegistryRegLib.MSIG_MEMBER_GAS`, `MSIG_ACCEPTED_GAS`).
     uint256 internal constant MSIG_MEMBER_GAS = 45_000;
     uint256 internal constant MSIG_ACCEPTED_GAS = 3_500;
+    /// @dev The registry's terms of a record another generation holds (`UARegistryRegLib.LINE_HOP_GAS`, `VO_READ_GAS`).
+    uint256 internal constant LINE_HOP_GAS = 13_100;
+    uint256 internal constant VO_READ_GAS = 60_000;
 
     /// @notice `verifierShape` strict (init, a proposal, a confirm) and the verifier's gas bound (CTR-PQZ-0028's Change of
     ///         2026-12-16 (2), controller call T24c-2): `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` (the standard path, the
@@ -1364,7 +1367,9 @@ library PqzCore {
     ///         `W` and `A` by `_verifierWorst`. The kind and registration refusals come first (`verifierShape`).
     function verifierStrict(address registry, bytes32 v) internal view returns (bytes32 shape) {
         shape = verifierShape(registry, v, true);
-        (uint256 w, uint256 a) = _verifierWorst(IUARegistry(registry), v);
+        (uint256 w, uint256 a) = _verifierWorst(
+            IUARegistry(registry), v, UAKinds.inNativeSpace(v) ? UAKinds.EVM_EOA : IUARegistry(registry).kindOf(v)
+        );
         uint256 cap = IUARegistry(registry).txGasCap();
         if (
             w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a > cap
@@ -1375,13 +1380,23 @@ library PqzCore {
     }
 
     /// @dev The verdict check's worst gas `W` and its signature's calldata `A` (CTR-UA-0016's count): a native id
-    ///      `NATIVE_VERIFY_GAS`; a derived key its kind's `verifyCap`; an `msig` the dearest minimal authorizing set of the
+    ///      `NATIVE_VERIFY_GAS`; a derived key its kind's `verifyCap`; a record another generation of the line holds
+    ///      (`holderOf`) the holder's own worst, one hand-off and the walk, and first this generation's cap and reads when it
+    ///      carries the kind verify-only, as the registry's own bound counts them (`UARegistryRegLib._slotCap`; `kindOf`
+    ///      answers for the whole line, `verifyCap` for this generation only); an `msig` the dearest minimal authorizing set of the
     ///      slots that can sign (`memberAccepted`), as the registry's own bound counts it (ruling R2): `c` the count of the
     ///      lightest weights reaching the threshold (all when they cannot), the `c` largest caps + `c` × 45,000 + 3,500 +
     ///      the hold for the largest cap above 400,000, and the `c` largest slot sizes.
-    function _verifierWorst(IUARegistry r, bytes32 v) private view returns (uint256 w, uint256 a) {
-        if (UAKinds.inNativeSpace(v)) return (NATIVE_VERIFY_GAS, _sigSize(UAKinds.EVM_EOA));
-        uint16 k = r.kindOf(v);
+    function _verifierWorst(IUARegistry r, bytes32 v, uint16 k) private view returns (uint256 w, uint256 a) {
+        if (UAKinds.isNative(k)) return (NATIVE_VERIFY_GAS, _sigSize(k));
+        (address h,,) = r.holderOf(v);
+        if (h != address(0) && h != address(r)) {
+            (w, a) = _verifierWorst(IUARegistry(h), v, k);
+            w += w / 63 + SigCheck.GAS_MARGIN + (r.generation() - IUARegistry(h).generation()) * LINE_HOP_GAS;
+            uint256 own = k == UAKinds.MSIG ? 0 : r.verifyCap(k); // an `msig` is forwarded whole to its holder (R6)
+            if (own != 0) w += own + VO_READ_GAS;
+            return (w, a);
+        }
         if (k != UAKinds.MSIG) return (r.verifyCap(k), _sigSize(k));
         IUARegistry.MsigStructure memory m = r.msigOf(v);
         uint256 n = m.members.length;
@@ -1391,10 +1406,8 @@ library PqzCore {
         uint256 j;
         for (uint256 i; i < n; ++i) {
             if (!r.memberAccepted(v, i)) continue;
-            uint16 mk = m.members[i].kind;
-            (caps[j], sizes[j], weights[j]) =
-            (UAKinds.isNative(mk) ? NATIVE_VERIFY_GAS : r.verifyCap(mk), _sigSize(mk), m.members[i].weight);
-            ++j;
+            (caps[j], sizes[j]) = _verifierWorst(r, m.members[i].id, m.members[i].kind);
+            weights[j++] = m.members[i].weight;
         }
         assembly ("memory-safe") {
             mstore(caps, j)

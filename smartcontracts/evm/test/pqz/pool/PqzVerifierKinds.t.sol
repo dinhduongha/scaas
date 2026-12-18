@@ -17,6 +17,7 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {PQZ_UID, PQZL_ID} from "../helpers/PqzRegistryBase.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
+import {UARegistryRegLib} from "../../../src/ua/UARegistryRegLib.sol";
 import {PqUA} from "../../../src/ua/PqUA.sol";
 import {MldsaVerifier} from "../../../src/ua/MlDsa.sol";
 import {P256Verifier} from "../../../src/ua/verifiers/P256Verifier.sol";
@@ -735,6 +736,98 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         (ok, err) = _init(id);
         assertFalse(ok, "under 2^24 - 1");
         assertEq(err, _gasErr());
+    }
+
+    /// `id` (reported as `kind` by the fixture's registry) held by the predecessor generation `h`, the fixture's registry the
+    /// second of the line.
+    function _heldBy(address h, bytes32 id, uint16 kind) internal {
+        _asKind(id, kind);
+        vm.etch(h, hex"00");
+        vm.mockCall(h, abi.encodeCall(IUARegistry.kindOf, (id)), abi.encode(kind));
+        vm.mockCall(h, abi.encodeCall(IUARegistry.holderOf, (id)), abi.encode(h, kind, address(0)));
+        vm.mockCall(h, abi.encodeCall(IUARegistry.generation, ()), abi.encode(uint8(1)));
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.holderOf, (id)), abi.encode(h, kind, address(0)));
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.generation, ()), abi.encode(uint8(2)));
+    }
+
+    function _capAt(address h, uint16 kind, uint256 cap) internal {
+        vm.mockCall(h, abi.encodeCall(IUARegistry.verifyCap, (kind)), abi.encode(uint64(cap)));
+    }
+
+    /// The registry's own figure for a record the generation below holds (`UARegistryRegLib._slotCap`), written apart: the
+    /// holder's `w`, the hand-off's hold and one hop of the walk; `own` its verify-only cap here (0: the kind is not carried)
+    /// and the reads before it.
+    function _handed(uint256 w, uint256 own) internal pure returns (uint256) {
+        return w + w / 63 + 5_000 + 13_100 + (own == 0 ? 0 : own + 60_000);
+    }
+
+    /// Review E-1 (CTR-PQZ-0028): `kindOf` answers for the whole line, `verifyCap` for this generation only: a verifier (a
+    /// single key) another generation holds is bounded at its holder's cap with the hand-off, never at 0. At the holder's cap
+    /// that fits exactly it is accepted, one gas more `PqzVerifierGas` at init, a proposal and a confirm; carried here
+    /// verify-only, this generation's cap and reads are added (the holder is the fallback).
+    function test_verifierBound_predecessorHeldKey() public {
+        address h = address(0x6E41);
+        uint16 k = UAKinds.MLDSA87;
+        bytes32 id = keccak256("held by generation 1");
+        _heldBy(h, id, k);
+        for (uint256 i; i < 2; ++i) {
+            uint256 own = i == 0 ? 0 : 250_000;
+            _capOf(k, own);
+            uint256 room = _cap() - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * _a(k) - 5_000;
+            uint256 cap = room * 63 / 64 * 63 / 64 - own - 100_000; // below the edge, then up to it
+            while (_fits(_handed(cap + 1, own), _a(k), _cap())) ++cap;
+            _capAt(h, k, cap);
+            _strictAccepted(id, "at the holder's edge");
+            (bool p,, NormalPqzToken t) = _propose(id);
+            assertTrue(p, "the proposal at the edge");
+            _capAt(h, k, cap + 1);
+            _strictRefused(id, _gasErr(), "one gas more at the holder");
+            vm.warp(block.timestamp + NOTICE);
+            vm.expectRevert(_gasErr());
+            this.proposeExt(t, id);
+        }
+    }
+
+    /// Review E-1: the same for an `msig`: a member the predecessor holds counts the holder's figure, and an `msig` the
+    /// predecessor holds is bounded whole there (its members' caps are that generation's), then handed off.
+    function test_verifierBound_predecessorHeldMsig() public {
+        address h = address(0x6E42);
+        uint16 k = UAKinds.MLDSA87;
+        bytes32 m = keccak256("member of generation 1");
+        _heldBy(h, m, k);
+        _capOf(k, 0);
+        bytes32 ms = keccak256("2-of-3, a member below");
+        _capOf(UAKinds.SECP256K1, 10_000);
+        _asMsig(ms, 2, _k3(UAKinds.SECP256K1, k, UAKinds.EVM_EOA), _i3("s", m, vB), _a3(true, true, true));
+        _capAt(h, k, 1_000_000);
+        _strictAccepted(ms, "a cheap member below");
+        _capAt(h, k, _cap() - PqzSet.PQZ_VERIFIER_REST_GAS);
+        _strictRefused(ms, _gasErr(), "a dear member below");
+
+        bytes32 held = keccak256("an msig of generation 1");
+        _asMsig(held, 1, _k3(UAKinds.SECP256K1, k, UAKinds.EVM_EOA), _i3("s", m, vB), _a3(true, true, true));
+        _heldBy(h, held, UAKinds.MSIG);
+        vm.mockCall(h, abi.encodeCall(IUARegistry.msigOf, (held)), abi.encode(reg.msigOf(held)));
+        for (uint256 i; i < 3; ++i) {
+            vm.mockCall(h, abi.encodeCall(IUARegistry.memberAccepted, (held, i)), abi.encode(true));
+        }
+        vm.mockCall(
+            h, abi.encodeCall(IUARegistry.holderOf, (bytes32("s"))), abi.encode(h, UAKinds.SECP256K1, address(0))
+        );
+        _capAt(h, UAKinds.MSIG, 12_000_000);
+        _capAt(h, UAKinds.SECP256K1, 10_000);
+        _capAt(h, k, 1_000_000);
+        _strictAccepted(held, "its members cheap there");
+        _capAt(h, k, _cap() - PqzSet.PQZ_VERIFIER_REST_GAS);
+        _strictRefused(held, _gasErr(), "its member dear there, not read here");
+    }
+
+    /// The figures of the line's terms are the registry's (`UARegistryRegLib`), as `_handed` writes them.
+    function test_verifierBound_lineTerms_areTheRegistrys() public pure {
+        assertEq(PqzCore.LINE_HOP_GAS, UARegistryRegLib.LINE_HOP_GAS);
+        assertEq(PqzCore.VO_READ_GAS, UARegistryRegLib.VO_READ_GAS);
+        assertEq(_handed(0, 0), 5_000 + UARegistryRegLib.LINE_HOP_GAS);
+        assertEq(_handed(0, 1), 5_001 + UARegistryRegLib.LINE_HOP_GAS + UARegistryRegLib.VO_READ_GAS);
     }
 
     /// The read that is not strict: the shapes the token froze before this task are the same hashes (pinned at the
