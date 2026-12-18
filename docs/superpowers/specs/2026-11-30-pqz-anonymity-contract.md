@@ -518,7 +518,9 @@ lanes 0, 1 carry the memo; `PoolNotCanonical()`, Fable re-review R-7). **Public 
 every public payout and every fee recipient, at the entry that spends the nullifier (before the spend, so a payout
 the link pays later cannot be committed to a destination it can never pay): a positive amount to zero reverts
 `ZeroRecipient()` (as `prepareBurn`), `SHIELD_POOL` / `UA_POOL` / `POOL_SINK` revert as PQP-0005, and an address-form
-recipient equal to the token reverts `TransferToSelf()` (as `_poolMove`, CTR-MTX-0018). **On a public withdraw with
+recipient equal to the token reverts `TransferToSelf()` (as `_poolMove`, CTR-MTX-0018), and a derived one no generation
+of the registry line holds, or whose kind does not sign, reverts `UANotRegistered(ua)` / `UAKindNotAccepted(ua, kind)`
+([CTR-UA-0027](../../contracts/accounts.md#CTR-UA-0027), as every `mtx*` payee; review of the L2 build, F-1). **On a public withdraw with
 the link, `recipient ≠ 0` whatever `amount`** (`ZeroRecipient()`, before the spend; review of 2026-12-13, S-1): the
 link may redirect a refused fee recipient's `fee` or `feeL` to the payout's recipient (above), and a payment to zero
 is `ERC20._update`'s burn (with lists and `KYC` off `_regReceiver(0)` passes), or, under `ALLOWLIST`, a link that
@@ -675,11 +677,16 @@ send needs a new proof (review E-16). Checks, in order: `relayer ≠ 0` ⇒ `msg
 the fee rules (§6: `fee` and, with the link, `feeL` at most `maxFee` here, Codex RR-1); `amount + fee + feeL < 2^64`
 (`PoolAmountRange()`); `linkCommit` and `feeL` zero iff the token has
 no link (`PoolFieldForMode()`); `recipient` not a reserved id (PQP-0005) and the public payout's destination checks (§6;
-Codex ALL-6); a free slot for the change (PQP-0007, `TreeFull()`);
+Codex ALL-6); <a id="auditor-key-before-spend"></a>**with the link, the auditor's key usable** (review of the L2 build, E-2; controller call 2026-12-19,
+owner: no; [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#auditor-key-before-spend)'s Change of that day): the
+current key of the auditor of the epoch this withdraw records, at the token's exact length
+(`AccountNotRegistered(auditorUA)`), since an own-key token's first auditor is not read at init, its first key fixes its
+length for good, and a link to a key of another length could never land once the nullifier is spent; a free slot for the change (PQP-0007, `TreeFull()`);
 `root` known
 (`UnknownRoot()`); under `CHAIN_DERIVED` / `NAMED_ASP` `aspRoot` in the association window of the current epoch
 (`UnknownAspRoot()`), else zero (`PoolNotCanonical()`); the nullifier unspent (`NullifierSpent()`); on kinds 12 / 13
-the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the delivery well formed (PQP-0081, `DeliveryMalformed()`); the statement (§7.3) and
+the recipient passes `_regReceiver` (§6; no freeze check, review A-4), when `amount ≠ 0` and, with the link, at `amount = 0`
+too (a refused fee falls to it); the delivery well formed (PQP-0081, `DeliveryMalformed()`); the statement (§7.3) and
 the proof (clarification 2026-12-06, from the L2 plan: the delivery check ran after the proof; it now runs before the
 statement, as in PQP-0020 and PQP-0024, so a malformed delivery is refused before the verification is paid for;
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day). Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
@@ -770,7 +777,8 @@ struct PqzPoolWithdrawStepA {
 Checks as PQP-0026, with `cw` in place of `amount` (`fee + feeB + feeL < 2^64`, the fee rules on `fee`, `feeB` and `feeL`), and
 **every credit check that does not depend on step B's ciphertext** (Fable re-review R-5): the recipient's
 registration, `PqzhHolderKind`, `recipient ≠ auditorUA` when the token carries the auditor copy (`auditorMode ≠ NONE`,
-`AuditorAsParty`), and on kinds 12 / 13 the receiver check (`_regReceiver`, §6), made here before the spend and **again at step
+`AuditorAsParty`), **that auditor's current key usable** (with the auditor copy, link or not: PQP-0026's
+[check](#auditor-key-before-spend), step B and the link encrypt to it), and on kinds 12 / 13 the receiver check (`_regReceiver`, §6), made here before the spend and **again at step
 B** (ruling 16, §18 Q8 = (a): no exception to CTR-AS-0007; a recipient denied in between makes step B revert
 `PoolRecipientRefused(ua)` with nothing consumed, the step-A record kept with no deadline, until the recipient is
 allowed again or frozen, a frozen one receiving with `FREEZE` holding the credit; an issuer that never acts holds the

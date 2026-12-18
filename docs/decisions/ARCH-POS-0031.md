@@ -1237,6 +1237,17 @@ holds a usable PQZ key of the token's class (in the token's scope where it has i
 (`UAPqzHolder(ua)`). A pool whose ASP never registers that key gets no roots; ragequit still exits (PQP-0030). The one
 definition is [PQP-0038](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0038).
 
+<a id="auditor-key-before-spend"></a>
+Change (controller 2026-12-19, the PQZ pool L2 build's review, E-2; owner: no, the owner may override; status: BUILT on
+EVM, UNAUDITED): a PQZ pool withdraw reads the auditor's key before it spends. Old: the key of the epoch's auditor was
+first read at the link and at step B, after the nullifier was gone; an own-key token's first auditor is not read at
+init, and its first scoped key fixes that scope's length, so a key of another length left the payout held with no
+way to land it. New ([PQP-0026](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0026),
+[PQP-0028](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0028)): a public withdraw with the link, and step
+A wherever `auditorMode != NONE`, read the current key of the auditor of the epoch they record at the token's exact
+length, and refuse `AccountNotRegistered(auditorUA)` with nothing written. The later steps read the key as before (a
+rotation is met by re-proving); the token's init is unchanged.
+
 <a id="late-dedication-notice"></a>
 **Payment by UA after a late dedication** (clarification 2026-12-15, Z-3, calls 77, 80 and 84, owner: no,
 SPECIFIED). While republication is pending, declined or unsuccessful, the SDK bases the notice on the latest

@@ -378,13 +378,16 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
         assertEq(_kind(t, w.nullifier), 1, "the control lands");
     }
 
-    /// `u` all zero: `ZeroU()`.
+    /// `u` all zero: `ZeroU()`; `u` empty: `BadPayload(0)`.
     function test_credit_ZeroU() public merged {
         address t = _make(_u0());
         PqzPoolWithdrawHidden memory w = _wh(t, 570);
         Out memory x = _outH(670, false);
         PqzPoolOutput memory z = _with(x.o, 0, new bytes(PqzCt.PKP));
         vm.expectRevert(IPqzToken.ZeroU.selector);
+        IPqzPool(t).mtxPoolWithdrawHidden(w, z, P, noVerdict());
+        z = _with(x.o, 0, ""); // review A-5: an empty `u` is a wrong length, not a zero `u`
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.BadPayload.selector, uint256(0)));
         IPqzPool(t).mtxPoolWithdrawHidden(w, z, P, noVerdict());
         _sendH(t, w, x.o);
         assertEq(_kind(t, w.nullifier), 1, "the control lands");

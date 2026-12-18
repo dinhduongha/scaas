@@ -151,6 +151,21 @@ abstract contract PqzPoolTwoStepBase is PqzPoolRagequitBase {
         );
     }
 
+    /// `ua`'s current key on `t` one byte short of the token's length (the registry's scoped view mocked).
+    function _wrongLength(address t, bytes32 ua) internal {
+        vm.mockCall(
+            address(reg),
+            abi.encodeCall(IUARegistry.pqzScopedKeyOf, (ua, t)),
+            abi.encode(uint64(0), SSTORE2.write(_blob(0x5407, PqzCt.PK - 1)), bytes32(0), true)
+        );
+    }
+
+    /// The `uint64` at bit `at` of `t`'s `slot` set to `x`.
+    function _setLow64(address t, bytes32 slot, uint256 at, uint64 x) internal {
+        uint256 w = uint256(vm.load(t, slot));
+        vm.store(t, slot, bytes32((w & ~(uint256(type(uint64).max) << at)) | (uint256(x) << at)));
+    }
+
     /// `ua`'s current key on `t`, read through the registry as the token reads it.
     function _keyBytes(address t, bytes32 ua) internal view returns (bytes memory) {
         (, address p,,) = IUARegistry(address(reg)).pqzScopedKeyOf(ua, t);
@@ -649,6 +664,38 @@ contract PqzPoolTwoStepTest is PqzPoolTwoStepBase {
         Out memory x = _outH(630, true);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.KeyReused.selector, aud));
         IPqzPool(t).mtxPoolWithdrawStepB(_sb(w), x.o, P, noVerdict());
+    }
+
+    /// Review A-3: a recorded `feeB` above `maxFee` (written to storage: step A records none) is `PoolFeeTooHigh()` at step B,
+    /// nothing consumed; at `maxFee` it lands.
+    function test_stepB_feeB_aboveMax() public {
+        address t = _tok(false);
+        PqzPoolWithdrawStepA memory w = _sa(t, 6510);
+        _stepA(t, w);
+        bytes32 slot = bytes32(_at(uint256(keccak256(abi.encode(w.nullifier))), S_STEPA) + 3);
+        _setLow64(t, slot, 64, MAX_FEE + 1);
+        Out memory x = _outH(6520, false);
+        PqzPoolWithdrawStepB memory b = _sb(w);
+        vm.expectRevert(IPqzPool.PoolFeeTooHigh.selector);
+        IPqzPool(t).mtxPoolWithdrawStepB(b, x.o, P, noVerdict());
+        _setLow64(t, slot, 64, MAX_FEE);
+        _stepB(t, b, x.o);
+        (, uint64 feeB,, bool c) = _rec(t, w.nullifier);
+        assertTrue(c && feeB == MAX_FEE, "the control lands");
+    }
+
+    /// Review A-5: an empty or short `u` is `BadPayload(length)`, never `ZeroU()` (its lanes past the end are not its own).
+    function test_stepB_uLength_beforeZeroU() public {
+        address t = _tok(false);
+        PqzPoolWithdrawStepA memory w = _sa(t, 6530);
+        _stepA(t, w);
+        Out memory x = _outH(6540, false);
+        uint256[3] memory n = [uint256(0), 32, PqzCt.PKP - 1];
+        for (uint256 i; i < 3; ++i) {
+            x.o.u = new bytes(n[i]);
+            vm.expectRevert(abi.encodeWithSelector(IPqzToken.BadPayload.selector, n[i]));
+            IPqzPool(t).mtxPoolWithdrawStepB(_sb(w), x.o, P, noVerdict());
+        }
     }
 
     /// An all-zero `u` is `ZeroU()`.

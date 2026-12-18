@@ -16,6 +16,7 @@ import {
     PqzPoolWithdrawStepB
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolLinkBase} from "./PqzPoolLink.t.sol";
 import {PqzPoolRegKit} from "./PqzPoolRegKit.sol";
 
@@ -202,9 +203,25 @@ contract PqzPoolFeeRedirectTest is PqzPoolLinkBase {
 
     // ------------------------------------------------------------------ the payout's recipient (ruling 16)
 
-    /// The redirect needs the payout's recipient to pass: a linked withdraw paying only one deferred fee (`amount` 0, so no
-    /// receiver check at the withdraw nor for a payout), first `fee` then `feeL`, its recipient frozen and the payee
-    /// denied: the link is `PoolRecipientRefused(payee)` with nothing consumed; the payee frozen instead, the link lands
+    /// Review E-3 (PQP-0026, PQP-0036): the payout's recipient of a linked withdraw is checked at the withdraw with `amount` 0
+    /// too, since a refused fee falls to it: denied before, the withdraw is the receiver hook's `Denied(payee)` and the
+    /// nullifier unspent; not denied, it lands.
+    function test_linkedWithdraw_zeroAmount_recipientChecked() public {
+        address t = _rl();
+        PqzPoolWithdraw memory w = _wl(t, 3690);
+        w.amount = 0;
+        uint256 s = vm.snapshotState();
+        PqzPoolRegKit.deny(t, _payee());
+        vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.Denied.selector, _payee()));
+        IPqzPool(t).mtxPoolWithdraw(w, P, noVerdict());
+        assertEq(_kind(t, w.nullifier), 0, "unspent");
+        vm.revertToState(s);
+        _withdraw(t, w);
+        assertEq(_kind(t, w.nullifier), 1, "the control lands");
+    }
+
+    /// The redirect needs the payout's recipient to pass: a linked withdraw paying only one deferred fee (`amount` 0), first
+    /// `fee` then `feeL`, its recipient denied after the withdraw and the payee denied: the link is `PoolRecipientRefused(payee)` with nothing consumed; the payee frozen instead, the link lands
     /// and pays it the fee.
     function test_redirect_needsPayoutRecipientAllowed() public {
         address t = _rl();
@@ -213,8 +230,8 @@ contract PqzPoolFeeRedirectTest is PqzPoolLinkBase {
             PqzPoolWithdraw memory w = _wl(t, 3700 + 20 * i);
             (w.amount, w.fee, w.feeL) = i == 0 ? (uint64(0), WFEE, uint64(0)) : (uint64(0), uint64(0), FEEL);
             bytes32 refused = i == 0 ? _feeTo() : _feeLTo();
-            PqzPoolRegKit.deny(t, _payee());
             _withdraw(t, w);
+            PqzPoolRegKit.deny(t, _payee());
             _decide(t, refused, 0);
             Lk memory k = _lk(3710 + 20 * i);
             PqzPoolLinkOpen memory o = _lo(t, w.nullifier, k.k);

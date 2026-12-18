@@ -7,6 +7,8 @@ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {IUALedger} from "../../metatx/IUALedger.sol";
 import {IERC20MetaTx} from "../../metatx/IERC20MetaTx.sol";
+import {MtxPipelineLib} from "../../metatx/MtxPipelineLib.sol";
+import {UAKinds} from "../../ua/UAKinds.sol";
 import {IPqzToken} from "../IPqzToken.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzCt} from "../PqzCt.sol";
@@ -39,8 +41,8 @@ library PqzPoolWithdrawLib {
     ///         `relayer ≠ 0` ⇒ `msg.sender == relayer` (`PoolNotRelayer`); the fee rules (`fee`, `feeL` `≤ maxFee`, the fee
     ///         recipient); `amount + fee + feeL < 2^64` (`PoolAmountRange`); the link fields (`_linkFields`), `vMemo` and
     ///         `delivery` by the mode (`PoolFieldForMode`; `CREATOR`'s lanes 2–7 `PoolNotCanonical`); the payout's destination
-    ///         (with the link the recipient takes every fee a refused fee recipient forfeits, so a positive `fee` or `feeL`
-    ///         needs it too: §6, S-1); a free slot (`TreeFull`); `root` known (`UnknownRoot`); `aspRoot` (`UnknownAspRoot`, zero
+    ///         (with the link never zero: the recipient takes every fee a refused fee recipient forfeits, §6, S-1); with the
+    ///         link the key its ciphertext will be under (`_auditorKey`); a free slot (`TreeFull`); `root` known (`UnknownRoot`); `aspRoot` (`UnknownAspRoot`, zero
     ///         under `ALL`, else `PoolNotCanonical`); the nullifier unspent (`NullifierSpent`).
     function check(PqzPoolWithdraw calldata w) public view {
         PqzPoolTyped.canonical(w.root);
@@ -56,7 +58,8 @@ library PqzPoolWithdrawLib {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         _linkFields(l, w.linkCommit, w.feeL);
         _modeFields(l, w.vMemo, w.delivery.kemScheme);
-        _payoutDestination(w.recipient, l.config.auditorLink ? w.amount + w.fee + w.feeL : w.amount);
+        _payoutDestination(w.recipient, l.config.auditorLink ? 1 : w.amount);
+        if (l.config.auditorLink) _auditorKey();
         PqzPoolTree.requireFree(l.notes);
         if (!PqzPoolTree.isKnownRoot(l.notes, w.root)) revert IPqzPool.UnknownRoot();
         _aspRoot(l, w.aspRoot);
@@ -138,7 +141,8 @@ library PqzPoolWithdrawLib {
     ///         destination table (as a payout of value); a free slot; `root`; `aspRoot`; the nullifier unspent; then the
     ///         credit checks that do not depend on step B's ciphertext: the recipient's registered key of the token's class
     ///         (`AccountNotRegistered`, `PqzhHolderKind`) and, with the auditor copy, the recipient not the auditor of the
-    ///         epoch step A fixes (`PqzCore.auditorAt`, `AuditorAsParty`).
+    ///         epoch step A fixes (`PqzCore.auditorAt`, `AuditorAsParty`) and that auditor's key usable (`_auditorKey`:
+    ///         step B and the link encrypt to it, after the nullifier is gone).
     function checkStepA(PqzPoolWithdrawStepA calldata w) public view {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         if (l.withdrawForm != 2) revert IPqzPool.PoolWithdrawForm(l.withdrawForm);
@@ -162,9 +166,17 @@ library PqzPoolWithdrawLib {
         if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();
         PqzCore._creditKey(ChainEnvCode.registry(), w.recipient);
         PqzCore.PqzStorage storage c = PqzCore.$();
-        if (c.auditorMode != ZetherTypes.AuditorMode.NONE && w.recipient == PqzCore.auditorAt(c.auditorEpoch)) {
+        if (c.auditorMode != ZetherTypes.AuditorMode.NONE && w.recipient == _auditorKey()) {
             revert IPqzToken.AuditorAsParty(w.recipient);
         }
+    }
+
+    /// @dev PQP-0026, PQP-0028: the auditor of the epoch a withdraw with the link or a step A records, its current key of the
+    ///      token's exact length read before the nullifier is spent (`AccountNotRegistered`, the step's own checks' error): an
+    ///      own-key token's first auditor is unchecked at init, and its first scoped key fixes its length for good.
+    function _auditorKey() private view returns (bytes32 aud) {
+        aud = PqzCore.auditorAt(PqzCore.$().auditorEpoch);
+        PqzCore._keyPtrV(ChainEnvCode.registry(), aud);
     }
 
     /// @notice PQP-0028's step A effects after the proof: the change leaf (as `spend`), the nullifier record (kind 3,
@@ -200,8 +212,7 @@ library PqzPoolWithdrawLib {
     ///         PQP-0036); the relayer bound; the fee rules on the record's `feeB`
     ///         with `b.feeRecipient`; then of op 1's credit checks those over the keys and the ciphertext (`_creditChecks`
     ///         with the record's epoch auditor, `PqzCore.auditorAt`: `StaleKeyVersion` at the recipient's current version,
-    ///         `ZeroU`, the openings) and `KeyReused` when `pk_R` and `pk_a` are the same bytes. Returns `feeB` and the
-    ///         record's recipient.
+    ///         `KeyReused`, `ZeroU`, the openings). Returns `feeB` and the record's recipient.
     function checkStepB(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
         public
         view
@@ -216,16 +227,11 @@ library PqzPoolWithdrawLib {
         if (l.config.auditorLink && !l.links[k].linked) revert IPqzPool.PoolLinkPending();
         if (b.relayer != address(0) && msg.sender != b.relayer) revert IPqzPool.PoolNotRelayer();
         feeB = r.feeB;
+        _feeAmounts(0, feeB, 0);
         _feeRecipient(b.feeRecipient, feeB);
         to = r.recipient;
         bytes32 aud = PqzCore.auditorAt(r.auditorEpoch);
         _creditChecks(to, b.recipientKeyVersion, aud, out, b.openingsHash);
-        if (PqzCore.$().auditorMode != ZetherTypes.AuditorMode.NONE) {
-            address reg = ChainEnvCode.registry();
-            (, address kr,) = PqzCore._keyOf(reg, to);
-            (, address ka,) = PqzCore._keyOf(reg, aud);
-            if (kr.codehash == ka.codehash) revert IPqzToken.KeyReused(aud);
-        }
     }
 
     /// @notice PQP-0028's step B effects after the proof: the payout credit (`_creditPayout` with the record's recipient, the
@@ -266,6 +272,7 @@ library PqzPoolWithdrawLib {
         if (r.linked) revert IPqzPool.PoolLinkDone();
         if (o.relayer != address(0) && msg.sender != o.relayer) revert IPqzPool.PoolNotRelayer();
         feeL = r.feeL;
+        _feeAmounts(0, 0, feeL);
         _feeRecipient(o.feeRecipient, feeL);
         PqzPoolStore.Spend storage s = l.spends[k];
         // a step A's payout recipient is its step-A record's (a redirected fee goes there, §6)
@@ -308,21 +315,25 @@ library PqzPoolWithdrawLib {
     /// @dev Op 1's credit checks for a hidden payout's recipient `to` (PQP-0027; step B and the hidden ragequit too): its
     ///      registered key of the token's class (`AccountNotRegistered`, `PqzhHolderKind`), current at `kv`
     ///      (`StaleKeyVersion`); with the auditor copy (`auditorMode ≠ NONE`, PQP-0035) `to` not the auditor `aud` (the
-    ///      current one; step B's the record's epoch's, PQP-0028: `AuditorAsParty`) and `aud`'s key usable; `u` not all zero (`ZeroU`); the openings present iff the token is an opening token
+    ///      current one; step B's the record's epoch's, PQP-0028: `AuditorAsParty`), `aud`'s key usable and not `to`'s own bytes
+    ///      (`KeyReused(aud)`, op 1's `_distinct`: one `u` under two equal keys cancels the masks); `u` of its exact length
+    ///      (`BadPayload`) and not all zero (`ZeroU`); the openings present iff the token is an opening token
     ///      (`O_a` with the auditor copy; lengths, `BadPayload`) and `openingsHash` theirs, else 0 (`PoolFieldForMode`).
     function _creditChecks(bytes32 to, uint64 kv, bytes32 aud, PqzPoolOutput calldata out, bytes32 openingsHash)
         internal
         view
     {
         address reg = ChainEnvCode.registry();
-        (, uint64 v) = PqzCore._creditKey(reg, to);
+        (address kr, uint64 v) = PqzCore._creditKey(reg, to);
         if (v != kv) revert IPqzToken.StaleKeyVersion(to, kv, v);
         PqzCore.PqzStorage storage s = PqzCore.$();
         bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;
         if (a) {
             if (to == aud) revert IPqzToken.AuditorAsParty(to);
-            PqzCore._keyPtrV(reg, aud);
+            (address ka,) = PqzCore._keyPtrV(reg, aud);
+            if (kr.codehash == ka.codehash) revert IPqzToken.KeyReused(aud);
         }
+        if (out.u.length != PqzCt.PKP) revert IPqzToken.BadPayload(out.u.length); // an empty `u` is no zero `u`
         if (PqzCt.isZero(out.u)) revert IPqzToken.ZeroU();
         bool open = s.pqzOpening;
         PqzCore._opening(out.openingTo, open);
@@ -381,7 +392,8 @@ library PqzPoolWithdrawLib {
         return SSTORE2.write(bytes.concat(b, bytes1(a ? 2 : 1)));
     }
 
-    /// @dev §6's fee amounts at the first spend: each committed fee `≤ maxFee` when `maxFee ≠ 0` (`PoolFeeTooHigh`).
+    /// @dev §6's fee amounts, at the first spend and again where a committed `feeB` or `feeL` is paid (step B, the link): each
+    ///      `≤ maxFee` when `maxFee ≠ 0` (`PoolFeeTooHigh`).
     function _feeAmounts(uint64 fee, uint64 feeB, uint64 feeL) internal view {
         uint64 m = PqzPoolStore.layout().config.maxFee;
         if (m != 0 && (fee > m || feeB > m || feeL > m)) revert IPqzPool.PoolFeeTooHigh();
@@ -396,13 +408,15 @@ library PqzPoolWithdrawLib {
 
     /// @dev §6's public payout destination (Codex ALL-6) and PQP-0005's reserved ids: `POOL_SINK` (`PoolSinkReserved`),
     ///      `SHIELD_POOL` / `UA_POOL` (the ledger's errors), a positive amount to zero (`ZeroRecipient`), the token's own
-    ///      address (`TransferToSelf`).
+    ///      address (`TransferToSelf`); a derived id exists and signs (`MtxPipelineLib._checkTo`, the one receiver rule of
+    ///      CTR-UA-0027: `UALedgerOff`, `UANotRegistered`, `UAKindNotAccepted`).
     function _payoutDestination(bytes32 to, uint64 amount) internal view {
         if (to == POOL_SINK) revert IPqzPool.PoolSinkReserved();
         if (to == MetaTxLib.pad(MetaTxLib.SHIELD_POOL)) revert IUALedger.ShieldPoolNotPayable();
         if (to == MetaTxLib.pad(MetaTxLib.UA_POOL)) revert IUALedger.UAPoolNotPayable();
         if (to == 0 && amount != 0) revert IPqzToken.ZeroRecipient();
         if (to == MetaTxLib.pad(address(this))) revert IERC20MetaTx.TransferToSelf();
+        if (!UAKinds.inNativeSpace(to)) MtxPipelineLib._checkTo(ChainEnvCode.registry(), to);
     }
 
     /// @dev PQP-0032 / PQP-0033's mode fields: under `LINEAGE` a non-zero `vMemo` or a delivery (`kemScheme ≠ 0`; the

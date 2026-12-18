@@ -355,8 +355,9 @@ abstract contract PqzPoolLayer is PqzLayer {
     /// @notice The public withdraw without the link, in PQP-0026's order: §6's common checks, `PAUSE` (kinds 12 / 13,
     ///         `_poolPaused`), `PqzPoolWithdrawLib.check` (the digests canonical, the relayer, the fee rules, the range, the link
     ///         and mode fields, the destination, a free slot, the root, `aspRoot`, the nullifier), the recipient's
-    ///         `_regReceiver` when `amount ≠ 0` and, without the link, the fee recipient's `_regFeeTo` (kinds 12 / 13; with
-    ///         the link the fee is deferred and the hook runs at its payment, `mtxPoolLink`),
+    ///         `_regReceiver` when `amount ≠ 0` or with the link (a refused fee falls to it) and, without the link, the fee
+    ///         recipient's `_regFeeTo` (kinds 12 / 13; with the link the fee is deferred and the hook runs at its payment,
+    ///         `mtxPoolLink`),
     ///         the delivery's lengths, then op 9's proof or verdict over the token's statement, `PqzPoolWithdrawLib.spend`'s
     ///         effects, and `amount`, `fee` paid out of `SHIELD_POOL`; with the link (PQP-0036) nothing is paid here:
     ///         `mtxPoolLink` pays.
@@ -368,14 +369,15 @@ abstract contract PqzPoolLayer is PqzLayer {
         _poolCommon(w.chainUid, w.token, w.validUntilBlock);
         _poolPaused();
         PqzPoolWithdrawLib.check(w);
-        if (w.amount != 0) _regReceiver(w.recipient);
-        if (!PqzPoolStore.layout().config.auditorLink) _regFeeTo(w.feeRecipient, w.fee);
+        bool link = PqzPoolStore.layout().config.auditorLink;
+        if (w.amount != 0 || link) _regReceiver(w.recipient);
+        if (!link) _regFeeTo(w.feeRecipient, w.fee);
         PqzPoolDepositLib.requireDelivery(w.delivery);
         _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict);
         PqzPoolWithdrawLib.spend(
             w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
-        if (PqzPoolStore.layout().config.auditorLink) return;
+        if (link) return;
         _fromPool(w.recipient, w.amount);
         _fromPool(w.feeRecipient, w.fee);
     }

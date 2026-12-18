@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {IUALedger} from "../../../src/metatx/IUALedger.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
@@ -522,6 +523,27 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         _auth(t, r);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.StaleKeyVersion.selector, alice, uint64(1), uint64(0)));
         _call(t, r, _outR(1082, false).o);
+    }
+
+    /// Review A-1 (op 1's `_distinct`): payout 2 to a depositor whose key is the auditor's bytes is `KeyReused(auditor)`: one `u`
+    /// under two equal keys would show the two copies' difference. Its own key back, it lands.
+    function test_payout2_keyReused() public {
+        address t = _hiddenTokU1();
+        (uint64 n, uint32 idx) = _dep(t, 1084);
+        PqzPoolRagequit memory r = _rq(t, n, idx, 2, 1085);
+        Out memory x = _outR(1086, true);
+        (uint64 v, address p,,) = IUARegistry(address(reg)).pqzScopedKeyOf(alice, t);
+        (uint64 va, address pa, bytes32 qa, bool ka) = IUARegistry(address(reg)).pqzScopedKeyOf(aud, t);
+        vm.mockCall(
+            address(reg), abi.encodeCall(IUARegistry.pqzScopedKeyOf, (aud, t)), abi.encode(v, p, bytes32(0), true)
+        );
+        _auth(t, r);
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.KeyReused.selector, aud));
+        _call(t, r, x.o);
+        assertEq(_kind(t, r.nullifier), 0, "unspent");
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.pqzScopedKeyOf, (aud, t)), abi.encode(va, pa, qa, ka));
+        _land(t, r, x.o);
+        assertEq(_kind(t, r.nullifier), 2, "the control lands");
     }
 
     // ------------------------------------------------------------------ the record, the leaf, the nullifier

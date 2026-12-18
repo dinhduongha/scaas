@@ -3,6 +3,9 @@ pragma solidity ^0.8.24;
 
 import {SSTORE2} from "../../../src/common/SSTORE2.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {IUALedger} from "../../../src/metatx/IUALedger.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
@@ -553,6 +556,12 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
         _zeroRecipient(0, FEEL);
     }
 
+    /// Review A-2 (§6): with the link the recipient is never zero, with every value zero too (`PoolLinked` names it); without
+    /// the link the all-zero withdraw lands (`PqzPoolWithdrawTest.test_recipient_reserved_table`).
+    function test_linkedWithdraw_zeroRecipient_refused_allZero() public {
+        _zeroRecipient(0, 0);
+    }
+
     function _zeroRecipient(uint64 fee, uint64 feeL) internal {
         address t = _lt();
         PqzPoolWithdraw memory w = _wl(t, 390);
@@ -582,6 +591,112 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
         assertEq(_slice(IPqzPool(t).poolLinkStatement(o, k.k), 304, PqzCt.PK), nk, "pk_a the new key");
         _link(t, o, k.k);
         assertEq(uint64(_lw(t, w.nullifier, 3) >> 8), 1, "version 1");
+    }
+
+    /// Review E-2: the auditor's current key of another length (an own-key token's first scoped key is not read at init, and it
+    /// fixes the length for good) could never take the link: the linked withdraw and step A are
+    /// `AccountNotRegistered(auditor)`, the nullifier unspent; with the key of the token's length each lands.
+    function test_auditorKeyLength_checkedBeforeTheSpend() public {
+        address t = _lt();
+        PqzPoolWithdraw memory w = _wl(t, 4010);
+        PqzPoolWithdrawStepA memory a = _al(t, 4020);
+        (uint64 v, address p, bytes32 q, bool kem) = IUARegistry(address(reg)).pqzScopedKeyOf(aud, t);
+        _wrongLength(t, aud);
+        bytes memory e = abi.encodeWithSelector(IPqzToken.AccountNotRegistered.selector, aud);
+        vm.expectRevert(e);
+        IPqzPool(t).mtxPoolWithdraw(w, P, noVerdict());
+        vm.expectRevert(e);
+        IPqzPool(t).mtxPoolWithdrawStepA(a, P, noVerdict());
+        assertEq(_kind(t, w.nullifier), 0, "unspent");
+        assertEq(_kind(t, a.nullifier), 0, "unspent");
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.pqzScopedKeyOf, (aud, t)), abi.encode(v, p, q, kem));
+        _withdraw(t, w);
+        a.root = _root(t);
+        _stepA(t, a);
+        assertEq(_kind(t, w.nullifier), 1, "the control lands");
+        assertEq(_kind(t, a.nullifier), 3, "the control lands");
+    }
+
+    /// Review A-3 (PQP-0009's recheck at the payment): a recorded `feeL` above `maxFee` (written to storage: no entry records
+    /// one) is `PoolFeeTooHigh()` at the link, nothing consumed; at `maxFee` it lands.
+    function test_link_feeL_aboveMax_atLink() public {
+        address t = _lt();
+        PqzPoolWithdraw memory w = _wl(t, 4030);
+        _withdraw(t, w);
+        assertEq(uint64(_lw(t, w.nullifier, 2) >> 160), FEEL, "the feeL field");
+        _setFeeL(t, w.nullifier, MAX_FEE + 1);
+        Lk memory k = _lk(4040);
+        PqzPoolLinkOpen memory o = _lo(t, w.nullifier, k.k);
+        vm.expectRevert(IPqzPool.PoolFeeTooHigh.selector);
+        IPqzPool(t).mtxPoolLink(o, k.k, P, noVerdict());
+        assertFalse(_linked(t, w.nullifier), "nothing consumed");
+        _setFeeL(t, w.nullifier, MAX_FEE);
+        _link(t, o, k.k);
+        assertTrue(_linked(t, w.nullifier), "the control lands");
+    }
+
+    function _setFeeL(address t, PqzPoolDigest memory nf, uint64 feeL) internal {
+        bytes32 slot = bytes32(_at(uint256(keccak256(abi.encode(nf))), S_LINKS) + 2);
+        _setLow64(t, slot, 160, feeL);
+    }
+
+    /// Review F-1 (§6, CTR-UA-0027): a derived payee that no generation of the registry holds, or that does not sign, is
+    /// refused where it is named: the payout and the fee of a public withdraw, step A's fee, step B's and the link's.
+    function test_derivedPayee_existsAndSigns_everyEntry() public {
+        address t = _lt();
+        PqzPoolWithdraw memory w = _wl(t, 4050);
+        PqzPoolWithdrawStepA memory a = _al(t, 4060);
+        for (uint256 i; i < 2; ++i) {
+            (bytes32 x, bytes memory e) = _badPayee(i);
+            bytes32 keep = w.recipient;
+            w.recipient = x;
+            vm.expectRevert(e);
+            IPqzPool(t).mtxPoolWithdraw(w, P, noVerdict());
+            (w.recipient, w.feeRecipient) = (keep, x);
+            vm.expectRevert(e);
+            IPqzPool(t).mtxPoolWithdraw(w, P, noVerdict());
+            a.feeRecipient = x;
+            vm.expectRevert(e);
+            IPqzPool(t).mtxPoolWithdrawStepA(a, P, noVerdict());
+            (w.feeRecipient, a.feeRecipient) = (_feeTo(), _feeTo());
+        }
+        w.recipient = alice; // a registered, signing derived UA: the control
+        _withdraw(t, w);
+        a.root = _root(t);
+        _stepA(t, a);
+        Lk memory k = _lk(4070);
+        for (uint256 i; i < 2; ++i) {
+            (bytes32 x, bytes memory e) = _badPayee(i);
+            PqzPoolLinkOpen memory o = _lo(t, a.nullifier, k.k);
+            o.feeRecipient = x;
+            vm.expectRevert(e);
+            IPqzPool(t).mtxPoolLink(o, k.k, P, noVerdict());
+        }
+        _link(t, _lo(t, a.nullifier, k.k), k.k);
+        PqzPoolWithdrawStepB memory b = _sb(a);
+        for (uint256 i; i < 2; ++i) {
+            (bytes32 x, bytes memory e) = _badPayee(i);
+            b.feeRecipient = x;
+            vm.expectRevert(e);
+            IPqzPool(t).mtxPoolWithdrawStepB(b, _outH(4080, true).o, P, noVerdict());
+        }
+        b.feeRecipient = alice;
+        _stepB(t, b, _outH(4080, true).o);
+        (,,, bool c) = _rec(t, a.nullifier);
+        assertTrue(c, "a registered derived fee recipient lands");
+    }
+
+    /// 0: an id no generation holds; 1: one the registry reports as a key record that does not sign (`0x0142`).
+    function _badPayee(uint256 i) internal returns (bytes32 x, bytes memory e) {
+        if (i == 0) {
+            return (
+                keccak256("no such UA"),
+                abi.encodeWithSelector(IUALedger.UANotRegistered.selector, keccak256("no such UA"))
+            );
+        }
+        x = keccak256("a key record");
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (x)), abi.encode(UAKinds.PQZ_MLWE));
+        e = abi.encodeWithSelector(IUALedger.UAKindNotAccepted.selector, x, UAKinds.PQZ_MLWE);
     }
 
     /// The epoch is fixed at the withdraw: the auditor replaced before the link, the link's `pk_a` is the old auditor's key
