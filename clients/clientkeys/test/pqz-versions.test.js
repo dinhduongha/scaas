@@ -9,6 +9,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import * as ua from "../src/ua.js";
 import * as evm from "../src/evm.js";
 import { pqzKeySeed } from "../src/pq.js";
+import { POOL_SINK } from "../src/pqz-pool.js";
 import { seedFromWords } from "../src/seed.js";
 import { hex, fromHex, concatBytes, utf8ToBytes } from "../src/bytes.js";
 
@@ -144,6 +145,22 @@ test("KV-9: op 1 to itself is the migration from a stale version, SelfTransfer a
       () => evm.checkPqzDebit(debit(name, {}, { keyVersion: "1", toUA: OTHER }), { current: 3 }),
       /StaleKeyVersion/,
     );
+  }
+});
+
+// PQP-0020, KV-8 (pqz-pool L2 review C-4): step 1 pays the pool's sink and nobody else, at the current version only
+test("the pool's hidden deposit: to the sink at the current version; never a migration, never another payee", () => {
+  const name = "UAPqzPoolDepositHidden";
+  const from = T.ops[name].message.args.fromUA;
+  const at = (args) => debit(name, {}, { keyVersion: "3", toUA: POOL_SINK, ...args });
+  const r = evm.checkPqzDebit(at({}), { current: 3 });
+  assert.deepEqual([r.kind, r.show], ["poolDeposit", "deposits from version 3 into the pool"]);
+  refusesMsg(() => evm.checkPqzDebit(at({}), { current: 4 }), /StaleKeyVersion/);
+  refusesMsg(() => evm.checkPqzDebit(at({}), { current: 2 }), /KeyVersionUnknown/);
+  for (const toUA of [OTHER, from]) {
+    for (const current of [3, 4]) {
+      refusesMsg(() => evm.checkPqzDebit(at({ toUA }), { current }), /PoolSinkRequired/);
+    }
   }
 });
 

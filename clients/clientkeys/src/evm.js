@@ -1148,11 +1148,14 @@ function defineOp(name, def) {
   };
 }
 
-/** The PQZ debits by primary type (`checkPqzDebit`): op 1, op 7, the burn; the unwrap form is never a refresh. */
+/** `POOL_SINK` (PQP-0005): the reserved id step 1 of a pool deposit names as `toUA`. */
+export const POOL_SINK = hex(keccak_256(utf8ToBytes("scaas.pqz.pool.sink.v1")));
+
+/** The PQZ debits by primary type (`checkPqzDebit`): op 1, op 7, the burn, the pool's step 1; the unwrap form is never a refresh. */
 const PQZ_DEBITS = Object.freeze({
   UAPqzTransferSingle: "single",
   UAPqzTransferSingleCompact: "single",
-  UAPqzPoolDepositHidden: "single", // PQP-0020: op 1 to `POOL_SINK`
+  UAPqzPoolDepositHidden: "poolDeposit", // PQP-0020: op 1 to `POOL_SINK`, its own kind: never a migration
   UAPqzTransfer: "multi",
   UAPqzTransferCompact: "multi",
   UAPqzUnshield: "burn",
@@ -2636,8 +2639,9 @@ export function pqzDebitProofOf({ topics, data }) {
 
 /** Group 3g (KV-8, KV-9): what a wallet checks of a PQZ debit against the debited UA's current version (`pqzKeyOf(fromUA)`), before
  *  it signs. `keyVersion == current`: every debit, a self-transfer refused (`SelfTransfer`). Stale: only the migration (op 1 to
- *  itself) and a refresh (a burn of 0 with no recipient) (`StaleKeyVersion`). Above current: `KeyVersionUnknown`. Returns
- *  `{ kind: 'debit' | 'migration' | 'refresh', keyVersion, current, show }`, `show` what the wallet shows. */
+ *  itself) and a refresh (a burn of 0 with no recipient) (`StaleKeyVersion`). Above current: `KeyVersionUnknown`. The pool's
+ *  hidden deposit (PQP-0020) pays `POOL_SINK` only (`PoolSinkRequired`, as the contract), at the current version only. Returns
+ *  `{ kind: 'debit' | 'migration' | 'refresh' | 'poolDeposit', keyVersion, current, show }`, `show` what the wallet shows. */
 export function checkPqzDebit(td, { current }) {
   const op = PQZ_DEBITS[td?.primaryType];
   if (!op) refuse("this is not a PQZ debit");
@@ -2645,6 +2649,10 @@ export function checkPqzDebit(td, { current }) {
   const [v, cur] = [BigInt(keyVersion), BigInt(current)];
   if (v > cur) refuse(`KeyVersionUnknown: version ${v} is above the current version ${cur}`);
   const debit = { keyVersion: v, current: cur };
+  if (op === "poolDeposit") {
+    if (!same(toUA, POOL_SINK)) refuse("PoolSinkRequired: a pool deposit pays the pool's sink, no other payee");
+    if (v === cur) return { ...debit, kind: "poolDeposit", show: `deposits from version ${v} into the pool` };
+  }
   if (op === "single" && same(fromUA, toUA)) {
     if (v === cur) refuse("SelfTransfer: a transfer to yourself at the current version");
     return { ...debit, kind: "migration", show: `moves the balance of version ${v} to version ${cur}` };

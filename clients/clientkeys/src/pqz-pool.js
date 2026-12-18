@@ -333,7 +333,7 @@ export function foldMemoHash(m1, commitment, delivery) {
 }
 
 /// `POOL_SINK` (PQP-0005): the reserved id step 1's transfer names as `toUA`
-export const POOL_SINK = hex(keccak_256(utf8ToBytes("scaas.pqz.pool.sink.v1")));
+export { POOL_SINK } from "./evm.js"; // defined there: `checkPqzDebit` needs it, and this module imports that one
 /// the pool entries' EIP-712 domain: the PQZ token's salted one
 export const POOL_DOMAIN_NAME = "SCaaS PqzToken";
 const ZERO_ADDRESS = "0x" + "00".repeat(20);
