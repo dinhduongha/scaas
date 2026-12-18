@@ -349,6 +349,10 @@ if [ -z "$SCOPE" ]; then
     esac
     case " $GROUPS " in *" pqzpool "*)
         step "/pqzpool" "" "" sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
+        # e2e.py's artifacts with the wallet pqzpool grants bit 5 (OnchainWallet; forge does nothing when they are current)
+        step "/pqzpool" "" "" env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e script/release.sh \
+            forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol script/onchain/OnchainWallet.sol ||
+            fail "forge build of e2e.py's artifacts"
         ;;
     esac
 fi
