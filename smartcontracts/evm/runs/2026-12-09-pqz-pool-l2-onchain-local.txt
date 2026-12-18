@@ -1,0 +1,51 @@
+# pqz-pool L2 Task 29: the on-chain run's group `pqzpool`, target local (a fresh anvil, chain 31337, for matrix.sh's
+# Step 5 deploy; the PQ groups on the local Nethermind copy, chain 22779). Contracts and driver UNAUDITED.
+# copy: COPY=<repo>/scratchpad/onchain-copy (matrix.sh inits it fresh), COPY_PROJECT=pqzpool, COPY_PORT=18546,
+#   COPY_SUBNET=10.76.23; by hand (the plan's open item 2, matrix.sh's defaults predate ops 8-15 and the pool schedule):
+#   COPY_ENGINE=pqz-core/nethermind/chain/engine-pqz.json, COPY_IMAGE=scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096
+#   (built from this branch, pqz-core/nethermind/runs/2026-12-17-image-pooll2-n2304-kmax4096.txt), genesis.pqz0.json,
+#   set n2304-kmax4096. RPC_SCAAS_TESTNET=http://127.0.0.1:9. Phases: precompile (PQ_TEST_PROFILE_JSON, the ML-DSA
+#   precompile wrapper) and cache (no profile: poolAssocStep() = 2 on the cache-path registry), one e2e.py deploy each.
+
+step | commit | rc | counts
+red: sched.py self-test before ALL lists pqzpool | 8eef1caa6^ + work tree | 1 | GROUP_UNKNOWN: 'pqzpool' is not a matrix group
+red: the seed list's pool entries with no reason, before the group | 8eef1caa6^ + work tree | - | 46 PQZ pool entries NO REASON RECORDED (11 + 11 + 12 + 12), mtxPqzPoolExclude under a stale reason
+matrix.sh local MATRIX_GROUPS="pq pqoff" (t29a) | 8eef1caa6 | 1 | pq txs 75/75, deployTokenImplementation(kind 13, 1) refused at pq.py's 60 M ceiling (the call is 62,139,894); fixed in 5f91a579e
+matrix.sh local MATRIX_GROUPS="pq pqoff pqzpool" (t29b) | 5f91a579e | 1 | pq, pqoff and pqzpool's cache phase: registerMsig erin UAKeyData(0x0120) (below); pqzpool's precompile phase: no OnchainWallet artifact; both pqzpool causes fixed in c6d0cb970
+matrix.sh local MATRIX_GROUPS="pqzpool" (t29c) | c6d0cb970 | 0 | pqzpool ok: txs 581/581, negatives 361/361 (6870 s); precompile 426 txs, 335 negatives; cache 155 txs, 26 negatives
+green: the PQZ pool entries with no reason (coverage.py note --net local over t29c) | c6d0cb970 | - | 0; mtxPqzPoolExclude called (GovernanceRouter 1 / 1); poolExclude on kinds 12 / 13 reached inside the issuer seat's forwarder (trace), notrun.json's reason
+mutants' positive control: pqzpool.py --phase precompile --reuse <registry B> PQZPOOL_ONLY="D C L" on the pqzpool copy | c6d0cb970 | 0 | 504 records, 0 FAIL; but the router's mtxPqzPoolExclude NO REASON RECORDED (the reused deploy's router booked without a label); fixed in c1ed51c72
+the control again, PQZPOOL_ONLY="L" | c1ed51c72 | 0 | 166 records, 0 FAIL; GovernanceRouter 1 / 1 called, no mtxPqzPoolExclude row
+G-size | c6d0cb970 | - | no src/ change: unchanged
+G-docs | c6d0cb970 | 0 | docs_check check 0 errors, paths 0
+G-fmt | c6d0cb970 | 1 | format.sh --check py: pqz-core/nethermind/pool-evm-bounds/bounds.py only (Task 26, 74c3bf0dc; a pqz-core file, left to the controller); this task's files clean
+
+## open, not run by this task
+# - the whole on-chain run on local (every group) once: not run. pq and pqoff fail on local at registerMsig erin
+#   (2-of-2 ML-DSA-65 msig, w 11.9 M, over the registrable w 10,195,070 at n2304-kmax4096 since debit_min_gas moved to
+#   6,359,000, a22d04bdd) on the cache-path registry the local copy deploys without a profile; the same refusal is in
+#   Task 28's pool-e2e run. Pre-existing, outside this task's files (pq.py / e2e.py's UA list): a controller item.
+#   pqzpool's cache phase books erin's refusal as the expected UAKeyData(0x0120) and rebuilds the remaining UAs.
+# - the Zether pool rows are NO REASON RECORDED in a run of pqzpool alone (their group zetherpool did not run).
+
+## per record file (coverage.py note --net local)
+records | txs | status 1 | max gasUsed | calls ok | negatives
+pqzpool-cache | 155 | 155 | 62,139,870 | 0 / 0 | 26 / 26
+pqzpool-precompile | 426 | 426 | 92,452,226 | 0 / 0 | 335 / 335
+
+## the coverage rows of the four PQZ kinds and the router (local: state-changing called / reached / views reached;
+## the views are read on the copy by the group itself, the views group reads anvil's contracts)
+tokens | NormalPqzToken | 187 | 72 | 14 / 14 / 0
+tokens | WrappedPqzToken | 233 | 98 | 13 / 13 / 0
+tokens | NormalPqzRegulatedToken | 211 | 88 | 15 / 16 / 0
+tokens | WrappedPqzRegulatedToken | 257 | 114 | 14 / 15 / 0
+governance | GovernanceRouter | 83 | 70 | 1 / 1 / 0
+
+## the heaviest pool entries (receipt gasUsed on the copy: regular + state, each alone in its block)
+36,822,616 | precompile | D-k5 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 228,456 B)
+36,817,173 | precompile | R-k13 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,912 B)
+36,814,890 | precompile | R-k12 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,816 B)
+36,794,567 | precompile | D-k4 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,112 B)
+34,157,315 | cache | P2-k12 row 0 step 1 (op 1 to the sink, pqz_prove)
+33,100,031 | precompile | D-k5 row 15 RAGEQUIT-HID (op 12, the stage's proof 205,528 B)
+1,466,492 | cache | P2-k12 row 11 mtxPqzPoolExclude(3) through the GovernanceRouter, fee 0
