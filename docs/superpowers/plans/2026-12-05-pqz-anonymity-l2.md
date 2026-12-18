@@ -591,6 +591,13 @@ checks over the whole.
     (e) *The default set's whole `forge build`.* It runs once more at 4 GB, because the 3 GB cap killed it.
     (f) *`mutants_lib`'s parallel lanes.* A task with an expected-to-survive control row is refused by name
     (`LANES_CONTROL`) instead of counted wrongly; such a task runs serially.
+    (g) *Task 30's `msig` row* (2026-12-19). Its members come from the search over the deployed caps
+    (`script/DeployBase.sol`) and the kinds the driver signs, `p256` and `bls12381-minsig` added: at `n2304-kmax4096`
+    `w` 10,139,611, inside C0's band and below C1's (from 10,154,921). The band's upper end 10,195,070 is
+    `registrable_w`'s arithmetic at one 3,328 B signature slot, reached by no member set of deployed kinds: it and C1's
+    band stay covered by the bound's arithmetic, not by a landed transaction. No cap of the run's own registry: that is
+    no deployed configuration. The self-test pins the search's maximum, over the signed kinds and over every deployed
+    kind, so a new kind or cap moves the row.
 
 ## Size and gas: where this plan stops for the owner
 

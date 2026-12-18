@@ -8,8 +8,10 @@ red (Step 2)  | before 6500a588b | 2 | `ragequitfit.py self-test`: no such file
 self-test     | 6500a588b        | 0 | 25 checks ok
 mutants       | 6500a588b        | 0 | 5 mutants, 5 killed, 0 survived (runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
 image n2048   | 051ab596b        | 0 | scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024 (build-image.sh, PQZ_SET=n2048-kmax1024)
-self-test     | dc5d41a9c        | 0 | ragequitfit.py ok; ragequitfit_chain.py ok (every kind's signature by clientkeys' verifyUA); e2e.py --self-test 0 failures
-mutants       | 906836b08, dc5d41a9c | 0 | 23 mutants, 23 killed after one test fix (below)
+self-test     | f02871a54        | 0 | ragequitfit.py ok; ragequitfit_chain.py ok (each PQ kind's, p256's and bls12381-minsig's signature by clientkeys' own verify); e2e.py --self-test 0 failures
+mutants       | f02871a54        | 0 | 28 mutants, 28 killed, 0 survived (below)
+provers       | 906836b08        | 0 | pqz-pool-vectors and pqz_prove built at n2304-kmax4096 and n2048-kmax1024
+stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHAIN A0C1L0U1 mds) and RAGEQUIT-HID@public (A0C0L0U0 mds, A0C1L0U1 p2) at denomination 78187493530 prove and fill; at 1000000 refused by name
 
 ## the rows (ragequitfit.py rows --set <set>; read from pool-ceilings.json, priced by the record's schedule)
 set            | rows | single-key | msig | hidden unfit
@@ -19,8 +21,8 @@ The public msig rows at n2304-kmax4096 p2 are overFigure (figure 2,538,058 / 2,5
 band the owner accepted (over the 7825-margin figure, under 2^24); they are expected to land.
 
 ## mutants (POOL_TASK=30 and controller call 28's erin rule; runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
-At 906836b08: 23 mutants, 22 killed, fit-auth-any-ua survived (the test's trace held the depositor's frame first). The test
-puts another UA's frame first at dc5d41a9c; there the 14 fit- mutants again: 14 killed. The other nine are of 906836b08.
+At f02871a54: 28 mutants, 28 killed, 0 survived. (At 906836b08 fit-auth-any-ua survived: the test's trace held the depositor's
+frame first; the test puts another UA's frame first since dc5d41a9c.)
 fit-any-revert-is-cap          | killed | an unfunded sender is not the cap: FAIL
 fit-accepted-unfit-ok          | killed | an unfit row that lands: ACCEPTED_UNDER_BOUND
 fit-control-not-required       | killed | a refusal without its landed control: NO_CONTROL
@@ -30,7 +32,7 @@ fit-call-at-cap-is-cap         | killed | out of gas at 2^24 exactly may be the 
 fit-auth-any-ua                | killed | gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization 4,000,000 and its verifiers 3,600,000 from th
 fit-gap-without-length-charge  | killed | gap: 96 B of padded calldata at 16 gas and op 12's length charge; at_max: the measured regular gas plus the gap
 fit-no-calldata-floor          | killed | at_max: the calldata floor where it is larger
-fit-msig-no-debit-bound        | killed | msig_shape: 8 members, w 11,240,484 inside the registry's limit; an msig over the debit bound does not fit
+fit-msig-no-debit-bound        | killed | msig_shape: 8 members, w 11,240,484 inside the registry's limit; an msig over the debit bound does not fit; n2304-kmax4096: the largest msig of the ki
 fit-msig-classical-holder      | killed | an msig of classical members alone is no PQZ holder
 fit-coverage-skips-missing     | killed | coverage: a row not run is listed by name
 fit-coverage-no-max-length     | killed | coverage: over 2^24 at the maximum proof length is a finding (IndexError: none found)
@@ -38,8 +40,13 @@ fit-engine-without-base        | killed | engine(n2304-kmax4096) = engine-pqz.js
 chain-control-after-unfit      | killed | n2048-kmax1024 soft: each unfit row after its control; n2304-kmax4096 soft: each unfit row after its control
 chain-shape-auditor-dropped    | killed | token_cfg: the matrix, the ragequit mode, the one denomination and the auditor of the shape
 chain-one-key-part             | killed | mldsa87 holder: its three key parts cached, register, storePqzPop; asked again, nothing sent
-chain-offchain-proves-key      | killed | fndsa1024 holder without a 0x0142 verifier: register alone, its key unproven; msig holder: its 6 members registered, then registerMsig, w 10,050,484 o
+chain-offchain-proves-key      | killed | fndsa1024 holder without a 0x0142 verifier: register alone, its key unproven; msig holder: its 5 members registered, then registerMsig, w 10,139,611 o
 chain-first-line-wins          | killed | the state file: a row's last line wins
+fit-msig-without-p256          | killed | n2304-kmax4096: the largest msig of the kinds signed here: w 10,105,484, ['bls12381-minsig', 'fndsa512', 'fndsa512', 'mldsa44', 'p256']
+fit-deployed-kind-skipped      | killed | deployed_kinds: the caps of DeployBase.sol, 19 member kinds; n2304-kmax4096: over every deployed kind: w 10,139,611, ['bip340', 'bls12381-multi', 'fnd
+fit-msig-any-cap               | killed | deployed_kinds: the caps of DeployBase.sol, 20 member kinds; n2304-kmax4096: the largest msig of the kinds signed here: w 10,115,484, ['bls12381-minsi
+chain-msig-row-unchecked       | killed | a registry whose caps are not the deployed ones refused
+chain-pop-signed-as-signature  | killed | bls12381-minsig: the signature and the PoP, clientkeys ua-verify.js accepts both and neither for another message
 e2e-falcon-signs-hash          | killed | fndsa512: 666 B over (purpose, digest), clientkeys verifyUA accepts it; fndsa1024: 1280 B over (purpose, digest), clientkeys verifyUA accepts it
 erin-budget-only               | killed | msig2_fits n2816-kmax65536 0x0130 cap 4,250,000 = False
 erin-no-budget                 | killed | msig2_fits: the verify budget alone refuses
@@ -67,7 +74,7 @@ rows a set     | soft 72, precompile 36 of the record + 24 new (Falcon on its pr
                  (the soft rows on OFFCHAIN tokens, which pay no op 12: each expected to land)
 depositors     | one a kind, from fixed labels: ML-DSA-44 / 65 / 87 (the cached key's 1 / 2 / 3 parts), Falcon-512 / 1024, and
                  an n-of-n msig whose members are the search's largest worst case the registry admits on that chain's caps
-                 (n2304-kmax4096: w 10,050,484 of the 10,195,070 registrable; n2048-kmax1024: 9,032,626 of 9,091,586)
+                 (the msig row's w, below)
 a row          | its own kind 4 token, a public deposit of the stage's ragequit note by the depositor, the ragequit's
                  proof, then the signed call by eth_estimateGas and by eth_call with 2^24 + 24,000,000 gas (room for the
                  state gas, so a refusal is the regular part's); a call that runs is sent alone in its block and the
@@ -81,17 +88,17 @@ Differences from the plan's text, for the reviewer:
 - a cap refusal may read UAVerifyGas() (a signature check that would start with less gas than it must hand over) beside
   `out of gas`; it counts only at 2^24 + the state gas's room, after the row's control landed.
 
-## open for the controller before the chain run: the msig row's w
-The plan asks the msig at the largest w registration admits, the n2304-kmax4096 band 10,119,901 .. 10,195,070 (C1: from
-10,154,921) with its upper end. 10,195,070 is pool_ceilings.registrable_w, taken at one 3,328 B signature slot (MSIG_A); a
-real member set carries its own bytes and adds up only the deployed caps. The search over the kinds this driver signs
-(five post-quantum, secp256k1) reaches w 10,050,484 (below the band); with p256 and bls12381-minsig also, 10,139,611 (inside
-C0's band, below C1's). As built, the msig row does not reach the band. Options:
-  (a) keep 10,050,484, the band left to the bound's arithmetic;
-  (b) add p256 and bls12381-minsig members (two more verifiers and signers): 10,139,611;
-  (c) give secp256k1 a cap of the run's own registry, not a deployed one: {fndsa1024, secp256k1 at 4,774,586} is exactly
-      10,195,070, but its real gas is far under its w (one Falcon-1024 and one ecrecover).
-Not chosen here. At n2048-kmax1024 there is no band; the search's 9,032,626 is one mldsa87 member.
+## the msig row's w (ruled 2026-12-19: controller call 28 (g))
+n2304-kmax4096 | w 10,139,611 | 5-of-5 bls12381-minsig, fndsa512, fndsa512, mldsa44, p256 | inside C0's band (from 10,119,901)
+n2048-kmax1024 | w  9,032,626 | 1-of-1 mldsa87 | no band at this set
+The search is over the caps of script/DeployBase.sol, one-level n-of-n sets of at most 8 members, and the eight kinds the
+driver signs (p256 and bls12381-minsig by clientkeys' scripts/ua-signers.mjs, checked by its src/ua-verify.js). The run
+refuses a registry whose caps give another set (FIT_MSIG_ROW).
+The band's upper end 10,195,070 is registrable_w's arithmetic at one 3,328 B signature slot; no member set of deployed kinds
+reaches it. It and C1's band (from 10,154,921) stay covered by the bound's arithmetic, not by a landed transaction.
+Over every deployed kind the maximum is a little higher, with bls12381-multi members, which the driver does not sign:
+10,140,484 at n2304-kmax4096 (+873; bip340 or another 50,000 kind, bls12381-multi, fndsa1024, mldsa44; the same band) and
+9,045,484 at n2048-kmax1024 (+12,858). Both maxima are pinned in the self-test.
 
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
