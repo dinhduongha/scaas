@@ -192,6 +192,11 @@ def jobs_of(env=os.environ):
     return int(v)
 
 
+def is_control(m):
+    """a row marked "survives" (run): a control, not scored"""
+    return m[4:5] == ("survives",)
+
+
 def _outcome(p, text, ex):
     if p.timeout:
         return G.outcome(p, "killed")
@@ -218,12 +223,15 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
     if unknown:
         print(f"[mutants] {task}: FAIL not in the task's list, nothing written: {' '.join(unknown)}")
         return 2
+    sel = [(k, m) for k, m in enumerate(mutants, 1) if not only or m[0] in only]
+    if ctl := [m[0] for _, m in sel if is_control(m)]:  # scored by the serial run alone (main sends it there)
+        print(f"[mutants] {task}: FAIL LANES_CONTROL a control row runs serially, nothing written: {' '.join(ctl)}")
+        return 2
     out = Path(__file__).with_name(f"{prefix}-{task}-mutants.txt")
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(
         ["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
     ).stdout.strip()
-    sel = [(k, m) for k, m in enumerate(mutants, 1) if not only or m[0] in only]
     G.refuse_dirty([f for _, m in sel for f, _, _ in m[1]], ROOT)
     jobs = max(1, min(jobs, len(sel)))
     t0 = time.monotonic()
@@ -359,7 +367,8 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
         f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
         f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded"
     )
-    out.write_text(f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n")
+    batch = f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n"
+    out.write_text((out.read_text() if only and out.exists() else "") + batch)  # as `run`: a named run adds its batch
     print(summary)
     print(f"[mutants] {task}: wall {time.monotonic() - t0:.0f} s with {jobs} lane(s)", flush=True)
     return 0 if counts["killed"] == total else 1
@@ -383,11 +392,12 @@ def main(task, mutants, prefix="2026-11-21-avax-dot-arweave", lanes=None, local_
     if mode == "run":
         only = set(sys.argv[2:]) or None
         sel = [m for m in mutants if not only or m[0] in only]
-        if lanes is not None and sel and lanes.fits(sel):
+        if lanes is not None and sel and lanes.fits(sel) and not any(map(is_control, sel)):
             sys.exit(run_lanes(task, mutants, only, prefix, lanes, jobs_of()))
         if lanes is not None:
             print(
-                f"[mutants] {task}: a mutant outside smartcontracts/ or an at-set.sh mutants command: serial, in the work tree"
+                f"[mutants] {task}: a control row, or a mutant outside smartcontracts/ or an at-set.sh mutants command: "
+                "serial, in the work tree"
             )
         sys.exit(run(task, mutants, only, prefix))
     print("modes: check | run [name…]")
