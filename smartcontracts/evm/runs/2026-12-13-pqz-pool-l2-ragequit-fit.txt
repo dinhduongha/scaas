@@ -81,6 +81,18 @@ Differences from the plan's text, for the reviewer:
 - a cap refusal may read UAVerifyGas() (a signature check that would start with less gas than it must hand over) beside
   `out of gas`; it counts only at 2^24 + the state gas's room, after the row's control landed.
 
+## open for the controller before the chain run: the msig row's w
+The plan asks the msig at the largest w registration admits, the n2304-kmax4096 band 10,119,901 .. 10,195,070 (C1: from
+10,154,921) with its upper end. 10,195,070 is pool_ceilings.registrable_w, taken at one 3,328 B signature slot (MSIG_A); a
+real member set carries its own bytes and adds up only the deployed caps. The search over the kinds this driver signs
+(five post-quantum, secp256k1) reaches w 10,050,484 (below the band); with p256 and bls12381-minsig also, 10,139,611 (inside
+C0's band, below C1's). As built, the msig row does not reach the band. Options:
+  (a) keep 10,050,484, the band left to the bound's arithmetic;
+  (b) add p256 and bls12381-minsig members (two more verifiers and signers): 10,139,611;
+  (c) give secp256k1 a cap of the run's own registry, not a deployed one: {fndsa1024, secp256k1 at 4,774,586} is exactly
+      10,195,070, but its real gas is far under its w (one Falcon-1024 and one ecrecover).
+Not chosen here. At n2048-kmax1024 there is no band; the search's 9,032,626 is one mldsa87 member.
+
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
 FIT_STATE_MISSING rc 1 | run with a prover older than its sources -> FIT_BUILD POOL_VECTORS_STALE rc 1
