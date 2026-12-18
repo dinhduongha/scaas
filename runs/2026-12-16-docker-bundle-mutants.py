@@ -676,9 +676,12 @@ R3 = [
 ]
 
 TASKS = {"1": T1, "2": T2, "3": T3, "5": T5, "A": A, "6": T6, "6t": T6T, "7": T7, "R": R, "R1": R1, "R2": R2, "R3": R3}
+# their baselines need the images, a Nethermind copy and the e2e (ARCH-POS-0032: the machine's): CI's sweep names their
+# committed records (runs/mutants_lib.py, MUTANTS_CI)
+LOCAL_ONLY = {"A", "6", "6t", "7"}
 
 if __name__ == "__main__":
     task = os.environ.get("DB_TASK", "")
     if task not in TASKS:
         sys.exit(f"DB_TASK must be one of {sorted(TASKS)}")
-    main(task, TASKS[task], prefix="2026-12-16-docker-bundle")
+    main(task, TASKS[task], prefix="2026-12-16-docker-bundle", local_only=LOCAL_ONLY)
