@@ -632,11 +632,15 @@
          "gas": 152019
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 152019
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 152019
         }
        ],
-       "figure": 10713418,
+       "figure": 10561399,
        "status": "resolved"
       },
       {
@@ -702,11 +706,15 @@
          "gas": 152019
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 152019
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 152019
         }
        ],
-       "figure": 10713418,
+       "figure": 10561399,
        "status": "resolved"
       }
      ]
@@ -779,11 +787,15 @@
          "gas": 103372
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 103372
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 103372
         }
        ],
-       "figure": 10795712,
+       "figure": 10692340,
        "status": "resolved"
       },
       {
@@ -849,11 +861,15 @@
          "gas": 103372
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 103372
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 103372
         }
        ],
-       "figure": 10795712,
+       "figure": 10692340,
        "status": "resolved"
       }
      ]
@@ -4788,11 +4804,15 @@
          "gas": 106744
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 106744
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 106744
         }
        ],
-       "figure": 10497534,
+       "figure": 10390790,
        "status": "resolved"
       },
       {
@@ -4858,11 +4878,15 @@
          "gas": 106744
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 106744
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 106744
         }
        ],
-       "figure": 10497534,
+       "figure": 10390790,
        "status": "resolved"
       }
      ]
@@ -4935,11 +4959,15 @@
          "gas": 155391
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 155391
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 155391
         }
        ],
-       "figure": 10462748,
+       "figure": 10307357,
        "status": "resolved"
       },
       {
@@ -5005,11 +5033,15 @@
          "gas": 155391
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 155391
+        },
+        {
          "item": "H_5(association leaf) in Solidity",
          "gas": 155391
         }
        ],
-       "figure": 10462748,
+       "figure": 10307357,
        "status": "resolved"
       }
      ]

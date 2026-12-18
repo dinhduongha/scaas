@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The mutants of the L2 review's fixes (review round 2, 2026-12-18): one per new check, named by the finding's id. Loaded by
-runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling. The node and client rows are the list
+runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling. The node, client and Python rows are the list
 `review2`, the contract rows `review2c` (forge lanes and cargo do not mix in one run)."""
 
 PQZ = "scaas-node/src/pqz.rs"
@@ -62,4 +62,10 @@ MUTANTS = [
     js("c4-migration-again", '  UAPqzPoolDepositHidden: "poolDeposit",', '  UAPqzPoolDepositHidden: "single",'),
     js("c4-any-payee", SINK, SINK.replace("!same(toUA, POOL_SINK)", "false")),
     js("c4-stale-deposit", "    if (v === cur) return { ...debit, kind: \"poolDeposit\"", "    return { ...debit, kind: \"poolDeposit\""),
+    (
+        "d2-label-once",
+        [("pqz-core/nethermind/pool_ceilings.py", "(LABEL, LABEL, ASSOC_LEAF)", "(LABEL, ASSOC_LEAF)")],
+        "python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_solidity_hashes_in_execution",
+        "test_solidity_hashes_in_execution",
+    ),
 ]

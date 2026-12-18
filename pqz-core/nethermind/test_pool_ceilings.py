@@ -252,7 +252,8 @@ class PoolCeilings(unittest.TestCase):
 
     def test_solidity_hashes_in_execution(self):
         """final review C-2: every entry that builds its statement's label from the deposit record carries H_6 once, the
-        stored-node step 2 its association leaf's H_5 once more, at its matrix's bound; no other entry a hash"""
+        stored-node step 2 its association leaf's H_6 again and H_5 (PqzPoolExitLib.assocLeaf, review D-2), each at its
+        matrix's bound; no other entry a hash"""
         ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
         b = self.bounds()
         j = P.compute(prices=ps, bounds=b)
@@ -263,7 +264,7 @@ class PoolCeilings(unittest.TestCase):
                 if rel in ("NOTE-IN", "RAGEQUIT-PUB", "RAGEQUIT-HID"):
                     want.append(("H_6(label) in Solidity", g))
                 if sh == "assoc-step-2":
-                    want.append(("H_5(association leaf) in Solidity", g))
+                    want += [("H_6(label) in Solidity", g), ("H_5(association leaf) in Solidity", g)]
                 got = [(e["item"], e["gas"]) for e in x["execution"] if e["item"].endswith("in Solidity")]
                 self.assertEqual(got, want, f"{s} {rel} {fl} {mx} {sh}")
 
