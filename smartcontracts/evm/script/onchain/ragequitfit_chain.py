@@ -24,6 +24,7 @@ PQZ_PROVE, POOL_VECTORS, DEPLOY_NAME, as e2e.py. Addresses and hashes only in th
 import argparse
 import json
 import os
+import subprocess
 import sys
 import traceback
 
@@ -37,10 +38,18 @@ import pool_e2e as P  # noqa: E402  (e2e.py's set: PQZ_SET)
 E, K = P.E, P.K
 NOTE = 0x0012_3456_789A  # the stage's ragequit note (pqz-core/pqzh/ligero fixture.rs rq_note's W)
 KIND = {"mldsa44": E.MLDSA44, "mldsa65": E.MLDSA65, "mldsa87": E.MLDSA87, "fndsa512": E.FNDSA512,
-        "fndsa1024": E.FNDSA1024, "secp256k1": E.SECP256K1}  # fmt: skip
+        "fndsa1024": E.FNDSA1024, "secp256k1": E.SECP256K1, "p256": 0x0101, "bls12381-minsig": 0x0106}  # fmt: skip
 SIG = {"mldsa44": 2_420, "mldsa65": 3_309, "mldsa87": 4_627, "fndsa512": 666, "fndsa1024": 1_280}
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 CLASSICAL_SIG = 1_024  # UARegistryRegLib._sigBytes of every classical kind
+VERIFIERS = {"p256": ("P256Verifier", None), "bls12381-minsig": ("BlsMinSigBls12381Verifier", "PairingVerifiers")}
+SCHEMES_JS = """
+const c = process.argv[1], S = await import(c + '/scripts/ua-signers.mjs'), V = await import(c + '/src/ua-verify.js');
+const a = JSON.parse((await import('node:fs')).readFileSync(0, 'utf8')), h = (x) => Uint8Array.from(Buffer.from(x, 'hex'));
+const s = S.SCHEMES[a.name], hex = (b) => Buffer.from(b).toString('hex'), sk = a.seed && BigInt('0x' + a.seed) % s.n;
+console.log(a.op === 'key' ? hex(s.keyData(sk)) : a.op === 'sign' ? hex(s.sign(sk, h(a.msg), { pop: a.pop }))
+  : V.verify(s.kind, a.pk, a.msg, a.sig, a.pop));
+"""
 
 
 def name_of(r):
@@ -80,6 +89,17 @@ def seed(label, n=32):
     return (E.kc(b"scaas.ragequitfit/", label) + E.kc(b"scaas.ragequitfit/2/", label))[:n]
 
 
+def scheme(op, name, **a):
+    """The classical kinds past secp256k1, by clientkeys: `key` (seed) and `sign` (seed, msg, pop) through its vector signers
+    (scripts/ua-signers.mjs), `verify` (pk, msg, sig, pop) through src/ua-verify.js, another code path. Test keys only."""
+    a = {k: v.hex() if isinstance(v, bytes) else v for k, v in a.items()} | {"op": op, "name": name}
+    r = subprocess.run(["node", "--input-type=module", "-e", SCHEMES_JS, "--", E.CK], input=json.dumps(a),
+                       capture_output=True, text=True)  # fmt: skip
+    if r.returncode:
+        raise RuntimeError(f"clientkeys {op} {name}: {r.stderr.strip()[-400:]}")
+    return r.stdout.strip() if op == "verify" else bytes.fromhex(r.stdout.strip())
+
+
 class Holders:
     """The run's UAs, each from a fixed label: registered once (a resumed run finds them by `kindOf`)."""
 
@@ -95,6 +115,12 @@ class Holders:
             k = int.from_bytes(seed(label), "big") % SECP_N
             x, y = E._mul(k)
             return x.to_bytes(32, "big") + y.to_bytes(32, "big"), dict(key=k)
+        name = next(n for n, k in KIND.items() if k == kind)
+        if name in VERIFIERS:
+            s = seed(label)
+            return scheme("key", name, seed=s), dict(
+                sign=lambda m, pop=False: scheme("sign", name, seed=s, msg=m, pop=pop)
+            )
         s = seed(label, 48 if kind in (E.FNDSA512, E.FNDSA1024) else 32)
         return self.pq.ml_pk(E.LEVEL[kind], s), dict(seed=s)
 
@@ -113,8 +139,12 @@ class Holders:
                              f"cacheExpandedKey {label} part {part}")  # fmt: skip
             h = {k: v for k, v in a.items() if k != "pqzPop"}
             m = E.portable("pop", kind=kind, ua=ua, **h)
-            pop = E.ecdsa(u.key, m) if kind == E.SECP256K1 else self.pq.ml_sign(
-                E.LEVEL[kind], u.seed, m if kind in E.FALCON else E.kc(E.TAG[kind], m))  # fmt: skip
+            if name in VERIFIERS:
+                pop = u.sign(m, pop=True)
+            elif kind == E.SECP256K1:
+                pop = E.ecdsa(u.key, m)
+            else:
+                pop = self.pq.ml_sign(E.LEVEL[kind], u.seed, m if kind in E.FALCON else E.kc(E.TAG[kind], m))
             g = E.reg_args(kind, pk, pop=pop, **({"pqzKey": a["pqzKey"], "pqzPop": proof} if pqz else {}))
             self.sd.send(self.reg, E.register_cd(g["args"], b""), f"register {label} ({kind:#06x})")
         self.prove(u, proof)
@@ -148,6 +178,10 @@ class Holders:
         caps = {n: (get("verifyCap(uint16)", k), SIG.get(n, CLASSICAL_SIG), n in SIG) for n, k in KIND.items()}
         lim = get("verifyBudget()"), get("txGasCap()"), E.PG.debit_min_gas(K.SET)
         w, ms = R.msig_shape(caps, *lim)
+        if (w, ms) != R.msig_row(K.SET):
+            raise SystemExit(
+                f"FIT_MSIG_ROW: w {w:,} of {ms} on this registry, {R.msig_row(K.SET)} on the deployed caps"
+            )
         E.log(f"msig depositor: {len(ms)}-of-{len(ms)} {', '.join(ms)}; worst case w {w:,} (registrable: "
               f"{R.registrable(K.SET):,})")  # fmt: skip
         us = sorted((self.single(n, f"msig-{i}-{n}", pqz=False) for i, n in enumerate(ms)), key=lambda u: u.ua)
@@ -319,6 +353,8 @@ def run(a):
         raise SystemExit(f"FIT_SET: --set {a.set}, PQZ_SET {K.SET}")
     E.RPC = a.rpc
     E.EXTRA_KINDS, E.NO_PQZ, E.ZERO_DEP = (2, 3, 4), a.config == "offchain", a.config == "offchain"
+    dk = R.deployed_kinds()
+    E.EXTRA_CLASSICAL = tuple((KIND[n], *v, dk[n][0]) for n, v in VERIFIERS.items())
     E.SKIP_KINDS |= {0, 5, 12, 13}
     dep, _ = load(a.state)
 
@@ -433,6 +469,15 @@ def self_test():
         if n in SIG:
             ok = len(sig) == SIG[n] and E._ck("verify", name=n, pk=pk, purpose=P.P_POOL, digest=dg, sig=sig) == "true"
             want(ok, f"{n}: {len(sig)} B over (purpose, digest), clientkeys verifyUA accepts it")
+        elif n in VERIFIERS:
+            m, pm = E.ua_msg(k, P.P_POOL, dg), E.kc(b"a pop message")
+            ok = scheme("verify", n, pk=pk, msg=m, sig=sig, pop=False) == "true"
+            ok &= scheme("verify", n, pk=pk, msg=pm, sig=u.sign(pm, pop=True), pop=True) == "true"
+            ok &= scheme("verify", n, pk=pk, msg=pm, sig=sig, pop=False) == "false"
+            want(
+                ok,
+                f"{n}: the signature and the PoP, clientkeys ua-verify.js accepts both and neither for another message",
+            )
         else:
             want(len(sig) == 65, f"{n}: a 65-byte ECDSA signature")
     ms = [E.UA(name=str(i), kind=KIND[n], ua=bytes([i]) * 32, **H.key(KIND[n], f"m{i}")[1])
@@ -445,14 +490,14 @@ def self_test():
     # the holders' registrations against a registry stand-in (the soft path's caps): what is sent, in order
     sent, call0 = [], E.call
     caps = {E.MLDSA44: 4_250_000, E.MLDSA65: 5_950_000, E.MLDSA87: 8_850_000, E.FNDSA512: 2_500_000,
-            E.FNDSA1024: 5_250_000, E.SECP256K1: 50_000}  # fmt: skip
+            E.FNDSA1024: 5_250_000, E.SECP256K1: 50_000, KIND["p256"]: 400_000, KIND["bls12381-minsig"]: 200_000}  # fmt: skip
 
     def stand_in(to, data, frm=None):
         sg, a = data[:4], data[4:]
         kind = int.from_bytes(a[:32], "big")
         if sg == E.sel("uaOf(uint16,bytes)"):
             n = int.from_bytes(a[64:96], "big")
-            return "0x" + E.kc(E.TAG[kind], a[96 : 96 + n]).hex()
+            return "0x" + E.kc(E.TAG.get(kind, b"another tag"), a[96 : 96 + n]).hex()
         out = {"kindOf(bytes32)": 0, "verifyCap(uint16)": caps.get(kind, 0), "verifyBudget()": E.BUDGET,
                "txGasCap()": 1 << 24, "pqzKeyOf(bytes32)": 0}  # fmt: skip
         v = next(v for k, v in out.items() if E.sel(k) == sg)
@@ -489,6 +534,12 @@ def self_test():
         want(ok and sent[-1][0] == E.sel(E.REGISTER_MSIG) and sum(x[0] == sels[1] for x in sent) == len(u.members),
              f"msig holder: its {len(u.members)} members registered, then registerMsig, w {u.w:,} of "
              f"{R.registrable(K.SET):,} registrable")  # fmt: skip
+        caps[E.FNDSA512] -= 50_000
+        try:
+            Holders(pq, Sent(), None, False).of("msig")
+            want(False, "a registry whose caps are not the deployed ones refused")
+        except SystemExit as e:
+            want("FIT_MSIG_ROW" in str(e), "a registry whose caps are not the deployed ones refused FIT_MSIG_ROW")
     finally:
         E.call = call0
         E.ML_CACHED.clear()

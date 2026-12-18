@@ -97,6 +97,7 @@ CAP_ML, CAP_PQZ, BUDGET = 200_000, 4_500_000, 12_000_000
 CAP_ML_CACHE = (4_250_000, 5_950_000, 8_850_000, 2_500_000, 5_250_000)
 ML_PARTS = {0x0130: 1, 0x0131: 2, 0x0134: 3}  # PqUA.mldsaParts
 EXTRA_KINDS = ()  # kinds j past ML-DSA-44 / -65 the registry also takes (pool L2 Task 30: 2, 3, 4)
+EXTRA_CLASSICAL = ()  # (kind, verifier contract, its source file or None, cap) beside secp256k1 (Task 30's msig members)
 NO_PQZ = False  # a chain without the PQZ precompile (Task 30's OFFCHAIN rows): no self-test read, no 0x0142 verifier
 AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are published, in place of sections 2-7
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
@@ -199,6 +200,8 @@ TAG = {
     FNDSA512: kc("scaas.ua.fndsa512.v1"),
     FNDSA1024: kc("scaas.ua.fndsa1024.v1"),
     SECP256K1: kc("scaas.ua.secp256k1.v1"),
+    0x0101: kc("scaas.ua.p256.v1"),
+    0x0106: kc("scaas.ua.bls12381-minsig.v1"),
     PQZ_MLWE: kc("scaas.ua.pqz-mlwe.v1"),
     MSIG: kc("scaas.ua.msig.v1"),
 }
@@ -1081,8 +1084,10 @@ def ua_msg(kind, purpose, digest):
 def ml_sig(pq, signer, purpose, digest):
     """`UASig{keyData: "", signature, members: []}` (a stored kind, CTR-UA-0017), the ML-DSA signature over `pq_msg =
     keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1). Falcon and
-    secp256k1 sign `ua_msg` itself."""
+    secp256k1 sign `ua_msg` itself; a signer with its own `sign` (Task 30's other classical kinds) signs by it."""
     m = ua_msg(signer.kind, purpose, digest)
+    if hasattr(signer, "sign"):
+        return [b"", signer.sign(m), []]
     if signer.kind == SECP256K1:
         return [b"", ecdsa(signer.key, m), []]
     return [
@@ -2011,6 +2016,7 @@ def run(kd, kr, ke):
     secv = D.deploy("Secp256k1Verifier", b"", label="Secp256k1Verifier")
     kinds = [(k, *v) for k, v in mlv.items()]
     kinds += ([(PQZ_MLWE, pqv, CAP_PQZ)] if pqv else []) + [(SECP256K1, secv, 50_000)]
+    kinds += [(k, D.deploy(name, b"", src=src), cap) for k, name, src, cap in EXTRA_CLASSICAL]
     require_release_gas("UARegistry")
     require_release_gas("UARegistryCoreLib")  # D.deploy links all four (D.linked)
     require_release_gas("UARegistryAuxLib")

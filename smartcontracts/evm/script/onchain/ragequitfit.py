@@ -138,12 +138,71 @@ def msig_fits(ms, caps, budget, tx_cap, debit):
 
 
 def msig_shape(caps, budget, tx_cap, debit, n=8):
-    """(w, members): the n-of-n msig (at most `n` members) of the largest worst case the registry admits."""
-    import itertools
+    """(w, members): the n-of-n msig (at most `n` members, one level) of the largest worst case the registry admits; of
+    equal ones the one of fewest members, then the first by name. A member only adds to w and to the calldata, so a set over
+    a limit is not grown. Kinds of equal figures count once, by the first name."""
+    ks, best = [k for k in sorted(caps) if k == min(x for x in caps if caps[x] == caps[k])], (0, 0, [])
 
-    best = max((c for k in range(1, n + 1) for c in itertools.combinations_with_replacement(sorted(caps), k)
-                if msig_fits(c, caps, budget, tx_cap, debit)), key=lambda c: (msig_w(c, caps), -len(c)))  # fmt: skip
-    return msig_w(best, caps), list(best)
+    def grow(i, ms):
+        nonlocal best
+        for j in range(i, len(ks)):
+            c = [*ms, ks[j]]
+            pq = [*c, next(k for k in ks if caps[k][2])]  # the limits alone: a classical set may still take a pq member
+            if not (msig_fits(c, caps, budget, tx_cap, debit) or msig_fits(pq, caps, budget, tx_cap, debit)):
+                continue
+            if msig_fits(c, caps, budget, tx_cap, debit):
+                best = max(best, (msig_w(c, caps), -len(c), c), key=lambda b: b[:2])
+            if len(c) < n:
+                grow(j, c)
+
+    grow(0, [])
+    return best[0], best[2]
+
+
+# the member kinds ragequitfit_chain.py signs: the five post-quantum ones, then clientkeys' scripts/ua-signers.mjs (controller
+# call 28, the ruling on the msig row's w)
+SIGNED = ("mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024", "secp256k1", "p256", "bls12381-minsig")
+
+
+def deployed_kinds():
+    """{kind: (verify cap, signature bytes, post-quantum)} of every registered single-record member kind the deploy enables
+    with no precompile for the PQ kinds: the caps of script/DeployBase.sol, the kinds of UAKinds.isMember, the bytes of
+    UARegistryRegLib._sigBytes, read from the sources. A member kind without a cap there is refused by name."""
+
+    def src(p):
+        with open(os.path.join(EVM, p)) as f:
+            return f.read()
+
+    num = lambda x: int(x.replace("_", ""), 0)  # noqa: E731
+    dep, lib = src("script/DeployBase.sol"), src("src/ua/UARegistryRegLib.sol")
+    kinds = {
+        k: int(v, 16)
+        for k, v in re.findall(r"uint16 internal constant (\w+) = (0x[0-9a-f]{4});", src("src/ua/UAKinds.sol"))
+    }
+    const = {k: num(v) for k, v in re.findall(r"uint64 internal constant (CAP_\w+) = ([\d_]+);", dep)}
+    rows = re.findall(r"KindConfig\(\s*UAKinds\.(\w+),[^;]*?(CAP_\w+|\b[\d_]+),\s*false,\s*0\s*\)", dep)
+    caps = {k: const[v] if v in const else num(v) for k, v in rows}
+    sig = {k: num(v) for k, v in re.findall(r"kind == UAKinds\.(\w+)\) return ([\d_]+);", lib)}
+    other = num(re.search(r"function _sigBytes\(.*?\n        return ([\d_]+);", lib, re.S).group(1))
+    out = {}
+    for k, v in kinds.items():
+        pq = 0x0130 <= v <= 0x013F
+        if not (0x0100 <= v <= 0x0119 or v == 0x0121 or pq):  # no native id, no nested msig, no Zether or PQZ key
+            continue
+        cap = const.get("CAP_" + k) if pq else caps.get(k)
+        if cap is None:
+            raise SystemExit(f"FIT_KIND_CAP {k}: no cap read from script/DeployBase.sol")
+        out[k.lower().replace("_", "-")] = (cap, sig.get(k, other), pq)
+    return out
+
+
+def msig_row(set_, kinds=SIGNED):
+    """`msig_shape` over the deployed kinds at the set (`kinds` None: all of them, signed here or not)."""
+    sys.path.insert(0, os.path.join(EVM, "script/pqz"))
+    import publish_guard
+
+    caps = {k: v for k, v in deployed_kinds().items() if kinds is None or k in kinds}
+    return msig_shape(caps, 12_000_000, CAP, publish_guard.debit_min_gas(set_))
 
 
 def gap(row, proof_len):
@@ -370,6 +429,22 @@ def self_test():
     )
     want(not msig_fits(["b", "b"], caps, 12_000_000, CAP, 6_359_000), "an msig over the debit bound does not fit")
     want(not msig_fits(["a", "a"], caps, 8_000_000, CAP, 0), "an msig over verifyBudget does not fit")
+    # the msig row's w: the deployed caps' own maximum, over the kinds signed here and over every deployed kind. A new kind
+    # or another cap moves one of these, so the row cannot go stale unseen (controller call 28)
+    dk = deployed_kinds()
+    want(dk["p256"] == (400_000, 1_024, False) and dk["bls12381-minsig"] == (200_000, 1_024, False)
+         and dk["fndsa1024"] == (5_250_000, 1_280, True) and set(SIGNED) <= set(dk) and len(dk) == 20,
+         f"deployed_kinds: the caps of DeployBase.sol, {len(dk)} member kinds")  # fmt: skip
+    for s, signed, every in (
+        ("n2304-kmax4096", (10_139_611, ["bls12381-minsig", "fndsa512", "fndsa512", "mldsa44", "p256"]),
+         (10_140_484, ["bip340", "bls12381-multi", "fndsa1024", "mldsa44"])),
+        ("n2048-kmax1024", (9_032_626, ["mldsa87"]),
+         (9_045_484, ["bls12381-multi", "bls12381-multi", "bls12381-multi", "fndsa1024", "fndsa512"])),
+    ):  # fmt: skip
+        want(
+            msig_row(s) == signed, f"{s}: the largest msig of the kinds signed here: w {msig_row(s)[0]:,}, {signed[1]}"
+        )
+        want(msig_row(s, None) == every, f"{s}: over every deployed kind: w {msig_row(s, None)[0]:,}, {every[1]}")
     # the OFFCHAIN rows and the kinds without a record row
     s = "n2304-kmax4096"
     off, soft = rows(s, offchain=True), [r for r in rows(s) if r["config"] == "soft"]
