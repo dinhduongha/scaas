@@ -40,7 +40,7 @@ The exact checks are PQP-0001 / PQP-0002 of
 (`test/pqz/pool/PqzPoolPublishOrder.t.sol`), and in the repository's harnesses, `script/pqz/PublishGuard.sol` and
 `script/pqz/publish_guard.py` with the kind 5 key rule on the registry line and the fresh deployment's continuation
 (`test/pqz/pool/PqzPoolRelease.t.sol`, `test/governance/GovDeploy.t.sol`, `script/test_publishers.py`;
-[pq-zero-knowledge.md §9.6](../contracts/pq-zero-knowledge.md#pqz-pool)). Zether: with its own round (branch
+[pq-zero-knowledge.md §9.9](../contracts/pq-zero-knowledge.md#pqz-pool)). Zether: with its own round (branch
 `zether-pool-l2`, [ARCH-POS-0031](ARCH-POS-0031.md)).
 **Why.** A pool nobody turns on hides nobody: the anonymity set of a token is the tokens' users, and a creator who
 leaves the field alone should get the protection, not lose it. One rule on every chain: the same all-zero config is

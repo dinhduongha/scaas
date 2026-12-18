@@ -378,3 +378,28 @@ Future<void> pqzCheckSet({required String deployedJson}) => _loaded(() => g.pqzC
 
 /// checkProven (no-oracle spec §4.14.8): an MPC quorum member's keyless check before a partial, no handle; {parts, sum}.
 Future<String> pqzCheck({required String requestJson}) => _loaded(() => g.pqzCheck(requestJson: requestJson));
+
+// zether-pool L3 Task 25 (ZAP-0076, ZAP-0079): the pool's entry points without a handle. The spend and viewing doors are
+// methods of their handles (`UaWallet.poolSpend`, `UaPoolSpend.call`, `UaPoolView.call`), the handles a command uses a
+// `UaPoolHandles` bundle (signers by position, a UA key, a Zether key, a payment KEM key).
+
+/// An empty handle bundle for a pool command.
+Future<g.UaPoolHandles> poolHandlesNew() => _loaded(g.poolHandlesNew);
+
+/// Loads the pool's keys from the release transcript, once per process (`UAPoolTranscript` for any other bytes).
+Future<void> poolKeysLoad({required List<int> transcript}) => _loaded(() => g.poolKeysLoad(transcript: transcript));
+
+/// The pool's commands: JSON `[{name, doors, fields}]`.
+Future<String> poolCommands() => _loaded(g.poolCommands);
+
+/// A free pool command (door 1): JSON in, JSON out.
+Future<String> poolCall({required String cmd, required String requestJson, required g.UaPoolHandles h}) =>
+    _loaded(() => g.poolCall(cmd: cmd, requestJson: requestJson, h: h));
+
+/// A registration's `args` -> `{calldata}`.
+Future<String> registryCalldata({required String argsJson}) => _loaded(() => g.registryCalldata(argsJson: argsJson));
+
+/// A viewing handle from an exported view key ([viewKey], a `SecretBytes` the caller disposes; never in the JSON) and
+/// [requestJson] `{named, kemRecords}`, and the import's JSON answer.
+Future<(g.UaPoolView, String)> poolViewImport({required SecretBytes viewKey, required String requestJson}) =>
+    _loaded(() => g.poolViewImport(viewKey: viewKey, requestJson: requestJson));

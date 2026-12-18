@@ -30,7 +30,8 @@ POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$REV" -- smartcontracts/vectors
 # the copy it is given again before cargo. A commit without scripts/vendor.sh in its tree builds without falcon-rs.
 # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
 git -C "$ROOT" archive "$REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
-    $(git -C "$ROOT" ls-tree -r --name-only "$REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+    $(git -C "$ROOT" ls-tree -r --name-only "$REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json \
+        smartcontracts/vectors/fndsa-multi/vectors.json) |
     tar -x -C "$T"
 if [ -f "$T/scripts/vendor.sh" ]; then
     { sh "$T/scripts/vendor.sh" install core && sh "$T/scripts/vendor.sh" check core; } >"$T/vendor.log" 2>&1 || {

@@ -377,3 +377,106 @@ fn a_relayed_build_names_its_signer_kind() {
     d["uaSigner"] = json!("ecdsa");
     assert!(err("proveTransferMulti", &d).contains("needs an `envelopeBinding`"));
 }
+
+/// zether-pool L3 Task 22 (ZAP-0053 (1)): the pool branch of the recovery. A commit-reveal deposit to the pool's sink
+/// (one receiver key, the token's `H_pool`; the memo's `toUA_1 = 0`) gives its `v` from the memo, the rebuilt record
+/// equal to the stored one; a non-zero marker and a changed ciphertext word are refused; an ordinary single-leg transfer
+/// keeps the ordinary comparison (its memo made to name `toUA = 0` is refused: the branch needs `H_pool`).
+#[test]
+fn pool_branch_recovers_a_compact_deposit() {
+    use zether_prover::curve::{encode_point, generator, Bls12381, Fr};
+    use zether_prover::elgamal::encrypt;
+    use zether_prover::keys::ZetherKey;
+    use zether_prover::pool::h_pool;
+    use zether_prover::zether::{prepare_pool_deposit, Binding, Header, TransferMode};
+    type C = Bls12381;
+    let token: [u8; 20] = hexb(&json!(TOKEN)).try_into().unwrap();
+    let uid = [0x24u8; 32];
+    let k = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+    let acc = encrypt(&k.y, 5000, &Fr::<C>::from(99u64)).unwrap();
+    let header = Header {
+        chain_id: 31337,
+        chain_uid: uid,
+        token,
+        binding: Binding::Direct,
+        send_counter: 4,
+        acc_seq: 1,
+        fee: 0,
+        beneficiary: [0; 32],
+        amount: 0,
+        recipient: [0; 32],
+        salt: [0; 16],
+        memo_hash: [0; 32],
+        valid_until_block: 100,
+    };
+    use rand_chacha::rand_core::SeedableRng;
+    let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(22);
+    let prep = prepare_pool_deposit(
+        &k,
+        header,
+        TransferMode::Hash,
+        h_pool(&uid, &token),
+        1234,
+        zether_prover::curve::G::<C>::default(),
+        acc,
+        5000,
+        &mut rng,
+    )
+    .unwrap();
+    let (rec, memo) = (prep.statement().bundles(), prep.memo().to_vec());
+    let q = |rec: &[u8], memo: &[u8]| {
+        json!({"curve": "bls12381", "key": key(0), "chainId": 31337, "chainUid": hx(&uid), "token": TOKEN,
+            "sendCounter": 4, "entry": hx(rec), "memo": hx(memo)})
+    };
+    // a refusal's text, or "" when the call answers (so a mutant fails the named assertion, not an unwrap)
+    let refused = |v: &Value| {
+        call("recoverTransfer", &v.to_string())
+            .err()
+            .unwrap_or_default()
+    };
+    let r = ok("recoverTransfer", &q(&rec, &memo));
+    assert_eq!(r["legs"][0]["amount"], json!("1234"), "pool deposit's v");
+    assert_eq!(
+        r["bundles"],
+        hx(&rec),
+        "the rebuilt record is the stored one"
+    );
+    // the ordinary branch: a single-leg commit-reveal transfer recovers; its memo's toUA made 0 is refused
+    let mut t = multi("bls12381");
+    t["recipients"] = json!([{"yTo": y("bls12381", 1), "amount": 1200}]);
+    let t = ok("proveTransferMulti", &t);
+    let from = from_storage("bls12381", &t, UID);
+    assert_eq!(
+        ok("recoverTransfer", &from)["legs"][0]["amount"],
+        json!("1200"),
+        "ordinary"
+    );
+    let mut zero = from.clone();
+    let mut m = hexb(&t["memo"]);
+    for (b, u) in m[16 + 1 + 8..16 + 1 + 40]
+        .iter_mut()
+        .zip(hexb(&ua("bls12381", 1)))
+    {
+        *b ^= u;
+    }
+    zero["memo"] = hx(&m);
+    assert!(
+        refused(&zero).contains("not the payload's"),
+        "an ordinary receiver with toUA 0"
+    );
+    // a non-zero marker: the memo's toUA_1 (plaintext offset 1 + 8) made non-zero
+    let mut m = memo.clone();
+    m[16 + 1 + 8 + 31] ^= 1;
+    assert!(
+        refused(&q(&rec, &m)).contains("names a toUA"),
+        "pool marker"
+    );
+    // one ciphertext word changed: C_out (after salt ‖ Y_t) replaced by a valid point
+    let p = 128;
+    let mut bad = rec.clone();
+    bad[16 + p..16 + 2 * p].copy_from_slice(&encode_point::<C>(&generator::<C>()));
+    assert!(
+        refused(&q(&bad, &memo)).contains("rebuilt record"),
+        "pool record"
+    );
+}

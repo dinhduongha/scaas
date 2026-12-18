@@ -26,14 +26,33 @@ anyhow = "1"
 # every PqzVerdict, its secret read raw from the keystore by eth-keystore (alloy's own keystore reader) and held in
 # Zeroizing; alloy's PrivateKeySigner (k256 0.13) signs nothing here. All three were already in Cargo.lock.
 eth-keystore = "=0.5.0"
+# review CX-1 / CX-2: the keystore read once, its decoded `EthKeystore` decrypted here by the same v3 scheme (eth-keystore's
+# `decrypt_key` reads the path a second time); the versions ua-rs already takes, no new lock entry
+aes = { version = "0.9.4", default-features = false }
+ctr = { version = "0.10.1", default-features = false }
+pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"] }
+scrypt = { version = "0.12.0", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+# review CX-7: O_NONBLOCK for the secret file's open (in the lock already)
+libc = "0.2"
 k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "arithmetic"] }
 zeroize = "1"
 async-trait = "0.1"
 axum = "0.8"
-pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust"] }
+# `fndsa-multi` (owner 2026-12-17, the docker bundle's review A-1 / F-2): pqz-ffi with the features of the Nethermind
+# image's library (pqz-core/nethermind/Dockerfile's ffi line, `pqzl-rust,set-<set>,fndsa-multi`). The verifier image's
+# library check (docker/scaas-pqz-verifier/Dockerfile) is on a sibling build of the same sources under pqz-ffi's own
+# lock; this crate links them resolved under its own Cargo.lock, which is exempt from the pinned Aerie lock until the
+# binary's own hash is pinned (owner ruling 9, ARCH-POS-0030 Change 2026-12-17; D5, PLANNED)
+pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust", "fndsa-multi"] }
 # the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
 scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
 pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
+# the post-quantum verdict key (VS-0014, verifier-pq-sign Task 1): ua-rs signs it (its per-key ML-DSA signer, no signing
+# code here); `wallet` for the signer and the BIP-39 derivation, `mlock` for its arena, never `vectors`. `wallet` brings
+# 34 lock entries (FROST, ML-KEM, AES-GCM, slh-dsa) for one signer (review B-6): a narrower ua-rs feature for the
+# per-key signer when ua-rs next changes its features; the source names only the signer (tests/pq_key.rs, F-3)
+scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["wallet", "mlock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }

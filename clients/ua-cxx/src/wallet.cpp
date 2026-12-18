@@ -19,6 +19,9 @@ void drop(ffi::LinkSession *p) noexcept { rust::Box<ffi::LinkSession>::from_raw(
 void drop(ffi::SeedBackup *p) noexcept { rust::Box<ffi::SeedBackup>::from_raw(p); }
 void drop(ffi::ZetherKey *p) noexcept { rust::Box<ffi::ZetherKey>::from_raw(p); }
 void drop(ffi::PqzKey *p) noexcept { rust::Box<ffi::PqzKey>::from_raw(p); }
+void drop(ffi::PoolSpend *p) noexcept { rust::Box<ffi::PoolSpend>::from_raw(p); }
+void drop(ffi::PoolView *p) noexcept { rust::Box<ffi::PoolView>::from_raw(p); }
+void drop(ffi::PaymentKemKey *p) noexcept { rust::Box<ffi::PaymentKemKey>::from_raw(p); }
 } // namespace detail
 
 namespace {
@@ -454,5 +457,74 @@ void pqzCheckSet(const std::string &deployedJson) {
     load();
     call([&] { ffi::pqz_check_set(str(deployedJson)); });
 }
+
+// --- the Zether pool ----------------------------------------------------------------------------------------------------
+
+namespace {
+// The bridge's arguments of `h` (the signers in a key list, each other handle or null), then `f` on them.
+template <class F> std::string withHandles(const PoolHandles &h, F &&f) {
+    return call([&] {
+        auto l = ffi::key_list_new();
+        for (auto k : h.signers) {
+            if (!k)
+                throw Error("UAArgument", "");
+            ffi::key_list_push(*l, k->ffi());
+        }
+        const ffi::Key *u = h.uaKey ? &h.uaKey->ffi() : nullptr;
+        const ffi::ZetherKey *z = h.zetherKey ? &h.zetherKey->ffi() : nullptr;
+        const ffi::PaymentKemKey *p = h.paymentKemKey ? &h.paymentKemKey->ffi() : nullptr;
+        return std::string(f(*l, u, z, p));
+    });
+}
+} // namespace
+
+PoolSpend Wallet::poolSpend(const Bytes &ua32, const Bytes &chainUid32, const Bytes &token20) const {
+    return call([&] { return adopt<PoolSpend>(ffi::wallet_pool_spend(ffi(), sl(ua32), sl(chainUid32), sl(token20))); });
+}
+PaymentKemKey Wallet::paymentKemKey(const Bytes &ua32, uint8_t family, uint64_t version) const {
+    return call([&] { return adopt<PaymentKemKey>(ffi::wallet_payment_kem_key(ffi(), sl(ua32), family, version)); });
+}
+void poolKeysLoad(const Bytes &transcript) {
+    load();
+    call([&] { ffi::pool_keys_load(sl(transcript)); });
+}
+std::string poolCommands() {
+    load();
+    return std::string(ffi::pool_commands());
+}
+std::string poolCall(const std::string &cmd, const std::string &requestJson, const PoolHandles &h) {
+    load();
+    return withHandles(
+        h, [&](auto &l, auto u, auto z, auto p) { return ffi::pool_call(str(cmd), str(requestJson), l, u, z, p); });
+}
+std::string registryCalldata(const std::string &argsJson) {
+    load();
+    return call([&] { return std::string(ffi::registry_calldata(str(argsJson))); });
+}
+std::string PoolSpend::call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h) const {
+    return withHandles(h, [&](auto &l, auto u, auto z, auto p) {
+        return ffi::pool_spend_call(ffi(), str(cmd), str(requestJson), l, u, z, p);
+    });
+}
+std::string PoolView::call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h) const {
+    return withHandles(h, [&](auto &l, auto u, auto z, auto p) {
+        return ffi::pool_view_call(ffi(), str(cmd), str(requestJson), l, u, z, p);
+    });
+}
+Secret PoolSpend::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pool_spend_view_key_export(ffi(), str(requestJson))); });
+}
+Secret PoolView::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pool_view_view_key_export(ffi(), str(requestJson))); });
+}
+std::pair<PoolView, std::string> poolViewImport(Secret &key, const std::string &requestJson) {
+    load();
+    return call([&] {
+        auto r = ffi::pool_view_import(sec(key), str(requestJson));
+        return std::pair<PoolView, std::string>(adopt<PoolView>(std::move(r.view)), std::string(r.json));
+    });
+}
+Bytes PaymentKemKey::kemPk() const { return bytes(ffi::payment_kem_pk(ffi())); }
+Bytes PaymentKemKey::kemPkHash() const { return bytes(ffi::payment_kem_pk_hash(ffi())); }
 
 } // namespace scaas::ua

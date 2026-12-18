@@ -8,4 +8,10 @@ ignore = [
   # alloy 2.6.1; exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28
   # (deny.toml's entry)
   "RUSTSEC-2026-0387",
+  # zether-pool L3 Task 1 (deny.toml's entries): through arkworks 0.5, held by Jellyfish (scaas-ua's feature `zether`, the
+  # pool crate): tracing-subscriber 0.2.25 via ark-relations 0.5, nothing here installs a subscriber or logs input
+  # exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28 (this and the next)
+  "RUSTSEC-2025-0055",
+  # derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only
+  "RUSTSEC-2024-0388",
 ]

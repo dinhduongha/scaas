@@ -1,0 +1,5 @@
+# 7 mutants at commit e7b464ca4 (name | outcome | test)
+Negative 1 signed by the verifier's own key | killed | scripts/capped sh -c 'python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py verdict; r=$?; kill $S; exit $r'
+Negative 2's container given the first key | killed | scripts/capped sh -c 'python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py verdict; r=$?; kill $S; exit $r'
+the no-signature check removed (a fixture log that holds one) | killed | python3 -I docker/test_bundle.py static
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

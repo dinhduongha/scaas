@@ -93,6 +93,11 @@ static MERKLE_CAPACITY: AtomicU64 = AtomicU64::new(0);
 /// verdict-1 answers and the refusals after the length and header checks (inputs that passed both and answered 0)
 static FNDSA_ONE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 static FNDSA_LATE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+/// target `fndsa_multi` (plan 2026-12-13-fndsa-multi-l01 Task 10): the `kat` inputs of fndsa-multi/vectors.json, and the
+/// verdicts seen per refusal name (`Ok` first)
+static FNDSA_MULTI_HONEST: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+static FNDSA_MULTI_SEEN: std::sync::Mutex<std::collections::BTreeMap<String, u64>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 fn die(msg: &str) -> ! {
     eprintln!(
@@ -300,6 +305,17 @@ fn test_mutate(rel: u8, proof: &[u8], kind: u32, r1: u64, r2: u64) -> Option<Vec
 }
 
 extern "C" fn summary() {
+    if TARGET.get().is_some_and(|t| t == "fndsa_multi") {
+        let seen = FNDSA_MULTI_SEEN
+            .lock()
+            .map(|m| m.clone())
+            .unwrap_or_default();
+        eprintln!(
+            "pqz-fuzz summary (fndsa_multi): {} inputs checked, verdicts {seen:?}",
+            INPUTS.load(Relaxed)
+        );
+        return;
+    }
     #[cfg(feature = "pqzl-diff")]
     let diff = format!(
         ", mode pqzl-diff: {} PQZL verdicts C = Rust, {} pqz_test_mutate C = Rust, C arena peak max {} B = {:.2} MiB (bound {} MiB, \
@@ -354,6 +370,19 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
         .into_owned();
     TARGET.set(target.clone()).ok();
     std::panic::set_hook(Box::new(|i| die(&format!("panic: {i}"))));
+    if target == "fndsa_multi" {
+        // its own inputs only (the crate's verify, not pqz-ffi): seeds.py's fndsa_multi_honest.bin, each valid
+        let path = std::env::var("PQZ_FUZZ_FNDSA_MULTI")
+            .unwrap_or_else(|_| "fndsa_multi_honest.bin".into());
+        let v = records(&path);
+        if v.is_empty() || v.iter().any(|x| fndsa_multi::verify(x) != Ok(())) {
+            die(&format!("{path}: no kat input, or one not valid"));
+        }
+        eprintln!("pqz-fuzz init (fndsa_multi): {} kat inputs valid", v.len());
+        FNDSA_MULTI_HONEST.set(v).ok();
+        atexit(summary);
+        return;
+    }
     let path = std::env::var("PQZ_FUZZ_HONEST").unwrap_or_else(|_| "honest.bin".into());
     HONEST.set(load(&path)).ok();
     #[cfg(feature = "pqzl-diff")]
@@ -946,6 +975,49 @@ pub unsafe extern "C" fn pqz_fuzz_fndsa(
         (_, true) => FNDSA_LATE[k].fetch_add(1, Relaxed),
         _ => 0,
     };
+}
+
+/// `fndsa_multi` target (`targets/fndsa_multi.c`; plan 2026-12-13-fndsa-multi-l01 Task 10): the crate's `verify` twice
+/// on one precompile input. Oracle: the same result both times; never `Fault` (a node fault, not a verdict); valid
+/// (`Ok`) only on an unmodified `kat` input (an edited input that verifies is a wrong accept or a malleable encoding).
+///
+/// # Safety
+/// `data` points to `len` bytes (or is null with `len == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn pqz_fuzz_fndsa_multi(data: *const u8, len: usize) {
+    INPUTS.fetch_add(1, Relaxed);
+    let inp = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(data, len)
+    };
+    let (r1, r2) = (fndsa_multi::verify(inp), fndsa_multi::verify(inp));
+    if r1 != r2 {
+        die(&format!(
+            "fndsa_multi not deterministic: {r1:?} / {r2:?} ({len} B)"
+        ));
+    }
+    let honest = FNDSA_MULTI_HONEST
+        .get()
+        .unwrap_or_else(|| die("not initialised"))
+        .iter()
+        .any(|h| h == inp);
+    match r1 {
+        Err(fndsa_multi::Refusal::Fault) => die(&format!("fndsa_multi: Fault ({len} B)")),
+        Ok(()) if !honest => die(&format!("fndsa_multi: an edited input verifies ({len} B)")),
+        Err(e) if honest => die(&format!("fndsa_multi: a kat input refused: {e:?}")),
+        _ => {}
+    }
+    let name = match r1 {
+        Ok(()) => "Ok".to_owned(),
+        Err(fndsa_multi::Refusal::BadKey { .. }) => "BadKey".to_owned(),
+        Err(e) => format!("{e:?}"),
+    };
+    *FNDSA_MULTI_SEEN
+        .lock()
+        .unwrap_or_else(|_| die("lock"))
+        .entry(name)
+        .or_default() += 1;
 }
 
 /// pqz-pool L1 Task 25: the oracle's expectation on op 15 (the pool self-test; op 13 until the owner's numbering of

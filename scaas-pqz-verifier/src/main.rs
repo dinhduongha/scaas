@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use anyhow::Context;
-use scaas_pqz_verifier::{chain::Rpc, http, Config, Service, VerdictKey};
+use scaas_pqz_verifier::{chain::Rpc, http, Config, Service};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -21,23 +21,26 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|| "pqz-verifier.toml".into());
     let cfg =
         Config::parse(&std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?)?;
-    // the password (its bytes, no value in any error) and the key's secret bytes are zeroed copies, kept only until the
-    // k256 key is built (CTR-PQZ-0028 Change); the process environment keeps its own copy of the password
-    let password = scaas_pqz_verifier::password_from_env(&cfg.keystore_password_env)?;
-    let signer = VerdictKey::decrypt_keystore(&cfg.keystore, &password[..])?;
-    drop(password);
+    // one key source (VS-0014): the keystore (its password from a variable or a file) or the seed file; the password,
+    // the seed and the key's secret bytes are zeroed copies, kept only until the key is built (CTR-PQZ-0028 Change); the
+    // process environment keeps its own copy of a password given as a variable. The key is the configured kind
+    // (mldsa65 by default, through ua-rs)
+    let signer = cfg.verdict_key()?;
     // T13 S11: block 0 of every node derives the pinned chain_uid (NET-ALL-0022)
     let rpc = Rpc::connect_pinned(&cfg.rpc_urls, cfg.chain_id, cfg.chain_uid).await?;
     scaas_pqz_verifier::check_pins(&rpc, &cfg).await?;
+    // Q11: the verifier's own UA is registered with this key (and, without a precompile, its key cached) before it serves,
+    // read by the configured policy (review CX-4)
+    scaas_pqz_verifier::check_verifier_ua(&rpc, &*signer, cfg.registry, cfg.rpc_policy).await?;
     let chain_id = cfg.chain_id;
     let svc = Arc::new(Service::new(
         Arc::new(rpc),
         Arc::new(scaas_pqz_verifier::offchain),
         signer,
         &cfg,
-    ));
-    tracing::info!(verifier = %svc.ua(), set = pqz_ffi::stmt::SET, chain_id, registry = %cfg.registry, bind = %cfg.bind,
-        "scaas-pqz-verifier");
+    )?);
+    tracing::info!(verifier = %svc.ua(), key = %cfg.start_note(), set = pqz_ffi::stmt::SET, chain_id, registry = %cfg.registry,
+        bind = %cfg.bind, "scaas-pqz-verifier");
     let listener = tokio::net::TcpListener::bind(cfg.bind).await?;
     axum::serve(
         listener,

@@ -1490,6 +1490,7 @@ fn reg_input(row: &Value) -> RegistrationInput {
         },
         kem_commit: None,
         inners: vec![],
+        payment_kems: vec![],
     }
 }
 

@@ -4,6 +4,9 @@
 #                                                                    ...-pq.json (the Falcon and ML-DSA rows: every pass to pq_price.py)
 #   PASS=2 ... calibrate.sh pqz1 --ops 7                           only the op 7 rows (P6-ANON S8)
 #   PASS=1 calibrate.sh <label> --print-label                      prints the output label and runs nothing
+#   PASS=3 ... calibrate.sh pqz1 --fndsa-multi                     only the FNDSA_MULTI rows (plan 2026-12-13-fndsa-multi-l01
+#                                                                    Task 14): ...-fndsa-multi-engine-pqz.json holds the seven
+#                                                                    rows and fndsaMultiSelftestGas, for add-schedule.py --fndsa-multi
 # A pass writes only its run directory (fndsa-precompile FP-10): chain/engine-pqz.json changes only through the reset step
 # or add-schedule.py, never by a copy of a pass's output. PASS (a number) is the pass id in every output's name; a pass
 # is never overwritten on the same day. The output label holds the image label (the Merkle hash plan's Task 11,
@@ -23,7 +26,11 @@ if [ "${1:-}" = --print-label ]; then
     echo "$(date +%F)-calib-$L-pass$P"
     exit 0
 fi
-D=$(date +%F)-calib-$L-pass$P${1:+-ops$(echo "$*" | tr -cd 0-9)}
+case " $* " in
+    *" --fndsa-multi "*) SEL=-fndsa-multi ;;
+    *) SEL=${1:+-ops$(echo "$*" | tr -cd 0-9)} ;;
+esac
+D=$(date +%F)-calib-$L-pass$P$SEL
 mkdir -p runs
 for f in "runs/$D.txt" "runs/$D-pq.json" "runs/$D-engine-pqz.json"; do
     if [ -e "$f" ]; then

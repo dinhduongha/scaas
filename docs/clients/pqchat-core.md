@@ -8,7 +8,7 @@ Matrix store is the app's own Matrix client. The protocol it implements is norma
 [`2026-10-25-ua7-pq-e2e-sessions.md`](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md) (P1–P49) with the topics spec
 [`2026-11-07-pqchat-public-topics.md`](../superpowers/specs/2026-11-07-pqchat-public-topics.md) (P33–P46); this page holds what
 the crate adds. Status: **BUILT** in `clients/pqchat-core` (plan T0 to T12, T10b and the review rounds; gate rows
-`clients/pqchat-core/runs/2026-11-17-pqchat-core-summary.txt`), except the tree mode
+`clients/pqchat-core/runs/2026-11-17-pqchat-core-summary.txt`), except [payment requests](#payment-request) and the tree mode
 ([CLI-PQC-0017](#CLI-PQC-0017)), **SPECIFIED**, and the sealed local history ([CLI-PQC-0009](#CLI-PQC-0009)), **PLANNED** (spec
 [`2026-11-17-pqchat-core.md`](../superpowers/specs/2026-11-17-pqchat-core.md), plan
 [`2026-11-17-pqchat-core.md`](../superpowers/plans/2026-11-17-pqchat-core.md); Fable's review of 2026-11-17 applied, the spec's
@@ -17,6 +17,7 @@ the crate adds. Status: **BUILT** in `clients/pqchat-core` (plan T0 to T12, T10b
 **Contents**
 
 1. [Place and scope](#1-place-and-scope)
+   - [Payment requests](#payment-request)
 2. [Secrets and signing](#2-secrets-and-signing)
 3. [The Matrix store](#3-the-matrix-store)
 4. [Protocol duties](#4-protocol-duties)
@@ -62,7 +63,8 @@ message stores `matrix`, `chain` (a `PqChat` instance) and `chainstore` (a `PqCh
 (`callMember`, `callOffer`, `callAnswer`, `callCandidates`, `callKey`), the HCS, Waku and libp2p adapters,
 device linking and the epoch-key export (UA-7 P6, §14 O5), and records authored by an `msig` (an `msig` admin's epoch or removal,
 an `msig` topic owner), whose co-signers need the full record on other devices (`MsigAuthorPlanned`). A content of a type out of
-scope is shown as unsupported and never acted on (UA-7 P49).
+scope is shown as unsupported and never acted on (UA-7 P49). This includes
+[`paymentRequest`](#payment-request) until the SPECIFIED support in §1.1 is built.
 
 <a id="chainstore-entry"></a>**The `chainstore` entry is served** (owner 2026-11-28: implemented before the tag; its means
 controller calls, CLI-PQC-0002's Change in [decisions](../decisions.md)): a session that lists
@@ -110,6 +112,33 @@ canonical decimal names no chain; chain entries are distinct by what they resolv
 `open_retries_a_check_that_could_not_run`, `open_reads_a_store_beside_a_failing_one`, on anvil
 `tests/chain_chainstore.rs`, the store deployed by `smartcontracts/evm/script/deploy_pqchatstore.py local --rpc` (twice: the
 rerun sends nothing), its pin equal to the forge build and the chain's code; review fixes on `chainstore-fixes`), UNAUDITED.
+
+<a id="payment-request"></a>
+### 1.1 Payment requests
+
+Status: **SPECIFIED** (owner 2026-12-16, [CLI-QR-0002](../decisions/CLI-QR-0002.md)).
+
+One encrypted session content type, `paymentRequest`, carries one request on any payment path. Its `parts` array
+carries the canonical bytes of a single `receive` or `pay-request` in
+[QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests). Use the same named fields and the same
+`SQ` parts (§4), in §8.1 file order (info, declared signature parts, systematic bulk frames). Only the outer
+[UA-7 §6.4.1](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md) JSON represents each part as lowercase
+`0x`-hex. The decoded bytes must match the QR parts byte for byte. There is no second set of payment fields in chat.
+
+Apply the session and QR §7 bounds before allocation. Before sealing or selecting stores, count the complete canonical JSON
+content in UTF-8 bytes, including common fields, hex prefixes and framing. Above S5's 16,380-byte limit
+([CLI-PQC-0003](../decisions/CLI-PQC-0003.md)), refuse the send with `ContentTooLarge` for the whole session.
+Even the [smallest PQZ payout key](../contracts/pq-zero-knowledge.md) takes 16,384 bytes, or 32,768 hex digits
+alone. Until the sender can carry it, every PQZ payout bundle fails this check, even on Matrix. Never split
+the request across messages, truncate it or drop the bundle. For content that fits, apply the existing
+per-store envelope limits separately.
+
+After ordinary message verification and opening, pass the parts through
+the SDK's QR import and review (§9). A malformed or incomplete request or any other payload kind offers no payment.
+The chat sender's identity does not verify a payee signature. Receiving a message never signs or submits a payment.
+A `pay-request`'s token policy and repeat payments follow QR [§3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)
+and §9 as for a scanned request.
+Test round trips and refusals against the shared [QR §10 vectors](../superpowers/specs/2026-11-28-qr-payloads.md#10-vectors).
 
 ## 2. Secrets and signing
 

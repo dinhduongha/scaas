@@ -1,5 +1,5 @@
-# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the keystore's path
-# and the NAME of the environment variable that holds its password.
+# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the key's kind, the
+# keystore's path and the NAMES of the environment variables that hold its password or name the seed file.
 
 # the HTTP listener: POST /v1/pqz-verdict, POST /v1/pqz-verdict/probe
 bind = "127.0.0.1:8547"
@@ -23,9 +23,32 @@ registry = "0x0000000000000000000000000000000000000000"
 # the registry's generation (1 to 16, CTR-UA-0070): the version of its EIP-712 domain
 registry_generation = 1
 
-# the verifier's own key (a native EOA verifier UA): an encrypted JSON keystore, never a lane key, never the node's
-keystore = "/etc/scaas-pqz-verifier/verifier.json"
-keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
+# the verifier's own key, never a lane key, never the node's; its kind (VS-0014): "mldsa65" (the default) or "mldsa44";
+# "secp256k1" (today's native key) is refused in normal mode and starts only with allow_non_post_quantum_key = true
+# (tests and the control only); any other kind is refused
+key_kind = "mldsa65"
+# allow_non_post_quantum_key = false
+# local tests only: read the seed from the plain variable <mnemonic_env> (a setting of its own)
+# allow_seed_in_variable = false
+# exactly one key source: (a) an encrypted JSON keystore (its 32 bytes the ML-DSA seed xi, or the secp256k1 secret),
+# or (b) a BIP-39 seed of 24 words in the secret file the variable <mnemonic_env>_FILE names (here
+# SCAAS_PQZ_VERIFIER_MNEMONIC_FILE; the same file rules as the password file below; a seed in the plain variable
+# <mnemonic_env> is refused), derived by the UA PQ rule at account / index (0 / 0 by default), empty BIP-39 passphrase.
+# Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed, never the
+# node's lane mnemonic. Before a token names the verifier, cache its expanded key where the chain needs it, then register
+# its UA (README, "Before a token names the verifier"); the service refuses to start until then
+# Here (b), the operator's path today; (a) is PLANNED for operators (no tool writes an ML-DSA keystore yet, README).
+# account / index apply to (b) only: with (a) a non-zero value is refused
+mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
+account = 0
+index = 0
+# keystore = "/etc/scaas-pqz-verifier/verifier.json"
+# (a)'s password: the bytes of this variable, or of the file the variable <name>_FILE names (here
+# SCAAS_PQZ_VERIFIER_PASSWORD_FILE), exactly, nothing trimmed: write the file without a trailing newline. One of the
+# two only (both set is refused). The service checks the file (a regular file, links followed, of 1 to 1024 bytes, no
+# group or other permission bit, else it does not start); its owner is the operator's to set: chmod 0400, owned by the
+# service's user
+# keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
 # validUntil = now + valid_minutes (1..=60)
 valid_minutes = 5
 # proofs verified at once; requests in flight (>= concurrency; more: BUSY); requests per client address per minute

@@ -27,6 +27,8 @@ cargo test --test e2e -- --ignored --nocapture   # needs anvil + forge on PATH
 
 Heavy builds go through `../scripts/capped` (one at a time per machine).
 
+Container: the node and the PQZ verifier service deploy as one compose bundle of two images, [`docker/`](../docker/README.md) ([ops.md §15](../docs/node/ops.md#container-bundle)).
+
 ## Configuration
 
 See [`node.example.toml`](node.example.toml) and [store.md](../docs/node/store.md#NODE-STO-0003). The file holds no

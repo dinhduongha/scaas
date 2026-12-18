@@ -110,15 +110,29 @@ def kill(p):
     _kill(p)
 
 
+def _group_gone(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
 def _kill(p):
     # a second Ctrl-C does not cut the kill short; a pending signal raises after it
     old = signal.pthread_sigmask(signal.SIG_BLOCK, SIGS)
     try:
         _killpg(p.pid, signal.SIGTERM)
-        try:
-            p.wait(5)
-        except subprocess.TimeoutExpired:
-            pass
+        # up to 5 s for the whole group to leave, not the shell alone: a member's TERM trap (test-session.sh stopping
+        # the test inside its container, review CX-5) finishes before the KILL
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            p.poll()  # reaped: a dead shell is no zombie member of its own group
+            if _group_gone(p.pid):
+                break
+            time.sleep(0.05)
         _killpg(p.pid, signal.SIGKILL)
         p.wait()
     finally:

@@ -1,0 +1,8 @@
+# 12 mutants at commit bcae4c300 (name | outcome | test)
+iss-kem-hash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+iss-ak-from-shared-branch | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+pubreq-signed-before-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+pubreq-ak-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+pubreq-kemhash-any-value-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+pubreq-cosigner-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -221,14 +221,14 @@ stay as above: `ua-py`, `ua-go`, `ua-cs` and `ua-dart` keep their own ports as t
 
 | Binding | Reaches `ua-rs` by | Handles and load check | Secrets |
 |---|---|---|---|
-| `ua-c` | the C ABI; `vectors` does not compile | caller frees each handle once; `scaas_ua_abi_version`, `scaas_ua_features` | caller memory, the caller zeroizes |
+| `ua-c` | the C ABI; the feature `vectors` builds only the test runner's library (debug builds: a release build refuses it at compile time), apart in `target/vectors`, exporting `scaas_ua_vectors_pool_call` (not in the header; zether-pool L3 controller call 25d) | caller frees each handle once; `scaas_ua_abi_version`, `scaas_ua_features`; `ua-py`, `ua-go`, `ua-cs` and `ua-cxx` refuse a library built with `vectors` by its feature bit (`tests/refuse_vectors.rs`) | caller memory, the caller zeroizes |
 | `ua-cxx` | a second `cxx` bridge over the Rust API | move-only classes, `scaas::ua::load()`, `UAAbiMismatch` | `Secret`, zeroized in Rust before the call returns |
-| `ua-qt` | singleton `UaWallet` over `ua-cxx` | QML holds an id, never a handle | public data, seal to a public key, sign by id; no decaps, open, raw digest, typed `Any` or export in QML; wraps neither facade |
+| `ua-qt` | singleton `UaWallet` over `ua-cxx` | QML holds an id, never a handle | public data, seal to a public key, sign by id; no decaps, open, raw digest, typed `Any` or export in QML; no Zether or PQZ facade handle in QML; the Zether pool's free door only (controller call 25n), its spend and view doors through `ua-cxx`'s C++ API |
 | `ua-dart-frb` | `flutter_rust_bridge`, a hand Dart facade `lib/src/wallet.dart` | opaque handles, `UAAbiMismatch` | Rust-owned `SecretBytes`, never the bridge's codec ([CLI-UAL-0005](#CLI-UAL-0005)); no web build |
 | `ua-py` | `scaas_ua.wallet`, ctypes over `libscaas_ua_c` | one class per handle, close waits for calls in flight | bytes-like in (a `str` is refused), `bytearray` out, `wipe()` |
 | `ua-go` | subpackage `clients/ua-go/wallet`, cgo (the identity port stays cgo-free) | `Close` under a write lock, a finalizer | `[]byte`, `Wipe`; each call on a locked OS thread |
 | `ua-cs` | `Scaas.Ua/Wallet.cs`, P/Invoke with `SafeHandle` | `IDisposable`, freed once | pinned arrays, `CryptographicOperations.ZeroMemory` |
-| `ua-dart` | identity only, no signing | — | — |
+| `ua-dart` | identity; the Zether pool's builders, digests and display check (ZAP-0076's Change of 2026-12-14); no signing | — | no secret on the Dart heap |
 | wasm-bindgen browser binding (PLANNED) | `ua-rs` compiled to wasm32; from JS directly, from Dart compiled to the web through `dart:js_interop` | opaque handles | a secret stays in the wasm linear memory behind its handle; only public data crosses the JS or Dart boundary (owner 2026-12-14) |
 
 Stated gaps: no binding wraps the C calls of the PQZ seed backup ([CLI-SGN-0047](signers-clientkeys.md#CLI-SGN-0047): `scaas_ua_pqz_seed_backup`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`,
@@ -399,7 +399,8 @@ registration) holds a **read lease** of the store for the copy's whole
 use: leases never wait for each other, so signers stay concurrent, and the store guard inside still refuses once locked. `lock()`
 waits until no lease is in flight, then takes the write lock (so it waits for calls in flight), wipes the arena and raises the
 generation; no lease begins between the two. Lock order: a lease before any guard of its store, never while one is held (owner
-2026-11-16, T21 L82). An export (`export_pqz_leaf_raw`, `decaps`) hands its copy to the caller and holds no lease. `unlock` reopens the vault into a new arena at the raised generation and
+2026-11-16, T21 L82). No lease is held across caller-provided code (a `Signer`, a hook, a closure): that code may call `lock()`, which
+would wait on its own caller's lease forever (re-review RR2-1). An export (`export_pqz_leaf_raw`, `decaps`) hands its copy to the caller and holds no lease. `unlock` reopens the vault into a new arena at the raised generation and
 never revives an old handle; a vault of another wallet is `WalletMismatch`. A wallet call that needs secrets while locked is
 `WalletLocked`; the public manifest stays. Freeing the wallet is `lock()` plus the release of its reference: a child returns
 `KeyRevoked` until its own `_free`. An imported or rebuilt key is listed after `unlock` and held only once its label vault is opened
@@ -458,6 +459,7 @@ same field names is untouched. Since the merge of `ua-mtx-merge` `aa898cf6` (T20
 argument, so a handle cannot be combined with another wallet's seed and two wallets cannot make a second `(ek, pk_X)` for one
 `(ua, version)`. It refuses a kind that is not a KEM holder (`KemHolder`) and a revoked handle (`KeyRevoked`). The FIPS 203 §7.3
 self-test of a derived key runs once per store per `(ua, version)`, its record in the store. BUILT.
+The pool's payment KEM key comes the same way: `Wallet::payment_kem_key(ua, family, version)` derives from this wallet's own seed only (no seed argument), for its own UA or the `msig` / group UA its member builds; `KeyRevoked` after `lock()`, `WalletLocked` while locked; no `KemHolder` refusal (CLI-SGN-0043's Change). BUILT (zether-pool L3 Task 9, `d71740420`), UNAUDITED.
 
 <a id="CLI-UAL-0015"></a>**CLI-UAL-0015** — **EIP-2333 UA kinds have index 0 only.** Their paths have no index level (`0x0104`–`0x0107`,
 `0x0112`), so `index ≠ 0` is `Argument` and two indices can never alias one key; the manifest records 0, `discover_candidates`
@@ -498,7 +500,8 @@ not checked. A cell fails on growth past 1 %, on a cell missing from the baselin
 baseline moves only by hand, with its old → new figure and a reason in the commit. The 1 % departs from MD-12's plain text (any growth):
 another host's C compiler and checkout path move the bytes with no change of code. Default `libscaas_ua_c` cdylib: x86-64 5,685,272 B,
 aarch64-android 4,972,880 B, wasm32 5,362,876 B; the table per cell is in the run record `clients/ua-rs/runs/2026-11-07-ua-rs-sign-t17.md`.
-BUILT for x86-64, aarch64-android and wasm32; aarch64-ios is not measured (no Xcode on the measuring host).
+BUILT for x86-64, aarch64-android and wasm32. The aarch64-ios cells: PLANNED, not measurable on this host (no Xcode or
+iPhoneOS SDK), no figure; the first macOS run adds them (controller call 2026-12-16).
 **Reference timing** on a desktop through `clients/ua-rs/examples/ua_bench.rs` (release, default features, no test feature, the public API:
 PQZ `R_TX` prove with PQZL and PQZH, scrypt at `N = 2^17` opening a seed vault, Falcon-1024 and SLH-DSA keygen per handle; p50 and p95):
 pending, run alone once the machine is idle (owner 2026-11-07); a desktop reference, not CTR-PQZ-0018's proof.
@@ -634,10 +637,76 @@ checks parts, never that words are chain state, so CLI-UAL-0030 still binds ever
 |---|---|---|---|
 | PQZ (`facade::pqz`) | `enc`, `proveRegister`, `proveKeyRecord`; `checkProven` (no handle: `facade::pqz::check_proven`, C `scaas_ua_pqz_check`; not in `COMMANDS`) | `balance` (with `forOp7`), `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti` (with `mode`), `auditRead` (the auditor's handle), `proveDisclose` (`RECEIVER_X` or `AUDITOR`), `proveDiscloseSender` and `openMemo` (the sender's handle); path (B): `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven`, `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` | `dec`, `rawProveTransfer`, `rawProveBurn`, `rawProveRefresh`, `rawProveTransferMulti`, `rawProveDisclose`, `rawOpenMemo`, `rawProveDiscloseSender` |
 | Zether (`facade::zether`) | `encrypt`, `pop`, `ownerAuth`, `uaSig`, `shieldCalldata`, `envelope`, `uaEnvelope`, `typedDigest`, `namedCall` | `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`, `recoverTransfer`, `openDisclosure` | `decrypt`, `decryptPending`, `rawCheckBalance`, `rawProveTransfer`, `rawProveTransferMulti`, `rawProveBurn`, `rawOpenMemo`, `rawRecoverTransfer`, `rawOpenDisclosure` |
+| Zether pool (`facade::zether_pool`, `POOL_COMMANDS`, 53; doors free, spend, full and incoming view) | the builders `poolTypeString`, `poolTyped{DepositHidden,DepositPublic,Withdraw,WithdrawHidden,Ragequit,AspRoot,Exclude,Custody,CustodyDeposit}`, `poolPaymentKemRecord`, `poolPaymentRequestRecord`; the tree calls `poolNoteTree`, `poolAssociationTree`, `poolAspTree`, `poolAssociationLeaf`, `poolPathRoot`; the checks `poolRequestCheck`, `poolResendCheck`, `poolPublishedRequestCheck`, `poolCustodyCheck`, `poolKeyDigest`, `poolVerifyRagequit`; the signatures `poolCosignDepositPublic`, `poolSignRagequit`, `poolSignAspRoot`, `poolSignExclude`, `poolSignGroupKemRecord`, `poolSignGroupRequest`, `poolCosignPaymentRequest`, `poolSignPaymentKemRecord`, `poolSignPaymentRequest`, `poolCustodyAttest`; `poolAddress`, `poolIssueRequest`, `poolSealDelivery`, `poolDummyDelivery`, `poolSealRecord`, `poolOutgoingName`, `poolResend`, `poolViewKeyExport`, `poolViewKeyImport`, `poolDepositPublic`, `poolWithdraw`, `poolRagequit` | `poolOpenDelivery`, `poolKeptRead`, `poolOpenRecord`, `poolScan`, `poolImport`, `poolRecover` (pages and the zether-prover `state` words of the UA's own transfers and credits), `poolDepositHidden` (`checkBalance`'s words), `zetherPoolLinkRead` (the auditor's handle; the spend's position and slot words) | the test door `cmd::vectors_pool_call` (C: `scaas_ua_vectors_pool_call` in ua-c's test-only build): the derivation, sealing and per-entry proving rows at fixed randomness |
 
 The words each command reads are in its rustdoc (`facade::pqz::COMMANDS` and `STATE_LAYOUT`; zether-prover `state`). The C ABI
 carries them through `scaas_ua_pqz_call` and `scaas_ua_zether_call` (no new call or status). A binding test asserts that a
 command is in `COMMANDS`, never that the list equals one, so a later proof path can add commands without breaking them.
+
+***The Zether pool's signer layer: BUILT*** (plan [2026-12-09-zether-anonymity-l3](../superpowers/plans/2026-12-09-zether-anonymity-l3.md)
+Tasks 1-26, branch `zether-pool-l3-build`, 2026-12-14 to 2026-12-16; the rules are the
+[L3 spec](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md)'s, cited here, not restated). **UNAUDITED**; the round's
+review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ pool's.
+
+- **Seed derivations, the spend handle and the view tiers** ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053),
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087)): `Wallet::zether_pool_spend(ua, chainUid, token)`
+  (`src/wallet/pool.rs`, T8 `46830fbd7`), `ZetherPoolView<ViewFull>` / `<ViewIncoming>` (`pool/view.rs`, T14 `36e16ca91`);
+  a view handle's refusals are its type's (no proving, signing or `poolRecover` on an incoming handle; compile-fail doc tests).
+  Rows `derivations.json` (clientkeys, T5 `effdffbc5`, `129bcb3fe`).
+- **The payment KEM key** ([ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054)'s seed path):
+  `Wallet::payment_kem_key(ua, family, version)`; the `KemHolder` restriction lifted for this key only
+  ([CLI-SGN-0043](signers-clientkeys.md#CLI-SGN-0043)); the registration entries `attrs.paymentKems` (T9 `d71740420`,
+  `b993e06be`, `ec4db438f`).
+- **Delivery, wire forms and the payer's checks** ([ZAP-0055](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0055),
+  ZAP-0076 "Wire forms"): seal and open, the creator memo, the kept box (`pool/{delivery,kept}.rs`, T10 `0198f5038`); the
+  request and resend checks and the published-request check over the registry's words (`facade/zether_pool/{wire,published}.rs`,
+  T11 `059a5b877`, `d10e91f65`); issuance (T12 `d89ced930`); custody attestation and the cosigner's check (T13 `11bce4f56`).
+- **Proving and signing** ([ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074),
+  [ZAP-0075](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0075)): the proving keys from the checked transcript
+  (T15 `bfcb7a5f2`), `poolVerifyRagequit` (T3 `c1a4a44df`), the deposits (T16 `4899f5a97`, `0487df9a3`, `c19f1f970`; the
+  routes of `PURPOSE_ZETHER_POOL` closed to every generic signer), the withdraws (T17 `386120412`, `480976501`), the ragequit
+  (T18 `f1451984d`), the remaining signatures with their shown terms (T19 `fe9a26fa0`, `6095293ca`, `bcae4c300`). No nonce
+  from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
+  `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
+  hash and the signer's group; they do not run the cosigner's custody check themselves: they follow the caller's
+  `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
+  record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
+  building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
+  handle's token (review cx-F-5). `custody_check` (and `poolCustodyCheck`, whose fields add the `msig`'s `first` structure
+  and its `structures` as read) takes the attesting member from the `msig`'s own structure, the `msig` derived from
+  `first` and its current version read, enabled slots only: a member only of the caller's list is refused (review E-5,
+  ZAP-0053). A door's `structures` are `msigAt`'s answers (CTR-UA-0074): `version` null is the current structure, `tag`
+  its version; a number is that version's; an `msig` with a numbered structure and no current one, or two of one
+  `(id, version)`, is `Argument`, never read as never updated (re-review RR1-4). A door `by` of an `msig`
+  (`{msig: {first, structures, inner, slot, registry, attestation, members}}`) needs `attestation` and `members` only
+  for a cosigned deposit; a ragequit or an ASP root may leave them out (no custody record; re-review FR1-3, FR2-4).
+- **The reading calls** (ZAP-0074; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan`, `poolImport`, `poolResend` (T21
+  `5e9bb5ce9`), `poolRecover` (T22, hidden amounts only through zether-prover `state` words, `e9ab34139`), `zetherPoolLinkRead`
+  (T23 `339b45090`), held to the forge-written storage rows `zether-pool/state.json` (T20); `poolScan`'s answer per page
+  set and handle is the file's `expect`, from the notes the prover sealed, read whole by `ua-rs` and through the door page by
+  page by every wrapper (review C-10). A note no given own version opens (a kept note under versions without its
+  own) carries no `kemVersion`, never 0 (review A-8); a second `pool_keys_load` is checked as the first, `Ok` for the
+  release transcript's bytes only (review A-8).
+- **The commands, the closed surface and the wrappers** ([ZAP-0076](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)):
+  the doors above through the bounded reader (T24 `3d933c26d`; `tests/zether_pool_surface.rs` pins the public items and every
+  signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
+  `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt, ua-dart-frb). ua-qt's QML door is the free door (controller call 25n); the
+  spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, and ua-qt's own build runs ua-cxx's
+  readers of the four lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
+  point" for it. ua-dart the builders, digests and display check only (T25b `972118fee`), the one wrapper whose pool lists
+  name another reader (ua-dart-frb's). The display check exists twice and compares different inputs, so no one shared
+  list feeds both (review C-5): ua-dart compares each shown term with the struct's decoded named field, as ZAP-0076's
+  Change of 2026-12-14 defines it (rows: `ua-dart` `test/pool_test.dart` `display_rows`); `ua-rs` compares the terms its
+  own signing call takes (amount, fee, auditor choice, the payee's five terms, the group terms, the attesting member;
+  ZAP-0075's table) and builds the struct from them inside the call (rows: `tests/zether_pool_display.rs`); ua-dart-frb
+  signs through `ua-rs`'s check. A view key's bytes never cross a JSON answer or field: `poolViewKeyExport` answers
+  its terms, and the bytes leave by `pool_view_key_export` and enter by `pool_view_import`'s own argument, through each
+  binding's secret route (ua-c `scaas_ua_pool_{spend,view}_view_key_export`, its capacity
+  `SCAAS_UA_POOL_VIEW_KEY_MAX` checked before the export, and the key argument of `scaas_ua_pool_view_import`; ua-cxx
+  `Secret`; ua-cs, ua-go and ua-py the arrays their callers wipe; ua-dart-frb `SecretBytes`;
+  [CLI-UAL-0005](#CLI-UAL-0005); review cx-F-7).
+- **Refusal parity** ([RFP-0008](../superpowers/specs/2026-12-08-refusal-parity.md#RFP-0008)): the eight pool lists with an
+  outcome are lines of `scripts/vector_refusals.py`, each signer's reader named (T26 `c1ceb4455`, mutants `507b765e5`).
 
 ***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the
@@ -813,7 +882,13 @@ the entries unnameable without it. The four-set full gate is waived for this `cf
 the `pqz-verdict` purpose, and the libraries carry the versioned PQZ key records (`UAPqzKeyVersionRecord`, `pqzKeyAt`,
 [CTR-UA-0042](../contracts/accounts.md#CTR-UA-0042)): **BUILT** on branch `ua-rs-sign` (T15o, T20b; the
 [wallet surface](#the-wallet-surface-of-ua-rs-built) table). The JS reference is `clientkeys`
-([CLI-SGN-0049](signers-clientkeys.md#CLI-SGN-0049), [verdict](signers-clientkeys.md#pqz-verdict-clients)).
+([CLI-SGN-0049](signers-clientkeys.md#CLI-SGN-0049), [verdict](signers-clientkeys.md#pqz-verdict-clients)). **The per-key ML-DSA signer**
+(`scaas_ua::wallet::MlDsaSigner`, feature `wallet`; [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014);
+**BUILT** on branch `verifier-pq-sign`, UNAUDITED, `tests/mldsa_signer.rs`): one `mldsa44`, `mldsa65` or `mldsa87` key from its
+32-byte seed ξ or derived from a BIP-39 mnemonic at (kind, account, index) by the UA PQ rule, the source wallet wiped before it
+returns; it signs `uaMessage(kind, purpose, digest)` for the purposes it was built for only. `stored_kind(kind)` names the
+single-key kinds whose key the registry stores (their `UASig` carries no key data); `bls12381-multi` (`0x0121`), whose
+`vkLength` only flags its stored record, signs on its own path and is not one of them.
 
 <a id="pqchat-clients"></a>**PqChat** (SPECIFIED; the contract is [pqchat.md](../contracts/pqchat.md), BUILT on EVM). Every
 client builds and signs the thirteen typed records exactly as [CTR-CHAT-0003](../contracts/pqchat.md#CTR-CHAT-0003) states (domain

@@ -1,4 +1,412 @@
 {
+  "asp": {
+    "depositOrder": {
+      "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+      "note": "the deposit-order path of the member's label: it does not verify against the ASP's root",
+      "position": 1,
+      "siblings": [
+        "0x15e29529c9a1c773dd7c3f57e74857befc35bca49aca97270707687172b3e4b4",
+        "0x2dd7f6f6c65ec2d0ed523332e40f11a09cebb89ca77a8e9dc3fe08f6dca3604b",
+        "0x2ae56374d97dfe58918e8796829f4b3a53580f630e8727ec0a38737baae3b03b",
+        "0x348fa3445f688fba982aac2767212b047090354690e8af706ce7ad4d828de6ca",
+        "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+        "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+        "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+        "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+        "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+        "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+        "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+        "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+        "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+        "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+        "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+        "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+        "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+        "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+        "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+        "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+        "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+        "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+        "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+        "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+        "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+        "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+        "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+        "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+        "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+        "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+        "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+        "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+      ]
+    },
+    "lastPosition": {
+      "list": [
+        {
+          "label": "0x000000000000000000000000000000000000000000000000000000000001abe6",
+          "position": 4294967295
+        }
+      ],
+      "member": {
+        "bits": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe6",
+        "position": 4294967295,
+        "siblings": [
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "0x2dd7f6f6c65ec2d0ed523332e40f11a09cebb89ca77a8e9dc3fe08f6dca3604b",
+          "0x2ae56374d97dfe58918e8796829f4b3a53580f630e8727ec0a38737baae3b03b",
+          "0x348fa3445f688fba982aac2767212b047090354690e8af706ce7ad4d828de6ca",
+          "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+          "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+          "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+          "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+          "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+          "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+          "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+          "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+          "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+          "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+          "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+          "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+          "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+          "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+          "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+          "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+          "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+          "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+          "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+          "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+          "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+          "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+          "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+          "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+          "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+          "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+          "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+          "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+        ]
+      },
+      "root": "0x31094e17e340680639dd8fedd298143058e1b02f6edbf43c6028869469dae618"
+    },
+    "list": [
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+        "position": 9
+      },
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+        "position": 2
+      },
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe5",
+        "position": 12
+      },
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+        "position": 5
+      }
+    ],
+    "member": {
+      "bits": [
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+      "position": 5,
+      "siblings": [
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x2dd7f6f6c65ec2d0ed523332e40f11a09cebb89ca77a8e9dc3fe08f6dca3604b",
+        "0x64901af07c2bed6865eab6bfec57872dff4201486e8b5059dbeb6b4f061db7cf",
+        "0x0107dd84b4258a5bcbff893beef3549089fa8e83a3fbacdb10e11d49a1774603",
+        "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+        "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+        "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+        "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+        "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+        "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+        "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+        "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+        "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+        "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+        "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+        "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+        "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+        "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+        "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+        "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+        "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+        "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+        "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+        "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+        "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+        "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+        "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+        "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+        "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+        "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+        "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+        "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+      ]
+    },
+    "root": "0x63eda2b2ce37cc90fd74933e4bbc390f3cb18f9eb529d1b9fef341c1417e0ea5",
+    "rows": [
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+            "position": 9
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+            "position": 2
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe5",
+            "position": 12
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+            "position": 5
+          }
+        ],
+        "name": "member",
+        "outcome": "accept",
+        "path": {
+          "position": 5,
+          "siblings": [
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x2dd7f6f6c65ec2d0ed523332e40f11a09cebb89ca77a8e9dc3fe08f6dca3604b",
+            "0x64901af07c2bed6865eab6bfec57872dff4201486e8b5059dbeb6b4f061db7cf",
+            "0x0107dd84b4258a5bcbff893beef3549089fa8e83a3fbacdb10e11d49a1774603",
+            "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+            "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+            "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+            "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+            "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+            "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+            "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+            "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+            "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+            "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+            "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+            "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+            "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+            "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+            "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+            "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+            "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+            "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+            "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+            "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+            "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+            "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+            "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+            "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+            "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+            "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+            "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+            "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+          ]
+        },
+        "root": "0x63eda2b2ce37cc90fd74933e4bbc390f3cb18f9eb529d1b9fef341c1417e0ea5"
+      },
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe3",
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+            "position": 9
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+            "position": 2
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe5",
+            "position": 12
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+            "position": 5
+          }
+        ],
+        "name": "unnamed-label",
+        "outcome": "accept",
+        "path": null,
+        "root": "0x63eda2b2ce37cc90fd74933e4bbc390f3cb18f9eb529d1b9fef341c1417e0ea5"
+      },
+      {
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+            "position": 9
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+            "position": 2
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe5",
+            "position": 12
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe2",
+            "position": 5
+          }
+        ],
+        "name": "no-label",
+        "outcome": "accept",
+        "path": null,
+        "root": "0x63eda2b2ce37cc90fd74933e4bbc390f3cb18f9eb529d1b9fef341c1417e0ea5"
+      },
+      {
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+            "position": 9
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+            "position": 2
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe3",
+            "position": 9
+          }
+        ],
+        "name": "duplicate",
+        "outcome": "Argument"
+      },
+      {
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe4",
+            "position": 9
+          },
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe1",
+            "position": 2
+          }
+        ],
+        "name": "duplicateTwin",
+        "outcome": "accept",
+        "path": null,
+        "root": "0x522b7bdb784566c9168776088a4dd92aa086ad482e24f812e67a427bb11eb1e2"
+      },
+      {
+        "label": "0x000000000000000000000000000000000000000000000000000000000001abe6",
+        "list": [
+          {
+            "label": "0x000000000000000000000000000000000000000000000000000000000001abe6",
+            "position": 4294967295
+          }
+        ],
+        "name": "lastPosition",
+        "outcome": "accept",
+        "path": {
+          "position": 4294967295,
+          "siblings": [
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x2dd7f6f6c65ec2d0ed523332e40f11a09cebb89ca77a8e9dc3fe08f6dca3604b",
+            "0x2ae56374d97dfe58918e8796829f4b3a53580f630e8727ec0a38737baae3b03b",
+            "0x348fa3445f688fba982aac2767212b047090354690e8af706ce7ad4d828de6ca",
+            "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+            "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+            "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+            "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+            "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+            "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+            "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+            "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+            "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+            "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+            "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+            "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+            "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+            "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+            "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+            "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+            "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+            "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+            "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+            "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+            "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+            "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+            "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+            "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+            "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+            "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+            "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+            "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+          ]
+        },
+        "root": "0x31094e17e340680639dd8fedd298143058e1b02f6edbf43c6028869469dae618"
+      }
+    ]
+  },
   "association": {
     "exclusion": {
       "bits": [
@@ -173,7 +581,7 @@
     },
     "root": "0x5d76c5a421f13c0a74e0e5e708935fb6eb463890f214ea48181567799158afc4"
   },
-  "comment": "Generated by zether-pool-vectors, do not edit. ZAP-7: the empty root, inserts with their roots and frontier, a path. UNAUDITED.",
+  "comment": "Generated by zether-pool-vectors, do not edit. ZAP-7: the empty root, inserts with their roots and frontier, a path; ZAP-26: an ASP list's root, a member's path, the duplicate-position refusal (L3 Task 2); a path under an older ring root. UNAUDITED.",
   "inputs": {
     "poseidon.json": "61de5ec214cb6e8be5db57823c13d0621888191715a49e50d1ae856920246bb7"
   },
@@ -233,6 +641,82 @@
       "root": "0x58d94fd8fdfa292e685dfc8891fb195cc8082f6901992ba03aa9c891495c5a82"
     }
   ],
+  "olderRoot": {
+    "bits": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "currentLeaves": 5,
+    "currentRoot": "0x58d94fd8fdfa292e685dfc8891fb195cc8082f6901992ba03aa9c891495c5a82",
+    "index": 2,
+    "leaf": "0x0000000000000000000000000000000000000000000000000000000000000066",
+    "leaves": 4,
+    "root": "0x2b5fc799f014ea74616d9d3d940c0f6080e3c09c3df9fdad2fcc15b5126b38cd",
+    "siblings": [
+      "0x0000000000000000000000000000000000000000000000000000000000000067",
+      "0x51cfd92889fee2418c80d96271d0efeb4b267e13c5031c6045699145cedc5f5c",
+      "0x2ae56374d97dfe58918e8796829f4b3a53580f630e8727ec0a38737baae3b03b",
+      "0x348fa3445f688fba982aac2767212b047090354690e8af706ce7ad4d828de6ca",
+      "0x01ad13e804164cfd4b9e93668db80310757711062f61e6d3207e0891c54ef64b",
+      "0x6cb0796d069c3a6d00e5f5c5048766dfa18d3e966597981962c2ecefe7f3ebf5",
+      "0x20e2a9aa2cc568e294fed928b96027b854c98ebdc4c98a60ae293c999392bd7a",
+      "0x4e3b7b6ba44359361800d49068bc6192fcbef97afed88a3b43134600f62cf610",
+      "0x4c2f16950cdb0a584173ada7bd83951212c366c668468881fa7138f9e1436f69",
+      "0x5f5b1054ce151ca693723bbe3e18b7bc6549875a8ff3474c92ceada898dbb396",
+      "0x1b369b82e77a1f2c613af231895138d1f585ff32ebd619df820f01a695b62ddc",
+      "0x6c98576cf254dee5a592002ed4b19a9b279b527f9bb4612fe64baa0a56fa0fc2",
+      "0x001cf5a95dcbb608af5be5b115bb13e6254a8c15213043b614a8661886c293c1",
+      "0x0bb88b89b470688947c910368d0e91541c2542dbf00536ba12c2ed625ae96a6e",
+      "0x71af8f05f81336fc1ea366e06b3a4c7ecd4a63c8b29b5921486308cd22700736",
+      "0x2f26b494ec7b9d0e2f0411d002a2b5ed3ed452d6a57b2f9cad6402eabeb80423",
+      "0x20511dad09adaa5b44b7b28ed3c5b85b2d2499eb54b3aefeb94a52a61e5debd2",
+      "0x1d9af2ae8b2917e11450d454d4ba6d132375f001ab6068e4a8cd0efb13847af6",
+      "0x286344e92405255f1a8cf78cdff7844fbd8a673cef317a42202bd09abb0c59a9",
+      "0x30018c4377b53b17f79704e838a066b36b41c21d6b4548c853805e6670fbb472",
+      "0x69a2d47d8e630ac8c0a4df84b468e3b4634f7f5bb0079aad351654dfcd409bc7",
+      "0x480d9de19f5f7b9628051bed1dfa42255c02e9d6a7c97f53bfc714facc1043f8",
+      "0x710210082d44987ee024c9fa8648c197a2bd2fb5a9bce9a2c2f7978ac2191c13",
+      "0x1080d4fb82cba06f046bd488c9359b9c7981a1f1ff427ff4c7da05521f335a3c",
+      "0x1435cdcad7e87700f9dc58bf8d2277a21f4682cc69b8d334ba1e4cd328c20106",
+      "0x6f2bdb57c84f1e6f0533965f3d89a16f0a636f048df74e994e949d4e9238145e",
+      "0x6fe9eb2db43642f7d850d414e12260fd0680971507ce1aadb44cac3b87b86cf0",
+      "0x6e847c8ed8d15c8a4c4379acec26bd75ba14884cd835dd2529e085928a3b0863",
+      "0x047f59d91b3697d63b7087ef37be7fcffd385304e7350375302403f0af14849c",
+      "0x6174833eb763f04bd2aa9891d137546f97cb0ff048836c7367fb2cb1870d7535",
+      "0x17f8fd964cf5e714bc09cfc9e3cb8e0eaba4b645094bdcc4779d33db589f8c2d",
+      "0x118c33597f28900040adfc488e6fcbefb1dd82d20045fb8c76d404c41c9b3396"
+    ]
+  },
   "path": {
     "bits": [
       false,

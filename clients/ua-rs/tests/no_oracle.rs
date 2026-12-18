@@ -936,3 +936,218 @@ fn three_key_handle_refuses_the_crafted_query() {
         assert_eq!(h.secret_loads(), 1);
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// zether-pool L3 Task 10 (ZAP-0074; RFP-0009): the pool handle's decrypting calls. A KEM decapsulation is outside
+// ARCH-POS-0013 (its Change of 2026-11-13), and what it opens is never returned beyond the public outputs; still, every
+// input the caller shapes is refused with one code (`Argument`) before the handle's secret is used, and a sealed entry is
+// opened only under the handle's own key.
+
+fn pool_key_uses() -> usize {
+    #[cfg(feature = "vectors")]
+    return scaas_ua::wallet::vectors_pool_key_uses();
+    #[cfg(not(feature = "vectors"))]
+    0
+}
+
+#[test]
+fn zether_pool_refuses_shaped_inputs_before_the_key() {
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w
+        .zether_pool_spend([0xA1; 32], [0x24; 32], [0x5f; 20])
+        .unwrap();
+    let leaf = [0x22; 32];
+    let (mut ct, sn) = (vec![0u8; 1600], vec![0u8; 93]);
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let before = pool_key_uses();
+    for (name, ct, sn, leaf) in [
+        ("kemCt short", &ct[..1599], &sn[..], leaf),
+        (
+            "kemCt long",
+            &[ct.clone(), vec![0]].concat()[..],
+            &sn[..],
+            leaf,
+        ),
+        ("sealedNote short", &ct[..], &sn[..92], leaf),
+        (
+            "sealedNote long",
+            &ct[..],
+            &[sn.clone(), vec![0]].concat()[..],
+            leaf,
+        ),
+        ("leaf >= r", &ct[..], &sn[..], [0xff; 32]),
+    ] {
+        assert_eq!(
+            h.open_delivery(1, 0, &leaf, ct, sn).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
+    }
+    let entry = "x".repeat(scaas_ua::wallet::POOL_ENTRY_LEN);
+    for (name, entries, next) in [
+        ("entry long", vec![format!("{entry} ")], Some(1)),
+        ("entries without a leaf count", vec![entry.clone()], None),
+        (
+            "one entry more",
+            vec![entry; scaas_ua::wallet::POOL_KEPT_MAX + 1],
+            Some(1),
+        ),
+    ] {
+        assert_eq!(
+            h.kept_read(&[0], &entries, 0, &[], next).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
+    }
+    assert_eq!(pool_key_uses(), before, "the key unused");
+    // control: a well-shaped delivery that does not open uses the key once and is one refusal
+    assert_eq!(
+        h.open_delivery(1, 0, &leaf, &ct, &sn).unwrap_err(),
+        Error::Aead
+    );
+    #[cfg(feature = "vectors")]
+    assert_eq!(pool_key_uses(), before + 1, "the control used the key");
+}
+
+// zether-pool L3 Task 21: `poolScan` and `poolImport` refuse every input the caller shapes with one code before the key; a
+// delivery record that does not open is no refusal of the scan (it is skipped, nothing returned from it).
+#[test]
+fn zether_pool_scan_and_import_refuse_shaped_inputs_before_the_key() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages, POOL_KNOWN_VERSIONS_MAX};
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let (c, t) = ([0x24; 32], [0x5f; 20]);
+    let h = w.zether_pool_spend([0xA1; 32], c, t).unwrap();
+    let leaves = [[0x22u8; 32]];
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let code = [&[0u8, 1][..], &ct, &[0u8; 93]].concat();
+    let long = [code.clone(), vec![0; 50]].concat();
+    let d_ok = [DeliveryRecord {
+        leaf_index: 0,
+        code: &code,
+    }];
+    let d_long = [DeliveryRecord {
+        leaf_index: 0,
+        code: &long,
+    }];
+    let big = [[0xffu8; 32]];
+    let mk =
+        |l: &[[u8; 32]], d: &[DeliveryRecord<'_>], next: u64, f: &mut dyn FnMut(&PoolPages<'_>)| {
+            f(&PoolPages {
+                start: 0,
+                leaves: l,
+                next_index: next,
+                deliveries: d,
+            })
+        };
+    let entry = "x".repeat(scaas_ua::wallet::POOL_ENTRY_LEN);
+    let before = pool_key_uses();
+    let versions = vec![1u64; POOL_KNOWN_VERSIONS_MAX + 1];
+    /// (name, versions, leaves, records, leaf count, entries)
+    type Case<'a> = (
+        &'a str,
+        &'a [u64],
+        &'a [[u8; 32]],
+        &'a [DeliveryRecord<'a>],
+        u64,
+        Vec<String>,
+    );
+    let cases: [Case<'_>; 5] = [
+        (
+            "versions over the bound",
+            &versions,
+            &leaves,
+            &d_ok,
+            1,
+            vec![],
+        ),
+        (
+            "a record's code over its bound",
+            &[1],
+            &leaves,
+            &d_long,
+            1,
+            vec![],
+        ),
+        ("leaf >= r", &[1], &big, &d_ok, 1, vec![]),
+        ("pages past the leaf count", &[1], &leaves, &d_ok, 0, vec![]),
+        (
+            "entry long",
+            &[1],
+            &leaves,
+            &d_ok,
+            1,
+            vec![format!("{entry} ")],
+        ),
+    ];
+    for (name, v, l, d, next, kept) in cases {
+        mk(l, d, next, &mut |pp| {
+            assert_eq!(
+                h.pool_scan(v, false, pp, &kept).unwrap_err(),
+                Error::Argument,
+                "{name}"
+            );
+        });
+    }
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let resend = json!({"chainUid": hx(&c), "token": hx(&t), "leafIndex": hx(&0u64.to_be_bytes()),
+        "kemVersion": hx(&1u64.to_be_bytes()), "kemCt": hx(&ct), "sealedNote": hx(&[0u8; 93])});
+    let mut short = resend.clone();
+    short["sealedNote"] = json!(hx(&[0u8; 92]));
+    let mut foreign = resend.clone();
+    foreign["chainUid"] = json!(hx(&[0x25; 32]));
+    let mut outside = resend.clone();
+    outside["leafIndex"] = json!(hx(&1u64.to_be_bytes()));
+    for (name, r) in [
+        ("sealedNote short", &short),
+        ("another pool", &foreign),
+        ("outside the pages", &outside),
+    ] {
+        mk(&leaves, &[], 1, &mut |pp| {
+            assert_eq!(
+                h.pool_import(r, false, pp, &[]).unwrap_err(),
+                Error::Argument,
+                "{name}"
+            );
+        });
+    }
+    assert_eq!(pool_key_uses(), before, "the key unused");
+    // controls: a well-shaped record that does not open is skipped (the key used once), a well-shaped resend that does
+    // not open is one refusal after the key
+    mk(&leaves, &d_ok, 1, &mut |pp| {
+        assert!(h.pool_scan(&[1], false, pp, &[]).unwrap().notes.is_empty());
+        assert_eq!(
+            h.pool_import(&resend, false, pp, &[]).unwrap_err(),
+            Error::Aead
+        );
+    });
+    #[cfg(feature = "vectors")]
+    assert_eq!(pool_key_uses(), before + 2, "the controls used the key");
+}
+
+// zether-pool L3 Task 23: `zetherPoolLinkRead` takes no record bytes: a bare link or copy (no location, no words) is one
+// refusal before the auditor handle's key (the words rows: `zether_pool_link_read.rs`).
+#[test]
+fn zether_pool_link_read_refuses_a_bare_ciphertext() {
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let k = w.zether_key(60, 0, 7).unwrap();
+    let pt = format!("0x{}", hex::encode([0u8; 128]));
+    let before = scaas_ua_zether_key_uses();
+    for s in [
+        json!({"cA": pt, "dA": pt, "cCp": pt, "keyEpoch": 0}),
+        json!({"cWa": pt, "dWa": pt, "keyEpoch": 0, "tableBits": 18, "boundBits": 20}),
+        json!({"linkRecord": pt, "record": pt}),
+        json!({}),
+        json!([pt, pt]),
+    ] {
+        assert_eq!(
+            k.pool_link_read(&s, &[[0u8; 32]]).unwrap_err(),
+            Error::Argument,
+            "{s}"
+        );
+    }
+    assert_eq!(scaas_ua_zether_key_uses(), before, "the key unused");
+}

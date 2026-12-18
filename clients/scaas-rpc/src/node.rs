@@ -615,22 +615,98 @@ pub const PROBE_ROUTE: &str = "/v1/pqz-verdict/probe";
 /// refuses above its set's figure). ponytail: one cap for every set; the verifier's per-set limit is the real bound.
 pub const VERDICT_BODY_MAX: usize = 8 << 20;
 
-/// What `strict_majority` compares of a verdict answer: its `pqzVerdict` without `validUntil`, which each verifier sets from
-/// its own clock (F14, review 2026-11-20); the group's answer with the median `validUntil` is returned (M3).
-fn verdict_compared(v: &Value) -> Value {
+/// `0x` hex of whole bytes, `n` hex digits when given.
+fn is_hex(x: Option<&Value>, n: Option<usize>) -> bool {
+    x.and_then(Value::as_str)
+        .and_then(|s| s.strip_prefix("0x"))
+        .is_some_and(|h| {
+            h.len() % 2 == 0
+                && n.is_none_or(|n| h.len() == n)
+                && h.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+}
+
+/// Whether `v` is a well-formed signed answer (Q14; review CX-5): a `pqzVerdict` with every field of the `PqzVerdict` type
+/// present and readable as its type (`address` and `bytes32` as `0x` hex of their length; the integers as a number, a
+/// decimal string or a `0x` quantity of their width), and beside it a `pqzVerdictSig` of the `UASig` shape (`keyData` hex,
+/// `signature` non-empty hex, `members` an array), whose bytes are never compared: the caller verifies them.
+fn well_formed(v: &Value) -> bool {
+    let Some(p) = v.get("pqzVerdict").and_then(Value::as_object) else {
+        return false;
+    };
+    let Some(sig) = v.get("pqzVerdictSig").and_then(Value::as_object) else {
+        return false;
+    };
+    if !(is_hex(sig.get("keyData"), None)
+        && is_hex(sig.get("signature"), None)
+        && sig.get("signature").and_then(Value::as_str) != Some("0x")
+        && sig.get("members").is_some_and(Value::is_array))
+    {
+        return false;
+    }
+    let hex = |k: &str, n: usize| is_hex(p.get(k), Some(n));
+    let uint = |k: &str, bits: u32| p.get(k).is_some_and(|x| uint_of(x, bits).is_some());
+    hex("token", 40)
+        && uint("chainId", 256)
+        && hex("proofSystemId", 64)
+        && hex("statementHash", 64)
+        && hex("proofHash", 64)
+        && uint("pqzVerifierEpoch", 32)
+        && uint("validUntil", 64)
+}
+
+/// An unsigned integer of `bits` (at most 256) given as a JSON number, a decimal string or a `0x` quantity: its value when it
+/// fits 64 bits, `u64::MAX` for a wider one that fits `bits`; `None` when unreadable or wider than `bits`.
+fn uint_of(x: &Value, bits: u32) -> Option<u64> {
+    let (digits, radix) = match x {
+        Value::Number(n) => return n.as_u64().filter(|n| bits >= 64 || n >> bits == 0),
+        Value::String(s) => match s.strip_prefix("0x") {
+            Some(h) => (h, 16),
+            None => (s.as_str(), 10),
+        },
+        _ => return None,
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return None;
+    }
+    match u64::from_str_radix(digits, radix) {
+        Ok(n) => (bits >= 64 || n >> bits == 0).then_some(n),
+        // wider than 64 bits: only a uint256 holds it, up to 2^256 - 1 (review C-2: 64 hex digits, or 78 decimal ones up
+        // to its value), leading zeros aside
+        Err(_) => {
+            const MAX: &str =
+                "115792089237316195423570985008687907853269984665640564039457584007913129639935";
+            let d = digits.trim_start_matches('0');
+            let fits = if radix == 16 {
+                d.len() <= 64
+            } else {
+                d.len() < MAX.len() || (d.len() == MAX.len() && d <= MAX)
+            };
+            (bits == 256 && fits).then_some(u64::MAX)
+        }
+    }
+}
+
+/// What `strict_majority` compares of a verifier's answer, on both routes (Q14, owner 2026-12-16): its `pqzVerdict` without
+/// `validUntil`, which each verifier sets from its own clock (F14, review 2026-11-20), never the signature bytes (an ML-DSA
+/// signature is randomized, so honest replicas of one key differ); the group's answer with the median `validUntil` is returned
+/// (M3). The fields are compared as the replicas spell them (review C-1): replicas of one service version spell alike; two
+/// that spell one value differently (`"0x7a69"` and `31337`, an address in two cases) do not agree, which fails closed.
+/// `None`: no well-formed signed answer, a malformed answer, never a vote.
+fn verdict_compared(v: &Value) -> Option<Value> {
+    if !well_formed(v) {
+        return None;
+    }
     let mut c = v["pqzVerdict"].clone();
     if let Some(o) = c.as_object_mut() {
         o.remove("validUntil");
     }
-    c
+    Some(c)
 }
 
-/// A verdict answer's `validUntil` (a number or a decimal string); `u64::MAX` when absent or unreadable (never preferred).
+/// A verdict answer's `validUntil`; `u64::MAX` when absent or unreadable (never preferred).
 fn valid_until(v: &Value) -> u64 {
-    let x = &v["pqzVerdict"]["validUntil"];
-    x.as_u64()
-        .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
-        .unwrap_or(u64::MAX)
+    uint_of(&v["pqzVerdict"]["validUntil"], 64).unwrap_or(u64::MAX)
 }
 
 /// The client of a list of PQZ verifiers, each endpoint with its own credential (spec §6.1, §6.3: no redirect followed, answers
@@ -638,8 +714,8 @@ fn valid_until(v: &Value) -> u64 {
 /// 2xx answer in list order, moving on past an unreachable one (transport, timeout, 3xx, 5xx: the verifier's `BUSY`,
 /// `RPC_UNAVAILABLE`), and a 4xx is the verifier's refusal, final (`NodeRefused` by its `error` code, never retried elsewhere);
 /// `strict_majority` asks every endpoint and needs more than half of them to give a 2xx answer equal in what is compared (a
-/// verdict's `pqzVerdict` without `validUntil`, the signature apart, and of the group the answer whose `validUntil` is the
-/// median; a probe's whole answer), else `EndpointNoMajority`. The answer is returned as the verifier sent it: the caller checks the verdict's typed data and its signer before it attaches it.
+/// `pqzVerdict` without `validUntil`, the signature apart, on both routes, and of the group the answer whose `validUntil` is
+/// the median; an answer without a well-formed `pqzVerdict` and `pqzVerdictSig` is `AnswerMalformed`, never a vote), else `EndpointNoMajority`. The answer is returned as the verifier sent it: the caller checks the verdict's typed data and its signer before it attaches it.
 #[derive(Clone)]
 pub struct VerifierClient {
     list: Arc<NodeList>,
@@ -665,20 +741,15 @@ impl VerifierClient {
     /// `POST /v1/pqz-verdict` with `req` (the verifier's named fields), serialised once and sent byte for byte: its
     /// `{pqzVerdict, pqzVerdictSig}`.
     pub async fn verdict(&self, req: &Value) -> Result<Value, RpcError> {
-        self.post(VERDICT_ROUTE, req, verdict_compared).await
+        self.post(VERDICT_ROUTE, req).await
     }
 
     /// `POST /v1/pqz-verdict/probe` with `req`: the verifier's answer.
     pub async fn probe(&self, req: &Value) -> Result<Value, RpcError> {
-        self.post(PROBE_ROUTE, req, Value::clone).await
+        self.post(PROBE_ROUTE, req).await
     }
 
-    async fn post(
-        &self,
-        route: &str,
-        req: &Value,
-        compared: fn(&Value) -> Value,
-    ) -> Result<Value, RpcError> {
+    async fn post(&self, route: &str, req: &Value) -> Result<Value, RpcError> {
         object(req, "the verifier request")?;
         let body = serde_json::to_vec(req).expect("a Value serialises");
         if body.len() > VERDICT_BODY_MAX {
@@ -708,8 +779,17 @@ impl VerifierClient {
                     if !majority {
                         return Ok(v);
                     }
-                    answers.push((compared(&v), v));
-                    continue;
+                    match verdict_compared(&v) {
+                        Some(c) => {
+                            answers.push((c, v));
+                            continue;
+                        }
+                        None => EndpointFailure::new(
+                            i,
+                            crate::FailureKind::AnswerMalformed,
+                            "a 2xx answer without a well-formed pqzVerdict and pqzVerdictSig",
+                        ),
+                    }
                 }
                 Ok((s, _)) if (200..300).contains(&s) => EndpointFailure::new(
                     i,

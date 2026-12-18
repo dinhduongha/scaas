@@ -1,0 +1,8 @@
+### CTR-PQZ-0049 — `fndsa512-multi`: Aerie and Akita are vendored at a pin, changed only by patch files, and their lock is held
+- old: — · status: current · owner: no · date: 2026-12-13 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0049 · superseded-by: —
+
+**Rule.** (Summary; normative [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md#CTR-PQZ-0049).) Aerie `49b6c21` and Akita `e023b6a` are vendored (group `core`) with commit, sha256 and tree pins. Every difference from the pins is one of seven patch files, applied by `scripts/vendor.sh install`; nothing is edited in place. The Aerie patch joins the two trees so that no workspace resolves an `akita-*` package from git. Every lock that builds the crate holds the versions of Aerie's own lock, except a release [ARCH-POS-0030](ARCH-POS-0030.md) takes at once for an advisory; a package on neither list fails the comparison. A new pin is a new directory and a full rerun.
+**Status.** BUILT on branch `fndsa-multi-build` (`scripts/vendor.sh`, `scripts/aerie_lock_check.py`, `backends.sh locks`).
+**Why.** The proof bytes and the verdict depend on the exact dependency tree; a silent version move or an unpatched Akita fetched from git would change what is reviewed.
+**Cost if wrong.** A build that verifies with other code than the pinned and reviewed tree.
+**Source.** [spec](../superpowers/specs/2026-12-13-fndsa-multi-l01.md) §10 items 5 to 8 (owner 2026-12-13, 2026-12-14); [ARCH-POS-0030](ARCH-POS-0030.md), its Changes of 2026-12-14 (the lock, and the owner's confirmation for `pqz-ffi`'s lock). The rule is the spec's (Fable); the owner's rulings it follows are named here and carry `owner: yes` in their own entries.
