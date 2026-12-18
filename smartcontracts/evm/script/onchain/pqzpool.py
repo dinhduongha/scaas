@@ -152,20 +152,6 @@ def self_test():
     sel = "0x" + _kc(b"PoolDisabled()")[:4].hex()
     want(classify(f'... "data": "{sel}"', "PoolDisabled()") == (True, sel), "the named error's selector")
     want(not classify(f'... "data": "{sel}"', "PoolExpired()")[0], "another error refused as unexpected")
-    # the cache phase takes erin's refusal only as UAKeyData(0x0120)
-    global E, Q
-    import types
-
-    saved = E, Q
-    for data, took in ((UAKEYDATA_MSIG, True), ("0xe9472176" + "%064x" % 0x0131, False), ("0xc3b0d8cd", False)):
-        rec = [{"what": "registerMsig erin (…)", "status": 0}]
-        fails = [f'registerMsig erin (…): estimateGas …"data": "{data}"}}', "aborted: RuntimeError: registerMsig erin"]
-        E = types.SimpleNamespace(FAILS=fails, check=lambda ok, what: None)
-        Q = types.SimpleNamespace(REC=rec)
-        got = msig_bound(RuntimeError("eth_estimateGas: registerMsig erin"))
-        want(got == took and (rec[0]["status"] == 2) == took and (not fails) == took,
-             f"the cache phase's erin refusal {data[:10]}…{data[-4:]}: taken {took}")  # fmt: skip
-    E, Q = saved
     print("pqzpool self-test: " + ("ok" if not bad else "FAIL " + "; ".join(bad)))
     return 1 if bad else 0
 
@@ -712,29 +698,6 @@ def flows(pq, sd, reg, create, U_, aud, DEC, sk, tusd_):
     finals(staged, off)
 
 
-UAKEYDATA_MSIG = "0xe9472176" + "%064x" % 0x0120  # UAKeyData(0x0120)
-
-
-def msig_bound(e):
-    """The cache phase's e2e deploy stops at section 2's msig holder erin: 2-of-2 over two ML-DSA-65 members on the cache
-    path is a worst case of 2 x CAP_MLDSA65 (11,900,000), over the largest w registration admits at n2304-kmax4096
-    (10,195,070, pool_ceilings.registrable_w), so registerMsig refuses UAKeyData(0x0120) (the registration bound,
-    CTR-PQZ-0012). Only that refusal is taken: its record becomes a negative refused as expected, e2e's two FAIL lines
-    for it are replaced by one ok line, and the phase runs its flows on the deploy (alice, bob, aud, carol are
-    registered before erin)."""
-    if "registerMsig erin" not in str(e) and not any("registerMsig erin" in f for f in E.FAILS):
-        return False
-    r = next((r for r in reversed(Q.REC) if r["what"].startswith("registerMsig erin") and r["status"] == 0), None)
-    msg = "".join(f for f in E.FAILS if "registerMsig erin" in f)
-    if r is None or UAKEYDATA_MSIG not in msg:
-        return False
-    r |= {"status": 2, "what": "negative: registerMsig erin on the cache path (the msig registration bound)",
-          "expected": "UAKeyData(uint16)", "got": UAKEYDATA_MSIG[:10]}  # fmt: skip
-    E.FAILS[:] = [f for f in E.FAILS if "registerMsig erin" not in f]
-    E.check(True, "erin (2-of-2 ML-DSA-65 on the cache path) refused UAKeyData(0x0120): over the registration bound")
-    return True
-
-
 def on_deploy(reg):
     """This group's flows on a deploy's registry: its PQZ holders rebuilt from e2e's seeds."""
     E.REG[0] = reg
@@ -778,12 +741,7 @@ def phase(net, rpc, ph, reuse=None):
             E.set_ctx(int(E.rpc("eth_chainId"), 16), E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
             on_deploy(reg)
         else:
-            try:
-                E.run(*(int(k, 0) for k in (os.environ.get("E2E_KEYS") or "1,2,3").split(",")))
-            except RuntimeError as e:
-                if not (ph == "cache" and msig_bound(e)):
-                    raise
-                on_deploy(E.REG[0])
+            E.run(*(int(k, 0) for k in (os.environ.get("E2E_KEYS") or "1,2,3").split(",")))
     except SystemExit as e:
         rc = e.code or 0
     except Exception as e:  # noqa: BLE001

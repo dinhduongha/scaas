@@ -40,6 +40,12 @@ class Refused(Exception):
     """A refusal by name (`str(e)` starts with it)."""
 
 
+def debit_min_gas(name):
+    """`PqzSet.PQZ_DEBIT_MIN_GAS` of the set."""
+    src = open(os.path.join(ROOT, "pqz-core/params/sets", name, "PqzSet.sol")).read()
+    return int(re.search(r"constant PQZ_DEBIT_MIN_GAS = ([\d_]+);", src).group(1))
+
+
 def set_consts(name):
     """The set's `PqzSet.sol` constants the guard reads (the flag `HAS_POOL`, never the name): HAS_POOL, SELFTEST,
     POOL_SELFTEST, Q, N."""

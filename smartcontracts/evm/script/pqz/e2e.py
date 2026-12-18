@@ -1028,6 +1028,41 @@ class UA:
         self.__dict__.update(kw)
 
 
+ML_CACHED = set()  # the ML-DSA kinds this run's registry verifies on the cached key (MD-11; `run`)
+MSIG_KINDS = (MLDSA65, MLDSA44)  # erin's member kinds, in the order tried (controller call 28)
+ML_SIG = {MLDSA44: 2_420, MLDSA65: 3_309}
+
+
+def msig2_fits(cap, sig, budget, tx_cap, debit):
+    """The registry's limit on a 2-of-2 msig that holds a PQZ key, members of one kind with verify cap `cap` and `sig`
+    signature bytes (UARegistryRegLib `_worst` + `_worstHeld`, `_membersWorst`, `_debitFits`; CTR-PQZ-0012)."""
+    w = 2 * (cap + 45_000) + 3_500 + max(0, cap - 400_000) // 63
+    a = 2 * (192 + (sig + 31) // 32 * 32)
+    return w <= budget and w + w // 63 + 5_000 + debit + 16 * a <= tx_cap and debit + 64 * a <= tx_cap
+
+
+def debit_signer(u, eoa):
+    """Who signs the envelope of a PQZ debit or a rollover: `u`, or the EOA where `u` (a UA or an msig's member) verifies on
+    the cached key: that second authorization beside the debit's own is over one transaction's 2^24 (accounts.md: such a
+    holder relays through an ECDSA envelope)."""
+    if not any(m.kind in ML_CACHED for m in getattr(u, "members", [u])):
+        return u
+    log(
+        f"      {u.name} signs no envelope here: ML-DSA on the cached key, over 2^24 beside the proof; the EOA signs it"
+    )
+    return eoa
+
+
+def neg(frm, to, data, want, what):
+    """A negative by eth_call: refused with the error data `want` (hex). pq.py replaces it to record the row."""
+    try:
+        rpc("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(30_000_000)}, "latest"])
+        got = "ran"
+    except RuntimeError as e:
+        got = str(e)
+    check(want.lower() in got.lower(), f"negative {what}: refused with {want} (got {got[-160:]})")
+
+
 def ua_msg(kind, purpose, digest):
     return kc(MSG_TAG, TAG[kind], purpose, digest)
 
@@ -1538,6 +1573,27 @@ def self_test():
             create2_address("0x" + dep, bytes(32), b"\x00") == "0x" + want,
             f"create2_address: EIP-1014 row 0x{dep[:8]}… = 0x{want[:8]}…",
         )
+    for st, cap, mk, ok in (  # controller call 28: erin's limit per set and path
+        ("n2304-kmax4096", CAP_ML, MLDSA65, True),
+        ("n2304-kmax4096", CAP_ML_CACHE[1], MLDSA65, False),
+        ("n2304-kmax4096", CAP_ML_CACHE[0], MLDSA44, True),
+        ("n2048-kmax1024", CAP_ML, MLDSA65, True),
+        ("n2048-kmax1024", CAP_ML_CACHE[1], MLDSA65, False),
+        ("n2048-kmax1024", CAP_ML_CACHE[0], MLDSA44, True),
+        ("n2816-kmax65536", CAP_ML_CACHE[0], MLDSA44, False),
+    ):
+        got = msig2_fits(cap, ML_SIG[mk], BUDGET, 1 << 24, PG.debit_min_gas(st))
+        check(got == ok, f"msig2_fits {st} {mk:#06x} cap {cap:,} = {ok}")
+    check(not msig2_fits(CAP_ML_CACHE[0], 2_420, 8_000_000, 1 << 24, 0), "msig2_fits: the verify budget alone refuses")
+    fu, ms_, saved = UA(name="f", kind=MLDSA65), UA(name="m", kind=MSIG, members=[UA(kind=MLDSA44)]), set(ML_CACHED)
+    ML_CACHED.clear()
+    check(debit_signer(fu, 0) is fu and debit_signer(ms_, 0) is ms_, "debit_signer: a UA on the precompile signs")
+    ML_CACHED.add(MLDSA44)
+    check(
+        debit_signer(fu, 0) is fu and debit_signer(ms_, 0) == 0, "debit_signer: the cached kind alone goes to the EOA"
+    )
+    ML_CACHED.clear()
+    ML_CACHED.update(saved)
     P = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/portable.json")))
     r = next(x for x in P["registrations"] if x["name"] == f"mldsa65/{K.SET}")
     ua, at = hb(r["ua"]), {k: hb(v) for k, v in r["attrs"].items()}
@@ -1888,6 +1944,7 @@ def run(kd, kr, ke):
     ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
     prof = PV.profile(chain, g["hash"], os.environ)
     mlv, mlcache = {}, {}
+    ML_CACHED.clear()
     for j, kind in ((0, MLDSA44), (1, MLDSA65)):
         at, cap = ml_path(
             PV,
@@ -1905,6 +1962,7 @@ def run(kd, kr, ke):
                 src="MlDsa",
             )
             mlcache[kind] = True
+            ML_CACHED.add(kind)
         log(
             f"      mldsa{44 if j == 0 else 65}: {'the cache' if mlcache.get(kind) else 'the precompile wrapper'} {at}, cap {cap:,}"
         )
@@ -2100,12 +2158,13 @@ def run(kd, kr, ke):
     # -------------------------------------------------------------- 2. UAs
     log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
 
-    def msig_ua(name, seed):
-        """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA-65 UAs, sorted by id, `registerMsig` with their
-        PoP signatures; both sign its `UASig`s. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
+    def msig_ua(name, seed, mk, fits=True):
+        """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA UAs of kind `mk`, sorted by id, `registerMsig` with
+        their PoP signatures; both sign its `UASig`s. `fits` False: over the registry's limit on this chain, so its
+        registration is the negative `UAKeyData(0x0120)` and nothing is returned. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
         member's own key): the registry refuses one, `UAKemHolder`, checked here before the registration."""
-        ms = sorted((ml_ua(f"{name}-m{i}", MLDSA65, sk(f"ml-{name}{i}")) for i in range(2)), key=lambda u: u.ua)
-        keyData = hb(_ck("msig", threshold=2, members=[dict(kind=MLDSA65, id=js(m.ua), weight=1) for m in ms]))
+        ms = sorted((ml_ua(f"{name}-m{i}", mk, sk(f"ml-{name}{i}")) for i in range(2)), key=lambda u: u.ua)
+        keyData = hb(_ck("msig", threshold=2, members=[dict(kind=mk, id=js(m.ua), weight=1) for m in ms]))
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], MSIG, keyData)))[0]
         pk, s, e, _ = K.keygen(seed)
         proof = pq.prove(
@@ -2114,6 +2173,12 @@ def run(kd, kr, ke):
         md = hb(_ck("popmd", kind=MSIG, ua=ua, keyData=keyData, pqzKey=pk, pqzPopHash=kc(proof), kemPk=b""))
         pop = [dict(index=i, sig=js(ml_sig(pq, m, P_MEMBER, md)[1])) for i, m in enumerate(ms)]
         g = reg_args(MSIG, keyData, pqzKey=pk, pqzPop=proof, kemPk=b"", pop=pop)
+        if not fits:
+            want = "0x" + (sel("UAKeyData(uint16)") + W(MSIG)).hex()
+            what = (
+                f"registerMsig {name}, 2-of-2 {mk:#06x} on the cached key: over the registry's limit, UAKeyData(0x0120)"
+            )
+            return neg(sd.addr, reg, register_msig_cd(g["args"], b""), want, what)
         k = b"\x01" + (kc("kem", seed) * 50)[:1600]
         with_kem = dict(
             g["args"],
@@ -2255,7 +2320,20 @@ def run(kd, kr, ke):
         )
 
     # an msig PQZ holder (after the lists above: its two members join 0x0131, it joins 0x0120 and 0x0142)
-    erin = msig_ua("erin", sk("pqz-erin"))
+    # its member kind (controller call 28): ML-DSA-65; where that pair is over the registry's limit (the cached key), the
+    # registration is asserted refused and ML-DSA-44 takes its place for the rest of the run
+    limit = (
+        int(call(reg, cd("verifyBudget()", [])), 16),
+        int(call(reg, cd("txGasCap()", [])), 16),
+        PG.debit_min_gas(K.SET),
+    )
+    for mk in MSIG_KINDS:
+        cap = int(call(reg, cd("verifyCap(uint16)", ["w"], mk)), 16)
+        erin = msig_ua("erin", sk("pqz-erin"), mk, msig2_fits(cap, ML_SIG[mk], *limit))
+        if erin:
+            break
+    else:
+        raise SystemExit(f"MSIG_NO_SHAPE: no 2-of-2 ML-DSA msig fits this registry at {K.SET}")
     check(
         words(call(reg, cd("uaAt(uint16,uint256)", ["w", "w"], MSIG, 0)))[0] == erin.ua,
         "registry list of kind 0x0120: erin",
@@ -2491,21 +2569,28 @@ def run(kd, kr, ke):
         cd("mintToUA(bytes32,uint256,bytes32)", ["w", "w", "w"], feeua.ua, 10 * SCALE, chain_word(t1)),
         "pqUSD mintToUA(fee UA, 10)",
     )
-    un = int.from_bytes(words(call(t1, cd("mtxNonce(bytes32,uint256)", ["w", "w"], feeua.ua, 0)))[0], "big")
-    m = [feeua.ua, b"", 0, un, int(time.time()) + 3600, 0x20, 0, 2 * SCALE, 0]
+    by = debit_signer(feeua, se)
+    by_id, by_nm, by_left = (feeua.ua, "mldsa65 fee UA", 8) if by is feeua else (pad(se.addr), "EOA", 3)
+    un = int.from_bytes(words(call(t1, cd("mtxNonce(bytes32,uint256)", ["w", "w"], by_id, 0)))[0], "big")
+    m = [by_id, b"", 0, un, int(time.time()) + 3600, 0x20, 0, 2 * SCALE, 0]
     b3 = words(call(t1, cd(f"envelopeBinding({UMTX_S})", [MTX], m)))[0]
-    check(b3 == ua_binding(t1, CTX, m), "envelopeBinding of the fee UA's envelope = ua_binding")
+    check(b3 == ua_binding(t1, CTX, m), f"envelopeBinding of the {by_nm}'s envelope = ua_binding")
     _, data, _, _ = transfer(pq, sd, C1, alice, bob, b"\0" * 32, 10, True, "v3", binding=b3, send=False)
     m[1] = data
     dg = words(call(t1, cd(f"mtxDigest({UMTX_S})", [MTX], m)))[0]
     sr.send(
         t1,
-        cd(f"mtxExecute({UMTX_S},{UASIG_S})", [MTX, UASIG_T], m, ml_sig(pq, feeua, P_METATX, dg)),
-        "mtxExecute(mtxConfidentialTransferSingle alice→bob 10), mldsa65 fee UA pays 2 outer",
+        cd(
+            f"mtxExecute({UMTX_S},{UASIG_S})",
+            [MTX, UASIG_T],
+            m,
+            ml_sig(pq, by, P_METATX, dg) if by is feeua else [b"", ecdsa(se.key, dg), []],
+        ),
+        f"mtxExecute(mtxConfidentialTransferSingle alice→bob 10), {by_nm} pays 2 outer",
     )
     C1.commit()
-    left = int.from_bytes(words(call(t1, cd("balanceOfUA(bytes32)", ["w"], feeua.ua)))[0], "big")
-    check(left == 8 * SCALE, f"fee UA public balance {left:,} after the outer fee")
+    left = int.from_bytes(words(call(t1, cd("balanceOfUA(bytes32)", ["w"], by_id)))[0], "big")
+    check(left == by_left * SCALE, f"{by_nm} public balance {left:,} after the outer fee")
     for u in (alice, bob):
         log(f"      {u.name}: {C1.state(u)}")
     check_public(C1, "after the relayed transfers")
@@ -2530,7 +2615,11 @@ def run(kd, kr, ke):
         int.from_bytes(words(call(t1, c))[0], "big")
         for c in (cd("balanceOf(address)", ["w"], se.addr), cd("balanceOfUA(bytes32)", ["w"], feeua.ua))
     )
-    ad, ud, md = (lambda who=who: Signed(t1, who, pq, sr, SCALE) for who in (se, feeua, erin))
+    ud1 = lambda: Signed(t1, feeua, pq, sr, SCALE)  # noqa: E731
+    ad, ud, md = (
+        lambda who=who: Signed(t1, who, pq, sr, SCALE) for who in (se, debit_signer(feeua, se), debit_signer(erin, se))
+    )
+    ml = "the EOA's UASig" if ML_CACHED else "ML-DSA-65"
 
     def signed_shield(C, sg, to, v, what):
         sg.send("Shield", [to.ua, v], what)
@@ -2538,12 +2627,12 @@ def run(kd, kr, ke):
         C.commit()
 
     signed_shield(C1, ad(), alice, 30, "signed mtxShield(alice, 30), the EOA's UASig")
-    signed_shield(C1, ud(), alice, 7, "signed mtxShield(alice, 7), UASig, ML-DSA-65 (R47)")
+    signed_shield(C1, ud1(), alice, 7, "signed mtxShield(alice, 7), UASig, ML-DSA-65 (R47)")
     for u, sg, who in ((carol, ad, "signed mtxPrepareAcc / mtxRollOver"), (DEC[0], ud, "uaPrepareAcc / uaRollOver")):
         n = C1.state(u)["pendingCount"] - C1.state(u)["rolled"]
         rollover(sd, C1, u, n, who, signed=sg)
     xfer(bob, alice, ZERO32, 9, True, "named mtxConfidentialTransferSingle bob→alice 9", signed=ad())
-    xfer(alice, bob, ZERO32, 8, True, "named mtxConfidentialTransferSingle alice→bob 8, ML-DSA-65", signed=ud())
+    xfer(alice, bob, ZERO32, 8, True, f"named mtxConfidentialTransferSingle alice→bob 8, {ml}", signed=ud())
     transfer_multi(
         pq,
         sd,
@@ -2563,11 +2652,11 @@ def run(kd, kr, ke):
         [(bob, 5), (DEC[3], 0)],
         ZERO32,
         True,
-        "named mtxConfidentialTransfer alice→[bob 5, decoy3 0], ML-DSA-65",
+        f"named mtxConfidentialTransfer alice→[bob 5, decoy3 0], {ml}",
         signed=ud(),
     )
     burn(pq, sd, C1, alice, 11, sd.addr, "named mtxUnshield alice 11 → deployer", signed=ad())
-    burn(pq, sd, C1, alice, 12, sd.addr, "named mtxUnshield alice 12 → deployer, ML-DSA-65", signed=ud())
+    burn(pq, sd, C1, alice, 12, sd.addr, f"named mtxUnshield alice 12 → deployer, {ml}", signed=ud())
     sd.send(t1, cd(API["shield"], ["w", "w"], erin.ua, 50), "mtxShield(erin, 50)")
     C1.set_next(bal=[(erin, 50)], total=50)
     C1.commit()
@@ -2580,7 +2669,7 @@ def run(kd, kr, ke):
         [(bob, 3), (DEC[4], 0)],
         ZERO32,
         True,
-        "named mtxConfidentialTransfer erin→[bob 3, decoy4 0], msig envelope and pqzAuth",
+        f"named mtxConfidentialTransfer erin→[bob 3, decoy4 0], {'EOA' if ML_CACHED else 'msig'} envelope, msig pqzAuth",
         signed=md(),
     )
     # the three-key model's class 1 (PRECOMPILE, the registry key): a credit to the msig under its pqz-mlwe key, rolled, decrypted by restore
@@ -2669,7 +2758,7 @@ def run(kd, kr, ke):
         ZERO32,
         False,
         "named mtxConfidentialTransferCompact alice→[bob 5, carol 0]",
-        signed=sg(feeua),
+        signed=sg(debit_signer(feeua, sd)),
     )
     burn(
         pq,
@@ -2691,7 +2780,7 @@ def run(kd, kr, ke):
         sd.addr,
         "named mtxUnshieldUnwrap bob 7 → deployer in tUSD",
         unwrap=(tusd, 7 * SCALE),
-        signed=sg(feeua),
+        signed=sg(debit_signer(feeua, sd)),
     )
     check_public(C2, "after the named entries")
     restore(C2, "section 6b")

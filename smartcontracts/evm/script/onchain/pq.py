@@ -186,6 +186,9 @@ def neg(frm, to, data, want, what):
     )
 
 
+E.neg = neg  # e2e.py's own negatives (erin's refused shape) recorded too
+
+
 def sel_hex(sig):
     return "0x" + E.sel(sig).hex()
 
@@ -346,6 +349,8 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
     s.send("Shield", [alice.ua, 9], "pqR12 signed mtxShield(alice, 9), ML-DSA-65")
     C.set_next(bal=[(alice, 9)], total=9)
     C.commit()
+    by = E.debit_signer(alice, sd)  # beside her own pqzAuth: the EOA where ML-DSA verifies on the cached key
+    how = "ML-DSA-65" if by is alice else "the EOA's UASig"
     E.transfer(
         pq,
         sd,
@@ -355,10 +360,10 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
         E.ZERO32,
         5,
         True,
-        "pqR12 named mtxConfidentialTransferSingle alice→bob 5, ML-DSA-65",
-        signed=sg(alice),
+        f"pqR12 named mtxConfidentialTransferSingle alice→bob 5, {how}",
+        signed=sg(by),
     )
-    E.burn(pq, sd, C, alice, 3, sd.addr, "pqR12 named mtxUnshield alice 3, ML-DSA-65", signed=sg(alice))
+    E.burn(pq, sd, C, alice, 3, sd.addr, f"pqR12 named mtxUnshield alice 3, {how}", signed=sg(by))
     E.check_public(C, "pqR12 after its ops")
     E.restore(C, "pqR12")
     lists(sd, t12, "pqR12")
