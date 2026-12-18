@@ -339,7 +339,9 @@ def l2():
             for k in BOUNDS
         }
     if git("status", "--porcelain", "--", os.path.relpath(L2_FIGS, ROOT), L2_TEST):
-        raise SystemExit("L2's figures or their test have uncommitted changes: the result names a commit that holds them")
+        raise SystemExit(
+            "L2's figures or their test have uncommitted changes: the result names a commit that holds them"
+        )
     head = git("rev-parse", "HEAD")
     j = {
         "generator": "pqz-core/nethermind/pool-evm-bounds/bounds.py l2",
@@ -369,7 +371,9 @@ def check(out=OUT, figs=L2_FIGS):
         for s, b in l2_figures(figs).items():
             for k in BOUNDS:
                 if j["sets"][s][k]["gas"] != int(b[k]["bound"]):
-                    raise SystemExit(f"{s} {k}: bounds.json {j['sets'][s][k]['gas']} is not L2's figure {b[k]['bound']}")
+                    raise SystemExit(
+                        f"{s} {k}: bounds.json {j['sets'][s][k]['gas']} is not L2's figure {b[k]['bound']}"
+                    )
     print("bounds.json: every bound at both sets" + (", each L2's figure" if j.get("source") == "L2" else ""))
 
 
