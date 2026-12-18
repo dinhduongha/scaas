@@ -574,6 +574,23 @@ checks over the whole.
     behave: the kind 4 release is refused (`PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`, PWR-0016), and a `DEFAULT` token of a
     kind the deploy publishes there is accepted with `poolOn()` false (Task 28 Step 1's bullet); (2) the e2e deploy's
     registration order on a second deployment of one copy is fixed in `e2e.py` with the check it failed.
+28. **Task 30's proofs, the cached `msig`, the images and the tools** (2026-12-18, after Task 29; owner: no):
+    (a) *Task 30's proof length.* Its rows use honest proofs. Fiat-Shamir draws the opened columns, so no prover can
+    choose the verifier's maximum length; the gap to that maximum is priced per row (the calldata bytes at their cost,
+    and the length charge the bounds model), and the record holds both figures, as measured and at the maximum.
+    (b) *The `msig` depositor of the groups `pq` and `pqoff`.* No contract limit moves. On a chain where the 2-of-2
+    ML-DSA-65 `msig` is over the registry's limit (the cache path), the run asserts the refusal `UAKeyData(0x0120)` as
+    a negative and uses an `msig` that fits for the rest of the group; on the precompile path the 2-of-2 ML-DSA-65
+    account stays. One rule in both groups.
+    (c) *Two commits beside the tasks.* `pqz-core/nethermind/pool-evm-bounds/bounds.py` is formatted (formatter output
+    only, `bounds.json` and `pool-ceilings.json` byte-identical, no pqz gate), and the build record of the
+    `n2048-kmax1024` image is committed.
+    (d) *The images.* Both pool images (`n2304-kmax4096`, `n2048-kmax1024`) are built once more, on the final tree
+    after the review's fixes; Task 28's last e2e (Step 1 again, whose commit Step 6 compares) and Task 30's chain run
+    use those. Until then Task 30 builds what its run needs, with self-tests and mutants, and runs no chain part.
+    (e) *The default set's whole `forge build`.* It runs once more at 4 GB, because the 3 GB cap killed it.
+    (f) *`mutants_lib`'s parallel lanes.* A task with an expected-to-survive control row is refused by name
+    (`LANES_CONTROL`) instead of counted wrongly; such a task runs serially.
 
 ## Size and gas: where this plan stops for the owner
 
