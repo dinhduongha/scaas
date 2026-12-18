@@ -253,7 +253,9 @@ chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the wr
 ([contracts/accounts.md#migration](../contracts/accounts.md#migration)).
 
 **Unsigned pool entries at door A** (controller call 65, the owner may override; the anonymity SDK review's X-1, X-2;
-Status: **SPECIFIED**, the node's pool round, nothing built). On a registered token with the pool property,
+Status: **SPECIFIED**, the node's pool round, nothing built: until it is, `POST /v1/op` refuses every pool entry that has
+no envelope, both designs', as `POOL_INTAKE_NOT_BUILT` (400, nothing queued, no RPC call; BUILT,
+`gateway::tests::op_door_refuses_a_pool_entry_without_an_envelope`)). On a registered token with the pool property,
 `POST /v1/op` takes the pool entries that carry no signer as `call` jobs in `~gateway`, on
 [NODE-JOB-0030](job-api.md#NODE-JOB-0030)'s wire rows: the PQZ design's step 2 `mtxPoolDepositComplete`,
 `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` and `mtxPoolLink`

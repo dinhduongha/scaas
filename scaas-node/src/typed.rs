@@ -3007,15 +3007,12 @@ pub mod testkit {
         "UARevokeApproval",
     ];
 
-    /// Group 3f: the six PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3).
-    pub const PQZ_DEBITS: [&str; 6] = [
-        "UAPqzTransferSingle",
-        "UAPqzTransferSingleCompact",
-        "UAPqzTransfer",
-        "UAPqzTransferCompact",
-        "UAPqzUnshield",
-        "UAPqzUnshieldUnwrap",
-    ];
+    /// Group 3f: the PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3): read off the table, so a new
+    /// debit row enters every walk over them (`pqz::tests::views_are_the_contracts` pins the list).
+    pub fn pqz_debits() -> Vec<&'static str> {
+        let l = rows().iter().filter(|r| verdict_slot(r).is_some());
+        l.map(|r| r.name).collect()
+    }
 
     /// ZAP-0084: the hidden deposit's signed words the call does not carry (the token reads `chainUid`, derives `depositor` and
     /// `label`, hashes the delivery, the two proofs and the Σ link); `a.b` is member `b` of `args.a`.
@@ -3732,7 +3729,7 @@ mod tests {
     #[test]
     fn pqz_fee_named() {
         let v = vectors();
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let plain = Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
             assert_eq!(
@@ -3793,7 +3790,7 @@ mod tests {
         let auth =
             json!({"keyData": "0x", "signature": format!("0x{}", "7e".repeat(65)), "members": []});
         let sub = json!({"pqzVerifierEpoch": 7, "validUntil": "1800000000", "auth": auth.clone()});
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let row = row_of(name, "pqz");
             assert_eq!(
@@ -5168,6 +5165,38 @@ mod tests {
             "a hostile depth stops at the type's"
         );
         std::mem::forget(t); // serde_json's drop recurses over the 100,000 levels
+    }
+
+    /// Review C-5: the pool entries both confidential families now name, accepted before without `contract` as the Zether
+    /// rows they were alone: without it `ENTRY_AMBIGUOUS`, with either kind named that kind's row. The list is the table's.
+    #[test]
+    fn a_shared_pool_entry_names_its_contract() {
+        let kinds_of = |e: &str| -> BTreeSet<&str> {
+            let l = rows().iter().filter(|r| r.entry == e);
+            l.flat_map(|r| r.contracts.iter().copied()).collect()
+        };
+        let mut shared: Vec<&str> = rows().iter().map(|r| r.entry).collect();
+        shared.retain(|e| e.starts_with("mtxPool") && kinds_of(e).len() == 2);
+        shared.sort();
+        shared.dedup();
+        assert_eq!(
+            shared,
+            [
+                "mtxPoolDepositHidden",
+                "mtxPoolDepositPublic",
+                "mtxPoolRagequit",
+                "mtxPoolWithdraw",
+                "mtxPoolWithdrawHidden",
+            ]
+        );
+        for e in shared {
+            let err = find(e, None, None).err().unwrap().to_string();
+            assert!(err.starts_with("ENTRY_AMBIGUOUS"), "{e}: {err}");
+            for k in ["zether", "pqz"] {
+                let (r, kind) = find(e, Some(k), None).unwrap();
+                assert_eq!((r.entry, kind, r.contracts), (e, k, &[k][..]), "{e}");
+            }
+        }
     }
 
     /// One change from a passing op, one named error each.

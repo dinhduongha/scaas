@@ -2895,10 +2895,10 @@ pub(crate) mod tests {
     const PSID: B256 = B256::repeat_byte(0x9d);
     const BINDING: B256 = B256::repeat_byte(0xb1);
     const STATEMENT: [u8; 40] = [0x5a; 40];
-    /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the four statement views (the forge
+    /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the five statement views (the forge
     /// artifact's selectors, pinned in `pqz::tests::views_are_the_contracts`).
     // group 3h T59: the four statement views after `ownTag` (pqz.rs `views_are_the_contracts`)
-    const PQZ_VIEWS: [[u8; 4]; 7] = [
+    const PQZ_VIEWS: [[u8; 4]; 8] = [
         [0xdc, 0x59, 0xc6, 0x6e],
         [0x1f, 0x3b, 0x28, 0xf2],
         [0x35, 0xad, 0x08, 0xaa],
@@ -2906,6 +2906,7 @@ pub(crate) mod tests {
         [0x8a, 0x21, 0x61, 0xba],
         [0xda, 0x8c, 0x9e, 0xed],
         [0x8e, 0x4c, 0xcf, 0x2e],
+        [0xfe, 0x15, 0x70, 0x8b],
     ];
     const PQZ_KEY0: Address = Address::repeat_byte(0xe0);
     const PQZ_KEY1: Address = Address::repeat_byte(0xe1);
@@ -8716,13 +8717,16 @@ pub(crate) mod tests {
         }
     }
 
-    /// A PQZ op 1 job (group 3g) from typed_ops.json's `UAPqzTransferSingle` row, its subject a derived UA (no local signature
-    /// check), on `TOKEN`.
+    /// A PQZ op 1 job (group 3g): [`pqz_job_of`] `UAPqzTransferSingle`.
     fn pqz_job(id: i64) -> Value {
+        pqz_job_of("UAPqzTransferSingle", id)
+    }
+
+    /// A PQZ debit job from typed_ops.json's row `name`, its subject a derived UA (no local signature check), on `TOKEN`.
+    fn pqz_job_of(name: &str, id: i64) -> Value {
         let v = crate::typed::testkit::vectors();
-        let row = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz");
-        let (env, mut args, sig) =
-            crate::typed::testkit::split(row, "UAPqzTransferSingle", "pqz", &v);
+        let row = crate::typed::testkit::row_of(name, "pqz");
+        let (env, mut args, sig) = crate::typed::testkit::split(row, name, "pqz", &v);
         let mut env = env.unwrap();
         env["from"] = json!(format!("{:#x}", B256::repeat_byte(0xab)));
         // round 3t: the proved fee word, the fake statement's word 256 (it is 40 bytes: 0)
@@ -10364,6 +10368,29 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (B256::repeat_byte(0xab), 0),
             "the job's envelope, no data"
         );
+    }
+
+    /// Review C-1 (PQP-0020, PQP-0061): every debit row of the table is filled on an `OFFCHAIN` token, the pool's hidden deposit
+    /// included: the statement is asked of the row's own view, and the job's verdict is rebuilt and sent last. A row with no
+    /// view ended the whole node (a panic on the lane).
+    #[tokio::test]
+    async fn every_debit_row_is_filled_on_an_offchain_token() {
+        let until = now() + 600;
+        for name in crate::typed::testkit::pqz_debits() {
+            let j = with_verdict(pqz_job_of(name, 7), verdict_json(2, until, 0x7e));
+            let (r, rpc) = outcomes(offchain(), vec![j], |_| {}).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "{name}: {r:?}");
+            let e = rpc.lock().unwrap();
+            let view = crate::pqz::statement_view(name).expect(name);
+            let sel = alloy::primitives::keccak256(view.as_bytes());
+            assert!(
+                e.views.iter().any(|i| i[..4] == sel[..4]),
+                "{name}: its view asked"
+            );
+            let v = sent_verdict(name, &e.sent[0].2);
+            assert_eq!(v.pqzVerdict.pqzVerifierEpoch, 2, "{name}");
+            assert_eq!(v.sig, ua_sig(&verdict_auth(0x7e)), "{name}");
+        }
     }
 
     /// Spec §11.1: an `OFFCHAIN` job without `pqz_verdict` is sent to the configured endpoints in order (`POST /v1/pqz-verdict`

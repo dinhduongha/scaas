@@ -363,6 +363,17 @@ fn pqchat_topic(op: &Value) -> bool {
             .is_some_and(|e| PQCHAT_TOPIC_ENTRIES.contains(&e))
 }
 
+/// NODE-GW-0003's pool intake (the rate, the admission, the work budget of NODE-JOB-0030) is the node's round: until it is built, a
+/// pool entry with no envelope (a plain row of a Zether or PQZ token: PQP-0124, ZAP-0084) is no door-A op.
+fn pool_without_envelope(w: &Work) -> bool {
+    let kind = w.typed.as_ref().map_or("", |t| t.contract);
+    matches!(kind, "pqz" | "zether")
+        && w.data
+            .first_chunk::<4>()
+            .and_then(|sel| crate::guard::row(*sel, kind))
+            .is_some_and(|r| !r.typed)
+}
+
 async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
     let c = match open_chain(&s, r.chain) {
         Ok(c) => c,
@@ -372,6 +383,10 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
         Ok(x) => x,
         Err(e) => return bad(format!("{e:#}")),
     };
+    if pool_without_envelope(&w) {
+        return bad("POOL_INTAKE_NOT_BUILT: this gateway takes no pool entry without an envelope yet: send it yourself, or as a \
+            call job of a namespace with the grant");
+    }
     // door A: a registered token (NODE-GW-0001, NODE-GW-0003), its merged entries (`auth` a `UASig`, R44) and the address ones left;
     // and a `PqChat` topic record (NODE-GW-0009, CLI-PQC-0018 F3), its instance judged by the guard (a class-3 factory listing).
     // A deploy, a registry write, a DEX settlement, a wallet, a relay fee or a router op goes as a job of a namespace with the grant
@@ -1342,6 +1357,47 @@ mod tests {
             op["signature"] = sig
         }
         op
+    }
+
+    /// Review C-2 (NODE-GW-0003): the pool entries without an envelope are no door-A op until the node's pool intake is built:
+    /// all nine of the PQZ kinds and the two of the Zether kinds are refused by name, no RPC call made, nothing queued. Control:
+    /// a transfer of the same PQZ token is not refused for that (its own guard answers).
+    #[tokio::test]
+    async fn op_door_refuses_a_pool_entry_without_an_envelope() {
+        let (chain, token, _, _) = served();
+        let mut n = [0, 0];
+        for r in crate::typed::rows().iter().filter(|r| !r.typed) {
+            for (i, kind) in ["pqz", "zether"].into_iter().enumerate() {
+                if !r.contracts.contains(&kind) {
+                    continue;
+                }
+                n[i] += 1;
+                let op = crate::typed::testkit::factory_kind_op(kind, r.entry, token);
+                crate::typed::Op::parse(&op, None)
+                    .unwrap_or_else(|e| panic!("{kind} {}: the op itself parses: {e:#}", r.entry));
+                let (app, mut rx, log) = gateway("0x", vec![token]).await;
+                let (st, body) = post_op_body(app, chain, &op).await;
+                assert_eq!(st, StatusCode::BAD_REQUEST, "{kind} {}: {body}", r.entry);
+                assert!(
+                    body.contains("POOL_INTAKE_NOT_BUILT"),
+                    "{kind} {}: {body}",
+                    r.entry
+                );
+                assert!(rx.try_recv().is_err(), "{kind} {}: queued", r.entry);
+                assert!(log.lock().unwrap().is_empty(), "{kind} {}", r.entry);
+            }
+        }
+        assert_eq!(n, [9, 2], "the pool rows with no envelope, pqz and zether");
+        let v = crate::typed::testkit::vectors();
+        let mut op =
+            crate::typed::testkit::op_of("UAPqzTransferSingle", "pqz", &v).expect("a vector op");
+        op.as_object_mut().unwrap().remove("validUntil");
+        op["envelope"]["validUntil"] = json!("4000000000");
+        op["token"] = json!(format!("{token:#x}"));
+        let (app, _rx, log) = gateway("0x", vec![token]).await;
+        let (_, body) = post_op_body(app, chain, &op).await;
+        assert!(!body.contains("POOL_INTAKE_NOT_BUILT"), "{body}");
+        assert!(!log.lock().unwrap().is_empty(), "the guard was asked");
     }
 
     /// `(chain, token, uid, the vector's key)`: the token the doors' chain serves.
