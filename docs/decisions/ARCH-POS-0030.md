@@ -407,3 +407,21 @@ RUSTSEC-2024-0436 from ua-rs's `deny.toml` recorded above no longer holds. Each 
 scaas-sdk and zether-prover/pool and in the `audit.toml` of scaas-sdk and pqchat-core names the exit "a Jellyfish release
 on arkworks 0.6" and "review by 2027-02-28", the `ark-*` exception's (`scripts/deps_exceptions.toml`), which
 `scripts/check_advisory_exits.py` reads.
+
+Change (owner: yes, 2026-12-17; status: BUILT on branch `docker-bundle`; owner ruling 9 of the node and verifier-service
+Docker bundle, its re-review row F-5, [ARCH-POS-0045](ARCH-POS-0045.md)): **the verifier's lock is exempt from the
+pinned Aerie lock until the service binary's own hash is pinned.** `scaas-pqz-verifier` builds `pqz-core/fndsa-multi`
+through `pqz-ffi`'s feature `fndsa-multi` (the bundle's owner ruling 6), so the Change "the pinned Aerie lock" of
+2026-12-14 above would hold `scaas-pqz-verifier/Cargo.lock` to Aerie's versions. It does not, until then: that lock
+resolves the packages below Aerie and Akita as the service's other dependencies require. On 2026-12-17
+`scripts/aerie_lock_check.py lock` reports 27 differences in it, among them `sha2` 0.11.1, `zeroize` 1.9.2, `smallvec`
+1.16.2 and `cc` 1.6.0 against Aerie's 0.11.0, 1.9.0, 1.15.2 and 1.4.4 (`zeroize` 1.9.0 cannot resolve there:
+`clients/ua-rs` requires 1.9.2), and its `sources` check passes; `pqz-core/fndsa-multi/backends.sh locks` does not
+read the lock. Consequence: the library that the verifier image's `lib` stage builds and checks against
+`Nethermind.Pqz/SelfTest.cs` is a sibling build of the same sources under `pqz-ffi`'s lock, and the service binary links
+those sources resolved under its own lock, so the reviewed library hash covers the sources and the toolchain, not the
+binary's dependency graph (`docker/README.md`, plan 2026-12-16-node-verifier-docker). Scope: `scaas-pqz-verifier/Cargo.lock`
+only; every other lock that builds the crate stays under the Change of 2026-12-14. Ends when the service binary's own
+hash is pinned (D5 of that plan, PLANNED; a TODO.md row), or earlier with the next Aerie pin, which re-decides every
+lock. Not taken: parity in the verifier's lock (eighteen packages lowered, `ua-rs`'s `zeroize` floor lowered, seven
+packages that only feature unification brings listed) and linking the `lib` stage's artefact through the C ABI.

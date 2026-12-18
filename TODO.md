@@ -755,18 +755,30 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **Node + verifier service, one deploy bundle** (owner 2026-10-12: a standalone `scaas-node` docker-compose, not
-  tied to an ERP's docker, multi-stage Dockerfile, one-shot `store init`, store volume, `.env`, its note in COMPLETED.md;
-  owner 2026-12-14; owner 2026-12-16: two images, two containers, everything under `docker/`, ready before the next SCaaS testnet reset;
-  [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
-  `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
-  container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
-  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); until the
-  cutover it is the 2026-10-12 row's second sample on the pull path (there submit + indexer), not dropped (NODE-JOB-0010; a controller call, the owner
-  may override it); after the cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a
-  second sample runs submit + indexer on that queue (the plan's Part D, D3). Plans written, reviewed, not started:
-  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
-  [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
+- [ ] **Node + verifier service, one deploy bundle**: Parts A to C BUILT on branch `docker-bundle` (2026-12-17, UNAUDITED; done
+  and its row in COMPLETED.md). Open: the review (plan Task 8 Step 6), the full CI run and the whole-list mutant sweep
+  once pushed (Step 7); Part D PLANNED (the node's own queue; a second sample).
+  - [ ] **Node: a gateway operation queued (202) is dropped on a transient refusal** (review B-1 of the bundle, P2,
+    confirmed): seen in the e2e run, the node's simulation of a PQZ debit got 429 from a rate-limiting RPC and the
+    operation was never sent and never reported. `scaas-node/src/submit.rs` `requeue` reports a failure only for a job
+    with a `job_id`; `scaas-node/src/gateway.rs` queues gateway operations with `job_id = None`; `docs/node/gateway.md`
+    step 9 promises G2 (durable once 202). Fix in the node: retry or report a gateway operation as a pulled job is.
+  - [ ] **The verifier's memory limit at the other sets** (review B-3 of the bundle): the limit is set from a
+    `memory.peak` reading at `n2304-kmax4096` only (two starts, each with the keystore at the accepted scrypt
+    maximum: one taking two verdicts at once, one the node's relayed debit and verdicts one at a time); `n2048-kmax1024` and `n2560-kmax16384` are unmeasured by owner ruling 2026-12-17 (only the n2304
+    image built and run in the review's fix round); `n2816-kmax65536` has one reading taken before that ruling
+    (270,573,568 B, its image labelled `86222dc02-dirty`, `docker/runs/2026-12-16-docker-bundle-e2e.txt`), no pool
+    circuits at that set. Read `memory.peak` at each with `docker/e2e.sh`
+    (`PQZ_SET`, `E2E_EVM`, `PQZ_PROVE`) and raise the compose limit if one needs it.
+  - [ ] **End the verifier lock's exemption from the pinned Aerie lock with D5** (re-review R1 F-5 of the bundle, owner
+    ruling 9, [ARCH-POS-0030](docs/decisions/ARCH-POS-0030.md)'s Change of 2026-12-17): `scaas-pqz-verifier/Cargo.lock`
+    resolves the packages below Aerie and Akita under the service's own constraints (27 differences on 2026-12-17), so
+    the `SelfTest.cs`-pinned library is a sibling build, not the binary's graph. When D5 pins the service binary's own
+    hash, the exemption ends: bring the lock under `scripts/aerie_lock_check.py` (`lock` and `sources`) and
+    `pqz-core/fndsa-multi/backends.sh locks`, or rule again. The next Aerie pin re-decides it earlier.
+  - [ ] **Node: `…_FILE` forms for its three secret variables** (review E-7 of the bundle): `SCAAS_GATEWAY_SECRET`,
+    `SCAAS_KEYSTORE_PASSPHRASE`, `SCAAS_RELAY_API_KEY` read from a secret file as the verifier's password is, so they
+    leave `docker inspect`.
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

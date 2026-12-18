@@ -167,11 +167,16 @@ place in the bounded queue (a slow body never holds one); bounded verification c
   `tests/service.rs` runs pqz-ffi on the set's vector rows.
 - **Gas without the ML-DSA precompile:** the verdict's signature is checked in software on the cached key (cap
   5,950,000 for `mldsa65`). The per-shape gas of a debit with an `mldsa65` verdict on the stock Nethermind copy is
-  **PENDING** (Q10, the Docker plan's Part C). A relayed debit whose envelope signer, holder and verifier are all
+  measured (Q10, the Docker plan's Part C, `runs/2026-12-16-verifier-pq-sign-gas.txt`): direct 13.6 M regular + 21.6 M
+  state, relayed through a classical envelope signer 13.9 M regular + 21.2 M state; both fit 2^24 regular gas, and a chain
+  includes them only with a block gas limit above their sums, 35.2 M and 35.1 M (the copy's: 200 M; EIP-8037). A relayed debit whose envelope signer, holder and verifier are all
   `mldsa65` does not fit the 2^24 transaction cap (3 × 5,950,000 at the caps; a known limit, owner 2026-12-16): a
   post-quantum holder relays through a classical envelope signer.
 
 ## Build and test
+
+Container: one image per parameter set, beside the node in one compose bundle: [`docker/`](../docker/README.md) ([ops.md §15](../docs/node/ops.md#container-bundle)).
+
 
 ```bash
 ../scripts/capped cargo test --offline --locked -j2

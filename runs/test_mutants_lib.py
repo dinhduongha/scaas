@@ -560,5 +560,47 @@ class ListTasks(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
 
 
+class LocalOnly(unittest.TestCase):
+    """A runner's LOCAL_ONLY tasks (their commands need the machine: Docker images, a chain copy; ARCH-POS-0032) are not
+    run by CI's sweep (the run step's MUTANTS_CI): a named line pointing at the committed record, rc 0, nothing written;
+    without that record, refused (rc 2). Off CI they run as any task."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+
+    def runner(self, env, local="{'t'}"):
+        r = self.tmp / "runs" / "r-mutants.py"
+        r.write_text(
+            "import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parent))\n"
+            "from mutants_lib import main\n"
+            f"main('t', [('m', [], \"printf 'ℹ tests 1\\\\n'\")], prefix='p', local_only={local})\n"
+        )
+        bare = {k: v for k, v in os.environ.items() if k != "MUTANTS_CI"}
+        return subprocess.run(
+            [sys.executable, "-I", str(r), "run"], cwd=self.tmp, capture_output=True, text=True, env={**bare, **env}
+        )
+
+    def test_skipped_on_ci_with_its_record(self):
+        env = next(st["env"] for st in workflow_steps() if "python3 \"$RUNNER\" run" in st["run"])
+        ci = {k: str(v) for k, v in env.items() if k == "MUTANTS_CI"}
+        self.assertTrue(ci, "the run step sets MUTANTS_CI")
+        p = self.runner(ci)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("[mutants] t: local only: see runs/p-t-mutants.txt", p.stdout)
+        self.assertEqual(self.record.read_text(), "the previous record\n")
+        self.assertFalse((self.tmp / "runs" / "p-t-mutants.log").exists(), "the log was opened")
+        # a task not in LOCAL_ONLY runs on CI
+        p = self.runner(ci, local="set()")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("m | survived", self.record.read_text())
+        # without its record: refused
+        self.record.unlink()
+        self.assertEqual(self.runner(ci).returncode, 2)
+
+    def test_runs_off_ci(self):
+        p = self.runner({})
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)  # the edit-less mutant survives
+        self.assertIn("m | survived", self.record.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

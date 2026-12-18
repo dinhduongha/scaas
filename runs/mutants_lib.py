@@ -20,7 +20,9 @@ SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in
 (.github/workflows/mutants.yml, ARCH-POS-0032): its module-level `TASKS` (name -> mutants, the runner selecting one by an
 environment variable), an aggregate `all` left out when it has others; a runner with no `TASKS` has one task, `one`. The
 runner is imported, not run (its `__main__` block stays out). `--prepare <runner> <task>` runs the runner's module-level
-`PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4)."""
+`PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4). A task in
+the runner's `LOCAL_ONLY` (passed to `main`: its commands need the machine, Docker images or a chain copy) is not run under
+the sweep's MUTANTS_CI=1: `[mutants] <task>: local only: see runs/<record>`, rc 0 (rc 2 when that record is missing)."""
 import importlib.util
 import os
 import re
@@ -142,8 +144,17 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     return 0 if counts["killed"] == total and not controls["killed (expected to survive)"] and not controls["broken"] else 1
 
 
-def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
+def main(task, mutants, prefix="2026-11-21-avax-dot-arweave", local_only=()):
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if mode == "run" and task in local_only and os.environ.get("MUTANTS_CI") == "1":
+        # ARCH-POS-0032: a task whose commands need the machine (Docker images, a chain copy) runs there; CI's sweep names
+        # its committed record instead, and refuses a task that has none
+        rec = f"runs/{prefix}-{task}-mutants.txt"
+        if not (ROOT / rec).exists():
+            print(f"[mutants] {task}: FAIL local only and no record {rec}")
+            sys.exit(2)
+        print(f"[mutants] {task}: local only: see {rec}")
+        sys.exit(0)
     if mode == "check":
         bad = check(mutants)
         print("\n".join(bad) or f"{len(mutants)} mutants load")

@@ -365,6 +365,44 @@ chainId 9000 → **7622**; `PqzToken` implements `IERC20MetaTx` (PQZ rev 1.4 R28
 - **Not built:** T7b (Sui, Cosmos, Aptos, GRAM) stopped at its first step, no local TON Center v2 serves `init` (Cosmos's
   first-block read confirmed); T8 confirmed no family contract or vector change.
 
+### Done 2026-12-16 to 2026-12-17 (branch `docker-bundle`, plan `docs/superpowers/plans/2026-12-16-node-verifier-docker.md` Tasks 0–8 Parts A–C; all code UNAUDITED)
+
+The TODO row as it stood (moved verbatim):
+
+- [ ] **Node + verifier service, one deploy bundle** (owner 2026-10-12: a standalone `scaas-node` docker-compose, not
+  tied to an ERP's docker, multi-stage Dockerfile, one-shot `store init`, store volume, `.env`, its note in COMPLETED.md;
+  owner 2026-12-14; owner 2026-12-16: two images, two containers, everything under `docker/`, ready before the next SCaaS testnet reset;
+  [ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): one compose bundle whose profiles `node` and `verifier` start
+  `scaas-node`, `scaas-pqz-verifier` or both; they stay two processes, and the verdict key stays in the verifier
+  container only. The node and the verifier service keep separate specs (owner 2026-12-01). The node's sample runs
+  gateway + submit on the legacy pull path as built, transitional under ARCH-POS-0005 (owner 2026-12-16); until the
+  cutover it is the 2026-10-12 row's second sample on the pull path (there submit + indexer), not dropped (NODE-JOB-0010; a controller call, the owner
+  may override it); after the cutover to the node's own queue (NODE-JOB-0021) the default sample is gateway-only and a
+  second sample runs submit + indexer on that queue (the plan's Part D, D3). Plans written, reviewed, not started:
+  [2026-12-16-node-verifier-docker](docs/superpowers/plans/2026-12-16-node-verifier-docker.md),
+  [2026-12-16-verifier-pq-sign](docs/superpowers/plans/2026-12-16-verifier-pq-sign.md).
+
+- **Part A, the images:** `docker/scaas-node/Dockerfile` and `docker/scaas-pqz-verifier/Dockerfile` (one image per
+  `PQZ_SET`, the set's `libpqz_ffi.so` checked against its reviewed pin twice), `docker/build.sh`, allow-list ignore
+  files; five images built locally at `ec5724ad7`, never pushed; after the review's fix round (the verifier with
+  `fndsa-multi`, new pins) the node and the `n2304-kmax4096` verifier rebuilt at `51d8ec0bf`, the other sets' rebuilds
+  and runs out of scope by owner ruling 2026-12-17 (`docker/runs/2026-12-17-docker-bundle-group-end.txt`).
+- **Part B, the bundle:** `docker/docker-compose.yml` (profiles `node` and `verifier`, secrets by file, read-only roots,
+  fixed uids, limits 256m / 768m, the verifier's checked against a peak of 258.5 MiB with the keystore at the
+  accepted scrypt maximum and two verdicts at once, at `n2304-kmax4096` only), `docker/env.example`, `docker/README.md`;
+  `docker/test_bundle.py` (`static` 59, `image` 10 at one set).
+- **Part C, the run:** `docker/e2e.sh` + `docker/e2e.py` beside a stock Nethermind copy: the three modes, P4–P7, P10,
+  P17, P19, P20, the verdict accepted directly and relayed through the node, Negatives 1–3; three clean runs, 61 checks
+  each, then two after the review's fixes, 76 checks each (`docker/runs/2026-12-16-docker-bundle-e2e.txt`). Mutants:
+  Tasks 1–3, 5, A, 6, 7, R all killed (`runs/2026-12-16-docker-bundle-*-mutants.txt`).
+- **Q10 of the verifier key plan:** a debit with an `mldsa65` verdict on the stock copy, from receipts:
+  direct 13.6 M regular + 21.6 M state, relayed 13.9 M + 21.2 M; both fit 2^24 regular gas, their sums (35.2 M, 35.1 M)
+  included under the copy's 200 M block gas limit
+  (`scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: runs at `ad9d48ca9`, `ec5724ad7` and `51d8ec0bf`).
+- **Findings for the node:** a gateway operation answered 202 was dropped when the node's simulation got 429 from a
+  rate-limiting RPC proxy; the copy's follower never passed transactions on to the signer (`docker/README.md`, Known
+  limits).
+
 ## From HANDOFF.md
 
 ### Session 2026-10-19 (afternoon; PQZL v3 fix merged) — resume here

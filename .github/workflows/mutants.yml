@@ -8,9 +8,11 @@
 # separated. GitHub dispatches a workflow it has seen run: before this file is on the default branch, a push to a branch
 # mutants/<name> runs it once with every job skipped, after which `gh workflow run` finds it.
 # Jobs: `list` checks the inputs and lists the tasks; `task` runs `<runner> run` for one task per cell (fail-fast off) and
-# uploads its record (runs/<prefix>-<task>-mutants.txt), the .log beside it and result.json (task, rc, records); `summary`
+# uploads its record (runs/<prefix>-<task>-mutants.txt), the .log beside it and result.json (task, rc, local_only, records); `summary`
 # writes one table `step | task | killed | survived | rc` (text and JSON, ARCH-POS-0027) and fails when a task failed or
-# any mutant survived (a runner's control marked "survives" is scored apart, runs/mutants_lib.py). Before a task runs, its
+# any mutant survived (a runner's control marked "survives" is scored apart, runs/mutants_lib.py); a task in the runner's
+# LOCAL_ONLY (its commands need the machine: Docker images, a chain copy) is not run, its row names the committed record
+# (MUTANTS_CI, runs/mutants_lib.py) and does not fail the sweep. Before a task runs, its
 # edits must load (`<runner> check`) and the runner's PREPARE[task] makes the inputs its commands read
 # (`mutants_lib.py --prepare`). scripts/capped is the owner's machine's systemd scope and slot lock: on the runner it is replaced
 # by a pass-through that prints its `slot acquired` line (mutant_guard starts a mutant's deadline there); the job is the
@@ -197,12 +199,15 @@ jobs:
           CAPPED_SCOPE: 1
           # the pass-through holds no slot: runs/mutants_lib.py's nested-capped refusal does not apply (review CX-3)
           CAPPED_PASSTHROUGH: 1
+          # a runner's LOCAL_ONLY task (Docker images, a chain copy: the machine's, ARCH-POS-0032) is named, not run
+          MUTANTS_CI: 1
         run: |
           set +e
           if [ -n "$SELECTOR" ]; then export "$SELECTOR=$TASK"; fi
-          python3 "$RUNNER" run
-          rc=$?
+          python3 "$RUNNER" run | tee "$RUNNER_TEMP/run.out"
+          rc=${PIPESTATUS[0]}
           set -e
+          local_only=$(sed -n 's/^\[mutants\] [^ ]*: local only: see \(runs\/[^ ]*\)$/\1/p' "$RUNNER_TEMP/run.out")
           o=$RUNNER_TEMP/mutants
           mkdir -p "$o"
           recs=()
@@ -211,8 +216,8 @@ jobs:
           done
           # every log, a baseline red's too (it writes no record; its output is only in the log)
           for l in runs/*-mutants.log; do if [ -f "$l" ]; then cp "$l" "$o/"; fi; done
-          python3 -I -c 'import json, sys; print(json.dumps({"task": sys.argv[1], "rc": int(sys.argv[2]), "records": sys.argv[3:]}))' \
-            "$TASK" "$rc" "${recs[@]}" >"$o/result.json"
+          python3 -I -c 'import json, sys; print(json.dumps({"task": sys.argv[1], "rc": int(sys.argv[2]), "local_only": sys.argv[3] or None, "records": sys.argv[4:]}))' \
+            "$TASK" "$rc" "$local_only" "${recs[@]}" >"$o/result.json"
           cat "$o/result.json"
           exit "$rc"
       - uses: actions/upload-artifact@v7
@@ -252,11 +257,13 @@ jobs:
                   if m:
                       k, s = (k or 0) + int(m[2]), (s or 0) + int(m[3])
               rc = r["rc"] if r else None
-              bad += rc != 0 or s is None or s > 0
-              rows.append({"step": i, "task": t, "killed": k, "survived": s, "rc": rc})
+              local = r.get("local_only") if r else None
+              bad += rc != 0 or (s is None and not local) or (s or 0) > 0
+              rows.append({"step": i, "task": t, "killed": k, "survived": s, "rc": rc, "local_only": local})
           fmt = lambda v: "-" if v is None else str(v)
           text = f"# {os.environ['RUNNER']}, {os.environ['RUN_URL']}\nstep | task | killed | survived | rc\n"
-          text += "".join(" | ".join(fmt(x[c]) for c in ("step", "task", "killed", "survived", "rc")) + "\n" for x in rows)
+          text += "".join(" | ".join(fmt(x[c]) for c in ("step", "task", "killed", "survived", "rc"))
+                          + (f" (local only: see {x['local_only']})" if x["local_only"] else "") + "\n" for x in rows)
           text += f"{len(rows)} tasks, {bad} failed or with a survivor\n"
           os.makedirs("summary", exist_ok=True)
           Path("summary/summary.txt").write_text(text)
