@@ -856,6 +856,11 @@ library PqzCore {
         emit IConfidentialToken.Unshielded(o.from, o.amount, o.recipient, ptr);
     }
 
+    /// @dev PQP-0005: `POOL_SINK` is no payee of an unshield or an unwrap.
+    function _notSink(bytes32 to) internal pure {
+        if (to == POOL_SINK) revert IPqzPool.PoolSinkReserved();
+    }
+
     function prepareBurn(Env memory e, IPqzToken.PqzBurnArgs calldata b, bytes calldata hint, uint256 proofLen)
         internal
         view
@@ -870,6 +875,7 @@ library PqzCore {
         } else {
             if (e.amount > s.maxShielded) revert IPqzToken.AmountOutOfRange(e.amount, s.maxShielded);
             if (e.recipient == 0) revert IPqzToken.ZeroRecipient();
+            _notSink(e.recipient);
             // D19: the pools are no payees (the unshield pays from `SHIELD_POOL`, the unwrap from a leg)
             if (e.recipient == MetaTxLib.pad(MetaTxLib.SHIELD_POOL)) revert IUALedger.ShieldPoolNotPayable();
             if (e.recipient == MetaTxLib.pad(MetaTxLib.UA_POOL)) revert IUALedger.UAPoolNotPayable();

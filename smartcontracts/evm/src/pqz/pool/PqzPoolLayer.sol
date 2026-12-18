@@ -165,7 +165,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32 r) {
         _poolOn();
-        _regSender(t.fromUA);
         _poolAdmit(t.fromUA);
         if (t.shieldIn != 0) _regPayer();
         _regName(t.beneficiaryUA);
@@ -276,8 +275,9 @@ abstract contract PqzPoolLayer is PqzLayer {
     /// @notice The public deposit, in PQP-0024's order: §6's common checks and the precommitment canonical; the denomination
     ///         listed (`PoolDenomination`); `passed ≤ 1`, 0 under `LINEAGE` (`PoolFieldForMode`); the delivery's lengths; the
     ///         depositor a PQZ holder and its `poolAuth` over the struct (`_poolAuth`); `(batch, nonce)` consumed from the UA
-    ///         ledger's nonce map (`MetaTxBadNonce`); `PAUSE`, `FREEZE` and the lists on kinds 12 / 13 (`_regSender`), then
-    ///         the admission (PQP-0070, `_poolAdmit`); `maxShielded` as `mtxShield` (`AmountOutOfRange`); `PoolDepositsFull`,
+    ///         ledger's nonce map (`MetaTxBadNonce`); the admission on kinds 12 / 13 (PQP-0070, `_poolAdmit`: the lists and
+    ///         the eligibility `PoolNotAdmitted`, then `PAUSE`, `FREEZE`); `maxShielded` as `mtxShield`
+    ///         (`AmountOutOfRange`); `PoolDepositsFull`,
     ///         `TreeFull`; then the move of `denomination · shieldScale` public units into `SHIELD_POOL` (the ledger's balance
     ///         error, controller call T12-2) and `PqzPoolDepositLib.depositPublic`'s effects.
     function _mtxPoolDepositPublicBody(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth) internal {
@@ -287,7 +287,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         uint256 x = _nonce(d.depositor, d.batch);
         if (x != d.nonce) revert IMetaTx.MetaTxBadNonce(x, d.nonce);
         _useNonce(d.depositor, d.batch);
-        _regSender(d.depositor);
         _poolAdmit(d.depositor);
         PqzCore.PqzStorage storage s = PqzCore.$();
         uint256 room = s.maxShielded - s.totalShielded;
@@ -570,10 +569,12 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         other kinds have no `PAUSE`. (The deposits read it through `_regSender`.)
     function _poolPaused() internal view virtual {}
 
-    /// @notice PQP-0070: on kinds 12 / 13 the depositor's admission, the receiver check applied to itself (`PoolNotAdmitted`);
-    ///         its sender rows are `_regSender`'s, run just before with their own errors (PQP-0024's freeze error).
+    /// @notice PQP-0070: on kinds 12 / 13 the depositor's admission: the receiver check applied to itself, whose lists are
+    ///         the sender's too (`PoolNotAdmitted`: the lists, the eligibility), then the sender rows, of which `PAUSE` and
+    ///         `FREEZE` alone are left to refuse, with their own errors (PQP-0024).
     function _poolAdmit(bytes32 ua) private view {
         if (!_regReceives(ua, false)) revert IPqzPool.PoolNotAdmitted(ua);
+        _regSender(ua);
     }
 
     /// @notice §6's deferred fee and ruling 16's deferred payout, before the proof: whether `fee`'s recipient `feeTo` is

@@ -10,6 +10,7 @@ import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
+    PoolNotCanonical,
     PqzPoolAspRoot,
     PqzPoolDelivery,
     PqzPoolDeliveryRecord,
@@ -540,6 +541,28 @@ contract PqzPoolViewsTest is PqzPoolAssocBase {
         assertEq(s.length, 1);
         assertEq(s[0].key, _key(rL.nullifier));
         assertEq(t.poolLeaves(type(uint64).max, 100).length, 0, "from at uint64's end");
+    }
+
+    /// Review F-3: the three views keyed by a nullifier refuse a lane `>= q` (each lane of both words), where an empty record
+    /// would read as "unspent"; `q - 1` answers.
+    function test_view_nullifierNotCanonical_refused() public {
+        IPqzPool t = IPqzPool(address(tok));
+        uint256 q = PqzSet.Q;
+        for (uint256 s; s < 256; s += 64) {
+            for (uint256 w; w < 2; ++w) {
+                PqzPoolDigest memory nf = w == 0 ? PqzPoolDigest(q << s, 0) : PqzPoolDigest(0, q << s);
+                vm.expectRevert(PoolNotCanonical.selector);
+                t.poolNullifier(nf);
+                vm.expectRevert(PoolNotCanonical.selector);
+                t.poolStepA(nf);
+                vm.expectRevert(PoolNotCanonical.selector);
+                t.poolLink(nf);
+                nf = w == 0 ? PqzPoolDigest((q - 1) << s, 0) : PqzPoolDigest(0, (q - 1) << s);
+                assertEq(t.poolNullifier(nf).kind, 0);
+                assertEq(t.poolStepA(nf).recipient, 0);
+                assertFalse(t.poolLink(nf).linked);
+            }
+        }
     }
 
     /// The fixture's pool-off token (kind 12, its `setUp` token): `poolOn()` false; every other view answers, all zero.

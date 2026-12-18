@@ -656,6 +656,7 @@ abstract contract PqzLayer is MetaTokenBase {
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
+        PqzCore._notSink(recipient);
         if (amount != 0) _regReceiver(recipient);
         if (!UAKinds.inNativeSpace(recipient)) _requireDerivedReceiver(recipient);
         _burn(_envBurn(amount, recipient), b, proof, pqzAuth, accHint, pqzVerdict);

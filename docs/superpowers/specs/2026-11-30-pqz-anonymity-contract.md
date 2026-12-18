@@ -287,7 +287,8 @@ token takes a key whose secret someone holds, whoever set the environment value 
 [estimate, measured in the build]). Every other reader can recompute it too. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
 token's key read for `POOL_SINK` returns this pointer **only inside `mtxPoolDepositHidden`**; the registry is never
 asked. **Reserved ids** (review A-13, E-9): every other entry that names a receiver or a fee recipient refuses
-`POOL_SINK` (`PoolSinkReserved()`): op 1 and op 7 legs, `mtxShield`, every pool payout and every fee recipient; pool
+`POOL_SINK` (`PoolSinkReserved()`): op 1 and op 7 legs, `mtxShield`, the recipient of `mtxUnshield` and
+`mtxUnshieldUnwrap` with their statement views (review 2026-12-18, B-3), every pool payout and every fee recipient; pool
 payouts and fee recipients also refuse `SHIELD_POOL` and `UA_POOL` (the ledger's `ShieldPoolNotPayable` /
 `UAPoolNotPayable`, which `prepareBurn` checks for `mtxUnshield` and the pool checks itself). A test per entry. Credits to
 the sink are **sink records**, never pending slots:
@@ -1116,7 +1117,9 @@ included), `poolCompletions(from, count)` (`count ≤ 100`: per completion log p
 `completionCount`; Codex R2-9) and `poolSpends(from, count)` (`count ≤ 100`: per spend log position its full key and event (PQP-0009) and, as of
 the block read, the nullifier record, the step-A record and the link record under that key; `spendCount`). The views
 keyed by a nullifier, deposit number or leaf serve values already public in a job (a relayer's checks, PQP-0094), never a
-wallet's or the auditor's reads of its own notes (PQP-0092). Events: `PoolDepositPending`, `PoolDeposited`,
+wallet's or the auditor's reads of its own notes (PQP-0092). A view keyed by a nullifier takes canonical lanes only
+(`PoolNotCanonical()`, as PQP-0008): a lane `>= q` names no nullifier, and an empty record would read as unspent (review
+2026-12-18, F-3). Events: `PoolDepositPending`, `PoolDeposited`,
 `PoolWithdrawn`, `PoolWithdrawHidden(nf, changeIndex, recipient, fee)`, `PoolStepA(nf, changeIndex, recipient, fee,
 feeB)`, `PoolStepB(nf, recipient, feeB)`, `PoolLinked(nf)`, `PoolFeeRedirected(nf, from, to, amount)` (§6),
 `PoolRagequit`, `PoolExcluded`, `PoolAspRoot(root, seq)`, `PoolDelivery(index,
@@ -1548,10 +1551,12 @@ packed widths where it carries an output ciphertext. State gas does not move wit
 
 <a id="PQP-0070"></a>**PQP-0070 — Admission.** On kinds 12 / 13, in every association mode (ruling 9 as changed by the
 owner 2026-12-01: `CHAIN_DERIVED` is not required), a deposit (step 1 or public) follows the token's own rules for the
-value it moves (review A-1): its depositor passes the sender rows (`_regSender`: not paused, not frozen, the lists,
-CTR-AS-0005, CTR-AS-0031; checked by the pool entry whatever op 1's debit checks for step 1) and the receiver check applied
-to itself (`_regReceiver`: the lists, then CTR-AS-0007's eligibility, the value staying its own inside the pool);
-otherwise `PoolNotAdmitted(ua)` and nothing moves. Admission is decided at step 1, so a freeze between the
+value it moves (review A-1): its depositor passes the receiver check applied to itself (`_regReceiver`: the lists, then
+CTR-AS-0007's eligibility, the value staying its own inside the pool), otherwise `PoolNotAdmitted(ua)`, then the sender
+rows (`_regSender`, whose lists are the same: not paused, not frozen, CTR-AS-0005, CTR-AS-0031; checked by the pool entry
+whatever op 1's debit checks for step 1), where a pause and a freeze keep their own errors (`TokenPaused`, `Frozen`);
+nothing moves on either. The receiver check runs first, so a list refusal is `PoolNotAdmitted`, not the hook's error
+(review 2026-12-18, B-2). Admission is decided at step 1, so a freeze between the
 steps leaves no credit half-admitted: step 2 lands, and the issuer may exclude (PQP-0037). Under `CHAIN_DERIVED`, where `poolAssocStep() = 1`
 step 1 inserts the association leaf; where 2 step 2 inserts it from the admitted record without a new read, and not for
 a record excluded in between (§18 Q5).

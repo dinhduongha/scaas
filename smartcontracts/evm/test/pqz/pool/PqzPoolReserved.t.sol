@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
+import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
+import {IConfidentialWrappedToken} from "../../../src/confidential/IConfidentialToken.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
+import {MockERC20} from "../../helpers/Mocks.sol";
+import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolStep1Base} from "./PqzPoolStep1Base.sol";
 
@@ -65,6 +72,61 @@ contract PqzPoolReservedTest is PqzPoolStep1Base {
         vm.expectRevert(IPqzPool.PoolSinkReserved.selector);
         _tok().mtxShield(POOL_SINK, 1);
         _tok().mtxShield(bob, 1); // control
+    }
+
+    /// Review B-3: the sink as `mtxUnshield`'s recipient, in the write and in its statement view; `carol` reaches the proof.
+    function test_mtxUnshield_toSink_refused() public {
+        IPqzToken.PqzBurnArgs memory b = _burn();
+        vm.expectRevert(IPqzPool.PoolSinkReserved.selector);
+        _tok().mtxUnshield(b, 5, POOL_SINK, P, _pqAuth(), "", noVerdict());
+        vm.expectRevert(IPqzPool.PoolSinkReserved.selector);
+        _tok().burnStatement(b, 5, POOL_SINK, 0);
+        assertGt(_tok().burnStatement(b, 5, carol, 0).length, 0, "control: the view");
+        _mockOp(2, 0); // control: past the recipient to the proof, every op 2 input refused
+        vm.expectRevert(IPqzToken.ProofRejected.selector);
+        _tok().mtxUnshield(b, 5, carol, P, _pqAuth(), "", noVerdict());
+    }
+
+    /// The same on a wrapped kind's `mtxUnshieldUnwrap` (kind 5) and its statement view.
+    function test_mtxUnshieldUnwrap_toSink_refused() public {
+        _releaseWrapped();
+        IFactoryToken.TokenConfig memory c = _cfg(MAX_SHIELDED);
+        c.features = (1 << GovernanceBits.PAYABLE);
+        (c.lockedFeatures, c.roles.minter) = (0, 0);
+        c.legs = new IFactoryToken.Leg[](1);
+        MockERC20 usd = new MockERC20("USD", "USD", 6);
+        c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
+        WrappedPqzToken w = WrappedPqzToken(
+            payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_PQZ, 1, abi.encode(c), "sink-w"))
+        );
+        usd.mint(address(this), SCALE * 100);
+        usd.approve(address(w), type(uint256).max);
+        w.mtxWrapShield(address(usd), SCALE * 100, alice);
+        IPqzToken.PqzBurnArgs memory b = _burnOf(address(w));
+        IConfidentialWrappedToken.Unwrap memory x =
+            IConfidentialWrappedToken.Unwrap(address(usd), nid(address(0xD00D)), 5, 0);
+        _mockOp(2, 0);
+        vm.expectRevert(IPqzToken.ProofRejected.selector); // control
+        w.mtxUnshieldUnwrap(b, x, P, _pqAuth(), "", noVerdict());
+        assertGt(w.unshieldUnwrapStatement(b, x, 0).length, 0, "control: the view");
+        x.recipient = POOL_SINK;
+        vm.expectRevert(IPqzPool.PoolSinkReserved.selector);
+        w.mtxUnshieldUnwrap(b, x, P, _pqAuth(), "", noVerdict());
+        vm.expectRevert(IPqzPool.PoolSinkReserved.selector);
+        w.unshieldUnwrapStatement(b, x, 0);
+    }
+
+    function _burn() internal view returns (IPqzToken.PqzBurnArgs memory) {
+        return _burnOf(t);
+    }
+
+    function _burnOf(address k) internal view returns (IPqzToken.PqzBurnArgs memory) {
+        return _bs(
+            bytes.concat(
+                abi.encode(uint256(IPqzToken(k).pqzAccount(alice, 0).pendingCount), block.number + 5, 0, alice, 0),
+                _blob(4, PqzCt.CT)
+            )
+        );
     }
 
     /// The sink as a fee recipient of op 1, op 7, `mtxUnshield` and step 1 itself (`_common`'s beneficiary).

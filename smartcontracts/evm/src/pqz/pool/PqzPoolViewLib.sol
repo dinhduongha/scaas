@@ -15,7 +15,8 @@ import {
     PqzPoolLinkRecord,
     PqzPoolNullifierRecord,
     PqzPoolSpendRecord,
-    PqzPoolStepARecord
+    PqzPoolStepARecord,
+    PqzPoolTyped
 } from "./PqzPoolTypes.sol";
 
 /// @title The pool's views (PQP-0042): the records of PQP-0009 by their keys and the ordered pages a wallet or the auditor
@@ -35,7 +36,9 @@ library PqzPoolViewLib {
         return from >= total ? 0 : total - from < count ? total - from : count;
     }
 
+    /// the record key of `nf`, canonical (a lane `≥ q` is no nullifier: `PoolNotCanonical`, never an empty record)
     function _key(PqzPoolDigest calldata nf) private pure returns (bytes32) {
+        PqzPoolTyped.canonical(nf);
         return keccak256(abi.encode(nf));
     }
 

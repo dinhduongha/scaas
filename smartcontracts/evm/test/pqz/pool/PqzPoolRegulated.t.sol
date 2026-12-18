@@ -62,8 +62,7 @@ contract PqzPoolRegulatedTest is PqzPoolRagequitBase {
     }
 
     /// Admission row `i` of the depositor `alice` on `t`: 0 `PAUSE`, 1 `FREEZE` (the sender rows' own errors, PQP-0024),
-    /// 2 denied, 3 not allowed (the sender rows' lists), 4 not eligible (the receiver check applied to itself:
-    /// `PoolNotAdmitted`).
+    /// 2 denied, 3 not allowed, 4 not eligible (the receiver check applied to itself: `PoolNotAdmitted`, review B-2).
     function _admitRow(address t, uint256 i) internal returns (bytes memory) {
         if (i == 0) {
             uint64 until = uint64(block.timestamp + 1 days);
@@ -75,8 +74,8 @@ contract PqzPoolRegulatedTest is PqzPoolRagequitBase {
             _frz(t, alice);
             return abi.encodeWithSelector(IRegulatedToken.Frozen.selector, alice);
         }
-        if (i < 4) return _refuse(t, alice, i - 2);
-        _attestDenied(alice);
+        if (i < 4) _refuse(t, alice, i - 2);
+        else _attestDenied(alice);
         return abi.encodeWithSelector(IPqzPool.PoolNotAdmitted.selector, alice);
     }
 
