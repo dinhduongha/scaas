@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
@@ -789,7 +790,11 @@ def phase(net, rpc, ph, reuse=None):
         import traceback
 
         E.check(False, f"aborted: {type(e).__name__}: {e}\n{traceback.format_exc()}")
-    Q.write(Q.REC, Q.DEP)
+    deps = Q.DEP
+    if reuse:  # no Deployer ran: book the reused deploy's contracts by name, so the router's call counts in the note
+        names = {"UARegistry": reg, "OpenFactory": P.FAC[0], "governance_router": P.ROLES.get("router")}
+        deps = [types.SimpleNamespace(addr={k: v for k, v in names.items() if v}, libs={})]
+    Q.write(Q.REC, deps)
     with open(os.path.join(Q.OUTD, f"{GROUP}-{ph}-{net}.log"), "w") as f:
         f.write("\n".join(E.LOG) + f"\n\nresult: {len(E.FAILS)} failure(s)\n")
     bad = sum(1 for r in Q.REC if r["status"] == 0)
