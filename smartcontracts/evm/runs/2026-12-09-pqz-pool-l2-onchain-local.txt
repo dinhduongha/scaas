@@ -28,6 +28,23 @@ G-fmt | c6d0cb970 | 1 | format.sh --check py: pqz-core/nethermind/pool-evm-bound
 #   pqzpool's cache phase books erin's refusal as the expected UAKeyData(0x0120) and rebuilds the remaining UAs.
 # - the Zether pool rows are NO REASON RECORDED in a run of pqzpool alone (their group zetherpool did not run).
 
+## 2026-12-19: pq and pqoff alone on the pqzpool copy, the cache path (controller call 28 (b)); source of 26ec4e996
+pq    | 26ec4e996 | 0 | 298 records, 0 failed, e2e rc 0 (2,910 s); registerMsig erin, 2-of-2 ML-DSA-65: refused UAKeyData(0x0120) as asserted; 2-of-2 ML-DSA-44 registered and used for the rest
+pqoff | 26ec4e996 | 1 | 264 records, 0 failed, then ABORTED: no out/OnchainForwarder.sol artifact. The same erin refusal asserted. NOT RUN: section 10b's kind 13 part (pqVF13: a frozen verifier halts each debit, fee 0 is the relief, the fee restored, the unfreeze)
+# e2e.py as imported by pqoff also held Task 30's hooks (906836b08 and dc5d41a9c; unused by this group). No contract was
+# compiled during either run.
+# On the cache path the ML-DSA fee UA and the msig sign no envelope beside a PQZ debit (a second cached verify is over
+# 2^24): the EOA signs it there. The precompile path was not rerun.
+# FINDING, not fixed: the artifacts. script/pq_verifiers.py sets E.OUT_DIR = FOUNDRY_OUT or `out` at import, and e2e.run
+#   imports it, so a driver that imports e2e.py (pq.py, pqzpool.py, ragequitfit_chain.py) reads EVM_OUT only up to that
+#   line, past run()'s release-build check, and `out` (the default profile) after it. Seen on the copy: both runs deployed
+#   WrappedPqzToken at 35,082 B and WrappedPqzRegulatedToken at 39,368 B, the default profile's, not the release's
+#   22,188 B and 24,973 B. The other contracts of the two builds are byte-identical but for PoseidonBls and the via-IR
+#   libraries of those two faces. So neither run is evidence for the release faces of kinds 5 and 13. t29c logged the
+#   same creation gas for kind 13 (62,139,882 / 62,139,870), so it most likely deployed the default face too.
+#   pqoff's abort is the same cause: EVM_OUT holds the forwarder. A run at another set would deploy the default set's
+#   contracts after that line: to be fixed before Task 30's n2048-kmax1024 run and the final e2e.
+
 ## per record file (coverage.py note --net local)
 records | txs | status 1 | max gasUsed | calls ok | negatives
 pqzpool-cache | 155 | 155 | 62,139,870 | 0 / 0 | 26 / 26

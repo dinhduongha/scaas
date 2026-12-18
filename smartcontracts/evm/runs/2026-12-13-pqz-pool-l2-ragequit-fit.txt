@@ -100,6 +100,11 @@ Over every deployed kind the maximum is a little higher, with bls12381-multi mem
 10,140,484 at n2304-kmax4096 (+873; bip340 or another 50,000 kind, bls12381-multi, fndsa1024, mldsa44; the same band) and
 9,045,484 at n2048-kmax1024 (+12,858). Both maxima are pinned in the self-test.
 
+## to fix before the chain run
+script/pq_verifiers.py resets e2e.py's artifact directory to `out` when e2e.run imports it, so this driver would deploy the
+default set's default-profile contracts after that line, EVM_OUT ignored: wrong at n2048-kmax1024. Found 2026-12-19 in the
+pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does not see it. Not fixed here.
+
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
 FIT_STATE_MISSING rc 1 | run with a prover older than its sources -> FIT_BUILD POOL_VECTORS_STALE rc 1
