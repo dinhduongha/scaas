@@ -25,3 +25,7 @@ init-probes-op13 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env 
 grp-pool-row-in-q | killed | env FOUNDRY_TEST=test/modules FOUNDRY_OUT=out/t-modules FOUNDRY_CACHE_PATH=cache/t-modules "$CAPPED" forge test --match-path test/modules/Groups.t.sol --match-test test_g_poolEntriesRunInO'
 o-entry-not-delegated-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/modules FOUNDRY_OUT=out/t-modules FOUNDRY_CACHE_PATH=cache/t-modules "$CAPPED" forge test --match-path test/modules/Modules.t.sol --match-test test_m_directCallRefused
 25 mutants at 0f68ffadd: 24 killed, 1 survived (equivalent, its code removed); the two asp rows rerun at 9c0f45e98: 2 killed. The list now holds 24 mutants, 24 killed.
+# 6 mutants at commit ea8c28c57 (name | outcome | test)
+init-custom-asp-without-named-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolCreate.t.sol --match-test test_custom_aspWithoutNamedAsp_field6
+init-custom-asp-not-holder-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolCreate.t.sol --match-test test_custom_namedAspNotHolder_field6
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

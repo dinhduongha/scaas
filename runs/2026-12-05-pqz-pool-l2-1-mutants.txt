@@ -16,3 +16,6 @@ vcheck-release-profile-ignored | killed | python3 -I smartcontracts/evm/script/o
 vcheck-compilation-profile-always-default | killed | python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
 vcheck-verify-unnamed-profile | killed | python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
 16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 1 mutants at commit ea8c28c57 (name | outcome | test)
+e2e-run-skips-release-check | killed | python3 script/pqz/e2e.py --self-test'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

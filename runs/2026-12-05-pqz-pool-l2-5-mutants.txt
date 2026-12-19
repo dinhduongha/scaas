@@ -18,3 +18,8 @@ standin-miss-answers-refusal | killed | smartcontracts/evm/script/pqz/at-set.sh 
 gen-sol-zeros-order | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_solidity_zeros_equal_rows
 17 mutants, 17 killed, 0 survived (0 killed elsewhere), 0 not loaded
 tree-op-falls-back-to-library: its first form (a library call inside _appendOp) did not compile (stack too deep, not loaded); rewritten as the fallback in insert and rerun alone (896eea759); its row above is the rerun's
+# 5 mutants at commit ea8c28c57 (name | outcome | test)
+tree-full-after-call | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTree.t.sol --match-test test_treeFull_beforeCall
+tree-op-falls-back-to-library | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTree.t.sol --match-test test_opPath_neverFallsBack
+standin-prefix-match | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTree.t.sol --match-test test_standIn_wholeInputMatch
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

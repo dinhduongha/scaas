@@ -12,3 +12,8 @@ stepA-delivery-after-proof | killed | smartcontracts/evm/script/pqz/at-set.sh mu
 stepB-out-decoder-skipped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_packed_cases
 view-stepB-skips-decoder | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_packed_cases
 12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 15 mutants at commit fc6b7ef0c (name | outcome | test)
+stepA-auditor-history-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_epochAuditor_rows
+stepB-feeB-from-sender | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepB_paysFeeB_fromShieldPool
+view-stepB-skips-decoder | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_packed_cases
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

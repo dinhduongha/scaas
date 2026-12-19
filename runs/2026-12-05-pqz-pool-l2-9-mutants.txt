@@ -24,3 +24,7 @@ entries-merkle-root-not-chained | killed | "$CAPPED" cargo test --release --offl
 entries-assoc-leaf-constant-pi | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_assoc_leaf_takes_token_pi --exact
 entries-step2-assoc-path-dropped | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_records_merkle_calls --exact
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 9 mutants at commit fc6b7ef0c (name | outcome | test)
+entries-merkle-call-dropped | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_records_merkle_calls --exact
+entries-step2-assoc-path-dropped | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_records_merkle_calls --exact
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

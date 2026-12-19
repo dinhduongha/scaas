@@ -13,3 +13,9 @@ step2-pool-hash-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutan
 mtxPoolDepositComplete-guard-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolDepositComplete.t.sol --match-test test_reentry_refused
 node-step2-row-missing | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::allow_lists_equal_the_selector_audit_both_directions --exact
 13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 11 mutants at commit ea8c28c57 (name | outcome | test)
+step2-leaf-unbound-to-proof | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolDepositComplete.t.sol --match-test test_changedInput_proofRejected
+step2-commitment-from-calldata | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolDepositComplete.t.sol --match-test test_statementBody_fromState_onlyLeafFromCalldata
+step2-tree-path-ignores-mode-op | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolDepositComplete.t.sol --match-test test_treePath_followsVerifyMode
+step2-tree-path-ignores-mode-lib | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolDepositComplete.t.sol --match-test test_treePath_followsVerifyMode
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
