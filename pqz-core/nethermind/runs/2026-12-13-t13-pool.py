@@ -3,7 +3,7 @@
 over passes of CTR-PQZ-0011 (#calibration-passes), applied by this script. Stdlib only; python3 -I. Times nothing.
 
     2026-12-13-t13-pool.py           write the three outputs below and print the per-shape check
-    2026-12-13-t13-pool.py --check   recompute; exit 1 when a written file differs or a figure is not the record's
+    2026-12-13-t13-pool.py --check   recompute; exit 1 when a written file differs, a figure is not the record's or a shape is over its figure
 
 Per pool set, the timed passes of ops 8 to 15 (`calib-l1final-<set>-pass{1,2}-ops89101112131415-engine-pqz.json`; at
 n2304-kmax4096 also the l1p95 `--pool-rows` passes from 3 on, less passes 5 and 6, discarded by the owner 2026-12-13 as
@@ -221,6 +221,8 @@ def main(argv):
     lines, over = shape_check(merged, prices)
     print("\n".join(lines))
     print(f"shapes over a figure: {over}")
+    if over:
+        bad.append(f"{over} shape(s) over a figure (PQP-0053): see the OVER lines")
     for b in bad:
         print("FAIL:", b)
     print("t13-pool:", "ok" if not bad else "FAILED")
