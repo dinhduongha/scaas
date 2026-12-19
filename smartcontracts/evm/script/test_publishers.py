@@ -35,6 +35,7 @@ INVENTORY = {
     # the guard's own helper and its tests (no chain)
     EVM + "script/pqz/PublishGuard.sol": NONE,
     EVM + "script/pqz/test_e2e_linked.py": NONE,
+    EVM + "script/release_tail.py": NONE,  # reads a landed release's call for the source check, sends nothing
     EVM + "script/test_publishers.py": NONE,
     # on an anvil the test starts, one dependency zero, a literal of the test: never a shared chain
     "scaas-node/tests/e2e.rs": NONE,
