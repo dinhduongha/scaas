@@ -3278,7 +3278,9 @@ created with bit 32:
   there, CTR-PQZ-0037) before it can be named; where the registry has a `0x0142` verifier (`kindEnabled(0x0142)`) the new
   auditor's current key record of the token's class and scope must be `proven` (`_usable`'s rule, "proven, or nothing"), and
   on a chain without that verifier no proven check is made, so there a consenting UA holding a copy of another holder's
-  public key stops that holder's audited transfers (`KeyReused`) until the next replacement, the three-key model's accepted
+  public key stops that holder's audited transfers (`KeyReused`) until the next replacement (a pool step B pending under
+  that auditor's epoch beyond it: step B reads the recorded epoch's auditor, and the remedy there is the recipient's rotation
+  landing first, PQP-0028), the three-key model's accepted
   risk for `OFFCHAIN` keys (spec §5.2, T3; CTR-PQZ-0043's Change of 2026-11-18). `AuditorAsParty` and `KeyReused` (F-4) stay.
   A consent is not withdrawn on chain: within its epoch any holder of the bit may reuse it after a cancel or an expired
   window (owner 2026-11-18, accepted residual, [CTR-GOV-0031's Change on the consent's reuse](../decisions/CTR-GOV-0031.md)).
