@@ -147,8 +147,10 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// The statement the token's own view builds for debit `row`'s named arguments and its envelope's binding, and `op` as the
-/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient`, `unwrap` or `commitment` / `delivery`, `binding`; the sol types'
-/// serde form, small uints as numbers). `None`: the view refused the op (its own refusal; the entry's simulation names it).
+/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient` or `unwrap`, `binding`; the sol types'
+/// serde form, small uints as numbers). A pool row's `op` (`commitment` / `delivery`) is built the same way but never sent:
+/// the reference verifier has no pool entry and the node fetches none ([`Verifier::fill`], NODE-JOB-0034). `None`: the view
+/// refused the op (its own refusal; the entry's simulation names it).
 async fn statement_of(
     chain: &Chain,
     token: alloy::primitives::Address,
@@ -345,6 +347,19 @@ impl Verifier {
         let usable = |v: &PqzVerdictArgs| {
             v.epoch == c.pqzVerifierEpoch && v.valid_until >= now() + self.cfg.valid_margin_secs
         };
+        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the twelve debits only, so a pool entry's
+        // verdict is the job's own: without a usable one, no request and no renewal; the job waits as NODE-JOB-0022's
+        // sourceless job does (zero sends, to its envelope's deadline)
+        if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {
+            return Err(Refusal::Transport(format!(
+                "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own until NODE-JOB-0034 \
+                (the job's: {}); nothing is asked of /v1/pqz-verdict",
+                match &job {
+                    Some(x) => format!("epoch {} until {}, the token's epoch {}", x.epoch, x.valid_until, c.pqzVerifierEpoch),
+                    None => "none".into(),
+                }
+            )));
+        }
         // a fetch, and one re-fetch on a mismatch (spec §11.1); a job's own verdict is the first answer
         let (mut v, mut fetches) = (job.clone(), if job.is_some() { 1 } else { 2 });
         while !v.as_ref().is_some_and(usable) {

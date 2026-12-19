@@ -10546,6 +10546,33 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    /// The Fable review's C-1 (NODE-JOB-0034): a pool entry's verdict is the job's own. Step 1 of the hidden deposit on an
+    /// `OFFCHAIN` token without one, or with one past its margin, is refused `PQZ_VERDICT_MISSING` back in the queue: the
+    /// endpoint that would answer op 1 is never asked, nothing is sent. The control: op 1 on the same node fetches.
+    #[tokio::test]
+    async fn pool_entry_verdict_is_the_jobs_own() {
+        let until = now() + 600;
+        let pool = || pqz_job_of("UAPqzPoolDepositHidden", 7);
+        for (j, why) in [
+            (pool(), "no verdict"),
+            (with_verdict(pool(), verdict_json(2, now() + 1, 0x7e)), "a verdict past its margin"),
+            (with_verdict(pool(), verdict_json(1, until, 0x7e)), "a verdict of another epoch"),
+        ] {
+            let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+            let (r, rpc) = outcomes(offchain(), vec![j], endpoints(vec![url])).await;
+            assert!(
+                r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("PQZ_VERDICT_MISSING: a pool entry"),
+                "{why}: {r:?}"
+            );
+            assert!(ver.lock().unwrap().reqs.is_empty(), "{why}: the endpoint never asked");
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{why}: nothing sent");
+        }
+        let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+        let (r, _) = outcomes(offchain(), vec![pqz_job(7)], endpoints(vec![url])).await;
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "op 1 fetches: {r:?}");
+        assert_eq!(ver.lock().unwrap().reqs.len(), 1, "op 1: one request");
+    }
+
     /// Spec §11.1: a `PRECOMPILE` token takes the empty verdict and never reads one, so a job naming `pqz_verdict` there is
     /// refused `PQZ_VERDICT_NOT_EXPECTED`, zero sends; without it the job is sent with the empty verdict, no endpoint asked. A token
     /// whose `pqzVerifyConfig()` reverts is no `OFFCHAIN` token: the same.
