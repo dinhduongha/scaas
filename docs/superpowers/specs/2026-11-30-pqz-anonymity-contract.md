@@ -1120,7 +1120,9 @@ PQP-0092); under `CREATOR` the payer may instead ragequit and deposit again.
 `poolLeaves(from, count)` (`count ≤ 100`), `poolNextIndex()`, `poolReservedLeaves()`, `poolNullifier(nf)`, `poolStepA(nf)`,
 `poolLink(nf)`, `poolDeposit(n)`, `poolDepositCount()`, `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, `poolDeliveries(from,
 count)` (`count ≤ 100`, by index, the order of PQP-0009), `poolDeliveryCount()` (`deliveryCount`, so a reader shows
-that nothing follows its last record; owner 2026-12-14), `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`), the statement views of PQP-0061, and
+that nothing follows its last record; owner 2026-12-14), `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`) (of a ring's 30 slots only the first
+`min(rootCount, 30)` are live: an exclusion restarts the association ring at `rootCount` 1, and the slots past it keep the
+previous window's roots, which the token refuses; the Fable review's A-2), the statement views of PQP-0061, and
 **the ordered pages a wallet or the auditor reads instead of the keyed views** (Codex ALL-7, the Zether anonymity spec's ZAP-0066
 taken over): `poolDeposits(from, count)` (`count ≤ 100`: per position the deposit record, `excluded` and `status`
 included), `poolCompletions(from, count)` (`count ≤ 100`: per completion log position the completed `depositNo`;

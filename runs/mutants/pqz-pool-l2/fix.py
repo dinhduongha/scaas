@@ -119,4 +119,22 @@ MUTANTS = [
     ("c-2-pool-errors-undecoded", [("scaas-node/src/abi.rs", "IPqzPool::IPqzPoolErrors::abi_decode(data)",
       "IPqzPool::IPqzPoolErrors::abi_decode(&data[..0])")], node("abi::tests::pool_refusals_decode_by_name"),
      "pool_refusals_decode_by_name"),
+    # A-1: a stale path accepted; a deposit under PAUSE (the sender check gone)
+    fm("a-1-stale-path-accepted", "smartcontracts/evm/src/pqz/pool/PqzPoolTree.sol",
+       "        if (got.w0 != r.w0 || got.w1 != r.w1) revert PoolPathMismatch();", "",
+       "test/pqz/pool/PqzPoolExclude.t.sol", "test_exclude_depositAheadMismatches"),
+    fm("a-1-deposit-under-pause", "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol",
+       "        if (!_regReceives(ua, false)) revert IPqzPool.PoolNotAdmitted(ua);\n        _regSender(ua);\n",
+       "        if (!_regReceives(ua, false)) revert IPqzPool.PoolNotAdmitted(ua);\n",
+       "test/pqz/pool/PqzPoolExclude.t.sol", "test_exclude_underPause_depositRefused"),
+    # A-2: the view's rootCount not the window's
+    fm("a-2-view-count-not-the-window", "smartcontracts/evm/src/pqz/pool/PqzPoolViewLib.sol",
+       "return (l.assoc.roots, l.assoc.rootCount, l.assocEpoch);",
+       "return (l.assoc.roots, l.assoc.rootCount + 1, l.assocEpoch);",
+       "test/pqz/pool/PqzPoolExclude.t.sol", "test_assocRootsView_afterExclusion"),
+    # A-3: an expired entry refused by another name
+    fm("a-3-expiry-another-name", "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol",
+       "if (block.number > validUntilBlock) revert IPqzPool.PoolExpired();",
+       "if (block.number > validUntilBlock) revert IPqzPool.PoolDisabled();",
+       "test/pqz/pool/PqzPoolWithdrawHidden.t.sol", "test_view_repeatsNoEntryCheck"),
 ]

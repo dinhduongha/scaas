@@ -205,7 +205,7 @@ contract PqzPoolAssocTest is PqzPoolAssocBase {
         _hid2(t, n0);
         _eq(_anode(t, 0, n0), _aleaf(t, n0), "the leaf at level 0");
         _rootIsRebuild(t, "after step 2");
-        if (!_set()) return; // the Poseidon2 fixture token is the design set's
+        vm.skip(!_set()); // the Poseidon2 fixture token is the design set's
         V memory v = _fixChain(1);
         string memory name = _name(v);
         address f = _rowToken(v);

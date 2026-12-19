@@ -3896,6 +3896,13 @@ records, for each rule of this document that the pool changes, what is built and
   (forge, ops 6 and 15 at the chain's prices, `n2304-kmax4096`: regular 5.70 M to 6.06 M, regular + state 9.0 M to 11.1 M;
   `PqzPoolReleaseFitTest`, pinned as `pqz_pool_createToken_fresh_k<kind>`), and the deploy holds those rows to its own chain's
   block before it sends anything of these kinds (`DeployBase._checkPqzCreationFit`).
+- **Exclusion under traffic** ([PQP-0071](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0071), a stated
+  limit; owner 2026-11-30: neither `PAUSE` nor `FREEZE` is required, and creation refuses neither): where
+  `poolAssocStep() = 1` an exclusion's path must reproduce the current association root, which every deposit moves, so
+  a deposit landed between the path's read and the exclusion makes the exclusion `PoolPathMismatch()` with nothing
+  written. The issuer's procedure is `PAUSE` → the exclusions (no deposit lands: each is `TokenPaused`, and the exclusion
+  is open under `PAUSE`) → `FREEZE` of the parties → resume. BUILT; tests `test/pqz/pool/PqzPoolExclude.t.sol`
+  (`test_exclude_depositAheadMismatches`, `test_exclude_underPause_depositRefused`; the Fable review's A-1).
 
 ## 10. Chain integration (Nethermind precompile on the SCaaS testnet)
 
