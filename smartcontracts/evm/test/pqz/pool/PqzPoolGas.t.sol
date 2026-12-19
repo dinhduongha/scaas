@@ -446,7 +446,7 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase {
 }
 
 /// A fixture token's script replayed (`PRECOMPILE` tokens at every pool set, the design set's two `OFFCHAIN` tokens): its
-/// rows land in the script's order (the link before step B, controller call T16-1), the entries the token's form refuses
+/// rows land in the script's `order` (the link before step B, controller call T16-1), the entries the token's form refuses
 /// skipped. `mode` `PIN` pins each row, `COUNT` holds each row's op 13 calls to §10.1's table "The tree writes of each
 /// entry" (PQP-0053), `QUIET` only lands them.
 abstract contract PqzPoolScriptBase is PqzPoolGasBase {
@@ -454,7 +454,8 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         address t;
         string name;
         string j;
-        string tok;
+        string row0; // the token's path in `entries.json`
+        string tok; // its rows' path, up to the index
         bool a;
         bool c1;
         bool chain;
@@ -505,7 +506,8 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         ) {
             ++i;
         }
-        x.tok = string.concat(".tokens[", vm.toString(i), "].rows[");
+        x.row0 = string.concat(".tokens[", vm.toString(i), "]");
+        x.tok = string.concat(x.row0, ".rows[");
         _unmock();
     }
 
@@ -516,20 +518,12 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
     function _from(uint256 k0) internal {
         uint256 n;
         while (vm.keyExistsJson(x.j, string.concat(x.tok, vm.toString(n), "]"))) ++n;
-        bool linkDone;
-        for (uint256 k = k0; k < n; ++k) {
+        uint256[] memory order = vm.parseJsonUintArray(x.j, string.concat(x.row0, ".order"));
+        assertEq(order.length, n, "an order of every row");
+        for (uint256 i = k0; i < n; ++i) {
+            uint256 k = order[i]; // the stage's order (a link before its step B); the rows before a spend are in place
             string memory r = string.concat(x.tok, vm.toString(k), "]");
             if (vm.keyExistsJson(x.j, string.concat(r, ".refusal"))) continue; // an entry the token's form refuses
-            string memory e = vm.parseJsonString(x.j, string.concat(r, ".entry"));
-            bytes32 h = keccak256(bytes(e));
-            if (h == keccak256("mtxPoolWithdrawStepB") && k + 1 < n && _isLink(k + 1)) {
-                uint256 fmp0;
-                assembly ("memory-safe") { fmp0 := mload(0x40) }
-                _land(k + 1);
-                assembly ("memory-safe") { mstore(0x40, fmp0) }
-                linkDone = true;
-            }
-            if (h == keccak256("mtxPoolLink") && linkDone) continue;
             // each row's memory released after it (the script's copies of `entries.json`, its row files and the
             // recorded accesses are not read again): forge's memory gas, not the rows', is what a long script runs out of
             uint256 fmp;
@@ -537,11 +531,6 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
             _land(k);
             assembly ("memory-safe") { mstore(0x40, fmp) }
         }
-    }
-
-    function _isLink(uint256 k) internal view returns (bool) {
-        string memory r = string.concat(x.tok, vm.toString(k), "]");
-        return keccak256(bytes(vm.parseJsonString(x.j, string.concat(r, ".entry")))) == keccak256("mtxPoolLink");
     }
 
     function _files(string memory r) internal view returns (bytes memory st, bytes memory proof) {

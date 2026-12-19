@@ -29,6 +29,17 @@ MUTANTS = [
     ("script-public-none-ignored", "    if !scripted || sc.public {", "    if true {"),
     ("script-unknown-key-accepted", "            return Err(format!(\"--script {variant}: unknown key {k}\"));",
      "            let _ = k;"),
+    # the L2 review's generator rows
+    ("review-d5-pending-length", "            if s.len() != 2 + 2 * ct {", "            if false {"),
+    ("review-d5-acc-length", "        if tt.len() != ct {\n            return Err(e(\"depositor: acc is", "        if false {\n            return Err(e(\"depositor: acc is"),
+    ("review-f6-fee-not-in-the-rest", "and_then(|x| x.checked_sub(fee))", "and_then(|x| x.checked_sub(0))"),
+    ("review-f6-fee-not-in-the-header", "        hd[pqz_stmt::H_FEE] = u64w(fee);\n", ""),
+    ("review-f5-amount-in-clear", "    (w ^ u64::from_be_bytes(pad)).to_be_bytes()", "    let _ = pad;\n    w.to_be_bytes()"),
+    ("review-f7-ids-order", "            o.swap(i - 1, i);\n", ""),
+    ("review-d4-no-provenance", "                    f.push((\"zeroKnowledge\", \"false\".into()));\n", ""),
+    ("review-d4-row-file-without", "                    body.push(\"  \\\"zeroKnowledge\\\": false,\\n  \\\"ctxSource\\\": \\\"call\\\"\".into());\n", ""),
+    ("review-d3-association-first", "            let ix = tree.append(leaf_d, &mut calls, rec)?;\n            if chain1 {\n                asp.append(asp_leaf(no), &mut calls, rec)?;\n",
+     "            if chain1 {\n                asp.append(asp_leaf(no), &mut calls, rec)?;\n            }\n            let ix = tree.append(leaf_d, &mut calls, rec)?;\n            if chain1 {\n", ["--test", "pool_entries"]),
 ]  # fmt: skip
 
 
@@ -37,8 +48,10 @@ def main():
     only = sys.argv[1:]
     todo = [m for m in MUTANTS if not only or any(o in m[0] for o in only)]
     survived = 0
-    dl = g.limit(CMD, cwd=FFI, env=ENV)
-    for name, old, new in todo:
+    cmds = {m[0]: CMD[:-3] + m[3] if len(m) > 3 else CMD for m in todo}  # the named integration test, or script_tests
+    dls = {" ".join(c): g.limit(c, cwd=FFI, env=ENV) for c in cmds.values()}
+    for name, old, new, *_ in todo:
+        cmd = cmds[name]
         src = F.read_bytes()
         text = src.decode()
         if text.count(old) != 1:
@@ -47,7 +60,7 @@ def main():
         saved = {F: src}
         try:
             F.write_text(text.replace(old, new))
-            r = g.run(CMD, dl, cwd=FFI, env=ENV, capture_output=True, text=True)
+            r = g.run(cmd, dls[" ".join(cmd)], cwd=FFI, env=ENV, capture_output=True, text=True)
         finally:
             g.restore(saved)
         res = g.outcome(r, "killed" if r.returncode != 0 else "SURVIVED")

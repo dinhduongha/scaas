@@ -308,7 +308,7 @@ fn entries_records_merkle_calls() {
                     "mtxPoolDepositHidden" if c1 => vec![a],
                     "mtxPoolDepositComplete" if c2 => vec![n, p],
                     "mtxPoolDepositComplete" => vec![n],
-                    "mtxPoolDepositPublic" if c1 => vec![a, n],
+                    "mtxPoolDepositPublic" if c1 => vec![n, a],
                     "mtxPoolDepositPublic" if c2 => vec![n, p],
                     "mtxPoolDepositPublic" => vec![n],
                     "mtxPoolWithdraw" | "mtxPoolWithdrawStepA" | "mtxPoolWithdrawHidden" => vec![n],

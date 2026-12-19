@@ -2785,14 +2785,18 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
         if tt.is_empty() {
             tt = vec![0; ct];
         }
+        // each length before any decoding: a sum over zipped lanes drops what the shorter one lacks (review D-5)
+        if tt.len() != ct {
+            return Err(e("depositor: acc is not a ciphertext"));
+        }
         for x in pend {
             let J::Str(s) = x else {
                 return Err(e("pending"));
             };
+            if s.len() != 2 + 2 * ct {
+                return Err(e("depositor: a pending entry is not a ciphertext"));
+            }
             tt = ct_sum(&tt, &unhexv(s));
-        }
-        if tt.len() != ct {
-            return Err(e("depositor: acc or a pending entry is not a ciphertext"));
         }
         let aud_mode = t.n("auditorMode")?;
         // an opening token's step 1 is R_TXS with its split randomness and openings: not scripted here (fail closed)
@@ -3447,13 +3451,15 @@ fn script(
         if let Some(a) = &pk_aud {
             pks.push(a.as_slice().try_into().map_err(|_| e("pk_a".into()))?);
         }
-        if acct.bal < v {
+        // the header's public fee (`PqzCore`): no beneficiary, so the OFFCHAIN token's verifier fee alone (review F-6)
+        let fee = if t.off { t.verifier_fee } else { 0 };
+        let Some(rest) = acct.bal.checked_sub(v).and_then(|x| x.checked_sub(fee)) else {
             return Err(e(format!(
-                "the depositor's balance {} is below the deposit {v}",
+                "the depositor's balance {} is below the deposit {v} and the fee {fee}",
                 acct.bal
             )));
-        }
-        let mut vals = vec![op1_digits(v), op1_digits(acct.bal - v)];
+        };
+        let mut vals = vec![op1_digits(v), op1_digits(rest)];
         if aud_on {
             vals.push(op1_digits(v));
         }
@@ -3514,6 +3520,7 @@ fn script(
         hd[pqz_stmt::H_SEND_COUNTER] = u64w(acct.counter);
         hd[pqz_stmt::H_P] = u64w(acct.p);
         hd[pqz_stmt::H_VALID_UNTIL] = u64w(ENTRY_VALID_UNTIL);
+        hd[pqz_stmt::H_FEE] = u64w(fee);
         hd[pqz_stmt::H_CHAIN_UID] = fx.chain_uid;
         hd[pqz_stmt::H_ENVELOPE] = direct_binding(t.off, t.verifier_fee);
         hd[pqz_stmt::H_SALT] = saltw;
@@ -3586,7 +3593,7 @@ fn script(
         });
         // the account after the debit: acc = (u, v_f), rolled = p, the counter advanced
         acct.t = [&enc.u[..], &enc.vs[1][..]].concat();
-        acct.bal -= v;
+        acct.bal = rest;
         acct.counter += 1;
         pend.push((n, dep_no, x2, cm, relay));
         if !sc.out_of_order {
@@ -3612,14 +3619,14 @@ fn script(
             let label = h::sponge(m, h::TAG_LABEL, &t.pi, &[Fq(no)]);
             let leaf_d = leaf(m, &t.pi, &label, denom, 0, &pre);
             let mut after = vec![("depositNo", num_j(no))];
+            // the token's order (`PqzPoolLayer._mtxPoolDepositPublicBody`): the note, then the association write
+            let ix = tree.append(leaf_d, &mut calls, rec)?;
             if chain1 {
                 asp.append(asp_leaf(no), &mut calls, rec)?;
+            } else if chain2 {
+                asp.path_put(no as u32, asp_leaf(no), &mut calls, rec)?;
             } else if t.assoc == 2 {
                 asp.insert(asp_leaf(no))?;
-            }
-            let ix = tree.append(leaf_d, &mut calls, rec)?;
-            if chain2 {
-                asp.path_put(no as u32, asp_leaf(no), &mut calls, rec)?;
             }
             after.push(("leafIndex", num_j(u64::from(ix))));
             after.push(("leaf", digest_j(&words(&leaf_d))));
@@ -3837,7 +3844,20 @@ fn script(
                     }
                     Amount::Commit { cw, fee_b } => {
                         f.push(("cw", digest_j(&cw)));
-                        f.push(("wMemo", hex_j(&W.to_be_bytes())));
+                        let memo = w_memo(&fx.chain_uid, &t.addr, &b.nf, &salt, W);
+                        // the wallet's recovery: the pad off, then checked against `cw`
+                        let got = u64::from_be_bytes(w_memo(
+                            &fx.chain_uid,
+                            &t.addr,
+                            &b.nf,
+                            &salt,
+                            u64::from_be_bytes(memo),
+                        ));
+                        let x = [&[Fq(got & M32), Fq(got >> 32)][..], &w8("rho_w")].concat();
+                        if words(&h::sponge(m, h::TAG_CW, &t.pi, &x)) != cw {
+                            return Err(e("wMemo does not recover cw's w".into()));
+                        }
+                        f.push(("wMemo", hex_j(&memo)));
                         f.extend([
                             ("relayer", rl.clone()),
                             ("fee", num_j(b.fee)),
@@ -4045,6 +4065,40 @@ const ENTRY_INPUTS: [&str; 3] = [
     "typed.json",
 ];
 
+/// the test viewing seed of the fixtures' `wMemo` (`fvkSeed`, PQP-0090): fixed, no wallet's
+const FVK_SEED: [u8; 32] = *b"SCAAS-PQZ-POOL-TEST-FVK-SEED-V1!";
+
+/// PQP-0028's `wMemo`: `w XOR HKDF-SHA256(ikm = fvkSeed, salt = none, "SCAAS-PQZ-POOL-WMEMO-V1" ‖ chainUid ‖ token ‖ nf
+/// (8 x u64be) ‖ salt, 8)`; its own inverse
+fn w_memo(chain_uid: &[u8; 32], token: &[u8; 20], nf: &[u64; 8], salt: &[u8], w: u64) -> [u8; 8] {
+    let info = [
+        b"SCAAS-PQZ-POOL-WMEMO-V1".as_slice(),
+        chain_uid,
+        token,
+        &from_be8s(nf),
+        salt,
+    ]
+    .concat();
+    let mut pad = [0u8; 8];
+    hkdf::Hkdf::<Sha256>::new(None, &FVK_SEED)
+        .expand(&info, &mut pad)
+        .expect("8 bytes");
+    (w ^ u64::from_be_bytes(pad)).to_be_bytes()
+}
+
+/// the order a token's rows land in, by `k`: the script's, but a linked step A's link before its step B, which is
+/// refused until the link has landed (`PoolLinkPending`, PQP-0036; review F-7)
+fn order_of(rows: &[Row]) -> Vec<usize> {
+    let mut o: Vec<usize> = (0..rows.len()).collect();
+    for i in 1..o.len() {
+        let at = |k: usize| (rows[k].entry, rows[k].stmt.is_some());
+        if at(o[i]) == ("mtxPoolLink", true) && at(o[i - 1]) == ("mtxPoolWithdrawStepB", true) {
+            o.swap(i - 1, i);
+        }
+    }
+    o
+}
+
 /// the row file of token `v`'s row `k`
 fn entry_file(v: &str, k: usize) -> String {
     format!("entries/{}-{k}.json", cheat_file(v))
@@ -4126,6 +4180,7 @@ fn entries(
             None => spends.iter().map(|n| q(n.name())).collect(),
         };
         let mut out = Vec::new();
+        let order = order_of(&rows);
         for (k, r) in rows.into_iter().enumerate() {
             let mut f: Vec<(&str, String)> = vec![
                 ("k", k.to_string()),
@@ -4162,6 +4217,10 @@ fn entries(
                     }
                     f.push(("proofLen", pf.len().to_string()));
                     f.push(("proofKeccak", q(&hex(&keccak(&[&pf])))));
+                    // the plan's controller call 5: the fixed prover seed, and the statement's ctx from the call's struct
+                    f.push(("zeroKnowledge", "false".into()));
+                    f.push(("ctxSource", q("call")));
+                    body.push("  \"zeroKnowledge\": false,\n  \"ctxSource\": \"call\"".into());
                     body.push(format!("  \"proof\": \"{}\"", hex(&pf)));
                 } else {
                     // step 1's op-1 statement only (as step1.json): its proof is op 1's, under the depositor's key
@@ -4173,7 +4232,7 @@ fn entries(
             out.push(obj(&f));
         }
         toks.push(format!(
-            "    {{\"variant\":\"{}\",\"address\":\"{}\",\"verifyMode\":{},\"associationMode\":{},\"assocStep\":{},\"spends\":[{}],\"refusals\":[{}],\"rows\":[\n      {}\n    ]}}",
+            "    {{\"variant\":\"{}\",\"address\":\"{}\",\"verifyMode\":{},\"associationMode\":{},\"assocStep\":{},\"spends\":[{}],\"refusals\":[{}],\"order\":[{}],\"rows\":[\n      {}\n    ]}}",
             t.variant,
             hex(&t.addr),
             u8::from(t.off),
@@ -4181,6 +4240,7 @@ fn entries(
             t.assoc_step,
             names.join(","),
             refusals.iter().map(|n| q(n.name())).collect::<Vec<_>>().join(","),
+            order.iter().map(usize::to_string).collect::<Vec<_>>().join(","),
             out.join(",\n      ")
         ));
     }
@@ -4197,7 +4257,8 @@ fn entries(
                  account, direct call, BUNDLE, the folded memoHash, no proof here; step 2, NOTE-IN), one public deposit (the first \
                  denomination), the ASP root under NAMED_ASP, then the spend (step B after step A, the link after a linked \
                  withdraw), under CHAIN_DERIVED the exclusions (direct of deposit 0, relayed of the public \
-                 one), then the entries the token's form refuses. Each row's merkle list: the op 13 calls a PRECOMPILE \
+                 one), then the entries the token's form refuses. order: the k of each row in the order they land (a linked \
+                 step A's link before its step B). wMemo: PQP-0028's pad under a fixed test viewing seed. Each row's merkle list: the op 13 calls a PRECOMPILE \
                  token makes for it (contract spec section 10.1), in order, each answered by pqz-ffi's precompile entry \
                  (status, len, output); none on an OFFCHAIN token. One row per entry kind per token (owner 2026-12-14): the spend \
                  kinds spread over each matrix's tokens, the token's own letters. Payout recipient and fee recipient {}, relayer 0, validUntilBlock {ENTRY_VALID_UNTIL}, empty \
@@ -4600,5 +4661,164 @@ mod script_tests {
             .collect();
         assert_eq!(rq, vec![1, 2]);
         let _ = fs::remove_dir_all(d);
+    }
+
+    /// the stage's files of one variant, the fixture changed by `edit`
+    fn files(
+        name: &str,
+        v: &str,
+        edit: impl Fn(&mut String),
+    ) -> Result<Vec<(String, String)>, String> {
+        let d = inputs(name, edit);
+        let r = entries(&d.join(SET), Some(&[v.to_string()]), None);
+        let _ = fs::remove_dir_all(d);
+        r
+    }
+
+    /// review D-5: an accumulator or a pending ciphertext of another length is refused before any lane is summed: one
+    /// extra lane, one lane short, half a lane
+    #[test]
+    fn entries_refuses_misfitting_ciphertexts() {
+        if !at_set() {
+            return;
+        }
+        let v = "k4-precompile-mds-all-A0C0L0U0";
+        let hexlen = 2 * pqz_stmt::CT_BYTES;
+        let edit = |acc: bool, to: usize| {
+            move |f: &mut String| {
+                let t = f.find(&format!("\"variant\": \"{v}\"")).unwrap();
+                let key = if acc { "\"acc\"" } else { "\"pending\"" };
+                let a = t + f[t..].find(key).unwrap() + key.len();
+                let a = a + f[a..].find("\"0x").unwrap() + 3;
+                let z = a + f[a..].find('"').unwrap();
+                let old = f[a..z].to_string();
+                assert_eq!(old.len(), hexlen, "the committed ciphertext");
+                let mut new = old;
+                new.truncate(to);
+                while new.len() < to {
+                    new.push('0');
+                }
+                f.replace_range(a..z, &new);
+            }
+        };
+        for to in [hexlen + 16, hexlen - 16, hexlen + 8] {
+            let e = files("ct-pend", v, edit(false, to)).err().unwrap();
+            assert!(e.contains("a pending entry is not a ciphertext"), "{e}");
+            let e = files("ct-acc", v, edit(true, to)).err().unwrap();
+            assert!(e.contains("acc is not a ciphertext"), "{e}");
+        }
+    }
+
+    /// review F-6: an `OFFCHAIN` token's verifier fee is in step 1's header and out of the depositor's rest: the
+    /// statement's `v_f` encrypts `balance - v - fee`
+    #[test]
+    fn entries_step1_pays_the_verifier_fee() {
+        if !at_set() {
+            return;
+        }
+        let v = "k4-offchain-mds-all-A0C0L0U0";
+        let fee = 12_345u64;
+        let with = |f: &mut String| {
+            let t = f.find(&format!("\"variant\": \"{v}\"")).unwrap();
+            let a = t + f[t..].find("\"verifierFee\": 0").unwrap();
+            f.replace_range(
+                a..a + "\"verifierFee\": 0".len(),
+                &format!("\"verifierFee\": {fee}"),
+            );
+        };
+        let d = inputs("fee", with);
+        let fix =
+            jparse(&fs::read_to_string(d.join(SET).join("entries-fixture.json")).unwrap()).unwrap();
+        let fx = fixture_of(&fix).unwrap();
+        let t = fx.tokens.iter().find(|t| t.variant == v).unwrap();
+        assert_eq!(t.verifier_fee, fee);
+        let out = entries(&d.join(SET), Some(&[v.to_string()]), None).unwrap();
+        let _ = fs::remove_dir_all(d);
+        let file = &out.iter().find(|(p, _)| *p == entry_file(v, 0)).unwrap().1;
+        let st = unhexv(jparse(file).unwrap().s("stmt").unwrap());
+        let word = |i: usize| u64::from_be_bytes(st[32 * i + 24..32 * i + 32].try_into().unwrap());
+        assert_eq!(word(pqz_stmt::H_FEE), fee, "the header's public fee");
+        let seed = keccak(&[b"SCAAS-PQZ-L2-ENTRIES-STEP1", &t.addr, &0u64.to_be_bytes()]);
+        let (h, pk) = (pqz_stmt::HEADER_BYTES, pqz_stmt::PK_BYTES);
+        let pks: [&[u8; pqz_stmt::PK_BYTES]; 2] = [
+            st[h + pk..h + 2 * pk].try_into().unwrap(),
+            st[h..h + pk].try_into().unwrap(),
+        ];
+        let mut cid = [0u8; 32];
+        cid[24..].copy_from_slice(&fx.chain_id.to_be_bytes());
+        let at = At::of(cid, t.addr, fx.chain_uid);
+        let (note, _) = spent_note(PoolName::WithdrawCommit, t.f, t.m, &at).unwrap(); // the token's one spend
+        let enc = |rest: u64| {
+            pqz_ffi::pqzl::enc(&pks, &[op1_digits(note), op1_digits(rest)], &seed)
+                .unwrap()
+                .vs[1]
+                .to_vec()
+        };
+        let v_f = &st[st.len() - enc(0).len()..];
+        assert_eq!(v_f, enc(t.dep.bal - note - fee), "the rest pays the fee");
+        assert_ne!(v_f, enc(t.dep.bal - note), "control: the rest without it");
+    }
+
+    /// review F-5, F-7, D-4: a linked step A's `wMemo` is `w` under the pad, its link lands before its step B in `order`
+    /// (the row ids kept), and every proof row says it is no zero knowledge and takes `ctx` from the call
+    #[test]
+    fn entries_step_a_memo_order_and_provenance() {
+        if !at_set() {
+            return;
+        }
+        let v = "k12-precompile-mds-chain-A1C1L1U1";
+        let out = files("linked", v, |_| {}).unwrap();
+        let doc = jparse(&out.iter().find(|(p, _)| p == "entries.json").unwrap().1).unwrap();
+        let t = &doc.arr("tokens").unwrap()[0];
+        let rows = t.arr("rows").unwrap();
+        let at = |e: &str| {
+            rows.iter()
+                .position(|r| r.s("entry").unwrap() == e && r.at("stmtLen").is_ok())
+                .unwrap()
+        };
+        let (a, b, l) = (
+            at("mtxPoolWithdrawStepA"),
+            at("mtxPoolWithdrawStepB"),
+            at("mtxPoolLink"),
+        );
+        assert!(a < b && b < l, "the row ids are the script's");
+        let order: Vec<usize> = t
+            .arr("order")
+            .unwrap()
+            .iter()
+            .map(|x| jtext(x).parse().unwrap())
+            .collect();
+        let pos = |k: usize| order.iter().position(|&x| x == k).unwrap();
+        assert_eq!(order.len(), rows.len());
+        assert!(
+            pos(a) < pos(l) && pos(l) < pos(b),
+            "the link lands before step B"
+        );
+        let args = rows[a].at("args").unwrap();
+        let wm: [u8; 8] = args.b("wMemo").unwrap().try_into().unwrap();
+        assert_ne!(wm, W.to_be_bytes(), "the amount is under the pad");
+        let nf = args.at("nullifier").unwrap();
+        let mut w = Vec::new();
+        for k in ["w0", "w1"] {
+            w.extend(be8s(&nf.w(k).unwrap()));
+        }
+        let got = w_memo(
+            &args.w("chainUid").unwrap(),
+            &args.b("token").unwrap().try_into().unwrap(),
+            &w.try_into().unwrap(),
+            &args.b("salt").unwrap(),
+            u64::from_be_bytes(wm),
+        );
+        assert_eq!(u64::from_be_bytes(got), W, "the viewing seed recovers w");
+        for (k, r) in rows.iter().enumerate() {
+            if r.at("proofLen").is_err() {
+                continue;
+            }
+            let f = &out.iter().find(|(p, _)| *p == entry_file(v, k)).unwrap().1;
+            for x in [r, &jparse(f).unwrap()] {
+                assert_eq!(x.at("zeroKnowledge").unwrap(), &J::Bool(false), "row {k}");
+                assert_eq!(x.s("ctxSource").unwrap(), "call", "row {k}");
+            }
+        }
     }
 }
