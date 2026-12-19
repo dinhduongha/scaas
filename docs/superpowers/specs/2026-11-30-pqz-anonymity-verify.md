@@ -218,12 +218,22 @@ every eligible shape of its key. **Dispositions:**
   only.
 - **Ragequit (op 12), per depositor kind** (owner 2026-12-13; no contract rule changes): `E` takes the depositor's
   authorization per CTR-PQZ-0012 holder kind, the kind's verifier cap from `DeployBase` (the registry's capped call) at
-  its own signature bytes, the overhead around the verifier counted 0 (not measured); an `msig` at its registered `w`.
-  The public ragequit fits for every single key (smallest margin 1,248,908, `mldsa87` on the cache) and under 2^24 for
-  every `msig` register admits; at `n2304-kmax4096` an `msig` with `w` 10,119,901 to 10,195,070 is over its figure
-  and under 2^24, accepted by the owner. A hidden ragequit whose kind is over its figure (`mldsa65` / `mldsa87` on the
-  cache, `fndsa1024` in some shapes, a large-`w` `msig`) is refused by the SDK fit check (`AnonExitUnfit`) and exits
-  by the public ragequit. The record lists each shape per kind.
+  its own signature bytes; an `msig` at its registered `w`. A hidden ragequit whose kind is over its figure is refused by
+  the SDK fit check (`AnonExitUnfit`) and exits by the public ragequit. The entry's own work and the registry's overhead
+  around the verifier are **measured** since 2026-12-19 (L2 re-review R2-7, `pool_ceilings.py` `WORK_RAGEQUIT` and
+  `AUTH_OVERHEAD`; BUILT; UNAUDITED), the largest of 135 landed ragequits: 585,000 public, 960,000 hidden, 1,145,000
+  hidden with the auditor copy, 22,000 around the verifier (the spike's 100,000, 200,000 and 0 before). At
+  `n2304-kmax4096`:
+  - The public ragequit fits for every single key (smallest margin 728,136, `mldsa87` on the cache; 1,235,136 before)
+    and under 2^24 for every `msig` register admits, with 426,058 left at the least. An `msig` is over its
+    `7825-margin` figure from `w` 9,621,129 (the dearest shape) to 10,195,070; the owner accepted that band as 10,119,901 to
+    10,195,070, before the measurement.
+  - The hidden ragequit is over its figure for `mldsa65` and `mldsa87` on the cache and `fndsa1024` in Solidity in every
+    shape, `mldsa44` on the cache in the two Poseidon2 shapes without the auditor copy, and an `msig` from `w` 4,216,179
+    in the dearest shape.
+  - The 1,000,000 keeps its value and no longer stands in for work a ragequit's figure leaves out. It covers state no run
+    held (a second registry generation's walk, other cold reads), repricing, and an `msig`'s signatures beyond the
+    ABI's one slot. The other entries keep the spike's allowances, so there it also covers what those leave out.
 - The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is
   reported in the record for the overview's §18 Q7, which stays the owner's.
 **After the Merkle hash op and the packed wire form** (owner 2026-12-07; BUILT: `pool_ceilings.py`, regenerated with the
@@ -274,7 +284,7 @@ deposit record holds no label, and, on the stored-node step 2 (`poolAssocStep() 
 (final review C-2); the codec, gross: the `be8` handling it replaces is in no other item of `E`, so its gas is not
 deducted (final review C-3); and on a ragequit the depositor's authorization
 (`requireAuthorized`, whose cost depends on the signer's kind and verification path: the spike's 100,000 and 200,000
-allowances cover the nullifier and payout work, and its calldata counts only the signature's bytes). The rules above
+allowances cover the nullifier and payout work, on a ragequit until 2026-12-19, and its calldata counts only the signature's bytes). The rules above
 for a price over its row's figure apply unchanged. The codec is in `E`, and the
 contract that runs it is L2's. So L1's exit check uses, for the
 codec's gross gas (the `be8` copy counted, final review C-3) and for every other execution cost that replaces a spike figure, a measurement made before L2 or a

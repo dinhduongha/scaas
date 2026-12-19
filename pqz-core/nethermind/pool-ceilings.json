@@ -1,6 +1,6 @@
 {
  "generator": "pqz-core/nethermind/pool_ceilings.py",
- "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the overhead counted 0 at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
+ "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
  "sets": {
   "n2048-kmax1024": {
    "rows": [
@@ -2773,15 +2773,15 @@
        "lengthCharge": 14364,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 152019
         }
        ],
-       "figure": 4099081,
+       "figure": 3592081,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -2789,84 +2789,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 12784409
+         "figure": 12277409
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 12770073
+         "figure": 12263073
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 12699081
+         "figure": 12192081
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 8734409
+         "figure": 8227409
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 7020073
+         "figure": 6513073
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 4099081
+         "figure": 3592081
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 155204,
-         "figure": 10512569
+         "figure": 10005569
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 155812,
-         "figure": 7752841
+         "figure": 7245841
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12970073,
+        "figureBeforeAuth": 12485073,
         "registrableW": 9090601
        }
       },
@@ -2880,15 +2880,15 @@
        "lengthCharge": 14160,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 152019
         }
        ],
-       "figure": 4134613,
+       "figure": 3627613,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -2896,84 +2896,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 12819941
+         "figure": 12312941
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 12805605
+         "figure": 12298605
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 12734613
+         "figure": 12227613
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 8769941
+         "figure": 8262941
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 7055605
+         "figure": 6548605
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 4134613
+         "figure": 3627613
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 152996,
-         "figure": 10548101
+         "figure": 10041101
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 153604,
-         "figure": 7788373
+         "figure": 7281373
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13005605,
+        "figureBeforeAuth": 12520605,
         "registrableW": 9090601
        }
       }
@@ -2994,8 +2994,8 @@
        "lengthCharge": 21462,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3014,84 +3014,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 11653171
+         "figure": 10871171
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 11638835
+         "figure": 10856835
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 11567843
+         "figure": 10785843
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 7603171
+         "figure": 6821171
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 5888835
+         "figure": 5106835
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 2967843
+         "figure": 2185843
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208868,
-         "figure": 9381331
+         "figure": 8599331
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209476,
-         "figure": 6621603
+         "figure": 5839603
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11838835,
+        "figureBeforeAuth": 11078835,
         "registrableW": 9090601
        }
       },
@@ -3105,8 +3105,8 @@
        "lengthCharge": 21258,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3125,84 +3125,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 11688191
+         "figure": 10906191
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 11673855
+         "figure": 10891855
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 11602863
+         "figure": 10820863
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 7638191
+         "figure": 6856191
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 5923855
+         "figure": 5141855
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 3002863
+         "figure": 2220863
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206692,
-         "figure": 9416351
+         "figure": 8634351
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207300,
-         "figure": 6656623
+         "figure": 5874623
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11873855,
+        "figureBeforeAuth": 11113855,
         "registrableW": 9090601
        }
       }
@@ -3223,8 +3223,8 @@
        "lengthCharge": 23010,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3243,84 +3243,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 11641472
+         "figure": 10674472
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 11627136
+         "figure": 10660136
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 11556144
+         "figure": 10589144
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 7591472
+         "figure": 6624472
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 5877136
+         "figure": 4910136
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 2956144
+         "figure": 1989144
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208964,
-         "figure": 9369632
+         "figure": 8402632
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209572,
-         "figure": 6609904
+         "figure": 5642904
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11827136,
+        "figureBeforeAuth": 10882136,
         "registrableW": 9090601
        }
       },
@@ -3334,8 +3334,8 @@
        "lengthCharge": 22806,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3354,84 +3354,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 11676492
+         "figure": 10709492
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 11662156
+         "figure": 10695156
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 11591164
+         "figure": 10624164
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 7626492
+         "figure": 6659492
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 5912156
+         "figure": 4945156
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 2991164
+         "figure": 2024164
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206788,
-         "figure": 9404652
+         "figure": 8437652
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207396,
-         "figure": 6644924
+         "figure": 5677924
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11862156,
+        "figureBeforeAuth": 10917156,
         "registrableW": 9090601
        }
       }
@@ -3452,15 +3452,15 @@
        "lengthCharge": 14364,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 103372
         }
        ],
-       "figure": 4147728,
+       "figure": 3640728,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -3468,84 +3468,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 12833056
+         "figure": 12326056
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 12818720
+         "figure": 12311720
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 12747728
+         "figure": 12240728
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 8783056
+         "figure": 8276056
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 7068720
+         "figure": 6561720
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 4147728
+         "figure": 3640728
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 155204,
-         "figure": 10561216
+         "figure": 10054216
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 155812,
-         "figure": 7801488
+         "figure": 7294488
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13018720,
+        "figureBeforeAuth": 12533720,
         "registrableW": 9090601
        }
       },
@@ -3559,15 +3559,15 @@
        "lengthCharge": 14160,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 103372
         }
        ],
-       "figure": 4183260,
+       "figure": 3676260,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -3575,84 +3575,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 12868588
+         "figure": 12361588
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 12854252
+         "figure": 12347252
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 12783260
+         "figure": 12276260
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 8818588
+         "figure": 8311588
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 7104252
+         "figure": 6597252
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 4183260
+         "figure": 3676260
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 152996,
-         "figure": 10596748
+         "figure": 10089748
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 153604,
-         "figure": 7837020
+         "figure": 7330020
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13054252,
+        "figureBeforeAuth": 12569252,
         "registrableW": 9090601
        }
       }
@@ -3673,8 +3673,8 @@
        "lengthCharge": 21462,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3693,84 +3693,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 11701818
+         "figure": 10919818
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 11687482
+         "figure": 10905482
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 11616490
+         "figure": 10834490
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 7651818
+         "figure": 6869818
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 5937482
+         "figure": 5155482
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 3016490
+         "figure": 2234490
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208868,
-         "figure": 9429978
+         "figure": 8647978
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209476,
-         "figure": 6670250
+         "figure": 5888250
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11887482,
+        "figureBeforeAuth": 11127482,
         "registrableW": 9090601
        }
       },
@@ -3784,8 +3784,8 @@
        "lengthCharge": 21258,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3804,84 +3804,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 11736838
+         "figure": 10954838
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 11722502
+         "figure": 10940502
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 11651510
+         "figure": 10869510
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 7686838
+         "figure": 6904838
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 5972502
+         "figure": 5190502
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 3051510
+         "figure": 2269510
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206692,
-         "figure": 9464998
+         "figure": 8682998
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207300,
-         "figure": 6705270
+         "figure": 5923270
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11922502,
+        "figureBeforeAuth": 11162502,
         "registrableW": 9090601
        }
       }
@@ -3902,8 +3902,8 @@
        "lengthCharge": 23010,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3922,84 +3922,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 11690119
+         "figure": 10723119
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 11675783
+         "figure": 10708783
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 11604791
+         "figure": 10637791
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 7640119
+         "figure": 6673119
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 5925783
+         "figure": 4958783
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 3004791
+         "figure": 2037791
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208964,
-         "figure": 9418279
+         "figure": 8451279
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209572,
-         "figure": 6658551
+         "figure": 5691551
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11875783,
+        "figureBeforeAuth": 10930783,
         "registrableW": 9090601
        }
       },
@@ -4013,8 +4013,8 @@
        "lengthCharge": 22806,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -4033,84 +4033,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 11725139
+         "figure": 10758139
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 11710803
+         "figure": 10743803
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 11639811
+         "figure": 10672811
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 7675139
+         "figure": 6708139
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 5960803
+         "figure": 4993803
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 3039811
+         "figure": 2072811
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206788,
-         "figure": 9453299
+         "figure": 8486299
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207396,
-         "figure": 6693571
+         "figure": 5726571
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11910803,
+        "figureBeforeAuth": 10965803,
         "registrableW": 9090601
        }
       }
@@ -6945,15 +6945,15 @@
        "lengthCharge": 16008,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 106744
         }
        ],
-       "figure": 3862136,
+       "figure": 3355136,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -6961,84 +6961,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 174500,
-         "figure": 12547464
+         "figure": 12040464
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 175396,
-         "figure": 12533128
+         "figure": 12026128
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 176708,
-         "figure": 12462136
+         "figure": 11955136
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 174500,
-         "figure": 8497464
+         "figure": 7990464
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 175396,
-         "figure": 6783128
+         "figure": 6276128
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 176708,
-         "figure": 3862136
+         "figure": 3355136
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 172740,
-         "figure": 10275624
+         "figure": 9768624
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 173348,
-         "figure": 7515896
+         "figure": 7008896
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12733128,
+        "figureBeforeAuth": 12248128,
         "registrableW": 10195070
        }
       },
@@ -7052,15 +7052,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 106744
         }
        ],
-       "figure": 3897156,
+       "figure": 3390156,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7068,84 +7068,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12582484
+         "figure": 12075484
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12568148
+         "figure": 12061148
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12497156
+         "figure": 11990156
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8532484
+         "figure": 8025484
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6818148
+         "figure": 6311148
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3897156
+         "figure": 3390156
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10310644
+         "figure": 9803644
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7550916
+         "figure": 7043916
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12768148,
+        "figureBeforeAuth": 12283148,
         "registrableW": 10195070
        }
       }
@@ -7166,8 +7166,8 @@
        "lengthCharge": 23256,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7186,84 +7186,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228164,
-         "figure": 11395514
+         "figure": 10613514
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229060,
-         "figure": 11381178
+         "figure": 10599178
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230372,
-         "figure": 11310186
+         "figure": 10528186
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228164,
-         "figure": 7345514
+         "figure": 6563514
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229060,
-         "figure": 5631178
+         "figure": 4849178
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230372,
-         "figure": 2710186
+         "figure": 1928186
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 226404,
-         "figure": 9123674
+         "figure": 8341674
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 227012,
-         "figure": 6363946
+         "figure": 5581946
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11581178,
+        "figureBeforeAuth": 10821178,
         "registrableW": 10195070
        }
       },
@@ -7277,8 +7277,8 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7297,84 +7297,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11430534
+         "figure": 10648534
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11416198
+         "figure": 10634198
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11345206
+         "figure": 10563206
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7380534
+         "figure": 6598534
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5666198
+         "figure": 4884198
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2745206
+         "figure": 1963206
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 9158694
+         "figure": 8376694
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6398966
+         "figure": 5616966
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11616198,
+        "figureBeforeAuth": 10856198,
         "registrableW": 10195070
        }
       }
@@ -7395,8 +7395,8 @@
        "lengthCharge": 24996,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7415,84 +7415,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228260,
-         "figure": 11382544
+         "figure": 10415544
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229156,
-         "figure": 11368208
+         "figure": 10401208
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230468,
-         "figure": 11297216
+         "figure": 10330216
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228260,
-         "figure": 7332544
+         "figure": 6365544
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229156,
-         "figure": 5618208
+         "figure": 4651208
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230468,
-         "figure": 2697216
+         "figure": 1730216
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 226500,
-         "figure": 9110704
+         "figure": 8143704
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 227108,
-         "figure": 6350976
+         "figure": 5383976
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11568208,
+        "figureBeforeAuth": 10623208,
         "registrableW": 10195070
        }
       },
@@ -7506,8 +7506,8 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7526,84 +7526,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11417564
+         "figure": 10450564
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11403228
+         "figure": 10436228
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11332236
+         "figure": 10365236
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7367564
+         "figure": 6400564
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5653228
+         "figure": 4686228
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2732236
+         "figure": 1765236
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 9145724
+         "figure": 8178724
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6385996
+         "figure": 5418996
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11603228,
+        "figureBeforeAuth": 10658228,
         "registrableW": 10195070
        }
       }
@@ -7624,15 +7624,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 155391
         }
        ],
-       "figure": 3848509,
+       "figure": 3341509,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7640,84 +7640,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12533837
+         "figure": 12026837
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12519501
+         "figure": 12012501
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12448509
+         "figure": 11941509
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8483837
+         "figure": 7976837
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6769501
+         "figure": 6262501
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3848509
+         "figure": 3341509
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10261997
+         "figure": 9754997
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7502269
+         "figure": 6995269
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12719501,
+        "figureBeforeAuth": 12234501,
         "registrableW": 10195070
        }
       },
@@ -7731,15 +7731,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 155391
         }
        ],
-       "figure": 3848509,
+       "figure": 3341509,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7747,84 +7747,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12533837
+         "figure": 12026837
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12519501
+         "figure": 12012501
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12448509
+         "figure": 11941509
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8483837
+         "figure": 7976837
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6769501
+         "figure": 6262501
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3848509
+         "figure": 3341509
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10261997
+         "figure": 9754997
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7502269
+         "figure": 6995269
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12719501,
+        "figureBeforeAuth": 12234501,
         "registrableW": 10195070
        }
       }
@@ -7845,8 +7845,8 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7865,84 +7865,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11381887
+         "figure": 10599887
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11367551
+         "figure": 10585551
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11296559
+         "figure": 10514559
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7331887
+         "figure": 6549887
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5617551
+         "figure": 4835551
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2696559
+         "figure": 1914559
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 9110047
+         "figure": 8328047
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6350319
+         "figure": 5568319
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11567551,
+        "figureBeforeAuth": 10807551,
         "registrableW": 10195070
        }
       },
@@ -7956,8 +7956,8 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -7976,84 +7976,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11381887
+         "figure": 10599887
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11367551
+         "figure": 10585551
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11296559
+         "figure": 10514559
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7331887
+         "figure": 6549887
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5617551
+         "figure": 4835551
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2696559
+         "figure": 1914559
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 9110047
+         "figure": 8328047
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6350319
+         "figure": 5568319
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11567551,
+        "figureBeforeAuth": 10807551,
         "registrableW": 10195070
        }
       }
@@ -8074,8 +8074,8 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -8094,84 +8094,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11368917
+         "figure": 10401917
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11354581
+         "figure": 10387581
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11283589
+         "figure": 10316589
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7318917
+         "figure": 6351917
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5604581
+         "figure": 4637581
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2683589
+         "figure": 1716589
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 9097077
+         "figure": 8130077
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6337349
+         "figure": 5370349
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11554581,
+        "figureBeforeAuth": 10609581,
         "registrableW": 10195070
        }
       },
@@ -8185,8 +8185,8 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -8205,84 +8205,84 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11368917
+         "figure": 10401917
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11354581
+         "figure": 10387581
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11283589
+         "figure": 10316589
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7318917
+         "figure": 6351917
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5604581
+         "figure": 4637581
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2683589
+         "figure": 1716589
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 9097077
+         "figure": 8130077
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6337349
+         "figure": 5370349
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11554581,
+        "figureBeforeAuth": 10609581,
         "registrableW": 10195070
        }
       }
