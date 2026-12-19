@@ -43,8 +43,9 @@ RECORD = {
     "n2048-kmax1024": {"op13": (63_000, 64_000, 50_000, 64_000)},
     "n2560-kmax16384": {"op13": (74_000, 85_000, 56_000, 63_000)},
 }
-# owner 2026-12-13: the msig worst cases w register admits whose public ragequit is over its figure but under 2^24
-MSIG_PUB_BAND = {"n2304-kmax4096": (10_119_901, 10_195_070)}
+# owner 2026-12-13: the msig worst cases w register admits whose public ragequit is over its figure but under 2^24; owner
+# 2026-12-19: moved to what the measured work gives, its start 10,119,901 -> 9,621,129 (the dearest shape's, R2-7's work)
+MSIG_PUB_BAND = {"n2304-kmax4096": (9_621_129, 10_195_070)}
 RECORD_ROWS = {
     ("n2304-kmax4096", 9, "0217a990", 648): 10_654_000,
     ("n2304-kmax4096", 10, "0217a990", 55_992): 10_327_000,

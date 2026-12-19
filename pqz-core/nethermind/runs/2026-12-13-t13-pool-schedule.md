@@ -51,7 +51,11 @@ Each key's installed price is checked against every eligible shape of the regene
 - **Superseded for op 12 on 2026-12-19** (L2 re-review R2-7): the ragequit's own work and the overhead around the verifier
   are measured, 385,000 to 967,000 more than below. The current figures are in
   [PQP-0053](../../../docs/superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053) and in `2026-12-13-t13-pool.py`'s output,
-  which now counts the four public `msig` shapes outside `MSIG_PUB_BAND`: the band is the owner's and is not moved here.
+  which counted the four public `msig` shapes outside `MSIG_PUB_BAND` until the owner moved the band's start to
+  9,621,129 (2026-12-19).
+- **Superseded for ops 8 to 11 and 14 on 2026-12-19** (L2 re-review R2-10): the other entries' own work is measured on the
+  forge pins, 420,000 to 975,000 more than below; no shape moves from fit to over its figure. The current figures are in
+  [PQP-0053](../../../docs/superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053).
 - **Ragequit (op 12), per depositor kind (owner ruling 2026-12-13; no contract rule changes).** The depositor's
   authorization enters each ragequit shape per CTR-PQZ-0012 holder kind: single-key `mldsa44`, `mldsa65`, `mldsa87` on
   the precompile (caps 200,000, 200,000, 250,000) and on the expanded-key cache (4,250,000, 5,950,000, 8,850,000),

@@ -118,6 +118,10 @@ MUTANTS = [
     (CT, "ceilings-auditor-copy-unmeasured", None, None),
     (CT, "ceilings-overhead-zero", None, None),
     (CT, "ceilings-margin-moved", None, None),
+    # R2-10: the other entries' work measured on the forge pins
+    (CT, "entry-work-of-the-spike", None, None),
+    (CT, "entry-work-over-rounded", None, None),
+    (CT, "entry-hidden-two-legs-unmeasured", None, None),
     # R2-6: a saved state is one run's
     (C, "chain-first-line-wins", '            res[x["name"]] = x\n', '            res.setdefault(x["name"], x)\n'),
     (C, "chain-resume-skips-failed", '        if v in R.PASS:\n', '        if r["name"] in res:\n'),
@@ -174,6 +178,10 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
              "ceilings-auditor-copy-unmeasured": (PC, '("RAGEQUIT-HID", 2): 1_145_000', '("RAGEQUIT-HID", 2): 960_000'),
              "ceilings-overhead-zero": (PC, "\nAUTH_OVERHEAD = 22_000", "\nAUTH_OVERHEAD = 0"),
              "ceilings-margin-moved": (PC, "LIMIT = CAP - 1_000_000", "LIMIT = CAP - 900_000"),
+             "entry-work-of-the-spike": (PC, '("WITHDRAW-HIDDEN", 1): 875_000', '("WITHDRAW-HIDDEN", 1): 100_000'),
+             "entry-work-over-rounded": (PC, '("LINK", 1): 835_000', '("LINK", 1): 845_000'),
+             "entry-hidden-two-legs-unmeasured": (PC, '("WITHDRAW-HIDDEN", 2): 1_075_000',
+                                                  '("WITHDRAW-HIDDEN", 2): 875_000'),
              "state-no-genesis": (P, "vals = (chain, genesis, ", "vals = (chain, 0, "),
              "state-no-code": (P, "code_hash(reg), code_hash(fac), SET, rel)", "0, 0, SET, rel)"),
              "state-no-release": (P, "code_hash(fac), SET, rel)", "code_hash(fac), SET, 0)"),

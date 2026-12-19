@@ -48,7 +48,8 @@ CAP = 1 << 24
 # in for work the figure leaves out. On a ragequit it still covers: state the runs did not hold (a second registry
 # generation's walk, cold reads no row took, another payout key), repricing of the EVM or of op 12, an msig's signatures
 # beyond the ABI's one slot (16 gas a byte, about 27,000 for five members), and a shape or kind no run landed. On the other
-# entries, whose allowances are still the spike's, it also covers what those leave out.
+# entries, measured on forge pins since R2-10, it also covers what a chain adds to a forge row, the shapes no pin holds
+# and a pass shape's populated delivery.
 LIMIT = CAP - 1_000_000
 BASE = 15_000
 FIGURE_SETS = ("n2048-kmax1024", "n2304-kmax4096")  # n2560-kmax16384: bytes and kind only
@@ -72,9 +73,6 @@ ABI = {
 # the output ciphertext's v legs: "U" (one, two with the auditor copy U1), 1 (the link, whatever its flags), 0 (none)
 LEGS = {"WITHDRAW-HIDDEN": "U", "NOTE-OUT": "U", "RAGEQUIT-HID": "U", "LINK": 1}
 PASS = ("WITHDRAW", "WITHDRAW-COMMIT", "WITHDRAW-HIDDEN")  # a CREATOR (C1) row's pass delivery shape
-# the entry's own work, the spike's allowances (PQP-0053: nullifier and payout work; the entries that insert 100,000)
-WORK = {"NOTE-OUT": 200_000, "LINK": 200_000}
-WORK_INSERT = 100_000
 # the ragequits' own work by (relation, v legs), measured in place of the spike's 100,000 and 200,000 (L2 re-review R2-7,
 # 2026-12-19): the largest over 135 ragequits landed at n2304-kmax4096 on local copies (both matrices, every depositor kind
 # of the configurations soft, precompile and offchain; smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt) of
@@ -85,6 +83,26 @@ WORK_INSERT = 100_000
 # OFFCHAIN token's verdict too; less 12 gas for each zero byte of the calldata, which 16 B counts whole. At n2048-kmax1024
 # no chain ran: its forge pins are 237,000 to 275,000 below, so the same figures bound it.
 WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("RAGEQUIT-HID", 2): 1_145_000}
+# the other entries' own work by (relation, v legs), measured in place of the spike's 100,000 (an entry that inserts) and
+# 200,000 (NOTE-OUT, LINK) (L2 re-review R2-10, 2026-12-19): no chain run holds these entries with their regular and state
+# gas apart, so the forge pins of both figure sets (smartcontracts/evm/test/vectors/pqz-pool-gas/<set>.json, a PRECOMPILE
+# token at the stand-in's prices; an OFFCHAIN token where the entry writes no tree, since its tree runs in Solidity) by the
+# ragequits' rule: <key>_regular + <key>_calldataGas - 16 a calldata byte - the op's price and length charge - this
+# shape's other items (its tree writes, hashes and codec; NOTE-IN's state-heavy pin is its assoc-step-2 shape) + 3 a byte
+# up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. Two
+# keys have no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds), and WITHDRAW-HIDDEN with
+# two legs at n2304-kmax4096 n2048-kmax1024's pin (879,659) times NOTE-OUT's two-leg ratio n2304 / n2048 (1,106,000 /
+# 906,742): 1,072,980. A pass shape's populated delivery is in no pin: the margin under 2^24 covers it.
+WORK_ENTRY = {
+    ("NOTE-IN", 0): 615_000,
+    ("WITHDRAW", 0): 520_000,
+    ("WITHDRAW-COMMIT", 0): 580_000,
+    ("WITHDRAW-HIDDEN", 1): 875_000,
+    ("WITHDRAW-HIDDEN", 2): 1_075_000,
+    ("NOTE-OUT", 1): 1_110_000,
+    ("NOTE-OUT", 2): 1_110_000,
+    ("LINK", 1): 835_000,
+}
 # (relation, shape) -> the op 13 modes of its tree writes (the contract spec's table of tree writes)
 TREE_WRITES = {
     ("NOTE-IN", "basic"): ("APPEND",),
@@ -190,7 +208,7 @@ def execution(relation, shape, matrix, prices, bounds, nv):
     if relation in AUTH:
         out = [{"item": "entry work (measured on landed ragequits)", "gas": WORK_RAGEQUIT[(relation, nv)]}]
     else:
-        out = [{"item": "entry work (the spike's allowance)", "gas": WORK_INSERT if modes else WORK[relation]}]
+        out = [{"item": "entry work (measured on the forge pins)", "gas": WORK_ENTRY[(relation, nv)]}]
     for m in modes:
         out.append({"item": f"{m} EVM side", "gas": bounds.get(EVM_SIDE[m])})
         p = None if prices is None else prices[MERKLE_FIELD[(m, matrix)]]

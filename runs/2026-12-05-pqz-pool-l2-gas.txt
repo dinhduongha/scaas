@@ -431,3 +431,34 @@ RAGEQUIT-PUB A0C1L0U0 p2 | 10,141,149 -> 9,656,149
 RAGEQUIT-PUB A0C0L0U0 mds, A0C1L0U0 mds | none (10,280,501 fits) -> 9,795,502
 Headroom under 2^24 at the top of the band: 911,058 -> 426,058. The accepted band (MSIG_PUB_BAND, from 10,119,901) is
 the owner's and is not moved here: question for the owner.
+
+# the other entries' figures take their measured work (re-review R2-10, 2026-12-19; pool_ceilings.py WORK_ENTRY, derivation
+# in its comment and test_entry_work_holds_the_forge_pins): the forge pins of both figure sets, the largest rounded up to
+# 5,000; no chain run holds these entries with regular and state apart. Ops 8 to 11 and 14 move; op 12 does not.
+work by (relation, v legs), gas | old -> new | dearest pin (set)
+NOTE-IN | 100,000 -> 615,000 | 610,711 (n2304-kmax4096)
+WITHDRAW | 100,000 -> 520,000 | 515,985 (n2304-kmax4096)
+WITHDRAW-COMMIT | 100,000 -> 580,000 | 575,986 (n2304-kmax4096)
+WITHDRAW-HIDDEN, one leg | 100,000 -> 875,000 | 874,745 (n2304-kmax4096)
+WITHDRAW-HIDDEN, two legs | 100,000 -> 1,075,000 | no pin at n2304-kmax4096: 879,659 (n2048-kmax1024) x 1,106,000 / 906,742
+NOTE-OUT, one leg | 200,000 -> 1,110,000 | no PRECOMPILE pin: its two legs' figure (OFFCHAIN pin 914,092)
+NOTE-OUT, two legs | 200,000 -> 1,110,000 | 1,106,000 (n2304-kmax4096)
+LINK | 200,000 -> 835,000 | 831,971 (n2304-kmax4096)
+smallest margin (figure - price) per entry at n2304-kmax4096 | old -> new (shape)
+NOTE-IN | 3,409,790 -> 2,894,790 (A0C0L0U0 p2 assoc-step-2)
+WITHDRAW | 1,108,568 -> 688,568 (A0C0L1U0 p2 basic)
+WITHDRAW-COMMIT | 785,404 -> 305,404 (A1C0L0U0 p2 basic)
+WITHDRAW-HIDDEN | 1,025,300 -> 170,200 (A0C0L0U1 p2 basic, floor-bound)
+NOTE-OUT | 5,903,375 -> 4,993,375 (A0C0L0U1 mds basic)
+LINK | 6,207,025 -> 5,572,025 (A0C0L0U0 p2 basic)
+RAGEQUIT-PUB | 728,136 -> 728,136 (unchanged)
+n2048-kmax1024's smallest margin: 899,362 -> 479,362 (WITHDRAW A1C0L1U0 p2 basic). No shape moves from fit to over its
+figure at either set; no price, contract rule, set parameter (debit_min_gas, the registrable w 10,195,070) or input
+digest moves. The merged form's headroom under 2^24 keeps 332,904 to 1,057,896 (the floor binds there).
+MSIG_PUB_BAND (owner 2026-12-19, "do not stop, change it yourself": moved to what the measurement supports): from
+10,119,901 -> 9,621,129, to 10,195,070. The OVER lines it held before, each now accepted:
+  RAGEQUIT-PUB A0C0L0U0 p2 0217a990 480: w 9,621,129 .. 10,195,070
+  RAGEQUIT-PUB A0C1L0U0 p2 0217a990 480: w 9,656,149 .. 10,195,070
+  RAGEQUIT-PUB A0C0L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
+  RAGEQUIT-PUB A0C1L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
+t13-pool.py --check: shapes over a figure 4 -> 0.

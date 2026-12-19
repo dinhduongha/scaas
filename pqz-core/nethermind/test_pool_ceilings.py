@@ -437,6 +437,55 @@ class PoolCeilings(unittest.TestCase):
                 over = P.WORK_RAGEQUIT[(rel, nv)] - work
                 self.assertTrue(0 <= over < 12_000, f"{rel} {nv} {mx}: {over:,} over the landed rows")
 
+    def test_entry_work_holds_the_forge_pins(self):
+        """R2-10: no forge pin of the other entries passes the record: per pin, its execution and calldata less 16 a byte,
+        the op's price and length charge, + 3 a byte up to the maximum proof length, against the shape's E (WORK_ENTRY's
+        comment); the work is the dearest pin per key rounded up to 5,000 (less than 5,000 over it), but for the two keys
+        no pin holds, which take a stated bound"""
+        evm = os.path.join(P.ROOT, "smartcontracts/evm")
+        ent = {"DepositComplete": "NOTE-IN", "Withdraw": "WITHDRAW", "WithdrawStepA": "WITHDRAW-COMMIT"}
+        ent |= {"WithdrawHidden": "WITHDRAW-HIDDEN", "WithdrawStepB": "NOTE-OUT", "Link": "LINK"}
+        dear, n = {}, 0
+        for s in P.FIGURE_SETS:
+            with open(os.path.join(evm, f"test/vectors/pqz-pool-gas/{s}.json")) as f:
+                pins = json.load(f)
+            with open(os.path.join(HERE, f"runs/2026-12-13-t13-pool-{s}-engine-pqz.json")) as f:
+                price = {
+                    (r["op"], r["id"], r["stmtLen"]): r["gas"] for k in json.load(f)["schedules"] for r in k["pqz"]
+                }
+            sh = {(x["variant"], x["shape"]): (x, k) for k in self.j["sets"][s]["keys"] for x in k["shapes"]}
+            for at in pins:
+                m = re.fullmatch(r"pqz_pool_mtxPool(\w+?)_k\d+_(precompile|offchain)_(mds|p2)_\w+?_(A\dC\dL\dU\d)", at)
+                if not m or m[1] not in ent:
+                    continue
+                rel, fl, mx = ent[m[1]], m[4], m[3]
+                if m[2] == "offchain" and P.TREE_WRITES[(rel, "basic")]:
+                    continue  # an OFFCHAIN token's tree runs in Solidity: not the record's PRECOMPILE token
+                vs = [v.split()[1] for v, _ in sh if v.split()[0] == rel]
+                # the token's flags as the relation's variant reads them: a flag no variant of it sets is the variants'
+                fl = "".join(c if i % 2 == 0 or len({v[i] for v in vs}) > 1 else vs[0][i] for i, c in enumerate(fl))
+                step2 = rel == "NOTE-IN" and pins[at + "_state"] > 1_000_000  # the stored path's writes
+                x, k = sh[(f"{rel} {fl} {mx}", "assoc-step-2" if step2 else "basic")]
+                d = x["calldata"] - pins[at + "_calldata"]
+                p, lc = 0, 0
+                if m[2] == "precompile":
+                    p = price[(k["op"], k["id"], k["stmtLen"])]
+                    lc = 3 * ((5 + k["stmtLen"] + x["maxProofLen"] - d + 31) // 32)
+                e = pins[at + "_regular"] + pins[at + "_calldataGas"] - 16 * pins[at + "_calldata"] - p - lc + 3 * d
+                self.assertLessEqual(e, sum(i["gas"] for i in x["execution"]), f"{s} {at}: measured, the record")
+                nv = {"U": 1 + (fl[6:8] == "U1"), 1: 1}.get(P.LEGS.get(rel), 0)
+                own = e - sum(i["gas"] for i in x["execution"][1:])
+                dear[(rel, nv)] = max(dear.get((rel, nv), 0), own)
+                n += 1
+        self.assertEqual(n, 54, "the pins of the other entries")
+        for key, work in P.WORK_ENTRY.items():
+            if key in (("NOTE-OUT", 1), ("WITHDRAW-HIDDEN", 2)):
+                continue
+            self.assertTrue(0 <= work - dear[key] < 5_000, f"{key}: {work:,} for the dearest pin {dear[key]:,}")
+        self.assertEqual(P.WORK_ENTRY[("NOTE-OUT", 1)], P.WORK_ENTRY[("NOTE-OUT", 2)])
+        # n2048-kmax1024's two-leg hidden withdraw, by NOTE-OUT's two-leg ratio n2304 / n2048, rounded up to 5,000
+        self.assertEqual(P.WORK_ENTRY[("WITHDRAW-HIDDEN", 2)], -(-(879_659 * 1_106_000 // 906_742) // 5_000) * 5_000)
+
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""
         return {

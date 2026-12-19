@@ -270,7 +270,7 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
     [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) requires is not stated in one place.
   - PQZ pool L1: the owner's price calibration ran on 2026-12-13 and its prices are installed (PQP-0053); the ragequit
     (op 12) shapes are checked per depositor kind (owner 2026-12-13); the ragequit's own work and the overhead around
-    the verifier are measured since 2026-12-19; the other entries keep the spike's allowances.
+    the verifier are measured since 2026-12-19, the other entries' own work too (forge pins).
   - Falcon precompile: the contract and deploy side (the L2 plan's Part U; was the Merkle hash plan's Part C) is built and merged into
     `dev` (PR #93); lower caps on the precompile path and the per-chain gas rows wait for a measurement on the
     SCaaS testnet after the owner's reset.
