@@ -225,9 +225,10 @@ def pad32(n):
 
 def registrable_w(set_):
     """the largest msig worst case w register admits as a PQZ holder at the set (UARegistryRegLib._debitFits, txGasCap
-    2^24, a = MSIG_A): w + w / 63 + SigCheck.GAS_MARGIN + PQZ_DEBIT_MIN_GAS + 16 a <= 2^24"""
+    2^24, a = MSIG_A): w + w / 63 + SigCheck.GAS_MARGIN + PQZ_DEBIT_MIN_GAS + PQZ_DEBIT_RETENTION_GAS + 16 a <= 2^24"""
     with open(os.path.join(SETS_DIR, set_, "set.toml"), "rb") as f:
-        room = CAP - SIG_GAS_MARGIN - tomllib.load(f)["debit_min_gas"] - 16 * MSIG_A
+        t = tomllib.load(f)
+    room = CAP - SIG_GAS_MARGIN - t["debit_min_gas"] - t["debit_retention_gas"] - 16 * MSIG_A
     w = room * 63 // 64
     while w + 1 + (w + 1) // 63 <= room:
         w += 1

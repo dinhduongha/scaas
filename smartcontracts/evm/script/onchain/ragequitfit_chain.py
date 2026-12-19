@@ -182,7 +182,7 @@ class Holders:
             return self.have["msig"]
         get = lambda sig, *a: int(E.call(self.reg, E.cd(sig, ["w"] * len(a), *a)), 16)  # noqa: E731
         caps = {n: (get("verifyCap(uint16)", k), SIG.get(n, CLASSICAL_SIG), n in SIG) for n, k in KIND.items()}
-        lim = get("verifyBudget()"), get("txGasCap()"), E.PG.debit_min_gas(K.SET)
+        lim = get("verifyBudget()"), get("txGasCap()"), E.PG.debit_min_gas(K.SET), E.PG.debit_retention_gas(K.SET)
         w, ms = R.msig_shape(caps, *lim)
         if (w, ms) != R.msig_row(K.SET, cap=lim[1]):
             raise SystemExit(
@@ -729,7 +729,7 @@ def self_test():
         u = H.of("msig")
         ok = R.msig_fits([next(n for n, k in KIND.items() if k == m.kind) for m in u.members], {
             n: (caps[k], SIG.get(n, CLASSICAL_SIG), n in SIG) for n, k in KIND.items()}, E.BUDGET, 1 << 24,
-            E.PG.debit_min_gas(K.SET))  # fmt: skip
+            E.PG.debit_min_gas(K.SET), E.PG.debit_retention_gas(K.SET))  # fmt: skip
         want(ok and sent[-1][0] == E.sel(E.REGISTER_MSIG) and sum(x[0] == sels[1] for x in sent) == len(u.members),
              f"msig holder: its {len(u.members)} members registered, then registerMsig, w {u.w:,} of "
              f"{R.registrable(K.SET):,} registrable")  # fmt: skip

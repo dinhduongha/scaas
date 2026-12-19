@@ -48,8 +48,8 @@ MUTANTS = [
     d("g6-reused-face-unchecked", POOL, "        E.require_pinned(name, ab.view(", "        print(name, ab.view(", "a_reused_release_is_this_build"),
     d("g6-reused-module-unchecked", POOL, "            E.require_pinned(mn, a, None)\n", "            pass\n", "a_reused_release_is_this_build"),
     # G-7
-    d("g7-larger-is-regular", RF, "return (lo, mx) if mx > CAP else (None, None)", "return (mx, lo)", "gas_split_from_the_trace"),
-    d("g7-unknown-as-regular", RF, "return (lo, mx) if mx > CAP else (None, None)", "return (lo, mx) if mx > CAP else (mx, lo)", "gas_split_from_the_trace"),
+    d("g7-larger-is-regular", RF, "return near[0] if len(near) == 1 else (None, None)", "return max(sides) if len(near) == 1 else (None, None)", "gas_split_from_the_trace"),
+    d("g7-unknown-as-regular", RF, "return under[0] if len(under) == 1 else (None, None)", "return under[0] if len(under) == 1 else under[0]", "gas_split_from_the_trace"),
     d("g7-not-alone", RF, ' or len(block["transactions"]) != 1:', ":", "gas_split_from_the_trace"),
     # G-8
     d("g8-failed-is-done", POOL, "    if rows():\n", "    if rows() or True:\n", "resume_replays_what_did_not_pass"),

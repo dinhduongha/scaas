@@ -122,6 +122,9 @@ MUTANTS = [
     (CT, "entry-work-of-the-spike", None, None),
     (CT, "entry-work-over-rounded", None, None),
     (CT, "entry-hidden-two-legs-unmeasured", None, None),
+    # R2-12: the debit bound's line 1 holds PQZ_DEBIT_RETENTION_GAS
+    (CT, "registrable-without-retention", None, None),
+    (F, "msig-fits-without-retention", "+ debit + retention + 16 * a", "+ debit + 16 * a"),
     # R2-6: a saved state is one run's
     (C, "chain-first-line-wins", '            res[x["name"]] = x\n', '            res.setdefault(x["name"], x)\n'),
     (C, "chain-resume-skips-failed", '        if v in R.PASS:\n', '        if r["name"] in res:\n'),
@@ -178,6 +181,7 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
              "ceilings-auditor-copy-unmeasured": (PC, '("RAGEQUIT-HID", 2): 1_145_000', '("RAGEQUIT-HID", 2): 960_000'),
              "ceilings-overhead-zero": (PC, "\nAUTH_OVERHEAD = 22_000", "\nAUTH_OVERHEAD = 0"),
              "ceilings-margin-moved": (PC, "LIMIT = CAP - 1_000_000", "LIMIT = CAP - 900_000"),
+             "registrable-without-retention": (PC, ' - t["debit_retention_gas"]', ""),
              "entry-work-of-the-spike": (PC, '("WITHDRAW-HIDDEN", 1): 875_000', '("WITHDRAW-HIDDEN", 1): 100_000'),
              "entry-work-over-rounded": (PC, '("LINK", 1): 835_000', '("LINK", 1): 845_000'),
              "entry-hidden-two-legs-unmeasured": (PC, '("WITHDRAW-HIDDEN", 2): 1_075_000',

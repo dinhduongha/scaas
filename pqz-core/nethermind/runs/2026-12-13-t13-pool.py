@@ -44,8 +44,10 @@ RECORD = {
     "n2560-kmax16384": {"op13": (74_000, 85_000, 56_000, 63_000)},
 }
 # owner 2026-12-13: the msig worst cases w register admits whose public ragequit is over its figure but under 2^24; owner
-# 2026-12-19: moved to what the measured work gives, its start 10,119,901 -> 9,621,129 (the dearest shape's, R2-7's work)
-MSIG_PUB_BAND = {"n2304-kmax4096": (9_621_129, 10_195_070)}
+# 2026-12-19: moved to what the measured work gives, its start 10,119,901 -> 9,621,129 (the dearest shape's, R2-7's work).
+# Empty since R2-12 (2026-12-20): with PQZ_DEBIT_RETENTION_GAS register admits w <= 9,274,679 at n2304-kmax4096, below
+# every public shape's start, so no registrable msig is over its figure (the band was 9,621,129 .. 10,195,070)
+MSIG_PUB_BAND = {}
 RECORD_ROWS = {
     ("n2304-kmax4096", 9, "0217a990", 648): 10_654_000,
     ("n2304-kmax4096", 10, "0217a990", 55_992): 10_327_000,

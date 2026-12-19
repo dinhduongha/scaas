@@ -130,15 +130,15 @@ def msig_w(ms, caps):
     return sum(cs) + 45_000 * len(ms) + 3_500 + max(0, max(cs) - 400_000) // 63
 
 
-def msig_fits(ms, caps, budget, tx_cap, debit):
+def msig_fits(ms, caps, budget, tx_cap, debit, retention):
     """The registry admits the n-of-n msig as a PQZ holder: PQ-eligible (`_pqEligible`: the classical weight below the
-    threshold), `verifyBudget`, the debit bound (`_debitFits`). The registration itself checks the rest on the chain."""
+    threshold), `verifyBudget`, the debit bound (`_debitFits`, `retention` on its line 1 only). The registration itself checks the rest on the chain."""
     w, a = msig_w(ms, caps), sum(192 + pad32(caps[m][1]) for m in ms)
-    return (any(caps[m][2] for m in ms) and w <= budget and w + w // 63 + 5_000 + debit + 16 * a <= tx_cap
+    return (any(caps[m][2] for m in ms) and w <= budget and w + w // 63 + 5_000 + debit + retention + 16 * a <= tx_cap
             and debit + 64 * a <= tx_cap)  # fmt: skip
 
 
-def msig_shape(caps, budget, tx_cap, debit, n=8):
+def msig_shape(caps, budget, tx_cap, debit, retention, n=8):
     """(w, members): the n-of-n msig (at most `n` members, one level) of the largest worst case the registry admits; of
     equal ones the one of fewest members, then the first by name. A member only adds to w and to the calldata, so a set over
     a limit is not grown. Kinds of equal figures count once, by the first name."""
@@ -149,9 +149,12 @@ def msig_shape(caps, budget, tx_cap, debit, n=8):
         for j in range(i, len(ks)):
             c = [*ms, ks[j]]
             pq = [*c, next(k for k in ks if caps[k][2])]  # the limits alone: a classical set may still take a pq member
-            if not (msig_fits(c, caps, budget, tx_cap, debit) or msig_fits(pq, caps, budget, tx_cap, debit)):
+            if not (
+                msig_fits(c, caps, budget, tx_cap, debit, retention)
+                or msig_fits(pq, caps, budget, tx_cap, debit, retention)
+            ):
                 continue
-            if msig_fits(c, caps, budget, tx_cap, debit):
+            if msig_fits(c, caps, budget, tx_cap, debit, retention):
                 best = max(best, (msig_w(c, caps), -len(c), c), key=lambda b: b[:2])
             if len(c) < n:
                 grow(j, c)
@@ -203,7 +206,7 @@ def msig_row(set_, kinds=SIGNED, cap=CAP):
     import publish_guard
 
     caps = {k: v for k, v in deployed_kinds().items() if kinds is None or k in kinds}
-    return msig_shape(caps, 12_000_000, cap, publish_guard.debit_min_gas(set_))
+    return msig_shape(caps, 12_000_000, cap, publish_guard.debit_min_gas(set_), publish_guard.debit_retention_gas(set_))
 
 
 def gap(row, proof_len):
@@ -700,19 +703,33 @@ def self_test():
         want("OVER_MAX" in str(e), "a proof over the verifier's maximum refused PROOF_OVER_MAX")
     # the msig shape of the largest admitted worst case (UARegistryRegLib's rules)
     caps = {"a": (4_250_000, 2_420, True), "b": (5_250_000, 1_280, True), "c": (50_000, 1_024, False)}
-    w, ms = msig_shape(caps, 12_000_000, CAP, 6_359_000)
-    want(w == msig_w(ms, caps) and w <= 10_195_070 and msig_fits(ms, caps, 12_000_000, CAP, 6_359_000),
+    w, ms = msig_shape(caps, 12_000_000, CAP, 6_359_000, 935_000)
+    want(w == msig_w(ms, caps) and w <= 9_274_679 and msig_fits(ms, caps, 12_000_000, CAP, 6_359_000, 935_000),
          f"msig_shape: {len(ms)} members, w {w:,} inside the registry's limit")  # fmt: skip
     want(
         msig_w(["a", "a"], caps) == 2 * 4_295_000 + 3_500 + 3_850_000 // 63,
         "msig_w: the two caps, 45,000 each, the hold",
     )
     want(
-        not msig_fits(["c"] * 3, caps, 12_000_000, CAP, 6_359_000),
+        not msig_fits(["c"] * 3, caps, 12_000_000, CAP, 6_359_000, 935_000),
         "an msig of classical members alone is no PQZ holder",
     )
-    want(not msig_fits(["b", "b"], caps, 12_000_000, CAP, 6_359_000), "an msig over the debit bound does not fit")
-    want(not msig_fits(["a", "a"], caps, 8_000_000, CAP, 0), "an msig over verifyBudget does not fit")
+    want(
+        not msig_fits(["b", "b"], caps, 12_000_000, CAP, 6_359_000, 935_000),
+        "an msig over the debit bound does not fit",
+    )
+    want(not msig_fits(["a", "a"], caps, 8_000_000, CAP, 0, 0), "an msig over verifyBudget does not fit")
+    # line 1's retention (CTR-UA-0016): w 9,274,680 is over it; the second line holds no retention
+    nine = {
+        "n": (
+            next(c for c in range(9_000_000, 9_300_000) if msig_w(["n"], {"n": (c, 3_309, True)}) >= 9_274_680),
+            3_309,
+            True,
+        )
+    }
+    want(msig_w(["n"], nine) in (9_274_680, 9_274_681) and msig_fits(["n"], nine, 12_000_000, CAP, 6_359_000, 0)
+         and not msig_fits(["n"], nine, 12_000_000, CAP, 6_359_000, 935_000),
+         "the debit bound's line 1 holds the retention: w 9,274,680 refused")  # fmt: skip
     # the msig row's w: the deployed caps' own maximum, over the kinds signed here and over every deployed kind. A new kind
     # or another cap moves one of these, so the row cannot go stale unseen (controller call 28)
     dk = deployed_kinds()
@@ -720,10 +737,11 @@ def self_test():
          and dk["fndsa1024"] == (5_250_000, 1_280, True) and set(SIGNED) <= set(dk) and len(dk) == 20,
          f"deployed_kinds: the caps of DeployBase.sol, {len(dk)} member kinds")  # fmt: skip
     for s, signed, every in (
-        ("n2304-kmax4096", (10_139_611, ["bls12381-minsig", "fndsa512", "fndsa512", "mldsa44", "p256"]),
-         (10_140_484, ["bip340", "bls12381-multi", "fndsa1024", "mldsa44"])),
-        ("n2048-kmax1024", (9_032_626, ["mldsa87"]),
-         (9_045_484, ["bls12381-multi", "bls12381-multi", "bls12381-multi", "fndsa1024", "fndsa512"])),
+        ("n2304-kmax4096", (9_195_484, ["bls12381-minsig", "bls12381-minsig", "bls12381-minsig", "fndsa1024", "fndsa512",
+                                        "p256", "secp256k1"]),
+         (9_210_484, ["bip340", "bls12381-multi", "bls12381-multi", "fndsa1024", "fndsa512", "p256"])),
+        ("n2048-kmax1024", (8_165_484, ["bls12381-minsig", "fndsa1024", "fndsa512"]),
+         (8_165_484, ["bls12381-minsig", "fndsa1024", "fndsa512"])),
     ):  # fmt: skip
         want(
             msig_row(s) == signed, f"{s}: the largest msig of the kinds signed here: w {msig_row(s)[0]:,}, {signed[1]}"

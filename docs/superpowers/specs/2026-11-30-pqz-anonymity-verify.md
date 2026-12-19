@@ -225,9 +225,9 @@ every eligible shape of its key. **Dispositions:**
   hidden with the auditor copy, 22,000 around the verifier (the spike's 100,000, 200,000 and 0 before). At
   `n2304-kmax4096`:
   - The public ragequit fits for every single key (smallest margin 728,136, `mldsa87` on the cache; 1,235,136 before)
-    and under 2^24 for every `msig` register admits, with 426,058 left at the least. An `msig` is over its
-    `7825-margin` figure from `w` 9,621,129 (the dearest shape) to 10,195,070: the owner's accepted band since
-    2026-12-19 (10,119,901 to 10,195,070 before the measurement).
+    and for every `msig` register admits: since the debit bound's retention term (2026-12-20, CTR-UA-0016) register
+    admits `w` to 9,274,679, under the dearest shape's 9,621,128, so the owner's accepted band over the figure
+    (9,621,129 to 10,195,070 on 2026-12-19, 10,119,901 to 10,195,070 before the measurement) is empty.
   - The hidden ragequit is over its figure for `mldsa65` and `mldsa87` on the cache and `fndsa1024` in Solidity in every
     shape, `mldsa44` on the cache in the two Poseidon2 shapes without the auditor copy, and an `msig` from `w` 4,216,179
     in the dearest shape.

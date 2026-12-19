@@ -469,3 +469,13 @@ MSIG_PUB_BAND (owner 2026-12-19, "do not stop, change it yourself": moved to wha
   RAGEQUIT-PUB A0C0L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
   RAGEQUIT-PUB A0C1L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
 t13-pool.py --check: shapes over a figure 4 -> 0.
+
+# the registrable w holds PQZ_DEBIT_RETENTION_GAS (re-review R2-12, 2026-12-20; CTR-UA-0016's line 1, set.toml
+# debit_retention_gas 935,000): pool_ceilings.registrable_w and ragequitfit.msig_row
+registrable w | old -> new
+n2304-kmax4096 | 10,195,070 -> 9,274,679 (the edge a chain run checked, runs/2026-12-20-pqz-pool-l2-chain-gap.txt)
+n2048-kmax1024 | 9,090,601 -> 8,170,211
+MSIG_PUB_BAND n2304-kmax4096 | (9,621,129, 10,195,070) -> empty: no registrable w is over a public shape's figure
+flips at n2304-kmax4096 | RAGEQUIT-PUB A0C0L0U0 p2, A0C1L0U0 p2, A0C0L0U0 mds, A0C1L0U0 mds: msig over its figure
+                        | inside the band -> fits (figure limits 9,621,128 / 9,656,148 / 9,795,501 / 9,795,501)
+t13-pool.py --check: shapes over a figure 0 -> 0.
