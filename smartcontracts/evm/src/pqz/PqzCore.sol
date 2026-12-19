@@ -1471,7 +1471,7 @@ library PqzCore {
 
     /// @dev A signature's calldata as CTR-UA-0016 counts it: 192 + the kind's largest signature in words (the registry's
     ///      `_sigBytes`; 1,024 for a classical kind and a native id).
-    function _sigSize(uint16 k) private pure returns (uint256) {
+    function _sigSize(uint16 k) internal pure returns (uint256) {
         uint256 b = 1_024;
         if (k == UAKinds.MLDSA44) b = 2_420;
         else if (k == UAKinds.MLDSA65) b = 3_309;

@@ -171,4 +171,11 @@ MUTANTS = [
     fm("g-2-env-unchecked", "smartcontracts/evm/script/DeployBase.sol",
        "keccak256(abi.encode(f.tokenEnvOf(kind, 1))) == keccak256(abi.encode(env)),", "true,",
        "test/pqz/pool/PqzPoolRelease.t.sol", "test_continuation_envLandedReleaseNot"),
+    # B-1: the verifier bound's copies of the registry's terms move apart from the registry's
+    fm("b-1-member-gas-copy", "smartcontracts/evm/src/pqz/PqzCore.sol", "uint256 internal constant MSIG_MEMBER_GAS = 45_000;",
+       "uint256 internal constant MSIG_MEMBER_GAS = 44_000;", "test/pqz/pool/PqzVerifierBoundCopies.t.sol",
+       "test_registryTerms_areTheRegistrys"),
+    fm("b-1-sig-table-copy", "smartcontracts/evm/src/pqz/PqzCore.sol", "else if (k == UAKinds.MLDSA65) b = 3_309;",
+       "else if (k == UAKinds.MLDSA65) b = 3_200;", "test/pqz/pool/PqzVerifierBoundCopies.t.sol",
+       "test_sigSize_isTheRegistrysTable"),
 ]
