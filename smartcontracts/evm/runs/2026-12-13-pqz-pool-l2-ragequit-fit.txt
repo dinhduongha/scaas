@@ -85,9 +85,10 @@ a row          | its own kind 4 token, a public deposit of the stage's ragequit 
                  nullifier read spent, a refused one's read unspent
 gas            | receipt and block (regular, state), trace_transaction (the registry's frame, its verifiers' frames)
 Differences from the plan's text, for the reviewer:
-- an unfit row and its control are on two tokens of the same release, shape and configuration, not on one token: the stage
-  serves one depositor and one fixed ragequit note per fresh token (re-review R1-8, open with the controller: a second
-  depositor on one token needs the stage changed, its script starting from that token's first deposit);
+- an unfit row and its control are on two tokens of the same release, configuration and shape, not on one token: accepted,
+  controller call 31 (re-review R1-8). The same code creates both with the same configuration, and a refusal counts only as
+  the node's cap error or as running out of gas by name at 2^24 and the state gas's room, so the token's address is not a
+  factor. The stage serves one depositor and one fixed ragequit note per fresh token;
 - the trace is `trace_transaction` (the module `trace`, already on in the copy), so no copy with the Debug namespace is
   needed: its frames carry gasUsed;
 - a cap refusal may read UAVerifyGas() (a signature check that would start with less gas than it must hand over) beside

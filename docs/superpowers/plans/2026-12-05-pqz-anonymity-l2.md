@@ -631,6 +631,13 @@ checks over the whole.
     to 30 is at that set. Task 30's 108 rows at `n2048-kmax1024` are recorded `NOT RUN` on a chain; their figures rest
     on the bounds and the forge tests. The driver keeps that set, for a customer chain that chooses it: it needs an image
     built at the set, since the precompile is compiled for one set.
+31. **Task 30's control on a token of its own** (2026-12-19, the code re-review's R1-8; owner: no). A refused row's
+    positive control lands on another token of the same release, configuration and shape, not on the refused row's
+    token. Why it is enough: every row's token is created by the same code with the same configuration (`run_row`,
+    `token_cfg`: the variant alone decides it), and the refused call is counted only for the node's cap error or, at
+    2^24 and the state gas's room, for running out of gas by name (`out of gas`, the registry's `UAVerifyGas()`); any
+    other refusal fails the row. So the token's address is not a factor. The one token would need a second depositor,
+    which the fixture stage does not serve (its script starts from empty trees and deposit 0). No rework of the stage.
 
 ## Size and gas: where this plan stops for the owner
 
@@ -3675,7 +3682,8 @@ from `pqz-core/nethermind/pool_ceilings.py`; no list of shapes or kinds is kept 
   as measured and named as a new row.
 - **Positive controls; a negative counts only after its positive answered.** In each configuration and set a fitting
   hidden ragequit lands first (`mldsa44` on the cache and `fndsa512` in `soft`; an ML-DSA kind on its precompile in
-  `precompile`), on the same token and shape family as the refused rows. A refusal counts for the cap only when the
+  `precompile`), on a token of its own of the refused rows' release, configuration and shape (controller call 31; the
+  text here asked for the same token). A refusal counts for the cap only when the
   same call, by a depositor of a fitting kind, landed; a refusal for another reason (`ProofRejected()`,
   `AuthRejected()`, an unfunded sender) fails the row by name.
 - **Coverage is counted, not assumed:** the number of rows checked per configuration and set equals the number of
