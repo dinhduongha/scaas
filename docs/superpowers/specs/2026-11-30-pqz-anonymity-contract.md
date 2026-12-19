@@ -1,6 +1,9 @@
 # PQZ anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; nothing built; every relation, hash and statement it uses is **UNAUDITED**. Layer L2 of the PQZ
+**Status:** the EVM contracts are BUILT on branch `pqz-pool-l2` (the [L2 plan](../plans/2026-12-05-pqz-anonymity-l2.md);
+where each rule is built and tested: [pq-zero-knowledge.md §9.9](../../contracts/pq-zero-knowledge.md#pqz-pool)); SPECIFIED:
+the runs on a chain with the precompile that the plan still owes, the rows of the layers above, and PLANNED the other
+families (PQP-0108). Every relation, hash and statement it uses is **UNAUDITED**, built or not. Layer L2 of the PQZ
 anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings (§1), the scope (§2), security, privacy,
 vectors, flows, controller calls (§17) and open questions (§18). Rule ids and section numbers are the design's,
@@ -743,9 +746,11 @@ PQP-0028, PQP-0030) and the link (`PqzPoolLink`, PQP-0029). Step 1 is op 1 and k
 components.
 Checks: each present field has exactly its stored length (`BadPayload()`); every coefficient is `< q`
 (`PoolNotCanonical()`). No field has a bit that belongs to no coefficient (`PACK_BITS` is even and the counts are
-multiples of 4 at these sets): a compile-time assertion over `PqzSet` that `N·PACK_BITS` and `16·PACK_BITS` are
-multiples of 8 keeps a set with such a bit from building, so the decoder has no run-time check for it and its test is
-that assertion's (owner 2026-12-13, question Q4 of the L2 plan). Then the token
+multiples of 4 at these sets), so the decoder has no run-time check for it (owner 2026-12-13, question Q4 of the L2
+plan); a forge assertion over `PqzSet`, run at every set with a pool, holds `N·PACK_BITS` and `16·PACK_BITS` multiples of
+8 (`PqzPoolWithdrawHidden.t.sol` `test_packed_noUnusedBit`). Change (controller call T14-1 (b') of the L2 plan, 2026-12-14,
+made under the owner's delegation of that day; owner: no, the owner may override): the assertion was to be a compile-time
+one, a set with such a bit failing to build; the property asserted is the same. Then the token
 **rebuilds the exact `be8` statement bytes** from the fields, by the expansion it already applies when it reads a
 blob, and writes the fields into the blob as received: the stored form is the wire form, so no entry packs a
 ciphertext on chain. The relations, the statement layouts (§7 of the core), the typehashes and `poolPsid` do not
@@ -1180,8 +1185,9 @@ review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
 cross-check). The four views that take a packed ciphertext field (`poolWithdrawHiddenStatement`, `poolStepBStatement`,
 `poolLinkStatement`, `poolRagequitStatement`; SPECIFIED, owner 2026-12-07) decode it with the entry's packed-field
 decoder of [PQP-0027](#PQP-0027): a present field of the wrong length reverts `BadPayload()`, a coefficient `≥ q`
-`PoolNotCanonical()`; a field has no unused bit at a pool set (PQP-0027's compile-time assertion, owner 2026-12-13).
-Tests: those two refusals at each view, a synthetic `PqzSet` whose `N·PACK_BITS` is not a multiple of 8 failing to build (the assertion's negative), and a successful view's bytes equal to
+`PoolNotCanonical()`; a field has no unused bit at a pool set (PQP-0027's assertion and its Change).
+Tests: those two refusals at each view, a `PqzSet` whose `N·PACK_BITS` is not a multiple of 8 failing that assertion (its
+negative, a mutant), and a successful view's bytes equal to
 the independent statement builder's (`pqz-stmt`). The parity is of argument decoding and statement construction only: a
 view does not repeat an entry's authorization, balance or state checks.
 

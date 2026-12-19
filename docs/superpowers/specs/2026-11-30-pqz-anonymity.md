@@ -1,8 +1,9 @@
 # PQZ anonymity: a design modelled on Privacy Pools for PQZ tokens — overview
 
-**Status:** SPECIFIED, except what the layer table of §0 marks BUILT (as of 2026-12-07): L0, L1's PQP-0050 and PQP-0051,
-and the L0 and L1 rows of the vectors (PQP-0119); the code is named in the core and verify specs. Not done: the full
-gate on the final core tree, L1's calibration (PQP-0053), every layer from L2 up. The spike the design rests on is
+**Status:** SPECIFIED, except what the layer table of §0 marks BUILT (as of 2026-12-19): L0, L1 with its calibration
+(PQP-0053), L2's EVM contracts (branch `pqz-pool-l2`) and the vectors' rows those layers read (PQP-0119); the code is
+named in the layers' specs. Not done: L2's remaining runs on a chain with the precompile (the L2 plan's list), every
+layer from L3 up. The spike the design rests on is
 research code, **UNAUDITED**, and so is every relation, hash and statement below, built or not. Written 2026-11-30 on
 branch `pqz-anonymity` from the owner's rulings in
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) and its Change of 2026-11-30 (layout L3, `n2304-kmax4096` the design set,
@@ -127,7 +128,7 @@ flowchart BT
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-0010 … PQP-0012, PQP-0040, PQP-0041, PQP-0052, PQP-0111 | BUILT, per section in the core spec; SPECIFIED: PQP-0011's tier handles, the byte witness for C and wasm32 and a wallet module that calls the wasm32 pool prover (the L0/L1 plan's controller call 38); PQP-0012 PLANNED | — | first | round 1 fixed, re-review pending |
 | L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-0050, PQP-0051, PQP-0053, PQP-0054 | BUILT: PQP-0050, PQP-0051, PQP-0054 (the Merkle hash op 13; library and plugin) and PQP-0053's prices (calibrated in the owner's run of 2026-12-13 and installed as schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`), with the ragequit (op 12) shapes checked per depositor kind (owner 2026-12-13) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-0062, PQP-0063, PQP-0095 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-0035) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
-| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
+| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | BUILT on branch `pqz-pool-l2`, UNAUDITED ([pq-zero-knowledge.md §9.9](../../contracts/pq-zero-knowledge.md#pqz-pool) names code and tests); owed: the runs on a chain with the precompile the L2 plan lists | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED | L3, L2 (views), node, verifier service | L3 merged | Codex review 2026-12-12 (areas A to E): fixed, three owner questions open |
@@ -2666,7 +2667,8 @@ Codex review unless marked) it came from.
   Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
-  sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
+  sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist. L2 writes the rows of `sdk_gas/` and
+  pins them; the rows of `reference/`, with the `variant` key that tells them apart, are the L4 plan's Task 18:
 
   | Entry | Variants with a row of their own |
   |---|---|

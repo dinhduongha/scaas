@@ -3867,7 +3867,8 @@ records, for each rule of this document that the pool changes, what is built and
   ([PQP-0061](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)): BUILT; tests `test/pqz/pool/PqzPoolOffchain.t.sol`, `PqzPoolDepositComplete.t.sol`,
   `PqzPoolRelay.t.sol`.
 - **[CTR-PQZ-0021](#CTR-PQZ-0021) / [CTR-PQZ-0022](#CTR-PQZ-0022):** the pool's entries (module O, last in
-  `modules()`) and their relay allow-lists (`mtxSelectors`, `_uaAllowed`, the node's `typed.rs` and `guard.rs` rows):
+  `modules()`; step 1's signed twin, `mtxPoolDepositHidden(UAEnvelope, …)`, alone runs in Q on kinds 5, 12 and 13 and in P
+  on kind 4, [CTR-TOK-0030](../decisions/CTR-TOK-0030.md)'s Change of 2026-12-16) and their relay allow-lists (`mtxSelectors`, `_uaAllowed`, the node's `typed.rs` and `guard.rs` rows):
   BUILT; tests `test/pqz/pool/PqzPoolTyped.t.sol`, `PqzPoolRelay.t.sol`.
 - **The precompile table of [§9.1](#91-precompile-pqz):** op 13 as stated there; ops 8–12 and 14 (the pool's proofs,
   [PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)) and op 15 (the pool self-test, [PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)) are read by the token as
