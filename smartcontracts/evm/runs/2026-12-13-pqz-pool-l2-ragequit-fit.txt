@@ -14,6 +14,7 @@ self-test     | f02871a54        | 0 | ragequitfit.py ok; ragequitfit_chain.py o
 mutants       | f02871a54        | 0 | 28 mutants, 28 killed, 0 survived (below)
 mutants       | e4166171a        | 0 | 56 mutants, 56 killed, 0 survived (the re-review's rows R1-2 to R1-7, R1-9, R1-11, R1-12 added)
 mutants       | 10791ad0c        | 0 | 106 mutants, 106 killed: the whole list 103 of 106, the three survivors (fit-unknown-split-ok, fit-over-cap-at-max-ok, chain-deploy-incomplete-ok) killed by their new cases (re-review R2-4 to R2-9)
+mutants       | re-review R2-11 | 0 | 4 mutants, 4 killed, 0 survived (the artifact directory through every driver; the face check)
 self-test     | e4166171a        | 0 | ragequitfit.py, ragequitfit_chain.py, test_pool_e2e.py, test_pq_verifiers.py, pqzpool.py self-test ok
 provers       | 906836b08        | 0 | pqz-pool-vectors and pqz_prove built at n2304-kmax4096 and n2048-kmax1024
 stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHAIN A0C1L0U1 mds) and RAGEQUIT-HID@public (A0C0L0U0 mds, A0C1L0U1 p2) at denomination 78187493530 prove and fill; at 1000000 refused by name
@@ -121,10 +122,15 @@ report         | one state file of each configuration and every row passed; `rag
 resume         | every row that did not pass runs again, controls first, on the chain id, genesis, registry and factory code of
                  the deploy line; a state file without them (written before 2026-12-19) is refused (R1-7)
 
-## to fix before the chain run
+## the artifact directory (fixed)
 script/pq_verifiers.py resets e2e.py's artifact directory to `out` when e2e.run imports it, so this driver would deploy the
 default set's default-profile contracts after that line, EVM_OUT ignored: wrong at n2048-kmax1024. Found 2026-12-19 in the
-pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does not see it. Not fixed here.
+pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does not see it. Fixed by L2 review G-6
+(8292c8bc7: the directory is set only when pq_verifiers.py runs as a script). Re-review R2-11 adds the check through every
+driver: script/pqz/test_e2e_linked.py imports pq, pqzpool, ragequitfit_chain, pool_e2e and mldsa_on, then pq_verifiers and
+its run() as e2e.run does, and requires e2e.py's directory to be EVM_OUT; the release face of kind 5 (via-IR) is accepted
+at a deployed address and the default profile's face refused (RELEASE_CODE_MISMATCH). Red on the old line (`AssertionError:
+out` through pq); mutants artifacts-reset-on-import, artifacts-reset-in-run, face-unpinned and face-any-length killed.
 
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->

@@ -27,8 +27,9 @@ Z = EVM / "script/onchain/pqzpool.py"
 M = EVM / "script/onchain/mldsa_on.py"
 PC = ROOT / "pqz-core/nethermind/pool_ceilings.py"
 CT = ROOT / "pqz-core/nethermind/test_pool_ceilings.py"
+LT = EVM / "script/pqz/test_e2e_linked.py"
 CMD = {VT: [str(VT)], F: [str(F), "self-test"], C: [str(C), "self-test"], E2E: [str(E2E), "--self-test"], T: [str(T)],
-       Z: [str(Z), "self-test"], CT: [str(CT)]}
+       Z: [str(Z), "self-test"], CT: [str(CT)], LT: [str(LT)]}
 MUTANTS = [
     (F, "fit-row-list-by-hand", ' for d in x["depositorKinds"]]',
      ' for d in x["depositorKinds"] if d["kind"] in ("mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024")]'),
@@ -146,6 +147,11 @@ MUTANTS = [
     (Z, "pqzpool-error-without-arguments", '("FeatureNotSet(uint8)", 5),  # FREEZE', '"FeatureNotSet(uint8)",'),
     (Z, "pqzpool-probe-names-nothing", "    return bool(d and want) and d == _E.named_error(want),", "    return bool(d) and d == _E.named_error(want),"),
     (C, "chain-diagnostic-is-a-revert", '    d = E.revert_data(m)\n', '    d = (__import__("re").search(r"0x([0-9a-fA-F]{8,})", m) or [0, None])[1]\n'),
+    # R2-11: the release build through every driver
+    (LT, "artifacts-reset-on-import", None, None),
+    (LT, "artifacts-reset-in-run", None, None),
+    (LT, "face-unpinned", None, None),
+    (LT, "face-any-length", None, None),
 ]  # fmt: skip
 # a change that another file's self-test sees: (file changed, old, new)
 ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FALCON else kc(TAG[signer.kind], m))",
@@ -185,6 +191,13 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
              "refusal-selector-only": (P, 'E.revert_data(str(e)) == E.named_error(named(r["refusal"])),',
                                        'E.refused_with(str(e), E.named_error(named(r["refusal"]))[:8]),'),
              "refusal-arguments-uncounted": (P, "    if len(args) != len([t for", "    if False and len(args) != len([t for"),
+             "artifacts-reset-on-import": (PV, "import forkcheck as F  # noqa: E402\n",
+                                           'import forkcheck as F  # noqa: E402\n\nE.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")\n'),
+             "artifacts-reset-in-run": (PV, "def run(nodes, key, agree=False, env=os.environ):\n",
+                                        'def run(nodes, key, agree=False, env=os.environ):\n    E.OUT_DIR = env.get("FOUNDRY_OUT", "out")\n'),
+             "face-unpinned": (E2E, "        require_pinned(name, at, D.libs)\n", "\n"),
+             "face-any-length": (E2E, '        return f"{len(got):,} B of code, the validated build\'s {len(want):,} B"',
+                                 '        return ""'),
              "neg-verdict-any-field": (Z, '("PqzVerdictMismatch(uint8)", 2),', '"PqzVerdictMismatch(uint8)",')}  # fmt: skip
 
 
