@@ -112,4 +112,11 @@ MUTANTS = [
       "PQZ_VERIFIER_REST_GAS = 10_078_000;", "PQZ_VERIFIER_REST_GAS = 10_077_000;")],
      forge("test/pqz/pool/PqzPoolRest.t.sol", "test_offchainRest_holdsTheChainGap", "pqz/pool"),
      "test_offchainRest_holdsTheChainGap"),
+    # C-1: a pool row fetched like a debit; C-2: the pool's errors undecoded
+    ("c-1-pool-row-fetched", [("scaas-node/src/pqz.rs", '        if row.entry.starts_with("mtxPool") && !job',
+      '        if false && !job')], node("submit::tests::pool_entry_verdict_is_the_jobs_own"),
+     "pool_entry_verdict_is_the_jobs_own"),
+    ("c-2-pool-errors-undecoded", [("scaas-node/src/abi.rs", "IPqzPool::IPqzPoolErrors::abi_decode(data)",
+      "IPqzPool::IPqzPoolErrors::abi_decode(&data[..0])")], node("abi::tests::pool_refusals_decode_by_name"),
+     "pool_refusals_decode_by_name"),
 ]
