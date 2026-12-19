@@ -29,6 +29,7 @@ INVENTORY = {
     EVM + "script/DeployBase.sol": GUARD,
     EVM + "script/pqz/e2e.py": GUARD,
     EVM + "script/onchain/pq.py": SHAPE,
+    "docker/e2e.py": SHAPE,
     EVM + "script/onchain/PqzKeys.s.sol": SHAPE,
     EVM + "script/onchain/WrapLimits.s.sol": SHAPE,
     # the guard's own helper and its tests (no chain)
@@ -69,6 +70,7 @@ CALLS = {
     EVM + "script/DeployBase.sol": (r"PublishGuard\.check\(", r"_pqzRelease\(f,"),
     EVM + "script/pqz/e2e.py": (r"\bPG\.check\(", r"publishTokenEnv\(uint8"),
     EVM + "script/onchain/pq.py": (r"\bharness_env\(", r"publishTokenEnv\(uint8"),
+    "docker/e2e.py": (r"\bharness_env\(", r"publishTokenEnv\(uint8"),
     EVM + "script/onchain/PqzKeys.s.sol": (r"PublishGuard\.harnessEnv\(", r"\.publishTokenEnv\b"),
     EVM + "script/onchain/WrapLimits.s.sol": (r"PublishGuard\.harnessEnv\(", r"\.publishTokenEnv\b"),
 }

@@ -677,7 +677,13 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   default 0.1 gwei on a mainnet (a chain key ending `-mainnet`, NET-EVM-0013), none on a testnet unless set; above it a named
   stop before the batch (`FEE_OVER_MAX`, nothing of that batch sent); a re-run skips the releases already there. Evidence
   `smartcontracts/evm/runs/2026-11-16-reset5.txt` (anvil: 117 transactions in 8 batches; the fee stop at nonce 0; a stop at
-  batch 2 with no batch 3 sent).
+  batch 2 with no batch 3 sent). Change (2026-12-19, BUILT, UNAUDITED; the run on a chain with the precompile owed): a release of
+  kind 4 or 5 under a `PqzKeyVerifier` reads the chain's `PQZ` precompile (ops 6 and 15, the publish order of
+  [PWR-0016](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0016)), which forge's EVM has not. `Deploy.s.sol` and `DeploySend`
+  ask the node both words and their gas by one `eth_call` and answer them from a stub at the precompile's address in their own EVM
+  (`script/pqz/PqzChainWords.sol`); a word the node does not give is refused by the guard's name, as without the stub. Forge's
+  replay of a script's transactions runs without the stub and refuses the release, so `deploy.sh` passes `--skip-simulation` once
+  it holds a `PQZ_KEY_VERIFIER`: `DeploySend` runs every transaction on its fork before it sends one.
   Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 7; BUILT on branch `pqz-pool-l2-u`,
   `7c59037cc`; UNAUDITED): the verifiers step of the two Changes of 2026-11-15 above is now a sender for the five PQ
   verify kinds. It runs no probe of its own, checks no cap and hands over no `MLDSA44_VERIFIER` / `MLDSA65_VERIFIER` /

@@ -3882,13 +3882,17 @@ records, for each rule of this document that the pool changes, what is built and
   `PUBLISH_PRECOMPILE_UNREAD`, `PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`, `PUBLISH_SINK_POINTER`,
   `PUBLISH_KIND5_NO_PROVEN_KEY`, `PUBLISH_HARNESS_ENV`). An env that names no `PqzKeyVerifier` publishes after the
   sink pointer check alone; kind 5 under a verifier waits for one proven PQZ key on the env's registry line (a fresh
-  deployment leaves it to the continuation, `Deploy.s.sol` `continuePqz()`). The on-chain run's three harness
-  publishers (`pq.py`, `PqzKeys.s.sol`, `WrapLimits.s.sol`) publish only the one-dependency zero env, which holds no
-  pool. At the set without a pool (`HAS_POOL` false, `n2816-kmax65536`) none of this is entered: one dependency, the
+  deployment leaves it to the continuation, `Deploy.s.sol` `continuePqz()`, which refuses a factory whose kind 4 env
+  names no sink pointer). The deploy scripts read the precompile's two words from the node
+  ([NET-EVM-0011](../networks/evm.md#NET-EVM-0011)). The harness publishers (`pq.py`, `PqzKeys.s.sol`, `WrapLimits.s.sol`,
+  `docker/e2e.py`) publish only the one-dependency zero env, which holds no pool; their envs pin the same link closure
+  (`script/PqzClosure.sol`, `test/v2/OnchainClosure.t.sol`). At the set without a pool (`HAS_POOL` false, `n2816-kmax65536`) none of this is entered: one dependency, the
   verifier. Tests `test/pqz/pool/PqzPoolRelease.t.sol`, `test/governance/GovDeploy.t.sol`,
   `script/test_publishers.py` (the inventory of every publisher), `script/pqz/test_e2e_linked.py`,
   `script/onchain/test_mldsa_on.py`. Each kind's pool creation fits the SCaaS testnet's block with a wide margin
-  (forge, op 15 unpriced: regular 1.03 M to 1.39 M, regular + state 4.3 M to 6.5 M; `PqzPoolReleaseFitTest`).
+  (forge, ops 6 and 15 at the chain's prices, `n2304-kmax4096`: regular 5.70 M to 6.06 M, regular + state 9.0 M to 11.1 M;
+  `PqzPoolReleaseFitTest`, pinned as `pqz_pool_createToken_fresh_k<kind>`), and the deploy holds those rows to its own chain's
+  block before it sends anything of these kinds (`DeployBase._checkPqzCreationFit`).
 
 ## 10. Chain integration (Nethermind precompile on the SCaaS testnet)
 

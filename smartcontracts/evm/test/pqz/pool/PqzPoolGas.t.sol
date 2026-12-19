@@ -30,7 +30,17 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {GasBurner, GasMeter, RowBurner} from "../PqzStateGas.t.sol";
-import {sgPinKey} from "../../gas/SdkGasOps.sol";
+import {PqzPoolPins} from "./PqzPoolPins.sol";
+import {
+    IPqzPoolSigned,
+    T_POOL_DELIVERY,
+    T_POOL_DIGEST,
+    poolDeliveryJson,
+    poolDigestJson
+} from "./PqzPoolDepositHidden.t.sol";
+import {T_TRANSFER, transferJson} from "../../merge/PqzPairs.t.sol";
+import {ecdsa} from "../../metatx/NamedEntry.t.sol";
+import {typedDigest} from "../../zether/ZetherTyped.t.sol";
 import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
 import {PqzPoolLinkBase} from "./PqzPoolLink.t.sol";
 import {GovernanceRouter} from "../../../src/governance/GovernanceRouter.sol";
@@ -201,7 +211,7 @@ contract PqzPoolStandInGasTest is Test, PqzPoolPrecompileKit {
 ///         `<key>_calldata` and `<key>_calldataGas` the call's bytes and their standard gas. Pinned in
 ///         `test/vectors/pqz-pool-gas/<set>.json` (`POOL_GAS_WRITE=true` writes) and, at the design set, in the SDK's
 ///         `test/vectors/sdk_gas/PqzToken.json` (`sgPinKey`). UNAUDITED.
-abstract contract PqzPoolGasBase is PqzPoolLinkBase {
+abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     uint256 internal constant VKEY = 0xA77E57;
     /// the holder's and the depositor's ML-DSA-65 at the precompile's figure (`PQZ_DEBIT_MIN_GAS`'s, controller call
     /// T24c-1 (1))
@@ -243,29 +253,8 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase {
         pq.setPoolSelftest(PqzSet.POOL_SELFTEST, 0);
     }
 
-    function _cdGas(bytes memory cd) internal pure returns (uint256 c) {
-        for (uint256 i; i < cd.length; ++i) {
-            c += cd[i] == 0 ? 4 : 16;
-        }
-    }
-
     function _key(string memory entry, string memory variant) internal pure returns (string memory) {
         return string.concat("pqz_pool_", entry, "_", vm.replace(variant, "-", "_"));
-    }
-
-    function _pinFile() internal view returns (string memory) {
-        return string.concat(vm.projectRoot(), "/test/vectors/pqz-pool-gas/", PqzSet.NAME, ".json");
-    }
-
-    function _pin(string memory k, uint256 v) internal {
-        string memory f = _pinFile();
-        if (vm.envOr("POOL_GAS_WRITE", false)) {
-            if (vm.exists(f)) vm.serializeJson(f, vm.readFile(f));
-            vm.writeJson(vm.serializeUint(f, k, v), f);
-            return;
-        }
-        uint256 want = vm.parseJsonUint(vm.readFile(f), string.concat(".", k));
-        if (v != want) revert(string.concat(k, ": ", vm.toString(v), " != ", vm.toString(want)));
     }
 
     /// a pinned row's op 13 calls held to `cntA` `APPEND` and `cntP` `PATH` under matrix `m13` when `cntOn`
@@ -288,15 +277,6 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase {
         assertEq(_n13(rec, 0xff), cntA + cntP, string.concat(what, ": op 13 calls"));
         assertEq(_n13(rec, 0), cntA, string.concat(what, ": APPEND"));
         assertEq(_n13(rec, 1), cntP, string.concat(what, ": PATH"));
-    }
-
-    /// one row's figures
-    struct Fig {
-        uint256 tx;
-        uint256 reg;
-        uint256 state;
-        uint256 len;
-        uint256 cg;
     }
 
     /// `cd` sent to `t` as its own transaction and pinned as `key`; the state after it kept.
@@ -334,38 +314,6 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase {
         assertApproxEqAbs(f.tx, std > floor ? std : floor, REBUILD_TOL, "15,000 + max(standard, floor)");
         assertLe(f.tx, 1 << 24, "the transaction's regular gas within 2^24 (EIP-7825)");
         _pins(key, f);
-    }
-
-    function _pins(string memory key, Fig memory f) internal {
-        _pin(string.concat(key, "_tx"), f.tx);
-        _pin(string.concat(key, "_regular"), f.reg);
-        _pin(string.concat(key, "_state"), f.state);
-        _pin(key, f.reg + f.state);
-        _pin(string.concat(key, "_calldata"), f.len);
-        _pin(string.concat(key, "_calldataGas"), f.cg);
-        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) {
-            sgPinKey(string.concat(key, "_regular"), f.reg);
-            sgPinKey(string.concat(key, "_state"), f.state);
-            sgPinKey(key, f.reg + f.state);
-            // a router row's table is the router's (`poolGasSplit`'s rule: no `_calldata` there)
-            if (!vm.contains(key, "gov_router_")) sgPinKey(string.concat(key, "_calldata"), f.len);
-        }
-        console2.log(
-            string.concat(
-                "GAS ",
-                PqzSet.NAME,
-                " | ",
-                key,
-                " | tx ",
-                vm.toString(f.tx),
-                " | regular ",
-                vm.toString(f.reg),
-                " | state ",
-                vm.toString(f.state),
-                " | calldata ",
-                vm.toString(f.len)
-            )
-        );
     }
 
     /// The set's largest pool proof of `rel` over both hash matrices (`max-proof-len.json`): the bytes an `OFFCHAIN`
@@ -576,6 +524,11 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         if (mode == PIN) {
             // each pinned row's op 13 calls held to §10.1's table too (`test_treeWrites_callsPerEntry` names the check)
             (cntOn, cntA, cntP) = (true, a, p);
+            if (h == keccak256("mtxPoolDepositHidden")) {
+                uint256 s = vm.snapshotState();
+                _row(_key("mtxPoolDepositHidden_UAEnvelope", x.name), x.t, _cdHiddenTwin());
+                vm.revertToState(s);
+            }
             _row(_key(e, x.name), x.t, cd);
             cntOn = false;
             return;
@@ -651,6 +604,37 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         _ok(1, st, proof);
         IPqzToken.PqzSignedVerdict memory sv = _verdict(x.t, NormalPqzToken(x.t).proofSystemId(), st, proof);
         return abi.encodeCall(IPqzPool.mtxPoolDepositHidden, (a, c, d, proof, _pqAuth(), "", sv));
+    }
+
+    /// Step 1's `UAEnvelope` twin of the same row (PQP-0109, PQP-0120's first entry): `auth` by a native EOA over
+    /// `UAPqzPoolDepositHidden`, fee 0, the statement under the envelope's binding, the depositor's `pqzAuth` as above.
+    function _cdHiddenTwin() internal returns (bytes memory) {
+        (IPqzToken.PqzTransferArgs memory a, PqzPoolDigest memory c, PqzPoolDelivery memory d,,) = _row(x.name);
+        MetaTxLib.UAEnvelope memory u = _uaEnv(NormalPqzToken(x.t).mtxNonce(MetaTxLib.pad(signer), LANE));
+        bytes memory st = IPqzPool(x.t).poolDepositHiddenStatement(a, c, d, _uaBindingOf(NormalPqzToken(x.t), u));
+        bytes memory proof = _op1Proof();
+        _ok(1, st, proof);
+        IUARegistry.UASig memory auth = _twinAuth(u, transferJson(a), c, d, proof);
+        IPqzToken.PqzSignedVerdict memory sv = _verdict(x.t, NormalPqzToken(x.t).proofSystemId(), st, proof);
+        return abi.encodeCall(IPqzPoolSigned.mtxPoolDepositHidden, (u, a, c, d, proof, _pqAuth(), "", auth, sv));
+    }
+
+    function _twinAuth(
+        MetaTxLib.UAEnvelope memory u,
+        string memory args,
+        PqzPoolDigest memory c,
+        PqzPoolDelivery memory d,
+        bytes memory proof
+    ) internal view returns (IUARegistry.UASig memory s) {
+        string memory m = string.concat('"commitment":', poolDigestJson(c), ',"delivery":', poolDeliveryJson(d), ",");
+        m = _msgOf(u, _argMsg(args, m, proof, ""));
+        string memory f = _argFields(
+            true,
+            "PqzTransferArgs",
+            '{"name":"commitment","type":"PqzPoolDigest"},{"name":"delivery","type":"PqzPoolDelivery"},'
+        );
+        string memory nested = string.concat(",", T_TRANSFER, ",", T_POOL_DIGEST, ",", T_POOL_DELIVERY);
+        s.signature = ecdsa(PK, typedDigest(x.t, "UAPqzPoolDepositHidden", f, nested, m));
     }
 
     function _cdComplete() internal returns (bytes memory) {
@@ -912,6 +896,48 @@ contract PqzPoolGasTest is PqzPoolScriptBase {
         assertGt(n, 0, "rows");
     }
 
+    /// PQP-0120's table over the generated rows (review G-4): each entry it names has its row for every fixture token of the
+    /// set whose form takes the entry (a `PRECOMPILE` and an `OFFCHAIN` token where the set has both), the hidden deposit's
+    /// `UAEnvelope` twin and the four kinds' creation among them; the exclusion direct and by the router. At the design set
+    /// the same keys are in the SDK's `sdk_gas/PqzToken.json` (the `reference/` rows with the `variant` key: L4 Task 18).
+    function test_rows_cover_PQP0120() public view {
+        string memory j = vm.readFile(_pinFile());
+        string memory sg = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/PqzToken.json"));
+        bool design = keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096");
+        string memory ej = vm.readFile(string.concat(_dir(), "entries.json"));
+        uint256 n;
+        for (uint256 i;; ++i) {
+            string memory tk = string.concat(".tokens[", vm.toString(i), "]");
+            if (!vm.keyExistsJson(ej, tk)) break;
+            string memory name = vm.parseJsonString(ej, string.concat(tk, ".variant"));
+            for (uint256 k;; ++k) {
+                string memory r = string.concat(tk, ".rows[", vm.toString(k), "]");
+                if (!vm.keyExistsJson(ej, r)) break;
+                if (vm.keyExistsJson(ej, string.concat(r, ".refusal"))) continue;
+                string memory e = vm.parseJsonString(ej, string.concat(r, ".entry"));
+                if (vm.contains(e, "xclude")) continue; // their own contract's rows, below
+                _has(j, sg, design, _key(e, name));
+                if (keccak256(bytes(e)) == keccak256("mtxPoolDepositHidden")) {
+                    _has(j, sg, design, _key("mtxPoolDepositHidden_UAEnvelope", name));
+                }
+                ++n;
+            }
+        }
+        assertGt(n, 20, "the entries' rows");
+        string[4] memory ks = ["k4", "k5", "k12", "k13"];
+        for (uint256 i; i < 4; ++i) {
+            _has(j, sg, design, string.concat("pqz_pool_createToken_fresh_", ks[i]));
+        }
+        _has(j, sg, design, _key("poolExclude", "k12-precompile-mds-chain-A1C1L0U1"));
+        string memory rt = "gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1";
+        assertTrue(vm.keyExistsJson(j, string.concat(".", rt)), rt);
+    }
+
+    function _has(string memory j, string memory sg, bool design, string memory k) internal view {
+        assertTrue(vm.keyExistsJson(j, string.concat(".", k, "_tx")), string.concat(k, ": no row of this set"));
+        assertTrue(!design || vm.keyExistsJson(sg, string.concat(".", k)), string.concat(k, ": no sdk_gas row"));
+    }
+
     /// §10's fresh-slot budget (contract.md#fresh-slots) over the generated table: an entry's state gas is at most its
     /// places' slots at 97,920 (its steady writes, the place maxima of the table it can write, the counters and the root
     /// rings the current state prices), plus, for an entry that stores a payload by SSTORE2, its bytes at 1,530 (two packed
@@ -924,6 +950,7 @@ contract PqzPoolGasTest is PqzPoolScriptBase {
         for (uint256 i; i < keys.length; ++i) {
             if (!vm.contains(keys[i], "_tx") || !vm.contains(keys[i], "pqz_pool_")) continue;
             string memory b = vm.replace(keys[i], "_tx", "");
+            if (vm.contains(b, "createToken_")) continue; // a creation, not an entry: `PqzPoolRelease.t.sol` holds it
             (uint256 slots, bool blob) = _budget(b);
             uint256 cap = slots * 97_920;
             // a payload: at most two packed ciphertexts and an auditor leg, and 2,048 bytes of delivery and headers
@@ -945,6 +972,7 @@ contract PqzPoolGasTest is PqzPoolScriptBase {
         if (vm.contains(k, "mtxPoolDepositHidden_")) {
             // the record (2: `depositNo`'s words), the delivery entry, `pending[i]`, `entryPtr`, the depositor's queue
             s += 2 + 1 + 1 + 1 + 1 + (chain ? 2 + 2 + 2 : 0); // + the association leaf, frontier, ring (step 1, where 1)
+            if (vm.contains(k, "_UAEnvelope_")) s += 1; // the envelope's nonce
             blob = true;
         } else if (vm.contains(k, "mtxPoolDepositComplete_")) {
             s += 2 + 2 + 1 + (chain ? 66 + 2 : 0); // the leaf, the frontier, the completion log; where 2 the stored path

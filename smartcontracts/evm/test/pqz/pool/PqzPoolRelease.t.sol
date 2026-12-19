@@ -19,6 +19,8 @@ import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {SmartKeyAccountFactory} from "../../../src/account/SmartKeyAccountFactory.sol";
 import {PublishGuard} from "../../../script/pqz/PublishGuard.sol";
+import {PqzChainWord, PqzWordsProbe} from "../../../script/pqz/PqzChainWords.sol";
+import {DeploySend} from "../../../script/DeploySend.s.sol";
 import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
 import {deployKindModules} from "../../../script/KindModules.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
@@ -30,7 +32,8 @@ import {UACall} from "../../ua/UACall.sol";
 import {ZUID} from "../../zether/helpers/ZetherFixture.sol";
 import {PqzRegFixture} from "../../as/confidential/PqzRegFixture.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
-import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
+import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
+import {PqzPoolPins} from "./PqzPoolPins.sol";
 
 /// A registry generation of a line, as the guard reads it: `predecessor()`, `kindEnabled(0x0142)`, `uaCount(0x0142)`.
 contract LineReg {
@@ -48,6 +51,23 @@ contract LineReg {
 
     function uaCount(uint16 k) external view returns (uint256) {
         return k == UAKinds.PQZ_MLWE ? count : 0;
+    }
+}
+
+/// `DeploySend._send` on a plan of one batch, the node's answer given.
+contract SendHarness is DeploySend {
+    bytes internal node;
+
+    function setNode(bytes calldata n) external {
+        node = n;
+    }
+
+    function _pqzNode() internal view override returns (bytes memory) {
+        return node;
+    }
+
+    function send(uint256 pk, address[] calldata to, bytes[] calldata input) external {
+        _send(pk, vm.addr(pk), to, input, 0, to.length);
     }
 }
 
@@ -387,6 +407,158 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
         assertEq(g.tokenEnvOf(IOpenFactory.TokenKind.WRAPPED_PQZ, 1).registry, greg, "the same registry");
     }
 
+    // ------------------------------------------------------------------ the deploy's EVM and its fit (reviews G-1 to G-3)
+
+    /// The probe's answer on a chain whose precompile is the stand-in as it is now: its constructor's code, as an
+    /// `eth_call` with no `to` returns it.
+    function _nodeWords() internal returns (bytes memory) {
+        return address(new PqzWordsProbe()).code;
+    }
+
+    /// The script's EVM as forge has it: nothing at the precompile's address.
+    function _noPrecompileHere() internal {
+        vm.clearMockedCalls();
+        vm.etch(PqzSafety.PQZ, "");
+        assertEq(PqzSafety.PQZ.code.length, 0, "no precompile in the script's EVM");
+    }
+
+    /// A correct chain (op 6 and op 15 answered by the node) and a script EVM without the precompile: `DeployBase` as the
+    /// admin publishes kinds 4, 12, 13, the guard and `validateEnv` both reading the node's words; the stub burns at least
+    /// the node's gas for op 15 and answers nothing else.
+    function test_deployReadsTheNodesPrecompile() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        bytes memory node = _nodeWords();
+        _noPrecompileHere();
+        h.setPqzNode(node);
+        h.pqzOn(g, ZUID, greg, ska);
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.NORMAL_PQZ), 1, "kind 4 published");
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED), 1, "kind 12 published");
+        uint256 left = gasleft();
+        (bool ok, bytes memory r) = PqzSafety.PQZ.staticcall(OP15);
+        assertGe(left - gasleft(), PRICE, "op 15 at the node's gas, for DeploySend's limit");
+        assertTrue(ok && abi.decode(r, (bytes32)) == PqzSet.POOL_SELFTEST, "op 15: the node's word");
+        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0d00000000");
+        assertFalse(ok, "an op the node was not asked");
+        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0f0000000000");
+        assertFalse(ok, "another input of op 15");
+        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0f00000001");
+        assertFalse(ok, "another input of op 15, the same length");
+    }
+
+    /// The stub loosens nothing: each wrong answer of the node is refused by the guard's own name, nothing published: the
+    /// `eth_call` failed, op 15 failed, op 15 another word, op 6 another word, op 15 of another length, no precompile.
+    function test_deployRefusesTheNodesRefusals() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        _noPrecompileHere();
+        PqzChainWord memory w6 = PqzChainWord(true, 32, PqzSet.SELFTEST, 3_000);
+        PqzChainWord memory w15 = PqzChainWord(true, 32, PqzSet.POOL_SELFTEST, 3_000);
+        bytes[6] memory node = [
+            bytes(""),
+            abi.encode(w6, PqzChainWord(false, 0, 0, 3_000)),
+            abi.encode(w6, PqzChainWord(true, 32, bytes32(uint256(1)), 3_000)),
+            abi.encode(PqzChainWord(true, 32, bytes32(uint256(1)), 3_000), w15),
+            abi.encode(w6, PqzChainWord(true, 64, PqzSet.POOL_SELFTEST, 3_000)),
+            abi.encode(PqzChainWord(true, 0, 0, 100), PqzChainWord(true, 0, 0, 100))
+        ];
+        string[6] memory want = [
+            PublishGuard.PRECOMPILE_UNREAD,
+            PublishGuard.PRECOMPILE_UNREAD,
+            PublishGuard.SCHEDULE_NOT_IN_FORCE,
+            PublishGuard.ENV_VERIFIER_NO_PRECOMPILE,
+            PublishGuard.SCHEDULE_NOT_IN_FORCE,
+            PublishGuard.ENV_VERIFIER_NO_PRECOMPILE
+        ];
+        for (uint256 i; i < 6; ++i) {
+            uint256 s = vm.snapshotState();
+            h.setPqzNode(node[i]);
+            vm.expectRevert(bytes(_line(want[i], 4)));
+            h.pqzOn(g, ZUID, greg, ska);
+            vm.revertToState(s);
+        }
+        h.setPqzNode(abi.encode(w6, w15)); // control
+        h.pqzOn(g, ZUID, greg, ska);
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.NORMAL_PQZ), 1, "control: published");
+    }
+
+    /// `DeploySend` (deploy.sh's sending run) measures a plan on the same fork: a kind 4 release under a verifier lands there
+    /// only with the node's words, and again at the limit measured there (the stub burns op 15's gas in both).
+    function test_deploySend_readsTheNodesPrecompile() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, 2_439_000);
+        Rel memory r = _rel(IOpenFactory.TokenKind.NORMAL_PQZ, e);
+        assertEq(this.approveExt(r), "", "approved while the script's EVM still answers");
+        bytes memory node = _nodeWords();
+        _noPrecompileHere();
+        SendHarness s = new SendHarness();
+        address[] memory to = new address[](1);
+        bytes[] memory input = new bytes[](1);
+        (to[0], input[0]) =
+        (
+            address(f),
+            abi.encodeCall(OpenFactory.deployTokenImplementation, (r.kind, r.version, r.env, r.code, r.implArgs, uid))
+        );
+        vm.expectRevert(abi.encodeWithSelector(DeploySend.PlanTxNotSendable.selector, 0, "reverts on the fork"));
+        s.send(0xBEEF, to, input);
+        s.setNode(node);
+        s.send(0xBEEF, to, input);
+        assertEq(f.latestVersion(r.kind), r.version, "published");
+    }
+
+    /// G-2: a factory whose kind 4 env is a harness's (one zero dependency, no sink pointer) is refused by the
+    /// continuation, nothing published; the control: the deployment's own factory (`test_freshDeploy_leavesKind5`).
+    function test_continuation_refusesAHarnessFactory() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        IFactoryToken.Env memory x = pqzEnv(address(g), ZUID, greg, address(0));
+        (x.deps, x.smartKeyAccountImpl) = (_dep(address(0)), ska);
+        vm.prank(address(h));
+        g.publishTokenEnv(IOpenFactory.TokenKind.NORMAL_PQZ, 1, ZUID, x);
+        vm.expectRevert(
+            "PQZ continuation: kind 4's env 1 names no sink pointer (a harness's release, not a deployment)"
+        );
+        h.continuePqz(g, ZUID);
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED), 0, "nothing published");
+    }
+
+    /// G-3 (PQP-0120): the deploy holds each kind's measured creation to this chain's block before it sends anything of
+    /// these kinds: a block gas limit one below the largest creation's whole gas is refused by that row's name, the exact
+    /// one passes.
+    function test_deployChecksTheCreationFit() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        string[] memory rows = h.pqzCreationRows();
+        string memory j =
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-pool-gas/", PqzSet.NAME, ".json"));
+        (uint256 top, string memory name) = (0, "");
+        for (uint256 i; i < rows.length; ++i) {
+            string memory k = string.concat(".", rows[i]);
+            uint256 all = vm.parseJsonUint(j, string.concat(k, "_regular"))
+                + vm.parseJsonUint(j, string.concat(k, "_state")) + 15_000 + 64
+                * vm.parseJsonUint(j, string.concat(k, "_calldata"));
+            if (all > top) (top, name) = (all, rows[i]);
+        }
+        assertEq(rows.length, 4, "the four kinds");
+        assertEq(name, "pqz_pool_createToken_fresh_k13", "the largest: the regulated wrapped kind");
+        h.limitBlockGas(top - 1);
+        try h.pqzOn(g, ZUID, greg, ska) {
+            fail();
+        } catch Error(string memory why) {
+            assertTrue(vm.contains(why, string.concat("gas row ", name, ":")), why);
+        }
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.NORMAL_PQZ), 0, "nothing published");
+        h.limitBlockGas(top);
+        string[] memory one = new string[](1);
+        for (uint256 i; i < rows.length; ++i) {
+            one[0] = rows[i];
+            h.checkGasRowsFit(j, one); // control
+        }
+    }
+
     /// A deployment of `DeployHarness` without the PQZ kinds (its factory's admin the harness), then `setPqz` with the
     /// stand-in verifier: the factory, its registry and account implementation.
     function _deployment() internal returns (DeployHarness h, OpenFactory g, address greg, address ska) {
@@ -495,8 +667,10 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
 /// @notice Task 27 Step 3: each pool kind's creation (kinds 4, 5, 12, 13, the pool on, `CUSTOM`), its transaction's
 ///         regular and EIP-8037 state gas (`isolate = true`, forge's figures, no calibration) against the SCaaS testnet's
 ///         block (ARCH-POS-0033: regular within 2^24, regular + state within the block); the figures logged for the
-///         other chain profiles. Does not fit: the task stops. UNAUDITED.
-contract PqzPoolReleaseFitTest is PqzRegFixture {
+///         other chain profiles. Does not fit: the task stops. The precompile's ops 6 and 15 at the chain's prices (the
+///         priced stand-in, no mock left), each creation pinned as `pqz_pool_createToken_fresh_k<kind>`, the rows the deploy's
+///         fit check reads (PQP-0120; `DeployBase._checkPqzCreationFit`). UNAUDITED.
+contract PqzPoolReleaseFitTest is PqzRegFixture, PqzPoolPrecompileKit, PqzPoolPins {
     uint256 internal constant TX_CAP = 1 << 24;
     uint256 internal constant SCAAS_BLOCK = 200_000_000;
 
@@ -531,14 +705,16 @@ contract PqzPoolReleaseFitTest is PqzRegFixture {
         IFactoryToken.TokenConfig[4] memory cs =
             [_pool(_cfg(1 << 40)), _pool(_wrap(_cfg(1 << 40))), _pool(_regCfg()), _pool(_wrap(_regCfg()))];
         uint8[4] memory ks = [4, 5, 12, 13];
+        vm.clearMockedCalls();
+        PqzPoolPrecompile pq = _standIn();
+        _priceStandIn(pq);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, 0); // its price the schedule's (`setPrices`)
         for (uint256 i; i < 4; ++i) {
-            (bool ok, bytes memory ret) = address(factory)
-                .call(
-                    abi.encodeCall(
-                        factory.createToken,
-                        (IOpenFactory.TokenKind(ks[i]), 1, abi.encode(cs[i]), keccak256(abi.encode("fit", i)))
-                    )
-                );
+            bytes memory cd = abi.encodeCall(
+                factory.createToken,
+                (IOpenFactory.TokenKind(ks[i]), 1, abi.encode(cs[i]), keccak256(abi.encode("fit", i)))
+            );
+            (bool ok, bytes memory ret) = address(factory).call(cd);
             if (!ok) {
                 assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
             }
@@ -550,6 +726,9 @@ contract PqzPoolReleaseFitTest is PqzRegFixture {
             assertTrue(IPqzPool(abi.decode(ret, (address))).poolOn(), "the pool on");
             assertLe(regular, TX_CAP, "regular within 2^24 (EIP-7825)");
             assertLe(regular + state, SCAAS_BLOCK, "regular + state within the SCaaS testnet's block (EIP-8037)");
+            Fig memory f = Fig(regular, regular - 15_000 - _cdGas(cd), state, cd.length, _cdGas(cd));
+            assertGt(f.tx, 15_000 + 64 * f.len, "standard-bound: the execution is the transaction's");
+            _pins(string.concat("pqz_pool_createToken_fresh_k", vm.toString(uint256(ks[i]))), f);
         }
     }
 }

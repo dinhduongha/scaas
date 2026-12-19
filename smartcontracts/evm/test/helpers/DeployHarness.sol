@@ -328,6 +328,22 @@ contract DeployHarness is DeployBase {
         (deployPqz, pqzKeyVerifier) = (on, pqzVerifier);
     }
 
+    bytes internal pqzNode;
+
+    /// What the node answers the PQZ words' probe (`PqzChainWords._pqzNode`): no RPC in a test; empty, a failed `eth_call`.
+    function setPqzNode(bytes calldata answer) external {
+        pqzNode = answer;
+    }
+
+    function _pqzNode() internal view override returns (bytes memory) {
+        return pqzNode;
+    }
+
+    /// `_checkPqzCreationFit`'s rows.
+    function pqzCreationRows() external pure returns (string[] memory) {
+        return _pqzCreationRows();
+    }
+
     address internal sinkGiven;
 
     /// Stands in for `POOL_SINK_POINTER` (the process env is shared by parallel tests); 0: `_poolSink` stores it.

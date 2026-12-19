@@ -5,6 +5,7 @@ import {Vm} from "forge-std/Vm.sol";
 import {console2} from "forge-std/console2.sol";
 import {OnchainBase} from "./OnchainBase.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
+import {pqzLibs, withRegulatedLib} from "../PqzClosure.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
@@ -22,12 +23,6 @@ import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
-import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
-import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
-import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
-import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
-import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
-import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {PublishGuard} from "../pqz/PublishGuard.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -566,21 +561,13 @@ contract WrapLimitsSetup is WrapLimitsKit {
         require(a.code.length != 0, what);
     }
 
-    /// @dev The link closure of kind `_kind(i)` (Catalogue.closureLibs): referenced here, so forge links and deploys them.
+    /// @dev The link closure of kind `_kind(i)`: a PQZ kind's the release's own (`pqzLibs`, its eight pool libraries with it;
+    ///      module O links them whether the token has a pool or not); referenced here, so forge links and deploys them.
     function _libs(uint256 i) internal pure returns (address[] memory l) {
-        l = new address[](i == 0 ? 4 : i == 1 ? 9 : 10);
+        if (i != 0) return i == 2 ? withRegulatedLib(pqzLibs(true)) : pqzLibs(true);
+        l = new address[](4);
         (l[0], l[1], l[2], l[3]) =
         (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
-        if (i == 0) return l;
-        (l[4], l[5], l[6], l[7], l[8]) =
-        (
-            address(PqzStateLib),
-            address(PqzTransferLib),
-            address(PqzBurnLib),
-            address(PqzViewLib),
-            address(PqzWrappedLib)
-        );
-        if (i == 2) l[9] = address(RegulatedLib);
     }
 
     /// @dev Kind `k`'s body modules for this group's factory (`abi.encode(factory, core)`), each by CREATE2.

@@ -264,6 +264,11 @@ case "$FAMILY" in
             }
             printf '%s\n' "$PV" | grep '^\[deploy\]' || true
             for kv in $(printf '%s\n' "$PV" | grep -E '^PQZ_KEY_VERIFIER=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
+            # pqz-pool L2 review G-1: a release of kind 4 or 5 under this verifier reads the chain's PQZ precompile, which forge
+            # has not: the scripts answer it with the node's own words (script/pqz/PqzChainWords.sol), but forge's replay of
+            # their transactions runs without that stub and refuses the release. Skipped here: DeploySend runs every
+            # transaction on its own fork before it sends one, and the plan's gas is DeploySend's.
+            [ -z "${PQZ_KEY_VERIFIER:-}" ] || Z+=(--skip-simulation)
         else
             say "pq-verifiers skipped: UA_GEN_BOOK (a later generation sends no wrapper, FP-9)"
         fi

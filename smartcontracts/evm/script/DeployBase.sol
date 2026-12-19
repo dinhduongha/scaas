@@ -74,6 +74,7 @@ import {FndsaVerifier} from "../src/ua/FnDsa.sol";
 import {SlhdsaVerifier} from "../src/ua/SlhDsa.sol";
 import {UAPrecompileProbe} from "./UAPrecompileProbe.sol";
 import {kindModuleNames, kindImplArgs} from "./KindModules.sol";
+import {pqzLibs, withRegulatedLib} from "./PqzClosure.sol";
 import {ImplArgs} from "../src/metatx/ITokenModule.sol";
 import {ZetherDisclosure} from "../src/zether/ZetherDisclosure.sol";
 import {ZetherStatements} from "../src/zether/ZetherStatements.sol";
@@ -88,21 +89,9 @@ import {NormalZetherToken} from "../src/zether/NormalZetherToken.sol";
 import {WrappedZetherToken} from "../src/zether/WrappedZetherToken.sol";
 import {PqzKeyVerifier} from "../src/pqz/PqzKeyVerifier.sol";
 import {PqzSafety} from "../src/pqz/PqzSafety.sol";
-import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
-import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
-import {PqzBurnLib} from "../src/pqz/PqzBurnLib.sol";
-import {PqzViewLib} from "../src/pqz/PqzViewLib.sol";
-import {PqzPoolInitLib} from "../src/pqz/pool/PqzPoolInitLib.sol";
-import {PqzPoolDepositLib} from "../src/pqz/pool/PqzPoolDepositLib.sol";
-import {PqzPoolStmtLib} from "../src/pqz/pool/PqzPoolStmtLib.sol";
-import {PqzPoolWithdrawLib} from "../src/pqz/pool/PqzPoolWithdrawLib.sol";
-import {PqzPoolExitLib} from "../src/pqz/pool/PqzPoolExitLib.sol";
-import {PqzPoolViewLib} from "../src/pqz/pool/PqzPoolViewLib.sol";
-import {PqzPoolHashMds} from "../src/pqz/pool/PqzPoolHashMds.sol";
-import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
-import {PqzWrappedLib} from "../src/pqz/PqzWrappedLib.sol";
 import {PqzSet} from "../src/pqz/PqzSet.sol";
 import {PublishGuard} from "./pqz/PublishGuard.sol";
+import {PqzChainWords} from "./pqz/PqzChainWords.sol";
 import {PqPrecompileProbe} from "./PqPrecompileProbe.sol";
 import {DeployGas} from "./DeployGas.sol";
 
@@ -122,7 +111,7 @@ contract ReleaseProbe {
 ///         (forge-std), so an address depends only on the init code and the salt: a contract that takes `chain_uid`
 ///         gets a different address on each chain, the others the same one. Re-running on the same chain collides:
 ///         a new version needs a new `DEPLOY_SALT`.
-abstract contract DeployBase is DeployBook {
+abstract contract DeployBase is DeployBook, PqzChainWords {
     /// @notice CREATE2 salt of every contract: `DEPLOY_SALT` env, default `keccak256("scaas.deploy.v1")`.
     bytes32 internal salt;
     /// @notice The chain's `chain_uid`, derived from the RPC's block 0 hash and chain id (`DeployBook._chainUid`).
@@ -2004,7 +1993,7 @@ abstract contract DeployBase is DeployBook {
             "NormalZetherRegulatedToken",
             type(NormalZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, _withRegulatedLib(_zetherLibs(false)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(false)))
         );
         address w = _kindRelease(
             f,
@@ -2012,7 +2001,7 @@ abstract contract DeployBase is DeployBook {
             "WrappedZetherRegulatedToken",
             type(WrappedZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, _withRegulatedLib(_zetherLibs(true)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(true)))
         );
         vm.serializeAddress("deploy", "implementation_normal_zether_regulated_bls12381", n);
         vm.serializeAddress("deploy", "implementation_wrapped_zether_regulated_bls12381", w);
@@ -2022,7 +2011,7 @@ abstract contract DeployBase is DeployBook {
 
     /// @notice Owner 2026-11-15 (`DEPLOY_PQZ`): the PQZ releases on this factory as `script/pqz/e2e.py` publishes them on its own:
     ///         env version 1 of `NORMAL_PQZ` (4), `WRAPPED_PQZ` (5), `NORMAL_PQZ_REGULATED` (12), `WRAPPED_PQZ_REGULATED` (13), the
-    ///         link closure `_pqzLibs` (the regulated kinds with `RegulatedLib`), the body modules (`_kindRelease`, module O
+    ///         link closure `pqzLibs` (the regulated kinds with `RegulatedLib`), the body modules (`_kindRelease`, module O
     ///         last), `implArgs` with `COMPLIANCE_REGISTRY_CODEHASH` on 12, 13; each release and module after its gate
     ///         (`_requireReleaseGas`, NET-EVM-0006); each kind enabled after its release. JSON `implementation_{normal,wrapped}_pqz`,
     ///         `implementation_{normal,wrapped}_pqz_regulated`, `pqz_key_verifier`.
@@ -2045,17 +2034,27 @@ abstract contract DeployBase is DeployBook {
 
     /// @notice The continuation (Task 27, "A fresh deployment"): on an existing factory, each PQZ kind not yet in its
     ///         catalogue (`latestVersion` 0) published as `_deployPqz` does, on kind 4's env 1 (its registry, account
-    ///         implementation, Hedera flag and deps): kind 5 once a proven PQZ key is on the line. **UNAUDITED.**
+    ///         implementation, Hedera flag and deps): kind 5 once a proven PQZ key is on the line. At a set with a pool that
+    ///         env holds the sink pointer: the one zero dependency of a harness's release is refused, its factory's kind 5
+    ///         would hold no pool. **UNAUDITED.**
     function _continuePqz(OpenFactory f) internal {
         IFactoryToken.Env memory b = f.tokenEnvOf(IOpenFactory.TokenKind.NORMAL_PQZ, 1);
         require(
             b.registry != address(0), "PQZ continuation: kind 4 has no env 1 on this factory (deploy with DEPLOY_PQZ)"
+        );
+        require(
+            !PqzSet.HAS_POOL || b.deps.length == 2,
+            "PQZ continuation: kind 4's env 1 names no sink pointer (a harness's release, not a deployment)"
         );
         _pqzKinds(f, b.registry, b.smartKeyAccountImpl, b.hedera, b.deps);
     }
 
     function _pqzKinds(OpenFactory f, address reg, address ska, bool isHedera, address[] memory deps) internal {
         uint8[4] memory ks = [4, 5, 12, 13];
+        if (PqzSet.HAS_POOL) {
+            _checkPqzCreationFit();
+            if (deps[0] != address(0)) _pqzFromNode(); // the guard's and `validateEnv`'s two words, from the node
+        }
         for (uint256 i; i < 4; ++i) {
             IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
             if (f.latestVersion(k) != 0) continue;
@@ -2080,6 +2079,25 @@ abstract contract DeployBase is DeployBook {
             _pqzRelease(f, k, names[i], vm.getCode(string.concat(names[i], ".sol:", names[i])), keys[i], e);
             f.setTokenKindEnabled(k, true, f.chainUid());
         }
+    }
+
+    /// @notice PQP-0120's fit check of the PQZ kinds: the creation of a token of each kind with the pool on fits this chain
+    ///         (`_checkGasRowsFit`), from this set's measured rows (`test/vectors/pqz-pool-gas/<set>.json`,
+    ///         `PqzPoolRelease.t.sol` `test_poolCreation_fitsTheBlock`), before anything of these kinds is sent.
+    function _checkPqzCreationFit() internal view {
+        uint256 fmp = _freePointer();
+        _checkGasRowsFit(
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-pool-gas/", PqzSet.NAME, ".json")),
+            _pqzCreationRows()
+        );
+        _restoreFreePointer(fmp);
+    }
+
+    /// @notice `_checkPqzCreationFit`'s rows, kinds 4, 5, 12, 13.
+    function _pqzCreationRows() internal pure returns (string[] memory r) {
+        r = new string[](4);
+        (r[0], r[1]) = ("pqz_pool_createToken_fresh_k4", "pqz_pool_createToken_fresh_k5");
+        (r[2], r[3]) = ("pqz_pool_createToken_fresh_k12", "pqz_pool_createToken_fresh_k13");
     }
 
     /// @notice PQP-0005's sink key of this chain at this build's set, stored once per chain and set (Task 27): SSTORE2's
@@ -2129,7 +2147,7 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`_pqzLibs`; `RegulatedLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,
@@ -2140,40 +2158,8 @@ abstract contract DeployBase is DeployBook {
     ) internal view returns (IFactoryToken.Env memory) {
         bool underlying = kind == IOpenFactory.TokenKind.WRAPPED_PQZ
             || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        address[] memory libs = uint8(kind) >= 8 ? _withRegulatedLib(_pqzLibs(underlying)) : _pqzLibs(underlying);
+        address[] memory libs = uint8(kind) >= 8 ? withRegulatedLib(pqzLibs(underlying)) : pqzLibs(underlying);
         return _env(f, reg, ska, isHedera, deps, libs);
-    }
-
-    /// @notice The link closure of a PQZ token (`test/helpers/Catalogue.sol` `closureLibs`, the order of e2e.py's link
-    ///         references as a set): `WrappedLib` and `PqzWrappedLib` only in `WRAPPED_PQZ`; `PqzPoolInitLib` in every PQZ kind (pqz-pool L2 Task 6);
-    ///         `PqzPoolDepositLib` in every PQZ kind (module O's link reference, Task 10); `PqzPoolStmtLib`, `PqzPoolHashMds`,
-    ///         `PqzPoolHashP2` in every PQZ kind (step 2's statement and module O's `_poolHash`, Task 11); `PqzPoolWithdrawLib`
-    ///         in every PQZ kind (module O's spends, Task 13); `PqzPoolExitLib` in every PQZ kind (module O's ragequit,
-    ///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21).
-    function _pqzLibs(bool underlying) internal pure returns (address[] memory l) {
-        l = new address[](underlying ? 17 : 15);
-        (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-        uint256 n = 3;
-        if (underlying) l[n++] = address(WrappedLib);
-        (l[n], l[n + 1], l[n + 2], l[n + 3]) =
-        (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
-        l[n + 4] = address(PqzPoolInitLib); // PqzStateLib's link reference (PQP-0002's resolution)
-        l[n + 5] = address(PqzPoolDepositLib); // module O's link reference (PQP-0020's step 1)
-        l[n + 6] = address(PqzPoolStmtLib); // PqzPoolDepositLib's and module O's link reference (PQP-0021's statement)
-        (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2)); // module O's `_poolHash` (T11-1)
-        l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (PQP-0026's spends, Task 13)
-        l[n + 10] = address(PqzPoolExitLib); // module O's link reference (PQP-0030's ragequit, Task 17)
-        l[n + 11] = address(PqzPoolViewLib); // module O's link reference (PQP-0042's views, Task 21)
-        if (underlying) l[n + 12] = address(PqzWrappedLib);
-    }
-
-    /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).
-    function _withRegulatedLib(address[] memory libs) internal pure returns (address[] memory l) {
-        l = new address[](libs.length + 1);
-        for (uint256 i; i < libs.length; ++i) {
-            l[i] = libs[i];
-        }
-        l[libs.length] = address(RegulatedLib);
     }
 
     /// @notice Two kind-`NORMAL` demo tokens from `f` (dev chains; only when the deployer is the registrar): 6 decimals,

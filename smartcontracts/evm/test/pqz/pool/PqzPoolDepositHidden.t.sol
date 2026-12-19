@@ -43,16 +43,35 @@ interface IPqzPoolSigned {
     ) external returns (bytes32);
 }
 
+// The nested types and messages of the twin's typed data (PQP-0109).
+string constant T_POOL_DIGEST = '"PqzPoolDigest":[{"name":"w0","type":"uint256"},{"name":"w1","type":"uint256"}]';
+string constant T_POOL_DELIVERY = '"PqzPoolDelivery":[{"name":"kemScheme","type":"uint8"},{"name":"kemCt","type":"bytes"},'
+    '{"name":"sealedNote","type":"bytes"},{"name":"creatorMemo","type":"bytes"}]';
+
+function poolDeliveryJson(PqzPoolDelivery memory d) pure returns (string memory) {
+    return string.concat(
+        '{"kemScheme":',
+        n(d.kemScheme),
+        ',"kemCt":',
+        hexJson(d.kemCt),
+        ',"sealedNote":',
+        hexJson(d.sealedNote),
+        ',"creatorMemo":',
+        hexJson(d.creatorMemo),
+        "}"
+    );
+}
+
+function poolDigestJson(PqzPoolDigest memory c) pure returns (string memory) {
+    return string.concat('{"w0":', n(c.w0), ',"w1":', n(c.w1), "}");
+}
+
 /// @notice pqz-pool L2 Task 10 (PQP-0020, PQP-0005, PQP-0009, PQP-0081, PQP-0109): the hidden deposit's step 1, op 1 to
 ///         `POOL_SINK` on the token's own op-1 path with the folded `memoHash`; its statement view row by row; its records
 ///         and the sink credit in state; its order of refusals; its twin. The op-1 proof is mocked on its exact input only
 ///         (`PqzPoolStep1Base`). UNAUDITED.
 contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
     bytes32 internal constant POOL_DEPOSIT_TAG = keccak256("SCAAS-PQZ-POOL-DEPOSIT-V1");
-    string internal constant T_DIGEST =
-        '"PqzPoolDigest":[{"name":"w0","type":"uint256"},{"name":"w1","type":"uint256"}]';
-    string internal constant T_DELIVERY = '"PqzPoolDelivery":[{"name":"kemScheme","type":"uint8"},{"name":"kemCt","type":"bytes"},'
-        '{"name":"sealedNote","type":"bytes"},{"name":"creatorMemo","type":"bytes"}]';
 
     // ------------------------------------------------------------------ the view, row by row (PQP-0061)
 
@@ -477,24 +496,6 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
 
     // ------------------------------------------------------------------ the twin (PQP-0109, controller call 60)
 
-    function _dJson(PqzPoolDelivery memory d) internal pure returns (string memory) {
-        return string.concat(
-            '{"kemScheme":',
-            n(d.kemScheme),
-            ',"kemCt":',
-            hexJson(d.kemCt),
-            ',"sealedNote":',
-            hexJson(d.sealedNote),
-            ',"creatorMemo":',
-            hexJson(d.creatorMemo),
-            "}"
-        );
-    }
-
-    function _cJson(PqzPoolDigest memory c) internal pure returns (string memory) {
-        return string.concat('{"w0":', n(c.w0), ',"w1":', n(c.w1), "}");
-    }
-
     /// the struct's extra members, their message and the nested types (the commitment's and the delivery's or not)
     struct Parts {
         string fields;
@@ -512,11 +513,14 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
             withD ? '{"name":"delivery","type":"PqzPoolDelivery"},' : ""
         );
         r.extra = string.concat(
-            withC ? string.concat('"commitment":', _cJson(c), ",") : "",
-            withD ? string.concat('"delivery":', _dJson(d), ",") : ""
+            withC ? string.concat('"commitment":', poolDigestJson(c), ",") : "",
+            withD ? string.concat('"delivery":', poolDeliveryJson(d), ",") : ""
         );
         r.nested = string.concat(
-            ",", T_TRANSFER, withC ? string.concat(",", T_DIGEST) : "", withD ? string.concat(",", T_DELIVERY) : ""
+            ",",
+            T_TRANSFER,
+            withC ? string.concat(",", T_POOL_DIGEST) : "",
+            withD ? string.concat(",", T_POOL_DELIVERY) : ""
         );
     }
 

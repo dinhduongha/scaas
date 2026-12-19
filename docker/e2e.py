@@ -313,6 +313,7 @@ def g_chain():
         libs += ms
         hashes = [E.keccak256(bytes.fromhex(E.rpc("eth_getCode", [a, "latest"])[2:])) for a in libs]
         env = [reg, 0, 0, [0], [], libs, hashes]
+        E.PG.harness_env(env[3])  # PWR-0016: one dependency, zero, before the send
         sd.send(
             fac,
             E.cd(f"publishTokenEnv(uint8,uint16,bytes32,{E.ENV_S})", ["w", "w", "w", E.ENV], 4, 1, uid, env),
