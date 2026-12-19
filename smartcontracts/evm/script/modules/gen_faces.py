@@ -306,6 +306,13 @@ def face(k):
     stubs = []
     for e in E["kinds"][k]:
         if e["kept"]:
+            # PWR-0008: a kept row with `forward` is the face's declared forwarder into the kind's linked library (no
+            # body module); every other kept row is the core's own
+            if e.get("forward"):
+                stubs.append(
+                    f"    function {e['name']}({', '.join(e['params'])}) external{mut(e)}{ret(e)} {{\n"
+                    f"        return {e['forward']};\n    }}"
+                )
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
         if e["guard"]:

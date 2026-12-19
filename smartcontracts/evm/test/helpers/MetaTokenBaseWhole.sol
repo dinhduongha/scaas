@@ -19,6 +19,7 @@ import "../../src/zether/ITransferDisclosure.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
 import "../../src/zether/ZetherTypes.sol";
+import "../../src/zether/ZetherWrappedLib.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `MetaTokenBase` with its chain's entries in one contract (no modules), for a fixture.

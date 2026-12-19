@@ -777,8 +777,10 @@ contract PublicWrapsSweepTest is PublicWrapsBase {
     }
 }
 
-/// Today's real kind 3 release (no hook yet: no `publicWrapGas()`): `createPublicWraps` reverts
-/// `PublicWrapUnsupported(3, 1)` and `publicWraps` answers six zeros, the shipped state until Part B (B3).
+/// The real kind 3 release since public wraps B3 carries the hook (PWR-0008); this fixture's env has no fifth (pool)
+/// dependency, so its pool resolves off and the public creation reverts `PublicWrapNeedsPool` (PWR-0011), leaving six
+/// zeros. Before B3 the same call reverted `PublicWrapUnsupported(3, 1)`; the hookless case keeps the stub release's
+/// "no `publicWrapGas`" mode (`test/v2/PublicWraps.t.sol`'s stub rows) and B6's fixture release.
 contract PublicWrapsRealZetherTest is ZetherFixture {
     function setUp() public {
         _stack();
@@ -787,13 +789,9 @@ contract PublicWrapsRealZetherTest is ZetherFixture {
         );
     }
 
-    function test_realKind3_unsupported_sixZeros() public {
+    function test_realKind3_poolOff_needsPool_sixZeros() public {
         address u = address(new MockERC20("Mock", "MCK", 18));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IOpenFactory.PublicWrapUnsupported.selector, IOpenFactory.TokenKind.WRAPPED_ZETHER, uint64(1)
-            )
-        );
+        vm.expectRevert(bytes4(keccak256("PublicWrapNeedsPool()")));
         factory.createPublicWraps{gas: 15_000_000}(u, IOpenFactory.PublicWrapKind.ZETHER);
         address[6] memory p = factory.publicWraps(u);
         for (uint256 i; i < 6; ++i) {
