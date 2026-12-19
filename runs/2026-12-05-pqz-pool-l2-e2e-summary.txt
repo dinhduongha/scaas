@@ -4,6 +4,9 @@
 # B5 an earlier tree of the same commit series, before the link-order and extra-deposit root fixes).
 # Registry B (precompile profile): groups B, C, P. Registry A (the cache path: ML-DSA-65 verifier with PRECOMPILE() = 0):
 # group A. Each accepted entry alone in its block (transactionIndex 0, checked per row).
+# The kind 5 and 13 faces deployed here are the default profile's, not the release's via-IR ones (kind 13's creation 62,139,894
+# gas; the L2 review's G-6, runs/2026-12-09-pqz-pool-l2-onchain-local.txt of smartcontracts/evm): no evidence for those two
+# release faces. The final run replaces this one.
 step | commit | rc | counts
 B3 (cut off by a session restart) | cb27f6aea~ | - | 3 tokens: 11 accepted entries (rows rebuilt from the log's tx lines; op 13 calls '-')
 B5 | cb27f6aea~ | 1 | 510 ok, 17 FAIL (16 the link-order and 1 the stage-root check after a driver deposit, both driver bugs, fixed), 64 accepted
@@ -16,6 +19,9 @@ How the two gases are read: one transaction per block, so the block's gasUsed is
 receipt's gasUsed their sum; which is which is named by the pin (Task 26: smartcontracts/evm/test/vectors/pqz-pool-gas/
 n2304-kmax4096.json, `_tx` regular as charged, `_state`). over = the receipt above the pin's tx + state; '-' = no pin of that
 row (kind 13, the -d1 token, mtxPqzPoolExclude through the router, a variant whose entry the pins do not hold).
+Corrected 2026-12-19 (the L2 review's G-7): a row without a pin was printed with the larger part as the regular gas. The
+5 whose larger part is over 2^24 are reversed (EIP-7825 caps the regular gas, so that part is the state gas); the other
+9 say unknown, with the two parts. pool_e2e.py now takes the split from the trace, so the final run's table replaces this one.
 
 Per entry, chain minus pin (regular, state), over all rows:
 entry | rows | over | no pin | regular - pin tx | state - pin state
@@ -100,16 +106,16 @@ k12-precompile-mds-chain-A1C1L0U1 | 3 | mtxPoolWithdrawStepA | WITHDRAW-COMMIT |
 k12-precompile-mds-chain-A1C1L0U1 | 4 | mtxPoolWithdrawStepB | NOTE-OUT | 0 | 32,227,634 | 10,712,774 | 21,514,860 | 13,968,280 | 21,514,860 | no | 0x6258fcc4c278f9cfe4bd2b5c7c7dcf0db449d92efdd68fc77eb236b2193e58a8
 k12-precompile-mds-chain-A1C1L0U1 | 5 | poolExclude | none | 2 | 966,399 | 966,399 | 0 | 962,102 | 0 | OVER | 0xb602ab2e0e53fd24b74c3b5fdc3c5ff0b40d41f4a2d3929f0230941d4fa69523
 k12-precompile-mds-chain-A1C1L0U1 | x0 | mtxPoolDepositPublic | none | 0 | 2,796,118 | 1,730,614 | 1,065,504 | 1,688,336 | 1,566,720 | no | 0x9e60d41374070b6d7aeda912a1e583a4f3ff5ad6575a854317ee49cde647051b
-k12-precompile-mds-chain-A1C1L0U1 | 6 | mtxPqzPoolExclude | none | 2 | 1,159,557 | 1,061,637 | 97,920 | - | - | - | 0xb20b969b9c0890dc13d8031fcd4d2ef12089fcc9db6a5db0c2201641f7e8a1ea
+k12-precompile-mds-chain-A1C1L0U1 | 6 | mtxPqzPoolExclude | none | 2 | 1,159,557 | unknown (1,061,637 | or 97,920) | - | - | - | 0xb20b969b9c0890dc13d8031fcd4d2ef12089fcc9db6a5db0c2201641f7e8a1ea
 k12-precompile-mds-chain-A1C1L0U1 | x1 | mtxPoolDepositPublic | none | 0 | 2,796,261 | 1,730,757 | 1,065,504 | 1,688,336 | 1,566,720 | no | 0x41c219338da17e2fb890ffa0eb02273b9b9b696b4149e7325eedbd07d26ddd38
 k12-precompile-mds-chain-A1C1L1U1 | 0 | mtxPoolDepositHidden | op 1 | 1 | 29,365,322 | 6,577,502 | 22,787,820 | 6,544,821 | 22,787,820 | OVER | 0x5739deb72f190970eeab526b7c25610e0ebe6920d708ca6cd76dcb1a3110b611
 k12-precompile-mds-chain-A1C1L1U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,042,584 | 13,042,584 | 0 | 13,081,496 | 685,440 | no | 0x2c5324e1c07fb0476aea722438e1cc7da3cd3399bd9f95f433e3756906197213
 k12-precompile-mds-chain-A1C1L1U1 | 2 | mtxPoolDepositPublic | none | 2 | 3,270,007 | 1,726,519 | 1,543,488 | 1,688,336 | 1,566,720 | OVER | 0xb1874c7fd2b683c9106f8cafafda0722ea2f505ce32222943843783d97be14a9
 k12-precompile-mds-chain-A1C1L1U1 | 3 | mtxPoolWithdrawStepA | WITHDRAW-COMMIT | 1 | 14,227,641 | 13,290,392 | 937,249 | 13,271,960 | 1,762,560 | no | 0x68d7aec1ce44a169640d633e5b618c87f3bfd98c57e397b4b3522798fb5e401e
-k4-precompile-mds-all-A0C0L0U0-d1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 27,956,814 | 22,243,140 | 5,713,674 | - | - | - | 0x0189fba49807eb163457c2aafb5548100aef306800406a685628a1ddcf75eb75
+k4-precompile-mds-all-A0C0L0U0-d1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 27,956,814 | 5,713,674 | 22,243,140 | - | - | - | 0x0189fba49807eb163457c2aafb5548100aef306800406a685628a1ddcf75eb75
 k4-precompile-mds-all-A0C0L0U0-d1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,003,672 | 13,003,672 | 0 | - | - | - | 0xa65026706b68dca29341c79eda93bbcfadbea57fc2de4ebf2fe9442488eaaf76
-k4-precompile-mds-all-A0C0L0U0-d1 | 2 | mtxPoolDepositPublic | none | 1 | 2,410,759 | 1,258,951 | 1,151,808 | - | - | - | 0xed570b3627b28f0ba60b1efb31a38076ce67ec7458e4c9265a16fcc5020221d1
-k4-precompile-mds-all-A0C0L0U0-d1 | 3 | mtxPoolWithdrawHidden | WITHDRAW-HIDDEN | 1 | 36,401,601 | 22,341,060 | 14,060,541 | - | - | - | 0xd8f7efd5f148d3532650568662fd54fdaaeee7b11ae4a2a6bd5bb921d8df14bc
+k4-precompile-mds-all-A0C0L0U0-d1 | 2 | mtxPoolDepositPublic | none | 1 | 2,410,759 | unknown (1,258,951 | or 1,151,808) | - | - | - | 0xed570b3627b28f0ba60b1efb31a38076ce67ec7458e4c9265a16fcc5020221d1
+k4-precompile-mds-all-A0C0L0U0-d1 | 3 | mtxPoolWithdrawHidden | WITHDRAW-HIDDEN | 1 | 36,401,601 | 14,060,541 | 22,341,060 | - | - | - | 0xd8f7efd5f148d3532650568662fd54fdaaeee7b11ae4a2a6bd5bb921d8df14bc
 k4-precompile-p2-all-A0C1L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 28,500,372 | 6,104,232 | 22,396,140 | 6,069,892 | 22,396,140 | OVER | 0xab1f7d7a4d306f5f4d7e8012cfab2c821b1fbe189701f42e75380fd26727bba5
 k4-precompile-p2-all-A0C1L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,216,664 | 13,216,664 | 0 | 13,214,616 | 685,440 | no | 0xe2154faa5cddfec7dc316712eaca93459566e73476f27e8c379049c7f16c45e2
 k4-precompile-p2-all-A0C1L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 2,228,122 | 1,053,082 | 1,175,040 | 1,037,770 | 1,175,040 | OVER | 0x90c329ce4b159d3925cc96501b090496f8781e3a2631d5a474faf5bb1d58a6f3
@@ -155,7 +161,7 @@ k12-precompile-mds-chain-A1C1L1U1 | 5 | mtxPoolLink | LINK | 0 | 30,542,879 | 9,
 k12-precompile-mds-chain-A1C1L1U1 | 4 | mtxPoolWithdrawStepB | NOTE-OUT | 0 | 32,231,203 | 10,716,343 | 21,514,860 | 13,949,848 | 21,514,860 | no | 0x35ae92aab817022cbe2ec2d97c454a6e879d8d97d970a35b23648fceb27cf418
 k12-precompile-mds-chain-A1C1L1U1 | 6 | poolExclude | none | 2 | 966,375 | 966,375 | 0 | - | - | - | 0x2aae17590c63fe8f6b323939807d13bad6ffcc264e53a74cc614b6ff4fca61d2
 k12-precompile-mds-chain-A1C1L1U1 | x0 | mtxPoolDepositPublic | none | 0 | 2,795,986 | 1,730,482 | 1,065,504 | 1,688,336 | 1,566,720 | no | 0xaa28ff368fca2d227e813390ea5383c66cfb9f15b043a051b8b37eedbbc87cfa
-k12-precompile-mds-chain-A1C1L1U1 | 7 | mtxPqzPoolExclude | none | 2 | 1,159,521 | 1,061,601 | 97,920 | - | - | - | 0x8a6524ae372fc4eb1fc026eff7e9126451b19424543f869b91013b49e786ca7f
+k12-precompile-mds-chain-A1C1L1U1 | 7 | mtxPqzPoolExclude | none | 2 | 1,159,521 | unknown (1,061,601 | or 97,920) | - | - | - | 0x8a6524ae372fc4eb1fc026eff7e9126451b19424543f869b91013b49e786ca7f
 k12-precompile-mds-chain-A1C1L1U1 | x1 | mtxPoolDepositPublic | none | 0 | 2,796,249 | 1,730,745 | 1,065,504 | 1,688,336 | 1,566,720 | no | 0xd10b22204195ca1e2beb0d14eb6d337a871b37e4edaf559b1fc487b923aeef55
 k12-precompile-p2-chain-A1C1L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,156,744 | 11,760,604 | 22,396,140 | 6,075,633 | 22,396,140 | OVER | 0x3a26a8364eb06ed45a6dd31cb1486a292116b576baa9dcc629634374556fe6ae
 k12-precompile-p2-chain-A1C1L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 2 | 20,172,457 | 13,239,192 | 6,933,265 | 13,235,096 | 7,344,000 | no | 0x796aa7bde186e6fbbc31f7b52dcaea8ec05d58419ad3e4ad0bcf29c856018242
@@ -164,15 +170,15 @@ k12-precompile-p2-chain-A1C1L0U1 | 3 | mtxPoolWithdrawStepA | WITHDRAW-COMMIT | 
 k12-precompile-p2-chain-A1C1L0U1 | 4 | mtxPoolWithdrawStepB | NOTE-OUT | 0 | 31,881,590 | 10,366,730 | 21,514,860 | 13,962,136 | 21,514,860 | no | 0xc435a45dbe3dfb8ac8e09e952d43a12eceef36581edf25c8e43e63959a7cd526
 k12-precompile-p2-chain-A1C1L0U1 | 5 | poolExclude | none | 1 | 1,296,455 | 1,319,687 | -23,232 | 1,315,377 | 0 | no | 0x4b0b4b970f412a035c5923b7fe4ffcd3d2ed646b364388d17f50f193b2705e02
 k12-precompile-p2-chain-A1C1L0U1 | x0 | mtxPoolDepositPublic | none | 0 | 9,654,238 | 8,197,054 | 1,457,184 | 2,501,356 | 1,566,720 | OVER | 0x76b6d634b6a8ce3d953239637fc691a402d9a4940739b376ebb7ead438a468ae
-k12-precompile-p2-chain-A1C1L0U1 | 6 | mtxPqzPoolExclude | none | 1 | 1,469,717 | 1,395,029 | 74,688 | - | - | - | 0xcfe28715935d54e7b2dd6ff96c14c70ce411a0691802be00342f2e7850d23b3e
+k12-precompile-p2-chain-A1C1L0U1 | 6 | mtxPqzPoolExclude | none | 1 | 1,469,717 | unknown (1,395,029 | or 74,688) | - | - | - | 0xcfe28715935d54e7b2dd6ff96c14c70ce411a0691802be00342f2e7850d23b3e
 k12-precompile-p2-chain-A1C1L0U1 | x1 | mtxPoolDepositPublic | none | 0 | 9,251,856 | 8,186,352 | 1,065,504 | 2,501,356 | 1,566,720 | OVER | 0xacef60d80340d139d635205511675d8258534b4913728b5d4dec2c40066fccf8
-k13-precompile-mds-chain-A1C1L1U1 | 0 | mtxPoolDepositHidden | op 1 | 1 | 29,365,935 | 22,787,820 | 6,578,115 | - | - | - | 0x609282593c8b50b92c7f048c15d0bdbb950e7ad1977f81d8a04912b4d2a488bb
+k13-precompile-mds-chain-A1C1L1U1 | 0 | mtxPoolDepositHidden | op 1 | 1 | 29,365,935 | 6,578,115 | 22,787,820 | - | - | - | 0x609282593c8b50b92c7f048c15d0bdbb950e7ad1977f81d8a04912b4d2a488bb
 k13-precompile-mds-chain-A1C1L1U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,007,768 | 13,007,768 | 0 | - | - | - | 0x5515a787cf5bcf1ed7b911f2635a1c35dd1fbcdeb1e44ea3d05b6cd40bb217ad
-k13-precompile-mds-chain-A1C1L1U1 | 2 | mtxPoolDepositPublic | none | 2 | 3,270,085 | 1,726,597 | 1,543,488 | - | - | - | 0xa23c33a35f24aef27a5caa28ff7ad85fa1cbf7da2303146503402a7ba4fb93b4
-k13-precompile-mds-chain-A1C1L1U1 | 3 | mtxPoolWithdrawStepA | WITHDRAW-COMMIT | 1 | 14,236,890 | 13,323,160 | 913,730 | - | - | - | 0xd1adc08a69c6b23880444c2811bb984ca07a7504083e1d90568fd73cffe24742
-k13-precompile-mds-chain-A1C1L1U1 | 5 | mtxPoolLink | LINK | 0 | 30,540,650 | 20,987,010 | 9,553,640 | - | - | - | 0x61d78d0239e56858eaef10493b22ca33b13bd3b2bbf48a9a27bdabf194cc6ea5
-k13-precompile-mds-chain-A1C1L1U1 | 4 | mtxPoolWithdrawStepB | NOTE-OUT | 0 | 32,238,655 | 21,514,860 | 10,723,795 | - | - | - | 0x6d69e5d892e85926f623ba3d21d9056a0c79eca108c20de2db16d2835b6b4ebd
+k13-precompile-mds-chain-A1C1L1U1 | 2 | mtxPoolDepositPublic | none | 2 | 3,270,085 | unknown (1,726,597 | or 1,543,488) | - | - | - | 0xa23c33a35f24aef27a5caa28ff7ad85fa1cbf7da2303146503402a7ba4fb93b4
+k13-precompile-mds-chain-A1C1L1U1 | 3 | mtxPoolWithdrawStepA | WITHDRAW-COMMIT | 1 | 14,236,890 | unknown (13,323,160 | or 913,730) | - | - | - | 0xd1adc08a69c6b23880444c2811bb984ca07a7504083e1d90568fd73cffe24742
+k13-precompile-mds-chain-A1C1L1U1 | 5 | mtxPoolLink | LINK | 0 | 30,540,650 | 9,553,640 | 20,987,010 | - | - | - | 0x61d78d0239e56858eaef10493b22ca33b13bd3b2bbf48a9a27bdabf194cc6ea5
+k13-precompile-mds-chain-A1C1L1U1 | 4 | mtxPoolWithdrawStepB | NOTE-OUT | 0 | 32,238,655 | 10,723,795 | 21,514,860 | - | - | - | 0x6d69e5d892e85926f623ba3d21d9056a0c79eca108c20de2db16d2835b6b4ebd
 k13-precompile-mds-chain-A1C1L1U1 | 6 | poolExclude | none | 2 | 966,410 | 966,410 | 0 | - | - | - | 0xb40ea8f27c091e9d27b582a3ac17f91db3f7f02a099e1e31a193488d80510f23
-k13-precompile-mds-chain-A1C1L1U1 | x0 | mtxPoolDepositPublic | none | 0 | 2,796,160 | 1,730,656 | 1,065,504 | - | - | - | 0x81634d592f8ceda37705180d623a39ad7b8e5e8a35e67e3881ad65ca946f65c8
-k13-precompile-mds-chain-A1C1L1U1 | 7 | mtxPqzPoolExclude | none | 2 | 1,159,568 | 1,061,648 | 97,920 | - | - | - | 0x0fd923c5e330a5955410ac645859334da2a06c2df5082a9e737a553c91d8a72d
-k13-precompile-mds-chain-A1C1L1U1 | x1 | mtxPoolDepositPublic | none | 0 | 2,796,147 | 1,730,643 | 1,065,504 | - | - | - | 0x596209986eb9b6db7ce5b07fb920d317b2ecbae2cf2c536211b18f315abac9fb
+k13-precompile-mds-chain-A1C1L1U1 | x0 | mtxPoolDepositPublic | none | 0 | 2,796,160 | unknown (1,730,656 | or 1,065,504) | - | - | - | 0x81634d592f8ceda37705180d623a39ad7b8e5e8a35e67e3881ad65ca946f65c8
+k13-precompile-mds-chain-A1C1L1U1 | 7 | mtxPqzPoolExclude | none | 2 | 1,159,568 | unknown (1,061,648 | or 97,920) | - | - | - | 0x0fd923c5e330a5955410ac645859334da2a06c2df5082a9e737a553c91d8a72d
+k13-precompile-mds-chain-A1C1L1U1 | x1 | mtxPoolDepositPublic | none | 0 | 2,796,147 | unknown (1,730,643 | or 1,065,504) | - | - | - | 0x596209986eb9b6db7ce5b07fb920d317b2ecbae2cf2c536211b18f315abac9fb

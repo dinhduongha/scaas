@@ -475,6 +475,72 @@ def release_faces(out):
     return bad
 
 
+# L2 review G-6: the build `run` validated, read once (contract -> its artifact's deployedBytecode), and compared with the
+# code at each address the release loop deploys, so no later read of another directory can publish another build
+PIN = {}
+
+
+def pin_release(out, set_sol=None):
+    """Pins the release build of `out`: the faces of kinds 5 and 13 via-IR (controller call 21), every release's face,
+    modules and libraries present, and each one compiled over PqzSet.sol compiled over this run's set. Refuses by name."""
+    bad = release_faces(out)
+    if bad:
+        raise SystemExit(
+            f"EVM_OUT={OUT_DIR}: {', '.join(bad)} not a via-IR build: a run deploys the release build "
+            "(FOUNDRY_OUT=<dir> script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol, "
+            "then EVM_OUT=<dir>; controller call 21)"
+        )
+    with open(set_sol or os.path.join(ROOT, "pqz-core/params/sets", K.SET, "PqzSet.sol"), "rb") as f:
+        want = "0x" + keccak256(f.read()).hex()
+    pin, other = {}, []
+    for kind, name in RELEASES:
+        mods = kind_modules(kind)
+        for n, src in [(name, name)] + [(m, s) for s, m in mods] + [(x, x) for x in release_closure(kind, name)]:
+            if n in pin:
+                continue
+            j = json.load(open(os.path.join(out, src + ".sol", n + ".json")))
+            pin[n] = j["deployedBytecode"]
+            s = j["metadata"]["sources"].get("src/pqz/PqzSet.sol")
+            other += [n] if s and s["keccak256"] != want else []
+    if other:
+        raise SystemExit(f"RELEASE_BUILD_OF_ANOTHER_SET EVM_OUT={OUT_DIR}: {', '.join(other)} not built at {K.SET}")
+    PIN.update(pin)
+
+
+def code_differs(name, a, code, libs):
+    """Why `code`, read at `a`, is not the pinned build's runtime of `name`; "" when it is. The immutables are skipped, a
+    link holds the address of `libs` (skipped when `libs` is None: a reused deploy), and a library's leading PUSH20 its own address."""
+    d = PIN[name]
+    want, skip = d["object"].removeprefix("0x"), [p for r in d.get("immutableReferences", {}).values() for p in r]
+    for ls in d.get("linkReferences", {}).values():
+        for ln, pos in ls.items():
+            for p in pos:
+                skip += [p] if libs is None else []
+                want = (
+                    want[: 2 * p["start"]]
+                    + (ZERO if libs is None else libs[ln])[2:].lower()
+                    + want[2 * (p["start"] + p["length"]) :]
+                )
+    want, got = bytearray.fromhex(want), bytearray(code)
+    if len(want) != len(got):
+        return f"{len(got):,} B of code, the validated build's {len(want):,} B"
+    if want[:21] == b"\x73" + bytes(20):
+        want[1:21] = bytes.fromhex(a[2:])
+    for p in skip:
+        z = slice(p["start"], p["start"] + p["length"])
+        want[z] = got[z] = bytes(p["length"])
+    at = next((i for i, (x, y) in enumerate(zip(want, got)) if x != y), None)
+    return "" if at is None else f"differs from the validated build at byte {at:,} of {len(want):,}"
+
+
+def require_pinned(name, a, libs):
+    """Stops the run when the code at `a` is not the pinned build's `name` (L2 review G-6)."""
+    why = code_differs(name, a, code_bytes(a), libs)
+    if why:
+        check(False, f"RELEASE_CODE_MISMATCH {name} at {a}: {why}")
+        raise SystemExit(f"RELEASE_CODE_MISMATCH {name} at {a}: {why}")
+
+
 PROVEN = []  # group 3h T65: (op, statement, proof) of every proof this run made, in order
 
 
@@ -630,6 +696,19 @@ def rpc(method, params=()):
     if "error" in r:
         raise RuntimeError(f"{method}: {json.dumps(r['error'])[:600]}")
     return r["result"]
+
+
+def revert_data(msg):
+    """The revert data (hex, no 0x) in an eth_call's error text as `rpc` raises it: its `data` field, as the node answers
+    it (`0x…`, or `Reverted 0x…`); None for an answer without it (a transport error, a gas limit, a plain message)."""
+    m = re.search(r'"data":\s*"(?:Reverted )?0x([0-9a-fA-F]{8,})', msg)
+    return m and m.group(1).lower()
+
+
+def named_error(want):
+    """A named refusal's data: `want` a canonical error signature, or (signature, argument words...)."""
+    name, *args = (want,) if isinstance(want, str) else want
+    return (sel(name) + b"".join(W(a) for a in args)).hex()
 
 
 # ------------------------------------------------------------------ ABI (enough for these contracts)
@@ -1884,6 +1963,10 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
             _, ml = D.linked(mn, src)
             libs += [x for x in ml if x not in libs]
             ms.append(D.deploy2(mn, encs(["w", "b"], [fac, core_args(kind)]), f"module {mn}", src=src))
+            require_pinned(mn, ms[-1], D.libs)
+        for ln, la in D.libs.items():
+            if la in libs:
+                require_pinned(ln, la, D.libs)
         libs += ms
         hashes = [keccak256(code_bytes(a)) for a in libs]
         env = [reg, 0, 0, deps, [], libs, hashes]
@@ -1907,7 +1990,9 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
             f"deployTokenImplementation(kind {kind}, 1) {name}",
         )
         lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower() and len(x["topics"]) == 4)
-        log(f"      {name} release at 0x{lg['topics'][3][-40:]} ({int(r['gasUsed'], 16):,} gas)")
+        at = "0x" + lg["topics"][3][-40:]
+        log(f"      {name} release at {at} ({int(r['gasUsed'], 16):,} gas)")
+        require_pinned(name, at, D.libs)
     for kind in [k for k, _ in RELEASES if k and k not in SKIP_KINDS]:
         sd.send(
             fac,
@@ -1918,13 +2003,7 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
 
 def run(kd, kr, ke):
     t0 = time.time()
-    bad = release_faces(os.path.join(EVM, OUT_DIR))
-    if bad:
-        raise SystemExit(
-            f"EVM_OUT={OUT_DIR}: {', '.join(bad)} not a via-IR build: a run deploys the release build "
-            "(FOUNDRY_OUT=<dir> script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol, "
-            "then EVM_OUT=<dir>; controller call 21)"
-        )
+    pin_release(os.path.join(EVM, OUT_DIR))
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])

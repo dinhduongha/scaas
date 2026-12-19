@@ -4,6 +4,8 @@ Run: python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py"""
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -169,19 +171,31 @@ class Rel(FakeSession):
 
 
 class FakeD:
+    libs = {}
+
     def linked(self, name, src=None):
-        return b"\xc0\xde", []
+        return b"\xc0\xde", list(self.libs.values())
 
     def deploy2(self, *a, **k):
         return "0x" + "33" * 20
 
 
-def release_run(word, zero_dep, skip=()):
+FACE = "0x" + "ab" * 20  # the release's address: `Rel`'s event's last topic
+
+
+def pins(code="01"):
+    return {n: {"object": "0x" + code} for _, n in e2e.RELEASES}
+
+
+def release_run(word, zero_dep, skip=(), pin=None, code=None):
     ch, sd = Chain(word), Rel()
-    e2e.call, e2e.code_bytes = ch.call, lambda a: e2e.PG.sink_code(UID, C) if a == SINK else b"\x01"
+    e2e.PIN.clear()
+    e2e.PIN.update(pin or pins())
+    e2e.call = ch.call
+    e2e.code_bytes = lambda a: e2e.PG.sink_code(UID, C) if a == SINK else (code or {}).get(a, b"\x01")
     e2e.SETC, e2e.ZERO_DEP, e2e.SKIP_KINDS = C, zero_dep, skip
     e2e.require_release_gas = e2e.compliance_registry_codehash = lambda *a: bytes(32)
-    e2e.kind_modules = lambda k: []
+    e2e.kind_modules = lambda k: [("Mods", "ModA")] if k == 4 and "ModA" in e2e.PIN else []
 
     def first_key():
         sd.order.append("first proven registration")
@@ -224,6 +238,126 @@ def test_publishOrder_everyPath_e2e():
     assert e2e.pqz_deps(PQV, SINK) == [PQV, SINK]
 
 
+def test_release_bytes_at_the_point_of_use():
+    """G-6: a deployed module or face whose code is not the pinned build's stops the run by name, the immutables and the
+    links accounted for: a module of another build before its env is published, a face before its kind is enabled; the
+    control, the pinned bytes with an immutable set and a library linked, publishes."""
+    lib, mod = "0x" + "11" * 20, "0x" + "33" * 20
+    ph = "__$" + "0" * 34 + "$__"
+    pin = pins()
+    pin["ModA"] = {
+        "object": "0xaabb" + "00" * 32 + "cc" + ph + "dd",
+        "immutableReferences": {"7": [{"start": 2, "length": 32}]},
+        "linkReferences": {"src/L.sol": {"LibA": [{"start": 35, "length": 20}]}},
+    }
+    # a library's own address in its runtime (PUSH20 at byte 0, zero in the artifact)
+    pin["LibA"] = {"object": "0x73" + "00" * 20 + "3014"}
+    own = lambda a: bytes.fromhex("73" + a[2:] + "3014")  # noqa: E731
+    good = bytes.fromhex("aabb" + "42" * 32 + "cc" + lib[2:] + "dd")
+    FakeD.libs = {"LibA": lib}
+    order, err = release_run(C["POOL_SELFTEST"], True, pin=pin, code={mod: good, lib: own(lib)})
+    assert err == "" and "setTokenKindEnabled(4, true)" in order, (err, order)
+    for what, bad in (
+        ("a byte", good[:-1] + b"\xde"),
+        ("another library", good.replace(bytes.fromhex(lib[2:]), b"\x12" * 20)),
+        ("a longer build", good + b"\x00"),
+        ("no code", b""),
+    ):
+        order, err = release_run(C["POOL_SELFTEST"], True, pin=pin, code={mod: bad, lib: own(lib)})
+        assert err.startswith("RELEASE_CODE_MISMATCH ModA"), (what, err)
+        assert not [x for x in order if "publishTokenEnv(kind 4" in x], (what, order)
+    order, err = release_run(C["POOL_SELFTEST"], True, pin=pin, code={mod: good, lib: own(mod)})
+    assert err.startswith("RELEASE_CODE_MISMATCH LibA") and not [x for x in order if "publishTokenEnv" in x], (
+        err,
+        order,
+    )
+    FakeD.libs = {}
+    order, err = release_run(C["POOL_SELFTEST"], True, code={FACE: b"\x02"})
+    assert err.startswith("RELEASE_CODE_MISMATCH NormalToken") and not [x for x in order if "Enabled" in x], (
+        err,
+        order,
+    )
+
+
+def test_pin_release_is_the_sets_build():
+    """G-6: the pins are the build `run` validated, once: the release faces via-IR, every PQZ face and module compiled with
+    this set's PqzSet.sol; another set's build and a default-profile one are refused by name."""
+    e2e.EVM = e2e.os.path.join(HERE, "../..")
+    src = "pragma solidity; // the set\n"
+    e2e.kind_modules = lambda k: [("Mods", f"M{k}")]
+    e2e.link_names = lambda *a: []
+    with tempfile.TemporaryDirectory() as t:
+        set_sol = os.path.join(t, "PqzSet.sol")
+        open(set_sol, "w").write(src)
+
+        def put(n, sf, ir, setc=src):
+            os.makedirs(os.path.join(t, sf + ".sol"), exist_ok=True)
+            j = {
+                "metadata": {
+                    "settings": {"viaIR": ir},
+                    "sources": {"src/pqz/PqzSet.sol": {"keccak256": "0x" + e2e.keccak256(setc.encode()).hex()}},
+                },
+                "deployedBytecode": {"object": "0x" + n.encode().hex()},
+            }
+            json.dump(j, open(os.path.join(t, sf + ".sol", n + ".json"), "w"))
+
+        for k, n in e2e.RELEASES:
+            put(n, n, n in e2e.RELEASE_FACES)
+            put(f"M{k}", "Mods", False)
+        e2e.PIN.clear()
+        e2e.pin_release(t, set_sol)
+        assert e2e.PIN["WrappedPqzToken"]["object"] == "0x" + b"WrappedPqzToken".hex() and len(e2e.PIN) == 10
+        for n, sf in (("NormalPqzRegulatedToken",) * 2, ("M12", "Mods")):
+            put(n, sf, False, src + "// another set\n")
+            e2e.PIN.clear()
+            try:
+                e2e.pin_release(t, set_sol)
+                err = ""
+            except SystemExit as x:
+                err = str(x)
+            assert err.startswith("RELEASE_BUILD_OF_ANOTHER_SET") and n in err and not e2e.PIN, (n, err)
+            put(n, sf, False)
+        put("WrappedPqzToken", "WrappedPqzToken", False)
+        try:
+            e2e.pin_release(t, set_sol)
+            err = ""
+        except SystemExit as x:
+            err = str(x)
+        assert "not a via-IR build" in err and not e2e.PIN, err
+
+
+def test_one_artifact_directory():
+    """G-6: importing pq_verifiers.py (as `run` does, after its release-build check) leaves the run's artifact directory:
+    an artifact read after it comes from EVM_OUT; as a script it takes FOUNDRY_OUT."""
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, "Only.sol"))
+        json.dump({"bytecode": {"object": "0xc0de"}}, open(os.path.join(t, "Only.sol", "Only.json"), "w"))
+        py = (
+            f"import sys; sys.path[:0] = [{HERE!r}, {os.path.dirname(HERE)!r}]; import e2e as E; import pq_verifiers as P; "
+            "assert P.E is E; print(E.artifact('Only')[0])"
+        )
+        for fo in ({}, {"FOUNDRY_OUT": "out"}):
+            env = {k: v for k, v in os.environ.items() if k != "FOUNDRY_OUT"} | {"EVM_OUT": t} | fo
+            r = subprocess.run([sys.executable, "-I", "-c", py], env=env, capture_output=True, text=True)
+            assert r.stdout == "c0de\n", r.stderr[-400:]
+        # the script: its wrapper address is of FOUNDRY_OUT's build, which is not there: refused, never another directory's
+        cmd = [
+            sys.executable,
+            "-I",
+            os.path.join(HERE, "../pq_verifiers.py"),
+            "address",
+            "0",
+            "0x" + "12" * 20,
+            "200000",
+        ]
+        env = dict(os.environ, FOUNDRY_OUT=t)
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        assert r.returncode != 0 and os.path.join(t, "MlDsa.sol") in r.stderr, (r.returncode, r.stderr[-400:])
+
+
+test_one_artifact_directory()
 test_e2e_registers_before_kind5()
 test_publishOrder_everyPath_e2e()
+test_release_bytes_at_the_point_of_use()
+test_pin_release_is_the_sets_build()
 print("ok")

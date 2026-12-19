@@ -257,18 +257,28 @@ def classify(row, ans, control_landed):
     return "REFUSED_CAP" if control_landed else "NO_CONTROL"
 
 
-def gas(receipt, block, trace, registry, ua, verifiers):
-    """(regular, state, authorization, verifiers) of a transaction alone in its block. receipt gasUsed = regular + state;
-    the block's gasUsed = max(regular, state); the trace's top frame says which is the regular one (its gasUsed is regular
-    gas). The authorization = the registry frame `requireAuthorized(ua, ...)` of the depositor `ua` (trace_transaction's
-    frames), verifiers = the frames of the registry's `verifiers` under it."""
+def split(receipt, block, trace):
+    """(regular, state) of a transaction alone in its block (refused otherwise). receipt gasUsed = regular + state; the
+    block's gasUsed = max(regular, state); the trace's top frame says which is the regular one (its gasUsed is regular
+    gas). No trace (None): the part over 2^24 is the state one (EIP-7825 caps the regular gas), else (None, None)."""
     if int(receipt["transactionIndex"], 16) != 0 or len(block["transactions"]) != 1:
         raise ValueError("GAS_NOT_ALONE: the transaction is not alone in its block")
     tot, mx = int(receipt["gasUsed"], 16), int(block["gasUsed"], 16)
     lo = tot - mx
-    used = lambda f: int((f.get("result") or {}).get("gasUsed", "0x0"), 16)  # noqa: E731
+    if trace is None:
+        return (lo, mx) if mx > CAP else (None, None)
     top = used(next(f for f in trace if not f["traceAddress"]))
-    regular, state = (mx, lo) if abs(top - mx) <= abs(top - lo) else (lo, mx)
+    return (mx, lo) if abs(top - mx) <= abs(top - lo) else (lo, mx)
+
+
+def used(f):
+    return int((f.get("result") or {}).get("gasUsed", "0x0"), 16)
+
+
+def gas(receipt, block, trace, registry, ua, verifiers):
+    """(regular, state, authorization, verifiers) of a transaction alone in its block (`split`). The authorization = the registry frame `requireAuthorized(ua, ...)` of the depositor `ua` (trace_transaction's
+    frames), verifiers = the frames of the registry's `verifiers` under it."""
+    regular, state = split(receipt, block, trace)
     to = lambda f: (f["action"].get("to") or "").lower()  # noqa: E731
     want = SEL_AUTH + ua.removeprefix("0x")
     reg = [f for f in trace if to(f) == registry.lower() and f["action"].get("input", "").startswith(want)]

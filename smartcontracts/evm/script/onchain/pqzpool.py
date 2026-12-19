@@ -32,7 +32,6 @@ seeds only. UNAUDITED."""
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -145,9 +144,17 @@ def self_test():
         os.utime(bins["pv"], None)
         os.utime(bins["pp"], (old - 10, old - 10))
         want(refused("PQZ_PROVE_STALE", pv=bins["pv"], pp=bins["pp"]), "a stale pqz_prove refused")
-    want(
-        classify('{"data": "0x5c01f5a7"}', None)[0], "any refusal counts where no error is named (an OFFCHAIN verdict)"
-    )
+    mis = "0x" + _kc(b"PqzVerdictMismatch(uint8)")[:4].hex()
+    field = lambda i: f'{{"code": -32015, "data": "Reverted {mis}{i:064x}"}}'  # noqa: E731
+    v4 = ("PqzVerdictMismatch(uint8)", 4)
+    want(classify(field(4), v4)[0], "the verdict's refusal, the proof's field")
+    want(not classify(field(3), v4)[0], "another field of the verdict refused as unexpected")
+    for m in (
+        '{"code": -32000, "message": "gas limit 0x1c9c3805 exceeded"}',
+        "eth_call: timed out",
+        f'{{"data": "{mis}"}}',
+    ):
+        want(not classify(m, v4)[0], f"no contract refusal: {m}")
     want(not classify("ran", "PoolDisabled()")[0], "a call that ran is no refusal")
     sel = "0x" + _kc(b"PoolDisabled()")[:4].hex()
     want(classify(f'... "data": "{sel}"', "PoolDisabled()") == (True, sel), "the named error's selector")
@@ -166,14 +173,15 @@ def _kc(b):
 
 def classify(msg, want):
     """An eth_call's answer `msg` (its error text, or "ran") against the named error `want` (a canonical signature, or
-    None for any refusal): (refused as expected, the revert selector seen)."""
+    (signature, argument words...)): (refused as expected, the revert selector seen). Only the node's revert data counts
+    (review G-10): a transport error, a gas limit or another refusal is no expected one."""
     if msg == "ran":
         return False, "ran"
-    m = re.search(r'"data":\s*"(0x[0-9a-fA-F]{8})', msg) or re.search(r"(0x[0-9a-fA-F]{8})", msg)
-    got = m.group(1).lower() if m else msg[-80:]
-    if want is None:
-        return True, got
-    return got == "0x" + _kc(want.encode())[:4].hex(), got
+    sys.path.insert(0, os.path.join(EVM, "script/pqz"))
+    import e2e as _E  # noqa: E402
+
+    d, w = _E.revert_data(msg), _E.named_error(want)
+    return bool(d) and (d == w if isinstance(want, tuple) else d.startswith(w)), "0x" + d[:8] if d else msg[-80:]
 
 
 # ------------------------------------------------------------------ the run (a phase: one e2e deploy, its tokens)
@@ -222,12 +230,12 @@ def neg(to, data, want, what, frm=None, tok=None):
             "gas": 0,
             "status": 2 if ok else 0,
             "what": f"negative: {lab[0]}-k{lab[1]} {what}",
-            "expected": want or "a refusal (the verdict)",
+            "expected": str(want),
             "got": got,
             "script": Q.GROUP,
         }  # fmt: skip
     )
-    E.check(ok, f"negative {lab[0]}-k{lab[1]} {what}: {want or 'refused'} (got {got})")
+    E.check(ok, f"negative {lab[0]}-k{lab[1]} {what}: {want} (got {got})")
     return ok
 
 
@@ -397,6 +405,13 @@ def regulated_admission(t, data):
 
 U = [None]
 DEPOSIT_HIDDEN_TH = None
+H_ENVELOPE, BUNDLE = 17, 1  # pqz-stmt's header word of the binding; a single transfer's mode (PqzCore._bindMode, D15)
+
+
+def bound_statement(st, binding):
+    """A direct call's statement `st` under an envelope's `binding`: header word 17 `keccak256(abi.encode(binding, mode))`."""
+    w = E.keccak256(binding + E.W(BUNDLE))
+    return st[: 32 * H_ENVELOPE] + w + st[32 * (H_ENVELOPE + 1) :]
 
 
 def twin_step1(rows, r):
@@ -406,14 +421,19 @@ def twin_step1(rows, r):
     ps = f["inputs"]
     tv, cv, dv = P.val(ps[0], a["t"]), P.val(ps[1], a["commitment"]), P.val(ps[2], a["delivery"])
     got = E.dec_bytes(E.call(rows.t, P.TOK.cd("poolDepositHiddenStatement", tv, cv, dv, E.ZERO32)))
-    rows.stmt_ok(r, got)
+    base, _ = rows.stmt_ok(r, got)
     dep = rows.by_ua[a["t"]["fromUA"].lower()]
     fee = 1_000
     P.give(SD[0], rows.t, dep.ua, 10 * fee)
     n = int(E.call(rows.t, E.cd("mtxNonce(bytes32,uint256)", ["w", "w"], dep.ua, 0)), 16)
     env = [dep.ua, 0, n, int(time.time()) + 3600, 0x20, 0, fee, 0]
-    binding = E.hb(E.call(rows.t, E.cd(f"envelopeBinding({E.UMTX_S})", [E.MTX], [dep.ua, b""] + env[1:])))
-    st = E.dec_bytes(E.call(rows.t, P.TOK.cd("poolDepositHiddenStatement", tv, cv, dv, binding)))
+    # review F-4: the bound statement is the row file's with its envelope word rebuilt here, and the token must agree
+    binding = E.ua_binding(rows.t, E.CTX, [dep.ua, b""] + env[1:])
+    st = bound_statement(base, binding)
+    if E.dec_bytes(E.call(rows.t, P.TOK.cd("poolDepositHiddenStatement", tv, cv, dv, binding))) != st:
+        raise RuntimeError(
+            f"STATEMENT_MISMATCH row {r['k']} step 1's twin: the token's bound statement is not this one"
+        )
     E.check(st != got, f"row {r['k']} step 1's twin: the envelope's binding changes the statement")
     wit = P.step1_witness(rows.t, r["depositNo"], st, dep, rows.tk)
     proof = rows.pq.prove(1, st, wit)
@@ -739,6 +759,7 @@ def phase(net, rpc, ph, reuse=None):
         if reuse:  # a rerun on an earlier phase's deploy (pool_e2e's `reuse`, this group's flows)
             reg, P.FAC[0] = reuse.split(",")
             E.set_ctx(int(E.rpc("eth_chainId"), 16), E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
+            P.require_release(P.FAC[0])
             on_deploy(reg)
         else:
             E.run(*(int(k, 0) for k in (os.environ.get("E2E_KEYS") or "1,2,3").split(",")))

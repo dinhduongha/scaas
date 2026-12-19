@@ -39,6 +39,9 @@ VEC = os.path.join(ROOT, "smartcontracts/vectors/pqz-pool")
 sys.path.insert(0, os.path.join(ROOT, "pqz-core/params/sets"))
 import gen_pool_hash as GH  # noqa: E402  (the reference permutation; not the plugin's code)
 
+sys.path.insert(0, os.path.join(EVM, "script/onchain"))
+from ragequitfit import split  # noqa: E402  (a receipt's regular and state gas)
+
 MAX_SHIELDED, FUND, MAX_FEE = 1 << 60, 1 << 50, 1 << 32
 DENOMS = [1_000_000, 1_000_000_000]
 GAS = []  # (token, entry, relation, tx, regular, state, total) per accepted call
@@ -561,20 +564,29 @@ class Rows:
         return json.load(open(os.path.join(self.d, SET, r["rowFile"])))
 
     def stmt_ok(self, r, got):
+        """The row file's statement, and its proof. The node's answer is compared with it and never used: a mismatch stops
+        the token's rows before anything is decrypted, proved or sent (review F-4)."""
         f = self.file(r)
         st = bytes.fromhex(f["stmt"][2:])
-        E.check(
-            got == st,
-            f"{self.tk['variant']} row {r['k']} {r['entry']}: the token's statement view = the stage's ({len(st):,} B)",
-        )
+        what = f"{self.tk['variant']} row {r['k']} {r['entry']}: the token's statement view = the stage's"
+        if got != st:
+            raise RuntimeError(f"STATEMENT_MISMATCH {what}")
+        E.check(True, f"{what} ({len(st):,} B)")
         return st, bytes.fromhex(f["proof"][2:]) if f.get("proof") else None
 
     def send(self, r, data, what, to=None):
-        """`data` sent alone in a block of its own (transactionIndex 0), then its receipt's gas recorded."""
+        """`data` sent alone in a block of its own, then its gas recorded: the split from the trace, None where the node
+        answers no trace and neither part is over the regular cap (review G-7)."""
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         blk = int(E.rpc("eth_blockNumber"), 16)
         rc = self.sd.send(to or self.t, data, f"{self.tk['variant']} row {r['k']} {what}")
-        E.check(rc["transactionIndex"] == "0x0", f"row {r['k']}: alone in its block (transactionIndex 0)")
+        b = E.rpc("eth_getBlockByNumber", [rc["blockNumber"], False])
+        E.check(b["transactions"] == [rc["transactionHash"]], f"row {r['k']}: alone in its block")
+        try:
+            tr = E.rpc("trace_transaction", [rc["transactionHash"]])
+        except RuntimeError:
+            tr = None
+        regular, state = split(rc, b, tr)
         GAS.append(
             dict(
                 token=self.tk["variant"],
@@ -583,7 +595,8 @@ class Rows:
                 relation=r["relation"],
                 tx=rc["transactionHash"],
                 gasUsed=int(rc["gasUsed"], 16),
-                blockGasUsed=int(E.rpc("eth_getBlockByNumber", [rc["blockNumber"], False])["gasUsed"], 16),
+                regular=regular,
+                state=state,
                 pre=blk,
                 extra={k: v for k, v in rc.items() if "gas" in k.lower() and k not in ("gasUsed", "cumulativeGasUsed")},
                 merkle=len(r.get("merkle") or []),
@@ -663,11 +676,11 @@ class Rows:
             E.check(want in str(e), f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})")
 
     def run(self):
-        rows = list(self.tk["rows"])
-        for i in range(len(rows) - 1):  # the link lands before step B (PoolLinkPending), as PqzPoolGas replays the rows
-            if rows[i]["entry"] == "mtxPoolWithdrawStepB" and rows[i + 1]["entry"] == "mtxPoolLink":
-                rows[i], rows[i + 1] = rows[i + 1], rows[i]
-        for r in rows:
+        """The token's rows in the order they land (the stage's `order`: a link before its step B, PoolLinkPending).
+        True when every row ran and no check of them failed."""
+        n0, rows = len(E.FAILS), self.tk["rows"]
+        assert sorted(self.tk["order"]) == list(range(len(rows))), self.tk["order"]
+        for r in (rows[k] for k in self.tk["order"]):
             if r.get("refusal"):
                 self.refusal(r)
                 continue
@@ -675,7 +688,7 @@ class Rows:
                 getattr(self, "e_" + r["entry"])(r)
             except Exception as e:  # noqa: BLE001  (a row's failure is recorded; the token's later rows depend on it)
                 E.check(False, f"{self.tk['variant']} row {r['k']} {r['entry']}: {type(e).__name__}: {str(e)[:300]}")
-                return
+                return False
             self.after(r)
             if r["entry"] in ("poolExclude", "mtxPqzPoolExclude") and not SCRIPT.get(self.tk["variant"], {}).get(
                 "depositAfterExclusion"
@@ -684,7 +697,8 @@ class Rows:
                     self.extra_public(f"after the exclusion of deposit {r['args']['depositNo']}")
                 except Exception as e:  # noqa: BLE001
                     E.check(False, f"{self.tk['variant']} a deposit after the exclusion: {type(e).__name__}: {e}")
-                    return
+                    return False
+        return len(E.FAILS) == n0
 
     # -- the entries
 
@@ -728,7 +742,8 @@ class Rows:
         """Task 28 Step 1's negatives, by eth_call at the row's own state before it is sent: one proof byte flipped and
         one statement input changed (`validUntilBlock` - 1: the entry's ctx, so the statement the token builds), each
         `ProofRejected()` on a PRECOMPILE token (a signed entry re-signed over the change; its old signature, its own
-        row, `AuthRejected()`); on an OFFCHAIN token the honest verdict kept, so refused by the verdict's check."""
+        row, `AuthRejected()`); on an OFFCHAIN token the honest verdict kept, so refused by the verdict's check, field 4
+        (proofHash) and field 3 (statementHash)."""
         bad = bytearray(proof)
         bad[len(bad) // 2] ^= 1
         bad = bytes(bad)
@@ -747,7 +762,8 @@ class Rows:
             st2, data = build(args, pf, sv, *(old or (None, None)))
             if args is a2:
                 E.check(st2 != st, f"{self.tk['variant']} row {r['k']} negative: {what} changes the statement")
-            want = "AuthRejected()" if old else ("ProofRejected()" if not off else None)
+            verdict = ("PqzVerdictMismatch(uint8)", 3 if args is a2 else 4)
+            want = "AuthRejected()" if old else (verdict if off else "ProofRejected()")
             self.refused(r, data, what, want)
 
     def refused(self, r, data, what, want):
@@ -755,12 +771,10 @@ class Rows:
             E.rpc("eth_call", [{"from": self.sd.addr, "to": self.t, "data": "0x" + data.hex()}, "latest"])
             E.check(False, f"{self.tk['variant']} row {r['k']} negative ({what}) refused: it ran")
         except RuntimeError as e:
-            m = str(e)
-            name = next((n for n, sg in ERRS.items() if E.sel(sg).hex() in m), m[-120:])
-            ok = want is None or E.sel(want).hex() in m
-            E.check(
-                ok, f"{self.tk['variant']} row {r['k']} negative ({what}): {name}" + (f", want {want}" if want else "")
-            )
+            got = E.revert_data(str(e))
+            name = next((n for n, sg in ERRS.items() if got and got.startswith(E.sel(sg).hex())), got or str(e)[-120:])
+            ok = got == E.named_error(want)
+            E.check(ok, f"{self.tk['variant']} row {r['k']} negative ({what}): {name}, want {want}")
 
     def out(self, p, r):
         """PqzPoolOutput from the statement's tail (u ‖ vRecipient ‖ [vAuditor], packed; no openings), as the forge
@@ -1017,7 +1031,8 @@ def lanes(d):
 def step1_witness(t, dep_no, st, dep, tk):
     """Op 1's witness of step 1 (R_TX to the sink): the depositor's key, the stage's encryption randomness (its seed
     keccak256("SCAAS-PQZ-L2-ENTRIES-STEP1" ‖ token ‖ be8(depositNo)), pqz_kat's Enc), the deposit and the rest. The
-    rest is decrypted from the depositor's own leg; the re-encryption must equal the statement's `out`, byte for byte."""
+    rest is decrypted from the depositor's own leg of `st`, which is the row file's statement or built from it here, never
+    a node's answer (ARCH-POS-0013, review F-4); the re-encryption must equal its `out`, byte for byte, else no witness."""
     aud = tk["auditorMode"] != 0
     H, PK, V = K.HEADER_BYTES, K.PK_BYTES, K.V_BYTES
     n = 3 if aud else 2
@@ -1029,12 +1044,12 @@ def step1_witness(t, dep_no, st, dep, tk):
     sk, ek = SCOPED[(dep.ua, t.lower())][1:] if t.lower() in OFF else (dep.s, dep.e)
     rest = K.dec(sk, out[:PK] + out[PK + V : PK + 2 * V])[2]
     bal = BAL.get(t.lower(), trivial_balance(tk))  # a later deposit's T is the last one's rest (a chain script)
-    v = bal - rest
+    v = bal - rest - int.from_bytes(st[256:288], "big")  # header word 8: an OFFCHAIN token's verifier fee (review F-6)
     BAL[t.lower()] = rest
     u, vs = K.encrypt(pks, [K.digits(x) for x in ([v, rest] + ([v] if aud else []))], r_, e1, e2)
-    E.check(
-        u + b"".join(vs) == out, f"step 1 of deposit {dep_no}: Enc(seed) = the statement's out (v {v:,}, rest {rest:,})"
-    )
+    if u + b"".join(vs) != out:
+        raise RuntimeError(f"step 1 of deposit {dep_no}: Enc(seed) is not the statement's out")
+    E.check(True, f"step 1 of deposit {dep_no}: Enc(seed) = the statement's out")
     return (
         K.i8(sk)
         + K.i16(ek)
@@ -1116,8 +1131,9 @@ def summary(path):
         f"pool_e2e | {commit} | {1 if E.FAILS else 0} | {ok} ok, {len(E.FAILS)} FAIL, {len(GAS)} accepted pool entries",
         "",
         "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037) and the",
-        "receipt's their sum; the larger is named by the pin (Task 26: test/vectors/pqz-pool-gas/<set>.json, regular as",
-        "charged `_tx`, `_state`). over = the receipt above the pin's tx + state (a finding); '-' no pin of the row.",
+        "receipt's their sum; which is which by the trace's top frame, `unknown` where the node answers none. pins: Task 26,",
+        "test/vectors/pqz-pool-gas/<set>.json (regular as charged `_tx`, `_state`). over = the receipt above the pin's",
+        "tx + state (a finding); '-' no pin of the row.",
         "token | k | entry | relation | op 13 calls | receipt | regular | state | pin tx | pin state | over | tx",
     ]
     pins = json.load(open(os.path.join(EVM, "test/vectors/pqz-pool-gas", f"{SET}.json")))
@@ -1129,16 +1145,13 @@ def summary(path):
 
 
 def gas_row(g, pins):
-    hi, lo = g["blockGasUsed"], g["gasUsed"] - g["blockGasUsed"]
     key = f"pqz_pool_{g['entry']}_{g['token'].replace('-', '_')}"
     pt, ps = pins.get(key + "_tx"), pins.get(key + "_state")
-    # the block's figure is the larger of the two; the pin says which (state larger where its state is)
-    reg, st = (lo, hi) if ps is not None and pt is not None and ps > pt else (hi, lo)
     over = "-" if pt is None else ("OVER" if g["gasUsed"] > pt + ps else "no")
-    f = lambda x: "-" if x is None else f"{x:,}"  # noqa: E731
+    f = lambda x, none="-": none if x is None else f"{x:,}"  # noqa: E731
     return (
-        f"{g['token']} | {g['k']} | {g['entry']} | {g['relation']} | {g['merkle']} | {g['gasUsed']:,} | {reg:,} | "
-        f"{st:,} | {f(pt)} | {f(ps)} | {over} | {g['tx']}"
+        f"{g['token']} | {g['k']} | {g['entry']} | {g['relation']} | {g['merkle']} | {g['gasUsed']:,} | "
+        f"{f(g['regular'], 'unknown')} | {f(g['state'], 'unknown')} | {f(pt)} | {f(ps)} | {over} | {g['tx']}"
     )
 
 
@@ -1149,6 +1162,7 @@ def reuse(addrs):
     chain = int(E.rpc("eth_chainId"), 16)
     E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     E.REG[0] = reg
+    require_release(fac)
     sk = lambda tag: E.kc("p6g-e2e-7622/", tag)  # noqa: E731
     pq = E.PQ()
     U = {}
@@ -1163,6 +1177,23 @@ def reuse(addrs):
     E.VERIFIER[0] = sd
     FAC[0] = fac
     pool(pq, sd, reg, None, U, U["aud"], None, sk, None)
+
+
+def require_release(fac):
+    """A reused factory's PQZ releases are this build's (review G-6): per enabled kind the implementation's and its body
+    modules' code (the last addresses of its env's libraries) against the pinned release build."""
+    E.pin_release(os.path.join(EVM, E.OUT_DIR))
+    ab = Abi(("OpenFactory",))
+    for kind, name in E.RELEASES:
+        v = ab.view(fac, "latestVersion", kind)
+        if not (4 <= kind and v and ab.view(fac, "tokenKindEnabled", kind)):
+            continue
+        E.require_pinned(name, ab.view(fac, "implementationOf", kind, v), None)
+        mods = E.kind_modules(kind)
+        libs = ab.view(fac, "tokenEnvOf", kind, ab.view(fac, "latestTokenEnvVersion", kind))["libs"]
+        for (_, mn), a in zip(mods, libs[-len(mods) :], strict=True):
+            E.require_pinned(mn, a, None)
+        E.check(True, f"reused release of kind {kind} {name}: its code and its {len(mods)} modules' are this build's")
 
 
 FAC = [None]
@@ -1338,7 +1369,7 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
                     SCOPED[(u, t.lower())] = (pk, s_, e_)
             if k == 13:
                 WRAPPED[t.lower()] = ROLES["tusd"]
-        E.log(f"resumed {STATE[0]}: {len(toks)} tokens, done {st['done']}, interrupted {st['started']}")
+        E.log(f"resumed {STATE[0]}: {len(toks)} tokens, done {st['done']}, to replay {st['started']}")
     else:
         seats(sd)
         # groups A, C, R run their last token; the ones before it are created without rows for the stage's plan (group
@@ -1357,15 +1388,15 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             default_token(sd, fac, aud)
     ROLES["router"] = "0x" + E.words(E.call(fac, E.cd("govRouter()", [])))[0][12:].hex()  # IOpenFactory
     run = [n for n, _, _ in toks if not ONLY[0] or n in ONLY[0]] if GROUP[0] == "B" else [toks[-1][0]]
-    run = [n for n in run if n not in st["done"] + st["started"]]
+    planned, run = run, [n for n in run if n not in st["done"]]
     save(st)
-    # a token already touched (done or cut off) no longer reads as fresh to the stage (NONTRIVIAL_T): its place in the
-    # plan is held by a fresh twin of the same variant, created without rows
+    # a token already touched no longer reads as fresh to the stage (NONTRIVIAL_T): its place in the plan is held by a
+    # fresh twin of the same variant, created without rows when it is done; a failed or cut-off one runs on the twin
     twins = {}
     for n, _, _ in toks:
         if n in st["done"] + st["started"]:
             v = next(v for v in VARIANTS + [(13, False, 0, CHAIN, True, True, True)] if vname(v) == n)
-            twins[n] = make(pq, sd, fac, aud, U, v, plan_only=True)[2]
+            twins[n] = make(pq, sd, fac, aud, U, v, plan_only=n in st["done"])[2]
     fx = fixture(
         reg,
         [(n, k, twins.get(n, t), U["alice"].ua) for n, k, t in toks],
@@ -1378,12 +1409,9 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     by_ua = {"0x" + U[n].ua.hex(): U[n] for n in ("alice", "bob", "aud", "carol")}
     fxt = {x["address"]: x for x in fx["tokens"]}
     for tk in ent["tokens"]:
-        st["started"].append(tk["variant"])
-        save(st)
-        Rows(pq, sd, reg, U, d, dict(fxt[tk["address"]], **tk), by_ua).run()
-        st["started"].remove(tk["variant"])
-        st["done"].append(tk["variant"])
-        save(st)
+        ran(st, tk["variant"], Rows(pq, sd, reg, U, d, dict(fxt[tk["address"]], **tk), by_ua).run)
+    missing = [n for n in planned if n not in st["done"]]
+    E.check(not missing, f"group {GROUP[0]}: every planned variant ran whole without a failure (missing: {missing})")
 
 
 STATE, ONLY = [None], [None]
@@ -1431,9 +1459,20 @@ def scripted(pq, sd, fac, aud, U):
     return out
 
 
+def ran(st, variant, rows):
+    """One variant's rows under the state file: `started` before them, `done` only when they all passed. A failed or
+    cut-off variant stays in `started`, and a resumed run replays it whole on a fresh token (review G-8)."""
+    if variant not in st["started"]:
+        st["started"].append(variant)
+    save(st)
+    if rows():
+        st["started"].remove(variant)
+        st["done"].append(variant)
+        save(st)
+
+
 def save(st):
-    """The group's state (--state, git-ignored scratch): its tokens and seats, the tokens started and done, so a run cut
-    off resumes with the tokens not started (a started token's rows depend on each other: it is listed, not rerun)."""
+    """The group's state (--state, git-ignored scratch): its tokens and seats, the variants started and done (`ran`)."""
     if STATE[0]:
         with open(STATE[0], "w") as f:
             json.dump(st, f, indent=1)

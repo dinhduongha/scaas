@@ -909,6 +909,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         _, ml = D.linked(mn, src)
         libs += [x for x in ml if x not in libs]
         ms.append(D.deploy2(mn, E.encs(["w", "b"], [fac2, E.core_args(4)]), f"module {mn} (factory 2)", src=src))
+        E.require_pinned(mn, ms[-1], D.libs)  # L2 review G-6
     libs += ms
     hashes = [E.keccak256(E.hb(_rpc0("eth_getCode", [x, "latest"]))) for x in libs]
     deps = [0]
@@ -925,7 +926,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         ),
         "factory 2 publishTokenEnv(kind 4, 1), deps [0x0]",
     )
-    sd.send(
+    r = sd.send(
         fac2,
         E.cd(
             "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
@@ -939,6 +940,8 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         ),
         "factory 2 deployTokenImplementation(kind 4, 1)",
     )
+    lg = next(x for x in r["logs"] if x["address"].lower() == fac2.lower() and len(x["topics"]) == 4)
+    E.require_pinned("NormalPqzToken", "0x" + lg["topics"][3][-40:], D.libs)
     sd.send(
         fac2,
         E.cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, 4, 1, E.CTX[1]),

@@ -44,7 +44,6 @@ import forkcheck as F  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 
 E.log = lambda s: (print(s, file=sys.stderr, flush=True), E.LOG.append(s))  # e2e.py's lines off stdout
-E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
 
 # DeployBase._pqKind / _pqName / _pqPrecompileCap, index j
 KINDS = ((0x0130, "mldsa44"), (0x0131, "mldsa65"), (0x0134, "mldsa87"), (0x0132, "fndsa512"), (0x0135, "fndsa1024"))
@@ -407,6 +406,8 @@ def run(nodes, key, agree=False, env=os.environ):
 
 
 def main(argv):
+    # the script's artifact directory; an importer (e2e.py's run) keeps its own, validated one (L2 review G-6)
+    E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
     if argv[:1] == ["address"]:
         print(wrapper_address(int(argv[1]), argv[2].lower(), int(argv[3])))
         return

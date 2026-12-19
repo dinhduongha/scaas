@@ -44,6 +44,13 @@ pqoff | 26ec4e996 | 1 | 264 records, 0 failed, then ABORTED: no out/OnchainForwa
 #   same creation gas for kind 13 (62,139,882 / 62,139,870), so it most likely deployed the default face too.
 #   pqoff's abort is the same cause: EVM_OUT holds the forwarder. A run at another set would deploy the default set's
 #   contracts after that line: to be fixed before Task 30's n2048-kmax1024 run and the final e2e.
+# FIXED (L2 review G-6): pq_verifiers.py sets the directory only as a script; e2e.run pins the validated release build
+#   (kinds 5 and 13 via-IR, every PQZ artifact of the run's set) and compares the code of each module, library and face it
+#   deploys with it (RELEASE_CODE_MISMATCH); a reused deploy is compared the same way.
+# The earlier runs that deployed the default build, by what they logged (a release's creation gas is mostly its code deposit,
+#   1,530 a byte: 39,368 B give 60.2 M, 24,973 B 38.2 M): Task 28's pool e2e (deployTokenImplementation(kind 13) 62,139,894),
+#   t29a and t29b (the same call), t29c (62,139,882 / 62,139,870), and pq and pqoff of 26ec4e996 (the code sizes above).
+#   They are no evidence for the release faces of kinds 5 and 13; the final runs replace them.
 
 ## per record file (coverage.py note --net local)
 records | txs | status 1 | max gasUsed | calls ok | negatives
