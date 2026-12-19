@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs (negatives)",
   "status": "UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge",
-  "inputs": {"typed.json":"c009b2c73b08da335d86f3576d944ba67bee91e8b668d405b4032d414a875233","notes.json":"626ceeb6d9af42004d3084cc86c8044c876be746ad4311883ac4b8535d41137d"},
+  "inputs": {"typed.json":"7fd99edde386267f05b40caa9fddc6879f0e553385efab0e0d90ea957dc32f6a","notes.json":"87080f29a387553e81808e6527420940f3ea4793095e48996a0443857b1b229a"},
   "set": "n2560-kmax16384",
   "description": "PQP-119 kind (a): each row is the honest precompile input u8(op) || be32(len(stmt)) || stmt || proof of a positive (its statement in stmts.json, its proof in proofFile) with edits applied in order, in negative.json's vocabulary: op = the op byte; stmt_set / proof_set [offset, hex] overwrite; stmt_resize / proof_resize truncate or zero-extend; stmt_flip / proof_flip [byte, bit]. inputSha3 = SHA3-256 (FIPS 202) of the edited input. expect: every reader refuses it (0). reason: pqz-stmt's decode_pool Reject, ProofLength (outside 1..=max_proof_len), or verify (decoded, the pool verifier refuses)",
   "counts": {"positives":14,"rows":256},
