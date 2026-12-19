@@ -137,4 +137,17 @@ MUTANTS = [
        "if (block.number > validUntilBlock) revert IPqzPool.PoolExpired();",
        "if (block.number > validUntilBlock) revert IPqzPool.PoolDisabled();",
        "test/pqz/pool/PqzPoolWithdrawHidden.t.sol", "test_view_repeatsNoEntryCheck"),
+    # E-1: step A's nullifier check gone; the public withdraw's and the ragequit's narrowed to their own kind
+    fm("e-1-stepA-unchecked", "smartcontracts/evm/src/pqz/pool/PqzPoolWithdrawLib.sol",
+       "        _aspRoot(l, w.aspRoot);\n        if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();\n        PqzCore._creditKey",
+       "        _aspRoot(l, w.aspRoot);\n        PqzCore._creditKey",
+       "test/pqz/pool/PqzPoolTwoStep.t.sol", "test_stepA_nullifierSpent_everyOrder"),
+    fm("e-1-withdraw-own-kind-only", "smartcontracts/evm/src/pqz/pool/PqzPoolWithdrawLib.sol",
+       "        if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();\n    }",
+       "        if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind == 1) revert IPqzPool.NullifierSpent();\n    }",
+       "test/pqz/pool/PqzPoolTwoStep.t.sol", "test_stepA_nullifierSpent_everyOrder"),
+    fm("e-1-ragequit-own-kind-only", "smartcontracts/evm/src/pqz/pool/PqzPoolExitLib.sol",
+       "if (l.spends[PqzPoolDigestLib.nfKey(r.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();",
+       "if (l.spends[PqzPoolDigestLib.nfKey(r.nullifier)].kind == 2) revert IPqzPool.NullifierSpent();",
+       "test/pqz/pool/PqzPoolTwoStep.t.sol", "test_stepA_nullifierSpent_everyOrder"),
 ]

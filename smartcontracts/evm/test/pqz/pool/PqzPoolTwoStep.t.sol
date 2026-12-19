@@ -19,7 +19,9 @@ import {
     PqzPoolDigest,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
+    PqzPoolRagequit,
     PqzPoolTyped,
+    PqzPoolWithdraw,
     PqzPoolWithdrawStepA,
     PqzPoolWithdrawStepB
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
@@ -496,6 +498,62 @@ contract PqzPoolTwoStepTest is PqzPoolTwoStepBase {
         (ret, k) = _tryA(t, w);
         assertEq(ret, abi.encodeWithSelector(IPqzToken.ProofRejected.selector));
         assertEq(k, 1, "the control: op 9 asked once");
+    }
+
+    /// The Fable review's E-1 (PQP-0028, the nullifier unspent; review dimension 3, a note spent twice through two exits or
+    /// two steps): step A twice, step A after a public withdraw and after a ragequit, a public withdraw and a ragequit
+    /// (payout 1) after step A; each `NullifierSpent()` with its proof armed, nothing written (the record's kind, the note
+    /// tree's next index, the step-A record).
+    function test_stepA_nullifierSpent_everyOrder() public {
+        address t = _tok(false);
+        PqzPoolWithdrawStepA memory w = _sa(t, 900);
+        _stepA(t, w);
+        assertEq(_kind(t, w.nullifier), 3, "step A spent it");
+        PqzPoolWithdrawStepA memory a = _sa(t, 905);
+        a.nullifier = w.nullifier;
+        _spentA(t, a, 3, "step A twice");
+        PqzPoolWithdraw memory pw = _w(t, 910);
+        _withdraw(t, pw);
+        a = _sa(t, 915);
+        a.nullifier = pw.nullifier;
+        _spentA(t, a, 1, "step A after a public withdraw");
+        (uint64 n, uint32 idx) = _dep(t, 920);
+        PqzPoolRagequit memory r = _rq(t, n, idx, 1, 921);
+        _land(t, r, _none());
+        a = _sa(t, 925);
+        a.nullifier = r.nullifier;
+        _spentA(t, a, 2, "step A after a ragequit");
+        // the other exits after step A
+        PqzPoolWithdraw memory x = _w(t, 930);
+        x.nullifier = w.nullifier;
+        IPqzToken.PqzSignedVerdict memory v = _provedW(t, x);
+        uint256 next = uint64(_pw(t, 0));
+        vm.expectRevert(IPqzPool.NullifierSpent.selector);
+        IPqzPool(t).mtxPoolWithdraw(x, P, v);
+        (n, idx) = _dep(t, 940);
+        r = _rq(t, n, idx, 1, 941);
+        r.nullifier = w.nullifier;
+        v = _proved(t, r, _none());
+        _auth(t, r);
+        next = uint64(_pw(t, 0));
+        vm.expectRevert(IPqzPool.NullifierSpent.selector);
+        IPqzPool(t).mtxPoolRagequit(r, _none(), P, _pqAuth(), v);
+        assertEq(uint64(_pw(t, 0)), next, "a ragequit after step A: no leaf");
+        assertEq(_kind(t, w.nullifier), 3, "still step A's");
+        (,,, bool c) = _rec(t, w.nullifier);
+        assertFalse(c, "the step-A record as it was");
+    }
+
+    /// Step A `a` on `t`, its proof armed: `NullifierSpent()`, the record's kind still `kind`, no change leaf, no record.
+    function _spentA(address t, PqzPoolWithdrawStepA memory a, uint8 kind, string memory what) internal {
+        IPqzToken.PqzSignedVerdict memory v = _proof(t, 9, IPqzPool(t).poolStepAStatement(a));
+        uint256 next = uint64(_pw(t, 0));
+        uint256 rec = uint256(vm.load(t, bytes32(_at(uint256(keccak256(abi.encode(a.nullifier))), S_STEPA) + 2)));
+        vm.expectRevert(IPqzPool.NullifierSpent.selector);
+        IPqzPool(t).mtxPoolWithdrawStepA(a, P, v);
+        assertEq(_kind(t, a.nullifier), kind, what);
+        assertEq(uint64(_pw(t, 0)), next, what);
+        assertEq(uint256(vm.load(t, bytes32(_at(uint256(keccak256(abi.encode(a.nullifier))), S_STEPA) + 2))), rec, what);
     }
 
     function _tryA(address t, PqzPoolWithdrawStepA memory w) internal returns (bytes memory ret, uint256 k) {
