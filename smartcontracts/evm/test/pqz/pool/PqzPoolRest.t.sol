@@ -536,6 +536,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             "the measured retention gap, rounded up"
         );
         assertGe(PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS, 33_604, "the margin holds a second generation's step A");
+        assertEq(PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS, 50_000, "the stated margin, at every set (Codex R3-1)");
         assertEq(
             PqzSet.PQZ_VERIFIER_REST_GAS,
             PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS + PqzSet.PQZ_VERIFIER_RETENTION_GAS

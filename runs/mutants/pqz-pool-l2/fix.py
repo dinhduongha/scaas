@@ -106,4 +106,10 @@ MUTANTS = [
     fm("f-1-right-input-unchecked", "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol",
        "            if iszero(lt(mload(add(s, 0x160)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }\n", "",
        "test/pqz/pool/PqzPoolHashLib.t.sol", "test_hashInput_laneQ_reverts"),
+    # R3-1: a coherent regeneration with a smaller margin (margin and REST both 1,000 lower)
+    ("r3-1-margin-and-rest-lower", [("smartcontracts/evm/src/pqz/PqzSet.sol", "PQZ_VERIFIER_REST_MARGIN_GAS = 50_000;",
+      "PQZ_VERIFIER_REST_MARGIN_GAS = 49_000;"), ("smartcontracts/evm/src/pqz/PqzSet.sol",
+      "PQZ_VERIFIER_REST_GAS = 10_078_000;", "PQZ_VERIFIER_REST_GAS = 10_077_000;")],
+     forge("test/pqz/pool/PqzPoolRest.t.sol", "test_offchainRest_holdsTheChainGap", "pqz/pool"),
+     "test_offchainRest_holdsTheChainGap"),
 ]
