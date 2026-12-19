@@ -313,8 +313,11 @@ def negatives_compare_revert_data():
         (f"eth_call: timed out {full}", "0x" + sel, False),
         (None, full, False),
     )
-    M = sys.modules.get("mldsa_on") or __import__("mldsa_on")
-    Q = M.P
+    import pq as Q  # noqa: E402
+
+    q_neg = Q.neg  # its own, before mldsa_on.py replaces it
+    import mldsa_on as M  # noqa: E402
+
     rpc0, q0, rec0, args0 = E.rpc, Q._rpc0, len(Q.REC), getattr(M, "ARGS", None)
     M.ARGS = types.SimpleNamespace(set="s")
     try:
@@ -326,7 +329,7 @@ def negatives_compare_revert_data():
                 raise RuntimeError(msg)  # noqa: B023
 
             E.rpc = Q._rpc0 = rpc
-            for f in (E_NEG, Q.neg, M.neg):
+            for f in (E_NEG, q_neg, M.neg):
                 E.FAILS.clear()
                 f(T, T, b"\0" * 4, want, "w")
                 assert (not E.FAILS) is ok, (f.__module__, msg, want, E.FAILS)
