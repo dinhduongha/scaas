@@ -433,6 +433,8 @@ def self_test():
     x = {"regular": 1, "state": 1, "auth": 4_818_975, "verify": 4_801_944, "atMax": 16_324_551}
     want(landed_unfit(u, x) == "LANDED_WITHIN_BOUND",
          "an unfit row that lands, its gas and the rest of its cap over the figure's limit: LANDED_WITHIN_BOUND")  # fmt: skip
+    want(landed_unfit(u, dict(x, atMax=15_777_216)) == "LANDED_WITHIN_BOUND",
+         "an unfit row that lands under the limit, over it only by the rest of its cap: LANDED_WITHIN_BOUND")  # fmt: skip
     want(landed_unfit(u, dict(x, atMax=15_777_216 - 448_056)) == "ACCEPTED_UNDER_BOUND",
          "an unfit row that lands and would at its whole cap: ACCEPTED_UNDER_BOUND")  # fmt: skip
     want(landed_unfit(u, dict(x, verify=None)) == "ACCEPTED_UNDER_BOUND",
