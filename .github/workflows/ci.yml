@@ -4,7 +4,7 @@
 #                  once, in the n2304-kmax4096 cell (the committed set, so its at-set run is the default-set `forge test`):
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
-#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9637000 --check <its run file>; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; python3 -I script/zether/gen_poseidon_sol.py --check;
 #                  python3 -I test/zether/pool/harness/gen_test_keys.py --check;
 #                  (clients/ua-rs) cargo build --locked --release --example zether_pool_history --features zether,vectors,signers, then
@@ -508,6 +508,8 @@ jobs:
           # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py
+          # CTR-PQZ-0028 R5: the verifiers a move of REST turns away, as the generator writes them
+          python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9637000 --check runs/2026-12-19-pqz-verifier-admission.txt
           python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
           python3 -I ../vectors/chainuid/gen_chain_uid.py --check
           python3 -I script/zether/gen_poseidon_sol.py --check  # PoseidonBls.sol equals its generator (ZAP-0027)
