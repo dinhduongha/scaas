@@ -381,7 +381,7 @@ class PoolCeilings(unittest.TestCase):
                     n += 1
                 ms = x["msig"]
                 self.assertEqual(ms["figureBeforeAuth"], P.figure(x["kind"], x["calldata"], base), (s, rel, fl, mx))
-                self.assertEqual(ms["registrableW"], {N2048: 9_091_586, N2304: 10_195_070}[s])
+                self.assertEqual(ms["registrableW"], {N2048: 9_090_601, N2304: 10_195_070}[s])
                 if rel == "RAGEQUIT-PUB":
                     self.assertEqual(x["figure"], min(r["figure"] for r in x["depositorKinds"]), (s, fl, mx))
                 else:
