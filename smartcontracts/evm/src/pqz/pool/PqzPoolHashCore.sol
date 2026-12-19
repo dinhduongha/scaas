@@ -5,8 +5,10 @@ import {PqzSet} from "../PqzSet.sol";
 import {PoolNotCanonical, PoolUnsupportedSet} from "./PqzPoolTypes.sol";
 
 /// @notice PQP-0011's three modes over a set's permutation, shared by the two linked hash libraries (one per
-///         `hashMatrix`), which pass their permutation, `q` and IV. Every input word `< q` (`PoolNotCanonical()`).
-///         **UNAUDITED.**
+///         `hashMatrix`), which pass their permutation, `q` and IV. Every input word `< q`: `PoolNotCanonical()` for a
+///         sponge word, a domain word and `tcompress`'s `y`; `compress`'s `l` and `r` and `tcompress`'s `x` are checked by
+///         the permutation alone, which reverts `NonCanonical()` (every token caller unpacks a digest first, so no token
+///         path reaches it; the Fable review's F-1). **UNAUDITED.**
 library PqzPoolHashCore {
     /// a sponge input outside `1 ≤ len(m) ≤ 19`
     error PoolSpongeLength(uint256 len);

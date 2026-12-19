@@ -102,4 +102,8 @@ MUTANTS = [
     # G-4: a prover of another set's directory
     p("g-4-prover-of-any-set", S + "onchain/pqzpool.py", '        raise Refused(f"PQZ_PROVE_OTHER_SET:',
       '        pass  # f"PQZ_PROVE_OTHER_SET:', "onchain/pqzpool.py self-test", "refused at another set"),
+    # F-1: the permutation's own check of compress's right input (word 11), a NonCanonical row
+    fm("f-1-right-input-unchecked", "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol",
+       "            if iszero(lt(mload(add(s, 0x160)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }\n", "",
+       "test/pqz/pool/PqzPoolHashLib.t.sol", "test_hashInput_laneQ_reverts"),
 ]
