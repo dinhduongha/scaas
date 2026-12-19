@@ -69,8 +69,14 @@ def builds(pv=None, pp=None, set_=None):
     how = {
         "POOL_VECTORS": f"CARGO_TARGET_DIR=target/{set_} cargo build --release --locked --features prove,test-hooks,pqzh "
         f"(--no-default-features --features pqzl-rust,set-{set_} off the default set) --bin pqz-pool-vectors (pqz-core/ffi)",
-        "PQZ_PROVE": "cargo build --release --features prove --example pqz_prove (pqz-core/ffi)",
+        "PQZ_PROVE": "cargo build --release --locked --features prove (off the default set CARGO_TARGET_DIR=target/<set> "
+        "--no-default-features --features pqzl-rust,set-<set>,prove) --example pqz_prove (pqz-core/ffi)",
     }
+    # Fable G-4: a pqz_prove off the default set is built in target/<set>/, the default set's in no other set's directory
+    sets = ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536")
+    at = [x for x in sets if f"{os.sep}target{os.sep}{x}{os.sep}" in os.path.abspath(pp)]
+    if (at != [set_]) if set_ != "n2304-kmax4096" else (at and at != [set_]):
+        raise Refused(f"PQZ_PROVE_OTHER_SET: {os.path.relpath(pp, ROOT)} is no pqz_prove of {set_}; {how['PQZ_PROVE']}")
     for name, b in (("POOL_VECTORS", pv), ("PQZ_PROVE", pp)):
         if not os.access(b, os.X_OK):
             raise Refused(f"{name}_MISSING: {os.path.relpath(b, ROOT)}; {how[name]}")
@@ -138,6 +144,16 @@ def self_test():
             refused("POOL_VECTORS_MISSING", pv=os.path.join(d, "none"), pp=bins["pp"]), "a missing pool-vectors refused"
         )
         want(refused("PQZ_PROVE_MISSING", pv=bins["pv"], pp=os.path.join(d, "none")), "a missing pqz_prove refused")
+        # Fable G-4: the prover's directory names its set
+        at = os.path.join(d, "target", "n2048-kmax1024", "release", "examples")
+        os.makedirs(at)
+        pp2 = os.path.join(at, "pp")
+        os.link(bins["pp"], pp2)
+        open(pp2 + ".d", "w").write(f"{pp2}: {src}\n")
+        want(builds(bins["pv"], pp2, "n2048-kmax1024")[1] == pp2, "a pqz_prove in target/<set>/ passes at that set")
+        want(refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=bins["pp"], set_="n2048-kmax1024"),
+             "the default set's pqz_prove refused at another set")  # fmt: skip
+        want(refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=pp2), "another set's pqz_prove refused at the default set")
         os.utime(src, None)
         os.utime(bins["pv"], (old - 10, old - 10))
         want(refused("POOL_VECTORS_STALE", pv=bins["pv"], pp=bins["pp"]), "a stale pool-vectors refused")

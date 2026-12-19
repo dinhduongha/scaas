@@ -90,4 +90,16 @@ MUTANTS = [
       "a resumed run"),
     p("r3-5-rows-of-any-deploy", RC, '        elif x.get("deployTag") != tag(dep):', "        elif False:", RCT,
       "a row of another deploy"),
+    # G-1: the continuation's broadcast flags
+    p("g-1-broadcast-simulates", S + "onchain/mldsa_on_pqz.py", '"--broadcast", "--slow", "--skip-simulation", "--sender"',
+      '"--broadcast", "--sender"', "onchain/test_mldsa_on.py", "continuation (G-1)"),
+    # G-3: the pool tests' inputs select contract-evm
+    ("g-3-schedule-selects-docs-only", [(".github/ci_changes.py", '-engine-pqz.json": ["contract-evm"]', '-engine-pqz.json": []')],
+     "python3 .github/ci_changes.py", "AssertionError"),
+    ("g-3-router-row-selects-sdk-only", [(".github/ci_changes.py",
+      '    + ["clients/scaas-sdk/gas/reference/GovernanceRouter.json"]\n', "")], "python3 .github/ci_changes.py",
+     "AssertionError"),
+    # G-4: a prover of another set's directory
+    p("g-4-prover-of-any-set", S + "onchain/pqzpool.py", '        raise Refused(f"PQZ_PROVE_OTHER_SET:',
+      '        pass  # f"PQZ_PROVE_OTHER_SET:', "onchain/pqzpool.py self-test", "refused at another set"),
 ]
