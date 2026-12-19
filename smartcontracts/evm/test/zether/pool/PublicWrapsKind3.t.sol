@@ -326,6 +326,17 @@ contract PublicWrapsKind3Test is PoolFixture {
         assertEq(_sym("", 2), _named("TOKEN"), "loop");
     }
 
+    /// Test 16's copy bound: a valid answer of 4,096 bytes is read within a fixed 400,000 gas, the hook's memory not
+    /// growing with the answer (at most 128 bytes copied).
+    function test16_copyBound_memoryDoesNotGrow() public {
+        SymbolToken t = new SymbolToken(6, "", 4, 4000);
+        (bool ok, bytes memory r) =
+            impl.staticcall{gas: 400_000}(abi.encodeCall(IPublicWrapHook.publicWrapConfig, (address(t), 6)));
+        assertTrue(ok, "within 400,000");
+        IFactoryToken.TokenConfig memory c = abi.decode(abi.decode(r, (bytes)), (IFactoryToken.TokenConfig));
+        assertEq(c.symbol, "ztUSDC.6");
+    }
+
     function test16_oneMiB_TOKEN() public {
         assertEq(_sym("", 5, 1 << 20), _named("TOKEN"));
     }

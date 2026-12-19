@@ -60,7 +60,7 @@ MUTANTS = [
     m("M13-no-stipend-guard", [(PWC, GUARD, "        left;\n")], "test16_starved_ProbeGasLow"),
     m("M13-offset-unchecked", [(PWC, ACCEPT, ACCEPT.replace("off != 0x20 || ", "off == 0 && "))], "test16_symbolRules"),
     m("M13-length-unbounded", [(PWC, ACCEPT, ACCEPT.replace(" || len > SYMBOL_MAX", ""))], "test16_symbolRules"),
-    m("M13-whole-copy", [(PWC, COPY, COPY.replace("128", "1 << 20"))], "test16_symbolRules"),
+    m("M13-whole-copy", [(PWC, COPY, COPY.replace("128", "1 << 20"))], "test16_copyBound_memoryDoesNotGrow"),
     m("M14-needs-pool-dropped", [(ZWL, POOL, "")], "test18_poolOff_PublicWrapNeedsPool"),
     m("M14-needs-pool-every-creator", [(ZWL, POOL, POOL.replace("pub && ", ""))], "test18_poolOff_PublicWrapNeedsPool"),
     m(
