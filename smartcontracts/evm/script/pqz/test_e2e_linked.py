@@ -380,13 +380,14 @@ def test_release_tail():
             )
             k, v, tail = rt.tail(fac, "0x" + data.hex() + "\n")
             assert (k, v) == (kind, 3) and tail == e2e.encs(["w", "b"], [int(fac, 16), args]).hex(), kind
-        for bad in ("0xdeadbeef" + data.hex()[8:], data.hex()[: len(data.hex()) - 1200]):
+        h = data.hex()  # cut in the head of the arguments, then in their last word only
+        for bad, why in (("0xdeadbeef" + h[8:], "selector"), (h[:-1200], "cut short"), (h[:-64], "cut short")):
             try:
                 rt.tail(fac, bad)
             except SystemExit as x:
-                assert "RELEASE_TAIL" in str(x)
+                assert "RELEASE_TAIL" in str(x) and why in str(x), x
             else:
-                raise AssertionError("accepted: " + bad[:10])
+                raise AssertionError(f"accepted: {why}, {len(bad)} digits")
     finally:
         e2e.compliance_registry_codehash = was
 
