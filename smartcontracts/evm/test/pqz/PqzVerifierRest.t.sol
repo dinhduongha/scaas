@@ -30,7 +30,7 @@ import {MockERC20} from "../helpers/Mocks.sol";
 ///         entry is logged `REST <set> | entry | regular | standard | floor | state`: regular = 15,000 + max(calldata 4 / 16
 ///         + execution, 64 per byte), standard and floor its two terms each with the 15,000 once. `PQZ_VERIFIER_REST_GAS`
 ///         is at least every standard term and `PQZ_VERIFIER_REST_FLOOR_GAS` every floor term; at the set without a pool
-///         each equals the largest rounded up to 1,000 (where a pool exists its entries, `test/pqz/pool/PqzPoolOffchain.t.sol`,
+///         each equals the largest rounded up to 1,000 (where a pool exists its entries, `test/pqz/pool/PqzPoolRest.t.sol`,
 ///         are the costliest). UNAUDITED.
 contract PqzVerifierRestTokenTest is PqzOffchainBase {
     uint256 internal constant RKEY = 0xA11CE;

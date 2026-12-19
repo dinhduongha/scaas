@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {console2, Vm} from "forge-std/Test.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
-import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
-import {GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
-    PqzPoolDelivery,
     PqzPoolDigest,
     PqzPoolLink,
     PqzPoolLinkOpen,
@@ -402,197 +398,9 @@ contract PqzPoolOffchainEoaTest is PqzPoolOffchainCases {
         return nid(vm.addr(VKEY_V));
     }
 
-    /// controller call T24c-3's rows: the verdict's signature bytes (0: the native one)
-    uint256 internal kindSig;
-
     function _sigOf(address, bytes32 d) internal view override returns (bytes memory) {
-        if (kindSig != 0) return new bytes(kindSig);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(VKEY_V, reg.uaAuthDigest(vOff, UAKinds.PURPOSE_PQZ_VERDICT, d));
         return abi.encodePacked(r, s, v);
-    }
-
-    /// Controller call T24c-3: pool step A (the set's largest `WITHDRAW-COMMIT` proof) with a verdict of each verifier
-    /// kind, the registry's check of the verifier at the kind's deployed cap plus the native check's own cost (measured
-    /// alone, the registry cold), the signature the kind's largest. Upper bounds, measured; logged `KIND <set> | ...`.
-    function test_offchainRest_perVerifierKind() public {
-        bytes32 d = keccak256("T24c-3");
-        bytes memory cd =
-            abi.encodeCall(IUARegistry.requireAuthorized, (vOff, UAKinds.PURPOSE_PQZ_VERDICT, d, _uaSig(_sigOf(L, d))));
-        uint256 s0 = vm.snapshotState();
-        uint256 n = new GasMeter().measure(address(reg), cd);
-        vm.revertToState(s0);
-        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
-        (string[6] memory names, uint256[6] memory w, uint256[6] memory a) = kindRows();
-        for (uint256 i; i < 6; ++i) {
-            uint256 s = vm.snapshotState();
-            vm.etch(impl, address(reg).code);
-            vm.etch(address(reg), address(new RegistryKindBurner(impl, vOff, w[i] + n, 0, 0)).code);
-            kindSig = a[i];
-            uint256 r = _rest(STEPA, string.concat("KIND pool step A | ", names[i]), "WITHDRAW-COMMIT", "");
-            console2.log(
-                string.concat("KIND ", PqzSet.NAME, " | pool step A | ", names[i], " | regular ", vm.toString(r)),
-                r <= 1 << 24 ? "fits" : "OVER"
-            );
-            vm.revertToState(s);
-        }
-        kindSig = 0;
-    }
-
-    // ------------------------------------------------------------------ REST (CTR-PQZ-0028's Change of 2026-12-16 (2))
-
-    /// The set's largest pool proof of `rel` over both hash matrices (`smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json`):
-    /// an `OFFCHAIN` token takes the bytes its verifier signed, whatever its own matrix.
-    function _maxProof(string memory rel) internal view returns (uint256 n) {
-        string memory j = vm.readFile(string.concat(_dir(), "max-proof-len.json"));
-        for (uint256 i;; ++i) {
-            string memory k = string.concat(".rows[", vm.toString(i), "]");
-            if (!vm.keyExistsJson(j, k)) break;
-            if (keccak256(bytes(vm.parseJsonString(j, string.concat(k, ".relation")))) != keccak256(bytes(rel))) {
-                continue;
-            }
-            uint256 l = vm.parseJsonUint(j, string.concat(k, ".maxProofLen"));
-            if (l > n) n = l;
-        }
-        assertGt(n, 0, rel);
-    }
-
-    function _bytesOf(uint256 n) internal pure returns (bytes memory p) {
-        p = new bytes(n);
-        for (uint256 i; i < n; i += 32) {
-            bytes32 w = keccak256(abi.encode("proof", i));
-            assembly ("memory-safe") { mstore(add(add(p, 32), i), w) }
-        }
-    }
-
-    function _cdOf(uint8 e, bytes memory proof, IPqzToken.PqzSignedVerdict memory sv)
-        internal
-        view
-        returns (bytes memory)
-    {
-        if (e == STEP2) return abi.encodeCall(IPqzPool.mtxPoolDepositComplete, (n2, proof, sv));
-        if (e == WITHDRAW) return abi.encodeCall(IPqzPool.mtxPoolWithdraw, (w9, proof, sv));
-        if (e == STEPA) return abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (a9, proof, sv));
-        if (e == STEPB) return abi.encodeCall(IPqzPool.mtxPoolWithdrawStepB, (b11, o11, proof, sv));
-        if (e == LINK) return abi.encodeCall(IPqzPool.mtxPoolLink, (lo, lk, proof, sv));
-        return abi.encodeCall(IPqzPool.mtxPoolRagequit, (rq, _none(), proof, _pqAuth(), sv));
-    }
-
-    /// Entry `e` as a direct transaction (controller call T24c-1 (3): a proof-authorized pool entry is sent as it is), its
-    /// proof the largest of `rel` (and of `rel2` when set).
-    function _rest(uint8 e, string memory what, string memory rel, string memory rel2) internal returns (uint256) {
-        uint256 n = _maxProof(rel);
-        if (bytes(rel2).length != 0 && _maxProof(rel2) > n) n = _maxProof(rel2);
-        bytes memory proof = _bytesOf(n);
-        bytes memory data = _cdOf(e, proof, _signed(L, IPqzPool(L).poolPsid(), _st(e), proof));
-        if (e == RAGEQUIT) {
-            // the fixture's registry accepts the depositor's check over `P`'s digest only: any digest here, the holder's
-            // ML-DSA-65 counted at 151,718 below (the figure of the holder debit bound, controller call T24c-1 (1))
-            vm.mockCall(
-                address(reg),
-                abi.encodeWithSelector(
-                    IUARegistry.requireAuthorized.selector, rq.depositor, PqzPoolTyped.PURPOSE_PQZ_POOL
-                ),
-                ""
-            );
-        }
-        return _measure(data, string.concat(what, ", proof ", vm.toString(n)), e == RAGEQUIT ? 151_718 : 0);
-    }
-
-    /// Step 1 (`mtxPoolDepositHidden`, a debit: op 1 to the sink, the populated delivery, the auditor on) with the set's
-    /// largest op 1 proof (`test/vectors/pqz-gas/<set>.json` TRANSFER), the holder's check as the fixture's (mocked) plus
-    /// 151,718; a direct call (the relayed envelope adds about 400 calldata bytes and an ECDSA check: far below the
-    /// pool's costliest entry at every set with a pool).
-    function _restStep1() internal returns (uint256) {
-        string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-gas/", PqzSet.NAME, ".json"));
-        uint256 n = vm.parseJsonUint(j, ".pqzl['TRANSFER'].proof");
-        bytes memory proof = _bytesOf(n);
-        IPqzToken.PqzTransferArgs memory a = _sinkArgs(L, 3300, true);
-        PqzPoolDigest memory c = _c(3300);
-        PqzPoolDelivery memory d = _dFull(3300);
-        IPqzToken.PqzSignedVerdict memory sv =
-            _signed(L, NormalPqzToken(L).proofSystemId(), IPqzPool(L).poolDepositHiddenStatement(a, c, d, 0), proof);
-        bytes memory data = abi.encodeCall(IPqzPool.mtxPoolDepositHidden, (a, c, d, proof, _pqAuth(), "", sv));
-        return
-            _measure(data, string.concat("pool step 1 (mtxPoolDepositHidden), direct, proof ", vm.toString(n)), 151_718);
-    }
-
-    /// `data` on `L` as its own transaction, measured cold under `isolate`: `reg` = 15,000 + max(calldata 4 / 16 +
-    /// execution, the EIP-7976 floor 64 per byte) (`vm.lastCallGas`, EIP-8037 state gas apart); and its two terms apart:
-    /// `std` = 15,000 + calldata 4 / 16 + execution (`GasMeter`, its state gas taken out; the callee cold, 2,600 over the
-    /// chain's warm `to`) + `holder`, and `floor` = 15,000 + 64 per byte. Returns max(std, floor).
-    function _measure(bytes memory data, string memory what, uint256 holder) internal returns (uint256) {
-        uint256 snap = vm.snapshotState();
-        (bool ok, bytes memory ret) = L.call(data);
-        if (!ok) {
-            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
-        }
-        Vm.Gas memory g = vm.lastCallGas();
-        vm.revertToState(snap);
-        snap = vm.snapshotState();
-        GasMeter meter = new GasMeter();
-        uint256 exec = meter.measure(L, data) - uint256(int256(vm.lastCallGas().gasStateUsed));
-        vm.revertToState(snap);
-        uint256 zeros;
-        for (uint256 i; i < data.length; ++i) {
-            if (data[i] == 0) ++zeros;
-        }
-        uint256 std = 15_000 + 4 * zeros + 16 * (data.length - zeros) + exec;
-        uint256 floor = 15_000 + 64 * data.length;
-        assertApproxEqAbs(g.gasTotalUsed, std > floor ? std : floor, 5_000, "regular = max(standard, floor)");
-        std += holder;
-        maxStd = std > maxStd ? std : maxStd;
-        maxFloor = floor > maxFloor ? floor : maxFloor;
-        console2.log(
-            string.concat(
-                "REST ",
-                PqzSet.NAME,
-                " | ",
-                what,
-                " | regular ",
-                vm.toString(std > floor ? std : floor),
-                " | standard ",
-                vm.toString(std),
-                " | floor ",
-                vm.toString(floor),
-                " | state ",
-                vm.toString(uint256(int256(g.gasStateUsed)))
-            )
-        );
-        return std > floor ? std : floor;
-    }
-
-    uint256 internal maxStd;
-    uint256 internal maxFloor;
-
-    /// Set-sensitive (sets with a pool; controller call T24c-2): over the verdict-carrying pool entries of an `OFFCHAIN`
-    /// token (the merged hidden withdraw is refused on every `OFFCHAIN` token, `PoolWithdrawForm(2)`), `REST` is the largest
-    /// standard term and `REST_FLOOR` the largest floor term, each rounded up to 1,000: the costliest at the set (the
-    /// token's entries, `test/pqz/PqzVerifierRest.t.sol`, carry a third of the proof bytes and are held at most these).
-    function test_offchainRest_isTheCostliestVerdictEntry() public {
-        uint256[7] memory g = [
-            _restStep1(),
-            _rest(STEP2, "pool step 2 (mtxPoolDepositComplete)", "NOTE-IN", ""),
-            _rest(WITHDRAW, "pool public withdraw (mtxPoolWithdraw), the link", "WITHDRAW", ""),
-            _rest(STEPA, "pool step A (mtxPoolWithdrawStepA), the link", "WITHDRAW-COMMIT", ""),
-            _rest(STEPB, "pool step B (mtxPoolWithdrawStepB)", "NOTE-OUT", ""),
-            _rest(LINK, "pool link (mtxPoolLink)", "LINK", ""),
-            _rest(RAGEQUIT, "pool ragequit (mtxPoolRagequit), the holder's check", "RAGEQUIT-HID", "RAGEQUIT-PUB")
-        ];
-        uint256 max;
-        uint256 at;
-        for (uint256 i; i < 7; ++i) {
-            if (g[i] > max) (max, at) = (g[i], i);
-        }
-        console2.log(string.concat("REST ", PqzSet.NAME, " | the costliest pool entry (row): ", vm.toString(at)), max);
-        console2.log(
-            string.concat("REST ", PqzSet.NAME, " | pool entries: largest standard / largest floor"), maxStd, maxFloor
-        );
-        // T24c-2: line 1 takes the largest standard term, line 2 the largest floor term, each rounded up to 1,000 with
-        // nothing added (the 5,000 in `_measure` is the decomposition's check only)
-        assertEq(PqzSet.PQZ_VERIFIER_REST_GAS, (maxStd + 999) / 1_000 * 1_000, "REST: the largest standard term");
-        assertEq(
-            PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, (maxFloor + 999) / 1_000 * 1_000, "REST_FLOOR: the largest floor term"
-        );
     }
 }
 

@@ -303,7 +303,17 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
 
     // ------------------------------------------------------------------ kinds
 
+    /// At `n2560-kmax16384` line 2 of the bound refuses a signature of `slhdsa128s` (`_wantAccepted`); where the kind, not the
+    /// bound, is under test, the registry's cap is answered with room for it.
+    function _capWithRoom() internal {
+        if (_n2560()) {
+            uint64 cap = uint64((1 << 24) + 64 * 9_280);
+            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.txGasCap, ()), abi.encode(cap));
+        }
+    }
+
     function _kindAccepted(uint16 kind) internal {
+        if (kind == UAKinds.SLHDSA128S) _capWithRoom();
         bytes32 id = keccak256(abi.encode("new kind", kind));
         _asKind(id, kind);
         _capOf(kind, 250_000); // the precompile path's order: the kind, not the bound, is under test here
@@ -437,6 +447,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
     /// A debit lands with a verdict `kind` signed (through its stand-in); one change each: the verdict over another statement
     /// (`PqzVerdictMismatch(3)`), signed by another key of the kind (`PqzVerdictRejected`).
     function _verdictLands(uint16 kind) internal {
+        if (kind == UAKinds.SLHDSA128S) _capWithRoom();
         bytes32 v = _pqUA(kind, 70);
         _pqUA(kind, 71); // another key of the kind, registered
         (NormalPqzToken t, IPqzToken.PqzTransferArgs memory a, IPqzToken.PqzSignedVerdict memory sv) = _landing(v);
@@ -582,6 +593,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
     /// verdict the `fndsa512` and `p256` members sign lands; the `fndsa512` member's signature alone is refused.
     function test_verifierKind_msigOfNewKinds_lands() public {
         (bytes32 ms, uint16[3] memory ks, bytes32[3] memory ids) = _msig3();
+        _capWithRoom();
         _strictAccepted(ms, "2-of-3 fndsa512, slhdsa128s, p256");
         (NormalPqzToken t, IPqzToken.PqzTransferArgs memory a, IPqzToken.PqzSignedVerdict memory sv) = _landing(ms);
         bytes32 md = UAKinds.memberDigest(
@@ -607,6 +619,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
     function _edge(uint16 kind) internal returns (bytes32 id, uint256 w) {
         id = keccak256(abi.encode("edge", kind));
         _asKind(id, kind);
+        if (kind == UAKinds.SLHDSA128S) _capWithRoom();
         w = _wFor(_cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * _a(kind));
         _capOf(kind, w);
         assertTrue(_fits(w, _a(kind), _cap()), "the control fits exactly");
@@ -660,6 +673,19 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         (ok, err) = _init(id);
         assertFalse(ok, "one below");
         assertEq(err, _gasErr());
+    }
+
+    /// Review B-1, set-sensitive: a 2-of-2 of `slhdsa128s` and a native EOA (`A` = 9,280) at its real cap: refused at
+    /// `n2560-kmax16384`, where step A with a pass delivery and that verdict is over 2^24 (the figure before the review,
+    /// 16,156,000 + 593,920, admitted it), accepted at the other sets.
+    function test_verifierBound_slhdsaAndEoa_line2() public {
+        _capOf(UAKinds.SLHDSA128S, 1_400_000);
+        bytes32 ms = keccak256("2-of-2 slhdsa128s, EOA");
+        _asMsig(
+            ms, 2, _k3(UAKinds.SLHDSA128S, UAKinds.EVM_EOA, UAKinds.EVM_EOA), _i3("slh", vB, vA), _a3(true, true, false)
+        );
+        if (_n2560()) _strictRefused(ms, _gasErr(), "n2560");
+        else _strictAccepted(ms, "the other sets");
     }
 
     /// R2: `W` sums the dearest minimal authorizing set. Two members each fitting alone whose dearest pair does not:
@@ -879,15 +905,20 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         revert("no verifier slot");
     }
 
+    function _n2560() internal pure returns (bool) {
+        return keccak256(bytes(PqzSet.NAME)) == keccak256("n2560-kmax16384");
+    }
+
     /// The outcome table written per set (controller call T24c-2, measured `REST` / `REST_FLOOR`): every row accepted but
     /// `mldsa87` at its Solidity (cache) cap, refused at the three sets with a pool (n2048, n2304, n2560) and accepted at
-    /// n2816; the 2-of-3 cached `mldsa65` refused at every set.
+    /// n2816, and `slhdsa128s` refused at n2560 by line 2 (its 8,064 B; the L2 review's figures, 2026-12-19); the 2-of-3
+    /// cached `mldsa65` refused at every set.
     function _wantAccepted(uint256 i, uint256 j) internal pure returns (bool) {
         bytes32 n = keccak256(bytes(PqzSet.NAME));
         bool pool =
             n == keccak256("n2048-kmax1024") || n == keccak256("n2304-kmax4096") || n == keccak256("n2560-kmax16384");
         require(pool || n == keccak256("n2816-kmax65536"), "a set without its written row");
-        return !(i == 5 && j == 0 && pool);
+        return !(i == 5 && j == 0 && pool) && !(i == 0 && _n2560());
     }
 
     /// Set-sensitive: for each single-key kind at its Solidity cap (the Change's table) and at a precompile-path cap,

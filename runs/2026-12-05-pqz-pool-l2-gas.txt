@@ -5,18 +5,27 @@ CTR-PQZ-0028's Change of 2026-12-16 (rulings R1-R5), controller calls T24c-1 and
 isolate = true, cap = 2^24 (EIP-7825). A transaction's regular gas is 15,000 + max(standard, floor): standard = calldata
 4 / 16 a byte + execution, floor = 64 a calldata byte (EIP-7976). Each figure below carries the 15,000 once.
 Measured by test_offchainRest_isTheCostliestVerdictEntry (test/pqz/PqzVerifierRest.t.sol: the token's entries relayed by
-executeMetaTransaction, ECDSA envelope, fee 7; test/pqz/pool/PqzPoolOffchain.t.sol PqzPoolOffchainEoaTest: the pool's
-entries as direct calls), each entry at the set's largest proof, native EOA verifier, the holder's ML-DSA-65 at 151,718.
+executeMetaTransaction, ECDSA envelope, fee 7; test/pqz/pool/PqzPoolRest.t.sol: the pool's entries as direct calls, step 1
+relayed), each entry at the set's largest proof, native EOA verifier, the holder's ML-DSA-65 at 151,718.
 The standard term from GasMeter (its state gas out; the callee cold, 2,600 above the chain's warm `to`); the test checks
 standard and floor rebuild forge's regular figure within 5,000 (a check only, never added to a figure).
 
 REST (line 1) = the largest standard term, REST_FLOOR (line 2) = the largest floor term, each rounded up to 1,000:
 
 set | REST | REST_FLOOR | costliest entry (both terms) | measured standard / floor
-n2048-kmax1024 | 9,095,000 | 13,989,000 | pool step A (mtxPoolWithdrawStepA), proof 216,594 B | 9,094,961 / 13,988,760
-n2304-kmax4096 | 9,309,000 | 14,342,000 | pool step A, proof 222,088 B | 9,308,726 / 14,341,016
-n2560-kmax16384 | 9,968,000 | 16,156,000 | pool step A, proof 250,464 B | 9,967,766 / 16,155,544
+n2048-kmax1024 | 9,423,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,422,200 / 14,107,544
+n2304-kmax4096 | 9,637,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,636,048 / 14,896,024
+n2560-kmax16384 | 10,296,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,295,618 / 16,274,328
 n2816-kmax65536 | 4,650,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
+
+(2026-12-19, the L2 build's review B-1, B-6, D-1: the pool sets' rows re-measured, old -> new REST 9,095,000 ->
+9,423,000, 9,309,000 -> 9,637,000, 9,968,000 -> 10,296,000; REST_FLOOR 13,989,000 -> 14,108,000, 14,342,000 ->
+14,897,000, 16,156,000 -> 16,275,000. Each entry in its dearest variant and state: an opening token with the link and the
+auditor, CREATOR with a pass delivery, kind 4 and kind 12 under CHAIN_DERIVED, step B and the hidden ragequit with both
+openings, the trees at index 2^31 - 1 and 2^32 - 1, the root rings full with the accepted root last, the registry the
+real one. Outside the figures, two limits the contract spec states (its section 10): the hidden ragequit with both
+openings at n2560-kmax16384, 16,919,448 at its floor, over 2^24 with any verifier; and step 2 where poolAssocStep() is 2,
+standard 11,788,311 / 12,339,663 / 13,107,798 at the three sets.)
 
 Entries at n2304-kmax4096 (regular | standard | floor | state):
 op 1 single, opening, auditor on, proof 61,321 | 6,910,872 | 3,841,809 | 6,910,872 | 47,218,860
@@ -25,19 +34,30 @@ op 7, one leg, auditor on, proof 46,701 | 4,570,008 | 2,703,061 | 4,570,008 | 21
 op 7 compact, one leg | 4,574,104 | 2,741,244 | 4,574,104 | 22,200,300
 unshield to an address, proof 45,838 | 4,473,752 | 2,546,544 | 4,473,752 | 21,331,260
 unshield-unwrap to an address | 4,477,848 | 2,620,798 | 4,477,848 | 21,331,260
-pool step 1 (mtxPoolDepositHidden), direct, proof 46,698 | 4,690,840 | 2,331,601 | 4,690,840 | 24,966,540
-pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,291,331 | 13,407,128 | 587,520
-pool public withdraw (mtxPoolWithdraw), proof 222,088 | 14,334,872 | 9,261,775 | 14,334,872 | 1,175,040
-pool step A (mtxPoolWithdrawStepA), proof 222,088 | 14,341,016 | 9,308,726 | 14,341,016 | 1,370,880
-pool step B (mtxPoolWithdrawStepB), proof 206,248 | 14,175,128 | 4,814,342 | 14,175,128 | 21,514,860
-pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,559,095 | 14,138,264 | 20,889,090
-pool ragequit (mtxPoolRagequit), holder's check, proof 210,568 | 13,826,968 | 4,454,189 | 13,826,968 | 489,600
-(the other sets' rows: the test's log lines `REST <set> | ...`; every entry is floor-bound at every set)
+pool entries, the dearer index of the two (regular | standard | floor):
+kind 4, index 2^31 - 1: pool step 1 (mtxPoolDepositHidden), the opening, relayed, proof 61,321 | 6,945,688 | 3,487,710 | 6,945,688
+kind 4, index 2^31 - 1: pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,387,818 | 13,407,128
+kind 4, index 2^31 - 1: pool public withdraw (mtxPoolWithdraw), the link, a pass delivery, proof 222,088 | 14,453,656 | 9,509,996 | 14,453,656
+kind 4, index 2^31 - 1: pool step A (mtxPoolWithdrawStepA), the link, a pass delivery, proof 222,088 | 14,459,800 | 9,559,429 | 14,459,800
+kind 4, index 2^31 - 1: pool step B (mtxPoolWithdrawStepB), both openings, proof 206,248 | 14,384,024 | 4,941,861 | 14,384,024
+kind 4, index 2^31 - 1: pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,573,681 | 14,138,264
+kind 4, index 2^31 - 1: pool ragequit (mtxPoolRagequit), public payout, proof 170,248 | 11,246,488 | 3,704,336 | 11,246,488
+kind 4, index 2^31 - 1: pool ragequit (mtxPoolRagequit), hidden payout, both openings, proof 210,568 | 14,896,024 | 5,426,384 | 14,896,024
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step 1 (mtxPoolDepositHidden), the opening, relayed, proof 61,321 | 8,861,043 | 8,864,081 | 6,945,688
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,387,870 | 13,407,128
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool public withdraw (mtxPoolWithdraw), the link, a pass delivery, proof 222,088 | 14,453,656 | 9,586,617 | 14,453,656
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step A (mtxPoolWithdrawStepA), the link, a pass delivery, proof 222,088 | 14,459,800 | 9,636,048 | 14,459,800
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step B (mtxPoolWithdrawStepB), both openings, proof 206,248 | 14,384,024 | 4,949,941 | 14,384,024
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,584,892 | 14,138,264
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool ragequit (mtxPoolRagequit), public payout, proof 170,248 | 11,246,488 | 3,704,374 | 11,246,488
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool ragequit (mtxPoolRagequit), hidden payout, both openings, proof 210,568 | 14,896,024 | 5,428,942 | 14,896,024
+(the other sets' rows: the test's log lines `REST <set> | ...`; every entry is
+floor-bound at every set but step 1 of a CHAIN_DERIVED token)
 
 Outcome table (test_verifierBound_thisSet; the deployed caps of script/DeployBase.sol; old = before Task 24c, no bound):
 shape | n2048 | n2304 | n2560 | n2816
 native EOA, p256 (400,000) | accepted | accepted | accepted | accepted
-slhdsa128s (1,400,000) | accepted | accepted | accepted | accepted
+slhdsa128s (1,400,000) | accepted | accepted | REFUSED (line 2; accepted before 2026-12-19) | accepted
 fndsa512 (2,500,000) | accepted | accepted | accepted | accepted
 fndsa1024 (5,250,000) | accepted | accepted | accepted | accepted
 mldsa44 cache (4,250,000) / precompile (200,000) | accepted | accepted | accepted | accepted
@@ -54,42 +74,42 @@ n2048, n2304, n2560, accepted at n2816; 2-of-3 fndsa1024 (W 10,670,484): refused
 
 Step 5 rows, MEASURED (pqz-pool L2 Task 26, controller ruling T24c-3; they replace the DERIVED upper bounds this file
 held): test_offchainRest_perVerifierKind in test/pqz/PqzVerifierRest.t.sol (op 1 compact on an opening token, relayed,
-the three-signature rows) and test/pqz/pool/PqzPoolOffchain.t.sol (pool step A, direct), at each set. The registry is
+the three-signature rows) and test/pqz/pool/PqzPoolRest.t.sol (pool step A with the link and a pass delivery, direct), at each set. The registry is
 etched with RegistryKindBurner (test/pqz/PqzStateGas.t.sol): the verifier's `requireAuthorized` burns the kind's
 deployed cap (script/DeployBase.sol) and the verdict carries a signature of the kind's length, so each row is a measured
 upper bound per kind (the cap, not one signature's cost); the holder's ML-DSA-65 at 151,718. Forge 1.9.0, isolate.
 Pool step A rows: the set's largest proof, state 1,370,880 each (the verifier adds none).
 set | entry | verifier | regular | state | fits 2^24
-n2048-kmax1024 | pool step A | fndsa512 | regular 14,025,624 fits
-n2048-kmax1024 | pool step A | fndsa1024 | regular 14,361,290 fits
-n2048-kmax1024 | pool step A | slhdsa128s | regular 14,486,424 fits
-n2048-kmax1024 | pool step A | mldsa44 cache | regular 14,138,264 fits
-n2048-kmax1024 | pool step A | mldsa65 cache | regular 15,074,262 fits
-n2048-kmax1024 | pool step A | mldsa87 cache | regular 17,982,629 OVER
+n2048-kmax1024 | pool step A | fndsa512 | regular 14,144,408 fits
+n2048-kmax1024 | pool step A | fndsa1024 | regular 14,582,752 fits
+n2048-kmax1024 | pool step A | slhdsa128s | regular 14,605,208 fits
+n2048-kmax1024 | pool step A | mldsa44 cache | regular 14,257,048 fits
+n2048-kmax1024 | pool step A | mldsa65 cache | regular 15,295,753 fits
+n2048-kmax1024 | pool step A | mldsa87 cache | regular 18,204,139 OVER
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 5,624,218 | state 39,838,140 | fits
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 8,379,465 | state 39,838,140 | fits
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 5,962,648 | state 39,838,140 | fits
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 7,389,328 | state 39,838,140 | fits
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 9,097,066 | state 39,838,140 | fits
 n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 12,008,482 | state 39,838,140 | fits
-n2304-kmax4096 | pool step A | fndsa512 | regular 14,377,880 fits
-n2304-kmax4096 | pool step A | fndsa1024 | regular 14,575,105 fits
-n2304-kmax4096 | pool step A | slhdsa128s | regular 14,838,680 fits
-n2304-kmax4096 | pool step A | mldsa44 cache | regular 14,490,520 fits
-n2304-kmax4096 | pool step A | mldsa65 cache | regular 15,288,163 fits
-n2304-kmax4096 | pool step A | mldsa87 cache | regular 18,196,586 OVER
+n2304-kmax4096 | pool step A | fndsa512 | regular 14,496,664 fits
+n2304-kmax4096 | pool step A | fndsa1024 | regular 14,796,634 fits
+n2304-kmax4096 | pool step A | slhdsa128s | regular 14,957,464 fits
+n2304-kmax4096 | pool step A | mldsa44 cache | regular 14,609,304 fits
+n2304-kmax4096 | pool step A | mldsa65 cache | regular 15,509,722 fits
+n2304-kmax4096 | pool step A | mldsa87 cache | regular 18,418,163 OVER
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 6,951,832 | state 47,512,620 | fits
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 9,148,890 | state 47,512,620 | fits
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 7,412,632 | state 47,512,620 | fits
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 8,159,637 | state 47,512,620 | fits
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 9,868,096 | state 47,512,620 | fits
 n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 12,780,507 | state 47,512,620 | fits
-n2560-kmax16384 | pool step A | fndsa512 | regular 16,192,408 fits
-n2560-kmax16384 | pool step A | fndsa1024 | regular 16,231,320 fits
-n2560-kmax16384 | pool step A | slhdsa128s | regular 16,653,208 fits
-n2560-kmax16384 | pool step A | mldsa44 cache | regular 16,305,048 fits
-n2560-kmax16384 | pool step A | mldsa65 cache | regular 16,362,392 fits
-n2560-kmax16384 | pool step A | mldsa87 cache | regular 18,856,609 OVER
+n2560-kmax16384 | pool step A | fndsa512 | regular 16,311,192 fits
+n2560-kmax16384 | pool step A | fndsa1024 | regular 16,350,104 fits
+n2560-kmax16384 | pool step A | slhdsa128s | regular 16,771,992 fits
+n2560-kmax16384 | pool step A | mldsa44 cache | regular 16,423,832 fits
+n2560-kmax16384 | pool step A | mldsa65 cache | regular 16,481,176 fits
+n2560-kmax16384 | pool step A | mldsa87 cache | regular 19,078,605 OVER
 n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 7,549,848 | state 55,970,460 | fits
 n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 9,507,690 | state 55,970,460 | fits
 n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 8,010,648 | state 55,970,460 | fits
