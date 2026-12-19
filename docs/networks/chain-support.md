@@ -201,7 +201,7 @@ Status: SPECIFIED.
   schedule is in force (op 15); a chain without the precompile publishes them under the env that names no
   `PqzKeyVerifier` (the software path, [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)), never by dropping a verifier
   from an env. Each kind's pool creation is about 1.0 M to 1.4 M regular gas and 4.3 M to 6.5 M regular + state in
-  forge (op 15 unpriced), within every profile's block of this table; the per-chain rows are Task 28's.
+  forge (op 15 unpriced), within every chain profile's block of this table; the per-chain rows are Task 28's.
 - **ICP (row 26).** SPECIFIED, nothing built ([icp.md](icp.md)): the `ua-icp` round covers the canisters, the node's relay and index, `ua-rs` signing, `scaas-rpc` reads, the SDK's chain profile and balance reads, and every PQ kind (verified in wasm); `scaas-rpc` writes, the SDK's writes, Self-relay and the native ICP coin belong to the family's SDK slice; Zether and PQZ to `zether-icp` and `pqz-icp` (owner 2026-12-03: later rounds). On ICP the canister pays for execution, so Self-relay there means a user's own principal with cycles credit ([NET-ICP-0010](icp.md#NET-ICP-0010)).
 - **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,
   so the node has nothing to relay or index; Self-relay is n/a (no SCaaS operation; the client pays for its own item); Native is
