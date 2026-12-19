@@ -104,7 +104,7 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
                                   '"tokenEnvOf", kind, ab.view(fac, "latestTokenEnvVersion", kind))'),
              "reuse-libraries-unchecked": (P, "*at.items()]:", "*list(at.items())[-len(mods) :]]:"),
              "reuse-env-length-unchecked": (P, "        if len(libs) != len(names):", "        if False:"),
-             "create-version-literal": (P, "kind, VERSION, E.encs(", "kind, 1, E.encs("),
+             "create-version-literal": (P, "        VERSION,\n", "        1,\n"),
              "verifiers-rpc-not-restored": (PV, "        E.rpc = held\n", "        pass\n"),
              "pool-empty-group-runs-the-stage": (P, "    if not run:  # ", "    if False:  # "),
              "neg-e2e-substring": (E2E, "    check(refused_with(got, want), f", "    check(want.lower() in got.lower(), f"),
