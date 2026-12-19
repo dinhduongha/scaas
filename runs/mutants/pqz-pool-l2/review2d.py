@@ -53,7 +53,7 @@ MUTANTS = [
     d("g7-not-alone", RF, ' or len(block["transactions"]) != 1:', ":", "gas_split_from_the_trace"),
     # G-8
     d("g8-failed-is-done", POOL, "    if rows():\n", "    if rows() or True:\n", "resume_replays_what_did_not_pass"),
-    d("g8-aborted-row-passes", POOL, "                return False\n            self.after(r)", "                break\n            self.after(r)", "rows_run_in_the_stages_order"),
+    d("g8-aborted-row-goes-on", POOL, "                return False\n            self.after(r)", "                continue\n            self.after(r)", "rows_run_in_the_stages_order"),
     d("g8-failed-check-passes", POOL, "        return len(E.FAILS) == n0\n", "        return True\n", "rows_run_in_the_stages_order"),
     d("f7-ids-order", POOL, '(rows[k] for k in self.tk["order"])', "rows", "rows_run_in_the_stages_order"),
     # G-10

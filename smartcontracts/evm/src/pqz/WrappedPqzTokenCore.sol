@@ -136,7 +136,6 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
-        PqzCore._notSink(x.recipient);
         uint256 i = WrappedLib.indexOf(x.underlying);
         uint256 wrapped = x.amount * PqzCore.$().shieldScale;
         WrappedLib.quoteTo(i, x.recipient, wrapped, x.minOut, b.fromUA); // before the proof (spec §5.4); 3l: the proof's sender

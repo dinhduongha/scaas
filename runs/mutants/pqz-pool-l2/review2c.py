@@ -204,8 +204,8 @@ MUTANTS = [
     ),
     m(
         "b3-unwrap-takes-sink",
-        "smartcontracts/evm/src/pqz/WrappedPqzTokenCore.sol",
-        "        PqzCore._notSink(x.recipient);\n",
+        "smartcontracts/evm/src/pqz/PqzCore.sol",
+        "            _notSink(e.recipient);\n",
         "",
         RES,
         "test_mtxUnshieldUnwrap_toSink_refused",
