@@ -164,5 +164,11 @@ MUTANTS = [
     # D-1: the two-leg work under its measured pin
     ("d-1-two-leg-work-under-the-pin", [("pqz-core/nethermind/pool_ceilings.py", '("WITHDRAW-HIDDEN", 2): 1_065_000',
       '("WITHDRAW-HIDDEN", 2): 1_060_000')], "cd pqz-core/nethermind && python3 -m unittest test_pool_ceilings",
-     "WITHDRAW-HIDDEN"),
+     "FAILED"),
+    # G-2: env 1 published again on a continuation; a differing env 1 kept
+    fm("g-2-env-republished", "smartcontracts/evm/script/DeployBase.sol", "if (f.latestTokenEnvVersion(kind) == 0) {",
+       "if (true) {", "test/pqz/pool/PqzPoolRelease.t.sol", "test_continuation_envLandedReleaseNot"),
+    fm("g-2-env-unchecked", "smartcontracts/evm/script/DeployBase.sol",
+       "keccak256(abi.encode(f.tokenEnvOf(kind, 1))) == keccak256(abi.encode(env)),", "true,",
+       "test/pqz/pool/PqzPoolRelease.t.sol", "test_continuation_envLandedReleaseNot"),
 ]

@@ -1113,7 +1113,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
 
     /// @notice T66b §4.5: `kind`'s body modules (`_modules`, with the kind's own constructor arguments `coreArgs`: "" on 0-5,
     ///         `abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` on 8-13), env version 1 of `kind` = `e` with the modules pinned beside its
-    ///         libraries, then the release, version 1, its `implArgs` naming the modules (`kindImplArgs`).
+    ///         libraries, then the release, version 1, its `implArgs` naming the modules (`kindImplArgs`). An env 1 already
+    ///         published (an earlier run's, its release not landed) is kept when equal, refused by name when not.
     function _kindRelease(
         OpenFactory f,
         IOpenFactory.TokenKind kind,
@@ -1127,7 +1128,19 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         for (uint256 i; i < n.length; ++i) {
             ms[i] = _module(n[i], abi.encode(address(f), coreArgs), uint8(kind));
         }
-        f.publishTokenEnv(kind, 1, f.chainUid(), _withModules(e, ms));
+        IFactoryToken.Env memory env = _withModules(e, ms);
+        if (f.latestTokenEnvVersion(kind) == 0) {
+            f.publishTokenEnv(kind, 1, f.chainUid(), env);
+        } else {
+            // the Fable review's G-2: env 1 landed in an earlier run whose release did not; an equal env 1 is kept
+            require(
+                keccak256(abi.encode(f.tokenEnvOf(kind, 1))) == keccak256(abi.encode(env)),
+                string.concat(
+                    name,
+                    ": env 1 published and not the env this run would publish (publish by hand under another env version)"
+                )
+            );
+        }
         return _release(f, kind, name, code, kindImplArgs(uint8(kind), ms, coreArgs));
     }
 

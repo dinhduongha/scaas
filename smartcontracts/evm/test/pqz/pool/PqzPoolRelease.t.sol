@@ -407,6 +407,44 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
         assertEq(g.tokenEnvOf(IOpenFactory.TokenKind.WRAPPED_PQZ, 1).registry, greg, "the same registry");
     }
 
+    /// The Fable review's G-2 (PWR-0016 "A fresh deployment"): a kind whose env 1 landed and whose release did not (three
+    /// transactions, the last out of gas) is finished by the continuation: an equal env 1 is not published again, the
+    /// release is sent; an env 1 that differs is refused by its name, nothing published.
+    function test_continuation_envLandedReleaseNot() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        h.pqzOn(g, ZUID, greg, ska);
+        vm.mockCall(greg, abi.encodeCall(IUARegistry.kindEnabled, (UAKinds.PQZ_MLWE)), abi.encode(true));
+        vm.mockCall(greg, abi.encodeCall(IUARegistry.uaCount, (UAKinds.PQZ_MLWE)), abi.encode(uint256(1)));
+        IOpenFactory.TokenKind k = IOpenFactory.TokenKind.WRAPPED_PQZ;
+        bytes32 uid = g.chainUid();
+        uint256 s = vm.snapshotState();
+        h.continuePqz(g, ZUID);
+        IFactoryToken.Env memory e = g.tokenEnvOf(k, 1);
+        vm.revertToState(s);
+        uint256 s2 = vm.snapshotState();
+        // env 1 as the continuation publishes it, no release
+        vm.prank(address(h));
+        g.publishTokenEnv(k, 1, uid, e);
+        assertEq(g.latestVersion(k), 0, "env landed, no release");
+        h.continuePqz(g, ZUID);
+        assertEq(g.latestVersion(k), 1, "the release sent");
+        assertEq(g.latestTokenEnvVersion(k), 1, "env 1 not published again");
+        assertTrue(g.tokenKindEnabled(k), "kind 5 enabled");
+        // an env 1 that differs: refused by its name
+        vm.revertToState(s2);
+        e.registry = address(0);
+        vm.prank(address(h));
+        g.publishTokenEnv(k, 1, uid, e);
+        vm.expectRevert(
+            bytes(
+                "WrappedPqzToken: env 1 published and not the env this run would publish (publish by hand under another env version)"
+            )
+        );
+        h.continuePqz(g, ZUID);
+    }
+
     // ------------------------------------------------------------------ the deploy's EVM and its fit (reviews G-1 to G-3)
 
     /// The probe's answer on a chain whose precompile is the stand-in as it is now: its constructor's code, as an
