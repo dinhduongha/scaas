@@ -168,82 +168,104 @@ excluded record's step 2 where poolAssocStep() = 2: APPEND 1, PATH 0); every sta
 budget (test_gas_state_withinBudget); every row regular + state = the sum key, the charged figure rebuilt within 500
 (test_rows_regularAndStateApart).
 
+The rows below are the pins after the L2 review's fixes (2026-12-19; old -> new in the pin files' commit): 245 of 714
+keys moved at n2304-kmax4096, 120 at n2048-kmax1024 and 126 at n2560-kmax16384, 72 added at each of the latter two.
+
 Worst row per entry and set (variants = rows of the entry; tx = regular as charged; the state column the entry's
 largest state, its variant named):
 set | entry | variants | tx (worst variant, bound) | its regular | largest state (variant)
-n2048-kmax1024 | mtxPoolDepositHidden | 8 | 9,495,018 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,561,622 | 18,932,220 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolDepositHidden | 8 | 9,495,009 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,561,613 | 18,932,220 (k12_precompile_mds_chain_A1C1L0U1)
 n2048-kmax1024 | mtxPoolDepositComplete | 8 | 12,266,392 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 6,022,827 | 685,440 (k12_precompile_mds_chain_A1C1L0U1)
-n2048-kmax1024 | mtxPoolDepositPublic | 8 | 1,638,010 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,604,378 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
-n2048-kmax1024 | mtxPoolWithdraw | 2 | 13,578,297 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 10,293,185 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
-n2048-kmax1024 | mtxPoolWithdrawHidden | 1 | 14,668,696 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 9,750,705 | 18,736,380 (k4_precompile_mds_all_A0C1L0U1)
-n2048-kmax1024 | mtxPoolWithdrawStepA | 1 | 12,665,752 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 8,849,941 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
-n2048-kmax1024 | mtxPoolWithdrawStepB | 1 | 12,819,352 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 5,773,782 | 17,659,260 (k12_precompile_mds_chain_A1C1L1U1)
-n2048-kmax1024 | mtxPoolLink | 3 | 12,811,160 (k4_precompile_mds_named_A1C1L1U1, floor-bound) | 5,511,152 | 17,155,890 (k12_precompile_mds_chain_A1C1L1U1)
-n2048-kmax1024 | mtxPoolRagequit | 4 | 13,288,344 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,459,024 | 17,953,020 (k4_precompile_mds_all_A0C0L0U1)
+n2048-kmax1024 | mtxPoolDepositPublic | 8 | 1,638,001 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,604,369 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolWithdraw | 2 | 13,602,144 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 10,317,032 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
+n2048-kmax1024 | mtxPoolWithdrawHidden | 1 | 14,668,696 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 9,757,856 | 18,736,380 (k4_precompile_mds_all_A0C1L0U1)
+n2048-kmax1024 | mtxPoolWithdrawStepA | 1 | 12,606,360 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 8,866,364 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolWithdrawStepB | 1 | 12,819,352 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 5,774,814 | 17,659,260 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolLink | 3 | 12,811,160 (k4_precompile_mds_named_A1C1L1U1, floor-bound) | 5,517,737 | 17,155,890 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolRagequit | 4 | 13,288,344 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,459,699 | 17,953,020 (k4_precompile_mds_all_A0C0L0U1)
 n2048-kmax1024 | poolExclude | 1 | 912,684 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 870,248 | 0 (k12_precompile_mds_chain_A1C1L0U1)
-n2048-kmax1024 | mtxPoolPostAspRoot | 2 | 307,334 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,870 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
-n2304-kmax4096 | mtxPoolDepositHidden | 16 | 6,544,965 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 5,516,461 | 22,787,820 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolPostAspRoot | 2 | 307,286 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
+n2304-kmax4096 | mtxPoolDepositHidden | 16 | 6,544,956 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 5,516,452 | 22,787,820 (k12_precompile_mds_chain_A1C1L0U1)
 n2304-kmax4096 | mtxPoolDepositComplete | 16 | 13,235,096 (k12_precompile_p2_chain_A1C1L0U1, floor-bound) | 9,530,640 | 7,344,000 (k12_precompile_p2_chain_A1C1L0U1)
-n2304-kmax4096 | mtxPoolDepositPublic | 16 | 6,013,040 (k4_offchain_mds_all_A0C0L0U0, standard-bound) | 5,979,384 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
-n2304-kmax4096 | mtxPoolWithdraw | 2 | 14,935,559 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 11,421,691 | 1,566,720 (k4_precompile_p2_named_A1C1L1U1)
-n2304-kmax4096 | mtxPoolWithdrawHidden | 1 | 15,496,088 (k4_precompile_mds_all_A0C0L0U0, floor-bound) | 10,197,928 | 22,341,060 (k4_precompile_mds_all_A0C0L0U0)
-n2304-kmax4096 | mtxPoolWithdrawStepA | 9 | 14,640,602 (k12_precompile_p2_chain_A1C1L0U1, standard-bound) | 11,127,050 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
-n2304-kmax4096 | mtxPoolWithdrawStepB | 9 | 14,046,104 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 7,244,685 | 21,514,860 (k12_precompile_mds_chain_A1C1L0U1)
-n2304-kmax4096 | mtxPoolLink | 5 | 13,937,560 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 6,082,721 | 20,987,010 (k12_precompile_mds_chain_A1C1L1U1)
-n2304-kmax4096 | mtxPoolRagequit | 4 | 14,375,832 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,021,102 | 21,808,620 (k4_precompile_mds_all_A0C0L0U1)
+n2304-kmax4096 | mtxPoolDepositPublic | 16 | 6,013,002 (k4_offchain_mds_all_A0C0L0U0, standard-bound) | 5,979,346 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolWithdraw | 2 | 14,959,406 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 11,445,538 | 1,566,720 (k4_precompile_p2_named_A1C1L1U1)
+n2304-kmax4096 | mtxPoolWithdrawHidden | 1 | 15,496,088 (k4_precompile_mds_all_A0C0L0U0, floor-bound) | 10,204,813 | 22,341,060 (k4_precompile_mds_all_A0C0L0U0)
+n2304-kmax4096 | mtxPoolWithdrawStepA | 9 | 14,655,444 (k12_precompile_p2_chain_A1C1L0U1, standard-bound) | 11,145,428 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2304-kmax4096 | mtxPoolWithdrawStepB | 9 | 14,046,104 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 7,245,684 | 21,514,860 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolLink | 5 | 13,937,560 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 6,089,306 | 20,987,010 (k12_precompile_mds_chain_A1C1L1U1)
+n2304-kmax4096 | mtxPoolRagequit | 4 | 14,375,832 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,021,777 | 21,808,620 (k4_precompile_mds_all_A0C0L0U1)
 n2304-kmax4096 | poolExclude | 2 | 1,315,377 (k12_precompile_p2_chain_A1C1L0U1, standard-bound) | 1,298,893 | 0 (k12_precompile_mds_chain_A1C1L0U1)
-n2304-kmax4096 | mtxPoolPostAspRoot | 3 | 307,358 (k4_precompile_mds_named_A1C0L1U1, standard-bound) | 275,870 | 293,760 (k4_precompile_mds_named_A1C0L0U1)
-n2560-kmax16384 | mtxPoolDepositHidden | 8 | 9,879,515 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,741,639 | 27,035,100 (k12_precompile_mds_chain_A1C1L0U1)
-n2560-kmax16384 | mtxPoolDepositComplete | 8 | 14,865,304 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,513,197 | 685,440 (k12_precompile_mds_chain_A1C1L0U1)
-n2560-kmax16384 | mtxPoolDepositPublic | 8 | 1,700,686 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,666,958 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
-n2560-kmax16384 | mtxPoolWithdraw | 2 | 15,666,072 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 10,785,589 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
-n2560-kmax16384 | mtxPoolWithdrawStepA | 2 | 14,646,168 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 9,351,954 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
-n2560-kmax16384 | mtxPoolWithdrawStepB | 2 | 15,766,424 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 6,490,714 | 25,762,140 (k12_precompile_mds_chain_A1C1L0U1)
-n2560-kmax16384 | mtxPoolLink | 3 | 15,731,608 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,058,197 | 25,209,810 (k12_precompile_mds_chain_A1C1L1U1)
-n2560-kmax16384 | mtxPoolRagequit | 4 | 16,114,584 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 7,578,277 | 26,055,900 (k4_precompile_mds_all_A0C1L0U1)
+n2304-kmax4096 | mtxPoolPostAspRoot | 3 | 307,310 (k4_precompile_mds_named_A1C0L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C0L0U1)
+n2560-kmax16384 | mtxPoolDepositHidden | 8 | 9,879,506 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,741,630 | 27,035,100 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolDepositComplete | 8 | 14,865,304 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,513,184 | 685,440 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolDepositPublic | 8 | 1,700,677 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,666,949 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolWithdraw | 2 | 15,666,072 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 10,809,436 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
+n2560-kmax16384 | mtxPoolWithdrawStepA | 2 | 14,597,016 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 9,368,521 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2560-kmax16384 | mtxPoolWithdrawStepB | 2 | 15,766,424 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 6,491,746 | 25,762,140 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolLink | 3 | 15,731,608 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,064,782 | 25,209,810 (k12_precompile_mds_chain_A1C1L1U1)
+n2560-kmax16384 | mtxPoolRagequit | 4 | 16,114,584 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 7,578,952 | 26,055,900 (k4_precompile_mds_all_A0C1L0U1)
 n2560-kmax16384 | poolExclude | 1 | 941,200 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 895,764 | 0 (k12_precompile_mds_chain_A1C1L0U1)
-n2560-kmax16384 | mtxPoolPostAspRoot | 2 | 307,430 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,870 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
+n2560-kmax16384 | mtxPoolPostAspRoot | 2 | 307,382 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
+
+The envelope twin of step 1 and each kind's creation (L2 review G-4; a creation per kind, its row the deploy's fit check
+reads): worst row per set
+set | row | variants | tx | regular | state
+n2048-kmax1024 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 8 | 9,700,700 | 8,763,860 | 19,030,140
+n2048-kmax1024 | createToken_fresh_k4 | 1 | 6,596,367 | 6,570,131 | 3,298,680
+n2048-kmax1024 | createToken_fresh_k5 | 1 | 6,704,598 | 6,677,942 | 3,886,200
+n2048-kmax1024 | createToken_fresh_k12 | 1 | 6,846,200 | 6,819,040 | 4,669,560
+n2048-kmax1024 | createToken_fresh_k13 | 1 | 6,954,777 | 6,927,185 | 5,061,240
+n2304-kmax4096 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 16 | 6,766,969 | 5,735,009 | 22,885,740
+n2304-kmax4096 | createToken_fresh_k4 | 1 | 5,698,067 | 5,671,831 | 3,298,680
+n2304-kmax4096 | createToken_fresh_k5 | 1 | 5,806,650 | 5,779,994 | 3,886,200
+n2304-kmax4096 | createToken_fresh_k12 | 1 | 5,947,900 | 5,920,740 | 4,669,560
+n2304-kmax4096 | createToken_fresh_k13 | 1 | 6,056,477 | 6,028,885 | 5,061,240
+n2560-kmax16384 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 8 | 10,117,938 | 8,976,606 | 27,133,020
+n2560-kmax16384 | createToken_fresh_k4 | 1 | 6,565,523 | 6,539,287 | 3,298,680
+n2560-kmax16384 | createToken_fresh_k5 | 1 | 6,673,754 | 6,647,098 | 3,886,200
+n2560-kmax16384 | createToken_fresh_k12 | 1 | 6,815,356 | 6,788,196 | 4,669,560
+n2560-kmax16384 | createToken_fresh_k13 | 1 | 6,923,933 | 6,896,341 | 5,061,240
 
 First-insert rows (PQP-0007; OFFCHAIN token, the Solidity tree, the set's largest proof, real EOA verdicts): index 0
 (level 0's first use, the ring and counters fresh), levelWritten (index 2), level20 (index 2^20 - 1, the tree's next
 index set by vm.store), last (2^32 - 1, no frontier write)
 set | entry | position | tx | regular | state
-n2048-kmax1024 | mtxPoolDepositPublic | index0 | 5,888,156 | 5,855,040 | 1,370,880
-n2048-kmax1024 | mtxPoolDepositPublic | last | 5,967,157 | 5,934,029 | 881,280
-n2048-kmax1024 | mtxPoolDepositPublic | level20 | 5,959,787 | 5,926,659 | 1,077,120
-n2048-kmax1024 | mtxPoolDepositPublic | levelWritten | 5,900,886 | 5,867,758 | 881,280
-n2048-kmax1024 | mtxPoolWithdrawStepA | index0 | 13,988,760 | 5,586,902 | 1,566,720
-n2048-kmax1024 | mtxPoolWithdrawStepA | last | 13,988,760 | 5,665,855 | 979,200
-n2048-kmax1024 | mtxPoolWithdrawStepA | level20 | 13,988,760 | 5,655,877 | 1,175,040
-n2048-kmax1024 | mtxPoolWithdrawStepA | levelWritten | 13,988,760 | 5,594,163 | 979,200
-n2048-kmax1024 | mtxPoolWithdraw | index0 | 13,796,248 | 5,537,081 | 1,370,880
-n2048-kmax1024 | mtxPoolWithdraw | last | 13,796,248 | 5,616,034 | 685,440
-n2048-kmax1024 | mtxPoolWithdraw | level20 | 13,796,248 | 5,606,056 | 881,280
-n2048-kmax1024 | mtxPoolWithdraw | levelWritten | 13,796,248 | 5,544,342 | 685,440
-n2304-kmax4096 | mtxPoolDepositPublic | index0 | 6,009,548 | 5,976,432 | 1,370,880
-n2304-kmax4096 | mtxPoolDepositPublic | last | 6,088,549 | 6,055,421 | 881,280
-n2304-kmax4096 | mtxPoolDepositPublic | level20 | 6,081,179 | 6,048,051 | 1,077,120
-n2304-kmax4096 | mtxPoolDepositPublic | levelWritten | 6,022,278 | 5,989,150 | 881,280
-n2304-kmax4096 | mtxPoolWithdrawStepA | index0 | 14,341,016 | 5,712,875 | 1,566,720
-n2304-kmax4096 | mtxPoolWithdrawStepA | last | 14,341,016 | 5,791,828 | 979,200
-n2304-kmax4096 | mtxPoolWithdrawStepA | level20 | 14,341,016 | 5,781,850 | 1,175,040
-n2304-kmax4096 | mtxPoolWithdrawStepA | levelWritten | 14,341,016 | 5,720,136 | 979,200
-n2304-kmax4096 | mtxPoolWithdraw | index0 | 14,334,872 | 5,672,465 | 1,370,880
-n2304-kmax4096 | mtxPoolWithdraw | last | 14,334,872 | 5,751,418 | 685,440
-n2304-kmax4096 | mtxPoolWithdraw | level20 | 14,334,872 | 5,741,440 | 881,280
-n2304-kmax4096 | mtxPoolWithdraw | levelWritten | 14,334,872 | 5,679,726 | 685,440
-n2560-kmax16384 | mtxPoolDepositPublic | index0 | 6,130,940 | 6,097,824 | 1,370,880
-n2560-kmax16384 | mtxPoolDepositPublic | last | 6,209,941 | 6,176,813 | 881,280
-n2560-kmax16384 | mtxPoolDepositPublic | level20 | 6,202,571 | 6,169,443 | 1,077,120
-n2560-kmax16384 | mtxPoolDepositPublic | levelWritten | 6,143,670 | 6,110,542 | 881,280
-n2560-kmax16384 | mtxPoolWithdrawStepA | index0 | 16,155,544 | 5,919,353 | 1,566,720
-n2560-kmax16384 | mtxPoolWithdrawStepA | last | 16,155,544 | 5,998,306 | 979,200
-n2560-kmax16384 | mtxPoolWithdrawStepA | level20 | 16,155,544 | 5,988,328 | 1,175,040
-n2560-kmax16384 | mtxPoolWithdrawStepA | levelWritten | 16,155,544 | 5,926,614 | 979,200
-n2560-kmax16384 | mtxPoolWithdraw | index0 | 15,932,312 | 5,866,634 | 1,370,880
-n2560-kmax16384 | mtxPoolWithdraw | last | 15,932,312 | 5,945,587 | 685,440
-n2560-kmax16384 | mtxPoolWithdraw | level20 | 15,932,312 | 5,935,609 | 881,280
-n2560-kmax16384 | mtxPoolWithdraw | levelWritten | 15,932,312 | 5,873,895 | 685,440
+n2048-kmax1024 | mtxPoolDepositPublic | index0 | 5,888,118 | 5,855,002 | 1,370,880
+n2048-kmax1024 | mtxPoolDepositPublic | last | 5,967,119 | 5,933,991 | 881,280
+n2048-kmax1024 | mtxPoolDepositPublic | level20 | 5,959,749 | 5,926,621 | 1,077,120
+n2048-kmax1024 | mtxPoolDepositPublic | levelWritten | 5,900,848 | 5,867,720 | 881,280
+n2048-kmax1024 | mtxPoolWithdrawStepA | index0 | 13,988,760 | 5,591,582 | 1,566,720
+n2048-kmax1024 | mtxPoolWithdrawStepA | last | 13,988,760 | 5,670,151 | 979,200
+n2048-kmax1024 | mtxPoolWithdrawStepA | level20 | 13,988,760 | 5,660,317 | 1,175,040
+n2048-kmax1024 | mtxPoolWithdrawStepA | levelWritten | 13,988,760 | 5,598,831 | 979,200
+n2048-kmax1024 | mtxPoolWithdraw | index0 | 13,796,248 | 5,537,609 | 1,370,880
+n2048-kmax1024 | mtxPoolWithdraw | last | 13,796,248 | 5,616,178 | 685,440
+n2048-kmax1024 | mtxPoolWithdraw | level20 | 13,796,248 | 5,606,344 | 881,280
+n2048-kmax1024 | mtxPoolWithdraw | levelWritten | 13,796,248 | 5,544,858 | 685,440
+n2304-kmax4096 | mtxPoolDepositPublic | index0 | 6,009,510 | 5,976,394 | 1,370,880
+n2304-kmax4096 | mtxPoolDepositPublic | last | 6,088,511 | 6,055,383 | 881,280
+n2304-kmax4096 | mtxPoolDepositPublic | level20 | 6,081,141 | 6,048,013 | 1,077,120
+n2304-kmax4096 | mtxPoolDepositPublic | levelWritten | 6,022,240 | 5,989,112 | 881,280
+n2304-kmax4096 | mtxPoolWithdrawStepA | index0 | 14,341,016 | 5,717,555 | 1,566,720
+n2304-kmax4096 | mtxPoolWithdrawStepA | last | 14,341,016 | 5,796,124 | 979,200
+n2304-kmax4096 | mtxPoolWithdrawStepA | level20 | 14,341,016 | 5,786,290 | 1,175,040
+n2304-kmax4096 | mtxPoolWithdrawStepA | levelWritten | 14,341,016 | 5,724,804 | 979,200
+n2304-kmax4096 | mtxPoolWithdraw | index0 | 14,334,872 | 5,672,993 | 1,370,880
+n2304-kmax4096 | mtxPoolWithdraw | last | 14,334,872 | 5,751,562 | 685,440
+n2304-kmax4096 | mtxPoolWithdraw | level20 | 14,334,872 | 5,741,728 | 881,280
+n2304-kmax4096 | mtxPoolWithdraw | levelWritten | 14,334,872 | 5,680,242 | 685,440
+n2560-kmax16384 | mtxPoolDepositPublic | index0 | 6,130,902 | 6,097,786 | 1,370,880
+n2560-kmax16384 | mtxPoolDepositPublic | last | 6,209,903 | 6,176,775 | 881,280
+n2560-kmax16384 | mtxPoolDepositPublic | level20 | 6,202,533 | 6,169,405 | 1,077,120
+n2560-kmax16384 | mtxPoolDepositPublic | levelWritten | 6,143,632 | 6,110,504 | 881,280
+n2560-kmax16384 | mtxPoolWithdrawStepA | index0 | 16,155,544 | 5,924,033 | 1,566,720
+n2560-kmax16384 | mtxPoolWithdrawStepA | last | 16,155,544 | 6,002,602 | 979,200
+n2560-kmax16384 | mtxPoolWithdrawStepA | level20 | 16,155,544 | 5,992,768 | 1,175,040
+n2560-kmax16384 | mtxPoolWithdrawStepA | levelWritten | 16,155,544 | 5,931,282 | 979,200
+n2560-kmax16384 | mtxPoolWithdraw | index0 | 15,932,312 | 5,867,162 | 1,370,880
+n2560-kmax16384 | mtxPoolWithdraw | last | 15,932,312 | 5,945,731 | 685,440
+n2560-kmax16384 | mtxPoolWithdraw | level20 | 15,932,312 | 5,935,897 | 881,280
+n2560-kmax16384 | mtxPoolWithdraw | levelWritten | 15,932,312 | 5,874,411 | 685,440
 
 The exclusion (§10.1; PqzPoolExcludeGasTest): the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token (the fixture's
 CHAIN_DERIVED tokens are kind 12; the plan names kind 13, the same pool code), its script replayed to its exclusion
@@ -289,7 +311,7 @@ no stop; the owner has these with the rows.
 above at the stand-in's op 13 price per call (their EVM side = the row less the calls' prices; Step 4b's split per
 item waits for fix-round question 2); the call is cold once per transaction (the - 2,900 on the first call, warm after;
 Task 28 Step 2's receipts check it on the node); the wire codec and ops 8, 11, 12 and 14 are in each proof row at the
-calibrated schedule; step 1 with the association APPEND is the k12 chain rows' DepositHidden (n2304 6,544,965 tx).
+calibrated schedule; step 1 with the association APPEND is the k12 chain rows' DepositHidden (n2304 6,544,956 tx).
 Step 4b: below.
 
 Step 4b (controller call 24, 2026-12-17: fix-round question 2 closed, options (a) and (i)). bounds.json regenerated by
