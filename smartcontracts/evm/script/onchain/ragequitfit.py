@@ -11,14 +11,16 @@ the owner accepted: over its 7825-margin figure, under 2^24).
 The verdicts (classify):
   LANDED                 an expected-fit row's call landed (a control, a public ragequit)
   REFUSED_CAP            an unfit row refused by the node for the cap (tx_gas_cap.CAP_REFUSAL's words; or `out of gas` or
-                         UAVerifyGas() for a call offered 2^24 and ROOM of state gas above it, EIP-8037), after its
+                         UAVerifyGas() for a call offered the cap and ROOM of state gas above it, EIP-8037), after its
                          control (the same call by a depositor of a fitting kind) landed
   NO_CONTROL             an unfit row refused while its control did not land: counts for nothing
-  ACCEPTED_UNDER_BOUND   an unfit row the chain accepted: recorded with its real gas and reported, never relabelled ok
+  LANDED_WITHIN_BOUND    an unfit row the chain accepted, and its measured gas explains the record's refusal (landed_unfit):
+                         the record prices the kind's whole cap and a margin the transaction did not use
+  ACCEPTED_UNDER_BOUND   any other unfit row the chain accepted: recorded with its real gas and reported, a finding
   FAIL <error>           any other refusal (ProofRejected(), AuthRejected(), an unfunded sender), by name
 Gas columns (gas): the receipt (the transaction alone in its block: receipt gasUsed = regular + state, the block's
-gasUsed = their max, EIP-8037) and the trace (the registry's frame = the authorization, its verifier frames inside it);
-never the estimate. The proofs are honest, so shorter than the verifier's maximum; the gap is priced per row (gap, at_max)
+gasUsed = their max, EIP-8037) and the trace (the registry's frame = the authorization, its outermost verifier frames
+inside it); never the estimate; a landed row without them is a failure by name (GAS_...). The proofs are honest, so shorter than the verifier's maximum; the gap is priced per row (gap, at_max)
 and both figures are recorded (controller call 28 (a)). The chain part is ragequitfit_chain.py, run by ragequitfit.sh.
 
     ragequitfit.py self-test
@@ -36,7 +38,12 @@ EVM = os.path.normpath(os.path.join(HERE, "../.."))
 ROOT = os.path.normpath(os.path.join(EVM, "../.."))
 NM = os.path.join(ROOT, "pqz-core/nethermind")
 CEILINGS = os.path.join(NM, "pool-ceilings.json")
-CAP = 1 << 24
+sys.path.insert(0, NM)
+import pool_ceilings  # noqa: E402
+
+# the cap the record's figures are computed at; a run takes its chain's, the registry's txGasCap()
+CAP = pool_ceilings.CAP
+PASS = ("LANDED", "REFUSED_CAP", "LANDED_WITHIN_BOUND")
 ROOM = (
     24_000_000  # state gas above the regular cap in an offered call (EIP-8037): its refusal is then the regular part's
 )
@@ -75,13 +82,14 @@ def rows(set_, ceilings=CEILINGS, price=None, offchain=False):
                     "stmtLen": k["stmtLen"], "maxProofLen": x["maxProofLen"], "price": p}  # fmt: skip
             m = x["msig"]
             w = m["registrableW"]
-            ks = [(d["kind"], d["path"], d["verify"], d["figure"]) for d in x["depositorKinds"]]
-            for kind, path, bound, fig in ks + [("msig", "cache", w, m["figureBeforeAuth"] - w)]:
+            ks = [(d["kind"], d["path"], d["verify"], d["figure"], d["calldata"]) for d in x["depositorKinds"]]
+            for kind, path, bound, fig, cd in ks + [("msig", "cache", w, m["figureBeforeAuth"] - w, x["calldata"])]:
                 if offchain and path == "precompile":
                     continue
                 over = fig < p
                 out.append(base | {"config": "offchain" if offchain else "precompile" if path == "precompile" else "soft", "kind": kind,
                                    "path": path, "bound": bound, "figure": fig, "overFigure": over,
+                                   "limit": pool_ceilings.LIMIT if pool_ceilings.kind_of(cd) == "7825-margin" else CAP,
                                    "expected": "unfit" if over and pay == "hidden" else "fit"}
                            | ({"w": w} if kind == "msig" else {}))  # fmt: skip
     return out
@@ -116,9 +124,6 @@ def pad32(n):
 
 def registrable(set_):
     """The largest msig worst case registration admits at the set, as the record takes it (pool_ceilings.py)."""
-    sys.path.insert(0, NM)
-    import pool_ceilings
-
     return pool_ceilings.registrable_w(set_)
 
 
@@ -196,13 +201,13 @@ def deployed_kinds():
     return out
 
 
-def msig_row(set_, kinds=SIGNED):
-    """`msig_shape` over the deployed kinds at the set (`kinds` None: all of them, signed here or not)."""
+def msig_row(set_, kinds=SIGNED, cap=CAP):
+    """`msig_shape` over the deployed kinds at the set (`kinds` None: all of them, signed here or not) and the cap."""
     sys.path.insert(0, os.path.join(EVM, "script/pqz"))
     import publish_guard
 
     caps = {k: v for k, v in deployed_kinds().items() if kinds is None or k in kinds}
-    return msig_shape(caps, 12_000_000, CAP, publish_guard.debit_min_gas(set_))
+    return msig_shape(caps, 12_000_000, cap, publish_guard.debit_min_gas(set_))
 
 
 def gap(row, proof_len):
@@ -232,65 +237,104 @@ def control_of(row, all_rows):
     return min(c, key=lambda r: r["figure"]) if c else None
 
 
-def is_cap(ans):
-    """The node's refusal for the per-transaction cap, and only that: its own words for a gas above the cap, or a call
-    offered 2^24 plus ROOM of state gas that ran out of regular gas (`out of gas`, or the registry's UAVerifyGas())."""
+def is_cap(ans, cap):
+    """The node's refusal for the per-transaction cap (`cap`, the registry's `txGasCap()`), and only that: its own words for
+    a gas above the cap, or a call offered the cap plus ROOM of state gas that ran out of regular gas (`out of gas`, or the
+    registry's UAVerifyGas())."""
     e = ans.get("error") or ""
     if ans.get("stage") == "call":
-        return ans.get("gas", 0) >= CAP + ROOM and (e == STARVED or bool(re.search(r"out of gas", e, re.I)))
+        return ans.get("gas", 0) >= cap + ROOM and (e == STARVED or bool(re.search(r"out of gas", e, re.I)))
     m = re.search(r"allowance \((\d+)\)", e)
-    if m and int(m.group(1)) < CAP:
+    if m and int(m.group(1)) < cap:
         return False
     return bool(e) and not e.startswith("0x") and bool(CAP_REFUSAL.search(e))
 
 
-def classify(row, ans, control_landed):
+def classify(row, ans, control_landed, cap):
     """ans: {stage: estimate | call | send, error: the node's message (a revert as its 0x data), landed: bool};
     control_landed: whether the row's control landed (an unfit row only)."""
     err = ans.get("error")
     if row["expected"] == "fit":
         return "LANDED" if ans.get("landed") and not err else f"FAIL {err or 'not landed'}"
     if ans.get("landed") and not err:
-        return "ACCEPTED_UNDER_BOUND"
-    if not is_cap(ans):
+        return "ACCEPTED_UNDER_BOUND"  # `landed_unfit` may name it once its gas is measured
+    if not is_cap(ans, cap):
         return f"FAIL {err or 'not landed'}"
     return "REFUSED_CAP" if control_landed else "NO_CONTROL"
 
 
-def split(receipt, block, trace):
+def landed_unfit(row, x):
+    """An unfit row that landed, its gas `x` measured. The record's figure prices the kind's whole cap and keeps the
+    figure's limit (`limit`: 2^24 less the 7825-margin, or 2^24 at the floor): LANDED_WITHIN_BOUND only where the measured
+    gas at the maximum proof length, with what the check left of that cap, is over that limit, so the refusal was the
+    bound's own; any other is ACCEPTED_UNDER_BOUND. An msig's w holds its members' overhead: its check is the whole
+    authorization."""
+    check = x.get("auth" if row["kind"] == "msig" else "verify")
+    if check is None or x.get("atMax") is None or x["atMax"] + row["bound"] - check <= row["limit"]:
+        return "ACCEPTED_UNDER_BOUND"
+    return "LANDED_WITHIN_BOUND"
+
+
+TOL = 50_000  # between a transaction's regular gas and its trace's account of it (the base cost's version)
+
+
+def split(receipt, block, trace, cap):
     """(regular, state) of a transaction alone in its block (refused otherwise). receipt gasUsed = regular + state; the
-    block's gasUsed = max(regular, state); the trace's top frame says which is the regular one (its gasUsed is regular
-    gas). No trace (None): the part over 2^24 is the state one (EIP-7825 caps the regular gas), else (None, None)."""
+    block's gasUsed = max(regular, state) (EIP-8037); the regular one is at most `cap`, the chain's per-transaction cap
+    (EIP-7825, the registry's `txGasCap()`). Both under it: the one the trace's top frame accounts for (15,000, its
+    calldata at 4 and 16 gas and its execution, or the floor of 64 a byte), else (None, None), unknown. Evidence that
+    cannot be is refused by name: neither under the cap, or a top frame that accounts for the one over it."""
     if int(receipt["transactionIndex"], 16) != 0 or len(block["transactions"]) != 1:
         raise ValueError("GAS_NOT_ALONE: the transaction is not alone in its block")
     tot, mx = int(receipt["gasUsed"], 16), int(block["gasUsed"], 16)
-    lo = tot - mx
-    if trace is None:
-        return (lo, mx) if mx > CAP else (None, None)
-    top = used(next(f for f in trace if not f["traceAddress"]))
-    return (mx, lo) if abs(top - mx) <= abs(top - lo) else (lo, mx)
+    sides = sorted({(mx, tot - mx), (tot - mx, mx)})
+    under = [x for x in sides if x[0] <= cap]
+    if not under:
+        raise ValueError(f"GAS_SPLIT_OVER_CAP: {sides[0][0]:,} and {sides[0][1]:,}, both over {cap:,}")
+    near = []
+    if trace is not None:
+        top = next(f for f in trace if not f["traceAddress"])
+        cd = bytes.fromhex(top["action"].get("input", "0x")[2:])
+        want = max(15_000 + 16 * len(cd) - 12 * cd.count(0) + used(top), 15_000 + 64 * len(cd))
+        near = [x for x in sides if abs(x[0] - want) <= TOL]
+        if len(near) == 1 and near[0] not in under:
+            raise ValueError(f"GAS_SPLIT_CONTRADICTION: the trace accounts for {near[0][0]:,}, over {cap:,}")
+    if len(under) == 1:
+        return under[0]
+    return near[0] if len(near) == 1 else (None, None)
 
 
 def used(f):
     return int((f.get("result") or {}).get("gasUsed", "0x0"), 16)
 
 
-def gas(receipt, block, trace, registry, ua, verifiers):
-    """(regular, state, authorization, verifiers) of a transaction alone in its block (`split`). The authorization = the registry frame `requireAuthorized(ua, ...)` of the depositor `ua` (trace_transaction's
-    frames), verifiers = the frames of the registry's `verifiers` under it."""
-    regular, state = split(receipt, block, trace)
+def gas(receipt, block, trace, registry, ua, verifiers, cap):
+    """(regular, state, authorization, verifiers) of a landed transaction alone in its block (`split`). The authorization =
+    the registry frame `requireAuthorized(ua, ...)` of the depositor `ua` (trace_transaction's frames), verifiers = the
+    outermost frames of the registry's `verifiers` under it (a verifier's call to itself is inside its frame). Each part a
+    row needs is there and no larger than what holds it, else refused by name."""
+    regular, state = split(receipt, block, trace, cap)
+    if regular is None:
+        raise ValueError("GAS_SPLIT_UNKNOWN: the trace's top frame accounts for neither part")
     to = lambda f: (f["action"].get("to") or "").lower()  # noqa: E731
     want = SEL_AUTH + ua.removeprefix("0x")
     reg = [f for f in trace if to(f) == registry.lower() and f["action"].get("input", "").startswith(want)]
     if not reg:
-        return regular, state, None, None
-    at = reg[0]["traceAddress"]
-    vs = {v.lower() for v in verifiers}
-    under = [f for f in trace if f["traceAddress"][: len(at)] == at and to(f) in vs]
-    return regular, state, used(reg[0]), sum(map(used, under))
+        raise ValueError("GAS_NO_AUTH_FRAME: no requireAuthorized of the depositor in the trace")
+    at, vs = reg[0]["traceAddress"], {v.lower() for v in verifiers}
+    under = {tuple(f["traceAddress"]): used(f) for f in trace if f["traceAddress"][: len(at)] == at and to(f) in vs}
+    outer = [g for a, g in under.items() if not any(a[:n] in under for n in range(len(a)))]
+    if not outer:
+        raise ValueError("GAS_NO_VERIFIER_FRAME: no verifier under the depositor's authorization")
+    auth, verify = used(reg[0]), sum(outer)
+    if verify > auth:
+        raise ValueError(f"GAS_VERIFY_OVER_AUTH: verifiers {verify:,} in an authorization of {auth:,}")
+    if auth > regular:
+        raise ValueError(f"GAS_AUTH_OVER_REGULAR: an authorization of {auth:,} in {regular:,} of regular gas")
+    return regular, state, auth, verify
 
 
-def coverage(rs, res):
+def coverage(rs, res, cap):
     """The rows against their results {name: {verdict, regular, state, auth, verify, atMax}}: the ones not run, the ones
     as expected, the findings (a failure, an unfit row that landed, an authorization over its bound, over 2^24 at the
     maximum proof length)."""
@@ -300,12 +344,12 @@ def coverage(rs, res):
         if x is None:
             continue
         bad = []
-        if x["verdict"] not in ("LANDED", "REFUSED_CAP"):
+        if x["verdict"] not in PASS:
             bad.append(x["verdict"])
         if x.get("auth") is not None and r["bound"] is not None and x["auth"] > r["bound"]:
             bad.append(f"the authorization {x['auth']:,} over its bound {r['bound']:,}")
-        if x.get("atMax") is not None and x["atMax"] > CAP:
-            bad.append(f"{x['atMax']:,} at the maximum proof length, over 2^24")
+        if x.get("atMax") is not None and x["atMax"] > cap:
+            bad.append(f"{x['atMax']:,} at the maximum proof length, over {cap:,}")
         out["ok"] += not bad
         out["findings"] += [f"{r['name']}: {b}" for b in bad]
     return out
@@ -334,9 +378,6 @@ def self_test():
         want(all(control_of(r, rs) for r in rs if r["expected"] == "unfit" and r["payout"] == "hidden"),
              f"{s}: every unfit hidden row has a control")  # fmt: skip
     # the per-kind bounds are pool_ceilings.py's (the file the JSON is generated from)
-    sys.path.insert(0, NM)
-    import pool_ceilings
-
     caps = {(k, p): cap for k, p, _, cap, _ in pool_ceilings.DEPOSITOR_KINDS}
     rs = rows("n2304-kmax4096")
     want(all(caps[(r["kind"], r["path"])] == r["bound"] for r in rs if r["kind"] != "msig"),
@@ -366,46 +407,92 @@ def self_test():
     proof = {"stage": "call", "gas": CAP + ROOM, "error": "0xc3b0d8cd"}  # ProofRejected()
     funds = {"stage": "send", "error": "insufficient funds for gas * price + value"}
     landed = {"stage": "send", "landed": True}
-    want(classify(unfit, cap_call, True) == "REFUSED_CAP",
+    want(classify(unfit, cap_call, True, CAP) == "REFUSED_CAP",
          "the cap at eth_call (out of gas with the state gas's room above 2^24): REFUSED_CAP")  # fmt: skip
-    want(classify(unfit, dict(cap_call, gas=CAP), True).startswith("FAIL"),
+    want(classify(unfit, dict(cap_call, gas=CAP), True, CAP).startswith("FAIL"),
          "out of gas at 2^24 exactly may be the state gas (EIP-8037): not the cap")  # fmt: skip
-    want(classify(unfit, starved, True) == "REFUSED_CAP",
+    want(classify(unfit, starved, True, CAP) == "REFUSED_CAP",
          "UAVerifyGas() with the state gas's room above 2^24 (a check starved by the cap): REFUSED_CAP")  # fmt: skip
-    want(classify(unfit, dict(starved, gas=15_000_000), True).startswith("FAIL"),
+    want(classify(unfit, dict(starved, gas=15_000_000), True, CAP).startswith("FAIL"),
          "UAVerifyGas() below the cap is not the cap")  # fmt: skip
-    want(classify(unfit, {"stage": "estimate", "error": "gas required exceeds allowance (15000000)"}, True).startswith(
+    want(classify(unfit, {"stage": "estimate", "error": "gas required exceeds allowance (15000000)"}, True, CAP).startswith(
          "FAIL"), "an estimate refused at an allowance below 2^24 is not the cap")  # fmt: skip
-    want(classify(unfit, cap_est, True) == "REFUSED_CAP", "the cap at the estimate: REFUSED_CAP")
-    want(classify(unfit, cap_send, True) == "REFUSED_CAP", "the cap at the send: REFUSED_CAP")
-    want(classify(unfit, proof, True) == "FAIL 0xc3b0d8cd", "ProofRejected() is not the cap: FAIL by name")
-    want(classify(unfit, funds, True).startswith("FAIL insufficient"), "an unfunded sender is not the cap: FAIL")
-    want(classify(unfit, {"stage": "call", "gas": 15_000_000, "error": "out of gas"}, True).startswith("FAIL"),
+    want(classify(unfit, cap_est, True, CAP) == "REFUSED_CAP", "the cap at the estimate: REFUSED_CAP")
+    want(classify(unfit, cap_send, True, CAP) == "REFUSED_CAP", "the cap at the send: REFUSED_CAP")
+    want(classify(unfit, proof, True, CAP) == "FAIL 0xc3b0d8cd", "ProofRejected() is not the cap: FAIL by name")
+    want(classify(unfit, funds, True, CAP).startswith("FAIL insufficient"), "an unfunded sender is not the cap: FAIL")
+    want(classify(unfit, {"stage": "call", "gas": 15_000_000, "error": "out of gas"}, True, CAP).startswith("FAIL"),
          "out of gas below the cap is not the cap")  # fmt: skip
-    want(classify(unfit, landed, True) == "ACCEPTED_UNDER_BOUND", "an unfit row that lands: ACCEPTED_UNDER_BOUND")
-    want(classify(unfit, cap_call, False) == "NO_CONTROL", "a refusal without its landed control: NO_CONTROL")
-    want(classify(fit, landed, False) == "LANDED", "a fitting row that lands: LANDED")
-    want(classify(fit, proof, False).startswith("FAIL"), "a fitting row refused: FAIL")
+    want(classify(unfit, landed, True, CAP) == "ACCEPTED_UNDER_BOUND", "an unfit row that lands: ACCEPTED_UNDER_BOUND")
+    want(classify(unfit, cap_call, False, CAP) == "NO_CONTROL", "a refusal without its landed control: NO_CONTROL")
+    want(classify(fit, landed, False, CAP) == "LANDED", "a fitting row that lands: LANDED")
+    want(classify(fit, proof, False, CAP).startswith("FAIL"), "a fitting row refused: FAIL")
+    # an unfit row that lands: within the record's bound only where what the check left of its cap explains the refusal
+    u = {"kind": "fndsa1024", "bound": 5_250_000, "limit": CAP - 1_000_000}
+    # the copy's measurement of 2026-12-19
+    x = {"regular": 1, "state": 1, "auth": 4_818_975, "verify": 4_801_944, "atMax": 16_324_551}
+    want(landed_unfit(u, x) == "LANDED_WITHIN_BOUND",
+         "an unfit row that lands, its gas and the rest of its cap over the figure's limit: LANDED_WITHIN_BOUND")  # fmt: skip
+    want(landed_unfit(u, dict(x, atMax=15_777_216 - 448_056)) == "ACCEPTED_UNDER_BOUND",
+         "an unfit row that lands and would at its whole cap: ACCEPTED_UNDER_BOUND")  # fmt: skip
+    want(landed_unfit(u, dict(x, verify=None)) == "ACCEPTED_UNDER_BOUND",
+         "an unfit row that lands, its check not measured: ACCEPTED_UNDER_BOUND")  # fmt: skip
+    m = {"kind": "msig", "bound": 10_139_611, "limit": CAP}
+    want(landed_unfit(m, dict(x, auth=10_000_000, verify=9_000_000, atMax=CAP - 139_611)) == "ACCEPTED_UNDER_BOUND",
+         "an msig's w holds its members' overhead: its authorization is what is left of w")  # fmt: skip
     reg, ver, ua = "0x" + "aa" * 20, "0x" + "cc" * 20, "0x" + "11" * 32
+    cd = "0x" + "00" * 1_000 + "01" * 500  # 4,000 + 8,000 of calldata
     rc = {"transactionIndex": "0x0", "gasUsed": hex(9_000_000), "gasEstimate": hex(1)}
     blk = {"transactions": ["0x01"], "gasUsed": hex(7_000_000)}
 
     def frame(at, to, inp, used):
         return {"action": {"to": to, "input": inp}, "result": {"gasUsed": hex(used)}, "traceAddress": at}
 
-    # the verdict's own authorization (another UA) before the depositor's; the depositor's frame holds two verifier frames
-    tr = [frame([], "0x" + "bb" * 20, "0x", 6_984_000),
+    def refused(f, name, what):
+        try:
+            f()
+            want(False, what)
+        except ValueError as e:
+            want(str(e).startswith(name), f"{what}: {name}")
+
+    # the verdict's own authorization (another UA) before the depositor's; the depositor's frame holds two verifier frames,
+    # the first with a call to itself inside (the ML-DSA verifiers'), which is no third one (R1-11)
+    top = lambda g: frame([], "0x" + "bb" * 20, cd, g)  # noqa: E731
+    tr = [top(7_000_000 - 27_000),
           frame([0], reg, SEL_AUTH + "22" * 32, 50_000), frame([0, 0], ver, "0x01", 40_000),
           frame([1], reg, SEL_AUTH + ua[2:], 4_000_000),
-          frame([1, 1], ver, "0x01", 3_000_000), frame([1, 2], ver, "0x01", 600_000)]  # fmt: skip
-    want(gas(rc, blk, tr, reg, ua, {ver}) == (7_000_000, 2_000_000, 4_000_000, 3_600_000),
+          frame([1, 1], ver, "0x01", 3_000_000), frame([1, 1, 0], ver, "0x02", 2_900_000),
+          frame([1, 2], ver, "0x01", 600_000)]  # fmt: skip
+    want(gas(rc, blk, tr, reg, ua, {ver}, CAP) == (7_000_000, 2_000_000, 4_000_000, 3_600_000),
          "gas: regular 7,000,000 and state 2,000,000 from the receipt and the block; the depositor's authorization "
-         "4,000,000 and its verifiers 3,600,000 from the trace, the verdict's frame left out")  # fmt: skip
-    tr2 = [frame([], "0x" + "bb" * 20, "0x", 1_990_000)] + tr[1:]
-    want(
-        gas(rc, blk, tr2, reg, ua, {ver})[:2] == (2_000_000, 7_000_000),
-        "gas: the trace's top frame names the regular side",
-    )
+         "4,000,000 and its outermost verifiers 3,600,000 from the trace, the verdict's frame left out")  # fmt: skip
+    tr2 = [top(2_000_000 - 27_000)] + tr[1:]
+    refused(lambda: gas(rc, blk, tr2, reg, ua, {ver}, CAP), "GAS_AUTH_OVER_REGULAR",
+            "an authorization over the transaction's regular gas")  # fmt: skip
+    want(split(rc, blk, tr2, CAP) == (2_000_000, 7_000_000), "split: the trace's top frame names the regular side")
+    # R1-4: the cap is the chain's; the calldata's price and the floor are part of the regular side
+    want(split(rc, blk, tr2, 6_000_000) == (2_000_000, 7_000_000) == split(rc, blk, None, 6_000_000),
+         "split: one component under the chain's cap is the regular one")  # fmt: skip
+    refused(lambda: split(rc, blk, tr, 6_000_000), "GAS_SPLIT_CONTRADICTION",
+            "a trace that names the component over the cap")  # fmt: skip
+    refused(lambda: split(dict(rc, gasUsed=hex(16_000_000)), dict(blk, gasUsed=hex(8_000_000)), None, 7_999_999),
+            "GAS_SPLIT_OVER_CAP", "both components over the cap")  # fmt: skip
+    want(split(rc, blk, None, CAP) == (None, None), "split: no trace, both under the cap: unknown")
+    want(split(rc, blk, [top(4_000_000)], CAP) == (None, None), "split: a top frame that explains neither: unknown")
+    big = "0x" + "00" * 100_000  # floor 15,000 + 6,400,000; standard 15,000 + 400,000 + 100,000
+    want(split(dict(rc, gasUsed=hex(7_000_000)), dict(blk, gasUsed=hex(6_415_000)),
+               [frame([], reg, big, 100_000)], CAP) == (6_415_000, 585_000),
+         "split: a floor-bound transaction's regular side is its calldata floor, not the side near its execution")  # fmt: skip
+    refused(lambda: gas(rc, blk, [top(4_000_000), *tr[1:]], reg, ua, {ver}, CAP), "GAS_SPLIT_UNKNOWN",
+            "a landed row whose split is unknown")  # fmt: skip
+    # R1-5: a landed row holds its frames
+    refused(lambda: gas(rc, blk, tr[:3], reg, ua, {ver}, CAP), "GAS_NO_AUTH_FRAME", "no authorization frame")
+    refused(lambda: gas(rc, blk, tr[:4], reg, ua, {ver}, CAP), "GAS_NO_VERIFIER_FRAME", "no verifier frame")
+    refused(lambda: gas(rc, blk, [*tr[:4], frame([1, 1], ver, "0x", 4_000_001)], reg, ua, {ver}, CAP),
+            "GAS_VERIFY_OVER_AUTH", "verifier frames over the frame that holds them")  # fmt: skip
+    want(not is_cap({"stage": "call", "gas": CAP + ROOM, "error": "out of gas"}, 2 * CAP)
+         and is_cap({"stage": "call", "gas": 2 * CAP + ROOM, "error": "out of gas"}, 2 * CAP),
+         "is_cap: the cap of the chain, not 2^24")  # fmt: skip
     r0 = {"maxProofLen": 1000, "stmtLen": 480}
     want(
         gap(r0, 900) == (96, 96 * 16 + 3 * (47 - 44)),
@@ -420,7 +507,7 @@ def self_test():
     except ValueError as e:
         want("OVER_MAX" in str(e), "a proof over the verifier's maximum refused PROOF_OVER_MAX")
     try:
-        gas(dict(rc, transactionIndex="0x1"), blk, tr, reg, ua, {ver})
+        gas(dict(rc, transactionIndex="0x1"), blk, tr, reg, ua, {ver}, CAP)
         want(False, "a transaction not alone in its block refused")
     except ValueError as e:
         want("GAS_NOT_ALONE" in str(e), "a transaction not alone in its block refused GAS_NOT_ALONE")
@@ -466,21 +553,23 @@ def self_test():
     # coverage: a row not run is listed; a finding never passes as ok
     two = [dict(soft[0], name="x"), dict(soft[1], name="y")]
     res = {"x": {"verdict": "LANDED", "regular": 5, "state": 1, "auth": 3, "verify": 2, "atMax": 6}}
-    rep = coverage(two, res)
+    rep = coverage(two, res, CAP)
     want(
         rep["missing"] == ["y"] and rep["ok"] == 1 and not rep["findings"], "coverage: a row not run is listed by name"
     )
     res["y"] = dict(res["x"], verdict="ACCEPTED_UNDER_BOUND")
     want(
-        coverage(two, res)["findings"] == ["y: ACCEPTED_UNDER_BOUND"], "coverage: an unfit row that landed is a finding"
+        coverage(two, res, CAP)["findings"] == ["y: ACCEPTED_UNDER_BOUND"],
+        "coverage: an unfit row that landed is a finding",
     )
     res["y"] = dict(res["x"], auth=two[1]["bound"] + 1)
     want(
-        "over its bound" in coverage(two, res)["findings"][0], "coverage: an authorization over its bound is a finding"
+        "over its bound" in coverage(two, res, CAP)["findings"][0],
+        "coverage: an authorization over its bound is a finding",
     )
     res["y"] = dict(res["x"], atMax=CAP + 1)
     want(
-        "maximum proof length" in coverage(two, res)["findings"][0],
+        "maximum proof length" in coverage(two, res, CAP)["findings"][0],
         "coverage: over 2^24 at the maximum proof length is a finding",
     )
     # the engine of a copy at the set: the base rows, the record's pool rows, Falcon's prices

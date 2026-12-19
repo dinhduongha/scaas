@@ -174,16 +174,36 @@ def named_refusals_only():
 
 
 def gas_split_from_the_trace():
-    """G-7: alone in the block, the regular part the trace's; no trace: a part over the regular cap is the state, else
-    unknown."""
+    """G-7, R1-4: alone in the block, the regular part is at most the chain's cap; of two such parts the one the trace
+    accounts for, else unknown; a trace that accounts for a part over the cap is refused."""
     rc = {"transactionIndex": "0x0", "gasUsed": hex(27_956_814)}
     blk = {"transactions": ["0x1"], "gasUsed": hex(22_243_140)}
-    tr = lambda g: [{"traceAddress": [], "result": {"gasUsed": hex(g)}}]  # noqa: E731
-    assert P.split(rc, blk, None) == P.split(rc, blk, tr(5_600_000)) == (5_713_674, 22_243_140)
-    assert P.split(rc, blk, tr(22_000_000)) == (22_243_140, 5_713_674)
+    cap = 1 << 24
+    tr = lambda g: [{"action": {"input": "0x"}, "traceAddress": [], "result": {"gasUsed": hex(g)}}]  # noqa: E731
+    assert P.split(rc, blk, None, cap) == P.split(rc, blk, tr(5_698_674), cap) == (5_713_674, 22_243_140)
+    assert raises(lambda: P.split(rc, blk, tr(22_228_140), cap), "GAS_SPLIT_CONTRADICTION")
+    assert P.split(rc, blk, tr(22_228_140), 2 * cap) == (22_243_140, 5_713_674)  # a chain of another cap
     lo = {"transactions": ["0x1"], "gasUsed": hex(15_000_000)}
-    assert P.split(rc, lo, None) == (None, None)
-    assert raises(lambda: P.split(rc, dict(lo, transactions=["0x1", "0x2"]), None), "GAS_NOT_ALONE")
+    assert P.split(rc, lo, None, cap) == (None, None)
+    assert raises(lambda: P.split(rc, dict(lo, transactions=["0x1", "0x2"]), None, cap), "GAS_NOT_ALONE")
+    # the row's split takes the registry's txGasCap(), no constant
+    seen, names = [], ("wait_block", "rpc", "call", "check")
+    old, split0 = {n: getattr(E, n) for n in names}, P.split
+    x = P.Rows.__new__(P.Rows)
+    x.reg, x.t, x.tk = "0x" + "ee" * 20, T, {"variant": "v"}
+    x.sd = types.SimpleNamespace(send=lambda *a: {"blockNumber": "0x2", "transactionHash": "0x1", "gasUsed": "0x3"})
+    E.wait_block = E.check = lambda *a: None
+    E.rpc = lambda m, p=(): {"eth_blockNumber": "0x1", "trace_transaction": None}.get(m, {"transactions": ["0x1"]})
+    E.call = lambda to, data, frm=None: seen.append((to, data)) or hex(123)
+    P.split = lambda *a: seen.append(a[-1]) or (1, 2)
+    try:
+        x.send({"k": 0, "entry": "e", "relation": "r"}, b"", "w")
+        assert seen == [(x.reg, E.sel("txGasCap()")), 123], seen
+    finally:
+        P.split = split0
+        P.GAS.clear()
+        for n in names:
+            setattr(E, n, old[n])
     g = dict(token="k4-x", k=0, entry="e", relation="r", merkle=0, gasUsed=3, regular=None, state=None, tx="0x")
     assert " | unknown | unknown | - | - | - | " in P.gas_row(g, {})
     g = dict(g, regular=1, state=2)

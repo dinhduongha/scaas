@@ -521,6 +521,11 @@ P_POOL = E.keccak256(b"scaas.ua.purpose.pqz-pool.v1")
 # ------------------------------------------------------------------ the rows
 
 
+def tx_cap(reg):
+    """The chain's per-transaction cap, as its registry holds it (never a constant: another chain may have another)."""
+    return int(E.call(reg, E.cd("txGasCap()", [])), 16)
+
+
 class Rows:
     """One fixture token's rows, sent in order (each accepted call alone in its block), checked as they land."""
 
@@ -586,7 +591,7 @@ class Rows:
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
         except RuntimeError:
             tr = None
-        regular, state = split(rc, b, tr)
+        regular, state = split(rc, b, tr, tx_cap(self.reg))
         GAS.append(
             dict(
                 token=self.tk["variant"],

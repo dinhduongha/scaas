@@ -178,9 +178,9 @@ class Holders:
         caps = {n: (get("verifyCap(uint16)", k), SIG.get(n, CLASSICAL_SIG), n in SIG) for n, k in KIND.items()}
         lim = get("verifyBudget()"), get("txGasCap()"), E.PG.debit_min_gas(K.SET)
         w, ms = R.msig_shape(caps, *lim)
-        if (w, ms) != R.msig_row(K.SET):
+        if (w, ms) != R.msig_row(K.SET, cap=lim[1]):
             raise SystemExit(
-                f"FIT_MSIG_ROW: w {w:,} of {ms} on this registry, {R.msig_row(K.SET)} on the deployed caps"
+                f"FIT_MSIG_ROW: w {w:,} of {ms} on this registry, {R.msig_row(K.SET, cap=lim[1])} on the deployed caps"
             )
         E.log(f"msig depositor: {len(ms)}-of-{len(ms)} {', '.join(ms)}; worst case w {w:,} (registrable: "
               f"{R.registrable(K.SET):,})")  # fmt: skip
@@ -273,13 +273,13 @@ def run_row(c, r, results):
         return {"verdict": "FAIL the row's deposit or statement: " + "; ".join(str(x) for x in E.FAILS[f0:])[:300]}
     args, data, plen = o.call
     tx = {"from": c["sd"].addr, "to": t, "data": "0x" + data.hex()}
-    est, ans = ask("eth_estimateGas", tx), ask("eth_call", tx, R.CAP + R.ROOM)
+    est, ans = ask("eth_estimateGas", tx), ask("eth_call", tx, c["cap"] + R.ROOM)
     res = {"token": t, "calldata": len(data), "proofLen": plen, "estimate": est.get("error") or "runs",
            "call": ans.get("error") or "runs"}  # fmt: skip
     if not ans.get("error"):
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         try:
-            rc = c["sd"].send(t, data, f"mtxPoolRagequit {r['name']}", gas=R.CAP + R.ROOM)
+            rc = c["sd"].send(t, data, f"mtxPoolRagequit {r['name']}", gas=c["cap"] + R.ROOM)
         except RuntimeError as e:
             ans = {"stage": "send", "error": f"the call ran, the transaction did not land: {str(e)[:200]}"}
         else:
@@ -288,18 +288,21 @@ def run_row(c, r, results):
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
             vs = ["0x" + E.words(E.call(c["reg"], E.cd("verifierOf(uint16)", ["w"], k)))[0][12:].hex()
                   for k in {m.kind for m in getattr(dep, "members", [dep])}]  # fmt: skip
-            reg, st, auth, ver = R.gas(rc, blk, tr, c["reg"], dep.ua.hex(), vs)
-            res |= {"tx": rc["transactionHash"], "regular": reg, "state": st, "auth": auth, "verify": ver,
-                    "gap": R.gap(r, plen)[1], "atMax": R.at_max(r, plen, reg, len(data))}  # fmt: skip
+            res |= {"tx": rc["transactionHash"]}
+            try:
+                reg, st, auth, ver = R.gas(rc, blk, tr, c["reg"], dep.ua.hex(), vs, c["cap"])
+            except ValueError as e:  # a landed row without its measurements is a failure by name (R1-5)
+                return res | {"verdict": f"FAIL {e}", "control": r["control"]}
+            res |= {"regular": reg, "state": st, "auth": auth, "verify": ver, "gap": R.gap(r, plen)[1],
+                    "atMax": R.at_max(r, plen, reg, len(data))}  # fmt: skip
     elif spent(t, args["nullifier"]):
         return res | {"verdict": "FAIL refused, yet the nullifier reads spent"}
     ctl = results.get(r["control"]) or {}
     ok = ctl.get("verdict") == "LANDED" and ctl.get("state", R.ROOM + 1) <= R.ROOM
-    return (
-        res
-        | {"verdict": R.classify(r, ans, ok), "control": r["control"]}
-        | ({"w": dep.w} if r["kind"] == "msig" else {})
-    )
+    verdict = R.classify(r, ans, ok, c["cap"])
+    if verdict == "ACCEPTED_UNDER_BOUND":
+        verdict = R.landed_unfit(r, res)
+    return res | {"verdict": verdict, "control": r["control"]} | ({"w": dep.w} if r["kind"] == "msig" else {})
 
 
 # ------------------------------------------------------------------ the run
@@ -323,6 +326,11 @@ def run_rows(c, set_, config, state, only):
     P.load_errors()
     if "0x" + E.sel(E.REQ_AUTH).hex() != R.SEL_AUTH or "0x" + E.sel("UAVerifyGas()").hex() != R.STARVED:
         raise SystemExit("FIT_SELECTORS: ragequitfit.py's selectors are not the ABI's")
+    c["cap"] = P.tx_cap(c["reg"])
+    if c["cap"] != R.CAP:
+        raise SystemExit(
+            f"FIT_CAP: txGasCap() {c['cap']:,}; the record's figures (pool-ceilings.json) are at {R.CAP:,}"
+        )
     c["H"] = Holders(c["pq"], c["sd"], c["reg"], config != "offchain")
     c["aud"], c["spare"] = (c["H"].single("fndsa512", x) for x in ("auditor", "spare"))
     _, res = load(state)
@@ -339,7 +347,7 @@ def run_rows(c, set_, config, state, only):
         res[r["name"]] = x = {"name": r["name"], "set": set_} | x
         with open(state, "a") as f:
             f.write(json.dumps(x) + "\n")
-        ok = x["verdict"] in ("LANDED", "REFUSED_CAP")
+        ok = x["verdict"] in R.PASS
         print(f"[fit] {'ok' if ok else 'FAIL'} {i + 1}/{len(rs)} {r['name']}: {x['verdict']}", flush=True)
     return 0
 
@@ -385,7 +393,7 @@ def run(a):
         sd = E.VERIFIER[0] = E.Sender(1)
         rows_on(dict(dep, sd=sd, pq=E.PQ()))
     rs = plan(a.set, a.config)
-    rep = R.coverage(rs, load(a.state)[1])
+    rep = R.coverage(rs, load(a.state)[1], R.CAP)
     print(f"[fit] {a.config} {a.set}: {rep['ok']}/{len(rs)} as expected, {len(rep['missing'])} not run, "
           f"{len(rep['findings'])} findings", flush=True)  # fmt: skip
     return 0 if rep["ok"] == len(rs) or (a.only and not rep["findings"]) else 1
@@ -393,7 +401,9 @@ def run(a):
 
 def report(set_, states):
     """The record's table: `config | set | kind | shape | payout | expected | chain's answer | regular | state |
-    authorization | overhead | bound | figure | gap | at the maximum length`, then the coverage against pool-ceilings.json."""
+    authorization | partial overhead | bound | figure | gap | at the maximum length`, then the coverage against
+    pool-ceilings.json. The overhead is the registry frame's alone, its verifiers taken out: the key lookup before it and the
+    signed digest are work of the token's frame, outside this figure (R1-5)."""
     n, rc = 0, 0
     f = lambda v: "-" if v is None else f"{v:,}"  # noqa: E731
     for p in states:
@@ -414,7 +424,7 @@ def report(set_, states):
             print(" | ".join([dep["config"], set_, r["kind"] + (" (new row)" if r.get("new") else ""), r["variant"],
                               r["payout"], r["expected"], ans, f(x.get("regular")), f(x.get("state")), f(x.get("auth")),
                               f(over), f(r["bound"]), f(r["figure"]), f(x.get("gap")), f(x.get("atMax"))]))  # fmt: skip
-        rep = R.coverage(rs, res)
+        rep = R.coverage(rs, res, R.CAP)
         if dep["config"] != "offchain":
             n += sum(1 for r in rs if not r.get("new") and r["name"] in res)
         rc |= bool(rep["missing"] or rep["findings"])
