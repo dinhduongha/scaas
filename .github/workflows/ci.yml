@@ -12,7 +12,8 @@
 #                  git diff --exit-code -- ../vectors/zether-pool/state.json; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #   contract-evm-release (controller call 21): script/release.sh --self-test; script/release.sh forge build src --sizes --json > "$T"/sizes.json;
-#                  FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline; anvil, deploy.sh evm on it
+#                  FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline;
+#                  script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
 #                  SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_';
@@ -521,7 +522,8 @@ jobs:
   # forge suites (contract-evm) run the default build of the same source; this job checks the release bytecode: its
   # build of src and the size gate on it, then the deploy on anvil from it (deploy.sh evm, every kind it deploys there)
   # and wraplimits' setup run, which deploys the releases of kinds 1, 5 and 13 (OFFCHAIN: anvil has no PQZ precompile)
-  # and creates their tokens. No forge suite compiles under via-IR here (memory: one src build, about 1.5 GB).
+  # and creates their tokens. No forge suite compiles under via-IR here (memory: one src build, about 1.5 GB): the REST
+  # check compiles the two faces alone that way and reads their artifacts from a test of the default build.
   contract-evm-release:
     needs: changes
     if: needs.changes.outputs.contract_evm == 'true'
@@ -544,6 +546,11 @@ jobs:
           sh script/release.sh --self-test
           script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json
           FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
+      # CTR-PQZ-0028: REST holds the via-IR faces of kinds 5 and 13, which the forge suites' build does not have
+      - name: REST over the release build's via-IR faces, per set with a pool
+        env:
+          CAPPED_SCOPE: 1
+        run: script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
       - name: deploy on anvil from the release build (deploy.sh evm, wraplimits setup)
         run: |
           anvil --chain-id 31337 --hardfork amsterdam --gas-limit 200000000 --code-size-limit 131072 --port 18620 \

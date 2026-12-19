@@ -324,7 +324,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         return ct.sumMixed(base, cs, am);
     }
 
-    function _public(NormalPqzToken t, address to, uint256 units) internal {
+    function _public(NormalPqzToken t, address to, uint256 units) internal virtual {
         NormalPqzToken(address(t)).mint(to, units, EnvKit.codeUidOf(address(t)));
         minted += units;
     }

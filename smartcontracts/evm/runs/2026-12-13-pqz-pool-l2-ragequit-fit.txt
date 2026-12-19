@@ -12,6 +12,8 @@ mutants       | 6500a588b        | 0 | 5 mutants, 5 killed, 0 survived (runs/202
 image n2048   | 051ab596b        | 0 | scaas/nethermind-pqz:2.2.0-pooll2-n2048-kmax1024 (build-image.sh, PQZ_SET=n2048-kmax1024)
 self-test     | f02871a54        | 0 | ragequitfit.py ok; ragequitfit_chain.py ok (each PQ kind's, p256's and bls12381-minsig's signature by clientkeys' own verify); e2e.py --self-test 0 failures
 mutants       | f02871a54        | 0 | 28 mutants, 28 killed, 0 survived (below)
+mutants       | e4166171a        | 0 | 56 mutants, 56 killed, 0 survived (the re-review's rows R1-2 to R1-7, R1-9, R1-11, R1-12 added)
+self-test     | e4166171a        | 0 | ragequitfit.py, ragequitfit_chain.py, test_pool_e2e.py, test_pq_verifiers.py, pqzpool.py self-test ok
 provers       | 906836b08        | 0 | pqz-pool-vectors and pqz_prove built at n2304-kmax4096 and n2048-kmax1024
 stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHAIN A0C1L0U1 mds) and RAGEQUIT-HID@public (A0C0L0U0 mds, A0C1L0U1 p2) at denomination 78187493530 prove and fill; at 1000000 refused by name
 
@@ -84,7 +86,8 @@ a row          | its own kind 4 token, a public deposit of the stage's ragequit 
 gas            | receipt and block (regular, state), trace_transaction (the registry's frame, its verifiers' frames)
 Differences from the plan's text, for the reviewer:
 - an unfit row and its control are on two tokens of the same release, shape and configuration, not on one token: the stage
-  serves one depositor and one fixed ragequit note per fresh token;
+  serves one depositor and one fixed ragequit note per fresh token (re-review R1-8, open with the controller: a second
+  depositor on one token needs the stage changed, its script starting from that token's first deposit);
 - the trace is `trace_transaction` (the module `trace`, already on in the copy), so no copy with the Debug namespace is
   needed: its frames carry gasUsed;
 - a cap refusal may read UAVerifyGas() (a signature check that would start with less gas than it must hand over) beside
@@ -101,6 +104,19 @@ reaches it. It and C1's band (from 10,154,921) stay covered by the bound's arith
 Over every deployed kind the maximum is a little higher, with bls12381-multi members, which the driver does not sign:
 10,140,484 at n2304-kmax4096 (+873; bip340 or another 50,000 kind, bls12381-multi, fndsa1024, mldsa44; the same band) and
 9,045,484 at n2048-kmax1024 (+12,858). Both maxima are pinned in the self-test.
+
+## the re-review's rows in the driver (2026-12-19)
+cap            | the registry's txGasCap(), read once a run; FIT_CAP where it is not the record's (R1-4)
+evidence       | a landed row without its block split, its authorization or a verifier frame, or with a part that cannot be, is
+                 FAIL GAS_<reason>, its transaction kept (R1-4, R1-5); `verify` counts the outermost verifier frames (R1-11)
+partial overhead | the registry frame less its verifiers alone: the key lookup before it and the digest are the token's work
+LANDED_WITHIN_BOUND | an unfit row that landed, where the gas at the maximum length plus what its check left of the kind's cap
+                 is over the figure's own limit (2^24 less the 7825-margin, or 2^24 at the floor); any other landing of an
+                 unfit row fails (R1-12). Run 2's soft HID-A0C0L0U0-p2 fndsa1024: 16,324,551 + (5,250,000 - 4,801,944) =
+                 16,772,607, under 2^24 and over 15,777,216
+report         | one state file of each configuration and every row passed; `ragequitfit.sh partial` prints what there is, rc 3 (R1-6)
+resume         | every row that did not pass runs again, controls first, on the chain id, genesis, registry and factory code of
+                 the deploy line; a state file without them (written before 2026-12-19) is refused (R1-7)
 
 ## to fix before the chain run
 script/pq_verifiers.py resets e2e.py's artifact directory to `out` when e2e.run imports it, so this driver would deploy the

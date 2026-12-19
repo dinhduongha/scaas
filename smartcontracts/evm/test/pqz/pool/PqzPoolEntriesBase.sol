@@ -118,12 +118,17 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         return nid(address(0x0FF5EE));
     }
 
+    /// The version `_make` creates `kind` at; a suite of the wrapped kinds sets their configuration here.
+    function _wrapCfg(uint8, IFactoryToken.TokenConfig memory) internal virtual returns (uint64) {
+        return 1;
+    }
+
     function _make(V memory v) internal returns (address t) {
         aMode = uint8(v.u ? ZetherTypes.AuditorMode.OPTIONAL : ZetherTypes.AuditorMode.NONE);
         vMode = v.off ? PqzCore.OFFCHAIN : 0;
         vUA = v.off ? _offVerifier() : bytes32(0);
         vOwnKey = v.off;
-        IFactoryToken.TokenConfig memory c = v.kind == 12 ? _regCfg() : _cfg(MAX_SHIELDED);
+        IFactoryToken.TokenConfig memory c = v.kind == 12 || v.kind == 13 ? _regCfg() : _cfg(MAX_SHIELDED);
         c.conf.maxShielded = MAX_SHIELDED;
         IFactoryToken.PqzPoolConfig memory p;
         (p.mode, p.hashMatrix, p.ragequitMode, p.associationMode, p.auditorLink, p.maxFee) =
@@ -132,8 +137,7 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         p.denominations = new uint64[](2);
         (p.denominations[0], p.denominations[1]) = (1_000_000, 1_000_000_000);
         c.conf.pqzPool = p;
-        IOpenFactory.TokenKind k =
-            v.kind == 12 ? IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED : IOpenFactory.TokenKind.NORMAL_PQZ;
+        uint64 ver = _wrapCfg(v.kind, c);
         // CHAIN_DERIVED under p2: the token reads poolAssocStep() = 2 at creation (PqzPoolInitLib._assocStep), then
         // the verifier's own answer comes back
         bytes memory pc = abi.encodeWithSignature("PRECOMPILE()");
@@ -141,7 +145,7 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         address mv = IUARegistry(address(reg)).verifierOf(UAKinds.MLDSA65);
         (, bytes memory real) = mv.staticcall(pc);
         if (two) vm.mockCallRevert(mv, pc, "");
-        t = factory.createToken(k, 1, abi.encode(c), keccak256(bytes(_name(v))));
+        t = factory.createToken(IOpenFactory.TokenKind(v.kind), ver, abi.encode(c), keccak256(bytes(_name(v))));
         if (two) vm.mockCall(mv, pc, real);
         assertEq(IPqzPool(t).poolAssocStep(), v.assoc != CHAIN ? 0 : two ? 2 : 1, _name(v));
         _holders(t);

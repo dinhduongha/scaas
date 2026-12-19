@@ -47,6 +47,7 @@
   "pqz_pool_createToken_fresh_k5_regular": 5779994,
   "pqz_pool_createToken_fresh_k5_state": 3886200,
   "pqz_pool_createToken_fresh_k5_tx": 5806650,
+  "pqz_pool_forge_rest_standard": 9695127,
   "pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1": 8222080,
   "pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1_calldata": 204068,
   "pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1_calldataGas": 3242312,
@@ -712,5 +713,6 @@
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_calldataGas": 1484,
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_regular": 1298893,
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_state": 0,
-  "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_tx": 1315377
+  "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_tx": 1315377,
+  "pqz_pool_release_rest_standard": 9698165
 }

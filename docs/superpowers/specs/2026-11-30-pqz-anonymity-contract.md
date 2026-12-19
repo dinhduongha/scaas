@@ -1319,6 +1319,14 @@ the SDK admits that hidden payout (the SDK file's §10).
   verdict's verifies fit every entry it serves (EOA members; at most one ML-DSA signature outside `CHAIN_DERIVED`); the
   SDK prices this before the first irreversible step and shows the deposit availability (the SDK file's §10), so a
   funded step 1 meets an unfit step 2 only after the issuer changes the verifier (§18 Q9 = (a)).
+- **Two more costs outside an `OFFCHAIN` verifier's bound** ([CTR-PQZ-0028, limits (c) and
+  (d)](../../decisions/CTR-PQZ-0028.md#verifier-rest-figures); controller 2026-12-19; [measured] at `n2304-kmax4096`, step
+  A's standard side without the link, 9,695,089 on a registry of one generation). **Stated limit:** a payee whose record an
+  older generation of the registry line holds costs the walk to it, 9,717,397 / 9,735,535 / 9,971,497 with both payees in
+  the first of two / three / sixteen generations; the payer chooses the payee, and a native fee recipient or payees of the
+  token's own generation do not pay it. **Stated limit:** a named ASP that posts 30 roots with one first word makes step A
+  62,901 dearer (9,757,029); it can withhold its roots already, and the ragequit, which reads no ASP root, is the exit.
+  Open, with the controller: the same walk for an auditor's key an older generation holds (the entry).
 
 - **Blocks** (regular + state, at the design set with the auditor; §10.1's floors and blob bytes): the merged hidden
   withdraw is ≈ 36.6 M and step B on an opening token ≈ 60.5 M [computed], each before account creation, the records
