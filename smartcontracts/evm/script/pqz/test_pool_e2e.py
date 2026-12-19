@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(HERE, "../onchain"))
 import pqzpool as Z  # noqa: E402
 
 E, K = P.E, P.K
+E_NEG = E.neg  # e2e.py's own, before pq.py replaces it
 T = "0x" + "ab" * 20
 
 
@@ -211,23 +212,31 @@ def gas_split_from_the_trace():
 
 
 def a_reused_release_is_this_build():
-    """G-6: `--reuse` compares the factory's enabled PQZ releases with the pinned build, faces and modules."""
-    code = {"0x" + "a" * 40: b"\x01", "0x" + "c" * 40: b"\x02"}
+    """G-6, R1-2: `--reuse` compares the release `create_pool` requests (its version, the env version it recorded) with the
+    pinned build: the face, each linked library, each body module; a newer release or env of the kind says nothing."""
+    face, lib, mod = ("0x" + c * 40 for c in "abc")
+    code = {face: b"\x01", lib: b"\x03", mod: b"\x02"}
+    rel = {1: {"implementation": face, "envVersion": 3}, 2: {"implementation": "0x" + "9" * 40, "envVersion": 4}}
+    envs = {3: {"libs": [lib, mod]}, 4: {"libs": ["0x" + "8" * 40, "0x" + "7" * 40]}}
     views = {
-        "latestVersion": 1,
-        "tokenKindEnabled": True,
-        "implementationOf": "0x" + "a" * 40,
-        "latestTokenEnvVersion": 1,
+        "latestVersion": lambda k: 2,
+        "tokenKindEnabled": lambda k: True,
+        "releaseOf": lambda k, v: rel[v],
+        "implementationOf": lambda k, v: rel[v]["implementation"],
+        "latestTokenEnvVersion": lambda k: 4,
+        "tokenEnvOf": lambda k, v: envs[v],
     }
-    views["tokenEnvOf"] = {"libs": ["0x" + "b" * 40, "0x" + "c" * 40]}
-    ab0, pin0, km0, cb0 = P.Abi, E.pin_release, E.kind_modules, E.code_bytes
-    P.Abi = lambda *a: types.SimpleNamespace(view=lambda to, name, *v: views[name])
+    ab0, pin0, km0, cb0, rc0 = P.Abi, E.pin_release, E.kind_modules, E.code_bytes, E.release_closure
+    P.Abi = lambda *a: types.SimpleNamespace(view=lambda to, name, *v: views[name](*v))
     E.kind_modules = lambda k: [("Mods", "M")]
-    E.code_bytes = lambda a: code[a]
+    E.release_closure = lambda k, n: ["L", "M"]
+    E.code_bytes = lambda a: code.get(a, b"\x08")
 
     def pin(_out):
         E.PIN.clear()
-        E.PIN.update({n: {"object": "0x01"} for _, n in E.RELEASES} | {"M": {"object": "0x02"}})
+        E.PIN.update(
+            {n: {"object": "0x01"} for _, n in E.RELEASES} | {"M": {"object": "0x02"}, "L": {"object": "0x03"}}
+        )
 
     E.pin_release = pin
     try:
@@ -236,14 +245,97 @@ def a_reused_release_is_this_build():
             good, code[a] = code[a], b"\x09"
             assert raises_exit(lambda: P.require_release("0x00"), "RELEASE_CODE_MISMATCH"), a
             code[a] = good
+        envs[3]["libs"].append(mod)  # an env of another closure
+        assert raises_exit(lambda: P.require_release("0x00"), "RELEASE_ENV_MISMATCH")
+        envs[3]["libs"].pop()
+        # `create_pool` asks for the version compared above
+        sent = []
+        sd = types.SimpleNamespace(addr="0x" + "11" * 20, send=lambda to, d, what, **k: sent.append(d) or 1 / 0)
+        cfg = dict(mode=0, hashMatrix=0, ragequitMode=0, associationMode=0)
+        for P.VERSION in (1, 7):
+            raises(lambda: P.create_pool(sd, "0x" + "fa" * 20, None, 4, "t", cfg, 0), "")
+            assert int.from_bytes(sent[-1][36:68], "big") == P.VERSION, sent[-1][:68].hex()
         # a link of a reused deploy is skipped, the bytes around it compared
         lnk = {"linkReferences": {"s": {"L": [{"start": 1, "length": 20}]}}, "object": "0xaa__$" + "0" * 34 + "$__bb"}
         E.PIN["M"] = lnk
         assert E.code_differs("M", T, b"\xaa" + b"\7" * 20 + b"\xbb", None) == ""
         assert E.code_differs("M", T, b"\xaa" + b"\7" * 20 + b"\xbc", None) != ""
     finally:
-        P.Abi, E.pin_release, E.kind_modules, E.code_bytes = ab0, pin0, km0, cb0
+        P.Abi, E.pin_release, E.kind_modules, E.code_bytes, E.release_closure = ab0, pin0, km0, cb0, rc0
+        P.VERSION = 1
         E.PIN.clear()
+        E.FAILS.clear()
+
+
+def a_finished_group_resumes_to_success():
+    """R1-7: a group whose every planned variant is done makes no twin, calls no stage and fails nothing."""
+    names = ("make", "stage", "fixture")
+    old, g0 = {n: getattr(P, n) for n in names}, P.GROUP[0]
+    calls = []
+    for n in names:
+        setattr(P, n, lambda *a, _n=n, **k: calls.append(_n) or ("0x", {"tokens": []}, "0x"))
+    vs = [P.vname(v) for v in P.VARIANTS[:-1]]
+    rpc0, call0, P.FAC[0] = E.rpc, E.call, T
+    E.call = lambda *a: "0x" + "00" * 32
+    with tempfile.TemporaryDirectory() as d:
+        P.STATE[0], P.GROUP[0] = os.path.join(d, "s.json"), "B"
+        with open(P.STATE[0], "w") as f:
+            json.dump({"roles": {}, "tokens": [[n, 4, T] for n in vs], "started": [], "done": vs}, f)
+        U = {n: E.UA(name=n, kind=E.MLDSA65, seed=bytes(32), ua=b"\1" * 32) for n in ("alice", "bob", "aud", "carol")}
+        E.FAILS.clear()
+        try:
+            P.pool(types.SimpleNamespace(ml_pk=lambda *a: b""), None, T, None, U, None, None, None, None)
+            assert calls == [] and not E.FAILS, (calls, E.FAILS)
+        finally:
+            P.STATE[0], P.GROUP[0], P.FAC[0] = None, g0, None
+            E.rpc, E.call = rpc0, call0
+            P.OFF.clear()
+            P.SCOPED.clear()
+            P.WRAPPED.clear()
+            E.FAILS.clear()
+            for n in names:
+                setattr(P, n, old[n])
+
+
+def negatives_compare_revert_data():
+    """R1-9: every driver's negative reads the node's revert data alone: the wanted error's whole data, or any arguments
+    behind a bare selector; another field, the wanted bytes elsewhere in the answer, a transport error are no refusal."""
+    sel = E.sel("PqzVerdictMismatch(uint8)").hex()
+    full = "0x" + E.named_error(("PqzVerdictMismatch(uint8)", 2))
+    data = lambda h: f'eth_call: {{"code": -32015, "data": "Reverted 0x{h}"}}'  # noqa: E731
+    cases = (
+        (data(full[2:]), full, True),
+        (data(full[2:]), "0x" + sel, True),
+        (data(f"{sel}{4:064x}"), full, False),
+        (data("08c379a0" + full[2:]), full, False),
+        (data("08c379a0" + full[2:]), "0x" + sel, False),
+        (f'eth_call: {{"code": -32000, "message": "{full} gas limit"}}', full, False),
+        (f"eth_call: timed out {full}", "0x" + sel, False),
+        (None, full, False),
+    )
+    M = sys.modules.get("mldsa_on") or __import__("mldsa_on")
+    Q = M.P
+    rpc0, q0, rec0, args0 = E.rpc, Q._rpc0, len(Q.REC), getattr(M, "ARGS", None)
+    M.ARGS = types.SimpleNamespace(set="s")
+    try:
+        for msg, want, ok in cases:
+
+            def rpc(*_a):
+                if msg is None:  # noqa: B023
+                    return "0x"
+                raise RuntimeError(msg)  # noqa: B023
+
+            E.rpc = Q._rpc0 = rpc
+            for f in (E_NEG, Q.neg, M.neg):
+                E.FAILS.clear()
+                f(T, T, b"\0" * 4, want, "w")
+                assert (not E.FAILS) is ok, (f.__module__, msg, want, E.FAILS)
+        # the verdict under the PQZL id is refused on its field 2, proofSystemId, and no other
+        assert Z.classify(data(full[2:]), Z.ERR["PqzVerdictMismatch"])[0]
+        assert not Z.classify(data(f"{sel}{4:064x}"), Z.ERR["PqzVerdictMismatch"])[0]
+    finally:
+        E.rpc, Q._rpc0, M.ARGS = rpc0, q0, args0
+        del Q.REC[rec0:]
         E.FAILS.clear()
 
 
@@ -263,6 +355,8 @@ for t in (
     named_refusals_only,
     gas_split_from_the_trace,
     a_reused_release_is_this_build,
+    a_finished_group_resumes_to_success,
+    negatives_compare_revert_data,
 ):
     if sys.argv[1:] and t.__name__ not in sys.argv[1:]:
         continue

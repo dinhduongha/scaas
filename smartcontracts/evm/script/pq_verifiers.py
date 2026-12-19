@@ -344,7 +344,17 @@ def pqz_init():
 
 
 def run(nodes, key, agree=False, env=os.environ):
+    """The chain step over `nodes`. E.rpc is the caller's again when it ends, however it ends: an importer's own wrapper
+    (pq.py's and pqzpool.py's records) keeps reading what follows."""
+    held = E.rpc
     E.rpc = lambda method, params=(): first(nodes, method, params)
+    try:
+        _run(nodes, key, agree, env)
+    finally:
+        E.rpc = held
+
+
+def _run(nodes, key, agree, env):
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)

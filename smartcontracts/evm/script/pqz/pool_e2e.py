@@ -173,6 +173,7 @@ class Abi:
         return r[0] if len(r) == 1 else r
 
 
+VERSION = 1  # the release `create_pool` requests, and the one `require_release` compares
 TOK = None  # Abi of the kind 4 face (every pool entry and view)
 
 
@@ -237,7 +238,12 @@ def create_pool(
         cfg_reg or [0, 0, 0, 0, 0],
     ]
     data = E.cd(
-        "createToken(uint8,uint64,bytes,bytes32)", ["w", "w", "b", "w"], kind, 1, E.encs([E.CFG], [c]), salt_of(name)
+        "createToken(uint8,uint64,bytes,bytes32)",
+        ["w", "w", "b", "w"],
+        kind,
+        VERSION,
+        E.encs([E.CFG], [c]),
+        salt_of(name),
     )
     if probe:  # a refusal row: eth_call only, its error raised
         return E.call(fac, data)
@@ -678,7 +684,9 @@ class Rows:
             E.check(False, f"row {r['k']} {r['entry']}: refused {r['refusal']}")
         except RuntimeError as e:
             want = E.sel(ERRS.get(name, name + "()")).hex()
-            E.check(want in str(e), f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})")
+            E.check(
+                E.refused_with(str(e), want), f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})"
+            )
 
     def run(self):
         """The token's rows in the order they land (the stage's `order`: a link before its step B, PoolLinkPending).
@@ -1185,20 +1193,26 @@ def reuse(addrs):
 
 
 def require_release(fac):
-    """A reused factory's PQZ releases are this build's (review G-6): per enabled kind the implementation's and its body
-    modules' code (the last addresses of its env's libraries) against the pinned release build."""
+    """A reused factory's PQZ releases are this build's (review G-6, R1-2): per enabled kind the release `create_pool`
+    requests, with the env version that release records: the implementation's code, its linked libraries' and its body
+    modules' (the env's libraries, the modules last) against the pinned release build."""
     E.pin_release(os.path.join(EVM, E.OUT_DIR))
     ab = Abi(("OpenFactory",))
     for kind, name in E.RELEASES:
-        v = ab.view(fac, "latestVersion", kind)
-        if not (4 <= kind and v and ab.view(fac, "tokenKindEnabled", kind)):
+        if not (4 <= kind and ab.view(fac, "latestVersion", kind) and ab.view(fac, "tokenKindEnabled", kind)):
             continue
-        E.require_pinned(name, ab.view(fac, "implementationOf", kind, v), None)
-        mods = E.kind_modules(kind)
-        libs = ab.view(fac, "tokenEnvOf", kind, ab.view(fac, "latestTokenEnvVersion", kind))["libs"]
-        for (_, mn), a in zip(mods, libs[-len(mods) :], strict=True):
-            E.require_pinned(mn, a, None)
-        E.check(True, f"reused release of kind {kind} {name}: its code and its {len(mods)} modules' are this build's")
+        rel = ab.view(fac, "releaseOf", kind, VERSION)
+        mods = [m for _, m in E.kind_modules(kind)]
+        names = [x for x in E.release_closure(kind, name) if x not in mods] + mods  # publish_releases' order
+        libs = ab.view(fac, "tokenEnvOf", kind, rel["envVersion"])["libs"]
+        if len(libs) != len(names):
+            raise SystemExit(f"RELEASE_ENV_MISMATCH kind {kind}: {len(libs)} libraries, this build's {len(names)}")
+        at = dict(zip(names, libs, strict=True))
+        for n, a in [(name, rel["implementation"]), *at.items()]:
+            E.require_pinned(n, a, at)
+        E.check(
+            True, f"reused release of kind {kind} {name}: its code and its {len(names)} libraries' are this build's"
+        )
 
 
 FAC = [None]
@@ -1222,8 +1236,10 @@ def default_token(sd, fac, aud):
         E.rpc("eth_call", [{"from": sd.addr, "to": t, "data": "0x" + data.hex()}, "latest"])
         E.check(False, "DEFAULT: a public deposit refused PoolDenomination(d)")
     except RuntimeError as e:
-        want = E.sel("PoolDenomination(uint64)").hex()
-        E.check(want in str(e), f"DEFAULT: a public deposit refused PoolDenomination(d) ({str(e)[-100:]})")
+        want = E.named_error(("PoolDenomination(uint64)", DENOMS[0]))
+        E.check(
+            E.refused_with(str(e), want), f"DEFAULT: a public deposit refused PoolDenomination(d) ({str(e)[-100:]})"
+        )
 
 
 ALL, CHAIN, NAMED = 0, 1, 2
@@ -1395,6 +1411,9 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     run = [n for n, _, _ in toks if not ONLY[0] or n in ONLY[0]] if GROUP[0] == "B" else [toks[-1][0]]
     planned, run = run, [n for n in run if n not in st["done"]]
     save(st)
+    if not run:  # a resumed group with nothing left: no twin, no stage (an empty --tokens is every token)
+        E.log(f"group {GROUP[0]}: all {len(planned)} planned variants done")
+        return
     # a token already touched no longer reads as fresh to the stage (NONTRIVIAL_T): its place in the plan is held by a
     # fresh twin of the same variant, created without rows when it is done; a failed or cut-off one runs on the twin
     twins = {}
@@ -1568,8 +1587,11 @@ def no_pool_rows(sd, fac, aud, U):
         create_pool(sd, fac, aud, 12, "k12-nopool-custom", cfg, 2, reg, issuer=iss, feat=feat, probe=True)
         E.check(False, "no pool rows: kind 12 CUSTOM refused at creation")
     except RuntimeError as e:
-        want = "0x" + E.keccak256(b"PoolUnsupportedOnThisChain()")[:4].hex()
-        E.check(want in str(e), "no pool rows: kind 12 CUSTOM refused at creation, PoolUnsupportedOnThisChain()")
+        want = E.named_error("PoolUnsupportedOnThisChain()")
+        E.check(
+            E.refused_with(str(e), want),
+            "no pool rows: kind 12 CUSTOM refused at creation, PoolUnsupportedOnThisChain()",
+        )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@
 # smartcontracts/evm. UNAUDITED.
 #   script/onchain/ragequitfit.sh build <set>              the release contracts and the two provers at the set
 #   script/onchain/ragequitfit.sh run <set> [config ...]   the configurations, default soft precompile offchain
-#   script/onchain/ragequitfit.sh report <set>             the record's table from the state files
+#   script/onchain/ragequitfit.sh report <set>             the record's table from the three configurations' state files
+#   script/onchain/ragequitfit.sh partial <set> [config ...]  the table of the named ones so far; certifies nothing (rc 3)
 #   script/onchain/ragequitfit.sh plan <set> [config ...]  the steps `run` would take, nothing started
 # soft and precompile run on one copy of the pool image at the set, its engine.Pqz from block 0 (ragequitfit.py engine);
 # offchain on a copy of the stock Nethermind image with no engine.Pqz. One copy runs at a time, in its own containers
@@ -152,11 +153,15 @@ case $CMD in
         done
         exit $rc
         ;;
-    report)
+    report | partial)
         S=
-        for c in soft precompile offchain; do [ -f "$DIR/$c-$SET.jsonl" ] && S="$S $DIR/$c-$SET.jsonl"; done
-        [ -n "$S" ] || { echo "FIT_STATE_MISSING no state file at $SET" >&2 && exit 1; }
-        # S is a list of paths
+        [ "$CMD" = partial ] || CONFIGS="soft precompile offchain"
+        for c in $CONFIGS; do
+            [ -f "$DIR/$c-$SET.jsonl" ] || { echo "FIT_STATE_MISSING $c-$SET.jsonl" >&2 && exit 1; }
+            S="$S $DIR/$c-$SET.jsonl"
+        done
+        [ "$CMD" = report ] || S="$S --partial"
+        # S is a list of paths, then the flag
         # shellcheck disable=SC2086
         python3 -I script/onchain/ragequitfit_chain.py report --set "$SET" --state $S
         ;;

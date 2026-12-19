@@ -15,13 +15,17 @@ shape and the configuration, not the address. Each row: the proof, then the sign
 eth_estimateGas and by eth_call with 2^24 and ROOM of state gas above it; a call that runs is sent alone in its block and
 its nullifier read spent, a refused one's read unspent. Controls first, so a refusal's control has landed before it.
   ragequitfit_chain.py run --config <c> --set <set> --rpc <url> --state <file.jsonl> [--only <part of a row's name>]
-  ragequitfit_chain.py report --set <set> --state <file.jsonl> [...]
+  ragequitfit_chain.py report --set <set> --state <file.jsonl> [...] [--partial]
   ragequitfit_chain.py self-test
-The state file (git-ignored) holds the deploy and one line a finished row, so a run cut off resumes. Local test chains only:
+The state file (git-ignored) holds the deploy (its chain, its registry's and factory's code) and one line a finished row:
+a run cut off resumes on that deploy alone and runs again every row that did not pass. `report` needs one state file of
+each configuration, every row passed; `--partial` prints what there is and certifies nothing (rc 3). Local test chains only:
 genesis test keys 1, 2, 3 and seeds derived from fixed labels. Env: EVM_OUT (the release build at the set), PQZ_SET,
 PQZ_PROVE, POOL_VECTORS, DEPLOY_NAME, as e2e.py. Addresses and hashes only in the log. UNAUDITED."""
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -36,6 +40,7 @@ sys.path.insert(0, os.path.join(R.EVM, "script/pqz"))
 import pool_e2e as P  # noqa: E402  (e2e.py's set: PQZ_SET)
 
 E, K = P.E, P.K
+CONFIGS = ("soft", "precompile", "offchain")
 NOTE = 0x0012_3456_789A  # the stage's ragequit note (pqz-core/pqzh/ligero fixture.rs rq_note's W)
 KIND = {"mldsa44": E.MLDSA44, "mldsa65": E.MLDSA65, "mldsa87": E.MLDSA87, "fndsa512": E.FNDSA512,
         "fndsa1024": E.FNDSA1024, "secp256k1": E.SECP256K1, "p256": 0x0101, "bls12381-minsig": 0x0106}  # fmt: skip
@@ -321,6 +326,20 @@ def load(path):
     return dep, res
 
 
+def identity(reg, fac):
+    """What a resumed run must find again: the chain, and the code of the deploy's registry and factory."""
+    code = lambda a: "0x" + E.keccak256(E.code_bytes(a)).hex()  # noqa: E731
+    return {"chainId": int(E.rpc("eth_chainId"), 16), "genesis": E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"],
+            "regCode": code(reg), "facCode": code(fac)}  # fmt: skip
+
+
+def same_deploy(dep):
+    """Refuses a state file of another chain or another deploy, by the field that differs."""
+    for k, v in identity(dep["reg"], dep["fac"]).items():
+        if dep.get(k) != v:
+            raise SystemExit(f"FIT_STATE: the state file's deploy has {k} {dep.get(k)}, this chain {v}")
+
+
 def run_rows(c, set_, config, state, only):
     P.TOK = P.Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"))
     P.load_errors()
@@ -336,7 +355,7 @@ def run_rows(c, set_, config, state, only):
     _, res = load(state)
     rs = [r for r in plan(set_, config) if not only or only in r["name"]]
     for i, r in enumerate(rs):
-        if r["name"] in res:
+        if r["name"] in res and res[r["name"]]["verdict"] in R.PASS:
             E.log(f"done {i + 1}/{len(rs)} {r['name']}: {res[r['name']]['verdict']}")
             continue
         try:
@@ -376,7 +395,8 @@ def run(a):
     def deployed(c):
         with open(a.state, "a") as f:
             f.write(json.dumps({"deploy": {k: c[k] for k in ("reg", "fac")} | {
-                "config": a.config, "set": a.set, "cached": sorted(E.ML_CACHED)}}) + "\n")  # fmt: skip
+                "config": a.config, "set": a.set, "cached": sorted(E.ML_CACHED)} | identity(c["reg"], c["fac"])})
+                + "\n")  # fmt: skip
         return rows_on(c)
 
     if not dep:
@@ -386,8 +406,7 @@ def run(a):
         if (dep["config"], dep["set"]) != (a.config, a.set):
             raise SystemExit(f"FIT_STATE: the state file is of {dep['config']} at {dep['set']}")
         E.set_ctx(int(E.rpc("eth_chainId"), 16), E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
-        if E.rpc("eth_getCode", [dep["reg"], "latest"]) == "0x":
-            raise SystemExit("FIT_STATE: no registry at the state file's address (another chain)")
+        same_deploy(dep)
         E.REG[0] = dep["reg"]
         E.ML_CACHED.update(dep["cached"])
         sd = E.VERIFIER[0] = E.Sender(1)
@@ -399,12 +418,16 @@ def run(a):
     return 0 if rep["ok"] == len(rs) or (a.only and not rep["findings"]) else 1
 
 
-def report(set_, states):
+def report(set_, states, partial=False):
     """The record's table: `config | set | kind | shape | payout | expected | chain's answer | regular | state |
     authorization | partial overhead | bound | figure | gap | at the maximum length`, then the coverage against
     pool-ceilings.json. The overhead is the registry frame's alone, its verifiers taken out: the key lookup before it and the
-    signed digest are work of the token's frame, outside this figure (R1-5)."""
+    signed digest are work of the token's frame, outside this figure (R1-5). One state file of each configuration, or
+    `partial` (rc 3 whatever it holds)."""
     n, rc = 0, 0
+    have = sorted((load(p)[0] or {}).get("config", os.path.basename(p) + " (no deploy)") for p in states)
+    if have != sorted(CONFIGS) and not partial:
+        raise SystemExit(f"FIT_CONFIGS: the report needs one state file of each of {', '.join(CONFIGS)}; got {have}")
     f = lambda v: "-" if v is None else f"{v:,}"  # noqa: E731
     for p in states:
         dep, res = load(p)
@@ -433,7 +456,100 @@ def report(set_, states):
         for m in rep["findings"]:
             print(f"finding: {m}")
     print(f"rows of pool-ceilings.json run at {set_}: {n} of {len(R.rows(set_))}")
-    return rc
+    if partial:
+        print(f"PARTIAL ({', '.join(have)}): certifies nothing")
+    return 3 if partial else rc
+
+
+def refusal(f, *a, **k):
+    """(the return value, the named refusal or ""), nothing printed."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            return f(*a, **k), ""
+        except SystemExit as e:
+            return None, str(e)
+
+
+def self_test_resume(want, d):
+    """R1-7: a resumed run takes the passed rows alone as done, the others again, controls first; and only on the chain,
+    the registry and the factory of its deploy line."""
+    s, p = "n2304-kmax4096", os.path.join(d, "resume.jsonl")
+    rs = plan(s, "soft")
+    lines = [{"name": r["name"], "verdict": "LANDED"} for r in rs[3:]]
+    lines += [{"name": rs[0]["name"], "verdict": "REFUSED_CAP"}, {"name": rs[1]["name"], "verdict": "NO_CONTROL"},
+              {"name": rs[2]["name"], "verdict": "FAIL the node"}]  # fmt: skip
+    with open(p, "w") as f:
+        f.writelines(json.dumps(x) + "\n" for x in lines)
+    g, ran = globals(), []
+    old = {n: g[n] for n in ("Holders", "run_row")}, {n: getattr(P, n) for n in ("Abi", "load_errors", "tx_cap")}
+    g["Holders"] = lambda *a: type("H", (), {"single": lambda self, *x: None})()
+    g["run_row"] = lambda c, r, res: ran.append(r["name"]) or {"verdict": "LANDED"}
+    P.Abi, P.load_errors, P.tx_cap = lambda *a: None, lambda: None, lambda reg: R.CAP
+    n0 = len(E.LOG)
+    try:
+        refusal(run_rows, {"pq": None, "sd": None, "reg": ""}, s, "soft", p, None)
+    finally:
+        g.update(old[0])
+        for n, v in old[1].items():
+            setattr(P, n, v)
+        del E.LOG[n0:]
+    want(
+        ran == [r["name"] for r in rs[1:3]],
+        "a resumed run: a failed row and one without its control run again, in order",
+    )
+    want(all(x["verdict"] in R.PASS for x in load(p)[1].values()), "a resumed run: the last line of each is its retry")
+    chain = {"chainId": "0x1", "genesis": "0x" + "9e" * 32, "0xa": "0x60", "0xb": "0x61"}
+
+    def rpc(m, p=()):
+        return {"eth_chainId": chain["chainId"], "eth_getBlockByNumber": {"hash": chain["genesis"]}}.get(m) or chain[
+            p[0]
+        ]
+
+    rpc0, E.rpc = E.rpc, rpc
+    try:
+        dep = {"reg": "0xa", "fac": "0xb"} | identity("0xa", "0xb")
+        want(refusal(same_deploy, dep)[1] == "", "a resumed run on its own deploy")
+        for k, v in (
+            ("chainId", "0x2"),
+            ("genesis", "0x" + "9f" * 32),
+            ("0xa", "0x62"),
+            ("0xb", "0x62"),
+            ("0xb", "0x"),
+        ):
+            good, chain[k] = chain[k], v
+            want("FIT_STATE" in refusal(same_deploy, dep)[1], f"a resumed run refused: another {k} ({v[:6]})")
+            chain[k] = good
+        want(
+            "FIT_STATE" in refusal(same_deploy, {"reg": "0xa", "fac": "0xb"})[1],
+            "a deploy line without its identity refused",
+        )
+    finally:
+        E.rpc = rpc0
+
+
+def self_test_report(want, d):
+    """R1-6: the record's report needs one state file of each configuration and every row passed; a partial one certifies
+    nothing."""
+    s, ps = "n2304-kmax4096", {}
+    for c in CONFIGS:
+        ps[c] = os.path.join(d, c + ".jsonl")
+        with open(ps[c], "w") as f:
+            f.write(json.dumps({"deploy": {"reg": "", "fac": "", "config": c, "set": s}}) + "\n")
+            f.writelines(json.dumps({"name": r["name"], "verdict": "LANDED"}) + "\n" for r in plan(s, c))
+    every = list(ps.values())
+    want(refusal(report, s, every) == (0, ""), "report: the three configurations whole")
+    for what, st in (("one alone", every[:1]), ("one missing", every[:2]), ("one twice", every[:2] + every[:1])):
+        want("FIT_CONFIGS" in refusal(report, s, st)[1], f"report refused: {what}")
+    want(
+        "FIT_CONFIGS" in refusal(report, s, every[:2] + [os.path.join(d, "absent")])[1],
+        "report refused: a state file not there",
+    )
+    want(refusal(report, s, every[:1], partial=True) == (3, ""), "a partial report certifies nothing: rc 3")
+    with open(ps["soft"]) as f:
+        ls = f.readlines()
+    with open(ps["soft"], "w") as f:
+        f.writelines(ls[:-1])
+    want(refusal(report, s, every)[0] == 1, "report: a row not run is no success")
 
 
 def self_test():
@@ -565,6 +681,8 @@ def self_test():
             "the state file: a row's last line wins",
         )
         want(load(os.path.join(d, "none")) == (None, {}), "no state file: a fresh run")
+        self_test_resume(want, d)
+        self_test_report(want, d)
     print(f"ragequitfit_chain self-test: {f'{len(bad)} FAIL' if bad else 'ok'}")
     return 1 if bad else 0
 
@@ -573,7 +691,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     x = sub.add_parser("run")
-    x.add_argument("--config", required=True, choices=("soft", "precompile", "offchain"))
+    x.add_argument("--config", required=True, choices=CONFIGS)
     x.add_argument("--set", required=True)
     x.add_argument("--rpc", required=True)
     x.add_argument("--state", required=True)
@@ -581,9 +699,10 @@ def main():
     x = sub.add_parser("report")
     x.add_argument("--set", required=True)
     x.add_argument("--state", required=True, nargs="+")
+    x.add_argument("--partial", action="store_true")
     sub.add_parser("self-test")
     a = ap.parse_args()
-    return {"run": lambda: run(a), "report": lambda: report(a.set, a.state), "self-test": self_test}[a.cmd]()
+    return {"run": lambda: run(a), "report": lambda: report(a.set, a.state, a.partial), "self-test": self_test}[a.cmd]()
 
 
 if __name__ == "__main__":

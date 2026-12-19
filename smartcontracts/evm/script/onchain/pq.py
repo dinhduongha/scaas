@@ -163,13 +163,13 @@ def bal_ua(tok, who):
 
 
 def neg(frm, to, data, want, what):
-    """A negative by eth_call: refused with error selector `want` (hex)."""
+    """A negative by eth_call: refused with `want` (hex): an error's whole data, or its selector alone."""
     try:
         _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    ok = want.lower() in got.lower()
+    ok = E.refused_with(got, want)
     E.check(ok, f"negative {what}: refused with {want}" + ("" if ok else f" (got {got[:160]})"))
     REC.append(
         {
@@ -799,12 +799,12 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         "pqOF mtxSetProofStore(NONE) through the router",
     )
     E.check(u(E.call(tf, E.cd("proofStore()", []))) == 0, "pqOF proofStore() = NONE after the router")
-    mm = sel_hex("PqzVerdictMismatch(uint8)")
+    mm = lambda field: "0x" + E.named_error(("PqzVerdictMismatch(uint8)", field))  # noqa: E731  (PqzVerdict's field)
     neg(
         sd.addr,
         tf,
         calldata_with(lambda t, st, p: E.NO_VERDICT, CF, "missing verdict"),
-        mm,
+        mm(0),
         "pqOF op 1 without a verdict",
     )
 
@@ -815,7 +815,9 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         v[0][3] = E.kc("another statement")
         return v
 
-    neg(sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm, "pqOF op 1 with a verdict over another statement")
+    neg(
+        sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm(3), "pqOF op 1 with a verdict over another statement"
+    )
     neg(
         sd.addr,
         tf,

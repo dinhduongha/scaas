@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """pqz-pool L2 Task 30's mutants (POOL_TASK=30) and controller call 28's erin rule: one change at a time, each killed by the
-self-test its row names (ragequitfit.py, ragequitfit_chain.py, e2e.py, test_pool_e2e.py), through scripts/mutant_guard.py (ARCH-POS-0023).
+self-test its row names (ragequitfit.py, ragequitfit_chain.py, e2e.py, test_pool_e2e.py, test_pq_verifiers.py), through scripts/mutant_guard.py (ARCH-POS-0023).
 From smartcontracts/evm, after `forge build` of the release artifacts (EVM_OUT, default out/release) and
 pqz-core/ffi's `pqz_prove`:
   python3 -I runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py [name ...]
@@ -20,7 +20,12 @@ C = EVM / "script/onchain/ragequitfit_chain.py"
 E2E = EVM / "script/pqz/e2e.py"
 P = EVM / "script/pqz/pool_e2e.py"
 T = EVM / "script/pqz/test_pool_e2e.py"
-CMD = {F: [str(F), "self-test"], C: [str(C), "self-test"], E2E: [str(E2E), "--self-test"], T: [str(T)]}
+PV = EVM / "script/pq_verifiers.py"
+VT = EVM / "script/test_pq_verifiers.py"
+Q = EVM / "script/onchain/pq.py"
+Z = EVM / "script/onchain/pqzpool.py"
+M = EVM / "script/onchain/mldsa_on.py"
+CMD = {VT: [str(VT)], F: [str(F), "self-test"], C: [str(C), "self-test"], E2E: [str(E2E), "--self-test"], T: [str(T)]}
 MUTANTS = [
     (F, "fit-any-revert-is-cap", '    return bool(e) and not e.startswith("0x") and bool(CAP_REFUSAL.search(e))',
      "    return bool(e)"),
@@ -69,15 +74,48 @@ MUTANTS = [
     (F, "fit-landed-unfit-cap-ignored", 'x["atMax"] + row["bound"] - check <=', 'x["atMax"] <='),
     (F, "fit-cap-literal", '        return ans.get("gas", 0) >= cap + ROOM', '        return ans.get("gas", 0) >= CAP + ROOM'),
     (T, "pool-split-cap-literal", None, None),
+    # R1-2, R1-3, R1-6, R1-7, R1-9
+    (T, "reuse-latest-release", None, None),
+    (T, "reuse-latest-env", None, None),
+    (T, "reuse-libraries-unchecked", None, None),
+    (T, "reuse-env-length-unchecked", None, None),
+    (T, "create-version-literal", None, None),
+    (VT, "verifiers-rpc-not-restored", None, None),
+    (T, "pool-empty-group-runs-the-stage", None, None),
+    (T, "neg-e2e-substring", None, None),
+    (T, "neg-pq-substring", None, None),
+    (T, "neg-mldsa-substring", None, None),
+    (T, "neg-any-arguments", None, None),
+    (T, "neg-verdict-any-field", None, None),
+    (C, "chain-resume-skips-failed", '        if r["name"] in res and res[r["name"]]["verdict"] in R.PASS:', '        if r["name"] in res:'),
+    (C, "chain-resume-no-factory", '"regCode": code(reg), "facCode": code(fac)}', '"regCode": code(reg)}'),
+    (C, "chain-resume-no-genesis", '"genesis": E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"],', ""),
+    (C, "chain-report-any-configurations", "    if have != sorted(CONFIGS) and not partial:", "    if False:"),
+    (C, "chain-partial-certifies", "    return 3 if partial else rc", "    return rc"),
+    (C, "chain-report-missing-ok", '        rc |= bool(rep["missing"] or rep["findings"])', '        rc |= bool(rep["findings"])'),
 ]  # fmt: skip
 # a change that another file's self-test sees: (file changed, old, new)
 ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FALCON else kc(TAG[signer.kind], m))",
                                        "signer.seed, kc(TAG[signer.kind], m))"),
-             "pool-split-cap-literal": (P, "split(rc, b, tr, tx_cap(self.reg))", "split(rc, b, tr, 1 << 24)")}  # fmt: skip
+             "pool-split-cap-literal": (P, "split(rc, b, tr, tx_cap(self.reg))", "split(rc, b, tr, 1 << 24)"),
+             "reuse-latest-release": (P, 'ab.view(fac, "releaseOf", kind, VERSION)',
+                                      'ab.view(fac, "releaseOf", kind, ab.view(fac, "latestVersion", kind))'),
+             "reuse-latest-env": (P, '"tokenEnvOf", kind, rel["envVersion"])',
+                                  '"tokenEnvOf", kind, ab.view(fac, "latestTokenEnvVersion", kind))'),
+             "reuse-libraries-unchecked": (P, "*at.items()]:", "*list(at.items())[-len(mods) :]]:"),
+             "reuse-env-length-unchecked": (P, "        if len(libs) != len(names):", "        if False:"),
+             "create-version-literal": (P, "kind, VERSION, E.encs(", "kind, 1, E.encs("),
+             "verifiers-rpc-not-restored": (PV, "        E.rpc = held\n", "        pass\n"),
+             "pool-empty-group-runs-the-stage": (P, "    if not run:  # ", "    if False:  # "),
+             "neg-e2e-substring": (E2E, "    check(refused_with(got, want), f", "    check(want.lower() in got.lower(), f"),
+             "neg-pq-substring": (Q, "    ok = E.refused_with(got, want)", "    ok = want.lower() in got.lower()"),
+             "neg-mldsa-substring": (M, "    ok = E.refused_with(got, want)", "    ok = want.lower() in got.lower()"),
+             "neg-any-arguments": (E2E, "(d == w or (len(w) == 8 and d.startswith(w)))", "d.startswith(w[:8])"),
+             "neg-verdict-any-field": (Z, '("PqzVerdictMismatch(uint8)", 2),', '"PqzVerdictMismatch(uint8)",')}  # fmt: skip
 
 
 def main():
-    g.refuse_dirty([F, C, E2E, P], ROOT)
+    g.refuse_dirty([F, C, E2E, P, PV, Q, Z, M], ROOT)
     only = sys.argv[1:]
     todo = [m for m in MUTANTS if not only or any(o in m[1] for o in only)]
     survived = 0

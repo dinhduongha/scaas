@@ -196,7 +196,7 @@ ERR = {
     "PoolExpired": "PoolExpired()",
     "PoolDisabled": "PoolDisabled()",
     "PoolDenomination": "PoolDenomination(uint64)",
-    "PqzVerdictMismatch": "PqzVerdictMismatch(uint8)",
+    "PqzVerdictMismatch": ("PqzVerdictMismatch(uint8)", 2),  # the verdict's field 2, proofSystemId
     "PoolAlreadyExcluded": "PoolAlreadyExcluded()",
     "PoolFieldForMode": "PoolFieldForMode()",
     "PageTooLarge": "PageTooLarge(uint256)",

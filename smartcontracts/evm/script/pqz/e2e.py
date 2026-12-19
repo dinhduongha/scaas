@@ -705,6 +705,13 @@ def revert_data(msg):
     return m and m.group(1).lower()
 
 
+def refused_with(msg, want):
+    """Whether an eth_call's error text `msg` carries the revert data `want` (hex): the whole data, or any arguments behind
+    a bare selector. Only the node's `data` field counts: the same bytes elsewhere in the answer are no refusal."""
+    d, w = revert_data(msg), want.lower().removeprefix("0x")
+    return d is not None and (d == w or (len(w) == 8 and d.startswith(w)))
+
+
 def named_error(want):
     """A named refusal's data: `want` a canonical error signature, or (signature, argument words...)."""
     name, *args = (want,) if isinstance(want, str) else want
@@ -1153,7 +1160,7 @@ def neg(frm, to, data, want, what):
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    check(want.lower() in got.lower(), f"negative {what}: refused with {want} (got {got[-160:]})")
+    check(refused_with(got, want), f"negative {what}: refused with {want} (got {got[-160:]})")
 
 
 def ua_msg(kind, purpose, digest):
