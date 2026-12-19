@@ -582,8 +582,9 @@ def continuation(sd):
     if "TX_GAS_CAP" not in env and M.DEP.get("tx_gas_cap"):
         env["TX_GAS_CAP"] = str(M.DEP["tx_gas_cap"])
     argv = ["script/release.sh", "forge", "script", "script/Deploy.s.sol", "--sig", "continuePqz()"]
+    # Deploy.s.sol: forge's replay before a broadcast has no PQZ precompile and no stub, so the broadcast skips it (G-1)
     r = subprocess.run(
-        argv + ["--rpc-url", E.RPC, "--broadcast", "--sender", sd.addr],
+        argv + ["--rpc-url", E.RPC, "--broadcast", "--slow", "--skip-simulation", "--sender", sd.addr],
         cwd=E.EVM,
         env=env,
         capture_output=True,
