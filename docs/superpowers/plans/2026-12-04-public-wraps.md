@@ -33,6 +33,12 @@ branch, `public-wraps-build`, which merges into `dev` only after the anonymity p
    The two hook rows are not pool rows. They are group `K` rows (kept in the token): a declared forwarder in the
    face into the linked library, on kind 3 and kind 5 alike, which is what this ruling asks. The stop is unchanged.
 
+**Owner ruling 2026-12-20** (owner: yes): Part B runs now, in parallel with PQZ L2's last fixes, instead of after PQZ
+L2 is in `dev`; this replaces the 2026-12-16 ruling. Branch-strategy item 1 is unchanged: `public-wraps-build` merges
+into `dev` only once both pools are in `dev`. The Zether pool (L2 and L3) is in `dev` already. Under it, Part B merged
+`dev` at `0a3fbe9b2` and the PQZ L2 head at `66e53bdaa` (local, not yet in `dev`); PQZ L2's final head is merged again
+later.
+
 **Goal:** `OpenFactory.createPublicWraps` / `publicWraps` (PWR-0003 … PWR-0007, PWR-0013, PWR-0017, PWR-0018), the token-side hook
 of kinds 3 and 5 (PWR-0008 … PWR-0012), the spec's tests of the pool field (PWR-0001, PWR-0002), and the node, `ua-rs`, `clientkeys`
 and SDK parts this round holds (PWR-0014 … PWR-0016).

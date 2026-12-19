@@ -426,6 +426,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   PqzKeyRecord dco_decode_pqz_key_record(dynamic raw);
 
   @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw);
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw);
+
+  @protected
   (UaPoolView, String)
   dco_decode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pool_view_string(
     dynamic raw,
@@ -834,6 +840,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   PqzKeyRecord sse_decode_pqz_key_record(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer);
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer);
 
   @protected
   (UaPoolView, String)
@@ -1324,6 +1336,15 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   void sse_encode_pqz_key_record(PqzKeyRecord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer);
 
   @protected
   void

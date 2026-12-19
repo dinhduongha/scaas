@@ -4185,7 +4185,10 @@ pub(crate) mod tests {
             // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
             // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row)
             // pqz-pool L2 T11 (PQP-0124): the PQZ kinds' PERMISSIONLESS `mtxPoolDepositComplete` too
-            let open_rows = matches!(kind, "registry" | "factory" | "zether" | "pqz" | "open_factory");
+            let open_rows = matches!(
+                kind,
+                "registry" | "factory" | "zether" | "pqz" | "open_factory"
+            );
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
