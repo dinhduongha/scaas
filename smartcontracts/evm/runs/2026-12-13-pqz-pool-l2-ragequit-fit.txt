@@ -19,10 +19,11 @@ stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHA
 
 ## the rows (ragequitfit.py rows --set <set>; read from pool-ceilings.json, priced by the record's schedule)
 set            | rows | single-key | msig | hidden unfit
-n2048-kmax1024 | 108  | 96         | 12   | 20: mldsa87 on the cache and the msig at w 9,091,586 (every hidden shape), mldsa65 on the cache and fndsa1024 (A0C0L0U1 mds, A0C1L0U1 mds)
-n2304-kmax4096 | 108  | 96         | 12   | 26 (28 until 2026-12-18: that count held the two public overFigure rows below): mldsa65 and mldsa87 on the cache (every hidden shape), fndsa1024 (A0C0L0U0 p2, A0C1L0U0 p2), the msig at w 10,195,070 (every hidden shape)
-The public msig rows at n2304-kmax4096 p2 are overFigure (figure 2,538,058 / 2,573,078 under op 12's 2,627,000): the
-band the owner accepted (over the 7825-margin figure, under 2^24); they are expected to land.
+n2048-kmax1024 | 108  | 96         | 12   | 20: mldsa87 on the cache and the msig at w 9,091,586 (every hidden shape), mldsa65 on the cache and fndsa1024 (A0C0L0U1 mds, A0C1L0U1 mds); 28 since R2-7
+n2304-kmax4096 | 108  | 96         | 12   | 34 (26 until R2-7, below): mldsa65 and mldsa87 on the cache, fndsa1024 and the msig at w 10,195,070 (every hidden shape), mldsa44 on the cache (A0C0L0U0 p2, A0C1L0U0 p2)
+The four public msig rows at n2304-kmax4096 are overFigure (figure 2,039,431 twice under op 12's 2,439,000, 2,053,058 and
+2,088,078 under 2,627,000): over the 7825-margin figure and under 2^24. They are expected to land. The owner accepted the
+band of w from 10,119,901; it starts at 9,621,129 now.
 
 ## mutants (POOL_TASK=30 and controller call 28's erin rule; runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
 At f02871a54: 28 mutants, 28 killed, 0 survived. (At 906836b08 fit-auth-any-ua survived: the test's trace held the depositor's
@@ -127,3 +128,48 @@ pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does no
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
 FIT_STATE_MISSING rc 1 | run with a prover older than its sources -> FIT_BUILD POOL_VECTORS_STALE rc 1
+
+## the ragequit's work, measured (re-review R2-7, 2026-12-19)
+Source: run 2 of 2026-12-19 at n2304-kmax4096 (soft and precompile whole, offchain 67 of 72 rows; its state files are
+git-ignored) and the forge pins of test/vectors/pqz-pool-gas. A row's own work = its standard gas - 15,000 - 16 a calldata
+byte - op 12's price and length charge - the registry's authorization frame - H_6(label) - the codec, + 3 a byte up to the
+maximum proof length. The standard gas of a row over its calldata floor is the receipt's gasUsed less the state gas (hidden
+21,655,620 / 21,808,620, public 783,360); the 40 rows at their floor hold no such figure.
+payout, v legs | mds       | p2        | the record | before
+hidden, 1      |   948,574 |   957,099 |   960,000  | 200,000
+hidden, 2      | 1,135,784 | 1,143,413 | 1,145,000  | 200,000
+public, 0      |   575,572 |   581,135 |   585,000  | 100,000
+registry's frame less its verifier | fndsa512 16,505, fndsa1024 17,031, mldsa44 19,483, mldsa65 20,274, mldsa87 21,177 | 22,000 | 0
+
+The 737,306 of soft/HID-A0C0L0U0-p2/fndsa1024 (own work 937,306 against 200,000) by component, from the frames of the forge
+row RAGEQUIT-HID A0C1L0U1 p2 (test_gas_k4_precompile_p2_all_A0C1L0U1 -vvvv; 224,004 B of calldata, regular 7,767,526):
+  the clone: the calldata copied and forwarded                     140,793
+  the face: copied and forwarded again                             142,742
+  the body: the proof's digest, op 12's input, memory              456,166
+  the form's and the parties' checks                                82,817
+  the authorization less the registry's frame                        5,814
+  the statement, the codec in it (H_6(label) 98,264 in it)         461,724
+  the exit: nullifier, credit, the payout blob's regular gas       173,674
+  sum                                                            1,463,730
+  less 6,233 zero bytes of calldata, counted at 16 and paid 4      -74,796
+  the record before R2-7 (200,000, H_6 106,744, codec 195,772)    -502,516
+  not in the record before R2-7                                    886,418
+The PRECOMPILE rows of that shape on the chain read 914,777 to 924,201: 28,000 to 38,000 more than the forge row, not attributed (no
+per-frame trace of a landed row was kept). A0C0L0U0 has no auditor copy: 737,306 instead, the 190,000 between them being the
+copy's statement words, the auditor's key and its encoding; the forge suite pins no such row, so this split is not measured.
+
+expected outcomes that change at n2304-kmax4096 (fit -> unfit, all soft, hidden): fndsa1024 A0C0L0U0 mds, A0C1L0U0 mds,
+A0C0L0U1 mds, A0C1L0U1 mds, A0C0L0U1 p2, A0C1L0U1 p2; mldsa44 on the cache A0C0L0U0 p2 (figure 6,563,514) and A0C1L0U0 p2
+(6,598,534), both under op 12's 6,605,000. Run 2 landed all eight: each reads LANDED_WITHIN_BOUND.
+left under 2^24 at the kind's whole cap: the record's least is 426,058 (the public msig, A0C0L0U0 p2), of a single key
+1,042,917 (mldsa44 hidden A0C0L0U1 mds); measured at w 10,139,611, 473,140. No fit row has less than 100,000.
+
+## one validator (re-review R2-4, R2-5; ragequitfit.py judge)
+A row keeps its evidence as the node gave it: the receipt's and the block's gas, the calldata's bytes and standard gas, the
+top frame's, the authorization's and the verifiers' gas, the nullifier's record, each answer with the gas it was offered. The verdict is
+computed from it for a new result, a resumed one and the report; a verdict in the file is never read. A landing is also
+held to the record: a check over the kind's cap, or a whole-cap total over the record's own, fails by name.
+standard | the receipt's gasUsed = max(standard + state, floor), the block's = max(standard, state, floor): over the floor
+         | the two sides are exact and the trace names the standard one (within 50,000); at the floor it is the trace's
+fixture  | run 2's 199 rows through the new code, read only, by an adapter (the old lines hold the receipt's and the block's
+         | gas, not the trace's top frame): 165 LANDED, 10 LANDED_WITHIN_BOUND, 24 REFUSED_CAP, none refused

@@ -175,33 +175,53 @@ def named_refusals_only():
 
 
 def gas_split_from_the_trace():
-    """G-7, R1-4: alone in the block, the regular part is at most the chain's cap; of two such parts the one the trace
-    accounts for, else unknown; a trace that accounts for a part over the cap is refused."""
-    rc = {"transactionIndex": "0x0", "gasUsed": hex(27_956_814)}
-    blk = {"transactions": ["0x1"], "gasUsed": hex(22_243_140)}
-    cap = 1 << 24
-    tr = lambda g: [{"action": {"input": "0x"}, "traceAddress": [], "result": {"gasUsed": hex(g)}}]  # noqa: E731
-    assert P.split(rc, blk, None, cap) == P.split(rc, blk, tr(5_698_674), cap) == (5_713_674, 22_243_140)
-    assert raises(lambda: P.split(rc, blk, tr(22_228_140), cap), "GAS_SPLIT_CONTRADICTION")
-    assert P.split(rc, blk, tr(22_228_140), 2 * cap) == (22_243_140, 5_713_674)  # a chain of another cap
-    lo = {"transactions": ["0x1"], "gasUsed": hex(15_000_000)}
-    assert P.split(rc, lo, None, cap) == (None, None)
-    assert raises(lambda: P.split(rc, dict(lo, transactions=["0x1", "0x2"]), None, cap), "GAS_NOT_ALONE")
-    # the row's split takes the registry's txGasCap(), no constant
-    seen, names = [], ("wait_block", "rpc", "call", "check")
-    old, split0 = {n: getattr(E, n) for n in names}, P.split
+    """G-7, R1-4, R2-4: a row's gas by ragequitfit.py's split (its self-test holds the cases), with the registry's
+    txGasCap(), the call's own bytes and the room its gas limit leaves above the cap; the regular part as charged."""
+    data = bytes(1_000) + b"\1" * 500  # standard 27,000 before the execution, floor 111,000
+    txs, names = {"n": 0}, ("wait_block", "rpc", "call", "check")
+    old = {n: getattr(E, n) for n in names}
     x = P.Rows.__new__(P.Rows)
     x.reg, x.t, x.tk = "0x" + "ee" * 20, T, {"variant": "v"}
-    x.sd = types.SimpleNamespace(send=lambda *a: {"blockNumber": "0x2", "transactionHash": "0x1", "gasUsed": "0x3"})
+    x.sd = types.SimpleNamespace(send=lambda *a: {"blockNumber": "0x2", "transactionHash": "0x1", "blockHash": "0x3",
+                                 "status": "0x1", "transactionIndex": "0x0", "gasUsed": hex(txs["total"])})  # fmt: skip
     E.wait_block = E.check = lambda *a: None
-    E.rpc = lambda m, p=(): {"eth_blockNumber": "0x1", "trace_transaction": None}.get(m, {"transactions": ["0x1"]})
-    E.call = lambda to, data, frm=None: seen.append((to, data)) or hex(123)
-    P.split = lambda *a: seen.append(a[-1]) or (1, 2)
+    E.call = lambda to, d, frm=None: hex(txs["cap"]) if (to, d) == (x.reg, E.sel("txGasCap()")) else 1 / 0
+
+    def rpc(m, p=()):
+        if m == "trace_transaction":
+            if txs["top"] is None:
+                raise RuntimeError("no trace module")
+            return [
+                {"action": {"input": "0x" + data.hex()}, "traceAddress": [], "result": {"gasUsed": hex(txs["top"])}}
+            ]
+        return {"eth_blockNumber": "0x1", "eth_getTransactionByHash": {"gas": hex(txs["gas"])}}.get(m) or {
+            "transactions": ["0x1"], "hash": "0x3", "gasUsed": hex(txs["blk"])}  # fmt: skip
+
+    E.rpc = rpc
+    cap = 1 << 24
     try:
-        x.send({"k": 0, "entry": "e", "relation": "r"}, b"", "w")
-        assert seen == [(x.reg, E.sel("txGasCap()")), 123], seen
+        for total, blk, top, c, gas, want in (
+            (27_956_814, 22_243_140, 5_686_674, cap, 45 * 10**6, (5_713_674, 22_243_140)),
+            (27_956_814, 22_243_140, None, cap, 45 * 10**6, (5_713_674, 22_243_140)),  # one side under the cap
+            (27_956_814, 22_243_140, 22_216_140, 2 * cap, 45 * 10**6, (22_243_140, 5_713_674)),  # another chain's cap
+            (27_956_814, 22_243_140, 22_216_140, cap, 45 * 10**6, "GAS_SPLIT_CONTRADICTION"),
+            (27_956_814, 22_243_140, 7_700_000, cap, 45 * 10**6, "GAS_SPLIT_CONTRADICTION"),
+            (27_956_814, 22_243_140, 7_700_000, cap, 37 * 10**6, (5_713_674, 22_243_140)),  # 2 M of state past the room
+            (9_000_000, 7_000_000, None, cap, 15 * 10**6, (None, None)),
+            (9_000_000, 7_000_000, 8_973_000, cap, 15 * 10**6, (None, None)),  # no room: the trace names neither
+            (111_000, 111_000, None, cap, 10**6, (111_000, None)),  # the floor is what it was charged
+            (111_000, 111_000, 60_000, cap, 45 * 10**6, (111_000, None)),
+            (121_000, 111_000, 60_000, cap, 45 * 10**6, (111_000, 34_000)),
+        ):
+            txs.update(total=total, blk=blk, top=top, cap=c, gas=gas)
+            P.GAS.clear()
+            send = lambda: x.send({"k": 0, "entry": "e", "relation": "r"}, data, "w")  # noqa: E731
+            if isinstance(want, str):
+                assert raises(send, want), (total, blk, top, want)
+                continue
+            send()
+            assert (P.GAS[0]["regular"], P.GAS[0]["state"]) == want, (total, blk, top, P.GAS[0], want)
     finally:
-        P.split = split0
         P.GAS.clear()
         for n in names:
             setattr(E, n, old[n])

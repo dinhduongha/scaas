@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/params/sets"))
 import gen_pool_hash as GH  # noqa: E402  (the reference permutation; not the plugin's code)
 
 sys.path.insert(0, os.path.join(EVM, "script/onchain"))
-from ragequitfit import split  # noqa: E402  (a receipt's regular and state gas)
+from ragequitfit import split  # noqa: E402  (a receipt's standard and state gas, its calldata floor)
 
 MAX_SHIELDED, FUND, MAX_FEE = 1 << 60, 1 << 50, 1 << 32
 DENOMS = [1_000_000, 1_000_000_000]
@@ -586,8 +586,8 @@ class Rows:
         return st, bytes.fromhex(f["proof"][2:]) if f.get("proof") else None
 
     def send(self, r, data, what, to=None):
-        """`data` sent alone in a block of its own, then its gas recorded: the split from the trace, None where the node
-        answers no trace and neither part is over the regular cap (review G-7)."""
+        """`data` sent alone in a block of its own, then its gas recorded: the regular part as charged (the standard term or
+        the calldata floor) and the state part, None where the receipt, the block and the trace do not name it (G-7)."""
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         blk = int(E.rpc("eth_blockNumber"), 16)
         rc = self.sd.send(to or self.t, data, f"{self.tk['variant']} row {r['k']} {what}")
@@ -597,7 +597,10 @@ class Rows:
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
         except RuntimeError:
             tr = None
-        regular, state = split(rc, b, tr, tx_cap(self.reg))
+        cap = tx_cap(self.reg)
+        room = int(E.rpc("eth_getTransactionByHash", [rc["transactionHash"]])["gas"], 16) - cap
+        std, state, floor = split(rc, b, data, tr, cap, room)
+        regular = max(std or 0, floor) if std is not None or int(b["gasUsed"], 16) == floor else None
         GAS.append(
             dict(
                 token=self.tk["variant"],
@@ -1143,8 +1146,9 @@ def summary(path):
         "step | commit | rc | counts",
         f"pool_e2e | {commit} | {1 if E.FAILS else 0} | {ok} ok, {len(E.FAILS)} FAIL, {len(GAS)} accepted pool entries",
         "",
-        "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037) and the",
-        "receipt's their sum; which is which by the trace's top frame, `unknown` where the node answers none. pins: Task 26,",
+        "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037), the regular",
+        "one the larger of its standard term and its calldata floor, and the receipt's the larger of standard + state and the",
+        "floor; the trace's top frame names the standard one, `unknown` where they name none. pins: Task 26,",
         "test/vectors/pqz-pool-gas/<set>.json (regular as charged `_tx`, `_state`). over = the receipt above the pin's",
         "tx + state (a finding); '-' no pin of the row.",
         "token | k | entry | relation | op 13 calls | receipt | regular | state | pin tx | pin state | over | tx",
