@@ -85,6 +85,11 @@ contract PqzVerifierTest is PqzOffchainBase {
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (id)), abi.encode(kind));
     }
 
+    /// The slots of the `msig` `id` that can sign at the registry `r`: `msigStateOf`, every slot enabled (mocked).
+    function _signs(address r, bytes32 id, uint256 bits) internal {
+        vm.mockCall(r, abi.encodeCall(IUARegistry.msigStateOf, (id)), abi.encode(uint64(0), type(uint256).max, bits));
+    }
+
     /// An `msig` of `members` (kind, id), each weight 1, threshold `k`, the given slots accepted (mocked).
     function _asMsig(bytes32 id, uint16 k, uint16[] memory kinds, bytes32[] memory ids, bool[] memory accepted)
         internal
@@ -93,11 +98,13 @@ contract PqzVerifierTest is PqzOffchainBase {
         IUARegistry.MsigStructure memory m;
         m.threshold = k;
         m.members = new IUARegistry.MsigMember[](kinds.length);
+        uint256 bits;
         for (uint256 i; i < kinds.length; ++i) {
             m.members[i] = IUARegistry.MsigMember(kinds[i], ids[i], 1);
-            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (id, i)), abi.encode(accepted[i]));
+            if (accepted[i]) bits |= 1 << i;
         }
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.msigOf, (id)), abi.encode(m));
+        _signs(address(reg), id, bits);
     }
 
     function _three(uint16 a, uint16 b, uint16 c) internal pure returns (uint16[] memory k) {
@@ -259,7 +266,7 @@ contract PqzVerifierTest is PqzOffchainBase {
     function test_pqzVerdict_shapeChanged_slotAccepted() public {
         (bytes32 ms, NormalPqzToken t) = _msigVerifier();
         (IPqzToken.PqzTransferArgs memory a, IPqzToken.PqzSignedVerdict memory sv) = _msigOp(t);
-        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (ms, uint256(2))), abi.encode(true));
+        _signs(address(reg), ms, 7);
         vm.expectRevert(IPqzToken.PqzVerifierChanged.selector);
         t.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv);
     }

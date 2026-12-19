@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {console2, Vm} from "forge-std/Test.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
+import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
@@ -33,7 +34,8 @@ import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {MtxDigest} from "../../helpers/MtxDigest.sol";
-import {GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
+import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
+import {GasBurner, GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
 import {PqzPoolGasBase} from "./PqzPoolGas.t.sol";
 
 /// @notice The measurement of `REST` and `REST_FLOOR` (CTR-PQZ-0028's Change of 2026-12-16 (2), R1, controller calls T24c-1
@@ -88,6 +90,12 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     address internal L;
     /// controller call T24c-3's rows: the verdict's signature bytes (0: the native one)
     uint256 internal kindSig;
+    bytes32 internal ver; // an `msig` verifier (`_slotted`) and its slots; 0: the native one
+    uint256 internal slots;
+
+    function _offVerifier() internal view override returns (bytes32) {
+        return ver == 0 ? super._offVerifier() : ver;
+    }
     uint256 internal maxStd;
     /// the pinned figure of the release build's via-IR faces (`test/vectors/pqz-pool-gas/<set>.json`), and where they are
     string internal constant FACES = "pqz_pool_release_rest_standard";
@@ -345,6 +353,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     {
         sv = _verdict(L, psid, st, proof);
         if (kindSig != 0) sv.sig.signature = new bytes(kindSig);
+        if (ver != 0) sv.sig = _slotSig();
     }
 
     function _cdOf(uint8 e, bytes memory proof) internal view returns (bytes memory) {
@@ -562,11 +571,187 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         }
     }
 
+    /// R2-1: the shape read of an `msig` verifier grows with its slots, signing or not, and neither `W`'s signers nor `REST`
+    /// (measured with a native verifier) hold it: `n * MSIG_SLOT_GAS` does. Step A, kind 12 without the link (the entry
+    /// `REST` is measured on, `pqz_pool_forge_rest_standard`), under a 1-of-n verifier whose one accepted `mldsa65` slot
+    /// spends its whole cap and whose n - 1 native slots are read cold: at most line 1 of the bound with that pin as `REST`,
+    /// the record held by the token's registry and by its predecessor.
+    function test_offchainRest_msigSlots_16() public {
+        _slotsAt(16);
+    }
+
+    function test_offchainRest_msigSlots_128() public {
+        _slotsAt(128);
+    }
+
+    function test_offchainRest_msigSlots_256() public {
+        _slotsAt(256);
+    }
+
+    /// The same class (R2-1): the verdict's signature object is copied through the token, the clone and the registry
+    /// beside its calldata, which line 1's `16 * A` alone holds. Step A, the registry burning 1,000,000 for any signature
+    /// object: each row's execution over the 65-byte one (`REST`'s) at most `SIG_EXEC_GAS` a byte of the bound's `A` (192 +
+    /// the padded signature per signer), for the verifier kinds' signature sizes alone and as 16 members, up to line 2's
+    /// largest `A`.
+    function test_offchainRest_sigBytes() public {
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        (k, L) = (0, cs[0].t);
+        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
+        vm.etch(impl, address(reg).code);
+        vm.etch(address(reg), address(new RegistryKindBurner(impl, _offVerifier(), 1_000_000, 0, 0)).code);
+        uint256 base = _sigRow(0, 65);
+        uint256 aMax = (1 << 24) - PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS;
+        aMax /= 64;
+        uint256[7] memory l = [uint256(666), 1_024, 1_280, 2_420, 3_309, 4_627, 7_856];
+        uint256 worst;
+        for (uint256 m; m <= 16; m += 16) {
+            for (uint256 i; i < 7; ++i) {
+                uint256 a = (m == 0 ? 1 : m) * (192 + (l[i] + 31) / 32 * 32);
+                if (a > aMax) {
+                    a = aMax / (192 + (l[i] + 31) / 32 * 32); // the most members line 2 admits
+                    if (a < 2) continue;
+                    _sigCase(a, l[i], base);
+                    continue;
+                }
+                uint256 x = _sigCase(m, l[i], base);
+                if (x > worst) worst = x;
+            }
+        }
+    }
+
+    /// One row of `test_offchainRest_sigBytes`: `m` members of `l` bytes (0: one signature); its execution a byte of `A`,
+    /// in thousandths.
+    function _sigCase(uint256 m, uint256 l, uint256 base) internal returns (uint256 perK) {
+        uint256 s = vm.snapshotState();
+        uint256 x = _sigRow(m, l) - base;
+        vm.revertToState(s);
+        uint256 a = (m == 0 ? 1 : m) * (192 + (l + 31) / 32 * 32);
+        perK = x * 1_000 / a;
+        console2.log(
+            string.concat("SIG ", PqzSet.NAME, " | members, bytes, A, execution over 65 B, per byte x1000"), m, l
+        );
+        console2.log("   ", a, x, perK);
+        if (!vm.envOr("SLOT_MEASURE", false)) {
+            assertLe(x, PqzCore.SIG_EXEC_GAS * a, "line 1's A term holds the signature's copies");
+        }
+    }
+
+    /// Token side alone: step A, the registry burning, the verdict's signature object of `m` members of `l` bytes (m = 0:
+    /// one signature of `l`): its execution (the standard term without its calldata).
+    function _sigRow(uint256 m, uint256 l) internal returns (uint256) {
+        _next(S_RING - 65, 2 ** 31 - 1, 0);
+        bytes memory proof = _zeroFree(_filler(_len(STEPA)));
+        IPqzToken.PqzSignedVerdict memory sv =
+            _verdict(L, IPqzPool(L).poolPsid(), IPqzPool(L).poolStepAStatement(cs[0].a9), proof);
+        if (m == 0) {
+            sv.sig.signature = _zeroFree(new bytes(l));
+        } else {
+            sv.sig.signature = "";
+            sv.sig.members = new IUARegistry.MemberSig[](m);
+            for (uint256 i; i < m; ++i) {
+                sv.sig.members[i] =
+                    IUARegistry.MemberSig(uint16(i), new IUARegistry.InnerSig[](0), _zeroFree(new bytes(l)));
+            }
+        }
+        bytes memory cd = abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (cs[0].a9, proof, sv));
+        (uint256 std,) = _measure(cd, "sig");
+        return std - _cdGas(cd);
+    }
+
+    function _slotsAt(uint256 n) internal {
+        uint256 rest = vm.parseJsonUint(vm.readFile(_pinFile()), string.concat(".", FORGE));
+        ver = _slotted(n);
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        (k, L) = (0, cs[0].t);
+        uint256 a = 192 + (ML65_SIG + 31) / 32 * 32;
+        uint256 w = 200_000 + PqzCore.MSIG_MEMBER_GAS + PqzCore.MSIG_ACCEPTED_GAS + n * PqzCore.MSIG_SLOT_GAS;
+        for (uint256 g = 1; g <= 2; ++g) {
+            if (g == 2) {
+                _below();
+                w += w / 63 + 5_000 + PqzCore.LINE_HOP_GAS; // `_verifierWorst`: an `msig` forwarded whole to its holder
+            }
+            _burnCap();
+            uint256 std = _std(STEPA);
+            uint256 line = rest + w + w / 63 + 5_000 + (16 + PqzCore.SIG_EXEC_GAS) * a;
+            console2.log(
+                string.concat("SLOTS ", PqzSet.NAME, " | ", vm.toString(n), " | generation, entry, line 1"),
+                g,
+                std,
+                line
+            );
+            console2.log(
+                "  per slot over the bound without its slot term",
+                (std + n * PqzCore.MSIG_SLOT_GAS * 64 / 63 - line) / n
+            );
+            if (!vm.envOr("SLOT_MEASURE", false)) assertLe(std, line, "the slots' term holds the shape read");
+        }
+    }
+
+    /// A 1-of-2 `msig` of a native slot and an `mldsa65` one that alone accepted, updated to `n` slots, two enabled.
+    function _slotted(uint256 n) internal returns (bytes32 ms) {
+        bytes32 signer = _mldsaUA(211);
+        IUARegistry.MsigStructure memory st;
+        st.threshold = 1;
+        st.members = new IUARegistry.MsigMember[](2);
+        st.members[0] = IUARegistry.MsigMember(UAKinds.EVM_EOA, bytes32(uint256(0xE0A00)), 1);
+        st.members[1] = IUARegistry.MsigMember(UAKinds.MLDSA65, signer, 1);
+        IUARegistry.UAAttrs memory none;
+        ms = reg.registerMsig(st, none, new IUARegistry.MemberSig[](0), "");
+        slots = n;
+        reg.acceptMembership(ms, _slotSig().members[0]);
+        if (n == 2) return ms;
+        IUARegistry.MsigStructure memory u;
+        (u.threshold, u.members) = (1, new IUARegistry.MsigMember[](n));
+        (u.members[0], u.members[1]) = (st.members[0], st.members[1]);
+        for (uint256 i = 2; i < n; ++i) {
+            u.members[i] = IUARegistry.MsigMember(UAKinds.EVM_EOA, bytes32(uint256(0xE0A00 + i)), 1);
+        }
+        reg.updateMsig(ms, 1, u, 3, uint64(block.number), _slotSig().members, reg.chainUid());
+    }
+
+    function _slotSig() internal view returns (IUARegistry.UASig memory g) {
+        if (slots != 2) g.signature = abi.encodePacked(uint64(1)); // the structure's version (CTR-UA-0074)
+        g.members = new IUARegistry.MemberSig[](1);
+        g.members[0] = IUARegistry.MemberSig(1, new IUARegistry.InnerSig[](0), _zeroFree(new bytes(ML65_SIG)));
+    }
+
+    /// The `mldsa65` check at its dearest: the most it burns inside its cap of 200,000.
+    function _burnCap() internal {
+        IUARegistry.UASig memory g = _slotSig();
+        for (uint256 b = 199_500;; b -= 500) {
+            vm.etch(ML65, address(new GasBurner(b)).code);
+            (bool ok,) = address(reg)
+                .staticcall(
+                    abi.encodeCall(IUARegistry.requireAuthorized, (ver, UAKinds.PURPOSE_PQZ_VERDICT, bytes32(0), g))
+                );
+            if (ok) return;
+        }
+    }
+
+    /// The registry becomes generation 2 of its line, the verifier's record left to generation 1 (a copy of it as it was).
+    function _below() internal {
+        address g1 = address(0x6E41);
+        vm.cloneAccount(address(reg), g1);
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
+        c[0] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), CAP_PQZ, false, 0);
+        UARegistry top = new UARegistry(PQZ_UID, g1, false, 12_000_000, 1 << 24, address(0), true, c);
+        vm.etch(address(reg), address(top).code);
+        vm.store(address(reg), keccak256(abi.encode(ver, uint256(0))), 0); // UAStore.Layout.records, slot 0
+        (address h,,) = reg.holderOf(ver);
+        assertEq(h, g1, "generation 1 holds the verifier");
+    }
+
+    uint256 internal cdGas; // `_std`'s last calldata gas
+
     function _std(uint8 e) internal returns (uint256 std) {
         uint256 s = vm.snapshotState();
         _next(S_RING - 65, 2 ** 31 - 1, 0);
-        (std,) = _measure(_cdOf(e, _zeroFree(_filler(_len(e)))), _what(e));
+        bytes memory cd = _cdOf(e, _zeroFree(_filler(_len(e))));
+        (std,) = _measure(cd, _what(e));
         vm.revertToState(s);
+        cdGas = _cdGas(cd);
     }
 
     /// The two figures at least every `_firstInsert_` row the set pins (`test/vectors/pqz-pool-gas/<set>.json`, review D-1).
