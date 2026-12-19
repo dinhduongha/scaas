@@ -33,3 +33,8 @@ f6-witness-without-the-fee | killed | python3 -I smartcontracts/evm/script/pqz/t
 g7-larger-is-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
 g7-unknown-as-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# review2d mutants at commit c4f4d4232 (name | outcome | test)
+g6-reused-face-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_reused_release_is_this_build
+g6-reused-module-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_reused_release_is_this_build
+g10-group-any-field | killed | python3 -I smartcontracts/evm/script/onchain/pqzpool.py self-test
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
