@@ -237,6 +237,21 @@ def kinds_only_five_no_0142():
     assert err is None and sends == [5] and sims == [5], (err, sends, sims)
 
 
+def importer_keeps_its_rpc():
+    """R1-3: e2e.py's run calls `run` beside its own RPC wrapper (pq.py's, pqzpool.py's recorder): the wrapper is back
+    after it, refused runs included, and records the next call."""
+    seen, rpc0 = [], E.rpc
+    mine = E.rpc = lambda method, params=(): seen.append(method) or "0x1"
+    try:
+        for chain in (Chain(), Chain(revert=[addr(1)])):
+            go([Node(chain)], env(PQ_VERIFIERS="kinds"))
+            assert E.rpc is mine and seen == [], seen
+        E.call(addr(0), b"")
+        assert seen == ["eth_call"], seen
+    finally:
+        E.rpc = rpc0
+
+
 def no_probe_of_its_own():
     """FP-9, FP-16: no probe rows run, no candidate list, no cap check, no verify-only or Draft code."""
     for name in ("candidates", "held_call", "verify_only", "differential", "draft_allowed", "chain_draft", "edge_rows"):
@@ -252,6 +267,7 @@ for t in (
     same_signed_bytes_to_every_node,
     sender_runtime_profile_confined,
     kinds_only_five_no_0142,
+    importer_keeps_its_rpc,
     no_probe_of_its_own,
 ):
     if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)

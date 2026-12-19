@@ -123,6 +123,16 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
             format!("unshieldUnwrapStatement({b},{u},bytes32)"),
             &["args", "unwrap"],
         ),
+        // PQP-0020, PQP-0061: step 1 of the pool's hidden deposit, the commitment and delivery beside op 1's `args`
+        "UAPqzPoolDepositHidden" => (
+            format!(
+                "poolDepositHiddenStatement({},{},{},bytes32)",
+                typed::abi_of("PqzTransferArgs"),
+                typed::abi_of("PqzPoolDigest"),
+                typed::abi_of("PqzPoolDelivery")
+            ),
+            &["args", "commitment", "delivery"],
+        ),
         _ => return None,
     })
 }
@@ -137,7 +147,7 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// The statement the token's own view builds for debit `row`'s named arguments and its envelope's binding, and `op` as the
-/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient` or `unwrap`, `binding`; the sol types'
+/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient`, `unwrap` or `commitment` / `delivery`, `binding`; the sol types'
 /// serde form, small uints as numbers). `None`: the view refused the op (its own refusal; the entry's simulation names it).
 async fn statement_of(
     chain: &Chain,
@@ -175,7 +185,13 @@ async fn statement_of(
             SimError::Transport(e) => Refusal::Transport(format!("envelopeBinding(): {e}")),
             SimError::Revert(e) => Refusal::Policy(format!("envelopeBinding(): {e}")),
         })?;
-    let (sig, names) = view_of(row.name).expect("a debit row has a statement view");
+    // `tests::views_are_the_contracts` holds every debit row to a view; a row without one is refused, never a panic on the lane
+    let (sig, names) = view_of(row.name).ok_or_else(|| {
+        Refusal::Policy(format!(
+            "PQZ_VIEW_UNKNOWN: {} has no statement view on this node",
+            row.name
+        ))
+    })?;
     let (mut params, mut op) = (Vec::new(), Map::new());
     op.insert("entry".into(), json!(row.entry));
     for n in names {
@@ -563,17 +579,26 @@ mod tests {
             IPqzToken::envelopeBindingCall::SELECTOR,
             [0x35, 0xad, 0x08, 0xaa]
         );
-        for (row, sel) in [
+        const VIEWS: [(&str, [u8; 4]); 7] = [
             ("UAPqzTransferSingle", [0x50, 0xf9, 0xbe, 0x2f]),
             ("UAPqzTransferSingleCompact", [0x50, 0xf9, 0xbe, 0x2f]),
             ("UAPqzTransfer", [0x8a, 0x21, 0x61, 0xba]),
             ("UAPqzTransferCompact", [0x8a, 0x21, 0x61, 0xba]),
             ("UAPqzUnshield", [0xda, 0x8c, 0x9e, 0xed]),
             ("UAPqzUnshieldUnwrap", [0x8e, 0x4c, 0xcf, 0x2e]),
-        ] {
+            // PQP-0020, PQP-0061 (pqz-pool L2 review C-1): the hidden deposit's step 1, the commitment and delivery beside op 1's
+            ("UAPqzPoolDepositHidden", [0xfe, 0x15, 0x70, 0x8b]),
+        ];
+        for (row, sel) in VIEWS {
             let v = statement_view(row).unwrap_or_else(|| panic!("{row}: no statement view"));
             assert_eq!(keccak256(v.as_bytes())[..4], sel, "{row}: {v}");
         }
+        // every row of the table that takes a verdict has its view here, and no other row does
+        let mut ours = VIEWS.map(|v| v.0).to_vec();
+        let mut debits = crate::typed::testkit::pqz_debits();
+        ours.sort();
+        debits.sort();
+        assert_eq!(debits, ours, "a debit row without a pinned statement view");
         assert_eq!(statement_view("UAShield"), None);
     }
 

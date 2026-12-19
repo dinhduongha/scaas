@@ -427,7 +427,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `HEX_DATA_REFUSED` | `data` / `calldata` where no entry declares one, at the top of a job too, `call: {calldata}`, a hex string as `op` or `op.call`, `struct = call` |
 | `UNKNOWN_ENTRY` | no such entry on that kind (a `transfer`, `mtxTrade`) |
 | `ENTRY_RETIRED` | `mtxPayMeta`: a pay is `mtxPay` with its `meta` |
-| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed |
+| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed; since the PQZ pool also for the five pool entries both confidential families name ([operator note](ops.md#shared-pool-entries)) |
 | `OP_KIND_MISMATCH` | an entry that the per-kind call table ([NODE-JOB-0020](#NODE-JOB-0020)) does not list for the job's kind: a merged entry (a `UA*` struct) on a job that is not `ua_metatx`, an address entry on a `ua_metatx` job, or a `metatx` job's address `MetaTransfer` (no token has that entry) |
 | `BAD_PAYLOAD` | a field missing, unknown, or not its type (the path is named) |
 | `MANDATE_LANE` | above |
@@ -465,7 +465,9 @@ node's, for every consumer. **UNAUDITED.**
   is `HEX_ARGS_REFUSED`; the struct itself (`pqzVerdict`, or its fields inside `pqz_verdict`) is `BAD_PAYLOAD`. The verdict is
   never in the typed digest: like `relayer` / `feeRecipient` it is unbound, and a relayer may swap it for another valid one over
   the same hashes, harmlessly.
-- **Pool entries** take the same sub-object; their `proofSystemId`, request classes, renewal and waits are
+- **Pool entries** take the same sub-object; the hidden deposit's step 1 (`UAPqzPoolDepositHidden`, a debit) is filled as the
+  twelve are, its statement the token's `poolDepositHiddenStatement` (BUILT, `every_debit_row_is_filled_on_an_offchain_token`);
+  a debit row without a statement view on this node is refused `PQZ_VIEW_UNKNOWN` (`dead`, zero sends). The pool entries' `proofSystemId`, request classes, renewal and waits are
   [NODE-JOB-0034](#NODE-JOB-0034)'s.
 - **`PRECOMPILE` token** (or one without `pqzVerifyConfig()`): the node sends the empty verdict; a job carrying `pqz_verdict` is
   `PQZ_VERDICT_NOT_EXPECTED` (`dead`).
@@ -512,7 +514,7 @@ node's, for every consumer. **UNAUDITED.**
 - **Errors**, decoded by name: the liftable ones (`PqzVerdictMismatch(field)`, `PqzVerdictRejected`, `PqzVerifierRevoked`,
   `PqzVerifierChanged`, `PqzVerifierNotReady(eta)`, `PqzVerifierPending(next)`, `PqzVerifierUnregistered(ua)`, and a revoked
   verifier at the pre-check) are `PQZ_VERDICT_REFUSED: <error>`, back in the queue, never `dead` while the op may land with another
-  verdict; the final ones (`PqzVerifierFixed`, `PqzVerifierSame`, `PqzVerifierKind(kind)`, `PqzVerdictRequired`,
+  verdict; the final ones (`PqzVerifierFixed`, `PqzVerifierSame`, `PqzVerifierKind(kind)`, `PqzVerifierGas` (Task 24c), `PqzVerdictRequired`,
   `PqzVerifyModeInvalid(mode)`, `PqzVerifyConfigInvalid`) are `dead` under their own name; group 3t: the fee setter's
 `VerifierFeeNotReady(eta)` and `VerifierFeePending(pending)` liftable, `VerifierFeeAboveMax(fee, max)` and `VerifierFeeSame` final. A `PqzVerdictMismatch` after an indexed
   `UAPqzKeyCurrent` of a party is `PQZ_KEY_ROTATED` ([NODE-JOB-0023](#NODE-JOB-0023)).

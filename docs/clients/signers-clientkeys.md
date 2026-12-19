@@ -1178,7 +1178,8 @@ each version fresh, vault and backup keys name `(ua, version, pqzKeyHash)`, and 
 - A vault or backup entry is keyed by `(ua, version, pqzKeyHash)`, so two keys at one number stay apart.
 - Decoys: never a UA whose latest version is pending (stored, its proof not yet stored), `pqzDecoyCandidates`.
 - `checkPqzDebit(td, {current})`: at the current version every debit; a stale version only migrates (op 1 to the UA itself)
-  or refreshes (a burn of 0); above current none.
+  or refreshes (a burn of 0); above current none. The pool's hidden deposit (`UAPqzPoolDepositHidden`, PQP-0020) is its own
+  kind `poolDeposit`: to `POOL_SINK` only (`PoolSinkRequired`), at the current version only, never a migration.
 - The version builders refuse a replacement of version 0, a gap (`v ≠ latest + 1`), a version without version 0, and a key
   the UA already holds at another version. This replaces "one PQZ key per UA, ever" above for versions ≥ 1; version 0 stays
   write-once.

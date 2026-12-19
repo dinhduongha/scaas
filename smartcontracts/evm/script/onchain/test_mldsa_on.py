@@ -288,6 +288,95 @@ def crossed_registry_no_gas_row(row):
     )
 
 
+def t_kind5_order(prove=True):
+    """pqz-pool L2 Task 27 (PWR-0016, B-4, B-7), `test_pqzkeys_kind5_after_registration`: the group `pqzkeys` on a fresh
+    deployment's factory (kind 5 unpublished) asks kinds 4, 12, 13 before its holders' registration; the holders' ML-DSA
+    registration leaves the 0x0142 lists empty; one holder's registry PQZ key stored and proven, then the continuation,
+    publishes kind 5, asked and found before the group's first kind 5 creation. Returns the run's log, or the refusal's
+    name when it stops (`prove` False: the key stored unproven, so kind 5 is still absent: PQZ_KINDS_MISSING)."""
+    log, pub, listed = [], {4, 12, 13}, [0]
+    sel = {Q.E.keccak256(s.encode())[:4] for s in ("tokenKindEnabled(uint8)", "implementationOf(uint8,uint64)")}
+
+    def call(to, data):
+        assert data[:4] in sel, data[:4].hex()
+        return "0x" + (1 if int.from_bytes(data[4:36], "big") in pub else 0).to_bytes(32, "big").hex()
+
+    def ask(ks=Q.PQZ_KINDS):
+        log.append(("ask", tuple(ks)))
+        return kinds_ok(ks)
+
+    def key(pq, sd):
+        log.append("registry PQZ key")
+        listed[0] = 1 if prove else 0  # an unproven key is in no list (CTR-UA-0016)
+
+    def cont(sd):
+        log.append("continuation")
+        if listed[0]:
+            pub.add(5)
+
+    def conf(pq, sd, sr):
+        log.append("first kind 5 creation" if 5 in pub else "kind 5 creation on a factory without it")
+
+    def holders(pq, sd, tag):
+        log.append("holders' ML-DSA registration")
+        return {"bob": None, "carol": None}
+
+    class D:
+        def __init__(self, sd):
+            pass
+
+        def deploy(self, *a, **k):
+            return "0x" + "11" * 20
+
+    sd = type("Sd", (), {"addr": "0x" + "22" * 20, "key": 1, "send": lambda *a: None})()
+    noop = lambda *a, **k: None  # noqa: E731
+    patch = dict(
+        kinds_ok=ask,
+        init=noop,
+        holders=holders,
+        msig=noop,
+        registry_pqz_key=key,
+        continuation=cont,
+        confidential=conf,
+        registry_keys=noop,
+        burner=noop,
+        registry_negatives=noop,
+        save=noop,
+        head=noop,
+        wait_roll=noop,
+        roll=noop,
+    )
+    kinds_ok, was = Q.kinds_ok, {k: getattr(Q, k) for k in patch}
+    was_e = (Q.E.call, Q.E.Deployer, M.DEP, M.say)
+    try:
+        for k, v in patch.items():
+            setattr(Q, k, v)
+        Q.E.call, Q.E.Deployer, M.DEP, M.say = call, D, {"token_factory": "0x" + "fa" * 20}, noop
+        Q.g_pqzkeys(None, sd, None, None)
+    except M.Stop as e:
+        return str(e).split(":")[0]
+    finally:
+        for k, v in was.items():
+            setattr(Q, k, v)
+        Q.E.call, Q.E.Deployer, M.DEP, M.say = was_e
+    return log
+
+
+def kind5_order_ok(log):
+    """The order `t_kind5_order` requires of the group's log."""
+    if not isinstance(log, list) or log[0] != ("ask", (4, 12, 13)) or ("ask", (5,)) not in log:
+        return False
+    i = log.index
+    return (
+        i(("ask", (4, 12, 13)))
+        < i("holders' ML-DSA registration")
+        < i("registry PQZ key")
+        < i("continuation")
+        < i(("ask", (5,)))
+        < i("first kind 5 creation")
+    )
+
+
 if __name__ == "__main__":
     check(crossed_registry_no_gas_row(G.keyed_row), "crossed_registry_no_gas_row")
     check(mldsaalt_flips_both_flags(A.alt_flags), "mldsaalt_flips_both_flags")
@@ -309,5 +398,7 @@ if __name__ == "__main__":
         not t_blob(lambda seed, n: b"".join(Q.E.kc(Q.W(seed), Q.W(i)) for i in range(0, n, 32))[:n]),
         "mutant: blob without the lane mask is caught",
     )
+    check(kind5_order_ok(t_kind5_order()), "test_pqzkeys_kind5_after_registration: kind 5 after the registry key")
+    check(t_kind5_order(False) == "PQZ_KINDS_MISSING", "a key stored unproven: kind 5 still absent, PQZ_KINDS_MISSING")
     print(f"test_mldsa_on: {len(FAILS)} failure(s)")
     sys.exit(1 if FAILS else 0)

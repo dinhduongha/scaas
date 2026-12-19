@@ -12,9 +12,12 @@ export CAPPED_SCOPE=1
 dir="$HOME/.cache/r3-locks"
 # One fixed slot per work tree (owner 2026-12-06): CAPPED_SLOT=<n>, or a line "<path prefix> <n>" in
 # $dir/slot-map matching the working directory, pins this command to slot n; it waits for that slot only.
+# CAPPED_SLOT=any: unpinned, the slot-map not read (a parallel mutant runner's second worker, owner 2026-12-16).
 first=1 last=$slots
 pin=${CAPPED_SLOT:-}
-if [ -z "$pin" ] && [ -r "$dir/slot-map" ]; then
+any=
+[ "$pin" != any ] || { pin= && any=1; }
+if [ -z "$pin" ] && [ -z "$any" ] && [ -r "$dir/slot-map" ]; then
   while read -r p n; do
     case "$p" in '' | '#'*) continue ;; esac
     case "$PWD/" in "$p"/*) pin=$n && break ;; esac
@@ -33,7 +36,9 @@ if [ -n "$pin" ]; then
 fi
 said=
 while :; do
-  for ((i = first; i <= last; i++)); do
+  for ((j = first; j <= last; j++)); do
+    # CAPPED_SLOT=any tries the highest slot first: slot 1 stays free longest for a pinned job
+    i=$j; [ -z "$any" ] || i=$((first + last - j))
     f="$dir/heavy"; ((i > 1)) && f="$dir/heavy.$i"
     exec {fd}>"$f"
     if flock -n "$fd"; then

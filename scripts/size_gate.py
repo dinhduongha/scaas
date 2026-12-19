@@ -22,7 +22,10 @@ ARCH-POS-0041 (owner 2026-12-06): the baseline is a directory, `size-baseline/<d
 (`<dir>` the directory a row's contract is declared in, its artifact's file there); each file holds its rows and their
 `_forms`, `_comment.json` the history. A row in another directory's file, or in two files, is an error.
 
-usage: size_gate.py <sizes.json> <size-baseline/>       exit 1 on a violation
+Controller call 21 (owner ruling 2026-12-13): the gate runs on the release build (script/release.sh, FOUNDRY_OUT
+out/release: the faces of kinds 5 and 13 on via-IR); the via-IR job's `<name>.via-ir` twins are dropped (`profile_dupes`).
+
+usage: [FOUNDRY_OUT=out/release] size_gate.py <sizes.json> <size-baseline/>       exit 1 on a violation
        size_gate.py --union <old size-baseline.json> <size-baseline/>   the files' union equals the old file
 """
 
@@ -105,16 +108,33 @@ def forms_errors(rows, pinned, computed):
     return errs
 
 
+def out_dir(root):
+    """The build's artefacts: `<root>/$FOUNDRY_OUT` when set (script/release.sh builds into `out/release`), else
+    `<root>/out`, as test/v2/LinkClosure.t.sol reads them."""
+    return os.path.join(root, os.environ.get("FOUNDRY_OUT") or "out")
+
+
+def profile_dupes(sizes):
+    """Controller call 21 (owner 2026-12-13): the release profile compiles the faces of kinds 5 and 13 with via-IR
+    (foundry's compilation_restrictions), and that job writes `<name>.via-ir` twins of the legacy contracts it compiles
+    beside them, never deployed (the faces link nothing). A twin is dropped when its legacy row is there; one without it
+    is an error. A contract both jobs compile outside `src/` (OpenZeppelin's) is reported as `<name>.default` for its
+    legacy build: kept under its plain name."""
+    kept = {n.removesuffix(".default"): v for n, v in sizes.items() if not n.endswith(".via-ir")}
+    twinless = [n for n in sorted(sizes) if n.endswith(".via-ir") and n.removesuffix(".via-ir") not in kept]
+    return kept, [f"{n}: a profile build with no legacy twin" for n in twinless]
+
+
 def library_sizes(root):
-    """Sizes of every library of `<root>/src` from `<root>/out/<file>.sol/<name>.json`, as forge's report gives them (a link
-    placeholder counts as its 20 bytes)."""
+    """Sizes of every library of `<root>/src` from `<out>/<file>.sol/<name>.json` (`out_dir`), as forge's report gives them
+    (a link placeholder counts as its 20 bytes)."""
     length = lambda o: (len(o["object"]) - 2) // 2  # noqa: E731
     sizes = {}
     for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
         rel = os.path.relpath(sol, root)
         # forge moves a file whose name another source shares to out/<its directory>/<file>/: the artifact counts
         # only when its compilation target is this source (a test/ file of the same name is not it)
-        for art in glob.glob(os.path.join(root, "out", "**", os.path.basename(sol), "*.json"), recursive=True):
+        for art in glob.glob(os.path.join(out_dir(root), "**", os.path.basename(sol), "*.json"), recursive=True):
             j = json.load(open(art))
             target = j.get("metadata", {}).get("settings", {}).get("compilationTarget", {rel: None})
             if rel in target and j["deployedBytecode"]["object"].startswith(LIBRARY_HEAD):
@@ -130,7 +150,7 @@ def src_dirs(root):
     out = {}
     for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
         d = os.path.relpath(os.path.dirname(sol), os.path.join(root, "src")).replace(os.sep, "-")
-        for art in glob.glob(os.path.join(root, "out", os.path.basename(sol), "*.json")):
+        for art in glob.glob(os.path.join(out_dir(root), os.path.basename(sol), "*.json")):
             out.setdefault(os.path.basename(art)[: -len(".json")], set()).add(d)
     return out
 
@@ -182,6 +202,9 @@ def main(argv):
     errs0 += placement_errors(where, src_dirs(root))
     libraries = library_sizes(root)
     sizes.update(libraries)
+    sizes, dupe_errs = profile_dupes(sizes)
+    libraries = {n: v for n, v in libraries.items() if n in sizes}
+    errs0 += dupe_errs
     forms = forms_of(root, sizes, libraries) if os.path.exists(os.path.join(root, "script", "KindModules.sol")) else {}
     missing = {k.removesuffix(".init") for k in baseline} - set(sizes)
     errs, notes = check(sizes, baseline, libraries, forms)
@@ -237,6 +260,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         import tempfile
 
+        os.environ.pop("FOUNDRY_OUT", None)  # the self-test's builds are under `<root>/out`
         s = lambda rt, init=0: {"runtime_size": rt, "init_size": init}
         assert check({"A": s(24_576)}, {}) == ([], [])
         assert check({"A": s(24_577)}, {})[0]
@@ -265,6 +289,13 @@ if __name__ == "__main__":
         assert check({"R": s(35_387)}, {"R": 35_387}, (), {"R": "release"})[0]
         assert check({"P": s(35_287)}, {"P": 35_287}, (), {"P": "plain"})[0]
         assert check({"L": s(35_695)}, {"L": 35_695}, {"L"}, {"L": "library"})[0]
+        # controller call 21 (owner 2026-12-13): the release profile's per-file via-IR job writes `<name>.via-ir`
+        # twins of the legacy contracts it compiles beside the faces (never deployed): dropped when the legacy twin is
+        # there, an error when it is not (a via-IR build the gate cannot place)
+        assert profile_dupes({"L": s(20_000), "L.via-ir": s(26_666)}) == ({"L": s(20_000)}, [])
+        assert profile_dupes({"L.via-ir": s(1)})[1] == ["L.via-ir: a profile build with no legacy twin"]
+        assert profile_dupes({"F": s(24_869)}) == ({"F": s(24_869)}, [])
+        assert profile_dupes({"P.default": s(10), "P.via-ir": s(11)}) == ({"P": s(10)}, [])
         assert forms_errors({"A"}, {"A": "module"}, {"A": "module"}) == []
         assert forms_errors({"A"}, {}, {"A": "module"})
         assert forms_errors({"A"}, {"A": "plain"}, {"A": "module"})
@@ -293,6 +324,9 @@ if __name__ == "__main__":
                     open(os.path.join(root, "out", d, "L.sol", "L.json"), "w"),
                 )
             assert library_sizes(root) == {"L": s(26, 40)}, library_sizes(root)
+            os.environ["FOUNDRY_OUT"] = "out/release"  # controller call 21: the release build's own directory
+            assert library_sizes(root) == {} and out_dir(root) == os.path.join(root, "out/release")
+            os.environ.pop("FOUNDRY_OUT")
 
             def dump(obj, path):
                 with open(path, "w") as fh:

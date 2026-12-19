@@ -257,33 +257,141 @@ contract GroupsTest is Test {
         }
     }
 
-    /// O holds exactly the pool's rows on 2, 3, 10, 11, and no other module of those kinds holds one; no other kind has O.
+    /// pqz-pool L2 Task 6 (controller call 9, property 1): the pool's rows of each PQZ kind (4, 5, 12, 13) are exactly its
+    /// `<Kind>O` module's entries, O is the kind's last module, and no other module of the kind holds one (the face only
+    /// forwards: `test_g_everyStubForwardsToItsModule`). Each entry task extends `pqzONames` with its rows. Task 10: the
+    /// hidden deposit's two overloads (direct and `UAEnvelope` twin, one name each) and its statement view; 7 -> 10. Task 11:
+    /// step 2 and its statement view; 10 -> 12. Task 12: the public deposit; 12 -> 13. Task 13: the public withdraw and its
+    /// statement view; 13 -> 15. Task 14: the merged hidden withdraw and its statement view; 15 -> 17.
+    /// Task 15: the two-step hidden withdraw's steps and their statement views; 17 -> 21. Task 16: the link and its view;
+    /// 21 -> 23. Task 17: the ragequit and its view; 23 -> 25. Task 18: `poolExclude`, kinds 12 and 13 only
+    /// (`pqzORegNames`, PQP-0037). Task 19: the ASP's post (PQP-0038); 25 -> 26. Task 21: PQP-0042's 18 views
+    /// (`poolDepositCount`'s two overloads, one name each); 26 -> 44. The relocation pass before Task 26 (owner 2026-12-16,
+    /// CTR-TOK-0030's Change): step 1's signed twin leaves O for Q (kinds 5, 12, 13) and P (kind 4), so O keeps one
+    /// `mtxPoolDepositHidden`, the direct overload; 44 -> 43. The twin is checked by its selector (`_twinIn`).
+    string[43] internal pqzONames = [
+        "poolOn",
+        "poolConfig",
+        "poolConstant",
+        "poolSink",
+        "poolPsid",
+        "poolWithdrawForm",
+        "poolAssocStep",
+        "mtxPoolDepositHidden",
+        "poolDepositHiddenStatement",
+        "mtxPoolDepositComplete",
+        "poolNoteInStatement",
+        "mtxPoolDepositPublic",
+        "mtxPoolWithdraw",
+        "poolWithdrawStatement",
+        "mtxPoolWithdrawHidden",
+        "poolWithdrawHiddenStatement",
+        "mtxPoolWithdrawStepA",
+        "poolStepAStatement",
+        "mtxPoolWithdrawStepB",
+        "poolStepBStatement",
+        "mtxPoolLink",
+        "poolLinkStatement",
+        "mtxPoolRagequit",
+        "poolRagequitStatement",
+        "mtxPoolPostAspRoot",
+        "poolRoots",
+        "poolLeaves",
+        "poolNextIndex",
+        "poolReservedLeaves",
+        "poolNullifier",
+        "poolStepA",
+        "poolLink",
+        "poolDeposit",
+        "poolDepositCount",
+        "poolDepositCount",
+        "poolDepositAt",
+        "poolDeliveries",
+        "poolDeliveryCount",
+        "poolAssocRoots",
+        "poolAspRoots",
+        "poolDeposits",
+        "poolCompletions",
+        "poolSpends"
+    ];
+    string[] internal pqzORegNames = ["poolExclude"];
+
+    /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
+    /// holds one; no other kind has O. On the PQZ kinds step 1's signed twin (`POOL_STEP1_TWIN`) is no O row: it runs in Q on
+    /// 5, 12 and 13 and in P on 4 (owner 2026-12-16), exactly one module of the kind holding it.
     function test_g_poolEntriesRunInO() public view {
         for (uint256 x; x < kinds.length; ++x) {
             uint8 k = kinds[x];
             uint256 o = _find(k, "O");
-            if (k != 2 && k != 3 && k != 10 && k != 11) {
+            bool zether = k == 2 || k == 3 || k == 10 || k == 11;
+            bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
+            if (!zether && !pqz) {
                 assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
                 continue;
             }
             string[] memory names = kindModuleNames(k);
             assertEq(o, names.length - 1, string.concat(faces[k], ": O, last in modules()"));
-            this.poolRowsIn(names[o], k >= 8, true);
+            this.poolRowsIn(names[o], k, true);
             for (uint256 m; m < o; ++m) {
-                this.poolRowsIn(names[m], k >= 8, false);
+                this.poolRowsIn(names[m], k, false);
+            }
+            if (!pqz) continue;
+            uint256 t = _find(k, k == 4 ? "P" : "Q");
+            for (uint256 m; m <= o; ++m) {
+                assertEq(this.twinIn(names[m]), m == t, string.concat(names[m], ": step 1's signed twin"));
             }
         }
     }
 
-    /// @dev `test_g_poolEntriesRunInO`'s check of one module `artifact`, its artifact read once, in a frame of its own
-    ///      (memory freed per module): with `isO`, exactly the pool's rows (`oRegNames` too on a regulated kind); else none.
-    function poolRowsIn(string memory artifact, bool regulated, bool isO) external view {
+    /// @dev `PqzLayer.POOL_STEP1_TWIN`: `mtxPoolDepositHidden(UAEnvelope, ...)`'s selector.
+    bytes4 internal constant POOL_STEP1_TWIN = 0x5bec8e40;
+
+    /// @dev Whether module `artifact` declares step 1's signed twin (its artifact read in a frame of its own).
+    function twinIn(string memory artifact) external view returns (bool) {
         string[] memory es = _entries(artifact);
-        uint256 reg = regulated ? oRegNames.length : 0;
-        if (isO) assertEq(es.length, oNames.length + reg, string.concat(artifact, ": the pool's rows and no other"));
-        for (uint256 i; i < oNames.length + reg; ++i) {
-            string memory e = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
-            assertEq(_has(es, e), isO, string.concat(artifact, ": ", e));
+        for (uint256 i; i < es.length; ++i) {
+            if (bytes4(keccak256(bytes(es[i]))) == POOL_STEP1_TWIN) return true;
+        }
+        return false;
+    }
+
+    /// @dev `test_g_poolEntriesRunInO`'s check of one module `artifact` of kind `k`, its artifact read once, in a frame of its
+    ///      own (memory freed per module): with `isO`, exactly the kind's pool rows; else none.
+    function poolRowsIn(string memory artifact, uint8 k, bool isO) external view {
+        string[] memory es = _withoutTwin(_entries(artifact));
+        string[] memory rows = _poolRows(k);
+        if (isO) assertEq(es.length, rows.length, string.concat(artifact, ": the pool's rows and no other"));
+        for (uint256 i; i < rows.length; ++i) {
+            assertEq(_has(es, rows[i]), isO, string.concat(artifact, ": ", rows[i]));
+        }
+    }
+
+    /// @dev `sigs` less step 1's signed twin (checked apart: `twinIn`), so a module holding it holds no pool row by name.
+    function _withoutTwin(string[] memory sigs) internal pure returns (string[] memory out) {
+        out = new string[](sigs.length);
+        uint256 n;
+        for (uint256 i; i < sigs.length; ++i) {
+            if (bytes4(keccak256(bytes(sigs[i]))) != POOL_STEP1_TWIN) out[n++] = sigs[i];
+        }
+        assembly ("memory-safe") {
+            mstore(out, n)
+        }
+    }
+
+    /// @dev The pool rows of kind `k`: Zether's (`oRegNames` too on 10, 11), or the PQZ kinds' (`pqzORegNames` too on 12, 13).
+    function _poolRows(uint8 k) internal view returns (string[] memory r) {
+        if (k == 4 || k == 5 || k == 12 || k == 13) {
+            uint256 preg = k >= 12 ? pqzORegNames.length : 0;
+            r = new string[](pqzONames.length + preg);
+            for (uint256 i; i < r.length; ++i) {
+                r[i] = i < pqzONames.length ? pqzONames[i] : pqzORegNames[i - pqzONames.length];
+            }
+            return r;
+        }
+        uint256 reg = k >= 8 ? oRegNames.length : 0;
+        r = new string[](oNames.length + reg);
+        for (uint256 i; i < r.length; ++i) {
+            r[i] = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
         }
     }
 

@@ -9,7 +9,13 @@ Stdlib only, python3 -I. UNAUDITED.
     bounds.py result         bounds.json from target/bounds-<set>.json of both sets (the forge run's figures), with the
                              commit of the harness, the worst case and the justification of each bound
     bounds.py run            rows, `forge test` through scripts/capped, then result, at both sets
-    bounds.py --check        bounds.json holds every bound pool_ceilings.py reads, at both sets, each an integer
+    bounds.py l2             bounds.json from L2's own figures (PQP-0053: "L2's build replaces the bound by its own
+                             measurement"; fix-round question 2, controller call (a) + (i)): the pins
+                             smartcontracts/evm/test/vectors/pqz-pool-bounds/<set>/*.json that L2's test
+                             test/pqz/pool/PqzPoolBounds.t.sol writes over the same intervals and worst cases on L2's
+                             code; the harness stays the record before L2
+    bounds.py --check        bounds.json holds every bound pool_ceilings.py reads, at both sets, each an integer; where
+                             its source is L2, each bound equal to L2's pinned figure
 
 The bounds: the EVM side of one APPEND, of each PATH use of the contract spec's table of tree writes (the stored-node
 write, the exclusion with one call and with two), the wire codec per packed shape (a u with one and with two v legs,
@@ -67,6 +73,32 @@ JUSTIFY = {
     " label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation"
     " (its gas does not move with the words), the digest packed; pi's read is the entry's work",
     "hashP2": "as hashMds over the Poseidon2 matrix (PqzPoolPermP2)",
+}
+
+
+L2_FIGS = os.path.join(ROOT, "smartcontracts/evm/test/vectors/pqz-pool-bounds")
+L2_TEST = "smartcontracts/evm/test/pqz/pool/PqzPoolBounds.t.sol"
+JUSTIFY_L2 = {
+    "append": "L2's PqzPoolTree.insert on the note tree by op 13 APPEND at index 0, 2^31 - 1 and 2^32 - 1, the root ring's"
+    " slot fresh and overwritten, both matrices, the largest; every slot cold (one isolated transaction per call), the"
+    " leaf's two slots fresh; the stand-in at the op's address a cold account in forge (2,600) where the precompile is"
+    " warm (100): an over-count",
+    "pathStored": "L2's PqzPoolTree.pathWrite (poolAssocStep() = 2) of stored-deposits-ascending's first write: its"
+    " stored siblings at their places, the 33 path nodes fresh and overwritten, both matrices, the larger, plus the"
+    " allowance for each stored sibling of the call read as an empty subtree instead (nodeAt's z_h, a code constant, over"
+    " a stored node); the leaf H_5(label) is the entry's work, outside this bound",
+    "exclusion1": "L2's exclusion where poolAssocStep() = 2: PqzPoolTree.pathWrite of 0^8 at stored-exclusion's index"
+    " with the window restarted, then the epoch and the record writes, the path nodes fresh and overwritten, both"
+    " matrices, the larger, plus the allowance for each stored sibling read as an empty subtree",
+    "exclusion2": "L2's exclusion where poolAssocStep() = 1: PqzPoolTree.excludeFrontier (the siblings checked, both PATH"
+    " calls, the root comparison, the frontier repair, the root) then the epoch and the record writes, at each"
+    " frontier-exclusion scenario's first exclusion (h = 0, 16, 31, 32 and 3), both matrices, the largest",
+    "codec1": "L2's decoder PqzPoolStmtLib.unpack over the packed u and one v leg at every coefficient q - 1: the lengths,"
+    " the expansion to be8 words and the canonical check; gross",
+    "codec2": "as codec1 with two v legs (the auditor copy)",
+    "hashMds": "one sponge by L2's hash library over the Cauchy matrix (PqzPoolHashMds.sponge, an external call as the"
+    " token makes it): the label H_6(pi; n) or the association leaf H_5(label), the dearer generator row",
+    "hashP2": "as hashMds over the Poseidon2 matrix (PqzPoolHashP2.sponge)",
 }
 
 
@@ -270,13 +302,79 @@ def result():
     )
 
 
-def check():
-    j = jload(OUT)
+def l2_figures(figs=L2_FIGS):
+    """{set: {item: figure}} from L2's pinned figures, every item of BOUNDS exactly once per set"""
+    out = {}
+    for s in SETS:
+        d = os.path.join(figs, s)
+        if not os.path.isdir(d):
+            raise SystemExit(f"no L2 figures at {s}: run {L2_TEST} with POOL_BOUNDS_WRITE=1 at the set")
+        b = {}
+        for f in sorted(os.listdir(d)):
+            for k, x in jload(os.path.join(d, f)).items():
+                if not isinstance(x, dict):
+                    continue
+                if k not in BOUNDS or k in b:
+                    raise SystemExit(f"{s} {f}: item {k} unknown or twice")
+                b[k] = x
+        missing = [k for k in BOUNDS if k not in b]
+        if missing:
+            raise SystemExit(f"{s}: no L2 figure for {', '.join(missing)}")
+        out[s] = b
+    return out
+
+
+def l2():
+    sets = {}
+    for s, b in l2_figures().items():
+        sets[s] = {
+            k: {
+                "gas": int(b[k]["bound"]),
+                "measured": int(b[k]["measured"]),
+                "allowance": int(b[k]["allowance"]),
+                "state": int(b[k]["state"]),
+                "worst": b[k]["worst"],
+                "justification": JUSTIFY_L2[k],
+            }
+            for k in BOUNDS
+        }
+    if git("status", "--porcelain", "--", os.path.relpath(L2_FIGS, ROOT), L2_TEST):
+        raise SystemExit(
+            "L2's figures or their test have uncommitted changes: the result names a commit that holds them"
+        )
+    head = git("rev-parse", "HEAD")
+    j = {
+        "generator": "pqz-core/nethermind/pool-evm-bounds/bounds.py l2",
+        "source": "L2",
+        "status": "UNAUDITED. PQP-0053's EVM-side figures measured on L2's code (regular gas, forge under isolate = true,"
+        f" op prices excluded) by {L2_TEST} over the harness's intervals and worst cases; the harness's own figures"
+        " (bounds.py result) are the record before L2",
+        "commit": head,
+        "sets": sets,
+    }
+    with open(OUT, "w") as f:
+        json.dump(j, f, indent=1)
+        f.write("\n")
+    print(
+        f"bounds.json (L2) at {head[:9]}: "
+        + "; ".join(f"{s} " + ", ".join(f"{k} {v['gas']:,}" for k, v in b.items()) for s, b in sets.items())
+    )
+
+
+def check(out=OUT, figs=L2_FIGS):
+    j = jload(out)
     for s in SETS:
         for k in BOUNDS:
             if type(j["sets"][s][k]["gas"]) is not int:
                 raise SystemExit(f"{s} {k}: no integer bound")
-    print("bounds.json: every bound at both sets")
+    if j.get("source") == "L2":
+        for s, b in l2_figures(figs).items():
+            for k in BOUNDS:
+                if j["sets"][s][k]["gas"] != int(b[k]["bound"]):
+                    raise SystemExit(
+                        f"{s} {k}: bounds.json {j['sets'][s][k]['gas']} is not L2's figure {b[k]['bound']}"
+                    )
+    print("bounds.json: every bound at both sets" + (", each L2's figure" if j.get("source") == "L2" else ""))
 
 
 def run():
@@ -295,6 +393,8 @@ def main(argv):
         result()
     elif argv[1:] == ["run"]:
         run()
+    elif argv[1:] == ["l2"]:
+        l2()
     elif argv[1:] == ["--check"]:
         check()
     else:

@@ -14,6 +14,9 @@ uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
 uint256 constant ENV_ZETHER_POOL = 4;
 uint256 constant ENV_PQZ_VERIFIER = 0;
+// the PQZ pool's sink key pointer (PQP-0005): an SSTORE2 pointer of `pk_pool`, one per chain and set; absent (one dep) or 0
+// on a release whose tokens get no pool
+uint256 constant ENV_PQZ_POOL_SINK = 1;
 
 /// @title What `OpenFactory` needs from every token implementation (CTR-TOK-0025, CTR-TOK-0029; plan 5g-Z2, chain-neutral spec
 ///        §2): chain-neutral code (`constructor(address factory_, bytes implArgs)`: the same bytes and address on every

@@ -73,12 +73,14 @@ def _send(self, to, data, what, gas=None):
     if gas is None:
         # e2e's own limit (estimate x 1.15 + 50 k) left an ML-DSA-signed named mtxShield out of gas on the Amsterdam copy:
         # estimated 346 k at send time, it needed 453 k (reverted with no data; the same call at 30 M succeeds). The harness
-        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit.
+        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit; an estimate above 60 M (the pool release's
+        # kind 13 implementation, deployTokenImplementation 62,139,894 in Task 28's runs: out of gas at 60 M, pqz-pool L2
+        # Task 29) is asked at e2e's own limit (estimate x 1.15 + 50 k, its T28 runs' deploy), under the block's limit.
         tx = {"from": self.addr, "data": "0x" + data.hex(), **({"to": to} if to else {})}
         try:
             est = int(_rpc0("eth_estimateGas", [tx]), 16)
             lim = int(_rpc0("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
-            gas = row["asked"] = min(lim, 60_000_000, int(est * 1.5) + 300_000)
+            gas = row["asked"] = min(lim, max(60_000_000, int(est * 1.15) + 50_000), int(est * 1.5) + 300_000)
         except RuntimeError:
             gas = None  # e2e's own path reports the refused estimate
     try:
@@ -161,13 +163,13 @@ def bal_ua(tok, who):
 
 
 def neg(frm, to, data, want, what):
-    """A negative by eth_call: refused with error selector `want` (hex)."""
+    """A negative by eth_call: refused with `want` (hex): an error's whole data, or its selector alone."""
     try:
         _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    ok = want.lower() in got.lower()
+    ok = E.refused_with(got, want)
     E.check(ok, f"negative {what}: refused with {want}" + ("" if ok else f" (got {got[:160]})"))
     REC.append(
         {
@@ -182,6 +184,9 @@ def neg(frm, to, data, want, what):
             "script": GROUP,
         }
     )
+
+
+E.neg = neg  # e2e.py's own negatives (erin's refused shape) recorded too
 
 
 def sel_hex(sig):
@@ -344,6 +349,8 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
     s.send("Shield", [alice.ua, 9], "pqR12 signed mtxShield(alice, 9), ML-DSA-65")
     C.set_next(bal=[(alice, 9)], total=9)
     C.commit()
+    by = E.debit_signer(alice, sd)  # beside her own pqzAuth: the EOA where ML-DSA verifies on the cached key
+    how = "ML-DSA-65" if by is alice else "the EOA's UASig"
     E.transfer(
         pq,
         sd,
@@ -353,10 +360,10 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
         E.ZERO32,
         5,
         True,
-        "pqR12 named mtxConfidentialTransferSingle alice→bob 5, ML-DSA-65",
-        signed=sg(alice),
+        f"pqR12 named mtxConfidentialTransferSingle alice→bob 5, {how}",
+        signed=sg(by),
     )
-    E.burn(pq, sd, C, alice, 3, sd.addr, "pqR12 named mtxUnshield alice 3, ML-DSA-65", signed=sg(alice))
+    E.burn(pq, sd, C, alice, 3, sd.addr, f"pqR12 named mtxUnshield alice 3, {how}", signed=sg(by))
     E.check_public(C, "pqR12 after its ops")
     E.restore(C, "pqR12")
     lists(sd, t12, "pqR12")
@@ -792,12 +799,12 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         "pqOF mtxSetProofStore(NONE) through the router",
     )
     E.check(u(E.call(tf, E.cd("proofStore()", []))) == 0, "pqOF proofStore() = NONE after the router")
-    mm = sel_hex("PqzVerdictMismatch(uint8)")
+    mm = lambda field: "0x" + E.named_error(("PqzVerdictMismatch(uint8)", field))  # noqa: E731  (PqzVerdict's field)
     neg(
         sd.addr,
         tf,
         calldata_with(lambda t, st, p: E.NO_VERDICT, CF, "missing verdict"),
-        mm,
+        mm(0),
         "pqOF op 1 without a verdict",
     )
 
@@ -808,7 +815,9 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         v[0][3] = E.kc("another statement")
         return v
 
-    neg(sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm, "pqOF op 1 with a verdict over another statement")
+    neg(
+        sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm(3), "pqOF op 1 with a verdict over another statement"
+    )
     neg(
         sd.addr,
         tf,
@@ -902,8 +911,11 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         _, ml = D.linked(mn, src)
         libs += [x for x in ml if x not in libs]
         ms.append(D.deploy2(mn, E.encs(["w", "b"], [fac2, E.core_args(4)]), f"module {mn} (factory 2)", src=src))
+        E.require_pinned(mn, ms[-1], D.libs)  # L2 review G-6
     libs += ms
     hashes = [E.keccak256(E.hb(_rpc0("eth_getCode", [x, "latest"]))) for x in libs]
+    deps = [0]
+    E.PG.harness_env(deps)  # PWR-0016: factory 2's release holds no pool (one dependency, zero), before any send of it
     sd.send(
         fac2,
         E.cd(
@@ -912,11 +924,11 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             4,
             1,
             E.CTX[1],
-            [reg, 0, 0, [0], [], libs, hashes],
+            [reg, 0, 0, deps, [], libs, hashes],
         ),
         "factory 2 publishTokenEnv(kind 4, 1), deps [0x0]",
     )
-    sd.send(
+    r = sd.send(
         fac2,
         E.cd(
             "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
@@ -930,6 +942,8 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         ),
         "factory 2 deployTokenImplementation(kind 4, 1)",
     )
+    lg = next(x for x in r["logs"] if x["address"].lower() == fac2.lower() and len(x["topics"]) == 4)
+    E.require_pinned("NormalPqzToken", "0x" + lg["topics"][3][-40:], D.libs)
     sd.send(
         fac2,
         E.cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, 4, 1, E.CTX[1]),

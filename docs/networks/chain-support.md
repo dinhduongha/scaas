@@ -194,6 +194,14 @@ Status: SPECIFIED.
   (decisions CLI-SDK-0033 (49)); BUILT on every EVM row whose chain profile and SDK are. On Soroban the self-relay, the hand-off and the native XLM send are BUILT (T41.soroban); on the other seven families the SDK has
   the native balance read (T24) and no native transaction and no self-relay path: after the freeze (owner 2026-11-22;
   T41.<family>, which also builds the Native column's send on the same builder). Design: SDK spec §27.5.
+- **The PQZ anonymity pool on an EVM chain** (BUILT on branch `pqz-pool-l2`, UNAUDITED;
+  [pq-zero-knowledge.md §9.9](../contracts/pq-zero-knowledge.md#pqz-pool)). A chain with the PQZ cell gets the pool
+  releases of kinds 4, 5, 12, 13 by `deploy.sh evm` under one rule: the sink key stored once per chain and set, and the
+  publish order of PWR-0016. A chain whose precompile answers this set's self-test publishes kinds 4 and 5 once the pool
+  schedule is in force (op 15); a chain without the precompile publishes them under the env that names no
+  `PqzKeyVerifier` (the software path, [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)), never by dropping a verifier
+  from an env. Each kind's pool creation is about 1.0 M to 1.4 M regular gas and 4.3 M to 6.5 M regular + state in
+  forge (op 15 unpriced), within every chain profile's block of this table; the per-chain rows are Task 28's.
 - **ICP (row 26).** SPECIFIED, nothing built ([icp.md](icp.md)): the `ua-icp` round covers the canisters, the node's relay and index, `ua-rs` signing, `scaas-rpc` reads, the SDK's chain profile and balance reads, and every PQ kind (verified in wasm); `scaas-rpc` writes, the SDK's writes, Self-relay and the native ICP coin belong to the family's SDK slice; Zether and PQZ to `zether-icp` and `pqz-icp` (owner 2026-12-03: later rounds). On ICP the canister pays for execution, so Self-relay there means a user's own principal with cycles credit ([NET-ICP-0010](icp.md#NET-ICP-0010)).
 - **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,
   so the node has nothing to relay or index; Self-relay is n/a (no SCaaS operation; the client pays for its own item); Native is

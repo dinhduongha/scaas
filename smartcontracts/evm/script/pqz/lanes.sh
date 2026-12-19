@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-0020); at-set.sh calls this. UNAUDITED tooling.
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
-#   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants <command ...>
+#   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants[-<k>] <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets
-# and pqz-core/nethermind/chain/{eth.py,scaas-testnet/genesis.json} copied from this work tree by `rsync --delete
+# and pqz-core/nethermind/chain/{eth.py,scaas-testnet/genesis.json,engine-pqz*.json} (with the pool schedules of
+# pqz-core/nethermind/runs and the SDK table's GovernanceRouter.json) copied from this work tree by `rsync --delete
 # --copy-links` (real files, no hardlink, no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol and its pool hash libraries
 # (src/pqz/pool/PqzPoolPerm*.sol) are installed in the lane only: the work tree's src/pqz/PqzSet.sol and src/pqz/pool/ are
 # never written, so several sets run at once from one work tree. One writer per lane: a run on a
@@ -23,6 +24,9 @@
 #              Output per set in scratchpad/lanes/<set>.log; exit 1 naming the failed sets. Inside an outer
 #              scripts/capped (one 4 GB scope) the sets run one after another instead.
 #   mutants    a lane at the work tree's own set; <command> runs in its smartcontracts/evm (it calls scripts/capped).
+#   mutants-<k> (k 1-9) the same, worker k's own lane of a parallel mutant run (runs/mutants_lib.py, MUTANT_JOBS): the
+#              runner syncs it once, then writes each mutant into the lane's copy and runs with LANES_NOSYNC=1, which
+#              skips every copy from the work tree (the work tree is never written; the lane's out/ and cache/ stay warm).
 set -eu
 CLEAN=
 if [ "${1:-}" = --clean ]; then
@@ -35,6 +39,8 @@ fi
 }
 S=$1
 shift
+MUT=
+case $S in mutants | mutants-[1-9]) MUT=1 ;; esac
 EVM=$(cd "$(dirname "$0")/../.." && pwd)
 ROOT=$(cd "$EVM/../.." && pwd)
 SETS=$ROOT/pqz-core/params/sets
@@ -54,14 +60,14 @@ sensitive() (
         for h in $helpers; do grep -rlE "import .*[/\"]$h\.sol" test --include='*.t.sol' | grep -v /legacy/ || true; done
     } | grep -v -E '^test/(pqzh?|modules)/' | sort -u
 )
-if [ "${1:-}" = list ] && [ "$S" != mutants ]; then
+if [ "${1:-}" = list ] && [ -z "$MUT" ]; then
     echo 'test/pqz/*'
     echo 'test/pqzh/*'
     sensitive
     exit 0
 fi
 # T21 L67: the gas table's inputs (test/vectors/pqz-gas/<set>.json) equal what gas-inputs.py makes of the precompile rows
-if [ "$S" != mutants ] && [ -z "${LANES_CHECKED:-}" ]; then
+if [ -z "$MUT" ] && [ -z "${LANES_CHECKED:-}" ]; then
     python3 -I "$EVM/script/pqz/gas-inputs.py" --check || {
         echo "lanes.sh: run gas-inputs.py and commit the pqz-gas files" >&2
         exit 1
@@ -162,7 +168,7 @@ case $S in
         echo "lanes.sh: bad lane name $S" >&2
         exit 2
         ;;
-    mutants)
+    mutants | mutants-[1-9])
         [ $# -ge 1 ] || {
             echo "lanes.sh: mutants needs a command" >&2
             exit 2
@@ -180,7 +186,7 @@ esac
 # run exceed a 4 GB cap). Plain forge args run as given, in out/ and cache/.
 MODULES=
 JOBS=
-if [ "$S" != mutants ]; then
+if [ -z "$MUT" ]; then
     case ${1:-} in
         modules)
             shift
@@ -212,36 +218,49 @@ flock -n 9 || {
 # the work tree's.
 X=
 XP=
-[ "$S" = mutants ] || {
+[ -n "$MUT" ] || {
     X=--exclude=/src/pqz/PqzSet.sol
     XP=--exclude=/src/pqz/pool/PqzPoolPerm*.sol
 }
-rsync -a --delete --copy-links --exclude=/out/ --exclude=/cache/ --exclude=target/ ${X:+"$X"} ${XP:+"$XP"} "$EVM/" "$LE/"
-rsync -a --delete --copy-links "$ROOT/smartcontracts/vectors/" "$L/smartcontracts/vectors/"
-rsync -a --delete --copy-links "$SETS/" "$L/pqz-core/params/sets/"
-# `modules` builds the pre-split side with script/modules/legacy_artifacts.py, which imports the chain tools' keccak
-mkdir -p "$L/pqz-core/nethermind/chain"
-cp -p "$ROOT/pqz-core/nethermind/chain/eth.py" "$L/pqz-core/nethermind/chain/eth.py"
-# test/ua/UADeploy.t.sol reads the testnet chain spec (the testnet profile vs its genesis, FP-9; foundry.toml's fs_permissions)
-mkdir -p "$L/pqz-core/nethermind/chain/scaas-testnet"
-cp -p "$ROOT/pqz-core/nethermind/chain/scaas-testnet/genesis.json" "$L/pqz-core/nethermind/chain/scaas-testnet/genesis.json"
-if [ "$S" != mutants ]; then
-    # cp only on a change: an unchanged mtime keeps the lane's cache valid
-    cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||
-        cp "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol"
-    # the set's pool hash libraries with it (PQP-0010; gen_pool_hash.py writes them at every set, a stub without the hash)
-    mkdir -p "$LE/src/pqz/pool"
-    for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
-        cmp -s "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f" ||
-            cp "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f"
-    done
-fi
-[ -z "$CLEAN" ] || rm -rf "$LE/out" "$LE/cache"
-# test/modules reads out/t66b-legacy (the pre-split releases, legacy_artifacts.py): the work tree's, unless `modules`
-# writes the lane's own at the set below
-if [ -z "$MODULES" ] && [ -d "$EVM/out/t66b-legacy" ]; then
-    mkdir -p "$LE/out"
-    rsync -a --delete "$EVM/out/t66b-legacy/" "$LE/out/t66b-legacy/"
+if [ -n "$MUT" ] && [ -n "${LANES_NOSYNC:-}" ]; then
+    [ -d "$LE/src" ] || {
+        echo "lanes.sh: LANES_NOSYNC: lane $S was never synced ($REL/$S)" >&2
+        exit 2
+    }
+else
+    rsync -a --delete --copy-links --exclude=/out/ --exclude=/cache/ --exclude=target/ ${X:+"$X"} ${XP:+"$XP"} "$EVM/" "$LE/"
+    rsync -a --delete --copy-links "$ROOT/smartcontracts/vectors/" "$L/smartcontracts/vectors/"
+    rsync -a --delete --copy-links "$SETS/" "$L/pqz-core/params/sets/"
+    # `modules` builds the pre-split side with script/modules/legacy_artifacts.py, which imports the chain tools' keccak
+    mkdir -p "$L/pqz-core/nethermind/chain"
+    cp -p "$ROOT/pqz-core/nethermind/chain/eth.py" "$L/pqz-core/nethermind/chain/eth.py"
+    # test/ua/UADeploy.t.sol reads the testnet chain spec (the testnet profile vs its genesis, FP-9; foundry.toml's fs_permissions)
+    mkdir -p "$L/pqz-core/nethermind/chain/scaas-testnet"
+    cp -p "$ROOT/pqz-core/nethermind/chain/scaas-testnet/genesis.json" "$L/pqz-core/nethermind/chain/scaas-testnet/genesis.json"
+    # test/pqz/pool/PqzPoolPrecompile.sol prices its stand-in from the chain's schedules and the calibrated pool schedule
+    # per set; test/pqz/pool/PqzPoolGas.t.sol reads the SDK table's router row (pqz-pool L2 Task 26)
+    cp -p "$ROOT"/pqz-core/nethermind/chain/engine-pqz*.json "$L/pqz-core/nethermind/chain/"
+    mkdir -p "$L/pqz-core/nethermind/runs" "$L/clients/scaas-sdk/gas/reference"
+    cp -p "$ROOT"/pqz-core/nethermind/runs/*-pool-*-engine-pqz.json "$L/pqz-core/nethermind/runs/"
+    cp -p "$ROOT/clients/scaas-sdk/gas/reference/GovernanceRouter.json" "$L/clients/scaas-sdk/gas/reference/"
+    if [ -z "$MUT" ]; then
+        # cp only on a change: an unchanged mtime keeps the lane's cache valid
+        cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||
+            cp "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol"
+        # the set's pool hash libraries with it (PQP-0010; gen_pool_hash.py writes them at every set, a stub without the hash)
+        mkdir -p "$LE/src/pqz/pool"
+        for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
+            cmp -s "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f" ||
+                cp "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f"
+        done
+    fi
+    [ -z "$CLEAN" ] || rm -rf "$LE/out" "$LE/cache"
+    # test/modules reads out/t66b-legacy (the pre-split releases, legacy_artifacts.py): the work tree's, unless `modules`
+    # writes the lane's own at the set below
+    if [ -z "$MODULES" ] && [ -d "$EVM/out/t66b-legacy" ]; then
+        mkdir -p "$LE/out"
+        rsync -a --delete "$EVM/out/t66b-legacy/" "$LE/out/t66b-legacy/"
+    fi
 fi
 # test/v2/FactoryPreMove.t.sol reads the pre-move factory from the lane's own cache/test-fixtures/premove/ (public wraps
 # plan, Task A1, controller call 7): built here, after the clean step, whenever the command reaches test/v2 (a scope with
@@ -267,8 +286,8 @@ if reach_v2 "$@"; then
     sh "$EVM/script/factory/premove-build.sh" "$LE"
 fi
 cd "$LE"
-if [ "$S" = mutants ]; then
-    echo "== lanes.sh: mutants ($(setname src/pqz/PqzSet.sol)) in $REL/mutants${CLEAN:+, clean}: $*"
+if [ -n "$MUT" ]; then
+    echo "== lanes.sh: $S ($(setname src/pqz/PqzSet.sol)) in $REL/$S${CLEAN:+, clean}${LANES_NOSYNC:+, no sync}: $*"
     exec "$@"
 fi
 [ -z "$MODULES" ] || LEGACY_EVM=$LE sh "$EVM/runs/2026-11-11-stacked-gate/legacy-at-set.sh" "$S"

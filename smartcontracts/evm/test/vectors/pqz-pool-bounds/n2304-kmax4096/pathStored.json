@@ -1,0 +1,12 @@
+{
+  "meterCost": 7,
+  "pathStored": {
+    "allowance": 847,
+    "bound": 1161662,
+    "measured": 1160815,
+    "state": 6658560,
+    "worst": "p2 stored-deposits-ascending.0, path slots fresh"
+  },
+  "set": "n2304-kmax4096",
+  "stateInInterval": true
+}

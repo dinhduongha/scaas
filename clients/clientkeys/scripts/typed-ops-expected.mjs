@@ -92,6 +92,7 @@ const VERDICT = new Set([
   "PqzTransferCompact",
   "PqzUnshield",
   "PqzUnshieldUnwrap",
+  "PqzPoolDepositHidden",
 ]);
 const verdictTuple = ({ pqzVerdict: v, sig }) => [
   [v.token, v.chainId, v.proofSystemId, v.statementHash, v.proofHash, v.pqzVerifierEpoch, v.validUntil],
@@ -103,6 +104,14 @@ const CONF = {
   SetAuditorUA: (m, x) => [m.target, m.newAuditor, m.epoch, uaTuple(x.consent), m.chainUid],
   PqzTransferSingle: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzTransferSingleCompact: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
+  PqzPoolDepositHidden: (m, x) => [
+    pqzArgsSingle(m.args),
+    [m.commitment.w0, m.commitment.w1],
+    [m.delivery.kemScheme, m.delivery.kemCt, m.delivery.sealedNote, m.delivery.creatorMemo],
+    m.proof,
+    uaTuple(x.pqzAuth),
+    m.accHint,
+  ],
   PqzTransfer: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzTransferCompact: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzUnshield: (m, x) => [pqzBurn(m.args), [m.amount, m.recipient], m.proof, uaTuple(x.pqzAuth), m.accHint],

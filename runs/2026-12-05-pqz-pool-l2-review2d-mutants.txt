@@ -1,0 +1,31 @@
+# review2d mutants at commit e4bdfe288 (name | outcome | test)
+g6-import-time-directory | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-script-ignores-its-directory | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-module-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-library-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-face-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-length-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-immutables-compared | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-link-skipped | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-mismatch-goes-on | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-another-sets-build | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-default-profile-pinned | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+g6-reused-face-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_reused_release_is_this_build
+g6-reused-module-unchecked | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_reused_release_is_this_build
+g7-larger-is-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
+g7-unknown-as-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
+g7-not-alone | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
+g8-failed-is-done | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py resume_replays_what_did_not_pass
+g8-aborted-row-goes-on | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py rows_run_in_the_stages_order
+g8-failed-check-passes | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py rows_run_in_the_stages_order
+f7-ids-order | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py rows_run_in_the_stages_order
+g10-any-refusal | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py named_refusals_only
+g10-any-hex | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py named_refusals_only
+g10-field-unread | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py named_refusals_only
+g10-group-any-field | killed | python3 -I smartcontracts/evm/script/onchain/pqzpool.py self-test
+f4-nodes-statement-goes-on | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_nodes_statement_is_never_used
+f4-mode-not-folded | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py a_nodes_statement_is_never_used
+f4-other-encryption-goes-on | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py step1_witness_pays_the_fee
+f4-amounts-logged | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py step1_witness_pays_the_fee
+f6-witness-without-the-fee | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py step1_witness_pays_the_fee
+29 mutants, 29 killed, 0 survived (0 killed elsewhere), 0 not loaded

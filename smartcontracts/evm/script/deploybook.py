@@ -31,7 +31,8 @@ lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or 
     its sets, `-` when it is another chain's book; this chain's book under the raw block 0 hash: BOOK_SET_CHAIN
   python3 -I script/deploybook.py set-merge <book> <previous book | -> <label> <releases json>   the new set into the book
   python3 -I script/deploybook.py set-book <book> <label> <out>   header + that set's entries in <out> (a reader's book)
-  python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book"""
+  python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book
+  python3 -I script/deploybook.py pool-sink <book> <PQZ set> [<label>]   the pool's sink pointer of the chain and set"""
 
 import json
 import os
@@ -316,6 +317,17 @@ def set_book(book, label):
     return out
 
 
+def pool_sink(book, pqz_set, label=None):
+    """The PQZ pool's sink key pointer of this book's chain at PQZ parameter set `pqz_set` (PQP-0005; pqz-pool L2 Task 27:
+    `DeployBase._poolSink` writes `pqz_pool_sink_<set>`, one pointer per chain and set), in deploy set `label` (default:
+    the top level, the default set's). None stored: POOL_SINK_MISSING."""
+    b = set_book(book, label) if label else book
+    v = b.get(f"pqz_pool_sink_{pqz_set}")
+    if not v or int(v, 16) == 0:
+        raise BookError(f"POOL_SINK_MISSING: the book {book.get('key')} holds no sink pointer of set {pqz_set}")
+    return v
+
+
 # A later generation's book fields (spec 2026-11-19-registry-verify-only-kinds §9, F14; plan Task 13): DeployBase's later-generation
 # mode writes the registry's own (address, generation, predecessor, code hash, libraries with their code hashes, tx_gas_cap,
 # gen_pqz, verify_only); the deploy adds the tx-cap probe's rows (script/tx_gas_cap.py) and the owner overrides with reasons.
@@ -378,6 +390,8 @@ if __name__ == "__main__":
         with open(a[1], "w") as f:
             json.dump(out, f, indent=2)
             f.write("\n")
+    elif a[:1] == ["pool-sink"] and len(a) in (3, 4):
+        print(pool_sink(json.load(open(a[1])), *a[2:]))
     elif a[:1] == ["set-book"] and len(a) == 4:
         out = set_book(json.load(open(a[1])), a[2])
         with open(a[3], "w") as f:

@@ -70,11 +70,12 @@ tgt=${2:?target}
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 export MATRIX_OUT=$OUTD
 mkdir -p "$OUTD"
-# the entry list (coverage.py gen at zether-pool L2 Task 36: the pool's entries and views of the four Zether kinds (group
-# O of entries.json), the pool verifier set and its libraries; was burner-wrap-caps' (round 3zb + 3zc)), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-09-zether-pool-l2-onchain-entries/coverage.json "$OUTD/coverage.json"
+# the entry list (coverage.py gen at pqz-pool L2 Task 29 over zether-pool L2 Task 36's: the pool's entries and views of the
+# four Zether and the four PQZ kinds (group O of entries.json), the Zether pool verifier set, both pools' libraries; was
+# zether-pool L2's, burner-wrap-caps' before it (round 3zb + 3zc)), never an earlier list
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-09-pqz-pool-l2-onchain-entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool pq pqoff verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool pq pqoff pqzpool verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -130,7 +131,7 @@ result() {
     python3 -I - "$OUTD" "$tgt" "$1" "$LOG" <<'PY'
 import glob, json, os, re, sys
 out, tgt, g, log = sys.argv[1:]
-pat = f"records-{tgt}-{g}{'*' if g == 'zether' else ''}.jsonl"  # zether: its four scripts' records
+pat = f"records-{tgt}-{g}{'*' if g in ('zether', 'pqzpool') else ''}.jsonl"  # zether: its four scripts'; pqzpool: its phases
 # wraplimits writes under its own subdirectory
 ps = glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat))
 # zether: never the zetherpool group's records (zether-pool L2 Task 36: its own line)
@@ -203,7 +204,9 @@ case $tgt in
                 CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-pqz7}" genesis.pqz0.json; } \
                 >>"$LOG" 2>&1 || fail "the copy did not start (copy.sh, see the log)"
             # the signer (no rate limit): its address read from docker-compose.copy.yml, the one copy (Fable D P3-6)
-            SIGNER_IP=$(awk '/^  signer:/{s=1} s && /ipv4_address:/{print $2; exit}' "$CS/docker-compose.copy.yml")
+            # (its subnet's default there, or COPY_SUBNET when set: copy.sh's second-copy variable)
+            SIGNER_IP=$(awk '/^  signer:/{s=1} s && /ipv4_address:/{print $2; exit}' "$CS/docker-compose.copy.yml" |
+                sed "s/\${COPY_SUBNET:-\([0-9.]*\)}/${COPY_SUBNET:-\\1}/")
             [ -n "$SIGNER_IP" ] || fail "no signer ipv4_address in docker-compose.copy.yml"
             PQ_RPC=http://$SIGNER_IP:8545
             for i in $(seq 120); do
@@ -303,7 +306,7 @@ if [ "${MATRIX_DEPLOY:-0}" = 1 ] && { [ "$tgt" = local ] || [ ! -f "$DEPLOY_JSON
     if [ -n "$SCOPE" ]; then
         say "" "deploy: compile (scripts/capped) …"
         sc=$SCOPE SCOPE=
-        step "" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy forge build \
+        step "" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy script/release.sh forge build \
             script/Deploy.s.sol script/DeploySend.s.sol || fail "forge build of the deploy scripts"
         SCOPE=$sc
     fi
@@ -323,6 +326,13 @@ if [ "$tgt" = scaas-testnet ] && [ ! -f "broadcast/Deploy.s.sol/$CHAIN/dry-run/r
     export NOTE
 fi
 ZPV_BUILD="cd ../../clients/zether-prover/pool && cargo build --release --offline --locked -j 2 --features test-hooks --bin zether-pool-vectors"
+# pqz-pool L2 Task 29: the PQZ pool group's provers, at the copy's set (PQZ_SET, default n2304-kmax4096: the copy image's):
+# Task 9's stage pqz-pool-vectors (test-hooks) and pqz_prove (op 1); pqzpool.py refuses a missing or stale one by name
+PS=${PQZ_SET:-n2304-kmax4096}
+PF="--features prove,test-hooks,pqzh"
+[ "$PS" = n2304-kmax4096 ] || PF="--no-default-features --features pqzl-rust,set-$PS,prove,test-hooks,pqzh"
+PPV_BUILD="cd ../../pqz-core/ffi && CARGO_TARGET_DIR=target/$PS cargo build --release --offline --locked -j 2 $PF --bin pqz-pool-vectors &&
+    cargo build --release --offline -j 2 --features prove --example pqz_prove"
 # the zether group's prover (zether.sh, e2e-zether.sh, the forge scripts' ffi): zether-cli of this checkout with `hazmat`
 # (`decrypt`); a local target runs wholly under scripts/capped and builds it here, a remote one in the compile stage below
 # (cargo does nothing when it is current); zether.sh refuses a missing, stale or non-hazmat binary by name
@@ -335,6 +345,14 @@ if [ -z "$SCOPE" ]; then
     # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
     case " $GROUPS " in *" zetherpool "*)
         step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
+        ;;
+    esac
+    case " $GROUPS " in *" pqzpool "*)
+        step "/pqzpool" "" "" sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
+        # e2e.py's artifacts with the wallet pqzpool grants bit 5 (OnchainWallet; forge does nothing when they are current)
+        step "/pqzpool" "" "" env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e script/release.sh \
+            forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol script/onchain/OnchainWallet.sol ||
+            fail "forge build of e2e.py's artifacts"
         ;;
     esac
 fi
@@ -354,15 +372,15 @@ if [ -n "$SCOPE" ]; then
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqzkeys)
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/PqzKeys.s.sol --out out/onchain-pqzkeys \
-                    --cache-path cache/onchain-pqzkeys || fail "forge build PqzKeys.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-pqzkeys FOUNDRY_CACHE_PATH=cache/onchain-pqzkeys \
+                    script/release.sh forge build src script/onchain/PqzKeys.s.sol || fail "forge build PqzKeys.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqzwallet) # the wallet tool (ua-rs's key handle over pqz-ffi) and the script
                 step "/$g" "" "" ../../scripts/capped sh -c "cd script/pqz/wallet && cargo build --release -j 2" ||
                     fail "cargo build script/pqz/wallet"
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/PqzWallet.s.sol --out out/onchain-pqzkeys \
-                    --cache-path cache/onchain-pqzkeys || fail "forge build PqzWallet.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-pqzkeys FOUNDRY_CACHE_PATH=cache/onchain-pqzkeys \
+                    script/release.sh forge build src script/onchain/PqzWallet.s.sol || fail "forge build PqzWallet.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pq | pqoff) # e2e.py's prover, pqz-ffi's example pqz_prove (feature prove; cargo does nothing when it is current)
@@ -370,7 +388,7 @@ if [ -n "$SCOPE" ]; then
                     fail "cargo build pqz_prove"
                 # e2e.py's artifacts at the default set in EVM_OUT (README "Before any target"; the forwarder is pqoff's kind-13 issuer)
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e \
-                    forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol || fail "forge build of e2e.py's artifacts"
+                    script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol || fail "forge build of e2e.py's artifacts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             mldsaalt) # round 3zh (MD-8): the throwaway registry of the opposite MLDSA_PRECOMPILE mode (MldsaVerifier for pq_verifiers.py too)
@@ -384,8 +402,8 @@ if [ -n "$SCOPE" ]; then
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             wraplimits)
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/WrapLimits.s.sol --out out/onchain-wraplimits \
-                    --cache-path cache/onchain-wraplimits || fail "forge build WrapLimits.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-wraplimits FOUNDRY_CACHE_PATH=cache/onchain-wraplimits \
+                    script/release.sh forge build src script/onchain/WrapLimits.s.sol || fail "forge build WrapLimits.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqchat)
@@ -399,6 +417,13 @@ if [ -n "$SCOPE" ]; then
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
                     forge build src script/ZetherE2E.s.sol script/onchain/ZetherMore.s.sol script/onchain/build/ZetherRegE2E.s.sol \
                     script/onchain/build/ZetherRegMore.s.sol || fail "forge build of the Zether scripts"
+                say "/$g" "compiled (${SECS}s)"
+                ;;
+            pqzpool) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
+                step "/$g" "" "" ../../scripts/capped sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e \
+                    script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol \
+                    script/onchain/OnchainWallet.sol || fail "forge build of e2e.py's artifacts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             zetherpool) # zetherpool.sh's provers (zether-cli, zether-pool-vectors) and ZetherPool.s.sol (on ZetherE2E)
@@ -460,6 +485,20 @@ group() {
                 [ "$tgt" != local ] || dn=local-pq-testnet
                 step "/$g" "$PQ_RPC" "$PQ_ADDRS" env EVM_OUT="${EVM_OUT:-out/t66b-e2e}" ${dn:+DEPLOY_NAME=$dn} \
                     python3 -I script/onchain/pq.py --net "$tgt" --rpc "$PQ_RPC" $o || r=1
+            fi
+            ;;
+        # pqz-pool L2 Task 29: the PQZ pool entries on the copy (pqzpool.py: two e2e.py deploys, the precompile and the
+        # cache path); where ONCHAIN_PQZ=offchain only its OFFCHAIN tokens
+        pqzpool)
+            if [ "$PQZ" = off ] || [ -z "$PQ_RPC" ]; then
+                res="not run"
+            else
+                dn=${DEPLOY_NAME:-}
+                [ "$tgt" != local ] || dn=local-pq-testnet
+                o=
+                [ "$PQZ" != offchain ] || o=--offchain-only
+                step "/$g" "$PQ_RPC" "$PQ_ADDRS" env EVM_OUT="${EVM_OUT:-out/t66b-e2e}" ${dn:+DEPLOY_NAME=$dn} \
+                    python3 -I script/onchain/pqzpool.py --net "$tgt" --rpc "$PQ_RPC" $o || r=1
             fi
             ;;
         verify)

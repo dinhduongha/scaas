@@ -515,6 +515,8 @@ sol! {
         error PqzVerifyConfigInvalid();
         error PqzVerifierUnregistered(bytes32 ua);
         error PqzVerifierKind(uint16 kind);
+        // Task 24c (CTR-PQZ-0028's Change of 2026-12-16): a verifier whose check cannot fit a transaction with the costliest entry
+        error PqzVerifierGas();
         error PqzVerifierFixed();
         error PqzVerifierSame();
         error PqzVerifierChanged();
@@ -942,10 +944,11 @@ pub fn pqz_verdict_refusal(reason: &str) -> Option<(&'static str, bool)> {
         "VerifierFeeNotReady",
         "VerifierFeePending",
     ];
-    const FINAL: [&str; 8] = [
+    const FINAL: [&str; 9] = [
         "PqzVerifierFixed",
         "PqzVerifierSame",
         "PqzVerifierKind",
+        "PqzVerifierGas",
         "PqzVerdictRequired",
         "PqzVerifyModeInvalid",
         "PqzVerifyConfigInvalid",
@@ -1325,8 +1328,13 @@ mod tests {
                 false,
             ),
             (
-                IPqzToken::PqzVerifierKind { kind: 0x0132 }.abi_encode(),
+                IPqzToken::PqzVerifierKind { kind: 0x0121 }.abi_encode(),
                 "PqzVerifierKind",
+                false,
+            ),
+            (
+                IPqzToken::PqzVerifierGas {}.abi_encode(),
+                "PqzVerifierGas",
                 false,
             ),
             (

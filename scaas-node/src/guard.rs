@@ -3118,9 +3118,10 @@ pub(crate) mod tests {
         // pool exclusions; zether-pool T17 (ZAP-0084): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
         // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`); T20: -> (143, 3, 143),
         // `ZetherPoolRagequit` (`mtxPoolRagequit`); T23: -> (144, 3, 144), `ZetherPoolAspRoot` (`mtxPoolSetAspRoot`)
+        // pqz-pool L2 T10 (PQP-0020): -> (145, 3, 145), `UAPqzPoolDepositHidden` (`mtxPoolDepositHidden`'s twin)
         assert_eq!(
             (sent, relayed, refused),
-            (144, 3, 144),
+            (145, 3, 145),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3142,12 +3143,17 @@ pub(crate) mod tests {
         // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
         // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
         // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`; zether-pool T22 (ZAP-0084): 172 -> 173, the plain `mtxPoolWithdrawHidden`;
-        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; public wraps A7
-        // (PWR-0014): 174 -> 175, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
+        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): 174 -> 175,
+        // `UAPqzPoolDepositHidden`; pqz-pool L2 T11 (PQP-0021): 175 -> 176, the plain `mtxPoolDepositComplete`; T12
+        // (PQP-0024): 176 -> 177, the plain `mtxPoolDepositPublic`; T13 (PQP-0026): 177 -> 178, the plain `mtxPoolWithdraw`;
+        // T14 (PQP-0027): 178 -> 179, the plain `mtxPoolWithdrawHidden`; T15 (PQP-0028): 179 -> 181, the plain
+        // `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`; T16 (PQP-0029): 181 -> 182, the plain `mtxPoolLink`; T17
+        // (PQP-0030): 182 -> 183, the plain `mtxPoolRagequit`; T19 (PQP-0038): 183 -> 184, the plain `mtxPoolPostAspRoot`; public wraps A7 (PWR-0014): 184 -> 185,
+        // `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            175,
-            "table rows: 118 typed with an entry, 57 plain"
+            185,
+            "table rows: 119 typed with an entry, 66 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4177,7 +4183,9 @@ pub(crate) mod tests {
                 .collect();
             // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row);
             // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
-            let open_rows = matches!(kind, "registry" | "factory" | "zether" | "open_factory");
+            // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row)
+            // pqz-pool L2 T11 (PQP-0124): the PQZ kinds' PERMISSIONLESS `mtxPoolDepositComplete` too
+            let open_rows = matches!(kind, "registry" | "factory" | "zether" | "pqz" | "open_factory");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -4439,9 +4447,14 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "setDenied(bytes32[],bool,bytes32)",
             "enableFeature(uint8,bytes32)",
         ];
-        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 only (the router relays it)
-        let pool_exclude = ["poolExclude(bytes32,bytes32,bytes32[32],bytes32)"];
-        let zether_pool = kind.contains("Zether");
+        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 (the router relays it);
+        // pqz-pool L2 T18 (PQP-0037, PQP-0110): the PQZ form on kinds 12, 13
+        let pool_exclude = [if kind.contains("Zether") {
+            "poolExclude(bytes32,bytes32,bytes32[32],bytes32)"
+        } else {
+            "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)"
+        }];
+        let pool_kind = kind.contains("Zether") || kind.contains("PqzRegulated");
         assert_eq!(
             added
                 .keys()
@@ -4449,7 +4462,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 .collect::<std::collections::BTreeSet<_>>(),
             controls
                 .into_iter()
-                .chain(pool_exclude.into_iter().filter(|_| zether_pool))
+                .chain(pool_exclude.into_iter().filter(|_| pool_kind))
                 .collect(),
             "{kind}"
         );
@@ -4561,17 +4574,18 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// Group 3f (spec §5.3): the `PqzSignedVerdict` ABI, last on every proof-carrying PQZ entry.
     const VERDICT_ABI: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     const UASIG_ABI: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-    const PQZ_PROOF_OPS: [&str; 6] = [
+    const PQZ_PROOF_OPS: [&str; 7] = [
         "mtxConfidentialTransfer",
         "mtxConfidentialTransferCompact",
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
         "mtxUnshield",
         "mtxUnshieldUnwrap",
+        "mtxPoolDepositHidden", // pqz-pool L2 Task 10 (PQP-0020): the hidden deposit's step 1, op 1's verdict last
     ];
 
     /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
-    /// are the `SIGNED` ones that end with the verdict (`n`: ten on 4 and 12, twelve on 5 and 13), half the signed `UAEnvelope`
+    /// are the `SIGNED` ones that end with the verdict (`n`: twelve on 4 and 12, fourteen on 5 and 13; pqz-pool L2 Task 10: + the hidden deposit's two forms), half the signed `UAEnvelope`
     /// forms and half the direct forms they self-call, and no entry of a proof op is left without it (the pre-3f selectors gone);
     /// the node's PQZ rows of those ops are exactly the signed forms (each taking the node-built verdict last, the guard allowing
     /// it on a registered PQZ token), every direct form is the inner op of a row of its name and no row of any kind; the three
@@ -4685,19 +4699,19 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
 
     #[test]
     fn pqz_verdict_rows_equal_contract_4() {
-        pqz_verdict_rows_equal_contract("NormalPqzToken", 10);
+        pqz_verdict_rows_equal_contract("NormalPqzToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_5() {
-        pqz_verdict_rows_equal_contract("WrappedPqzToken", 12);
+        pqz_verdict_rows_equal_contract("WrappedPqzToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_12() {
-        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 10);
+        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_13() {
-        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 12);
+        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
     }
 
     /// CTR-GOV-0028: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
@@ -4822,6 +4836,91 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 Some(*ty),
                 "{name}: typed_ops.json's row"
             );
+        }
+    }
+
+    /// PQP-0124's table on the four PQZ kinds (pqz-pool L2 Task 22), both directions: every pool row of the four contracts'
+    /// `selector_audit/` files is a table row in its class (both of step 1's overloads `SIGNED`; `poolExclude` on kinds 12 and
+    /// 13 only), every table row is there as often as the face declares it; and each row's node path: step 1 the `ua_metatx`
+    /// row `UAPqzPoolDepositHidden`, the other writes a plain `call` row of `pqz`, `poolExclude` no token row (the router's
+    /// `mtxPqzPoolExclude`, CTR-GOV-0034).
+    #[test]
+    fn pool_entries_equal_pqp124_table() {
+        const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
+        const CREDIT: &str =
+            "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
+        let table: [(&str, &str, &str); 11] = [
+            ("mtxPoolDepositHidden", "SIGNED", "ua_metatx"),
+            ("mtxPoolDepositComplete", CREDIT, "call"),
+            ("mtxPoolWithdraw", OPEN, "call"),
+            ("mtxPoolWithdrawHidden", OPEN, "call"),
+            ("mtxPoolWithdrawStepA", OPEN, "call"),
+            ("mtxPoolWithdrawStepB", OPEN, "call"),
+            ("mtxPoolLink", OPEN, "call"),
+            ("mtxPoolRagequit", "SIGNED", "call"),
+            ("mtxPoolDepositPublic", "SIGNED", "call"),
+            ("mtxPoolPostAspRoot", "SIGNED", "call"),
+            ("poolExclude", "BIT(5)", "gov_router"),
+        ];
+        let audit = crate::guard::selector_audit();
+        for c in [
+            "NormalPqzToken",
+            "WrappedPqzToken",
+            "NormalPqzRegulatedToken",
+            "WrappedPqzRegulatedToken",
+        ] {
+            let mut seen: HashMap<&str, usize> = HashMap::new();
+            for r in audit[c].as_array().unwrap() {
+                let name = r["sig"].as_str().unwrap().split('(').next().unwrap();
+                if !name.starts_with("mtxPool") && !name.starts_with("pool") {
+                    continue;
+                }
+                let t = table
+                    .iter()
+                    .find(|t| t.0 == name)
+                    .unwrap_or_else(|| panic!("{c}: {name} is outside PQP-0124's table"));
+                assert_eq!(r["class"].as_str(), Some(t.1), "{c}: {name}");
+                *seen.entry(t.0).or_default() += 1;
+            }
+            for (name, _, _) in &table {
+                let want = match *name {
+                    "mtxPoolDepositHidden" => 2,
+                    "poolExclude" => usize::from(c.contains("Regulated")),
+                    _ => 1,
+                };
+                assert_eq!(seen.get(name).copied().unwrap_or(0), want, "{c}: {name}");
+            }
+        }
+        for (name, _, path) in &table {
+            let ours: Vec<&typed::Row> = typed::rows()
+                .iter()
+                .filter(|r| r.entry == *name && r.contracts.contains(&"pqz"))
+                .collect();
+            match *path {
+                "ua_metatx" => assert!(
+                    ours.len() == 1
+                        && ours[0].typed
+                        && ours[0].enveloped
+                        && ours[0].name == "UAPqzPoolDepositHidden",
+                    "{name}: the twin's typed row"
+                ),
+                "call" => assert!(
+                    ours.len() == 1
+                        && !ours[0].typed
+                        && !ours[0].enveloped
+                        && ours[0].name == *name,
+                    "{name}: a plain row"
+                ),
+                _ => {
+                    assert!(ours.is_empty(), "{name}: no token row");
+                    assert!(
+                        typed::rows().iter().any(
+                            |r| r.entry == "mtxPqzPoolExclude" && r.contracts == ["gov_router"]
+                        ),
+                        "{name}: the router's row"
+                    );
+                }
+            }
         }
     }
 
@@ -5151,13 +5250,25 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // on the four Zether kinds (SIGNED); zether-pool T22 (ZAP-0084): 331 -> 335, `mtxPoolWithdrawHidden` on the four Zether kinds
     // (PERMISSIONLESS, rowed); zether-pool T23 (ZAP-0084): 335 -> 339, `mtxPoolSetAspRoot` on the four Zether kinds (SIGNED);
     // zether-pool T24 (ZAP-0025, ZAP-0084): GOVERNED 317 -> 319, `poolExclude` BIT(5) on the Zether kinds 10, 11 (no node row:
-    // the router's `mtxZetherPoolExclude` relays it)
-    // public wraps A7 (PWR-0014): 339 -> 340, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
+    // the router's `mtxZetherPoolExclude` relays it); pqz-pool L2 T10 (PQP-0020): 339 -> 343, the `UAEnvelope` twin of
+    // `mtxPoolDepositHidden` on the four PQZ kinds (SIGNED, rowed), EXEMPT 206 -> 210, its direct form on the four (SIGNED, the
+    // twin's inner self-call, no row: as op 1's); pqz-pool L2 T11 (PQP-0021, PQP-0124): 343 -> 347, `mtxPoolDepositComplete` on
+    // the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows); pqz-pool L2 T12 (PQP-0024, PQP-0124): 347 -> 351,
+    // `mtxPoolDepositPublic` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments); pqz-pool L2 T13 (PQP-0026,
+    // PQP-0124): 351 -> 355, `mtxPoolWithdraw` on the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows);
+    // pqz-pool L2 T14 (PQP-0027, PQP-0124): 355 -> 359, `mtxPoolWithdrawHidden` on the four PQZ kinds (PERMISSIONLESS, rowed);
+    // pqz-pool L2 T15 (PQP-0028, PQP-0124): 359 -> 367, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` on the four PQZ kinds;
+    // pqz-pool L2 T16 (PQP-0029, PQP-0124): 367 -> 371, `mtxPoolLink` on the four PQZ kinds; pqz-pool L2 T17 (PQP-0030,
+    // PQP-0124): 371 -> 375, `mtxPoolRagequit` on the four PQZ kinds (SIGNED, a plain row: `poolAuth` in its arguments);
+    // pqz-pool L2 T18 (PQP-0037, PQP-0110): GOVERNED 319 -> 321, `poolExclude` BIT(5) on the PQZ kinds 12, 13 (no node row:
+    // the router's `mtxPqzPoolExclude` relays it); pqz-pool L2 T19 (PQP-0038, PQP-0124): 375 -> 379, `mtxPoolPostAspRoot` on
+    // the four PQZ kinds (SIGNED, a plain row: `auth` in its arguments)
+    // public wraps A7 (PWR-0014): 379 -> 380, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
     // `open_factory`)
-    const ROWED: usize = 340;
+    const ROWED: usize = 380;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
-    const EXEMPT: usize = 206;
-    const GOVERNED: usize = 319;
+    const EXEMPT: usize = 210;
+    const GOVERNED: usize = 321;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

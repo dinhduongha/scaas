@@ -8,9 +8,13 @@ text its failing output must hold, so `killed elsewhere` counts as a survivor. A
 (smartcontracts/evm/script/pqz/at-set.sh mutants), its forge through scripts/capped (`$CAPPED`, set here from the work tree,
 so no machine path is written into the record); a node mutant runs its one test through scripts/capped.
 
-  POOL_TASK=2 python3 runs/2026-12-05-pqz-pool-l2-mutants.py check | run [name...]
+  POOL_TASK=2 [MUTANT_JOBS=2] python3 runs/2026-12-05-pqz-pool-l2-mutants.py check | run [name...]
+
+Forge mutants run MUTANT_JOBS (default 2, at most 4; owner 2026-12-16) at a time, each worker in its own lane
+scratchpad/lanes/mutants-<k>/ (runs/mutants_lib.py `Lanes`); a list with a node mutant runs serially as before.
 
 Record: runs/2026-12-05-pqz-pool-l2-<task>-mutants.txt; the full output in the git-ignored .log beside it. UNAUDITED tooling."""
+
 import os
 import sys
 from pathlib import Path
@@ -57,4 +61,4 @@ if __name__ == "__main__":
     task = os.environ.get("POOL_TASK", "")
     if task not in TASKS:
         raise SystemExit(f"POOL_TASK: one of {sorted(TASKS)}")
-    L.main(task, TASKS[task], prefix="2026-12-05-pqz-pool-l2")
+    L.main(task, TASKS[task], prefix="2026-12-05-pqz-pool-l2", lanes=L.Lanes())

@@ -1,0 +1,14 @@
+# pqz-pool L2 Task 29 mutants (POOL_TASK=29) at commit c1ed51c72 (name | outcome | why), through scripts/mutant_guard.py:
+# runs/2026-12-09-pqz-pool-l2-onchain-mutants.py. UNAUDITED.
+# Each chain mutant runs pqzpool.py's precompile phase on the pqzpool copy (project pqzpool, port 18546, subnet 10.76.23,
+# image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096, genesis.pqz0.json, set n2304-kmax4096) over an earlier
+# precompile deploy (--reuse <registry>,<factory>) with only the token groups it reaches (PQZPOOL_ONLY), in place of
+# one `matrix.sh local` per mutant (each about 2 h: the deploy and both phases). The groups' flows, proofs and checks are
+# the matrix run's (t29c, the runs note).
+# positive control, unmutated, same command: PQZPOOL_ONLY="D C L" rc 0 (504 records, 0 FAIL) but the router row NO REASON
+#   (the reused deploy's router unbooked; fixed in c1ed51c72); again on L at c1ed51c72: rc 0, GovernanceRouter 1 / 1 called.
+onchain-relayed-exclude-dropped | killed | the note: GovernanceRouter mtxPqzPoolExclude(...) NO REASON RECORDED; run rc 1
+onchain-neg-expects-other | killed | FAIL  negative D-k4 a public deposit on DEFAULT (no denominations): PoolDisabled() (got 0xbcfca43e)
+onchain-fixture-other-token | killed | FAIL  D-k5 row 0 mtxPoolDepositHidden: the token's statement view = the stage's (74,752 B); the driver's statement comparison refuses before the send, so the plan's ProofRejected() is never reached
+onchain-group-not-scheduled | killed | sched.py self-test: GROUP_UNKNOWN: 'pqzpool' is not a matrix group
+4 mutants, 4 killed, 0 survived

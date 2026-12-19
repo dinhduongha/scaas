@@ -1,0 +1,21 @@
+# 1 mutants at commit 223ab6cfb (name | outcome | test)
+gate-keeps-via-ir-twins | killed | python3 -I scripts/size_gate.py --self-test
+gate-passes-twinless-via-ir | killed | python3 -I scripts/size_gate.py --self-test
+gate-out-ignores-foundry-out | killed | python3 -I scripts/size_gate.py --self-test
+gate-default-twin-not-renamed | killed | python3 -I scripts/size_gate.py --self-test
+release-never-cleans | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-face-legacy-passes | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-nested-twin-passes | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-default-out-accepted | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-stamp-whole-file | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-dotdot-accepted | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-out-flag-passes | killed | sh smartcontracts/evm/script/release.sh --self-test
+e2e-legacy-face-passes | killed | python3 script/pqz/e2e.py --self-test'
+e2e-run-skips-release-check | killed | python3 script/pqz/e2e.py --self-test'
+vcheck-release-profile-ignored | killed | python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
+vcheck-compilation-profile-always-default | killed | python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
+vcheck-verify-unnamed-profile | killed | python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 1 mutants at commit ea8c28c57 (name | outcome | test)
+e2e-run-skips-release-check | killed | python3 script/pqz/e2e.py --self-test'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

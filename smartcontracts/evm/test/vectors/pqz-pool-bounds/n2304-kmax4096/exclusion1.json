@@ -1,0 +1,12 @@
+{
+  "exclusion1": {
+    "allowance": 2541,
+    "bound": 1185167,
+    "measured": 1182626,
+    "state": 0,
+    "worst": "p2 stored-exclusion.0, path slots overwritten"
+  },
+  "meterCost": 7,
+  "set": "n2304-kmax4096",
+  "stateInInterval": true
+}

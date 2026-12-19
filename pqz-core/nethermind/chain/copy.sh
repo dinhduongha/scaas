@@ -16,18 +16,24 @@
 #   copy.sh profile <genesis file> <rpc> <out>   the run-time test profile (fndsa-precompile FP-9; pool L2 plan U5): keyed to
 #                                      the node's chain id and block-zero hash, the five PQ addresses each with the timestamp of
 #                                      the first engine.Pqz schedule that prices it (its activation); written outside the repo
+# Env (pool L2 plan Task 28, 2026-12-17: two copies side by side): COPY the data directory, COPY_PROJECT the compose project
+# and container prefix (pqzcopy), COPY_PORT the RPC port on 127.0.0.1 (18545), COPY_SUBNET the network's first three
+# octets (10.76.22: signer .10, follower .11, rpc .12). A second copy takes its own four values.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 COPY=${COPY:-$ROOT/scratchpad/p6f-copy}
-export COPY
-DC="docker compose -f $HERE/docker-compose.copy.yml"
+COPY_PROJECT=${COPY_PROJECT:-pqzcopy}
+COPY_PORT=${COPY_PORT:-18545}
+COPY_SUBNET=${COPY_SUBNET:-10.76.22}
+export COPY COPY_PROJECT COPY_PORT COPY_SUBNET
+DC="docker compose -p $COPY_PROJECT -f $HERE/docker-compose.copy.yml"
 A="docker run --rm --memory 256m -v $COPY:/c alpine:3"
 cmd=${1:?command}
 shift
 case $cmd in
     init)
-        [ -z "$(docker ps -q --filter name=pqzcopy-)" ] || {
+        [ -z "$(docker ps -q --filter "name=$COPY_PROJECT-")" ] || {
             echo "copy containers running: copy.sh down first"
             exit 1
         }
@@ -50,10 +56,12 @@ PY
         # the genesis step (copy-genesis.py: tested alone; refuses a source holding the fndsaMulti placeholder, spec §9 item 21)
         python3 -I "$HERE/copy-genesis.py" "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json"
         sed "s/@SIGNER@/$ADDR/g" "$HERE/config.signer.json" >"$COPY/config.signer.json"
-        sed "s/@ENODE@/$PUB/g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
+        sed "s/@ENODE@/$PUB/g; s/10\.76\.22\./$COPY_SUBNET./g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
         echo "copy at $COPY: signer $ADDR (throwaway key, $COPY/signer.json), enode $PUB"
         ;;
     up)
+        sed "s/10\.76\.22\./$COPY_SUBNET./g" "$HERE/nginx-rpc.conf" >"$COPY/nginx-rpc.conf"
+        export COPY_NGINX="$COPY/nginx-rpc.conf"
         # signer first, then the follower (configs set Network.FilterPeersByRecentIp false: with the default the signer
         # dropped a restarted follower's reconnects from the same IP for minutes, seen on the copy 2026-10-15)
         IMAGE=$1 GENESIS=$2 $DC up -d signer && sleep 20 && IMAGE=$1 GENESIS=$2 $DC up -d
@@ -77,12 +85,12 @@ PY
         $A sh -c 'rm -rf /c/data-signer/* /c/data-follower/*'
         ;;
     rpc)
-        curl -s -H 'content-type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" http://127.0.0.1:18545
+        curl -s -H 'content-type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" http://127.0.0.1:$COPY_PORT
         echo
         ;;
     signer-rpc)
-        docker run --rm --memory 64m --network pqzcopy_net curlimages/curl:8.21.0 -s -H 'content-type: application/json' \
-            --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" http://10.76.22.10:8545
+        docker run --rm --memory 64m --network "${COPY_PROJECT}_net" curlimages/curl:8.21.0 -s -H 'content-type: application/json' \
+            --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" "http://$COPY_SUBNET.10:8545"
         echo
         ;;
     profile)

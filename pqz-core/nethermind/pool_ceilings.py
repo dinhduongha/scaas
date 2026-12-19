@@ -112,11 +112,12 @@ EVM_SIDE = {"APPEND": "append", "PATH": "pathStored"}
 EVM_BOUNDS = ("append", "pathStored", "codec1", "codec2", "hashMds", "hashP2")
 # the pool hashes an entry computes in Solidity for its statement or its tree write (final review C-2): the label
 # H_6(pi; depositNo) where the entry takes it from the deposit record, which holds no label (PQP-0009, PQP-0021,
-# PQP-0030), and the association leaf H_5(label) of step 2 where poolAssocStep() = 2
+# PQP-0030), and the association leaf H_5(label) of step 2 where poolAssocStep() = 2, whose label
+# PqzPoolExitLib.assocLeaf computes again (review D-2)
 LABEL, ASSOC_LEAF = "H_6(label) in Solidity", "H_5(association leaf) in Solidity"
 HASHES = {
     ("NOTE-IN", "basic"): (LABEL,),
-    ("NOTE-IN", "assoc-step-2"): (LABEL, ASSOC_LEAF),
+    ("NOTE-IN", "assoc-step-2"): (LABEL, LABEL, ASSOC_LEAF),
     ("RAGEQUIT-PUB", "basic"): (LABEL,),
     ("RAGEQUIT-HID", "basic"): (LABEL,),
 }

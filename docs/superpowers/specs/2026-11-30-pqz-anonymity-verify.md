@@ -269,7 +269,8 @@ calldata and `E` everything else its transaction executes, each counted once: th
 length charge `3·ceil(len/32)` on the expanded frame `5 + stmtLen + proof` at `max_proof_len` (CTR-PQZ-0010's tariff,
 which the plugin adds to `G_op`); every op 13 price; each pool hash the entry computes in Solidity, at its matrix's
 bound: `H_6(label)` on step 2 (`NOTE-IN`, every shape) and on both ragequits (`RAGEQUIT-PUB`, `RAGEQUIT-HID`), whose
-deposit record holds no label, and `H_5` of the association leaf on the stored-node step 2 (`poolAssocStep() = 2`)
+deposit record holds no label, and, on the stored-node step 2 (`poolAssocStep() = 2`), `H_6(label)` a second time and `H_5` of the association leaf
+(the leaf's builder takes the deposit number; review of the L2 build, D-2)
 (final review C-2); the codec, gross: the `be8` handling it replaces is in no other item of `E`, so its gas is not
 deducted (final review C-3); and on a ragequit the depositor's authorization
 (`requireAuthorized`, whose cost depends on the signer's kind and verification path: the spike's 100,000 and 200,000

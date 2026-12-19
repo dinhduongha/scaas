@@ -1,0 +1,418 @@
+pqz-pool L2 Task 24c: the OFFCHAIN verifier's gas bound, REST / REST_FLOOR per set, the outcome table, Step 5 rows.
+UNAUDITED.
+
+CTR-PQZ-0028's Change of 2026-12-16 (rulings R1-R5), controller calls T24c-1 and T24c-2. forge 1.9.0, Amsterdam,
+isolate = true, cap = 2^24 (EIP-7825). A transaction's regular gas is 15,000 + max(standard, floor): standard = calldata
+4 / 16 a byte + execution, floor = 64 a calldata byte (EIP-7976). Each figure below carries the 15,000 once.
+Measured by test_offchainRest_isTheCostliestVerdictEntry (test/pqz/PqzVerifierRest.t.sol: the token's entries relayed by
+executeMetaTransaction, ECDSA envelope, fee 7; test/pqz/pool/PqzPoolRest.t.sol: the pool's entries as direct calls, step 1
+relayed), each entry at the set's largest proof, native EOA verifier, the holder's ML-DSA-65 at 151,718.
+The standard term from GasMeter (its state gas out; the callee cold, 2,600 above the chain's warm `to`); the test checks
+standard and floor rebuild forge's regular figure within 5,000 (a check only, never added to a figure).
+
+REST (line 1) = the largest standard term, REST_FLOOR (line 2) = the largest floor term, each rounded up to 1,000:
+
+set | REST | REST_FLOOR | costliest entry (both terms) | measured standard / floor
+n2048-kmax1024 | 9,485,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,484,131 (kind 13, release build) / 14,107,544
+n2304-kmax4096 | 9,699,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,698,165 (kind 13, release build) / 14,896,024
+n2560-kmax16384 | 10,360,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,359,572 (kind 13, release build) / 16,274,328
+n2816-kmax65536 | 4,650,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
+
+(2026-12-19, the L2 build's review B-1, B-6, D-1: the pool sets' rows re-measured, old -> new REST 9,095,000 ->
+9,423,000, 9,309,000 -> 9,637,000, 9,968,000 -> 10,296,000; REST_FLOOR 13,989,000 -> 14,108,000, 14,342,000 ->
+14,897,000, 16,156,000 -> 16,275,000. Each entry in its dearest variant and state: an opening token with the link and the
+auditor, CREATOR with a pass delivery, kind 4 and kind 12 under CHAIN_DERIVED, step B and the hidden ragequit with both
+openings, the trees at index 2^31 - 1 and 2^32 - 1, the root rings full with the accepted root last, the registry the
+real one. Outside the figures, two limits the contract spec states (its section 10): the hidden ragequit with both
+openings at n2560-kmax16384, 16,919,448 at its floor, over 2^24 with any verifier; and step 2 where poolAssocStep() is 2,
+standard 11,788,311 / 12,339,663 / 13,107,798 at the three sets.)
+
+(2026-12-19, the re-review's R1-1: REST 9,423,000 -> 9,485,000, 9,637,000 -> 9,699,000, 10,296,000 -> 10,360,000; REST_FLOOR
+unmoved. Added: derived payees read cold, kind 12 without the link, its deny list and KYC with every party attested, no
+zero calldata byte the encoding leaves free, and the via-IR faces of kinds 5 and 13 (script/pqz/rest-release.sh). Largest
+standard term, forge build / release faces: 9,481,021 / 9,484,131; 9,695,127 / 9,698,165; 10,356,474 / 10,359,572. The
+entries' table below is the first measurement's, before R1-1.)
+
+Entries at n2304-kmax4096 (regular | standard | floor | state):
+op 1 single, opening, auditor on, proof 61,321 | 6,910,872 | 3,841,809 | 6,910,872 | 47,218,860
+op 1 single compact, opening | 6,914,968 | 3,880,315 | 6,914,968 | 47,512,620
+op 7, one leg, auditor on, proof 46,701 | 4,570,008 | 2,703,061 | 4,570,008 | 21,906,540
+op 7 compact, one leg | 4,574,104 | 2,741,244 | 4,574,104 | 22,200,300
+unshield to an address, proof 45,838 | 4,473,752 | 2,546,544 | 4,473,752 | 21,331,260
+unshield-unwrap to an address | 4,477,848 | 2,620,798 | 4,477,848 | 21,331,260
+pool entries, the dearer index of the two (regular | standard | floor):
+kind 4, index 2^31 - 1: pool step 1 (mtxPoolDepositHidden), the opening, relayed, proof 61,321 | 6,945,688 | 3,487,710 | 6,945,688
+kind 4, index 2^31 - 1: pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,387,818 | 13,407,128
+kind 4, index 2^31 - 1: pool public withdraw (mtxPoolWithdraw), the link, a pass delivery, proof 222,088 | 14,453,656 | 9,509,996 | 14,453,656
+kind 4, index 2^31 - 1: pool step A (mtxPoolWithdrawStepA), the link, a pass delivery, proof 222,088 | 14,459,800 | 9,559,429 | 14,459,800
+kind 4, index 2^31 - 1: pool step B (mtxPoolWithdrawStepB), both openings, proof 206,248 | 14,384,024 | 4,941,861 | 14,384,024
+kind 4, index 2^31 - 1: pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,573,681 | 14,138,264
+kind 4, index 2^31 - 1: pool ragequit (mtxPoolRagequit), public payout, proof 170,248 | 11,246,488 | 3,704,336 | 11,246,488
+kind 4, index 2^31 - 1: pool ragequit (mtxPoolRagequit), hidden payout, both openings, proof 210,568 | 14,896,024 | 5,426,384 | 14,896,024
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step 1 (mtxPoolDepositHidden), the opening, relayed, proof 61,321 | 8,861,043 | 8,864,081 | 6,945,688
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step 2 (mtxPoolDepositComplete), proof 208,408 | 13,407,128 | 9,387,870 | 13,407,128
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool public withdraw (mtxPoolWithdraw), the link, a pass delivery, proof 222,088 | 14,453,656 | 9,586,617 | 14,453,656
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step A (mtxPoolWithdrawStepA), the link, a pass delivery, proof 222,088 | 14,459,800 | 9,636,048 | 14,459,800
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool step B (mtxPoolWithdrawStepB), both openings, proof 206,248 | 14,384,024 | 4,949,941 | 14,384,024
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool link (mtxPoolLink), proof 206,248 | 14,138,264 | 4,584,892 | 14,138,264
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool ragequit (mtxPoolRagequit), public payout, proof 170,248 | 11,246,488 | 3,704,374 | 11,246,488
+kind 12, CHAIN_DERIVED, index 2^31 - 1: pool ragequit (mtxPoolRagequit), hidden payout, both openings, proof 210,568 | 14,896,024 | 5,428,942 | 14,896,024
+(the other sets' rows: the test's log lines `REST <set> | ...`; every entry is
+floor-bound at every set but step 1 of a CHAIN_DERIVED token)
+
+Outcome table (test_verifierBound_thisSet; the deployed caps of script/DeployBase.sol; old = before Task 24c, no bound):
+shape | n2048 | n2304 | n2560 | n2816
+native EOA, p256 (400,000) | accepted | accepted | accepted | accepted
+slhdsa128s (1,400,000) | accepted | accepted | REFUSED (line 2; accepted before 2026-12-19) | accepted
+fndsa512 (2,500,000) | accepted | accepted | accepted | accepted
+fndsa1024 (5,250,000) | accepted | accepted | accepted | accepted
+mldsa44 cache (4,250,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa87 cache (8,850,000) | REFUSED | REFUSED | REFUSED | accepted
+mldsa87 precompile (250,000) | accepted | accepted | accepted | accepted
+2-of-3 mldsa65 cache (W 12,081,595) | REFUSED | REFUSED | REFUSED | REFUSED
+R5, a kind of the list before 2026-12-16 refused at a set, old -> new: 2-of-3 cached mldsa65, accepted -> refused
+PqzVerifierGas at all four sets (single mldsa44 / mldsa65 keys stay accepted everywhere). Among the kinds added on
+2026-12-16: cached mldsa87, (not listed) -> refused at n2048, n2304, n2560; 2-of-3 msig rows by arithmetic: p256 accepted
+everywhere, fndsa512 accepted everywhere, slhdsa128s refused at n2560 only (line 2, 2 x 8,064 B of signatures),
+mldsa65 precompile accepted everywhere; 2-of-3 cached mldsa44 (W 8,654,611, a kind of the old list): accepted -> refused at
+n2048, n2304, n2560, accepted at n2816; 2-of-3 fndsa1024 (W 10,670,484): refused at n2048, n2304, n2560, accepted at n2816.
+
+Step 5 rows, MEASURED (pqz-pool L2 Task 26, controller ruling T24c-3; they replace the DERIVED upper bounds this file
+held): test_offchainRest_perVerifierKind in test/pqz/PqzVerifierRest.t.sol (op 1 compact on an opening token, relayed,
+the three-signature rows) and test/pqz/pool/PqzPoolRest.t.sol (pool step A with the link and a pass delivery, direct), at each set. The registry is
+etched with RegistryKindBurner (test/pqz/PqzStateGas.t.sol): the verifier's `requireAuthorized` burns the kind's
+deployed cap (script/DeployBase.sol) and the verdict carries a signature of the kind's length, so each row is a measured
+upper bound per kind (the cap, not one signature's cost); the holder's ML-DSA-65 at 151,718. Forge 1.9.0, isolate.
+Pool step A rows: the set's largest proof, state 1,370,880 each (the verifier adds none).
+set | entry | verifier | regular | state | fits 2^24
+n2048-kmax1024 | pool step A | fndsa512 | regular 14,144,408 fits
+n2048-kmax1024 | pool step A | fndsa1024 | regular 14,582,752 fits
+n2048-kmax1024 | pool step A | slhdsa128s | regular 14,605,208 fits
+n2048-kmax1024 | pool step A | mldsa44 cache | regular 14,257,048 fits
+n2048-kmax1024 | pool step A | mldsa65 cache | regular 15,295,753 fits
+n2048-kmax1024 | pool step A | mldsa87 cache | regular 18,204,139 OVER
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 5,624,218 | state 39,838,140 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 8,379,465 | state 39,838,140 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 5,962,648 | state 39,838,140 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 7,389,328 | state 39,838,140 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 9,097,066 | state 39,838,140 | fits
+n2048-kmax1024 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 12,008,482 | state 39,838,140 | fits
+n2304-kmax4096 | pool step A | fndsa512 | regular 14,496,664 fits
+n2304-kmax4096 | pool step A | fndsa1024 | regular 14,796,634 fits
+n2304-kmax4096 | pool step A | slhdsa128s | regular 14,957,464 fits
+n2304-kmax4096 | pool step A | mldsa44 cache | regular 14,609,304 fits
+n2304-kmax4096 | pool step A | mldsa65 cache | regular 15,509,722 fits
+n2304-kmax4096 | pool step A | mldsa87 cache | regular 18,418,163 OVER
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 6,951,832 | state 47,512,620 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 9,148,890 | state 47,512,620 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 7,412,632 | state 47,512,620 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 8,159,637 | state 47,512,620 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 9,868,096 | state 47,512,620 | fits
+n2304-kmax4096 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 12,780,507 | state 47,512,620 | fits
+n2560-kmax16384 | pool step A | fndsa512 | regular 16,311,192 fits
+n2560-kmax16384 | pool step A | fndsa1024 | regular 16,350,104 fits
+n2560-kmax16384 | pool step A | slhdsa128s | regular 16,771,992 fits
+n2560-kmax16384 | pool step A | mldsa44 cache | regular 16,423,832 fits
+n2560-kmax16384 | pool step A | mldsa65 cache | regular 16,481,176 fits
+n2560-kmax16384 | pool step A | mldsa87 cache | regular 19,078,605 OVER
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 7,549,848 | state 55,970,460 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 9,507,690 | state 55,970,460 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 8,010,648 | state 55,970,460 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 8,518,785 | state 55,970,460 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 10,227,542 | state 55,970,460 | fits
+n2560-kmax16384 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 13,140,374 | state 55,970,460 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | fndsa512 | regular 8,225,688 | state 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | fndsa1024 | regular 9,918,712 | state 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | slhdsa128s | regular 8,686,488 | state 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa44 cache | regular 8,930,259 | state 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa65 cache | regular 10,639,318 | state 65,211,660 | fits
+n2816-kmax65536 | op 1 compact, opening (the OFFCHAIN debit) | mldsa87 cache | regular 13,552,613 | state 65,211,660 | fits
+The three OVER rows are cached mldsa87 at the pool sets: the outcome table above refuses that kind there (the bound),
+so no deployed token reaches them. Every other row fits.
+
+three signatures, MEASURED (Task 26): op 1 compact on an opening token relayed by a classical (ECDSA) envelope signer,
+the holder verified in Solidity (its cap burned in place of 151,718), the verifier at its cap
+set | entry | holder | verifier | regular | state | fits 2^24
+n2048-kmax1024 | three signatures, op 1 compact, opening | holder mldsa65 cache | fndsa512 | regular 11,408,921 | state 39,838,140 | fits
+n2048-kmax1024 | three signatures, op 1 compact, opening | holder mldsa65 cache | slhdsa128s | regular 10,371,488 | state 39,838,140 | fits
+n2048-kmax1024 | three signatures, op 1 compact, opening | holder fndsa512 | fndsa512 | regular 7,958,922 | state 39,838,140 | fits
+n2048-kmax1024 | three signatures, op 1 compact, opening | holder fndsa512 | slhdsa128s | regular 6,921,489 | state 39,838,140 | fits
+n2304-kmax4096 | three signatures, op 1 compact, opening | holder mldsa65 cache | fndsa512 | regular 12,177,861 | state 47,512,620 | fits
+n2304-kmax4096 | three signatures, op 1 compact, opening | holder mldsa65 cache | slhdsa128s | regular 11,146,015 | state 47,512,620 | fits
+n2304-kmax4096 | three signatures, op 1 compact, opening | holder fndsa512 | fndsa512 | regular 8,727,862 | state 47,512,620 | fits
+n2304-kmax4096 | three signatures, op 1 compact, opening | holder fndsa512 | slhdsa128s | regular 7,696,016 | state 47,512,620 | fits
+n2560-kmax16384 | three signatures, op 1 compact, opening | holder mldsa65 cache | fndsa512 | regular 12,536,479 | state 55,970,460 | fits
+n2560-kmax16384 | three signatures, op 1 compact, opening | holder mldsa65 cache | slhdsa128s | regular 11,506,942 | state 55,970,460 | fits
+n2560-kmax16384 | three signatures, op 1 compact, opening | holder fndsa512 | fndsa512 | regular 9,086,480 | state 55,970,460 | fits
+n2560-kmax16384 | three signatures, op 1 compact, opening | holder fndsa512 | slhdsa128s | regular 8,056,943 | state 55,970,460 | fits
+n2816-kmax65536 | three signatures, op 1 compact, opening | holder mldsa65 cache | fndsa512 | regular 12,947,290 | state 65,211,660 | fits
+n2816-kmax65536 | three signatures, op 1 compact, opening | holder mldsa65 cache | slhdsa128s | regular 11,920,366 | state 65,211,660 | fits
+n2816-kmax65536 | three signatures, op 1 compact, opening | holder fndsa512 | fndsa512 | regular 9,497,291 | state 65,211,660 | fits
+n2816-kmax65536 | three signatures, op 1 compact, opening | holder fndsa512 | slhdsa128s | regular 8,686,488 | state 65,211,660 | fits
+the all-ML-DSA-65 cached row stays DERIVED (an upper bound, not measured: three cached ML-DSA-65 checks, 17,850,000 at
+the caps alone, are over 2^24 before the entry):
+set | holder | verifier | regular (upper bound) | fits 2^24
+n2048-kmax1024 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 21,154,757 | OVER (the stated limit: 17,850,000 at the caps)
+n2304-kmax4096 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 21,923,249 | OVER (the stated limit: 17,850,000 at the caps)
+n2560-kmax16384 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 22,281,670 | OVER (the stated limit: 17,850,000 at the caps)
+n2816-kmax65536 | mldsa65 cache, envelope mldsa65 cache | mldsa65 cache | 22,692,275 | OVER (the stated limit: 17,850,000 at the caps)
+
+pqz-pool L2 Task 26: the pool's gas pins (PQP-0120, §10, §10.1). UNAUDITED.
+Pins: smartcontracts/evm/test/vectors/pqz-pool-gas/<set>.json (all new: no pool pin existed), per row the keys
+<row>_tx (regular as charged: 15,000 + max(standard, floor)), _regular (execution), _state, <row> (regular + state),
+_calldata, _calldataGas; at the design set also test/vectors/sdk_gas/{PqzToken,GovernanceRouter}.json (sgPinKey).
+Written by test/pqz/pool/PqzPoolGas.t.sol (POOL_GAS_WRITE=true, one forge run per test; the other sets through
+script/pqz/at-set.sh), held by it otherwise. Each row is the fixture's script (smartcontracts/vectors/pqz-pool/<set>/
+entries.json) replayed on its token, a real EOA verdict on OFFCHAIN tokens, the PQZ precompile a priced stand-in
+(test/pqz/pool/PqzPoolPrecompile.sol: a proof call its calibrated row + 3 a word, op 13 the one price of its mode and
+matrix, op 15 and op 6 theirs, less 2,900 once per transaction when cold).
+Stand-in lookup overhead (test_standIn_lookupOverhead, not the chain's, inside every pin): a proof call 350 gas above a
+bare RowBurner (7,004,071 vs 7,003,721), an op 13 call 40 above a fixed burner (78,502 vs 78,462).
+Every row's op 13 calls held to §10.1's table by mode and count (test_treeWrites_callsPerEntry names the check; an
+excluded record's step 2 where poolAssocStep() = 2: APPEND 1, PATH 0); every state figure within §10's fresh-slot
+budget (test_gas_state_withinBudget); every row regular + state = the sum key, the charged figure rebuilt within 500
+(test_rows_regularAndStateApart).
+
+The rows below are the pins after the L2 review's fixes (2026-12-19; old -> new in the pin files' commit): 245 of 714
+keys moved at n2304-kmax4096, 120 at n2048-kmax1024 and 126 at n2560-kmax16384, 72 added at each of the latter two.
+
+Worst row per entry and set (variants = rows of the entry; tx = regular as charged; the state column the entry's
+largest state, its variant named):
+set | entry | variants | tx (worst variant, bound) | its regular | largest state (variant)
+n2048-kmax1024 | mtxPoolDepositHidden | 8 | 9,495,009 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,561,613 | 18,932,220 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolDepositComplete | 8 | 12,266,392 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 6,022,827 | 685,440 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolDepositPublic | 8 | 1,638,001 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,604,369 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolWithdraw | 2 | 13,602,144 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 10,317,032 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
+n2048-kmax1024 | mtxPoolWithdrawHidden | 1 | 14,668,696 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 9,757,856 | 18,736,380 (k4_precompile_mds_all_A0C1L0U1)
+n2048-kmax1024 | mtxPoolWithdrawStepA | 1 | 12,606,360 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 8,866,364 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolWithdrawStepB | 1 | 12,819,352 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 5,774,814 | 17,659,260 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolLink | 3 | 12,811,160 (k4_precompile_mds_named_A1C1L1U1, floor-bound) | 5,517,737 | 17,155,890 (k12_precompile_mds_chain_A1C1L1U1)
+n2048-kmax1024 | mtxPoolRagequit | 4 | 13,288,344 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,459,699 | 17,953,020 (k4_precompile_mds_all_A0C0L0U1)
+n2048-kmax1024 | poolExclude | 1 | 912,684 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 870,248 | 0 (k12_precompile_mds_chain_A1C1L0U1)
+n2048-kmax1024 | mtxPoolPostAspRoot | 2 | 307,286 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
+n2304-kmax4096 | mtxPoolDepositHidden | 16 | 6,544,956 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 5,516,452 | 22,787,820 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolDepositComplete | 16 | 13,235,096 (k12_precompile_p2_chain_A1C1L0U1, floor-bound) | 9,530,640 | 7,344,000 (k12_precompile_p2_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolDepositPublic | 16 | 6,013,002 (k4_offchain_mds_all_A0C0L0U0, standard-bound) | 5,979,346 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolWithdraw | 2 | 14,959,406 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 11,445,538 | 1,566,720 (k4_precompile_p2_named_A1C1L1U1)
+n2304-kmax4096 | mtxPoolWithdrawHidden | 1 | 15,496,088 (k4_precompile_mds_all_A0C0L0U0, floor-bound) | 10,204,813 | 22,341,060 (k4_precompile_mds_all_A0C0L0U0)
+n2304-kmax4096 | mtxPoolWithdrawStepA | 9 | 14,655,444 (k12_precompile_p2_chain_A1C1L0U1, standard-bound) | 11,145,428 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2304-kmax4096 | mtxPoolWithdrawStepB | 9 | 14,046,104 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 7,245,684 | 21,514,860 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolLink | 5 | 13,937,560 (k4_precompile_mds_all_A0C0L1U1, floor-bound) | 6,089,306 | 20,987,010 (k12_precompile_mds_chain_A1C1L1U1)
+n2304-kmax4096 | mtxPoolRagequit | 4 | 14,375,832 (k4_precompile_mds_all_A0C0L0U1, floor-bound) | 8,021,777 | 21,808,620 (k4_precompile_mds_all_A0C0L0U1)
+n2304-kmax4096 | poolExclude | 2 | 1,315,377 (k12_precompile_p2_chain_A1C1L0U1, standard-bound) | 1,298,893 | 0 (k12_precompile_mds_chain_A1C1L0U1)
+n2304-kmax4096 | mtxPoolPostAspRoot | 3 | 307,310 (k4_precompile_mds_named_A1C0L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C0L0U1)
+n2560-kmax16384 | mtxPoolDepositHidden | 8 | 9,879,506 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 8,741,630 | 27,035,100 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolDepositComplete | 8 | 14,865,304 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,513,184 | 685,440 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolDepositPublic | 8 | 1,700,677 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 1,666,949 | 1,566,720 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolWithdraw | 2 | 15,666,072 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 10,809,436 | 1,566,720 (k4_precompile_mds_named_A1C1L1U1)
+n2560-kmax16384 | mtxPoolWithdrawStepA | 2 | 14,597,016 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 9,368,521 | 1,762,560 (k12_precompile_mds_chain_A1C1L1U1)
+n2560-kmax16384 | mtxPoolWithdrawStepB | 2 | 15,766,424 (k12_precompile_mds_chain_A1C1L1U1, floor-bound) | 6,491,746 | 25,762,140 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolLink | 3 | 15,731,608 (k4_precompile_p2_named_A1C1L1U1, floor-bound) | 6,064,782 | 25,209,810 (k12_precompile_mds_chain_A1C1L1U1)
+n2560-kmax16384 | mtxPoolRagequit | 4 | 16,114,584 (k4_precompile_mds_all_A0C1L0U1, floor-bound) | 7,578,952 | 26,055,900 (k4_precompile_mds_all_A0C1L0U1)
+n2560-kmax16384 | poolExclude | 1 | 941,200 (k12_precompile_mds_chain_A1C1L0U1, standard-bound) | 895,764 | 0 (k12_precompile_mds_chain_A1C1L0U1)
+n2560-kmax16384 | mtxPoolPostAspRoot | 2 | 307,382 (k4_precompile_p2_named_A1C1L1U1, standard-bound) | 275,822 | 293,760 (k4_precompile_mds_named_A1C1L1U1)
+
+The envelope twin of step 1 and each kind's creation (L2 review G-4; a creation per kind, its row the deploy's fit check
+reads): worst row per set
+set | row | variants | tx | regular | state
+n2048-kmax1024 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 8 | 9,700,700 | 8,763,860 | 19,030,140
+n2048-kmax1024 | createToken_fresh_k4 | 1 | 6,596,367 | 6,570,131 | 3,298,680
+n2048-kmax1024 | createToken_fresh_k5 | 1 | 6,704,598 | 6,677,942 | 3,886,200
+n2048-kmax1024 | createToken_fresh_k12 | 1 | 6,846,200 | 6,819,040 | 4,669,560
+n2048-kmax1024 | createToken_fresh_k13 | 1 | 6,954,777 | 6,927,185 | 5,061,240
+n2304-kmax4096 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 16 | 6,766,969 | 5,735,009 | 22,885,740
+n2304-kmax4096 | createToken_fresh_k4 | 1 | 5,698,067 | 5,671,831 | 3,298,680
+n2304-kmax4096 | createToken_fresh_k5 | 1 | 5,806,650 | 5,779,994 | 3,886,200
+n2304-kmax4096 | createToken_fresh_k12 | 1 | 5,947,900 | 5,920,740 | 4,669,560
+n2304-kmax4096 | createToken_fresh_k13 | 1 | 6,056,477 | 6,028,885 | 5,061,240
+n2560-kmax16384 | mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 8 | 10,117,938 | 8,976,606 | 27,133,020
+n2560-kmax16384 | createToken_fresh_k4 | 1 | 6,565,523 | 6,539,287 | 3,298,680
+n2560-kmax16384 | createToken_fresh_k5 | 1 | 6,673,754 | 6,647,098 | 3,886,200
+n2560-kmax16384 | createToken_fresh_k12 | 1 | 6,815,356 | 6,788,196 | 4,669,560
+n2560-kmax16384 | createToken_fresh_k13 | 1 | 6,923,933 | 6,896,341 | 5,061,240
+
+First-insert rows (PQP-0007; OFFCHAIN token, the Solidity tree, the set's largest proof, real EOA verdicts): index 0
+(level 0's first use, the ring and counters fresh), levelWritten (index 2), level20 (index 2^20 - 1, the tree's next
+index set by vm.store), last (2^32 - 1, no frontier write)
+set | entry | position | tx | regular | state
+n2048-kmax1024 | mtxPoolDepositPublic | index0 | 5,888,118 | 5,855,002 | 1,370,880
+n2048-kmax1024 | mtxPoolDepositPublic | last | 5,967,119 | 5,933,991 | 881,280
+n2048-kmax1024 | mtxPoolDepositPublic | level20 | 5,959,749 | 5,926,621 | 1,077,120
+n2048-kmax1024 | mtxPoolDepositPublic | levelWritten | 5,900,848 | 5,867,720 | 881,280
+n2048-kmax1024 | mtxPoolWithdrawStepA | index0 | 13,988,760 | 5,591,582 | 1,566,720
+n2048-kmax1024 | mtxPoolWithdrawStepA | last | 13,988,760 | 5,670,151 | 979,200
+n2048-kmax1024 | mtxPoolWithdrawStepA | level20 | 13,988,760 | 5,660,317 | 1,175,040
+n2048-kmax1024 | mtxPoolWithdrawStepA | levelWritten | 13,988,760 | 5,598,831 | 979,200
+n2048-kmax1024 | mtxPoolWithdraw | index0 | 13,796,248 | 5,537,609 | 1,370,880
+n2048-kmax1024 | mtxPoolWithdraw | last | 13,796,248 | 5,616,178 | 685,440
+n2048-kmax1024 | mtxPoolWithdraw | level20 | 13,796,248 | 5,606,344 | 881,280
+n2048-kmax1024 | mtxPoolWithdraw | levelWritten | 13,796,248 | 5,544,858 | 685,440
+n2304-kmax4096 | mtxPoolDepositPublic | index0 | 6,009,510 | 5,976,394 | 1,370,880
+n2304-kmax4096 | mtxPoolDepositPublic | last | 6,088,511 | 6,055,383 | 881,280
+n2304-kmax4096 | mtxPoolDepositPublic | level20 | 6,081,141 | 6,048,013 | 1,077,120
+n2304-kmax4096 | mtxPoolDepositPublic | levelWritten | 6,022,240 | 5,989,112 | 881,280
+n2304-kmax4096 | mtxPoolWithdrawStepA | index0 | 14,341,016 | 5,717,555 | 1,566,720
+n2304-kmax4096 | mtxPoolWithdrawStepA | last | 14,341,016 | 5,796,124 | 979,200
+n2304-kmax4096 | mtxPoolWithdrawStepA | level20 | 14,341,016 | 5,786,290 | 1,175,040
+n2304-kmax4096 | mtxPoolWithdrawStepA | levelWritten | 14,341,016 | 5,724,804 | 979,200
+n2304-kmax4096 | mtxPoolWithdraw | index0 | 14,334,872 | 5,672,993 | 1,370,880
+n2304-kmax4096 | mtxPoolWithdraw | last | 14,334,872 | 5,751,562 | 685,440
+n2304-kmax4096 | mtxPoolWithdraw | level20 | 14,334,872 | 5,741,728 | 881,280
+n2304-kmax4096 | mtxPoolWithdraw | levelWritten | 14,334,872 | 5,680,242 | 685,440
+n2560-kmax16384 | mtxPoolDepositPublic | index0 | 6,130,902 | 6,097,786 | 1,370,880
+n2560-kmax16384 | mtxPoolDepositPublic | last | 6,209,903 | 6,176,775 | 881,280
+n2560-kmax16384 | mtxPoolDepositPublic | level20 | 6,202,533 | 6,169,405 | 1,077,120
+n2560-kmax16384 | mtxPoolDepositPublic | levelWritten | 6,143,632 | 6,110,504 | 881,280
+n2560-kmax16384 | mtxPoolWithdrawStepA | index0 | 16,155,544 | 5,924,033 | 1,566,720
+n2560-kmax16384 | mtxPoolWithdrawStepA | last | 16,155,544 | 6,002,602 | 979,200
+n2560-kmax16384 | mtxPoolWithdrawStepA | level20 | 16,155,544 | 5,992,768 | 1,175,040
+n2560-kmax16384 | mtxPoolWithdrawStepA | levelWritten | 16,155,544 | 5,931,282 | 979,200
+n2560-kmax16384 | mtxPoolWithdraw | index0 | 15,932,312 | 5,867,162 | 1,370,880
+n2560-kmax16384 | mtxPoolWithdraw | last | 15,932,312 | 5,945,731 | 685,440
+n2560-kmax16384 | mtxPoolWithdraw | level20 | 15,932,312 | 5,935,897 | 881,280
+n2560-kmax16384 | mtxPoolWithdraw | levelWritten | 15,932,312 | 5,874,411 | 685,440
+
+The exclusion (§10.1; PqzPoolExcludeGasTest): the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token (the fixture's
+CHAIN_DERIVED tokens are kind 12; the plan names kind 13, the same pool code), its script replayed to its exclusion
+rows: direct poolExclude by the issuer, then the merged GovernanceRouter's mtxPqzPoolExclude by a granted ERC-1271
+wallet with an ECDSA owner (pqzpool1271), fee 0, a fresh lane and a used one. poolAssocStep() 1 (Cauchy, a 32-digest
+path, two op 13 PATH calls) at every pool set; 2 (Poseidon2, the empty path, one call) at the design set.
+set | row | tx | regular | state
+n2048-kmax1024 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,009,248 | 963,552 | 97,920
+n2048-kmax1024 | gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,009,272 | 963,552 | 0
+n2048-kmax1024 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1 | 912,684 | 870,248 | 0
+n2304-kmax4096 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,058,642 | 1,012,394 | 97,920
+n2304-kmax4096 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_p2_chain_A1C1L0U1 | 1,397,281 | 1,376,961 | 97,920
+n2304-kmax4096 | gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,058,678 | 1,012,394 | 0
+n2304-kmax4096 | gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_p2_chain_A1C1L0U1 | 1,397,293 | 1,376,961 | 0
+n2304-kmax4096 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1 | 962,102 | 919,090 | 0
+n2304-kmax4096 | pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1 | 1,315,377 | 1,298,893 | 0
+n2560-kmax16384 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,037,692 | 989,068 | 97,920
+n2560-kmax16384 | gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1 | 1,037,704 | 989,068 | 0
+n2560-kmax16384 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1 | 941,200 | 895,764 | 0
+Against §10.1's estimates (Step 2): relayed ~0.93 M where 1, measured 1,012,394 regular (+97,920 state on a fresh lane);
+relayed ~7.5 M where 2, measured 1,376,961; direct ~0.55 M where 1, measured 919,090; direct ~1.5 M where 2, measured
+1,298,893 (n2304). The direct row where 1 is 0.37 M above its estimate (the 32-digest path's calldata and the two PATH
+calls' EVM side); every figure is far under 2^24.
+SDK table (clients/scaas-sdk/gas/reference/GovernanceRouter.json, generate.py): gov_router mtxPqzPoolExclude fresh
+274,992 -> 1,474,881 (gas 275,000 -> 1,475,000), used 177,072 -> 1,376,961 (178,000 -> 1,377,000), regular 79,152 ->
+1,376,961; its source now the real token's keys (the router-and-stub keys stay among them as the router's floor).
+The same regeneration moved four PqzToken rows the T24c repin (ffeadb76a) had left stale in the table: ua_extra of
+mtxExecuteTransfer 14,183 -> 14,187, of mtxPay 14,166 -> 14,170, second_party of mtxPayWithPayeeFee -4,770 -> -4,766
+(generate.py --check was red on 41224933f for this; now ok).
+
+Step 3 (every row checked): every row's charged regular is under 2^24 (_rowFrom asserts it). Headroom, worst row:
+n2048 14,668,696 (merged withdraw, 2,108,520 left), n2304 15,496,088 (merged withdraw, 1,281,128), n2560 16,155,544
+(step A first insert at index 0, 621,672; the scripted worst 16,114,584, a ragequit, 662,632). No price is above a
+floor-bound figure (the stand-in's prices are the schedule's; Step 4b's comparison waits for fix-round question 2).
+Merged shapes (the overview's §18 Q7, open, reported without stopping): the merged hidden withdraw is measured at
+n2048 (14,668,696, headroom 2,108,520) and n2304 (15,496,088, headroom 1,281,128); n2560 has no merged form.
+Regular + state against the profiles' blocks (EIP-8037 inclusion, the Amsterdam accounting of these figures): the
+largest sums n2048 33,405,076, n2304 37,837,148, n2560 42,170,484; every row fits ethereum-mainnet (59,941,408) and
+every profile above it; rows over celo (30 M): 4 / 17 / 15 of 53 / 99 / 54 at n2048 / n2304 / n2560; over
+avalanche-testnet (32 M): 1 / 17 / 15; over base and op (40 M): 0 / 0 / 7. No entry is refused by every profile, so
+no stop; the owner has these with the rows.
+§10.1's open items 3, 6 and 7 as this build leaves them: APPEND, PATH and the stored-node write are inside the rows
+above at the stand-in's op 13 price per call (their EVM side = the row less the calls' prices; Step 4b's split per
+item waits for fix-round question 2); the call is cold once per transaction (the - 2,900 on the first call, warm after;
+Task 28 Step 2's receipts check it on the node); the wire codec and ops 8, 11, 12 and 14 are in each proof row at the
+calibrated schedule; step 1 with the association APPEND is the k12 chain rows' DepositHidden (n2304 6,544,956 tx).
+Step 4b: below.
+
+Step 4b (controller call 24, 2026-12-17: fix-round question 2 closed, options (a) and (i)). bounds.json regenerated by
+`bounds.py l2` from T/PqzPoolBounds.t.sol's pins (test/vectors/pqz-pool-bounds/<set>/; L2's code over the harness's
+intervals and worst cases, regular gas, op prices excluded); old (the harness's, 26cca8766) -> new (L2's, 74c3bf0dc):
+set | item | bound old -> new | measured | allowance | state | worst (L2)
+n2048-kmax1024 | append | 251,077 -> 242,987 | 242,987 | 0 | 587,520 | p2 append-31, ring slot fresh
+n2048-kmax1024 | pathStored | 1,022,897 -> 1,161,662 | 1,160,815 | 847 | 6,658,560 | p2 stored-deposits-ascending.0, path slots fresh
+n2048-kmax1024 | exclusion1 | 1,059,755 -> 1,185,167 | 1,182,626 | 2,541 | 0 | p2 stored-exclusion.0, path slots overwritten
+n2048-kmax1024 | exclusion2 | 138,180 -> 428,852 | 428,852 | 0 | 0 | p2 frontier-exclusion-h31.0
+n2048-kmax1024 | codec1 | 316,532 -> 165,516 | 165,516 | 0 | 0 | every coefficient q - 1, 1 v leg(s), PqzPoolStmtLib.unpack
+n2048-kmax1024 | codec2 | 319,331 -> 174,131 | 174,131 | 0 | 0 | every coefficient q - 1, 2 v leg(s), PqzPoolStmtLib.unpack
+n2048-kmax1024 | hashMds | 138,257 -> 152,019 | 152,019 | 0 | 0 | mds H_5's generator row
+n2048-kmax1024 | hashP2 | 89,600 -> 103,372 | 103,372 | 0 | 0 | p2 H_5's generator row
+n2304-kmax4096 | append | 251,077 -> 242,987 | 242,987 | 0 | 587,520 | p2 append-31, ring slot fresh
+n2304-kmax4096 | pathStored | 1,022,897 -> 1,161,662 | 1,160,815 | 847 | 6,658,560 | p2 stored-deposits-ascending.0, path slots fresh
+n2304-kmax4096 | exclusion1 | 1,059,755 -> 1,185,167 | 1,182,626 | 2,541 | 0 | p2 stored-exclusion.0, path slots overwritten
+n2304-kmax4096 | exclusion2 | 138,180 -> 428,852 | 428,852 | 0 | 0 | p2 frontier-exclusion-h31.0
+n2304-kmax4096 | codec1 | 355,710 -> 186,078 | 186,078 | 0 | 0 | every coefficient q - 1, 1 v leg(s), PqzPoolStmtLib.unpack
+n2304-kmax4096 | codec2 | 358,510 -> 195,772 | 195,772 | 0 | 0 | every coefficient q - 1, 2 v leg(s), PqzPoolStmtLib.unpack
+n2304-kmax4096 | hashMds | 141,629 -> 155,391 | 155,391 | 0 | 0 | mds H_5's generator row
+n2304-kmax4096 | hashP2 | 92,972 -> 106,744 | 106,744 | 0 | 0 | p2 H_5's generator row
+pathStored and exclusion1 rise (+138,765 / +125,412: L2's pathWrite copies the 32 siblings into memory and checks
+each twice, then builds the op input); exclusion2 rises to 428,852 (both PATH calls' inputs and answers, 2 x 2,144 B in
+and 2 x 2,048 B out, each sibling checked twice); the codec falls (PqzPoolStmtLib.unpack expands four lanes a word,
+the harness one coefficient at a time); a hash rises (+13,772: the external call to the hash library, cold, with its
+ABI copy). pool-ceilings.json regenerated; test_pool_ceilings.py: one pin moved, n2304 RAGEQUIT-HID A0C0L0U0 p2
+fndsa1024 on Solidity 6,208,086 -> 6,363,946 (E 648,682 -> 492,822: codec1 -169,632, hashP2 +13,772).
+
+Step 4b's price check (pqz-core/nethermind/runs/2026-12-13-t13-pool.py --check: the scheduled prices of
+chain/engine-pqz.json's pool schedule, equal to that script's outputs at n2304-kmax4096, against every shape's
+regenerated figure of its key, each with its kind; no timing run). No price is above a 7825-margin ceiling or a
+floor-bound figure. One line OVER, a ragequit's depositor kind, not a price:
+  n2304-kmax4096 op 12 RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin: an msig whose w registration admits from
+  10,106,129 to 10,195,070 is over its figure and under 2^24 (headroom under 2^24 at the top of the band 911,058);
+  the owner's accepted band (2026-12-13) starts at 10,119,901. The band's start moves by the hashP2 bound's rise
+  (13,772, L2's measured sponge). Not decided here: the band is the owner's (MSIG_PUB_BAND); question for the owner.
+The script's full output (every key, every shape, each with its kind):
+  n2048-kmax1024: passes [1, 2], 46 rows, poolSelftestGas 2,328,000, poolAppendMdsGas 63,000, poolAppendP2Gas 64,000, poolPathMdsGas 50,000, poolPathP2Gas 64,000
+  n2304-kmax4096: passes [1, 2, 3, 4, 7, 8], 46 rows, poolSelftestGas 2,439,000, poolAppendMdsGas 78,000, poolAppendP2Gas 90,000, poolPathMdsGas 71,000, poolPathP2Gas 87,000
+  n2560-kmax16384: passes [1, 2], 46 rows, poolSelftestGas 2,206,000, poolAppendMdsGas 74,000, poolAppendP2Gas 85,000, poolPathMdsGas 56,000, poolPathP2Gas 63,000
+  n2048-kmax1024: {'7825-margin per depositor kind': 8, '7825-margin resolved': 78}; smallest margin 899,362 (n2048-kmax1024 op 9 3d3bed26 584 WITHDRAW A1C0L1U0 p2 basic 7825-margin)
+    merged hidden withdraw (op 10), headroom = 2^24 - max(floor, regular) at n2048-kmax1024:
+      n2048-kmax1024 op 10 0c9f5cf3 33336 WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin: price 8,606,000 figure 11,448,799 floor 14,887,832 regular 12,934,417 headroom 1,889,384
+      n2048-kmax1024 op 10 0c9f5cf3 33368 WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin: price 8,262,000 figure 11,448,796 floor 14,887,832 regular 12,590,420 headroom 1,889,384
+      n2048-kmax1024 op 10 0c9f5cf3 33368 WITHDRAW-HIDDEN A0C1L0U0 mds pass 7825-margin: price 8,262,000 figure 11,419,100 floor 15,006,616 regular 12,620,116 headroom 1,770,600
+      n2048-kmax1024 op 10 0c9f5cf3 49848 WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin: price 8,309,000 figure 11,437,100 floor 14,893,976 regular 12,649,116 headroom 1,883,240
+      n2048-kmax1024 op 10 0c9f5cf3 49880 WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin: price 8,261,000 figure 11,437,097 floor 14,893,976 regular 12,601,119 headroom 1,883,240
+      n2048-kmax1024 op 10 0c9f5cf3 49880 WITHDRAW-HIDDEN A0C1L0U1 mds pass 7825-margin: price 8,261,000 figure 11,407,401 floor 15,012,760 regular 12,630,815 headroom 1,764,456
+      n2048-kmax1024 op 10 3d3bed26 33336 WITHDRAW-HIDDEN A0C0L0U0 p2 basic 7825-margin: price 9,519,000 figure 11,307,719 floor 15,444,888 regular 13,988,497 headroom 1,332,328
+      n2048-kmax1024 op 10 3d3bed26 33368 WITHDRAW-HIDDEN A0C1L0U0 p2 basic 7825-margin: price 9,388,000 figure 11,307,716 floor 15,444,888 regular 13,857,500 headroom 1,332,328
+      n2048-kmax1024 op 10 3d3bed26 33368 WITHDRAW-HIDDEN A0C1L0U0 p2 pass 7825-margin: price 9,388,000 figure 11,278,020 floor 15,563,672 regular 13,887,196 headroom 1,213,544
+      n2048-kmax1024 op 10 3d3bed26 49848 WITHDRAW-HIDDEN A0C0L0U1 p2 basic 7825-margin: price 9,511,000 figure 11,296,020 floor 15,451,032 regular 13,992,196 headroom 1,326,184
+      n2048-kmax1024 op 10 3d3bed26 49880 WITHDRAW-HIDDEN A0C1L0U1 p2 basic 7825-margin: price 9,556,000 figure 11,296,017 floor 15,451,032 regular 14,037,199 headroom 1,326,184
+      n2048-kmax1024 op 10 3d3bed26 49880 WITHDRAW-HIDDEN A0C1L0U1 p2 pass 7825-margin: price 9,556,000 figure 11,266,321 floor 15,569,816 regular 14,066,895 headroom 1,207,400
+    ragequit (op 12) per depositor kind, margin = figure - price (2^24: + 1,000,000) at n2048-kmax1024:
+      n2048-kmax1024 op 12 0c9f5cf3 480 RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin: price 2,328,000; fits: mldsa44 precompile 10,456,409, mldsa65 precompile 10,442,073, mldsa87 precompile 10,371,081, mldsa44 cache 6,406,409, mldsa65 cache 4,692,073, mldsa87 cache 1,771,081, fndsa512 solidity 8,184,569, fndsa1024 solidity 5,424,841; msig w <= 10,642,073 under its figure, <= 11,642,073 under 2^24, register admits <= 9,091,586
+      n2048-kmax1024 op 12 0c9f5cf3 480 RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin: price 2,328,000; fits: mldsa44 precompile 10,491,941, mldsa65 precompile 10,477,605, mldsa87 precompile 10,406,613, mldsa44 cache 6,441,941, mldsa65 cache 4,727,605, mldsa87 cache 1,806,613, fndsa512 solidity 8,220,101, fndsa1024 solidity 5,460,373; msig w <= 10,677,605 under its figure, <= 11,677,605 under 2^24, register admits <= 9,091,586
+      n2048-kmax1024 op 12 0c9f5cf3 33368 RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin: price 5,810,000; fits: mldsa44 precompile 5,843,171, mldsa65 precompile 5,828,835, mldsa87 precompile 5,757,843, mldsa44 cache 1,793,171, mldsa65 cache 78,835, fndsa512 solidity 3,571,331, fndsa1024 solidity 811,603; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,842,157 (2^24 -1,842,157); msig w <= 6,028,835 under its figure, <= 7,028,835 under 2^24, register admits <= 9,091,586; w above 6,028,835 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 0c9f5cf3 33368 RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin: price 5,810,000; fits: mldsa44 precompile 5,878,191, mldsa65 precompile 5,863,855, mldsa87 precompile 5,792,863, mldsa44 cache 1,828,191, mldsa65 cache 113,855, fndsa512 solidity 3,606,351, fndsa1024 solidity 846,623; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,807,137 (2^24 -1,807,137); msig w <= 6,063,855 under its figure, <= 7,063,855 under 2^24, register admits <= 9,091,586; w above 6,063,855 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 0c9f5cf3 49880 RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin: price 6,906,000; fits: mldsa44 precompile 4,735,472, mldsa65 precompile 4,721,136, mldsa87 precompile 4,650,144, mldsa44 cache 685,472, fndsa512 solidity 2,463,632; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -1,028,864 (2^24 -28,864), mldsa87 cache -3,949,856 (2^24 -2,949,856), fndsa1024 solidity -296,096 (2^24 703,904); msig w <= 4,921,136 under its figure, <= 5,921,136 under 2^24, register admits <= 9,091,586; w above 4,921,136 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 0c9f5cf3 49880 RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin: price 6,906,000; fits: mldsa44 precompile 4,770,492, mldsa65 precompile 4,756,156, mldsa87 precompile 4,685,164, mldsa44 cache 720,492, fndsa512 solidity 2,498,652; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -993,844 (2^24 6,156), mldsa87 cache -3,914,836 (2^24 -2,914,836), fndsa1024 solidity -261,076 (2^24 738,924); msig w <= 4,956,156 under its figure, <= 5,956,156 under 2^24, register admits <= 9,091,586; w above 4,956,156 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 3d3bed26 480 RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin: price 2,434,000; fits: mldsa44 precompile 10,399,056, mldsa65 precompile 10,384,720, mldsa87 precompile 10,313,728, mldsa44 cache 6,349,056, mldsa65 cache 4,634,720, mldsa87 cache 1,713,728, fndsa512 solidity 8,127,216, fndsa1024 solidity 5,367,488; msig w <= 10,584,720 under its figure, <= 11,584,720 under 2^24, register admits <= 9,091,586
+      n2048-kmax1024 op 12 3d3bed26 480 RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin: price 2,434,000; fits: mldsa44 precompile 10,434,588, mldsa65 precompile 10,420,252, mldsa87 precompile 10,349,260, mldsa44 cache 6,384,588, mldsa65 cache 4,670,252, mldsa87 cache 1,749,260, fndsa512 solidity 8,162,748, fndsa1024 solidity 5,403,020; msig w <= 10,620,252 under its figure, <= 11,620,252 under 2^24, register admits <= 9,091,586
+      n2048-kmax1024 op 12 3d3bed26 33368 RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin: price 5,877,000; fits: mldsa44 precompile 5,824,818, mldsa65 precompile 5,810,482, mldsa87 precompile 5,739,490, mldsa44 cache 1,774,818, mldsa65 cache 60,482, fndsa512 solidity 3,552,978, fndsa1024 solidity 793,250; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,860,510 (2^24 -1,860,510); msig w <= 6,010,482 under its figure, <= 7,010,482 under 2^24, register admits <= 9,091,586; w above 6,010,482 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 3d3bed26 33368 RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin: price 5,877,000; fits: mldsa44 precompile 5,859,838, mldsa65 precompile 5,845,502, mldsa87 precompile 5,774,510, mldsa44 cache 1,809,838, mldsa65 cache 95,502, fndsa512 solidity 3,587,998, fndsa1024 solidity 828,270; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,825,490 (2^24 -1,825,490); msig w <= 6,045,502 under its figure, <= 7,045,502 under 2^24, register admits <= 9,091,586; w above 6,045,502 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 3d3bed26 49880 RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin: price 5,568,000; fits: mldsa44 precompile 6,122,119, mldsa65 precompile 6,107,783, mldsa87 precompile 6,036,791, mldsa44 cache 2,072,119, mldsa65 cache 357,783, fndsa512 solidity 3,850,279, fndsa1024 solidity 1,090,551; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,563,209 (2^24 -1,563,209); msig w <= 6,307,783 under its figure, <= 7,307,783 under 2^24, register admits <= 9,091,586; w above 6,307,783 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2048-kmax1024 op 12 3d3bed26 49880 RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin: price 5,568,000; fits: mldsa44 precompile 6,157,139, mldsa65 precompile 6,142,803, mldsa87 precompile 6,071,811, mldsa44 cache 2,107,139, mldsa65 cache 392,803, fndsa512 solidity 3,885,299, fndsa1024 solidity 1,125,571; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa87 cache -2,528,189 (2^24 -1,528,189); msig w <= 6,342,803 under its figure, <= 7,342,803 under 2^24, register admits <= 9,091,586; w above 6,342,803 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+  n2304-kmax4096: {'7825-margin per depositor kind': 8, '7825-margin resolved': 70, 'floor-bound resolved': 8}; smallest margin 785,404 (n2304-kmax4096 op 9 0217a990 576 WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin)
+    OVER n2304-kmax4096 op 12 0217a990 480 RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin: msig: w 10,106,129 .. 10,195,070 over its figure, outside the owner's accepted band
+    merged hidden withdraw (op 10), headroom = 2^24 - max(floor, regular) at n2304-kmax4096:
+      n2304-kmax4096 op 10 0217a990 37432 WITHDRAW-HIDDEN A0C0L0U0 p2 basic floor-bound: price 10,420,000 figure 11,445,300 floor 16,135,064 regular 15,109,764 headroom 642,152
+      n2304-kmax4096 op 10 0217a990 37464 WITHDRAW-HIDDEN A0C1L0U0 p2 basic floor-bound: price 9,744,000 figure 11,548,008 floor 16,272,280 regular 14,468,272 headroom 504,936
+      n2304-kmax4096 op 10 0217a990 37464 WITHDRAW-HIDDEN A0C1L0U0 p2 pass floor-bound: price 9,744,000 figure 11,637,096 floor 16,391,064 regular 14,497,968 headroom 386,152
+      n2304-kmax4096 op 10 0217a990 55992 WITHDRAW-HIDDEN A0C0L0U1 p2 basic floor-bound: price 10,327,000 figure 11,472,200 floor 16,186,264 regular 15,041,064 headroom 590,952
+      n2304-kmax4096 op 10 0217a990 56024 WITHDRAW-HIDDEN A0C1L0U1 p2 basic floor-bound: price 9,932,000 figure 11,576,441 floor 16,325,528 regular 14,681,087 headroom 451,688
+      n2304-kmax4096 op 10 0217a990 56024 WITHDRAW-HIDDEN A0C1L0U1 p2 pass floor-bound: price 9,932,000 figure 11,665,529 floor 16,444,312 regular 14,710,783 headroom 332,904
+      n2304-kmax4096 op 10 1ac4d8e7 37432 WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin: price 8,772,000 figure 11,203,997 floor 15,719,320 regular 13,345,219 headroom 1,057,896
+      n2304-kmax4096 op 10 1ac4d8e7 37464 WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin: price 9,112,000 figure 11,203,994 floor 15,719,320 regular 13,685,222 headroom 1,057,896
+      n2304-kmax4096 op 10 1ac4d8e7 37464 WITHDRAW-HIDDEN A0C1L0U0 mds pass floor-bound: price 9,112,000 figure 11,235,186 floor 15,838,104 regular 13,714,918 headroom 939,112
+      n2304-kmax4096 op 10 1ac4d8e7 55992 WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin: price 8,893,000 figure 11,179,182 floor 15,772,568 regular 13,491,034 headroom 1,004,648
+      n2304-kmax4096 op 10 1ac4d8e7 56024 WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin: price 8,961,000 figure 11,179,179 floor 15,772,568 regular 13,559,037 headroom 1,004,648
+      n2304-kmax4096 op 10 1ac4d8e7 56024 WITHDRAW-HIDDEN A0C1L0U1 mds pass floor-bound: price 8,961,000 figure 11,263,619 floor 15,891,352 regular 13,588,733 headroom 885,864
+    ragequit (op 12) per depositor kind, margin = figure - price (2^24: + 1,000,000) at n2304-kmax4096:
+      n2304-kmax4096 op 12 0217a990 480 RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin: price 2,627,000; fits: mldsa44 precompile 9,920,464, mldsa65 precompile 9,906,128, mldsa87 precompile 9,835,136, mldsa44 cache 5,870,464, mldsa65 cache 4,156,128, mldsa87 cache 1,235,136, fndsa512 solidity 7,648,624, fndsa1024 solidity 4,888,896; msig w <= 10,106,128 under its figure, <= 11,106,128 under 2^24, register admits <= 10,195,070
+      n2304-kmax4096 op 12 0217a990 480 RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin: price 2,627,000; fits: mldsa44 precompile 9,955,484, mldsa65 precompile 9,941,148, mldsa87 precompile 9,870,156, mldsa44 cache 5,905,484, mldsa65 cache 4,191,148, mldsa87 cache 1,270,156, fndsa512 solidity 7,683,644, fndsa1024 solidity 4,923,916; msig w <= 10,141,148 under its figure, <= 11,141,148 under 2^24, register admits <= 10,195,070; w 10,141,149 .. 10,195,070 over its figure, under 2^24: accepted (owner 2026-12-13)
+      n2304-kmax4096 op 12 0217a990 37464 RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin: price 6,605,000; fits: mldsa44 precompile 4,790,514, mldsa65 precompile 4,776,178, mldsa87 precompile 4,705,186, mldsa44 cache 740,514, fndsa512 solidity 2,518,674; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -973,822 (2^24 26,178), mldsa87 cache -3,894,814 (2^24 -2,894,814), fndsa1024 solidity -241,054 (2^24 758,946); msig w <= 4,976,178 under its figure, <= 5,976,178 under 2^24, register admits <= 10,195,070; w above 4,976,178 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 0217a990 37464 RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin: price 6,605,000; fits: mldsa44 precompile 4,825,534, mldsa65 precompile 4,811,198, mldsa87 precompile 4,740,206, mldsa44 cache 775,534, fndsa512 solidity 2,553,694; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -938,802 (2^24 61,198), mldsa87 cache -3,859,794 (2^24 -2,859,794), fndsa1024 solidity -206,034 (2^24 793,966); msig w <= 5,011,198 under its figure, <= 6,011,198 under 2^24, register admits <= 10,195,070; w above 5,011,198 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 0217a990 56024 RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin: price 6,105,000; fits: mldsa44 precompile 5,277,544, mldsa65 precompile 5,263,208, mldsa87 precompile 5,192,216, mldsa44 cache 1,227,544, fndsa512 solidity 3,005,704, fndsa1024 solidity 245,976; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -486,792 (2^24 513,208), mldsa87 cache -3,407,784 (2^24 -2,407,784); msig w <= 5,463,208 under its figure, <= 6,463,208 under 2^24, register admits <= 10,195,070; w above 5,463,208 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 0217a990 56024 RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin: price 6,105,000; fits: mldsa44 precompile 5,312,564, mldsa65 precompile 5,298,228, mldsa87 precompile 5,227,236, mldsa44 cache 1,262,564, fndsa512 solidity 3,040,724, fndsa1024 solidity 280,996; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -451,772 (2^24 548,228), mldsa87 cache -3,372,764 (2^24 -2,372,764); msig w <= 5,498,228 under its figure, <= 6,498,228 under 2^24, register admits <= 10,195,070; w above 5,498,228 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 1ac4d8e7 480 RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin: price 2,439,000; fits: mldsa44 precompile 10,094,837, mldsa65 precompile 10,080,501, mldsa87 precompile 10,009,509, mldsa44 cache 6,044,837, mldsa65 cache 4,330,501, mldsa87 cache 1,409,509, fndsa512 solidity 7,822,997, fndsa1024 solidity 5,063,269; msig w <= 10,280,501 under its figure, <= 11,280,501 under 2^24, register admits <= 10,195,070
+      n2304-kmax4096 op 12 1ac4d8e7 480 RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin: price 2,439,000; fits: mldsa44 precompile 10,094,837, mldsa65 precompile 10,080,501, mldsa87 precompile 10,009,509, mldsa44 cache 6,044,837, mldsa65 cache 4,330,501, mldsa87 cache 1,409,509, fndsa512 solidity 7,822,997, fndsa1024 solidity 5,063,269; msig w <= 10,280,501 under its figure, <= 11,280,501 under 2^24, register admits <= 10,195,070
+      n2304-kmax4096 op 12 1ac4d8e7 37464 RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin: price 6,123,000; fits: mldsa44 precompile 5,258,887, mldsa65 precompile 5,244,551, mldsa87 precompile 5,173,559, mldsa44 cache 1,208,887, fndsa512 solidity 2,987,047, fndsa1024 solidity 227,319; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -505,449 (2^24 494,551), mldsa87 cache -3,426,441 (2^24 -2,426,441); msig w <= 5,444,551 under its figure, <= 6,444,551 under 2^24, register admits <= 10,195,070; w above 5,444,551 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 1ac4d8e7 37464 RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin: price 6,123,000; fits: mldsa44 precompile 5,258,887, mldsa65 precompile 5,244,551, mldsa87 precompile 5,173,559, mldsa44 cache 1,208,887, fndsa512 solidity 2,987,047, fndsa1024 solidity 227,319; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -505,449 (2^24 494,551), mldsa87 cache -3,426,441 (2^24 -2,426,441); msig w <= 5,444,551 under its figure, <= 6,444,551 under 2^24, register admits <= 10,195,070; w above 5,444,551 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 1ac4d8e7 56024 RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin: price 6,309,000; fits: mldsa44 precompile 5,059,917, mldsa65 precompile 5,045,581, mldsa87 precompile 4,974,589, mldsa44 cache 1,009,917, fndsa512 solidity 2,788,077, fndsa1024 solidity 28,349; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -704,419 (2^24 295,581), mldsa87 cache -3,625,411 (2^24 -2,625,411); msig w <= 5,245,581 under its figure, <= 6,245,581 under 2^24, register admits <= 10,195,070; w above 5,245,581 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+      n2304-kmax4096 op 12 1ac4d8e7 56024 RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin: price 6,309,000; fits: mldsa44 precompile 5,059,917, mldsa65 precompile 5,045,581, mldsa87 precompile 4,974,589, mldsa44 cache 1,009,917, fndsa512 solidity 2,788,077, fndsa1024 solidity 28,349; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -704,419 (2^24 295,581), mldsa87 cache -3,625,411 (2^24 -2,625,411); msig w <= 5,245,581 under its figure, <= 6,245,581 under 2^24, register admits <= 10,195,070; w above 5,245,581 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
+  shapes over a figure: 1
+  t13-pool: ok

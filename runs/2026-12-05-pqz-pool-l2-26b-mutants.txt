@@ -1,0 +1,5 @@
+# 26b mutants at commit 74c3bf0dc (name | outcome | test)
+bounds-check-skips-l2 | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py BoundsL2.test_check_holds_l2_figures
+bounds-l2-state-in-regular | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolBounds.t.sol --match-test test_bounds_pathStored
+bounds-l2-exclusion-epoch-outside | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolBounds.t.sol --match-test test_bounds_exclusion1
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

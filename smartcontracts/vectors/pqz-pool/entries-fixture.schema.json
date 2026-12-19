@@ -1,0 +1,71 @@
+{
+  "comment": "The fields of entries-fixture.json (pqz-pool L2 plan, controller call 5; Task 9 Step 3b; controller Q3 of 2026-12-14 adds the depositor's op-1 account and the token's op-1 words; T10-7, a Task 9 follow-up, adds each token's holder keys). One row per field: its name, its type and the token or registry view it is read from. The forge writer (smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol) and the stage `pqz-pool-vectors entries --check` both refuse a file with a field missing, unknown or of another type. Types: uint8, uint16, uint32, uint64 are JSON numbers; uint256 a decimal string; bytes32, address and bytes 0x-prefixed lowercase hex strings; bool, string as in JSON; T[] a JSON array of T; an object type names its own section below. UNAUDITED.",
+  "top": [
+    {"name": "comment", "type": "string", "source": "the writer: generator, status and the token combinations (controller Q2)"},
+    {"name": "set", "type": "string", "source": "PqzSet.NAME"},
+    {"name": "chainId", "type": "uint64", "source": "block.chainid"},
+    {"name": "chainUid", "type": "bytes32", "source": "the chain uid of the PQZ env (ChainEnvCode.chainUid of the tokens)"},
+    {"name": "registry", "type": "address", "source": "the UA registry of the PQZ env"},
+    {"name": "tokens", "type": "Token[]", "source": "the fixture tokens, in creation order"},
+    {"name": "uas", "type": "UA[]", "source": "the test UAs the rows name"}
+  ],
+  "Token": [
+    {"name": "variant", "type": "string", "source": "the stable name of the token's combination (kind, verify mode, matrix, A C L U letters, association mode)"},
+    {"name": "kind", "type": "uint8", "source": "IOpenFactory.TokenKind of the creation"},
+    {"name": "address", "type": "address", "source": "the factory's createToken"},
+    {"name": "create3Salt", "type": "bytes32", "source": "keccak256(variant), the createToken salt"},
+    {"name": "domainSeparator", "type": "bytes32", "source": "token.eip712Domain(), EIP-712 domain separator"},
+    {"name": "verifyMode", "type": "uint8", "source": "token.pqzVerifyConfig().pqzVerifyMode (0 PRECOMPILE, 1 OFFCHAIN)"},
+    {"name": "auditorMode", "type": "uint8", "source": "token.auditorMode() (the letter U: not NONE)"},
+    {"name": "valuePsid", "type": "bytes32", "source": "token.proofSystemId(): the op-1 id a step-1 row's statement carries (PQP-0061)"},
+    {"name": "verifierFee", "type": "uint64", "source": "token.pqzVerifyConfig().verifierFee (step 1's direct binding on an OFFCHAIN token, PqzCore._bindMode)"},
+    {"name": "opening", "type": "bool", "source": "token.pqzVerifyConfig().pqzOpening (an opening token's step 1 is R_TXS)"},
+    {"name": "poolConfig", "type": "PoolConfig", "source": "token.poolConfig()"},
+    {"name": "pi", "type": "uint256[]", "source": "token.poolConstant(), six words"},
+    {"name": "poolPsid", "type": "bytes32", "source": "token.poolPsid()"},
+    {"name": "sinkPointerDataHash", "type": "bytes32", "source": "keccak256 of the code of token.poolSink()'s pointer after its STOP byte (the sink key's bytes)"},
+    {"name": "withdrawForm", "type": "uint8", "source": "token.poolWithdrawForm()"},
+    {"name": "assocStep", "type": "uint8", "source": "token.poolAssocStep()"},
+    {"name": "auditorUA", "type": "bytes32", "source": "token.auditorUA()"},
+    {"name": "auditorEpoch", "type": "uint32", "source": "token.auditorState().epoch"},
+    {"name": "shieldScale", "type": "uint256", "source": "token.shieldScale()"},
+    {"name": "depositor", "type": "Account", "source": "the depositor's op-1 account on this token (controller Q3)"},
+    {"name": "holderKeys", "type": "HolderKey[]", "source": "the PQZ key the token reads for each of uas[] (PqzCore._keyOf, CTR-PQZ-0037): empty on a PRECOMPILE token (uas[].pqzKey, the registry key, applies); on an OFFCHAIN token one row per uas[] UA, in its order, the scoped record (T10-7)"}
+  ],
+  "PoolConfig": [
+    {"name": "mode", "type": "uint8", "source": "poolConfig().mode"},
+    {"name": "hashMatrix", "type": "uint8", "source": "poolConfig().hashMatrix"},
+    {"name": "hashKind", "type": "uint8", "source": "poolConfig().hashKind"},
+    {"name": "ragequitMode", "type": "uint8", "source": "poolConfig().ragequitMode"},
+    {"name": "associationMode", "type": "uint8", "source": "poolConfig().associationMode"},
+    {"name": "aspUA", "type": "bytes32", "source": "poolConfig().aspUA"},
+    {"name": "auditorLink", "type": "bool", "source": "poolConfig().auditorLink"},
+    {"name": "denominations", "type": "uint64[]", "source": "poolConfig().denominations"},
+    {"name": "maxFee", "type": "uint64", "source": "poolConfig().maxFee"}
+  ],
+  "Account": [
+    {"name": "ua", "type": "bytes32", "source": "the depositor UA (one of uas[])"},
+    {"name": "keyVersion", "type": "uint64", "source": "the version of the key the token reads (PqzCore._keyOf): registry.pqzKeyOf(ua).version on a PRECOMPILE token, registry.pqzScopedKeyOf(ua, scope).version on an OFFCHAIN token"},
+    {"name": "sendCounter", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).sendCounter (op 1's counter; per token)"},
+    {"name": "pendingCount", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).pendingCount"},
+    {"name": "rolled", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).rolled"},
+    {"name": "floor", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).floor"},
+    {"name": "accUnits", "type": "uint32", "source": "token.pqzAccount(ua, keyVersion).accUnits"},
+    {"name": "acc", "type": "bytes", "source": "token.pqzAcc(ua, keyVersion): the settled acc (u, v), empty for Trivial(0)"},
+    {"name": "pending", "type": "bytes[]", "source": "token.pqzPendingCt(ua, keyVersion, i) for i in [rolled, pendingCount)"}
+  ],
+  "UA": [
+    {"name": "ua", "type": "bytes32", "source": "the registry's id"},
+    {"name": "seedLabel", "type": "string", "source": "the fixed seed the test UA is made from"},
+    {"name": "kind", "type": "uint16", "source": "registry.kindOf(ua)"},
+    {"name": "signingKeyHash", "type": "bytes32", "source": "keccak256 of the UA's signing public key"},
+    {"name": "pqzKey", "type": "bytes", "source": "the PQZ key: the code of registry.pqzKeyOf(ua).ptr after its STOP byte"},
+    {"name": "pqzKeyVersion", "type": "uint64", "source": "registry.pqzKeyOf(ua).version"}
+  ],
+  "HolderKey": [
+    {"name": "ua", "type": "bytes32", "source": "one of uas[]"},
+    {"name": "scope", "type": "address", "source": "the token when pqzVerifyConfig().pqzOwnKey (offchain-token), else address(0) (offchain-shared)"},
+    {"name": "pqzKey", "type": "bytes", "source": "the code of registry.pqzScopedKeyOf(ua, scope).ptr after its STOP byte"},
+    {"name": "pqzKeyVersion", "type": "uint64", "source": "registry.pqzScopedKeyOf(ua, scope).version"}
+  ]
+}

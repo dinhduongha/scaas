@@ -51,7 +51,7 @@ n2816-kmax65536 | false | no pool
 step | commit | rc | counts
 vendor.sh check | 1eacb44f7 | 0 | falcon-rs-0.4.0, openzeppelin-contracts-5.7.0, forge-std-1.17.0 and both lib links OK
 G-default local | 1eacb44f7 | 143 | at-set.sh n2304-kmax4096 test (one solc run over src, test and script) killed by the OOM killer inside the 3 GB capped scope while compiling 768 files; lanes.sh's header states that one solc run over all three exceeds a 4 GB cap. Not a test result.
-G-default on CI | 4c036bb86 | pending | PR #87's CI run https://github.com/dinhduongha/scaas/actions/runs/49119411246 on its head 4c036bb86, whose tree differs from 1eacb44f7 in 6 docs files only: contract-evm n2048-kmax1024 success, n2816-kmax65536 success; n2304-kmax4096 and n2560-kmax16384 in progress at this commit (their result is appended here when complete)
+G-default on CI | 4c036bb86 | 0 | PR #87's CI run https://github.com/dinhduongha/scaas/actions/runs/49119411246 on its head 4c036bb86, whose tree differs from 1eacb44f7 in 6 docs files only: contract-evm green at the four sets; n2304-kmax4096 (the default set, every forge directory): 546 suites, 5,438 passed, 0 failed, 18 skipped, plus its isolate and gas runs; n2048-kmax1024 534 suites, 5,406 passed, 0 failed, 15 skipped; n2560-kmax16384 and n2816-kmax65536 green (job results)
 
 ## The final core-tree pqz-gate (post-check)
 

@@ -44,7 +44,6 @@ import forkcheck as F  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 
 E.log = lambda s: (print(s, file=sys.stderr, flush=True), E.LOG.append(s))  # e2e.py's lines off stdout
-E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
 
 # DeployBase._pqKind / _pqName / _pqPrecompileCap, index j
 KINDS = ((0x0130, "mldsa44"), (0x0131, "mldsa65"), (0x0134, "mldsa87"), (0x0132, "fndsa512"), (0x0135, "fndsa1024"))
@@ -345,7 +344,17 @@ def pqz_init():
 
 
 def run(nodes, key, agree=False, env=os.environ):
+    """The chain step over `nodes`. E.rpc is the caller's again when it ends, however it ends: an importer's own wrapper
+    (pq.py's and pqzpool.py's records) keeps reading what follows."""
+    held = E.rpc
     E.rpc = lambda method, params=(): first(nodes, method, params)
+    try:
+        _run(nodes, key, agree, env)
+    finally:
+        E.rpc = held
+
+
+def _run(nodes, key, agree, env):
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
@@ -407,6 +416,8 @@ def run(nodes, key, agree=False, env=os.environ):
 
 
 def main(argv):
+    # the script's artifact directory; an importer (e2e.py's run) keeps its own, validated one (L2 review G-6)
+    E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
     if argv[:1] == ["address"]:
         print(wrapper_address(int(argv[1]), argv[2].lower(), int(argv[3])))
         return

@@ -300,6 +300,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolRagequit", &["zether"]),
     // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
     ("mtxPoolSetAspRoot", &["zether"]),
+    // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxPoolDepositHidden", &["pqz"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";

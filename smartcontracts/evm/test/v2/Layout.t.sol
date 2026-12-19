@@ -19,6 +19,7 @@ import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
 import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
+import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
 
 library NamespaceProbeIds {
     bytes32 internal constant U = 0xcafe00000000000000000000000000000000000000000000000000000000a11a;
@@ -194,6 +195,105 @@ contract AdminProbe is UAAdmin {
     function poke() external {
         AdminStorage storage s = _adminStorage();
         (s.admin, s.pendingAdmin, s.adminGeneration) = (NamespaceProbeIds.U, NamespaceProbeIds.V, 0x12345678);
+    }
+}
+
+/// Writes the PQZ pool's fields (`scaas.pqz.pool`, PQP-0004, PQP-0009) through `PqzPoolStore.layout()`.
+contract PqzPoolProbe {
+    bytes32 internal constant U = NamespaceProbeIds.U;
+
+    function poke() external {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzPoolStore.Deposit storage d = l.deposits[7];
+        PqzPoolStore.Spend storage sp = l.spends[U];
+        PqzPoolStore.StepA storage a = l.stepA[U];
+        PqzPoolStore.Delivery storage dl = l.deliveries[7];
+        PqzPoolStore.Link storage k = l.links[U];
+        l.notes.nextIndex = 0x51;
+        l.notes.reservedLeaves = 0x52;
+        l.notes.rootCount = 0x53;
+        l.notes.frontier[0].w0 = 0x54;
+        l.notes.frontier[31].w1 = 0x55;
+        l.notes.roots[0].w0 = 0x56;
+        l.notes.roots[29].w1 = 0x57;
+        l.notes.leaves[7].w1 = 0x58;
+        l.depositCount = 0x59;
+        l.deliveryCount = 0x5a;
+        l.assocEpoch = 0x5b;
+        l.aspSeq = 0x5c;
+        d.depositor = U;
+        d.entryRef = bytes32(uint256(0x61));
+        d.commitment.w0 = 0x62;
+        d.commitment.w1 = 0x63;
+        d.salt = bytes16(uint128(0x64));
+        d.sendCounter = 0x65;
+        d.keyVersion = 0x66;
+        d.denomination = 0x67;
+        d.leafIndex = 0x68;
+        d.source = 2;
+        d.status = 1;
+        d.excluded = true;
+        l.depositsOf[U].push(1);
+        l.depositsOf[U].push(2);
+        l.depositsOf[U].push(3);
+        sp.outBlob = address(0xB0B);
+        sp.auditorEpoch = 0x71;
+        sp.w = 0x72;
+        sp.salt = bytes16(uint128(0x73));
+        sp.fee = 0x74;
+        sp.changeIndex = 0x75;
+        sp.kind = 3;
+        sp.vMemo[0] = 0x76;
+        sp.vMemo[1] = 0x77;
+        sp.recipient = bytes32(uint256(0x78));
+        sp.feeRecipient = bytes32(uint256(0x79));
+        a.cw.w0 = 0x81;
+        a.cw.w1 = 0x82;
+        a.recipient = bytes32(uint256(0x83));
+        a.wMemo = bytes8(uint64(0x84));
+        a.feeB = 0x85;
+        a.auditorEpoch = 0x86;
+        a.consumed = true;
+        l.completedDeposit.push(1);
+        l.completedDeposit.push(2);
+        l.spendKey.push(U);
+        for (uint8 i = 1; i <= 4; ++i) {
+            l.spendEvent.push(i);
+        }
+        dl.leafIndex = 0x91;
+        dl.depositNo = 0x92;
+        dl.pointer = address(0xC0C);
+        k.linkCommit.w0 = 0xa1;
+        k.linkCommit.w1 = 0xa2;
+        k.blob = address(0xD0D);
+        k.feeL = 0xa3;
+        k.auditorEpoch = 0xa4;
+        k.linked = true;
+        k.keyVersion = 0xa5;
+        l.assoc.nextIndex = 0xb1;
+        l.assoc.frontier[0].w0 = 0xb2;
+        l.assoc.roots[0].w0 = 0xb3;
+        l.assoc.leaves[7].w0 = 0xb4;
+        l.assocNodes[3][5].w1 = 0xb5;
+        l.aspRoots[0].w0 = 0xb6;
+        l.aspRoots[29].w1 = 0xb7;
+        l.pi[0] = 0xc1;
+        l.pi[5] = 0xc2;
+        l.config.mode = 1;
+        (l.config.hashMatrix, l.config.hashKind, l.config.ragequitMode) = (0xe6, 0xe7, 0xe8); // review B-5
+        l.config.associationMode = 2;
+        l.config.aspUA = U;
+        l.config.auditorLink = true;
+        l.config.denominations.push(0xd1);
+        l.config.denominations.push(0xd2);
+        l.config.maxFee = 0xd3;
+        l.on = true;
+        l.sinkPointer = address(0xe1);
+        l.withdrawForm = 2;
+        l.assocStep = 1;
+        l.psid = bytes32(uint256(0xe2));
+        PqzPoolStore.SinkCredit storage sc = l.sinkCredit[7];
+        (sc.blob, sc.uOff, sc.vOff, sc.consumed) = (address(0xe3), 0xe4, 0xe5, true);
     }
 }
 
@@ -736,6 +836,109 @@ contract LayoutTest is V2Fixture {
 
     /// Thứ indexer thật sự đọc (ERC-7201 `scaas.underlying`): chân i ở `keccak256(i ‖ NS)`: `token`, `+ 1` `num ‖ den`,
     /// `+ 2` `reserve`; `legCount` là byte thấp của `NS + 3`.
+    /// PQP-0004: the pool's namespace is ERC-7201 of `scaas.pqz.pool`, the store's constant
+    function test_namespaceSlotIsPinned() public pure {
+        bytes32 root = keccak256(abi.encode(uint256(keccak256("scaas.pqz.pool")) - 1)) & ~bytes32(uint256(0xff));
+        assertEq(PqzPoolStore.SLOT, root);
+    }
+
+    /// PQP-0004, PQP-0009: every field of `scaas.pqz.pool` at its pinned slot, inner slot, byte and width (the JSON
+    /// row `pqzPool`), read with `vm.load` after a write through `PqzPoolStore.layout()`
+    function test_layoutIsPinned() public {
+        PqzPoolProbe p = new PqzPoolProbe();
+        p.poke();
+        uint256 u = uint256(NamespaceProbeIds.U);
+        F[] memory f = new F[](83);
+        f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
+        f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
+        f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
+        f[3] = F("notes.frontier[0].w0", 0, 0, 0x54, 32);
+        f[4] = F("notes.frontier[31].w1", 0, 0, 0x55, 32);
+        f[5] = F("notes.roots[0].w0", 0, 0, 0x56, 32);
+        f[6] = F("notes.roots[29].w1", 0, 0, 0x57, 32);
+        f[7] = F("notes.leaves[7].w1", 7, 0, 0x58, 32);
+        f[8] = F("depositCount", 0, 0, 0x59, 8);
+        f[9] = F("deliveryCount", 0, 0, 0x5a, 8);
+        f[10] = F("assocEpoch", 0, 0, 0x5b, 8);
+        f[11] = F("aspSeq", 0, 0, 0x5c, 8);
+        f[12] = F("deposits[7].depositor", 7, 0, u, 32);
+        f[13] = F("deposits[7].entryRef", 7, 0, 0x61, 32);
+        f[14] = F("deposits[7].commitment.w0", 7, 0, 0x62, 32);
+        f[15] = F("deposits[7].commitment.w1", 7, 0, 0x63, 32);
+        f[16] = F("deposits[7].salt", 7, 0, 0x64, 16);
+        f[17] = F("deposits[7].sendCounter", 7, 0, 0x65, 8);
+        f[18] = F("deposits[7].keyVersion", 7, 0, 0x66, 8);
+        f[19] = F("deposits[7].denomination", 7, 0, 0x67, 8);
+        f[20] = F("deposits[7].leafIndex", 7, 0, 0x68, 4);
+        f[21] = F("deposits[7].source", 7, 0, 0x2, 1);
+        f[22] = F("deposits[7].status", 7, 0, 0x1, 1);
+        f[23] = F("deposits[7].excluded", 7, 0, 0x1, 1);
+        f[24] = F("depositsOf[U].length", u, 0, 0x3, 32);
+        f[25] = F("spends[U].outBlob", u, 0, 0xb0b, 20);
+        f[26] = F("spends[U].auditorEpoch", u, 0, 0x71, 4);
+        f[27] = F("spends[U].w", u, 0, 0x72, 8);
+        f[28] = F("spends[U].salt", u, 0, 0x73, 16);
+        f[29] = F("spends[U].fee", u, 0, 0x74, 8);
+        f[30] = F("spends[U].changeIndex", u, 0, 0x75, 4);
+        f[31] = F("spends[U].kind", u, 0, 0x3, 1);
+        f[32] = F("spends[U].vMemo[0]", u, 0, 0x76, 8);
+        f[33] = F("spends[U].vMemo[1]", u, 0, 0x77, 8);
+        f[34] = F("spends[U].recipient", u, 0, 0x78, 32);
+        f[35] = F("spends[U].feeRecipient", u, 0, 0x79, 32);
+        f[36] = F("stepA[U].cw.w0", u, 0, 0x81, 32);
+        f[37] = F("stepA[U].cw.w1", u, 0, 0x82, 32);
+        f[38] = F("stepA[U].recipient", u, 0, 0x83, 32);
+        f[39] = F("stepA[U].wMemo", u, 0, 0x84, 8);
+        f[40] = F("stepA[U].feeB", u, 0, 0x85, 8);
+        f[41] = F("stepA[U].auditorEpoch", u, 0, 0x86, 4);
+        f[42] = F("stepA[U].consumed", u, 0, 0x1, 1);
+        f[43] = F("completedDeposit.length", 0, 0, 0x2, 32);
+        f[44] = F("spendKey.length", 0, 0, 0x1, 32);
+        f[45] = F("spendEvent.length", 0, 0, 0x4, 32);
+        f[46] = F("deliveries[7].leafIndex", 7, 0, 0x91, 4);
+        f[47] = F("deliveries[7].depositNo", 7, 0, 0x92, 8);
+        f[48] = F("deliveries[7].pointer", 7, 0, 0xc0c, 20);
+        f[49] = F("links[U].linkCommit.w0", u, 0, 0xa1, 32);
+        f[50] = F("links[U].linkCommit.w1", u, 0, 0xa2, 32);
+        f[51] = F("links[U].blob", u, 0, 0xd0d, 20);
+        f[52] = F("links[U].feeL", u, 0, 0xa3, 8);
+        f[53] = F("links[U].auditorEpoch", u, 0, 0xa4, 4);
+        f[54] = F("links[U].linked", u, 0, 0x1, 1);
+        f[55] = F("links[U].keyVersion", u, 0, 0xa5, 8);
+        f[56] = F("assoc.nextIndex", 0, 0, 0xb1, 8);
+        f[57] = F("assoc.frontier[0].w0", 0, 0, 0xb2, 32);
+        f[58] = F("assoc.roots[0].w0", 0, 0, 0xb3, 32);
+        f[59] = F("assoc.leaves[7].w0", 7, 0, 0xb4, 32);
+        f[60] = F("assocNodes[3][5].w1", 3, 5, 0xb5, 32);
+        f[61] = F("aspRoots[0].w0", 0, 0, 0xb6, 32);
+        f[62] = F("aspRoots[29].w1", 0, 0, 0xb7, 32);
+        f[63] = F("pi[0]", 0, 0, 0xc1, 8);
+        f[64] = F("pi[5]", 0, 0, 0xc2, 8);
+        // pqz-pool L2 Task 6 (PQP-0001, PQP-0002): the field as created and the resolved answer, appended
+        f[65] = F("config.mode", 0, 0, 0x1, 1);
+        f[66] = F("config.associationMode", 0, 0, 0x2, 1);
+        f[67] = F("config.aspUA", 0, 0, u, 32);
+        f[68] = F("config.auditorLink", 0, 0, 0x1, 1);
+        f[69] = F("config.denominations.length", 0, 0, 0x2, 32);
+        f[70] = F("config.maxFee", 0, 0, 0xd3, 8);
+        f[71] = F("on", 0, 0, 0x1, 1);
+        // pqz-pool L2 Task 7 (PQP-0003, PQP-0005): what `initialize` fixes on a pool token, appended
+        f[72] = F("sinkPointer", 0, 0, 0xe1, 20);
+        f[73] = F("withdrawForm", 0, 0, 0x2, 1);
+        f[74] = F("assocStep", 0, 0, 0x1, 1);
+        f[75] = F("psid", 0, 0, 0xe2, 32);
+        // pqz-pool L2 Task 10 (PQP-0005): the sink records, appended
+        f[76] = F("sinkCredit[7].blob", 7, 0, 0xe3, 20);
+        f[77] = F("sinkCredit[7].uOff", 7, 0, 0xe4, 2);
+        f[78] = F("sinkCredit[7].vOff", 7, 0, 0xe5, 2);
+        f[79] = F("sinkCredit[7].consumed", 7, 0, 0x1, 1);
+        // the three bytes between `mode` and `associationMode` (review B-5), appended
+        f[80] = F("config.hashMatrix", 0, 0, 0xe6, 1);
+        f[81] = F("config.hashKind", 0, 0, 0xe7, 1);
+        f[82] = F("config.ragequitMode", 0, 0, 0xe8, 1);
+        _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
+    }
+
     function test_reserveSlotIsWhereIndexersReadIt() public {
         MockERC20 u = new MockERC20("U", "U", 6);
         WrappedToken t = _single(address(u), 6, 3, 7, _fixedRate());

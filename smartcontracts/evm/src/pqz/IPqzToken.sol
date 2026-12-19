@@ -190,6 +190,13 @@ interface IPqzToken is IConfidentialToken {
     event PqzSkipped(bytes32 indexed ua, uint64 indexed keyVersion, uint64 index);
 
     error BadInit();
+    /// @notice PWR-0016, the publish order on-chain (a kind 4 / 5 pool release's `validateEnv` under an env with a
+    ///         verifier): the env's verifier not bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; op 6 is not asked,
+    ///         PWR-0016's Change of 2026-12-16); op 15 failing (a starved call too); op 15 answered with anything but
+    ///         the set's `POOL_SELFTEST`.
+    error PublishEnvVerifierNoPrecompile();
+    error PublishPrecompileUnread();
+    error PublishPoolScheduleNotInForce();
     /// @notice CTR-PQZ-0039 / CTR-PQZ-0014's Change: an op the token's class does not offer (op 7 and the `RECEIVER_X` / `AUDITOR`
     ///         disclosures on an opening token; the signed rollover on a token without the opening).
     error OpUnsupported();
@@ -281,9 +288,13 @@ interface IPqzToken is IConfidentialToken {
     error PqzVerifyConfigInvalid();
     /// @notice A derived verifier not registered on this chain's registry (`kindOf = 0`).
     error PqzVerifierUnregistered(bytes32 ua);
-    /// @notice A verifier (or an `msig` verifier's member) of a kind outside spec §4.1's table: `mldsa87`, the EIP-2537 and
-    ///         bn254 kinds, `zether-bls12381`, a native id with code (`EVM_CONTRACT`), a nested `msig`, ...
+    /// @notice A verifier (or an `msig` verifier's member) of a kind outside spec §4.1's table: the EIP-2537 and bn254
+    ///         kinds, `zether-bls12381`, a native id with code (`EVM_CONTRACT`), a nested `msig`, ...
     error PqzVerifierKind(uint16 kind);
+    /// @notice A verifier whose verdict check cannot fit one transaction with the costliest verdict entry (CTR-PQZ-0028's
+    ///         Change of 2026-12-16): `W + ⌊W / 63⌋ + 5,000 + REST + 16·A > txGasCap()` or `REST_FLOOR + 64·A > txGasCap()`,
+    ///         taken at init, a proposal and a confirm.
+    error PqzVerifierGas();
     /// @notice A fixed verifier: no transfer, no revocation (owner 2026-11-06, Q1).
     error PqzVerifierFixed();
     /// @notice A transfer to the current verifier.

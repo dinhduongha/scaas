@@ -252,7 +252,8 @@ class PoolCeilings(unittest.TestCase):
 
     def test_solidity_hashes_in_execution(self):
         """final review C-2: every entry that builds its statement's label from the deposit record carries H_6 once, the
-        stored-node step 2 its association leaf's H_5 once more, at its matrix's bound; no other entry a hash"""
+        stored-node step 2 its association leaf's H_6 again and H_5 (PqzPoolExitLib.assocLeaf, review D-2), each at its
+        matrix's bound; no other entry a hash"""
         ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
         b = self.bounds()
         j = P.compute(prices=ps, bounds=b)
@@ -263,7 +264,7 @@ class PoolCeilings(unittest.TestCase):
                 if rel in ("NOTE-IN", "RAGEQUIT-PUB", "RAGEQUIT-HID"):
                     want.append(("H_6(label) in Solidity", g))
                 if sh == "assoc-step-2":
-                    want.append(("H_5(association leaf) in Solidity", g))
+                    want += [("H_6(label) in Solidity", g), ("H_5(association leaf) in Solidity", g)]
                 got = [(e["item"], e["gas"]) for e in x["execution"] if e["item"].endswith("in Solidity")]
                 self.assertEqual(got, want, f"{s} {rel} {fl} {mx} {sh}")
 
@@ -380,17 +381,18 @@ class PoolCeilings(unittest.TestCase):
                     n += 1
                 ms = x["msig"]
                 self.assertEqual(ms["figureBeforeAuth"], P.figure(x["kind"], x["calldata"], base), (s, rel, fl, mx))
-                self.assertEqual(ms["registrableW"], {N2048: 9_091_586, N2304: 10_195_070}[s])
+                self.assertEqual(ms["registrableW"], {N2048: 9_090_601, N2304: 10_195_070}[s])
                 if rel == "RAGEQUIT-PUB":
                     self.assertEqual(x["figure"], min(r["figure"] for r in x["depositorKinds"]), (s, fl, mx))
                 else:
                     self.assertTrue(x["status"].startswith("per depositor kind"), (s, fl, mx))
         self.assertEqual(n, 2 * 12 * len(KINDS))
         # by hand: n2304 HID A0C0L0U0 p2, fndsa1024 on Solidity: 2^24 - 1,000,000 - 15,000 - 16 x (229,060 - 2,048) -
-        # 648,682 (E) - 23,256 (length charge) - 5,250,000 = 6,208,086
+        # 492,822 (E, L2's measured bounds since Task 26 Step 4b; 648,682 on the harness's) - 23,256 (length charge) -
+        # 5,250,000 = 6,363,946
         x = shapes(self.j, N2304)[("RAGEQUIT-HID", "A0C0L0U0", "p2", "basic")]
         r = next(r for r in x["depositorKinds"] if r["kind"] == "fndsa1024")
-        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_208_086))
+        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_363_946))
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""
@@ -501,6 +503,64 @@ class CalibrateScript(unittest.TestCase):
         a, b = label("merkle-n2304-kmax4096"), label("merkle-n2048-kmax1024")
         self.assertNotEqual(a, b, "two sets run on one day write different files")
         self.assertTrue(re.fullmatch(r"\d{4}-\d\d-\d\d-calib-merkle-n2304-kmax4096-pass1", a), a)
+
+
+class BoundsL2(unittest.TestCase):
+    """bounds.py l2 and --check (Task 26 Step 4b; fix-round question 2, controller call (a) + (i))"""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(HERE, "pool-evm-bounds"))
+        import bounds as B
+
+        self.B = B
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.figs = os.path.join(self.tmp, "figs")
+        self.out = os.path.join(self.tmp, "bounds.json")
+        sets = {}
+        for i, s in enumerate(B.SETS):
+            os.makedirs(os.path.join(self.figs, s))
+            b = {k: 1_000 * (j + 1) + 7 * i for j, k in enumerate(B.BOUNDS)}
+            half = len(B.BOUNDS) // 2
+            for f, ks in (("a.json", B.BOUNDS[:half]), ("b.json", B.BOUNDS[half:])):
+                x = {k: {"bound": b[k], "measured": b[k], "allowance": 0, "state": 0, "worst": "w"} for k in ks}
+                with open(os.path.join(self.figs, s, f), "w") as h:
+                    json.dump({**x, "meterCost": 7, "set": s}, h)
+            sets[s] = {k: {"gas": v} for k, v in b.items()}
+        self.j = {"source": "L2", "sets": sets}
+
+    def write(self, j):
+        with open(self.out, "w") as h:
+            json.dump(j, h)
+
+    def test_check_holds_l2_figures(self):
+        self.write(self.j)
+        self.B.check(self.out, self.figs)  # the positive control
+        self.j["sets"][self.B.SETS[1]]["codec2"]["gas"] += 1
+        self.write(self.j)
+        with self.assertRaises(SystemExit) as e:
+            self.B.check(self.out, self.figs)
+        self.assertIn("codec2", str(e.exception))
+        # the harness's file (no L2 source) is not held to L2's figures
+        self.write({"sets": self.j["sets"]})
+        self.B.check(self.out, self.figs)
+
+    def test_l2_figures_every_item_once(self):
+        d = os.path.join(self.figs, self.B.SETS[0])
+        os.remove(os.path.join(d, "b.json"))
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("no L2 figure", str(e.exception))
+        with open(os.path.join(d, "b.json"), "w") as h:
+            json.dump({"append": {"bound": 1}}, h)
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("twice", str(e.exception))
+
+    def test_committed_bounds_are_l2s(self):
+        with open(self.B.OUT) as h:
+            self.assertEqual(json.load(h).get("source"), "L2", "bounds.json made by bounds.py l2")
+        self.B.check()
 
 
 if __name__ == "__main__":

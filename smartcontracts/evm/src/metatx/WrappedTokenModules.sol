@@ -6,7 +6,6 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
@@ -14,15 +13,8 @@ import "./ITokenModule.sol";
 import "./IWrappedToken.sol";
 import "./MtxPipelineLib.sol";
 import "./WrappedTokenCore.sol";
-import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
-import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
-import "../zether/ZetherTypes.sol";
-import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title WrappedTokenP: the body module P of WrappedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
