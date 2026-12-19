@@ -59,6 +59,8 @@ JOBS = {
     "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
     + SC
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
+    # the router's SDK gas row, which PqzPoolGas's exclusion row reads (Fable G-3)
+    + ["clients/scaas-sdk/gas/reference/GovernanceRouter.json"]
     + VENDOR,
     "contract-soroban": ["smartcontracts/soroban/"] + SC + RT,
     "contract-solana": ["smartcontracts/solana/"] + SC + RT,
@@ -339,6 +341,13 @@ RUNS_READ = {
     "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
         "nethermind-plugin"
     ],
+    # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
+    # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
+    # contract-evm's output
+    **{
+        f"pqz-core/nethermind/runs/2026-12-13-t13-pool-{s}-engine-pqz.json": ["contract-evm"]
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    },
 }
 
 
@@ -547,6 +556,11 @@ if __name__ == "__main__":
         r = needed([f"smartcontracts/{d}/x"])
         assert [j for j in r if j.startswith("contract-") and r[j]] == [f"contract-{fam}"], fam
     assert all(needed(["pqz-core/params/sets/a"])[j] for j in ("contract-evm", "pqz"))
+    # Fable G-3: the pool tests' calibrated schedule and the router's SDK gas row start the contract jobs
+    for p in ("pqz-core/nethermind/runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json",
+              "clients/scaas-sdk/gas/reference/GovernanceRouter.json"):  # fmt: skip
+        assert needed([p])["contract-evm"], p
+    assert not needed(["pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md"])["contract-evm"]
     # the script tests run genesis-hash.py --check and every Python producer of chain_uid over eth.py and the genesis files
     for p in ("genesis-hash.py", "eth.py", "scaas-testnet/genesis.json", "scaas-testnet/reset4-rescue-vault.json"):
         assert needed([f"pqz-core/nethermind/chain/{p}"])["contract-evm"], p
