@@ -1011,7 +1011,9 @@ contract RouterG1Test is RegistryLineFixture {
         // PQZ L2 Task 25d (the registry face's dispatch with `setPaymentRequest`'s new selector, -22 a registry call):
         // 123,878 -> 123,856, 138,917 -> 138,873, 122,464 -> 122,442, 121,982 -> 121,960, 123,069 -> 123,047; the eoa rows
         // unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_873, 122_442, 105_581, 121_960, 105_581, 123_047];
+        // merge of the PQZ L2 head into public-wraps-build (both changes together, +22 of A3 on the gen 2 env rows over
+        // Task 25d's figures): 123,856 -> 123,878, 138,873 -> 138,895; the other rows Task 25d's
+        uint256[7] memory pin = [uint256(123_878), 138_895, 122_442, 105_581, 121_960, 105_581, 123_047];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1422,7 +1424,8 @@ contract RouterG1Test is RegistryLineFixture {
         // PWR-0003 (public wraps A3: the factory's dispatch, +22 on the gen 2 env row): 94,377 -> 94,399; the others unchanged
         // PQZ L2 Task 25d (the registry face's dispatch, -22 a registry call): 94,377 -> 94,355, 92,490 -> 92,468,
         // 88,923 -> 88,901; own native unchanged
-        uint256[4] memory pin = [uint256(94_355), 92_468, 75_607, 88_901];
+        // merge of the PQZ L2 head into public-wraps-build (A3's +22 on the gen 2 env row over Task 25d's): 94,355 -> 94,377
+        uint256[4] memory pin = [uint256(94_377), 92_468, 75_607, 88_901];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
