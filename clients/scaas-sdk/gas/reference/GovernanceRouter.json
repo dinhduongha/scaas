@@ -978,12 +978,12 @@
       "entry": "mtxPqzSetVerifier",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 309000,
-      "measured": 308895,
+      "gas": 310000,
+      "measured": 309051,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_fresh_pqz",
       "regular": {
         "gas": 114000,
-        "measured": 113055,
+        "measured": 113211,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_fresh_pqz_regular"
       }
     },
@@ -991,12 +991,12 @@
       "entry": "mtxPqzSetVerifier",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 211000,
-      "measured": 210975,
+      "gas": 212000,
+      "measured": 211131,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_used_pqz",
       "regular": {
         "gas": 114000,
-        "measured": 113055,
+        "measured": 113211,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_used_pqz_regular"
       }
     },

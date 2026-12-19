@@ -994,14 +994,15 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
 
     /// The outcome table written per set (controller call T24c-2, measured `REST` / `REST_FLOOR`): every row accepted but
     /// `mldsa87` at its Solidity (cache) cap, refused at the three sets with a pool (n2048, n2304, n2560) and accepted at
-    /// n2816, and `slhdsa128s` refused at n2560 by line 2 (its 8,064 B; the L2 review's figures, 2026-12-19); the 2-of-3
+    /// n2816, and `slhdsa128s` refused at n2560 by line 2 (its 8,064 B; the L2 review's figures, 2026-12-19); the cached
+    /// `mldsa65` refused at n2560 by line 1 since `REST` took its retention and margin (re-review R2-1); the 2-of-3
     /// cached `mldsa65` refused at every set.
     function _wantAccepted(uint256 i, uint256 j) internal pure returns (bool) {
         bytes32 n = keccak256(bytes(PqzSet.NAME));
         bool pool =
             n == keccak256("n2048-kmax1024") || n == keccak256("n2304-kmax4096") || n == keccak256("n2560-kmax16384");
         require(pool || n == keccak256("n2816-kmax65536"), "a set without its written row");
-        return !(i == 5 && j == 0 && pool) && !(i == 0 && _n2560());
+        return !(i == 5 && j == 0 && pool) && !(i == 0 && _n2560()) && !(i == 4 && j == 0 && _n2560());
     }
 
     /// Set-sensitive: for each single-key kind at its Solidity cap (the Change's table) and at a precompile-path cap,

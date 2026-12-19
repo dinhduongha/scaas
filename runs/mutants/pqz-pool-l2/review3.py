@@ -19,7 +19,9 @@ def t(name, old, new):
 
 
 MUTANTS = [
-    m("rest-one-step-low", SET, "PQZ_VERIFIER_REST_GAS = 9_699_000;", "PQZ_VERIFIER_REST_GAS = 9_698_000;"),
+    m(
+        "rest-one-step-low", SET, "PQZ_VERIFIER_REST_MEASURED_GAS = 9_701_000;", "PQZ_VERIFIER_REST_MEASURED_GAS = 9_700_000;"
+    ),
     m(
         "rest-floor-one-step-low",
         SET,
@@ -29,17 +31,22 @@ MUTANTS = [
     m(
         "rest-before-the-review",
         SET,
-        "PQZ_VERIFIER_REST_GAS = 9_699_000;",
+        "PQZ_VERIFIER_REST_GAS = 10_078_000;",
         "PQZ_VERIFIER_REST_GAS = 9_309_000;",
         "test_offchainRest_coversTheFirstInserts",
     ),
     # R1-1: REST by the forge build alone (no via-IR face), the release pin under its measured figure, each gained state
-    m("rest-forge-build-alone", SET, "PQZ_VERIFIER_REST_GAS = 9_699_000;", "PQZ_VERIFIER_REST_GAS = 9_696_000;"),
+    m(
+        "rest-forge-build-alone",
+        SET,
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_701_000;",
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_698_000;",
+    ),
     m(
         "release-pin-too-small",
         PINS,
-        '"pqz_pool_release_rest_standard": 9698165',
-        '"pqz_pool_release_rest_standard": 9690000',
+        '"pqz_pool_release_rest_standard": 9700165',
+        '"pqz_pool_release_rest_standard": 9692000',
     ),
     t("measure-without-the-linkless-token", '        _all(2, "kind 12, CHAIN_DERIVED, no link");\n', ""),
     t("measure-native-payees", "        a.feeRecipient = more[3];\n", "        a.feeRecipient = _feeTo();\n"),

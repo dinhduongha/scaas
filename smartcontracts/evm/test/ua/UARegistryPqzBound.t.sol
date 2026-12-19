@@ -165,7 +165,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
 
     function _bound(uint256 c, uint256 auth) internal pure returns (uint256) {
         uint256 w = 2 * (c + 45_000) + (c - 400_000) / 63 + 3_500; // MSIG_ACCEPTED_GAS (3ze: 2,500 -> 3,500)
-        return w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * auth;
+        return w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * auth;
     }
 
     /// CTR-UA-0039 (owner Q2 / Q3): 2-of-2 `mldsa87` is PQ-eligible and its bound counts each signature at 4,627 B (padded 4,640):
@@ -277,7 +277,8 @@ contract UARegistryPqzBoundTest is UARegistryBase {
     /// The single-key bound: the kind's cap `c` with the verifier call's hold (`c / 63 + margin`), the set's cheapest debit and the
     /// signature's calldata (192 + the signature padded to words, as an `msig` slot counts it).
     function _singleBound(uint256 c, uint256 sigBytes) internal pure returns (uint256) {
-        return c + c / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * (192 + (sigBytes + 31) / 32 * 32);
+        return c + c / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16
+            * (192 + (sigBytes + 31) / 32 * 32);
     }
 
     /// MD-13: a single `mldsa87` holder registers with a PQZ key at the largest cap the bound admits on this set, one gas more is
@@ -301,7 +302,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
     }
 
     /// MD-13 at `DeployBase`'s cached `mldsa87` cap 8,850,000: a PQZ holder only where the bound fits this set (arithmetic,
-    /// 2026-11-15: n2048-kmax1024 and n2304-kmax4096 fit, n2560-kmax16384 and n2816-kmax65536 do not: there the cached `mldsa87` is
+    /// 2026-11-15; since the debit's retention term, owner 2026-12-19, at n2304-kmax4096 alone: elsewhere the cached `mldsa87` is
     /// a signing kind but not a PQZ holder, CTR-UA-0016 / CTR-PQZ-0012); the 65 / 44 cached caps fit every set. Same rule for a KEM
     /// record (a KEM key alone needs no debit: registers either way).
     function test_register_cachedHolders_thisSet() public {
@@ -323,9 +324,33 @@ contract UARegistryPqzBoundTest is UARegistryBase {
                 UACall.register(r, ks[i], pk, _pqzOnly(_pk(0x0142, 905 + i)), hex"01", hex"01");
             }
         }
-        bool big = keccak256(bytes(PqzSet.NAME)) == keccak256("n2560-kmax16384")
-            || keccak256(bytes(PqzSet.NAME)) == keccak256("n2816-kmax65536");
-        assertEq(_singleBound(8_850_000, 4_627) > LIM, big, "the cached mldsa87 holds a PQZ key at n2048 / n2304 only");
+        bool big = keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096");
+        assertEq(_singleBound(8_850_000, 4_627) > LIM, big, "the cached mldsa87 holds a PQZ key at n2304 only");
         assertLe(_singleBound(5_950_000, 3_309), LIM, "the cached mldsa65 holds one at every set");
+    }
+
+    /// Owner 2026-12-19 (CTR-UA-0016's Change "debit-retention"): the positive control of `PQZ_DEBIT_RETENTION_GAS`. A single
+    /// `mldsa65` holder at the largest cap the bound admits registers, one gas more is `UAPqzHolder`; at the chain's set that cap
+    /// is one whose debit ran on a Nethermind copy of the testnet image (the bound's debit form, burn 1 relayed by `uaExecute`:
+    /// the holder's check ran to 9,274,850 and not one gas more, smartcontracts/evm/runs/2026-12-20-pqz-pool-l2-chain-gap.txt).
+    function test_debitBound_insideTheChainEdge() public {
+        uint256 lo = 400_000;
+        uint256 hi = 16_000_000;
+        while (hi - lo > 1) {
+            uint256 mid = (lo + hi) / 2;
+            if (_singleBound(mid, 3_309) <= LIM) lo = mid;
+            else hi = mid;
+        }
+        emit log_named_uint(string.concat("debit edge ", PqzSet.NAME, " | single mldsa65 cap"), lo);
+        UARegistry r = _regs(address(0x5CA7030), [uint16(0x0131), 0x0132, 0x0133], [uint64(lo), 2_500_000, 1_400_000]);
+        _singleHolder(r, 0x0131);
+        UARegistry r2 =
+            _regs(address(0x5CA7031), [uint16(0x0131), 0x0132, 0x0133], [uint64(lo + 1), 2_500_000, 1_400_000]);
+        bytes memory pk = _pk(0x0131, ++n);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, r2.uaOf(0x0131, pk)));
+        UACall.register(r2, 0x0131, pk, _pqzOnly(_pk(0x0142, 930)), hex"01", hex"01");
+        if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return;
+        assertLe(lo, 9_274_850, "the largest registrable holder is one whose debit ran on the chain");
+        assertGt(lo + 1_000, 9_274_850, "and the term is that gap, rounded up to 1,000");
     }
 }

@@ -10,13 +10,14 @@ relayed), each entry at the set's largest proof, native EOA verifier, the holder
 The standard term from GasMeter (its state gas out; the callee cold, 2,600 above the chain's warm `to`); the test checks
 standard and floor rebuild forge's regular figure within 5,000 (a check only, never added to a figure).
 
-REST (line 1) = the largest standard term, REST_FLOOR (line 2) = the largest floor term, each rounded up to 1,000:
+REST (line 1) = the largest standard term rounded up to 1,000 + 327,000 (retention) + 50,000 (margin); REST_FLOOR (line 2) =
+the largest floor term, rounded up to 1,000 (re-review R2-1, CTR-PQZ-0028's Change verifier-rest-parts):
 
 set | REST | REST_FLOOR | costliest entry (both terms) | measured standard / floor
-n2048-kmax1024 | 9,485,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,484,131 (kind 13, release build) / 14,107,544
-n2304-kmax4096 | 9,699,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,698,165 (kind 13, release build) / 14,896,024
-n2560-kmax16384 | 10,360,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,359,572 (kind 13, release build) / 16,274,328
-n2816-kmax65536 | 4,650,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
+n2048-kmax1024 | 9,864,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,486,131 (kind 13, release build) / 14,107,544
+n2304-kmax4096 | 10,078,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,700,165 (kind 13, release build) / 14,896,024
+n2560-kmax16384 | 10,739,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,361,572 (kind 13, release build) / 16,274,328
+n2816-kmax65536 | 5,027,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
 
 (2026-12-19, the L2 build's review B-1, B-6, D-1: the pool sets' rows re-measured, old -> new REST 9,095,000 ->
 9,423,000, 9,309,000 -> 9,637,000, 9,968,000 -> 10,296,000; REST_FLOOR 13,989,000 -> 14,108,000, 14,342,000 ->
@@ -32,6 +33,12 @@ unmoved. Added: derived payees read cold, kind 12 without the link, its deny lis
 zero calldata byte the encoding leaves free, and the via-IR faces of kinds 5 and 13 (script/pqz/rest-release.sh). Largest
 standard term, forge build / release faces: 9,481,021 / 9,484,131; 9,695,127 / 9,698,165; 10,356,474 / 10,359,572. The
 entries' table below is the first measurement's, before R1-1.)
+
+(2026-12-20, the re-review's R2-1: the payees attested by two enabled KYC providers, +2,000 on the largest standard term,
+forge build / release faces 9,483,021 / 9,486,131; 9,697,127 / 9,700,165; 10,358,474 / 10,361,572; REST = the measured part
+9,487,000 / 9,701,000 / 10,362,000 (4,650,000 at n2816-kmax65536) + 327,000 + 50,000: 9,485,000 -> 9,864,000, 9,699,000 ->
+10,078,000, 10,360,000 -> 10,739,000, 4,650,000 -> 5,027,000; REST_FLOOR unmoved. The retention: runs/2026-12-20-pqz-pool-l2-
+chain-gap.txt under smartcontracts/evm.)
 
 Entries at n2304-kmax4096 (regular | standard | floor | state):
 op 1 single, opening, auditor on, proof 61,321 | 6,910,872 | 3,841,809 | 6,910,872 | 47,218,860

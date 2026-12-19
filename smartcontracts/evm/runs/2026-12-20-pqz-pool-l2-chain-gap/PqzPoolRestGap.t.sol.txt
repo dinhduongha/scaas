@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {console2, Vm} from "forge-std/Test.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
+import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {PqzSet} from "../../../src/pqz/PqzSet.sol";
+import {PqzPoolRestTest} from "./PqzPoolRest.t.sol";
+
+/// TEMPORARY probe, never committed: the state of one verdict entry for a replay on a chain (63/64 retention).
+contract PqzPoolRestGap is PqzPoolRestTest {
+    function setUp() public override {
+        vm.chainId(22779);
+        super.setUp();
+    }
+
+    function _cd(uint8 e, uint256 i) internal returns (bytes memory) {
+        (k, L) = (i, cs[i].t);
+        _next(S_RING - 65, 2 ** 31 - 1, 0);
+        bytes memory proof = _zeroFree(_filler(_len(e)));
+        if (e != STEPA && e != LINK) {
+            kindSig = 1024;
+            return _cdOf(e, proof);
+        }
+        bytes32 id = IPqzPool(L).poolPsid();
+        bytes memory st =
+            e == STEPA ? IPqzPool(L).poolStepAStatement(cs[i].a9) : IPqzPool(L).poolLinkStatement(cs[i].lo, cs[i].lk);
+        IPqzToken.PqzSignedVerdict memory sv = _verdict(L, id, st, proof);
+        sv.sig.signature = _zeroFree(new bytes(vm.envOr("GAP_SIG", uint256(1024)))); // line 1's A: 192 + the signature
+        return e == STEPA
+            ? abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (cs[i].a9, proof, sv))
+            : abi.encodeCall(IPqzPool.mtxPoolLink, (cs[i].lo, cs[i].lk, proof, sv));
+    }
+
+    function _dumpEntry(uint8 e, uint256 i, string memory name) internal {
+        bytes memory cd = _cd(e, i);
+        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
+        vm.etch(impl, address(reg).code);
+        vm.etch(address(reg), address(new TunableBurner2(impl, _offVerifier())).code);
+        {
+            uint256 s0 = vm.snapshotState();
+            vm.deal(address(reg), 1_000_000);
+            (uint256 lo, uint256 hi) = (0, 30_000_000);
+            while (hi - lo > 1) {
+                uint256 m = (lo + hi) / 2;
+                uint256 s1 = vm.snapshotState();
+                vm.store(address(reg), keccak256("gap.threshold"), bytes32(m));
+                vm.prank(address(meter));
+                (bool ok,) = L.call{gas: 30_000_000}(cd);
+                vm.revertToState(s1);
+                if (ok) lo = m;
+                else hi = m;
+            }
+            uint256 s2 = vm.snapshotState();
+            vm.prank(address(meter));
+            (bool ok2,) = L.call{gas: 30_000_000}(cd);
+            vm.revertToState(s2);
+            uint256 st = meter.measure(L, cd);
+            st = st - uint256(int256(vm.lastCallGas().gasStateUsed)) + 15_000 + _cdGas(cd);
+            console2.log("GAP forge: offered 30,000,000; gas at the verdict, ok", lo, ok2 ? 1 : 0);
+            console2.log("GAP forge: standard of this entry, calldata gas", st, _cdGas(cd));
+            vm.revertToState(s0);
+        }
+        string memory d = "./cache/test-fixtures/";
+        vm.dumpState(string.concat(d, name, "-state.json"));
+        vm.writeFileBinary(string.concat(d, name, "-cd.bin"), cd);
+        uint256 room = (1 << 24) - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * (192 + vm.envOr("GAP_SIG", uint256(1024)));
+        vm.writeFile(
+            string.concat(d, name, "-env.json"),
+            string.concat(
+                '{"t":"', vm.toString(L), '","from":"', vm.toString(address(meter)), '","reg":"',
+                vm.toString(address(reg)), '","time":', vm.toString(block.timestamp), ',"block":',
+                vm.toString(block.number), ',"chain":', vm.toString(block.chainid), ',"rest":',
+                vm.toString(PqzSet.PQZ_VERIFIER_REST_GAS), ',"room":', vm.toString(room), "}"
+            )
+        );
+    }
+
+    function test_dumpStepA() public {
+        vm.roll(vm.envUint("GAP_BLOCK"));
+        vm.warp(vm.envUint("GAP_TIME"));
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        _dumpEntry(STEPA, 0, string.concat("gap-stepa", vm.envOr("GAP_TAG", string(""))));
+    }
+
+    function test_dumpE() public {
+        vm.roll(vm.envUint("GAP_BLOCK"));
+        vm.warp(vm.envUint("GAP_TIME"));
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        _dumpEntry(uint8(vm.envUint("GAP_E")), 0, string.concat("gap-e", vm.envString("GAP_E")));
+    }
+
+    function test_dumpLink() public {
+        vm.roll(vm.envUint("GAP_BLOCK"));
+        vm.warp(vm.envUint("GAP_TIME"));
+        _fixture(0, V(12, true, 0, CHAIN, true, true, true));
+        _unmock();
+        _dumpEntry(LINK, 0, "gap-link");
+    }
+}
+
+/// `RegistryKindBurner` with its W in its balance, so a replay sets it by a state override.
+contract TunableBurner2 {
+    address internal immutable IMPL;
+    bytes32 internal immutable UA1;
+
+    constructor(address impl, bytes32 ua) {
+        (IMPL, UA1) = (impl, ua);
+    }
+
+    fallback() external payable {
+        if (msg.sig == IUARegistry.requireAuthorized.selector && bytes32(msg.data[4:36]) == UA1) {
+            uint256 g0 = gasleft();
+            bytes32 th = keccak256("gap.threshold");
+            uint256 x;
+            assembly { x := sload(th) }
+            if (g0 < x) revert("below threshold"); // a bisection over the threshold reads the gas the call received
+            uint256 w = address(this).balance;
+            while (g0 - gasleft() < w) {}
+            return;
+        }
+        address i = IMPL;
+        assembly ("memory-safe") {
+            calldatacopy(0, 0, calldatasize())
+            let ok := delegatecall(gas(), i, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if iszero(ok) { revert(0, returndatasize()) }
+            return(0, returndatasize())
+        }
+    }
+}

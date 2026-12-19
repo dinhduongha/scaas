@@ -209,8 +209,8 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         x.lo.feeRecipient = more[5];
     }
 
-    /// Kind 12's dearest reads that still pass (R1-1): the deny list on beside `KYC`; every party attested by a provider
-    /// (`hasFlags` reads the provider too); a freeze of each fee recipient and a pause, both live, while bits 5 and 7 have no
+    /// Kind 12's dearest reads that still pass (R1-1): the deny list on beside `KYC`; every party attested by a KYC provider
+    /// of its own (`hasFlags` reads the provider's enabled word too, R2-1); a freeze of each fee recipient and a pause, both live, while bits 5 and 7 have no
     /// issuer root (their last holder revoked): `frozen` and `paused` read the count and pass.
     function _regulate() internal {
         uint256 w = uint256(vm.load(L, bytes32(R_REG)));
@@ -222,19 +222,32 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             who[3 + i] = more[2 + i];
             vm.store(L, keccak256(abi.encode(more[2 + i], R_REG + 3)), bytes32(uint256(type(uint64).max)));
         }
-        uint64[] memory one = new uint64[](8);
-        uint64[] memory until = new uint64[](8);
         for (uint256 i; i < 8; ++i) {
-            (one[i], until[i]) = (1, type(uint64).max);
+            _attest(who[i], _provider(i));
         }
-        vm.prank(attester);
-        creg.setCompliance(who, one, until, EnvKit.regUidOf(address(creg)));
         vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.FREEZE), R_GOV + 6)), 0);
         vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.PAUSE), R_GOV + 6)), 0);
         IRegulatedToken.RegulatedConfig memory g = IRegulatedToken(L).regulatedConfig();
         assertEq(g.controls & 0x55, 0x55, "FREEZE, PAUSE, DENYLIST, KYC on");
         assertEq(g.pausedUntil, type(uint64).max, "the pause live in the record");
         assertFalse(IRegulatedToken(L).isFrozen(more[3]), "no issuer root: the freeze does not count");
+    }
+
+    /// The KYC provider of party `i` of `_regulate` (0 alice, 1 bob, 2 the verifier, 3 + j `more[2 + j]`).
+    function _provider(uint256 i) internal pure returns (address) {
+        return address(uint160(0xA7700 + i));
+    }
+
+    /// `x` attested by `provider`, enabled first.
+    function _attest(bytes32 x, address provider) internal {
+        bytes32 uid = EnvKit.regUidOf(address(creg));
+        vm.prank(cadmin);
+        creg.setKycProvider(nid(provider), true, uid);
+        (bytes32[] memory who, uint64[] memory one, uint64[] memory until) =
+            (new bytes32[](1), new uint64[](1), new uint64[](1));
+        (who[0], one[0], until[0]) = (x, 1, type(uint64).max);
+        vm.prank(provider);
+        creg.setCompliance(who, one, until, uid);
     }
 
     // ------------------------------------------------------------------ calldata without a zero byte that is not forced
@@ -476,9 +489,10 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         }
     }
 
-    /// Set-sensitive (sets with a pool; controller call T24c-2): `REST` is the largest standard term and `REST_FLOOR` the
-    /// largest floor term over the entries, each rounded up to 1,000 with nothing added (the 5,000 of `_measure` checks the
-    /// decomposition only). The token's own entries (`test/pqz/PqzVerifierRest.t.sol`) are held at most these.
+    /// Set-sensitive (sets with a pool; controller call T24c-2, re-review R2-1): `REST`'s measured part is the largest standard
+    /// term and `REST_FLOOR` the largest floor term over the entries, each rounded up to 1,000 (the 5,000 of `_measure` checks
+    /// the decomposition only); `REST` adds the measured retention gap and the stated margin (`test_offchainRest_holdsTheChainGap`).
+    /// The token's own entries (`test/pqz/PqzVerifierRest.t.sol`) are held at most these.
     function test_offchainRest_isTheCostliestVerdictEntry() public {
         _fixture(0, V(4, true, 0, ALL, true, true, true));
         _fixture(1, V(12, true, 0, CHAIN, true, true, true));
@@ -492,10 +506,53 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         console2.log(string.concat("REST ", PqzSet.NAME, " | the release build's via-IR faces"), faces);
         if (faces > maxStd) maxStd = faces;
         console2.log(string.concat("REST ", PqzSet.NAME, " | largest standard / largest floor"), maxStd, maxFloor);
-        assertEq(PqzSet.PQZ_VERIFIER_REST_GAS, (maxStd + 999) / 1_000 * 1_000, "REST: the largest standard term");
+        assertEq(
+            PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS,
+            (maxStd + 999) / 1_000 * 1_000,
+            "REST's measured part: the largest standard term"
+        );
+        assertEq(
+            PqzSet.PQZ_VERIFIER_REST_GAS,
+            PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS + PqzSet.PQZ_VERIFIER_RETENTION_GAS
+                + PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS,
+            "REST: measured + retention + margin"
+        );
         assertEq(
             PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, (maxFloor + 999) / 1_000 * 1_000, "REST_FLOOR: the largest floor term"
         );
+    }
+
+    /// Re-review R2-1, controller call 2026-12-19 (CTR-PQZ-0028's Change "verifier-rest-parts"): the forge figures do not see
+    /// the 63/64 retention of the chain's nested frames. On a Nethermind copy of the testnet image at `n2304-kmax4096`
+    /// (smartcontracts/evm/runs/2026-12-20-pqz-pool-l2-chain-gap.txt) step A with a 1,024 B native verdict ran to a verifier W
+    /// of 6,629,582 (6,629,583 ran out of gas), 6,360,989 with 16,000 B, the public withdraw to 6,715,039: line 1 needed
+    /// 326,686 more `REST` than the forge build's standard term of the same calldata. `RETENTION` is that, rounded up; the
+    /// margin holds a second registry generation's 33,604; and, at the chain's set, every W the bound now admits for those
+    /// signatures is one the chain ran: the positive control.
+    function test_offchainRest_holdsTheChainGap() public pure {
+        assertEq(
+            PqzSet.PQZ_VERIFIER_RETENTION_GAS,
+            uint256(326_686 + 999) / 1_000 * 1_000,
+            "the measured retention gap, rounded up"
+        );
+        assertGe(PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS, 33_604, "the margin holds a second generation's step A");
+        assertEq(
+            PqzSet.PQZ_VERIFIER_REST_GAS,
+            PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS + PqzSet.PQZ_VERIFIER_RETENTION_GAS
+                + PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS,
+            "REST: measured + retention + margin"
+        );
+        if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return;
+        assertLe(_admittedW(192 + 1_024), 6_629_582, "1,024 B: the bound admits only a W step A ran");
+        assertGt(_admittedW(192 + 1_024) + 100_000, 6_629_582, "1,024 B: within 100,000 of the edge");
+        assertLe(_admittedW(192 + 16_000), 6_360_989, "16,000 B: the bound admits only a W step A ran");
+    }
+
+    /// The largest verifier W line 1 admits at this set's `REST` for a verdict of `a` bytes (a single key: `W + W/63`).
+    function _admittedW(uint256 a) internal pure returns (uint256 w) {
+        uint256 room = (1 << 24) - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * a;
+        w = room * 63 / 64 + 63;
+        while (w + w / 63 > room) --w;
     }
 
     /// The same entries on the faces the release build compiles via-IR (kinds 5 and 13, `script/release.sh`), read from the
@@ -744,6 +801,21 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     }
 
     uint256 internal cdGas; // `_std`'s last calldata gas
+
+    /// R2-1: two payees attested by two enabled KYC providers cost one more cold read (the second provider's enabled word,
+    /// 2,100 against 100) than the same two attested by one, so the maximum above is taken with a provider each.
+    function test_offchainRest_distinctProvidersAreDearer() public {
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        (k, L) = (0, cs[0].t);
+        (uint256 w, uint256 a) = (_std(WITHDRAW), _std(STEPA));
+        _attest(more[3], _provider(3)); // the withdraw's recipient's, `more[2]`
+        assertEq(w, _std(WITHDRAW) + 2_000, "the public withdraw: one provider against two");
+        _attest(more[3], _provider(1)); // step A's recipient's, `bob`
+        uint256 same = _std(STEPA);
+        console2.log(string.concat("PROVIDERS ", PqzSet.NAME, " | step A, two providers / one"), a, same);
+        assertEq(a, same + 2_000, "step A: one provider against two");
+    }
 
     function _std(uint8 e) internal returns (uint256 std) {
         uint256 s = vm.snapshotState();
