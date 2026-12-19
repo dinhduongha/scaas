@@ -26,6 +26,7 @@ PQZ_PROVE, POOL_VECTORS, DEPLOY_NAME, as e2e.py. Addresses and hashes only in th
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -277,8 +278,10 @@ def run_row(c, r):
         return {"fail": "the row's deposit or statement: " + "; ".join(str(x) for x in E.FAILS[f0:])[:300]}
     args, data, plen = o.call
     tx, gas = {"from": c["sd"].addr, "to": t, "data": "0x" + data.hex()}, c["cap"] + R.ROOM
-    x = {"token": t, "calldata": len(data), "proofLen": plen, "estimate": ask("eth_estimateGas", tx), "callGas": gas,
-         "call": ask("eth_call", tx, gas)} | ({"w": dep.w} if r["kind"] == "msig" else {})  # fmt: skip
+    x = {"token": t, "bind": R.bind_of(r), "calldata": len(data), "proofLen": plen, "estimate": ask("eth_estimateGas", tx),
+         "callGas": gas, "call": ask("eth_call", tx, gas)} | ({"w": dep.w} if r["kind"] == "msig" else {})  # fmt: skip
+    if r["expected"] == "unfit":  # R3-6: the control's landing this refusal follows, by its transaction
+        x["controlTx"] = c.get("res", {}).get(r["control"] or "", {}).get("tx")
     if x["call"] == "runs":
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         try:
@@ -290,7 +293,8 @@ def run_row(c, r):
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
             vs = ["0x" + E.words(E.call(c["reg"], E.cd("verifierOf(uint16)", ["w"], m.kind)))[0][12:].hex()
                   for m in getattr(dep, "members", [dep])]  # fmt: skip
-            x |= {"tx": rc["transactionHash"], "block": rc["blockHash"]}
+            x |= {"tx": rc["transactionHash"], "block": rc["blockHash"],
+                  "offer": int(E.rpc("eth_getTransactionByHash", [rc["transactionHash"]])["gas"], 16)}  # R3-4
             try:
                 x |= R.evidence(rc, blk, data, tr, c["reg"], dep.ua.hex(), vs)
             except ValueError as e:  # a landed row without its measurements is a failure by name (R1-5)
@@ -301,9 +305,14 @@ def run_row(c, r):
 # ------------------------------------------------------------------ the run
 
 
+def tag(dep):
+    """The deploy a row line belongs to (R3-5): a digest of the state's deploy line."""
+    return hashlib.sha256(json.dumps(dep, sort_keys=True).encode()).hexdigest()[:32]
+
+
 def load(path):
     """(whose it is, {row name: result}, the last transaction mined) of a state file: one deploy line, the rows after it,
-    a row's last line winning; a file of another form is refused by name."""
+    each bound to that deploy (`tag`), a row's last line winning; a file of another form is refused by name."""
     dep, res, last = None, {}, None
     for i, ln in enumerate(open(path) if os.path.exists(path) else (), 1):
         bad = lambda why: SystemExit(f"RUN_STATE {os.path.basename(path)} line {i}: {why}")  # noqa: B023, E731
@@ -320,6 +329,8 @@ def load(path):
                 raise bad(f"a deploy without {', '.join(lost)}")
         elif not dep:
             raise bad("a row before the deploy")
+        elif x.get("deployTag") != tag(dep):
+            raise bad("a row of another deploy")
         else:
             res[x["name"]] = x
         last = x.get("last")
@@ -335,8 +346,25 @@ def rows_of(set_, config):
 
 
 def append(state, x):
+    dep = load(state)[0] if "deploy" not in x else None
     with open(state, "a") as f:
-        f.write(json.dumps(x | {"last": P.LAST[0]}) + "\n")
+        f.write(json.dumps(x | {"last": P.LAST[0]} | ({"deployTag": tag(dep)} if dep else {})) + "\n")
+
+
+def retained(c, r, x):
+    """Whether a passing result of a resumed run still stands on this chain (R3-5): its landing (or, for a refusal, its
+    control's) and its checkpoint in the blocks it names, an msig's w the one registered for this run; else it runs again."""
+    def mined(tx, block):
+        rc = E.rpc("eth_getTransactionReceipt", [tx])
+        return bool(rc) and rc.get("blockHash") == block
+
+    if x.get("tx") and not mined(x["tx"], x.get("block")):
+        return False
+    if x.get("controlTx") and not E.rpc("eth_getTransactionReceipt", [x["controlTx"]]):
+        return False
+    if x.get("last") and not mined(x["last"].get("tx"), x["last"].get("block")):
+        return False
+    return r["kind"] != "msig" or not x.get("tx") or x.get("w") == c["H"].of("msig").w
 
 
 def run_rows(c, set_, config, state, only):
@@ -351,12 +379,12 @@ def run_rows(c, set_, config, state, only):
         )
     c["H"] = Holders(c["pq"], c["sd"], c["reg"], config != "offchain")
     c["aud"], c["spare"] = (c["H"].single("fndsa512", x) for x in ("auditor", "spare"))
-    res = load(state)[1]
+    res = c["res"] = load(state)[1]
     by = {r["name"]: r for r in plan(set_, config)}
     rs = [r for r in by.values() if not only or only in r["name"]]
     for i, r in enumerate(rs):
         v = R.judge(r, by, res, c["cap"])[0] if r["name"] in res else ""
-        if v in R.PASS:
+        if v in R.PASS and retained(c, r, res[r["name"]]):
             E.log(f"done {i + 1}/{len(rs)} {r['name']}: {v}")
             continue
         try:
@@ -478,16 +506,28 @@ def self_test_resume(want, d):
     fits = [r for r in rs if r["expected"] == "fit"]
     unfit = [r for r in rs if r["expected"] == "unfit"][-1]
     again = sorted((fits[1], fits[2], fits[-1], unfit), key=rs.index)
-    lines = [header(s, "soft")] + [R.sample(r) for r in rs if r not in again]
+    t = tag(header(s, "soft")["deploy"])
+    ctl = {r["control"] for r in rs}
+    gone = [r for r in rs if r["expected"] == "fit" and r not in again and r["name"] not in ctl][:2]  # R3-5: a landing
+    msr = next(r for r in rs if r["kind"] == "msig" and r["expected"] == "fit" and r not in again + gone)  # not held, ...
+    again = sorted(again + gone + [msr], key=rs.index)
+    lines = [header(s, "soft")] + [R.sample(r) | {"deployTag": t} for r in rs if r not in again]
     lines += [{"name": fits[1]["name"], "set": s, "verdict": "LANDED"}, R.sample(fits[2]) | {"top": 1, "verdict": "LANDED"},
               {"name": fits[-1]["name"], "set": s, "fail": "the node"}, R.sample(unfit) | {"spent": None}]  # fmt: skip
+    lines += [R.sample(gone[0]), R.sample(gone[1]) | {"last": {"tx": "0x" + "ee" * 32, "block": "0x02"}},
+              R.sample(msr) | {"w": R.sample(msr)["w"] - 1}]  # fmt: skip
+    lines = lines[:1] + [x | {"deployTag": t} for x in lines[1:]]
+    chain = {x["tx"]: x["block"] for x in lines[1:] if x.get("tx") and x["name"] != gone[0]["name"]}
     with open(p, "w") as f:
         f.writelines(json.dumps(x) + "\n" for x in lines)
     g, ran = globals(), []
     old = {n: g[n] for n in ("Holders", "run_row")}, {n: getattr(P, n) for n in ("Abi", "load_errors", "tx_cap")}
-    g["Holders"] = lambda *a: type("H", (), {"single": lambda self, *x: None})()
+    rpc0 = E.rpc
+    msig = type("U", (), {"w": R.sample(msr)["w"]})()
+    g["Holders"] = lambda *a: type("H", (), {"single": lambda self, *x: None, "of": lambda self, k: msig})()
     g["run_row"] = lambda c, r: ran.append(r["name"]) or R.sample(r)
     P.Abi, P.load_errors, P.tx_cap = lambda *a: None, lambda: None, lambda reg: R.CAP
+    E.rpc = lambda m, p=(): {"blockHash": chain[p[0]]} if m == "eth_getTransactionReceipt" and p[0] in chain else None
     n0 = len(E.LOG)
     try:
         refusal(run_rows, {"pq": None, "sd": None, "reg": ""}, s, "soft", p, None)
@@ -495,11 +535,13 @@ def self_test_resume(want, d):
         g.update(old[0])
         for n, v in old[1].items():
             setattr(P, n, v)
+        E.rpc = rpc0
         del E.LOG[n0:]
     want(
         ran == [r["name"] for r in again],
-        "a resumed run: a verdict alone, a landing whose trace names another figure, a failure and a refusal without its "
-        "nullifier run again, in order",
+        "a resumed run: a verdict alone, a landing whose trace names another figure, a failure, a refusal without its "
+        "nullifier, a landing this chain does not hold, one whose checkpoint it does not hold and an msig of another w "
+        "run again, in order",
     )
     rep = R.coverage(rs, load(p)[1], R.CAP)
     want(rep["ok"] == len(rs), "a resumed run: the last line of each row is its retry")
@@ -532,7 +574,7 @@ def self_test_state(want, d):
     try:
         P.SET, set0 = s, P.SET
         head = {"deploy": ident("0xa", "0xb", s, "soft", E.ML_CACHED), "last": {"tx": "0xt", "block": "0xb1"}}
-        row = {"name": "a", "last": head["last"]}
+        row = {"name": "a", "last": head["last"], "deployTag": tag(head["deploy"])}
 
         def go(*lines):
             with open(p, "w") as f:
@@ -549,13 +591,15 @@ def self_test_state(want, d):
             ("a second deploy line", (head, row, head)),
             ("a row before the deploy", (row, head)),
             ("rows without a deploy", (row,)),
+            ("a row of another deploy", (head, row | {"deployTag": tag(head["deploy"] | {"set": "x"})})),
+            ("a row bound to no deploy", (head, {k: v for k, v in row.items() if k != "deployTag"})),
             ("a cut-off line", (head, '{"name": "a", "se')),
             ("a deploy without its release", (head | {"deploy": {k: v for k, v in head["deploy"].items() if k != "release"}},)),
             ("another set", (dep(set="n2048-kmax1024"),)),
             ("another configuration", (dep(config="offchain"),)),
             ("other planned rows", (dep(rows=head["deploy"]["rows"][1:]),)),
             ("a key this run does not know", (dep(more=1),)),
-            ("no last transaction", (head, {"name": "a"})),
+            ("no last transaction", (head, {"name": "a", "deployTag": row["deployTag"]})),
             ("a last transaction this chain does not hold", (head, row | {"last": {"tx": "0xu", "block": "0xb1"}})),
             ("a last transaction in another block", (head, row | {"last": {"tx": "0xt", "block": "0xb2"}})),
         ):  # fmt: skip
@@ -594,7 +638,7 @@ def self_test_report(want, d):
         ps[c] = os.path.join(d, c + ".jsonl")
         with open(ps[c], "w") as f:
             f.write(json.dumps(header(s, c)) + "\n")
-            f.writelines(json.dumps(R.sample(r)) + "\n" for r in plan(s, c))
+            f.writelines(json.dumps(R.sample(r) | {"deployTag": tag(header(s, c)["deploy"])}) + "\n" for r in plan(s, c))
     every = list(ps.values())
     want(refusal(report, s, every) == (0, ""), "report: the three configurations whole")
     for what, st in (("one alone", every[:1]), ("one missing", every[:2]), ("one twice", every[:2] + every[:1])):
@@ -610,14 +654,15 @@ def self_test_report(want, d):
     dep = h["deploy"]
     for what, x in (("other planned rows", dep | {"rows": dep["rows"][1:]}), ("another set", dep | {"set": "n2048-kmax1024"}),
                     ("a deploy without its release", {k: v for k, v in dep.items() if k != "release"})):  # fmt: skip
-        with open(ps["soft"], "w") as f:
-            f.writelines([json.dumps({"deploy": x}) + "\n", *ls[1:]])
+        with open(ps["soft"], "w") as f:  # the rows re-bound to it: the deploy itself is what is refused
+            f.writelines([json.dumps({"deploy": x}) + "\n", *(json.dumps(json.loads(ln) | {"deployTag": tag(x)}) + "\n"
+                                                              for ln in ls[1:])])  # fmt: skip
         want("RUN_STATE soft.jsonl" in refusal(report, s, every)[1], f"report refused: {what}")
     with open(ps["soft"], "w") as f:
         f.writelines(ls[:-1])
     want(refusal(report, s, every)[0] == 1, "report: a row not run is no success")
     last = json.loads(ls[-1])
-    for what, x in (("a verdict alone", {"name": last["name"], "set": s, "verdict": "LANDED"}),
+    for what, x in (("a verdict alone", {"name": last["name"], "set": s, "verdict": "LANDED", "deployTag": last["deployTag"]}),
                     ("its evidence without the state of the nullifier", last | {"spent": None, "verdict": "LANDED"})):  # fmt: skip
         with open(ps["soft"], "w") as f:
             f.writelines([*ls[:-1], json.dumps(x) + "\n"])
@@ -746,9 +791,10 @@ def self_test():
     with tempfile.TemporaryDirectory() as d:
         p, h = os.path.join(d, "s.jsonl"), header("n2304-kmax4096", "soft")
         with open(p, "w") as f:
-            f.write(json.dumps(h) + '\n{"name": "a", "tx": 1}\n{"name": "a", "tx": 2, "last": 3}\n')
+            t = tag(h["deploy"])
+            f.write(json.dumps(h) + f'\n{{"name": "a", "tx": 1, "deployTag": "{t}"}}\n{{"name": "a", "tx": 2, "last": 3, "deployTag": "{t}"}}\n')
         want(
-            load(p) == (h["deploy"], {"a": {"name": "a", "tx": 2, "last": 3}}, 3),
+            load(p) == (h["deploy"], {"a": {"name": "a", "tx": 2, "last": 3, "deployTag": t}}, 3),
             "the state file: a row's last line wins",
         )
         want(load(os.path.join(d, "none")) == (None, {}, None), "no state file: a fresh run")

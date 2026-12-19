@@ -4,6 +4,9 @@ runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tool
 
 S = "smartcontracts/evm/script/"
 VA = S + "pqz/verifier_admission.py"
+RQ = S + "onchain/ragequitfit.py"
+RQT = "onchain/ragequitfit.py self-test"
+RC, RCT = S + "onchain/ragequitfit_chain.py", "onchain/ragequitfit_chain.py self-test"
 
 
 def p(name, f, old, new, cmd, expect):
@@ -32,4 +35,59 @@ MUTANTS = [
         "pqz/verifier_admission.py --self-test",
         "AssertionError",
     ),
+    # R3-4 to R3-7: the validator's evidence (ragequitfit.py's self-test)
+    p("r3-4-receipt-over-offer", RQ, '    if x["gasUsed"] > x["offer"]:', "    if False:", RQT, "GAS_OVER_OFFER"),
+    p(
+        "r3-5-no-row-binding",
+        RQ,
+        "            bound_to(row, x, res)\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if m[",
+        "            pass\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if m[",
+        RQT,
+        "GAS_OTHER_ROW",
+    ),
+    p(
+        "r3-5-msig-w-unread",
+        RQ,
+        'if row["kind"] == "msig" and not (x["auth"] <= x.get("w", -1) <= row["w"]):',
+        "if False:",
+        RQT,
+        "an msig landing",
+    ),
+    p(
+        "r3-5-duplicate-tx-allowed",
+        RQ,
+        '    for k in ("token", "tx"):\n        if x.get(k)',
+        '    for k in ("token",):\n        if x.get(k)',
+        RQT,
+        "one landing transaction under two rows",
+    ),
+    p(
+        "r3-6-control-unordered",
+        RQ,
+        '    return "REFUSED_CAP" if before and v ==',
+        '    return "REFUSED_CAP" if v ==',
+        RQT,
+        "a refusal saved before its control landed",
+    ),
+    p(
+        "r3-6-estimate-unchecked",
+        RQ,
+        '    for k in ("estimate", "token", "bind"):',
+        '    for k in ("token", "bind"):',
+        RQT,
+        "a refusal without its estimate",
+    ),
+    p(
+        "r3-7-any-out-of-gas-text",
+        RQ,
+        "    return gas >= cap + ROOM and (err == STARVED or node_oog(err))",
+        '    return gas >= cap + ROOM and (err == STARVED or bool(re.search(r"out of gas", err, re.I)))',
+        RQT,
+        "not the node's out-of-gas answer",
+    ),
+    # R3-5: the chain driver's resume and its state file
+    p("r3-5-resume-trusts-the-landing", RC, '    if x.get("tx") and not mined(', '    if False and not mined(', RCT,
+      "a resumed run"),
+    p("r3-5-rows-of-any-deploy", RC, '        elif x.get("deployTag") != tag(dep):', "        elif False:", RCT,
+      "a row of another deploy"),
 ]

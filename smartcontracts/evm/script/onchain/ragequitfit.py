@@ -13,8 +13,9 @@ node's refusal), for a new result, a resumed one and the report; a verdict writt
   LANDED                 an expected-fit row's call landed, its measurements complete, consistent with each other and inside
                          the record's bounds
   REFUSED_CAP            an unfit row whose call, offered the cap and ROOM of state gas above it (EIP-8037), ran out of
-                         regular gas (`out of gas` or UAVerifyGas()), its nullifier unspent, after its control (the same call
-                         by a depositor of a fitting kind) was itself proven LANDED
+                         regular gas (the node's exact out-of-gas answer or UAVerifyGas()), its nullifier unspent, after its
+                         control (the same call by a depositor of a fitting kind) was itself proven LANDED, that control's
+                         transaction recorded with the refusal; every result bound to its row (`bound_to`)
   NO_CONTROL             an unfit row refused while its control is not proven: counts for nothing
   LANDED_WITHIN_BOUND    an unfit row the chain accepted, and its measured gas explains the record's refusal (landed_unfit):
                          the record prices the kind's whole cap and a margin the transaction did not use
@@ -229,11 +230,24 @@ def control_of(row, all_rows):
     return min(c, key=lambda r: r["figure"]) if c else None
 
 
+OOG = {"code": -32000, "message": "out of gas"}  # the supported node's eth_call answer for a call out of gas (Nethermind 2.x)
+
+
+def node_oog(err):
+    """Whether `err` (e2e.rpc's message, `eth_call: {json}`) is the node's out-of-gas answer `OOG` and nothing else: no other
+    words, no revert data (R3-7)."""
+    m = re.fullmatch(r"eth_call: (\{.*\})", err, re.S)
+    try:
+        return bool(m) and json.loads(m.group(1)) == OOG
+    except ValueError:
+        return False
+
+
 def is_cap(err, gas, cap):
     """Whether an eth_call's refusal `err` (the revert data, else the node's message) is the per-transaction cap's (`cap`,
     the registry's `txGasCap()`): a call offered the cap plus ROOM of state gas that ran out of regular gas, by the node's
-    words or as the registry's UAVerifyGas()."""
-    return gas >= cap + ROOM and (err == STARVED or bool(re.search(r"out of gas", err, re.I)))
+    exact out-of-gas answer (`node_oog`) or as the registry's UAVerifyGas(); any other text is not the cap."""
+    return gas >= cap + ROOM and (err == STARVED or node_oog(err))
 
 
 def alone(receipt, block):
@@ -340,7 +354,8 @@ def evidence(receipt, block, data, trace, registry, ua, verifiers):
     return x | {"auth": used(reg[0]), "verify": sum(map(used, outer))}
 
 
-EVIDENCE = ("tx", "block", "gasUsed", "blockGas", "calldata", "dataGas", "proofLen", "top", "auth", "verify")
+EVIDENCE = ("tx", "block", "offer", "gasUsed", "blockGas", "calldata", "dataGas", "proofLen", "top", "auth", "verify", "token",
+            "bind")
 VERDICT = 96  # an OFFCHAIN token's call holds its verifier's 65-byte signature, padded, beyond the record's empty one
 
 
@@ -357,7 +372,12 @@ def measured(row, x, cap):
     if not x["verify"] <= x["auth"] <= x["top"]:
         raise ValueError(f"GAS_FRAME_OVER_PARENT: verifiers {x['verify']:,}, authorization {x['auth']:,}, execution "
                          f"{x['top']:,}")  # fmt: skip
-    std, state = parts(x["gasUsed"], x["blockGas"], fl, 15_000 + x["dataGas"] + x["top"], cap)
+    # R3-4: a receipt is at most what its transaction offered; as it is max(standard + state, floor), that also bounds the
+    # state gas drawn from the regular allowance past the offer's room (standard + state - room <= cap)
+    if x["gasUsed"] > x["offer"]:
+        raise ValueError(f"GAS_OVER_OFFER: a receipt of {x['gasUsed']:,}, the transaction offered {x['offer']:,}")
+    room = max(0, x["offer"] - cap)
+    std, state = parts(x["gasUsed"], x["blockGas"], fl, 15_000 + x["dataGas"] + x["top"], cap, room)
     if std is None:
         raise ValueError("GAS_SPLIT_UNKNOWN: the trace's top frame accounts for neither part")
     d, g = gap(row, x["proofLen"])
@@ -412,10 +432,13 @@ def judge(row, by, res, cap):
             return "FAIL landed, yet the nullifier does not read spent", {}
         try:
             m = measured(row, x, cap)
+            bound_to(row, x, res)
         except ValueError as e:
             return f"FAIL {e}", {}
         if m["atMax"] > cap:
             return f"FAIL {m['atMax']:,} at the maximum proof length, over {cap:,}", m
+        if row["kind"] == "msig" and not (x["auth"] <= x.get("w", -1) <= row["w"]):
+            return f"FAIL GAS_MSIG_W: the authorization {x['auth']:,}, the registered w {x.get('w')}, the row's {row['w']:,}", m
         if row["bound"] is not None:
             check = x["auth" if row["kind"] == "msig" else "verify"]
             if check > row["bound"]:
@@ -431,9 +454,33 @@ def judge(row, by, res, cap):
         return f"FAIL {err or 'no answer recorded'}", {}
     if x.get("spent") is not False:
         return "FAIL refused, yet the nullifier does not read unspent", {}
+    for k in ("estimate", "token", "bind"):  # every field the report reads (R3-6)
+        if not x.get(k):
+            return f"FAIL GAS_EVIDENCE_MISSING {k}", {}
+    try:
+        bound_to(row, x, res)
+    except ValueError as e:
+        return f"FAIL {e}", {}
     c = by.get(row["control"])
     v, m = judge(c, by, res, cap) if c and c["expected"] == "fit" and c["name"] in res else ("", {})
-    return "REFUSED_CAP" if v == "LANDED" and (m["state"] or ROOM + 1) <= ROOM else "NO_CONTROL", {}
+    # R3-6: the control that answered before the refusal, by its transaction recorded with the refusal
+    before = c is not None and x.get("controlTx") is not None and x["controlTx"] == res.get(c["name"], {}).get("tx")
+    return "REFUSED_CAP" if before and v == "LANDED" and (m["state"] or ROOM + 1) <= ROOM else "NO_CONTROL", {}
+
+
+def bind_of(row):
+    """What a result is bound to (R3-5): the row's configuration, call (entry, variant, shape, payout) and signer kind."""
+    return {k: row[k] for k in ("config", "variant", "shape", "payout", "kind")}
+
+
+def bound_to(row, x, res):
+    """Refuses a result that is not this row's: another row's binding, or a token or landing transaction another result of
+    the same state holds (one landing certifies one row; each row has its own token)."""
+    if x.get("bind") != bind_of(row):
+        raise ValueError(f"GAS_OTHER_ROW: the result is bound to {x.get('bind')}")
+    for k in ("token", "tx"):
+        if x.get(k) and any(y is not x and y.get(k) == x[k] for y in res.values()):
+            raise ValueError(f"GAS_DUPLICATE_{k.upper()}: {x[k]} is another result's too")
 
 
 def coverage(rs, res, cap):
@@ -447,6 +494,7 @@ def coverage(rs, res, cap):
 def sample(row):
     """Evidence `judge` proves for the row, made up for the self-tests: an unfit row's refusal, a fit row's landing 10,000
     gas under the record's figure."""
+    h = format(abs(hash(row["name"])) % (1 << 60), "015x")  # one transaction, block and token a row
     x = {
         "name": row["name"],
         "set": row["set"],
@@ -454,17 +502,21 @@ def sample(row):
         "call": "runs",
         "estimate": "runs",
         "spent": True,
+        "token": "0x" + h.rjust(40, "a"),
+        "bind": bind_of(row),
     }
     if row["expected"] == "unfit":
-        return x | {"call": STARVED, "estimate": STARVED, "spent": False}
+        ctl = row.get("control") and format(abs(hash(row["control"])) % (1 << 60), "015x")
+        return x | {"call": STARVED, "estimate": STARVED, "spent": False, "controlTx": ctl and "0x" + ctl.rjust(64, "1")}
     more = 1_600 if row["kind"] == "msig" else VERDICT if row["config"] == "offchain" else 0
     n, bound = row["calldata"] + more, row["bound"] or 250_000
     auth, verify = (bound - 50_000, bound - 60_000) if row["kind"] == "msig" else (bound + 10_000, bound - 10_000)
     std = 11_500_000 if row["figure"] is None else row["limit"] - row["figure"] + row["price"] + 16 * more - 60_000
     state, data = 21_700_000 if row["payout"] == "hidden" else 783_360, 16 * n - 70_000
-    return x | {"tx": "0x01", "block": "0x02", "calldata": n, "dataGas": data, "proofLen": row["maxProofLen"],
-                "gasUsed": max(std + state, floor_of(n)), "blockGas": max(std, state, floor_of(n)),
-                "top": std - 15_000 - data, "auth": auth, "verify": verify}  # fmt: skip
+    ms = {"w": row["w"] - 40_000} if row["kind"] == "msig" else {}  # the registered w of a signed shape, under the row's
+    return x | ms | {"tx": "0x" + h.rjust(64, "1"), "block": "0x" + h.rjust(64, "2"), "offer": CAP + ROOM, "calldata": n,
+                     "dataGas": data, "proofLen": row["maxProofLen"], "gasUsed": max(std + state, floor_of(n)),
+                     "blockGas": max(std, state, floor_of(n)), "top": std - 15_000 - data, "auth": auth, "verify": verify}  # fmt: skip
 
 
 def self_test():
@@ -551,9 +603,37 @@ def self_test():
     says(fit, f"FAIL {STARVED}", "a fitting row refused", tx=None, call=STARVED)
     says(fit, "FAIL the call ran, the transaction did not land: 0xc3b0d8cd", "a call that ran, the send refused",
          tx=None, send="0xc3b0d8cd")  # fmt: skip
-    says(unfit, "REFUSED_CAP", "out of gas with the state gas's room above the cap", call="out of gas")
-    says(unfit, "FAIL out of gas", "out of gas at 2^24 exactly may be the state gas (EIP-8037)", call="out of gas",
-         callGas=CAP)  # fmt: skip
+    oog = "eth_call: " + json.dumps(OOG)
+    says(unfit, "REFUSED_CAP", "the node's out of gas with the state gas's room above the cap", call=oog)
+    says(unfit, "FAIL eth_call", "out of gas at 2^24 exactly may be the state gas (EIP-8037)", call=oog, callGas=CAP)
+    # R3-7: only the node's exact answer; other words that hold "out of gas" are not the cap
+    for t in ('eth_call: {"code": -32000, "message": "upstream error: out of gas estimate unavailable"}', "out of gas",
+              'eth_call: {"code": -32000, "message": "out of gas", "data": "0x01"}', oog + " and more"):
+        says(unfit, "FAIL", f"not the node's out-of-gas answer: {t[:60]}", call=t)
+    # R3-6: the refusal names the control's landing that preceded it; a later or another one proves nothing
+    says(unfit, "NO_CONTROL", "a refusal saved before its control landed (no control transaction)", controlTx=None)
+    says(unfit, "NO_CONTROL", "a refusal naming another control transaction", controlTx="0x" + "77" * 32)
+    says(unfit, "FAIL GAS_EVIDENCE_MISSING estimate", "a refusal without its estimate", estimate=None)
+    # R3-5: a result is its row's alone
+    says(unfit, "FAIL GAS_OTHER_ROW", "a refusal bound to another row", bind=bind_of(fit))
+    says(fit, "FAIL GAS_OTHER_ROW", "a landing of another row's call (another variant)", bind=bind_of(unfit))
+    says(fit, "FAIL GAS_EVIDENCE_MISSING bind", "a landing bound to nothing", bind=None)
+    want(judge(fit, by, {"c": sample(fit), "u": sample(unfit) | {"tx": sample(fit)["tx"]}}, CAP)[0].startswith(
+         "FAIL GAS_DUPLICATE_TX"), "one landing transaction under two rows")  # fmt: skip
+    want(judge(fit, by, {"c": sample(fit), "u": sample(unfit) | {"token": sample(fit)["token"]}}, CAP)[0].startswith(
+         "FAIL GAS_DUPLICATE_TOKEN"), "one token under two rows")  # fmt: skip
+    msr = dict(next(r for r in base if r["kind"] == "msig" and r["expected"] == "fit"), name="m", control=None)
+    ok = judge(msr, {msr["name"]: msr}, {msr["name"]: sample(msr)}, CAP)[0]
+    lo = judge(msr, {msr["name"]: msr}, {msr["name"]: sample(msr) | {"w": sample(msr)["auth"] - 1}}, CAP)[0]
+    hi = judge(msr, {msr["name"]: msr}, {msr["name"]: sample(msr) | {"w": msr["w"] + 1}}, CAP)[0]
+    nw = judge(msr, {msr["name"]: msr}, {msr["name"]: {k: v for k, v in sample(msr).items() if k != "w"}}, CAP)[0]
+    want(ok == "LANDED" and all(v.startswith("FAIL GAS_MSIG_W") for v in (lo, hi, nw)),
+         "an msig landing: its authorization within the registered w, that w within the row's; none recorded: FAIL")  # fmt: skip
+    # R3-4: a receipt over the transaction's offer, or state gas past the offer's room drawn beyond the cap
+    says(fit, "FAIL GAS_OVER_OFFER", "a receipt over its offer (60,290,329 against 40,777,216)",
+         gasUsed=60_290_329, blockGas=45_000_000, top=15_290_329 - 15_000 - sample(fit)["dataGas"])  # fmt: skip
+    says(fit, "FAIL GAS_OVER_OFFER", "a receipt one gas over a smaller offer", offer=sample(fit)["gasUsed"] - 1)
+    says(fit, "LANDED", "a receipt of exactly its offer", offer=sample(fit)["gasUsed"])
     says(unfit, "FAIL 0xedd8d6f8", "UAVerifyGas() below the cap is not the cap", callGas=15_000_000)
     says(unfit, "FAIL 0xc3b0d8cd", "ProofRejected() is not the cap", call="0xc3b0d8cd")
     says(
@@ -570,7 +650,7 @@ def self_test():
                     ("whose state gas is over the room", {"c": sample(fit) | {
                         "blockGas": ROOM + 1, "gasUsed": sample(fit)["gasUsed"] + ROOM + 1 - 21_700_000}})):  # fmt: skip
         want(judge(unfit, by, c | {"u": sample(unfit)}, CAP)[0] == "NO_CONTROL", f"a control {what}: NO_CONTROL")
-    want(not is_cap("out of gas", CAP + ROOM, 2 * CAP) and is_cap("out of gas", 2 * CAP + ROOM, 2 * CAP),
+    want(not is_cap(oog, CAP + ROOM, 2 * CAP) and is_cap(oog, 2 * CAP + ROOM, 2 * CAP),
          "is_cap: the cap of the chain, not 2^24")  # fmt: skip
     # an unfit row that lands: within the record's bound only where what the check left of its cap explains the refusal
     uf = {"kind": "fndsa1024", "bound": 5_250_000, "limit": CAP - 1_000_000}
@@ -689,7 +769,8 @@ def self_test():
     want(gap(r0, 1000) == (0, 0), "gap: none at the maximum length")
     # both regular terms at the maximum length, apart: the gap on the standard one, 64 a byte on the floor
     rg = dict(fit, config="soft", maxProofLen=1000, stmtLen=480, calldata=10_096)
-    x = {"tx": "0x1", "block": "0x2", "calldata": 10_000, "dataGas": 160_000, "proofLen": 900, "auth": 2, "verify": 1}
+    x = {"tx": "0x1", "block": "0x2", "calldata": 10_000, "dataGas": 160_000, "proofLen": 900, "auth": 2, "verify": 1,
+         "offer": CAP + ROOM, "token": "0xt", "bind": bind_of(rg)}
     m = measured(rg, x | {"gasUsed": 7_000_000, "blockGas": 5_000_000, "top": 4_825_000}, CAP)
     want((m["stdMax"], m["floorMax"], m["atMax"]) == (5_001_545, 661_144, 5_001_545) and m["state"] == 2_000_000,
          "at the maximum length: the standard term plus the gap")  # fmt: skip
