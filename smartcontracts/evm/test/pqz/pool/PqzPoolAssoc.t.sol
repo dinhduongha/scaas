@@ -219,6 +219,49 @@ contract PqzPoolAssocTest is PqzPoolAssocBase {
         _eq(_assocRoot(f), _rowAssocRoot(name, 1), "the row's assocRoot");
     }
 
+    /// The Fable review's D-4 (PQP-0007, PQP-0111): the token's op 13 calls come in the order `entries.json` records them.
+    /// The fixture's step-1 Cauchy token's public deposit (row 2): the note `APPEND`, then the association `APPEND`, each
+    /// input byte for byte at its position (the stand-in answers by input, and the gas suite only counts calls).
+    function test_op13Order_isTheRows() public {
+        vm.skip(!_set()); // the fixture tokens are the design set's
+        V memory v = _fixChain(0);
+        string memory name = _name(v);
+        address f = _rowToken(v);
+        Row memory w = _row2(name);
+        _arm(w);
+        IPqzPool(f).mtxPoolDepositComplete(w.n, w.proof, noVerdict());
+        (PqzPoolPublicDeposit memory p, bytes memory ain, bytes memory aout,,) = _rowPub(name);
+        pq.loadRow(ain, aout);
+        _give(f, alice, D1 * SCALE);
+        string memory j = vm.readFile(string.concat(_dir(), "entries.json"));
+        uint256 i;
+        while (
+            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
+                != keccak256(bytes(name))
+        ) {
+            ++i;
+        }
+        string memory r = string.concat(".tokens[", vm.toString(i), "].rows[2]");
+        assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), "mtxPoolDepositPublic", "row 2");
+        bytes[] memory want = abi.decode(vm.parseJson(j, string.concat(r, ".merkle[*].input")), (bytes[]));
+        assertEq(want.length, 2, "two op 13 calls recorded");
+        vm.startStateDiffRecording();
+        _send(f, p);
+        Vm.AccountAccess[] memory rec = vm.stopAndReturnStateDiff();
+        uint256 k;
+        for (uint256 x; x < rec.length; ++x) {
+            bool call =
+                rec[x].kind == VmSafe.AccountAccessKind.Call || rec[x].kind == VmSafe.AccountAccessKind.StaticCall;
+            if (!call || rec[x].account != PqzSafety.PQZ || rec[x].data.length == 0 || uint8(rec[x].data[0]) != 13) {
+                continue;
+            }
+            assertLt(k, want.length, "no more op 13 calls than recorded");
+            assertEq(rec[x].data, want[k], string.concat("op 13 call ", vm.toString(k), ": the recorded input"));
+            ++k;
+        }
+        assertEq(k, want.length, "every recorded call, in order");
+    }
+
     /// The public deposit inserts its leaf in either step: one `APPEND` beside the note's where 1, one `PATH` where 2.
     function test_publicDeposit_insertsAssocLeaf() public {
         for (uint8 m; m < 2; ++m) {

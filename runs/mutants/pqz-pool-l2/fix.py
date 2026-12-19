@@ -150,4 +150,15 @@ MUTANTS = [
        "if (l.spends[PqzPoolDigestLib.nfKey(r.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();",
        "if (l.spends[PqzPoolDigestLib.nfKey(r.nullifier)].kind == 2) revert IPqzPool.NullifierSpent();",
        "test/pqz/pool/PqzPoolTwoStep.t.sol", "test_stepA_nullifierSpent_everyOrder"),
+    # D-2: the schedule check passes anything; op 9's rows left out of the test's copy
+    fm("d-2-schedule-check-off", "smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol", "return scheduled[keccak256(abi.encodePacked(uint8(input[0]), len, id))];",
+       "return true;", "test/pqz/pool/PqzPoolGas.t.sol", "test_scheduledRows_missRefused"),
+    fm("d-2-op9-row-unchecked", "smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol", "scheduled[keccak256(abi.encodePacked(op, len, id))] = true;",
+       "scheduled[keccak256(abi.encodePacked(op, len, id))] = op != 9;", "test/pqz/pool/PqzPoolGas.t.sol",
+       "test_gas_k4_precompile_mds_all_A0C0L0U0"),
+    # D-4: the association APPEND before the note's
+    ("d-4-assoc-before-note", [("smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol", "        PqzPoolDepositLib.depositPublic(\n",
+      "        _assoc(0);\n        PqzPoolDepositLib.depositPublic(\n"), ("smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol",
+      "        );\n        _assoc(0);\n    }", "        );\n    }")],
+     forge("test/pqz/pool/PqzPoolAssoc.t.sol", "test_op13Order_isTheRows", "pqz/pool"), "test_op13Order_isTheRows"),
 ]
