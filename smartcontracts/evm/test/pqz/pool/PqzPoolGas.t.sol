@@ -189,6 +189,23 @@ contract PqzPoolStandInGasTest is Test, PqzPoolPrecompileKit {
         assertApproxEqAbs(s13, b13, 1_000, "op 13: the lookup is inside the charge");
     }
 
+    /// The Fable review's D-2: the schedule check `_rowed` reads holds the row's `(op, stmtLen, id)` and refuses a statement
+    /// length or an id the schedule does not hold (where the stand-in would charge its smallest price and answer).
+    function test_scheduledRows_missRefused() public view {
+        string memory p = vm.readFile(
+            string.concat("../../pqz-core/nethermind/runs/2026-12-13-t13-pool-", PqzSet.NAME, "-engine-pqz.json")
+        );
+        uint256 len = vm.parseJsonUint(p, ".schedules[0].pqz[0].stmtLen");
+        bytes32 id = vm.parseJsonBytes32(p, ".schedules[0].pqz[0].id");
+        for (uint256 k; k < 3; ++k) {
+            bytes memory st = new bytes(len + (k == 1 ? 32 : 0));
+            bytes32 x = k == 2 ? ~id : id;
+            assembly ("memory-safe") { mstore(add(st, 64), x) }
+            bytes memory input = abi.encodePacked(uint8(8), uint32(st.length), st, new bytes(100));
+            assertEq(_scheduled(input), k == 0, k == 0 ? "the row" : k == 1 ? "another length" : "another id");
+        }
+    }
+
     /// The `− 2,900` once a transaction: two calls in one transaction cost the caller the same, the chain's price plus a
     /// warm call each (the first call's cold access and the stand-in's `− 2,900` cancel).
     function test_standIn_coldOnce() public {
@@ -263,6 +280,20 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     uint256 internal cntP;
     uint8 internal m13;
 
+    /// The Fable review's D-2: every proof-op call among `r` (ops 1, 8–12, 14) has its `(op, stmtLen, id)` row in the
+    /// loaded schedule, so no pinned row priced a call the chain's plugin refuses (the zero word) at the schedule's smallest.
+    function _rowed(Vm.AccountAccess[] memory r, string memory what) internal view {
+        for (uint256 i; i < r.length; ++i) {
+            bool call = r[i].kind == VmSafe.AccountAccessKind.Call || r[i].kind == VmSafe.AccountAccessKind.StaticCall;
+            if (!call || r[i].account != PqzSafety.PQZ || r[i].data.length == 0) continue;
+            uint8 op = uint8(r[i].data[0]);
+            if (op != 1 && (op < 8 || op > 12) && op != 14) continue;
+            assertTrue(
+                _scheduled(r[i].data), string.concat(what, ": a proof call of op ", vm.toString(op), " has its row")
+            );
+        }
+    }
+
     /// op 13 calls among `r` of `mode_` (0 `APPEND`, 1 `PATH`, 0xff either) under the token's matrix
     function _n13(Vm.AccountAccess[] memory r, uint8 mode_) internal view returns (uint256 k) {
         for (uint256 i; i < r.length; ++i) {
@@ -274,6 +305,7 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     }
 
     function _held13(Vm.AccountAccess[] memory rec, string memory what) internal view {
+        _rowed(rec, what);
         assertEq(_n13(rec, 0xff), cntA + cntP, string.concat(what, ": op 13 calls"));
         assertEq(_n13(rec, 0), cntA, string.concat(what, ": APPEND"));
         assertEq(_n13(rec, 1), cntP, string.concat(what, ": PATH"));
