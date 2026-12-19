@@ -29,3 +29,7 @@ f4-other-encryption-goes-on | killed | python3 -I smartcontracts/evm/script/pqz/
 f4-amounts-logged | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py step1_witness_pays_the_fee
 f6-witness-without-the-fee | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py step1_witness_pays_the_fee
 29 mutants, 29 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# review2d mutants at commit b6085a68d (name | outcome | test)
+g7-larger-is-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
+g7-unknown-as-regular | killed | python3 -I smartcontracts/evm/script/pqz/test_pool_e2e.py gas_split_from_the_trace
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
