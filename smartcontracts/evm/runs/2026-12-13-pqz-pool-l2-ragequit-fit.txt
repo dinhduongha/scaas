@@ -15,6 +15,7 @@ mutants       | f02871a54        | 0 | 28 mutants, 28 killed, 0 survived (below)
 mutants       | e4166171a        | 0 | 56 mutants, 56 killed, 0 survived (the re-review's rows R1-2 to R1-7, R1-9, R1-11, R1-12 added)
 mutants       | 10791ad0c        | 0 | 106 mutants, 106 killed: the whole list 103 of 106, the three survivors (fit-unknown-split-ok, fit-over-cap-at-max-ok, chain-deploy-incomplete-ok) killed by their new cases (re-review R2-4 to R2-9)
 mutants       | re-review R2-11 | 0 | 4 mutants, 4 killed, 0 survived (the artifact directory through every driver; the face check)
+mutants       | f5439ff3b       | 0 | 3 mutants, 3 killed, 0 survived (re-review R2-10: the other entries' work, entry-*)
 self-test     | e4166171a        | 0 | ragequitfit.py, ragequitfit_chain.py, test_pool_e2e.py, test_pq_verifiers.py, pqzpool.py self-test ok
 provers       | 906836b08        | 0 | pqz-pool-vectors and pqz_prove built at n2304-kmax4096 and n2048-kmax1024
 stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHAIN A0C1L0U1 mds) and RAGEQUIT-HID@public (A0C0L0U0 mds, A0C1L0U1 p2) at denomination 78187493530 prove and fill; at 1000000 refused by name
