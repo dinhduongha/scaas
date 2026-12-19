@@ -355,6 +355,43 @@ def test_one_artifact_directory():
         assert r.returncode != 0 and os.path.join(t, "MlDsa.sol") in r.stderr, (r.returncode, r.stderr[-400:])
 
 
+def test_release_tail():
+    """Review G-5: the constructor arguments verify-blockscout.sh reads from a release's own call are what
+    `OpenFactory._deploy` appends to the init code, `abi.encode(factory, implArgs)`, for the four PQZ kinds (12, 13 with
+    the registry pin); another call, and a call cut short, are refused."""
+    s2 = importlib.util.spec_from_file_location("release_tail", os.path.join(HERE, "..", "release_tail.py"))
+    rt = importlib.util.module_from_spec(s2)
+    s2.loader.exec_module(rt)
+    fac, pin = "0x" + "fa" * 20, bytes(range(32))
+    was, e2e.compliance_registry_codehash = e2e.compliance_registry_codehash, lambda: pin
+    try:
+        for kind, n in ((4, 5), (5, 6), (12, 5), (13, 6)):
+            args = e2e.impl_args(kind, [0x1000 + i for i in range(n)])
+            assert (pin in args) == (kind >= 8)
+            data = e2e.cd(
+                "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
+                ["w", "w", "w", "b", "b", "w"],
+                kind,
+                3,
+                1,
+                b"\x60" * 77,
+                args,
+                7,
+            )
+            k, v, tail = rt.tail(fac, "0x" + data.hex() + "\n")
+            assert (k, v) == (kind, 3) and tail == e2e.encs(["w", "b"], [int(fac, 16), args]).hex(), kind
+        for bad in ("0xdeadbeef" + data.hex()[8:], data.hex()[: len(data.hex()) - 1200]):
+            try:
+                rt.tail(fac, bad)
+            except SystemExit as x:
+                assert "RELEASE_TAIL" in str(x)
+            else:
+                raise AssertionError("accepted: " + bad[:10])
+    finally:
+        e2e.compliance_registry_codehash = was
+
+
+test_release_tail()
 test_one_artifact_directory()
 test_e2e_registers_before_kind5()
 test_publishOrder_everyPath_e2e()

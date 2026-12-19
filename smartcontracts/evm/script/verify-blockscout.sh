@@ -19,8 +19,8 @@
 # chain, whose addresses now hold other code). Per log line "      <Name> at 0x…": a direct CREATE from the deployer,
 # constructor arguments = the input of the log's last "tx …: 0x…" line before it (the creation) after the artifact's
 # bytecode; "<Name> release at 0x…": an
-# OpenFactory release, arguments abi.encode(envVersion, env, implArgs) as OpenFactory._deploy appends them (implArgs
-# empty, as e2e.py passes); "<sym> at 0x…" with no artifact (pqUSD, pqW): an EIP-1167 clone of a release: not verified
+# OpenFactory release, arguments abi.encode(factory, implArgs) as OpenFactory._deploy appends them, read from the release's
+# own call (script/release_tail.py); "<sym> at 0x…" with no artifact (pqUSD, pqW): an EIP-1167 clone of a release: not verified
 # itself, the row checks that Blockscout links it to its (verified) implementation (proxy_type eip1167).
 # No --libraries by default: forge links the deployed bytecode after compiling, so its metadata has no libraries; the
 # verifier matches the unlinked placeholders as library transformations. Except the names in VERIFY_LIBRARIES (default
@@ -64,7 +64,6 @@ REL="${RELEASES_JSON:-releases.json}" # DeployBase's release list: a module's na
 cprof() { [ "$(jq -r '.metadata.settings.viaIR // false' "$1")" = true ] && echo via-ir || echo default; }
 CAPPED="$(git rev-parse --show-toplevel)/scripts/capped"
 CHAIN="$(jq -r .chain "$B")"
-ENV_T='(address,bytes32,address,address,bool,address[],address[],bytes32[])'
 fails=0
 skips=0
 table=()
@@ -209,23 +208,20 @@ for log in "${logs[@]}"; do
         [ "$name" = OpenFactory ] && fac="$addr"
         [[ "$seen" == *" $addr "* ]] && continue
         seen+="$addr "
-        if [ "$rel" = release ]; then # an OpenFactory release: find its (kind, version), rebuild the appended arguments
-            kind="$(cast call -r "$RPC" "$addr" 'kind()(uint8)')"
-            v=0
-            ev=""
-            for ((i = $(cast call -r "$RPC" "$fac" 'latestVersion(uint8)(uint64)' "$kind"); i > 0; i--)); do
-                [ "$(cast call -r "$RPC" "$fac" 'implementationOf(uint8,uint64)(address)' "$kind" "$i" | tr A-F a-f)" = "$addr" ] && v=$i && break
-            done
-            [ "$v" -gt 0 ] && ev="$(cast call -r "$RPC" "$fac" 'releaseOf(uint8,uint64)((address,uint16,bytes32,uint64,bool))' "$kind" "$v" |
-                sed -E 's/^\([^,]+, ([0-9]+),.*/\1/')"
-            if [ -z "$ev" ]; then
-                table+=("fail  $name  $addr  not a release of factory $fac")
+        if [ "$rel" = release ]; then # an OpenFactory release
+            # its constructor arguments, abi.encode(factory, implArgs), are in the release's own call (the log's last tx)
+            if ! rt="$(cast tx -r "$RPC" "$tx" input | python3 -I script/release_tail.py "$fac")"; then
+                table+=("fail  $name  $addr  its deploy transaction $tx is not a release call")
                 fails=$((fails + 1))
                 continue
             fi
-            env="$(cast call -r "$RPC" "$fac" "tokenEnvOf(uint8,uint16)($ENV_T)" "$kind" "$ev")"
-            args="$(cast abi-encode "f(uint16,$ENV_T,bytes)" "$ev" "$env" 0x)"
-            verify "$name" "$addr" "${args#0x}" "$name (release kind $kind v$v)"
+            read -r kind v args <<<"$rt"
+            if [ "$(cast call -r "$RPC" "$fac" 'implementationOf(uint8,uint64)(address)' "$kind" "$v" | tr A-F a-f)" != "$addr" ]; then
+                table+=("fail  $name  $addr  not release kind $kind v$v of factory $fac")
+                fails=$((fails + 1))
+                continue
+            fi
+            verify "$name" "$addr" "$args" "$name (release kind $kind v$v)"
             progress
         elif ls "$O"/*/"$name".json >/dev/null 2>&1; then # a direct CREATE, or a CREATE2 through the deterministic deployer
             in="$(cast tx -r "$RPC" "$tx" input)"
