@@ -12,7 +12,11 @@ FORM = "        if (l.withdrawForm != 1) revert IPqzPool.PoolWithdrawForm(l.with
 KV = "        if (v != kv) revert IPqzToken.StaleKeyVersion(to, kv, v);\n"
 PARTY = "            if (to == aud) revert IPqzToken.AuditorAsParty(to);\n"  # `aud`: Task 15's parameter
 OPENINGS = "        if (openingsHash != (open ? "
-AUD_ST = "        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;\n"
+# the ragequit reads the same letter (Task 17): the anchor takes the two lines the merged form alone has after it
+AUD_ST = (
+    "        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;\n"
+    "        address reg = ChainEnvCode.registry();\n        b = "
+)
 REF = 'ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), nf));'
 # Task 15 put the same record line into spendStepB: the anchor takes spendHidden's credit call before it
 RECORD = (
@@ -41,7 +45,11 @@ UNCHECKED = (
 )
 BLOB = "bytes memory b = bytes.concat(salt, out.u, out.vRecipient, out.vAuditor, to);"
 TREE_IMPORT = 'import {PqzPoolTree} from "./PqzPoolTree.sol";\n'
-VIEW = "        _poolOn();\n        return PqzPoolStmtLib.withdrawHidden(w, out);\n"
+VIEW = (
+    "_poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)\n"
+    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
+    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);\n"
+)
 
 
 def m(name, edits, test, path=T):
@@ -58,8 +66,12 @@ def unchecked(field):
         "vRecipient": "unpack(out.vRecipient, vk)",
         "vAuditor": "unpack(out.vAuditor, a ? vk : 0)",
     }[field]
-    # the merged form's line (Task 15's stepB has the same calls after `s = bytes.concat(s, `)
-    old = "        b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));"
+    # the merged form's line (Task 15's stepB has the same calls after `s = bytes.concat(s, `; the ragequit the same line,
+    # so the anchor runs to the next function's comment)
+    old = (
+        "        b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));"
+        "\n    }\n\n    /// @notice PQP-0028, core §7.3: step A's"
+    )
     return m(
         f"packed-canonical-dropped-{field}",
         [(ST, old, old.replace(part, part.replace("unpack(", "_unchecked("))), (ST, C1, UNCHECKED + C1)],
@@ -127,7 +139,12 @@ MUTANTS = [
         (
             LAYER,
             VIEW,
-            "        _poolOn();\n        return bytes.concat(abi.encode(w.root), out.u, out.vRecipient, out.vAuditor);\n",
+            VIEW.replace("Hidden calldata,", "Hidden calldata w,")
+            .replace("Output calldata)", "Output calldata out)")
+            .replace(
+                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);",
+                "return bytes.concat(abi.encode(w.root), out.u, out.vRecipient, out.vAuditor);",
+            ),
         ),
         "test_packed_cases",
     ),

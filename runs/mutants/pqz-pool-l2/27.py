@@ -10,6 +10,7 @@ naming the call to a file on no list (a script, a Rust file under a client's `sr
 
 G = "smartcontracts/evm/script/pqz/PublishGuard.sol"
 DB = "smartcontracts/evm/script/DeployBase.sol"
+CLOSURE = "smartcontracts/evm/script/PqzClosure.sol"
 SET = "smartcontracts/evm/src/pqz/PqzSet.sol"
 E2E = "smartcontracts/evm/script/pqz/e2e.py"
 PQ = "smartcontracts/evm/script/onchain/pq.py"
@@ -109,9 +110,9 @@ MUTANTS = [
     m(
         "closure-omits-hash-lib",
         (
-            DB,
-            "        (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2));",
-            "        (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashMds));",
+            CLOSURE,
+            "    (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2));",
+            "    (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashMds));",
         ),
         "test_closure_poolRelease_kinds_4_5_12_13",
         "test/v2/LinkClosure.t.sol",

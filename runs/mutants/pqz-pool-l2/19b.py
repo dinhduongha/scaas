@@ -7,7 +7,7 @@ runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tool
 the shared `_poolAuth`, so the post relies on the registry's signature check alone."""
 
 INIT = "smartcontracts/evm/src/pqz/pool/PqzPoolInitLib.sol"
-LAYER = "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol"
+EXIT = "smartcontracts/evm/src/pqz/pool/PqzPoolExitLib.sol"
 T = "test/pqz/pool/PqzPoolAsp.t.sol"
 
 REG = "!IUARegistry(registry).isRegistered(p.aspUA)"
@@ -34,5 +34,5 @@ MUTANTS = [
         [(INIT, REG, "!_holderM(registry, p.aspUA)"), (INIT, PROBE, HOLDER + PROBE)],
         "test_ownKeyToken_namedAsp_created",
     ),
-    m("asp-post-scope-check-dropped", (LAYER, SCOPE, ""), "test_post_aspWithoutScopedKey_refused"),
+    m("asp-post-scope-check-dropped", (EXIT, SCOPE, ""), "test_post_aspWithoutScopedKey_refused"),
 ]

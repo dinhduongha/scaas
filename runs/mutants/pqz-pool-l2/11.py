@@ -14,8 +14,10 @@ MOD4 = "smartcontracts/evm/src/pqz/NormalPqzTokenModules.sol"
 T = "test/pqz/pool/PqzPoolDepositComplete.t.sol"
 
 CTX = "abi.encode(NOTE_IN_TYPEHASH, s.chainUid, s.token, s.depositNo, hashDigest(s.leaf), s.validUntilBlock)"
-BODY = "abi.encode(label, l.deposits[n.depositNo].commitment, n.leaf),"
-MODE = "PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);"
+LABEL = "_label(l, n.depositNo, hash)"
+BODY = f"abi.encode({LABEL}, l.deposits[n.depositNo].commitment, n.leaf),"
+INTO = "        PqzPoolDepositLib.complete(n.depositNo, n.leaf, "
+MODE = INTO + "PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);"
 HASH = "return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);"
 STUB = (
     "    function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)\n"
@@ -33,12 +35,12 @@ def m(name, edits, test, path=T):
 MUTANTS = [
     m(
         "step2-leaf-unbound-to-proof",
-        (STMT, BODY, "abi.encode(label, l.deposits[n.depositNo].commitment, PqzPoolDigest(0, 0)),"),
+        (STMT, BODY, BODY.replace("n.leaf)", "PqzPoolDigest(0, 0))")),
         "test_changedInput_proofRejected",
     ),
     m(
         "step2-commitment-from-calldata",
-        (STMT, BODY, "abi.encode(label, n.leaf, n.leaf),"),
+        (STMT, BODY, BODY.replace("l.deposits[n.depositNo].commitment", "n.leaf")),
         "test_statementBody_fromState_onlyLeafFromCalldata",
     ),
     m(
@@ -48,7 +50,11 @@ MUTANTS = [
     ),
     m(
         "step2-ctx-omits-depositNo",
-        (TYPES, CTX, "abi.encode(NOTE_IN_TYPEHASH, s.chainUid, s.token, uint64(0), hashDigest(s.leaf), s.validUntilBlock)"),
+        (
+            TYPES,
+            CTX,
+            "abi.encode(NOTE_IN_TYPEHASH, s.chainUid, s.token, uint64(0), hashDigest(s.leaf), s.validUntilBlock)",
+        ),
         "test_ctx_bindsDepositNo",
     ),
     m(
@@ -73,12 +79,12 @@ MUTANTS = [
     ),
     m(
         "step2-tree-path-ignores-mode-op",  # an OFFCHAIN token sent to the op
-        (LAYER, MODE, "true, h);"),
+        (LAYER, MODE, INTO + "true, h);"),
         "test_treePath_followsVerifyMode",
     ),
     m(
         "step2-tree-path-ignores-mode-lib",  # a PRECOMPILE token sent to the library
-        (LAYER, MODE, "false, h);"),
+        (LAYER, MODE, INTO + "false, h);"),
         "test_treePath_followsVerifyMode",
     ),
     m(

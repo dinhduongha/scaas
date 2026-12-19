@@ -11,9 +11,7 @@ LAYER = "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol"
 T = "test/pqz/pool/PqzPoolLink.t.sol"
 
 PAYS = (
-    "        if (PqzPoolStore.layout().config.auditorLink) return;\n"
-    "        _fromPool(w.recipient, w.amount);\n"
-    "        _fromPool(w.feeRecipient, w.fee);\n"
+    "        if (link) return;\n        _fromPool(w.recipient, w.amount);\n        _fromPool(w.feeRecipient, w.fee);\n"
 )
 GATE = "        if (l.config.auditorLink && !l.links[k].linked) revert IPqzPool.PoolLinkPending();\n"
 LINKED = "        (r.blob, r.keyVersion, r.linked) = (SSTORE2.write(bytes.concat(link.u, link.v)), kv, true);\n"
@@ -36,8 +34,12 @@ UNCHECKED = (
     "        PqzCt.expandAt(p, k);\n"
     "    }\n\n"
 )
-VIEW = "        _poolOn();\n        return PqzPoolStmtLib.link(o, link);\n"
-DEST = "l.config.auditorLink ? w.amount + w.fee + w.feeL : w.amount"
+VIEW = (
+    "_poolLinkStatementBody(PqzPoolLinkOpen calldata, PqzPoolLink calldata)\n"
+    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
+    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);\n"
+)
+DEST = "l.config.auditorLink ? 1 : w.amount"
 FIELDS = "        if (l.config.auditorLink ? zero : (!zero || feeL != 0)) revert IPqzPool.PoolFieldForMode();\n"
 CORE_IMPORT = 'import {PqzCore} from "../PqzCore.sol";\n'
 TREE_IMPORT = 'import {PqzPoolTree} from "./PqzPoolTree.sol";\n'
@@ -57,7 +59,7 @@ MUTANTS = [
             LAYER,
             PAYS,
             "        _fromPool(w.feeRecipient, w.fee);\n"
-            "        if (PqzPoolStore.layout().config.auditorLink) return;\n"
+            "        if (link) return;\n"
             "        _fromPool(w.recipient, w.amount);\n",
         ),
         "test_linkedWithdraw_paysNothingBeforeLink",
@@ -118,7 +120,16 @@ MUTANTS = [
     ),
     m(
         "view-link-skips-decoder",
-        (LAYER, VIEW, "        _poolOn();\n        return bytes.concat(abi.encode(o.nullifier), link.u, link.v);\n"),
+        (
+            LAYER,
+            VIEW,
+            VIEW.replace("Open calldata,", "Open calldata o,")
+            .replace("Link calldata)", "Link calldata link)")
+            .replace(
+                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);",
+                "return bytes.concat(abi.encode(o.nullifier), link.u, link.v);",
+            ),
+        ),
         "test_packed_cases",
     ),
     m(

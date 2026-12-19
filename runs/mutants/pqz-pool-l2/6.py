@@ -11,7 +11,7 @@ C = "test/pqz/pool/PqzPoolCreate.t.sol"
 X = "test/pqz/pool/PqzPoolExistingSuites.t.sol"
 DEF = "on = p.mode == DEFAULT && !regulated && !offchain && PqzSet.HAS_POOL && _probe();"
 STARVED = "if (!ok || n != 32) revert IOpenFactory.ProbeGasLow(gasleft());"
-ASP = "if (p.associationMode == NAMED_ASP ? !_holder(registry, p.aspUA) : p.aspUA != 0) {"
+ASP = "if (p.associationMode == NAMED_ASP ? !IUARegistry(registry).isRegistered(p.aspUA) : p.aspUA != 0) {"
 DEN = "if (d[i] == 0 || d[i] > c.maxShielded || (i != 0 && d[i] <= d[i - 1])) {"
 NOSET = "n2816-kmax65536"
 
@@ -99,7 +99,7 @@ MUTANTS = [
     field(
         "asp-not-holder",
         ASP,
-        ASP.replace("!_holder(registry, p.aspUA)", "p.aspUA == 0"),
+        ASP.replace("!IUARegistry(registry).isRegistered(p.aspUA)", "p.aspUA == 0"),
         "test_custom_namedAspNotHolder_field6",
     ),
     field(

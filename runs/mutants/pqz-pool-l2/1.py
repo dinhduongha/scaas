@@ -123,7 +123,7 @@ MUTANTS = [
     ),
     (
         "e2e-run-skips-release-check",
-        [(E2E, "    bad = release_faces(os.path.join(EVM, OUT_DIR))\n    if bad:", "    bad = []\n    if bad:")],
+        [(E2E, "    bad = release_faces(out)\n    if bad:", "    bad = []\n    if bad:")],
         ESELF,
         "run(): an EVM_OUT without the release faces refused",
     ),

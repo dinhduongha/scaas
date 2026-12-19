@@ -4,9 +4,10 @@ runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tool
 
 `asp-any-signer` drops the ASP's `auth` check (the struct names no signer: the signer is the pool's `aspUA`, so a check
 of any other signer is the check left out); `asp-wrong-purpose` reads the signature under `PURPOSE_METATX` in the shared
-`_poolAuth`."""
+`PqzPoolExitLib.poolAuth`."""
 
 LAYER = "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol"
+EXIT = "smartcontracts/evm/src/pqz/pool/PqzPoolExitLib.sol"
 T = "test/pqz/pool/PqzPoolAsp.t.sol"
 
 AUTH = "        _poolAuth(e.registry, asp, digest, auth);\n"
@@ -28,7 +29,7 @@ MUTANTS = [
     m("asp-ring-29", (LAYER, RING, RING.replace("% 30", "% 29")), "test_ring_keepsLast30"),
     m(
         "asp-wrong-purpose",
-        (LAYER, PURPOSE, PURPOSE.replace("PqzPoolTyped.PURPOSE_PQZ_POOL", "UAKinds.PURPOSE_METATX")),
+        (EXIT, PURPOSE, PURPOSE.replace("PqzPoolTyped.PURPOSE_PQZ_POOL", "UAKinds.PURPOSE_METATX")),
         "test_signedUnderOtherPurpose_refused",
     ),
 ]

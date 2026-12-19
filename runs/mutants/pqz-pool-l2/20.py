@@ -45,7 +45,11 @@ MUTANTS = [
     ),
     m(
         "reg-payout-freeze-checked",
-        (LAYER, "if (w.amount != 0) _regReceiver(w.recipient);", "if (w.amount != 0) _regSender(w.recipient);"),
+        (
+            LAYER,
+            "if (w.amount != 0 || link) _regReceiver(w.recipient);",
+            "if (w.amount != 0 || link) _regSender(w.recipient);",
+        ),
         "test_frozenRecipient_receives",
         TR,
     ),

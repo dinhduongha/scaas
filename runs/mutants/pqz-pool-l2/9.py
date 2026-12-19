@@ -132,8 +132,9 @@ MUTANTS = [
     # Step 3c: the op 13 calls the stage records
     e(
         "entries-merkle-call-dropped",
-        "        if rec {\n            self.path_call(i, &ZERO8, &self.root(), calls)?;\n        }\n",
-        "",
+        "            return if rec {\n                self.path_call(i, &ZERO8, &self.root(), calls).map(|_| ())\n"
+        "            } else {\n                Ok(())\n            };\n",
+        "            return Ok(());\n",
         "entries_records_merkle_calls",
     ),
     e(
@@ -151,8 +152,8 @@ MUTANTS = [
     # slim rows (controller 2026-12-14, item 4): the poolAssocStep 2 token's step-2 association PATH
     e(
         "entries-step2-assoc-path-dropped",
-        "            asp.path_insert(asp_leaf(dep_no), &mut calls, rec)?;\n",
-        "            let _ = dep_no;\n",
+        "                asp.path_put(dep_no as u32, asp_leaf(dep_no), &mut calls, rec)?;\n",
+        "                asp.insert(asp_leaf(dep_no))?;\n",
         "entries_records_merkle_calls",
     ),
 ]

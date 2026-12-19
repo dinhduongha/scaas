@@ -8,6 +8,7 @@ Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAU
 from the mutated work tree; script/pqz/lanes.sh copies the table's GovernanceRouter.json)."""
 
 G = "smartcontracts/evm/test/pqz/pool/PqzPoolGas.t.sol"
+PINS = "smartcontracts/evm/test/pqz/pool/PqzPoolPins.sol"
 PRE = "smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol"
 EXIT = "smartcontracts/evm/src/pqz/pool/PqzPoolExitLib.sol"
 PIN = "smartcontracts/evm/test/vectors/pqz-pool-gas/n2304-kmax4096.json"
@@ -26,7 +27,7 @@ MUTANTS = [
     m(
         "gas-pin-reads-other-variant",
         (
-            G,
+            PINS,
             '        uint256 want = vm.parseJsonUint(vm.readFile(f), string.concat(".", k));',
             '        uint256 want = vm.parseJsonUint(vm.readFile(f), string.concat(".", vm.replace(k, "_named_A1", "_all_A0")));',
         ),
@@ -36,8 +37,8 @@ MUTANTS = [
         "gas-row-state-folded-into-regular",
         (
             PIN,
-            '"pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0_regular": 4660180',
-            '"pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0_regular": 26903320',
+            '"pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0_regular": 4660136',
+            '"pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0_regular": 26903276',
         ),
         "test_rows_regularAndStateApart",
     ),
@@ -57,7 +58,11 @@ MUTANTS = [
     ),
     m(
         "step2-assoc-path-called-when-excluded",
-        (EXIT, "        if (l.deposits[n].excluded) return;\n        PqzPoolDigest memory leaf = assocLeaf(l, n, hash);", "        PqzPoolDigest memory leaf = assocLeaf(l, n, hash);"),
+        (
+            EXIT,
+            "        if (l.deposits[n].excluded) return;\n        PqzPoolDigest memory leaf = assocLeaf(l, n, hash);",
+            "        PqzPoolDigest memory leaf = assocLeaf(l, n, hash);",
+        ),
         "test_treeWrites_callsPerEntry",
     ),
 ]

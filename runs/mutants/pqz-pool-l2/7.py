@@ -10,7 +10,7 @@ STATE = "smartcontracts/evm/src/pqz/PqzStateLib.sol"
 T = "test/pqz/pool/PqzPoolInit.t.sol"
 CHECK = "if (!PqzPoolStore.sinkMatches(uid, ptr)) revert IPqzPool.PoolSinkKeyMismatch();"
 MERGED = "p.associationMode == 0 && !p.auditorLink && p.hashMatrix == 0 && !offchain && PqzSet.POOL_MERGED_WITHDRAW"
-STEP = "return ok && n == 32 && w != 0 ? 1 : 2;"
+WORD = "if and(ok, eq(returndatasize(), 0x20)) { w := mload(0) }"  # `_word`: both reads of `_assocStep`
 FLAG_SET = "n2560-kmax16384"  # the pool set whose POOL_MERGED_WITHDRAW is false
 
 
@@ -40,8 +40,8 @@ MUTANTS = [
     ),
     init(
         "sink-codesize-only",
-        "ok := eq(keccak256(m, n), want)",
-        "ok := and(eq(n, 18432), iszero(iszero(want)))",
+        'return ptr.codehash == keccak256(bytes.concat(hex"00", sinkKey(sinkSeed(chainUid))));',
+        "return ptr.code.length == 1 + 8 * PqzSet.N && chainUid != 0;",
         "test_init_pointerOtherChainsKey_reverts",
         STORE,
     ),
@@ -59,12 +59,22 @@ MUTANTS = [
     init("assocstep-constant-1", "uint8 step = _assocStep(registry);", "uint8 step = 1;", "test_assocStep_readRows"),
     init(
         "assocstep-no-verifier-reads-1",
-        "if (v == address(0)) return 2;",
-        "if (v == address(0)) return 1;",
+        "if (v == 0 || v >> 160 != 0) return 2;",
+        "if (v == 0 || v >> 160 != 0) return 1;",
         "test_assocStep_readRows",
     ),
-    init("assocstep-failed-call-reads-1", STEP, "return !ok || n == 32 && w != 0 ? 1 : 2;", "test_assocStep_readRows"),
-    init("assocstep-zero-word-reads-1", STEP, "return ok && n == 32 ? 1 : 2;", "test_assocStep_readRows"),
+    init(
+        "assocstep-failed-call-reads-1",
+        WORD,
+        WORD + "\n            if iszero(ok) { w := 1 }",
+        "test_assocStep_readRows",
+    ),
+    init(
+        "assocstep-zero-word-reads-1",
+        WORD,
+        WORD.replace("mload(0) }", "mload(0) if iszero(w) { w := 1 } }"),
+        "test_assocStep_readRows",
+    ),
     init(
         "assocstep-read-when-not-chain-derived",
         "if (p.associationMode == CHAIN_DERIVED) {",

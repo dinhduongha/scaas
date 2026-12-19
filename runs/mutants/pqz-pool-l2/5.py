@@ -11,6 +11,7 @@ T = "test/pqz/pool/PqzPoolTree.t.sol"
 FULL_CHECK = "if (uint256(t.nextIndex) + t.reservedLeaves >= CAPACITY) revert TreeFull();"
 INSERT_HEAD = "        requireFree(t);\n        n = t.nextIndex;\n"
 FRONTIER_WRITE = "if (n != CAPACITY - 1) t.frontier[lowestZero(n)] = node;"
+OP13 = "    function _op13(bytes calldata input) internal returns (bytes memory) {\n"
 LEN_CHECK = "if (!ok || ans.length != want) revert PoolMerkleHashFailed();"
 
 
@@ -100,7 +101,7 @@ MUTANTS = [
         "tree-full-after-call",
         [
             (TREE, INSERT_HEAD, "        n = t.nextIndex;\n"),
-            (TREE, "        _push(t, r);\n", "        requireFree(t);\n        _push(t, r);\n"),
+            (TREE, "        _push(t, r, false);\n", "        requireFree(t);\n        _push(t, r, false);\n"),
         ],
         "test_treeFull_beforeCall",
     ),
@@ -110,9 +111,9 @@ MUTANTS = [
             (TREE, LEN_CHECK, "if (!ok || ans.length != want) return (r, node);"),
             (
                 TREE,
-                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix);\n",
-                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix);\n"
-                "        if (op && r.w0 == 0 && r.w1 == 0) (r, node) = _appendSol(t, e, n, matrix);\n",
+                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix, hash);\n",
+                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix, hash);\n"
+                "        if (op && r.w0 == 0 && r.w1 == 0) (r, node) = _appendSol(t, e, n, matrix, hash);\n",
             ),
         ],
         "test_opPath_neverFallsBack",
@@ -134,13 +135,13 @@ MUTANTS = [
         [
             (
                 STAND,
-                "        rows[keccak256(input)] = bytes.concat",
-                "        rows[keccak256(input[:input.length - 1])] = bytes.concat",
+                "        rows[keccak256(input)] = SSTORE2.write",
+                "        rows[keccak256(input[:input.length - 1])] = SSTORE2.write",
             ),
             (
                 STAND,
-                "        bytes32 k = keccak256(input);",
-                "        bytes32 k = keccak256(input[:input.length - 1]);",
+                OP13 + "        bytes32 k = keccak256(input);",
+                OP13 + "        bytes32 k = keccak256(input[:input.length - 1]);",
             ),
         ],
         "test_standIn_wholeInputMatch",

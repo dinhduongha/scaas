@@ -25,8 +25,8 @@ MUTANTS = [
             (DB, "        _refuseDraftProbe(); // FP-16: before any registry transaction\n", ""),
             (
                 DB,
-                "        _checkGen1Kinds(reg, bls, isHedera, pqz, ml[2] && mldsaPrecompile);",
-                "        _refuseDraftProbe();\n        _checkGen1Kinds(reg, bls, isHedera, pqz, ml[2] && mldsaPrecompile);",
+                "        _checkGen1Kinds(reg, bls, isHedera, pqz);",
+                "        _refuseDraftProbe();\n        _checkGen1Kinds(reg, bls, isHedera, pqz);",
             ),
         ],
         forge(UD, "test_draft_flag_refused_no_registry_tx", "ua"),
@@ -40,25 +40,49 @@ MUTANTS = [
     ),
     (
         "vo-forwards-0142",
-        [(DB, "        if (ph != address(0)) {\n            if (!vm.keyExistsJson(book, \".gen_pqz\")", "        if (false) {\n            if (!vm.keyExistsJson(book, \".gen_pqz\")")],
+        [
+            (
+                DB,
+                '        if (ph != address(0)) {\n            if (!vm.keyExistsJson(book, ".gen_pqz")',
+                '        if (false) {\n            if (!vm.keyExistsJson(book, ".gen_pqz")',
+            )
+        ],
         forge(UD, "test_later_generation_forwards_falcon_and_mldsa", "ua"),
         "0x0142 from the home",
     ),
     (
         "ds-chain-step-with-gen",
-        [(DS, '        if [ -z "${UA_GEN_BOOK:-}" ]; then\n            feegate pq-verifiers', "        if true; then\n            feegate pq-verifiers")],
+        [
+            (
+                DS,
+                '        if [ -z "${UA_GEN_BOOK:-}" ]; then\n            feegate pq-verifiers',
+                "        if true; then\n            feegate pq-verifiers",
+            )
+        ],
         copy_case("stale"),
         "the pq-verifiers step ran",
     ),
     (
         "dp-profile-any-genesis",
-        [(DB, "\n                || ChainUid.derive(vm.parseJsonBytes32(j, \".genesisHash\"), block.chainid) != uid", "")],
+        [
+            (
+                DB,
+                '\n                || ChainUid.derive(vm.parseJsonBytes32(j, ".genesisHash"), block.chainid) != uid',
+                "",
+            )
+        ],
         forge(UD, "test_runtime_profile_other_genesis_unused", "ua"),
         "another block-zero hash: not used",
     ),
     (
         "dp-profile-overrides-listed",
-        [(DB, "            ) return (j, p, true);\n        }\n        if (!_isTestChain", "            ) break;\n        }\n        if (!_isTestChain")],
+        [
+            (
+                DB,
+                "            ) return (j, p, true);\n        }\n        if (!_isTestChain",
+                "            ) break;\n        }\n        if (!_isTestChain",
+            )
+        ],
         forge(UD, "test_runtime_profile_listed_chain_unused", "ua"),
         "a listed chain: its row alone",
     ),

@@ -17,10 +17,10 @@ CTX_NF = "WITHDRAW_STEP_B_TYPEHASH, s.chainUid, s.token, hashDigest(s.nullifier)
 CTX_OPEN = "abi.encode(s.openingsHash, s.relayer, s.feeRecipient, s.validUntilBlock)"
 B_CREDIT = "        _creditChecks(to, b.recipientKeyVersion, aud, out, b.openingsHash);\n"
 B_AUD = "        bytes32 aud = PqzCore.auditorAt(r.auditorEpoch);\n"
-A_AUD = "w.recipient == PqzCore.auditorAt(c.auditorEpoch)"
+A_AUD = "w.recipient == _auditorKey()"
 CONSUMED = "        r.consumed = true;\n"
 A_FEES = "        _feeAmounts(w.fee, w.feeB, w.feeL);\n"
-B_FEE = "        _fromPool(b.feeRecipient, feeB);\n"
+B_FEE = "        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);\n"
 A_DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
 A_VERIFY = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict);\n"
 B_OUT = "        s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));\n"
@@ -38,7 +38,11 @@ RAW = (
     "        PqzCt.expandAt(p, k);\n"
     "    }\n\n"
 )
-B_VIEW = "        _poolOn();\n        return PqzPoolStmtLib.stepB(b, out);\n"
+B_VIEW = (
+    "_poolStepBStatementBody(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)\n"
+    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
+    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);\n"
+)
 
 
 def m(name, edits, test, path=T):
@@ -113,7 +117,12 @@ MUTANTS = [
         (
             LAYER,
             B_VIEW,
-            "        _poolOn();\n        return bytes.concat(abi.encode(b.nullifier), out.u, out.vRecipient, out.vAuditor);\n",
+            B_VIEW.replace("StepB calldata,", "StepB calldata b,")
+            .replace("Output calldata)", "Output calldata out)")
+            .replace(
+                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);",
+                "return bytes.concat(abi.encode(b.nullifier), out.u, out.vRecipient, out.vAuditor);",
+            ),
         ),
         "test_packed_cases",
     ),
