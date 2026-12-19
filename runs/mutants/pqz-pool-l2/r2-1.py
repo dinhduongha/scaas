@@ -30,6 +30,6 @@ MUTANTS = [
         "PqzSet.PQZ_VERIFIER_REST_GAS + (16 + SIG_EXEC_GAS) * a > cap",
         "PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a > cap",
         KINDS,
-        "test_verifierBound_thisSet",
+        "test_verifierBound_sigCopiesCount",
     ),
 ]

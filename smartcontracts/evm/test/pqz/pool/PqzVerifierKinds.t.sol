@@ -1007,6 +1007,28 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
     /// Set-sensitive: for each single-key kind at its Solidity cap (the Change's table) and at a precompile-path cap,
     /// and for a 2-of-3 cached `mldsa65`, the strict outcome at this set equals the table written per set
     /// (`_wantAccepted`) and the Change's arithmetic over this set's `REST` / `REST_FLOOR`, logged as a row of the
+    /// Re-review R2-1 (3): line 1 counts the verdict's signature copies beside its calldata, `(16 + SIG_EXEC_GAS)` a byte of `A`.
+    /// A single cached `mldsa65` at the largest cap the bound admits is accepted, one gas more refused (`16 A` alone would admit
+    /// `SIG_EXEC_GAS` x 3,520 more).
+    function test_verifierBound_sigCopiesCount() public {
+        uint256 a = _a(UAKinds.MLDSA65);
+        uint256 c = (_cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * a) * 63 / 64;
+        while (_fits(c + 1, a, _cap())) ++c;
+        while (!_fits(c, a, _cap())) --c;
+        _capOf(UAKinds.MLDSA65, c);
+        bytes32 id = keccak256("mldsa65 at the edge");
+        _asKind(id, UAKinds.MLDSA65);
+        (bool ok,) = _init(id);
+        assertTrue(ok, "at the edge: accepted");
+        _capOf(UAKinds.MLDSA65, c + 1);
+        id = keccak256("mldsa65 one gas over");
+        _asKind(id, UAKinds.MLDSA65);
+        bytes memory err;
+        (ok, err) = _init(id);
+        assertFalse(ok, "one gas over: refused");
+        assertEq(err, _gasErr());
+    }
+
     /// outcome table.
     function test_verifierBound_thisSet() public {
         uint16[6] memory k = [
