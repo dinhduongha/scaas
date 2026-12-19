@@ -892,6 +892,15 @@ const STRUCTS: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZAP-0015: the hidden deposit's statement, nested in `ZetherPoolDepositHidden` (`transfer` the transfer entries' `ZetherMulti`)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    // ZAP-0022: the ragequit's statement, nested in `ZetherPoolRagequit`
+    ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
+    // ZAP-0020, ZAP-0061 (zether-pool L3 Task 4): the withdraws' statements, unsigned, their digests the `ctx` of the proofs
+    ("ZetherPoolWithdraw", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolWithdrawCtx", "ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash"),
+    ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolWithdrawHiddenCtx", "ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash"),
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
@@ -1012,6 +1021,14 @@ const OPS: &[Op] = &[
     // the three-key model (CTR-PQZ-0038, CTR-PQZ-0040): the holder-signed rollover of an opening token, its own struct (no envelope)
     raw("PqzRollOver", "bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid", &[P]),
     raw("ZetherSetRollOverMode", "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", &[Z]),
+    // ZAP-0017 (anonymity contract spec §5.2): the depositor's public deposit, its own struct (no envelope)
+    raw("ZetherPoolDepositPublic", "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", &[Z]),
+    // ZAP-0015 (anonymity contract spec §5.1): the depositor's hidden deposit, its own struct over its statement (no envelope)
+    raw("ZetherPoolDepositHidden", "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", &[Z]),
+    // ZAP-0022 (anonymity contract spec §5.4): the depositor's ragequit, its own struct over its statement (no envelope)
+    raw("ZetherPoolRagequit", "ZetherPoolRagequitStatement statement,bytes32 proofHash", &[Z]),
+    // ZAP-0026 (anonymity contract spec §5.6): the pool's ASP posts a root, its own struct (no envelope)
+    raw("ZetherPoolAspRoot", "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", &[Z]),
     // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
     op("UACancelNonceFor", "address target,uint256 lane", &[ROUTER], None),
     op("UAGrantRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
@@ -1227,6 +1244,119 @@ pub fn scaas_typed_data(
         chain_uid,
         message,
     )
+}
+
+/// The pool's statement structs (§5, ZAP-0019, ZAP-0061; zether-pool L3 Task 4): unsigned, each a statement digest under the
+/// Zether token's salted domain, whose `digest mod r` is the proof's `ctx`.
+#[cfg(feature = "zether")]
+const POOL_STATEMENTS: [&str; 4] = [
+    "ZetherPoolDepositHiddenStatement",
+    "ZetherPoolRagequitStatement",
+    "ZetherPoolWithdrawCtx",
+    "ZetherPoolWithdrawHiddenCtx",
+];
+
+/// A pool statement struct `primary` ([`POOL_STATEMENTS`]) in the Zether token's salted domain, its message canonical.
+/// `Argument`: another struct, a value its type refuses.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_statement_typed_data(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let primary = POOL_STATEMENTS
+        .iter()
+        .find(|p| **p == primary)
+        .ok_or(Error::Argument)?;
+    let (_, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| n == primary)
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[Z],
+        default_name: Some(Z),
+        envelope: false,
+        amount: None,
+    };
+    typed_data_of(&d, Some(Z), contract, chain_id, chain_uid, message)
+}
+
+/// ZAP-0053's custody attestation `ZetherPoolCustody{msig, member, role, recordDigest}` in the portable domain (the
+/// registry's, as `UAMembership`): what the building member signs, a native member the typed digest, a UA member
+/// `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_custody(
+    msig: &[u8; 32],
+    member: &[u8; 32],
+    role: u8,
+    record_digest: &[u8; 32],
+) -> Result<TypedData> {
+    let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    TypedData::from_value(serde_json::json!({
+        "types": {"ZetherPoolCustody": [f("msig", "bytes32"), f("member", "bytes32"), f("role", "uint8"), f("recordDigest", "bytes32")]},
+        "primaryType": "ZetherPoolCustody",
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": {"msig": to_hex(msig), "member": to_hex(member), "role": role, "recordDigest": to_hex(record_digest)},
+    }))
+}
+
+/// ZAP-0053 "Role 1 binds the payee" (controller call 298): `ZetherPoolCustodyDeposit{depositDigest, recipient,
+/// kemVersion, kemPkHash, k, aK}` in the portable domain; its struct hash is role 1's `recordDigest`. The five payee
+/// terms are the request's the deposit was built on, all zero for a self-deposit.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_custody_deposit(
+    deposit_digest: &[u8; 32],
+    recipient: &[u8; 32],
+    kem_version: u64,
+    kem_pk_hash: &[u8; 32],
+    k: u32,
+    a_k: &[u8; 32],
+) -> Result<TypedData> {
+    let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    TypedData::from_value(serde_json::json!({
+        "types": {"ZetherPoolCustodyDeposit": [f("depositDigest", "bytes32"), f("recipient", "bytes32"),
+            f("kemVersion", "uint64"), f("kemPkHash", "bytes32"), f("k", "uint32"), f("aK", "bytes32")]},
+        "primaryType": "ZetherPoolCustodyDeposit",
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": {"depositDigest": to_hex(deposit_digest), "recipient": to_hex(recipient),
+            "kemVersion": kem_version, "kemPkHash": to_hex(kem_pk_hash), "k": k, "aK": to_hex(a_k)},
+    }))
+}
+
+/// The EIP-712 `encodeType` of a pool struct of §5 by name (a nested statement struct too). `Argument` for another name.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_type_string(name: &str) -> Result<String> {
+    if !name.starts_with("ZetherPool") {
+        return Err(Error::Argument);
+    }
+    let d = match op_row(name) {
+        Some(d) => d,
+        None => {
+            let (primary, own) = STRUCTS
+                .iter()
+                .find(|(n, _)| *n == name)
+                .ok_or(Error::Argument)?;
+            Def {
+                primary,
+                own: own.to_string(),
+                domains: &[Z],
+                default_name: Some(Z),
+                envelope: false,
+                amount: None,
+            }
+        }
+    };
+    let td = TypedData {
+        types: types_of(&d)?,
+        primary_type: d.primary.to_string(),
+        domain: Map::new(),
+        message: Value::Null,
+    };
+    Ok(td.encode_type())
 }
 
 /// clientkeys `pqzVerdictTypedData` (group 3f, PQZ verifier mode spec §5.1): the `PqzVerdict` a PQZ verifier UA signs, in the PQZ

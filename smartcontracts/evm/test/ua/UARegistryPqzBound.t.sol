@@ -133,19 +133,16 @@ contract UARegistryPqzBoundTest is UARegistryBase {
         UACall.register(r2, UAKinds.MSIG, d, _pqzOnly(_pk(0x0142, 901)), hex"01", hex"01");
     }
 
-    /// The per-set boundary of `{fndsa512 x 4}, t = 4` (about 10.2 M; owner 2026-11-15, 3zh-core group 2): a PQZ holder at
-    /// `n2304-kmax4096` (`PQZ_DEBIT_MIN_GAS` 6,074,000 with its calibrated rows leaves about 10.70 M), `UAPqzHolder` at the
-    /// three other sets (7.36 / 7.79 / 8.03 M of debit).
+    /// `{fndsa512 x 4}, t = 4` (worst case 10,216,833 with the caller's hold) is refused `UAPqzHolder` at every set (owner
+    /// 2026-12-13, accepting the refusal at `n2304-kmax4096` after CTR-PQZ-0011 calibration-raise moved `PQZ_DEBIT_MIN_GAS`
+    /// 6,088,000 -> 6,359,000: bound 16,527,300 fit, 16,798,300 is over 2^24 by 21,084; the other sets' 7.38 / 7.81 / 8.05 M
+    /// of debit were over already). Was a PQZ holder at `n2304-kmax4096` (owner 2026-11-15, 3zh-core group 2).
     function test_register_msigHolder_fndsa512x4_perSet() public {
         UARegistry r =
             _regs(address(0x5CA700C), [uint16(0x0131), 0x0132, 0x0133], [uint64(200_000), 2_500_000, 1_400_000]);
-        (bytes memory d, bytes32 ua, bytes[] memory keys, uint16[] memory ks) = _members(r, 0x0132, 4, false, 4);
-        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) {
-            _holder(r, d, ua, keys, ks);
-        } else {
-            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, ua));
-            UACall.register(r, UAKinds.MSIG, d, _pqzOnly(_pk(0x0142, 906)), hex"01", hex"01");
-        }
+        (bytes memory d, bytes32 ua,,) = _members(r, 0x0132, 4, false, 4);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, ua));
+        UACall.register(r, UAKinds.MSIG, d, _pqzOnly(_pk(0x0142, 906)), hex"01", hex"01");
     }
 
     /// 2-of-2 `mldsa65` registers at PQZL with a PQZ key.

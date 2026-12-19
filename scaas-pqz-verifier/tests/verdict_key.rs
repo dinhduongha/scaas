@@ -7,7 +7,6 @@
 use alloy::primitives::{keccak256, Address, Signature, B256, U256};
 use alloy::signers::local::PrivateKeySigner;
 use alloy::signers::SignerSync;
-use pqz_ffi::stmt;
 use serde_json::Value;
 use zeroize::Zeroizing;
 
@@ -41,17 +40,15 @@ fn assert_same(secret: B256, hash: B256, what: &str) -> Vec<u8> {
     sig.to_vec()
 }
 
-/// `smartcontracts/vectors/pqz/<set>/verdict.json`: every row's signature of its `uaAuthDigest` by `verifierKey`, as the
+/// `smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json`: every row's signature of its `uaAuthDigest` by `verifierKey`, as the
 /// contracts' forge writer pinned it.
 #[test]
 fn verdict_vectors_same_as_alloy_path() {
-    let dir = if stmt::SET == "n2048-kmax1024" {
-        String::new()
-    } else {
-        format!("{}/", stmt::SET)
-    };
+    // the default set's file at every set (controller call 2026-12-16): these rows are signed as given; nothing asserted
+    // here is set-derived (no proof-system id, statement digest or per-set constant is recomputed), and the contracts'
+    // writer commits the file for the default set only
     let path = format!(
-        "{}/../smartcontracts/vectors/pqz/{dir}verdict.json",
+        "{}/../smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let v: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

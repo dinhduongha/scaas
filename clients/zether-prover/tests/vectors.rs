@@ -198,7 +198,37 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
         )
         .unwrap();
         zether_prover::schnorr::verify::<zether_prover::curve::Bls12381>(&y, &m, &raw).unwrap();
-        for bad in ["pop", "nope", "member", "zether-auth"] {
+        // review S-7: the pool purpose's message (a hidden depositor, an `aspUA`; ZAP-0015, ZAP-0026) against kinds.json's
+        // `0x0141` `zether-pool` row, the registry's `uaMessage` (UAKinds.t.sol reads the same row); zether-pool L3 Task 16
+        // (R3-4): the `uaSig` command refuses that purpose (below), only ua-rs's checked calls sign under it
+        let kinds: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../smartcontracts/vectors/ua/kinds.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let row = kinds["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["kind"] == json!(0x0141) && r["purpose"] == json!("zether-pool"))
+            .expect("kinds.json: the 0x0141 zether-pool row");
+        let rd: [u8; 32] = hex::decode(&row["digest"].as_str().unwrap()[2..])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let pm = zether_prover::schnorr::ua_message::<zether_prover::curve::Bls12381>(
+            &zether_prover::schnorr::purpose_tag("zether-pool"),
+            &rd,
+        );
+        assert_eq!(
+            json!(zether_prover::api::hx(&pm)),
+            row["uaMsg"],
+            "the registry's message"
+        );
+        for bad in ["pop", "nope", "member", "zether-auth", "zether-pool"] {
             let r = json!({"curve": curve, "key": k0, "purpose": bad, "digest": "0x".to_string() + &"78".repeat(32)});
             assert!(
                 zether_prover::api::call("uaSig", &r.to_string()).is_err(),

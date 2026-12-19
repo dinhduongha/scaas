@@ -100,6 +100,9 @@ library UAKinds {
     /// @dev Set-auditor (CTR-PQZ-0043, spec §5.2, O10): a PQZ token's new auditor signs its `AuditorConsent` under this purpose
     ///      (`requireAuthorized` takes any purpose: the registry and its closed portable list are unchanged).
     bytes32 internal constant PURPOSE_AUDITOR_CONSENT = keccak256("scaas.ua.purpose.auditor-consent.v1");
+    /// @dev Zether pool (anonymity contract spec §5): every pool signature (a public deposit's depositor, ZAP-0017) is under this
+    ///      purpose (`requireAuthorized` takes any purpose: the registry and its closed portable list are unchanged).
+    bytes32 internal constant PURPOSE_ZETHER_POOL = keccak256("scaas.ua.purpose.zether-pool.v1");
     /// CTR-UA-0046 (pqvault spec §4.1): the namespace word of an app's portable purpose, `appPurpose(appId)`, which the registry
     /// derives itself (`requirePortableApp`). Never a purpose itself. A SCaaS purpose is the hash of an ASCII
     /// `scaas.ua.purpose.<p>.v<n>` shorter than 64 bytes, an app purpose the hash of exactly 64 bytes led by this word, so the
@@ -124,7 +127,7 @@ library UAKinds {
         keccak256("UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)");
     /// ZAP-0054: a published payment request (`setPaymentRequest`); `aK` the address `a_k`, 32 B family 1, 64 B family 2.
     bytes32 internal constant UA_PAYMENT_REQUEST_RECORD_TYPEHASH = keccak256(
-        "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK)"
+        "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)"
     );
     bytes32 internal constant UA_PQZ_KEY_RECORD_TYPEHASH =
         keccak256("UAPqzKeyRecord(UAPqzKey key,bytes32 pqzPopHash)UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
@@ -434,7 +437,8 @@ library UAKinds {
         return portableDigest(kemRecordHash(ua, version, kemPk));
     }
 
-    /// `hashStruct(UAPaymentRequestRecord)` of ZAP-0054's published request (`aK` hashed, as EIP-712's `bytes`).
+    /// `hashStruct(UAPaymentRequestRecord)` of ZAP-0054's published request (`aK` hashed, as EIP-712's `bytes`; `kemPkHash`
+    /// signed as given, zero included).
     function paymentRequestHash(
         bytes32 ua,
         uint8 family,
@@ -442,12 +446,22 @@ library UAKinds {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes memory aK
     ) internal pure returns (bytes32) {
         return keccak256(
             abi.encode(
-                UA_PAYMENT_REQUEST_RECORD_TYPEHASH, ua, family, chainUid, token, seq, kemVersion, k, keccak256(aK)
+                UA_PAYMENT_REQUEST_RECORD_TYPEHASH,
+                ua,
+                family,
+                chainUid,
+                token,
+                seq,
+                kemVersion,
+                kemPkHash,
+                k,
+                keccak256(aK)
             )
         );
     }
@@ -460,10 +474,11 @@ library UAKinds {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes memory aK
     ) internal pure returns (bytes32) {
-        return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, k, aK));
+        return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, kemPkHash, k, aK));
     }
 
     /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-0054), signed as

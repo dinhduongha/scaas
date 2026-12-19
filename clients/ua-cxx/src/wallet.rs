@@ -73,6 +73,11 @@ mod ffi {
         wallet: Box<Wallet>,
         backup: Box<SeedBackup>,
     }
+    /// `pool_view_import`: the viewing handle and the import's JSON answer, given together.
+    struct PoolViewImported {
+        view: Box<PoolView>,
+        json: String,
+    }
 
     extern "Rust" {
         type Wallet;
@@ -84,6 +89,9 @@ mod ffi {
         type Restored;
         type ZetherKey;
         type PqzKey;
+        type PoolSpend;
+        type PoolView;
+        type PaymentKemKey;
 
         fn abi_version() -> u32;
         fn features() -> u64;
@@ -371,6 +379,54 @@ mod ffi {
         fn pqz_set() -> String;
         fn pqz_check_set(deployed_json: &str) -> Result<()>;
         fn pqz_check(request_json: &str) -> Result<String>;
+
+        // the Zether pool (zether-pool L3 Task 25, ZAP-0076): ua-rs's command doors; a NULL handle pointer is none
+        fn pool_keys_load(transcript: &[u8]) -> Result<()>;
+        fn pool_commands() -> String;
+        fn registry_calldata(input: &str) -> Result<String>;
+        fn wallet_pool_spend(
+            w: &Wallet,
+            ua: &[u8],
+            chain_uid: &[u8],
+            token: &[u8],
+        ) -> Result<Box<PoolSpend>>;
+        fn wallet_payment_kem_key(
+            w: &Wallet,
+            ua: &[u8],
+            family: u8,
+            version: u64,
+        ) -> Result<Box<PaymentKemKey>>;
+        fn payment_kem_pk(k: &PaymentKemKey) -> Vec<u8>;
+        fn payment_kem_pk_hash(k: &PaymentKemKey) -> Vec<u8>;
+        unsafe fn pool_call(
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            ua_key: *const Key,
+            zether_key: *const ZetherKey,
+            payment_kem_key: *const PaymentKemKey,
+        ) -> Result<String>;
+        unsafe fn pool_spend_call(
+            s: &PoolSpend,
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            ua_key: *const Key,
+            zether_key: *const ZetherKey,
+            payment_kem_key: *const PaymentKemKey,
+        ) -> Result<String>;
+        fn pool_view_import(key: &mut [u8], request_json: &str) -> Result<PoolViewImported>;
+        fn pool_spend_view_key_export(s: &PoolSpend, request_json: &str) -> Result<Vec<u8>>;
+        fn pool_view_view_key_export(v: &PoolView, request_json: &str) -> Result<Vec<u8>>;
+        unsafe fn pool_view_call(
+            v: &PoolView,
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            ua_key: *const Key,
+            zether_key: *const ZetherKey,
+            payment_kem_key: *const PaymentKemKey,
+        ) -> Result<String>;
     }
 }
 
@@ -405,6 +461,9 @@ pub struct SeedBackup(Mutex<uw::SeedBackup>, Live);
 pub struct Restored(Option<uw::Wallet>);
 pub struct ZetherKey(fzether::ZetherKey, Live);
 pub struct PqzKey(fpqz::PqzKey, Live);
+pub struct PoolSpend(uw::ZetherPoolSpend, Live);
+pub struct PoolView(uw::ZetherPoolViewHandle, Live);
+pub struct PaymentKemKey(uw::PaymentKemKey, Live);
 
 impl Key {
     /// Another handle of the same key (a key list, the id registry).
@@ -1386,5 +1445,141 @@ fn pqz_check_set(deployed_json: &str) -> R<()> {
         Ok(fpqz::check_set(&fpqz::PqzSet::from_json(
             deployed_json.as_bytes(),
         )?)?)
+    })
+}
+
+// --- the Zether pool (zether-pool L3 Task 25, ZAP-0076): ua-rs's command doors, custody and the ABI only -------------------
+
+use ua::facade::zether_pool::cmd as pool;
+
+/// The handles a pool command may use: `signers` the keys a command's `by` names by position; each pointer NULL for none.
+/// Safety: each non-NULL pointer is a live handle of this bridge (the C++ side passes `&handle.ffi()` or `nullptr`).
+unsafe fn with_pool_handles<T>(
+    signers: &KeyList,
+    ua_key: *const Key,
+    zether_key: *const ZetherKey,
+    payment_kem_key: *const PaymentKemKey,
+    f: impl FnOnce(&pool::PoolHandles<'_>) -> R<T>,
+) -> R<T> {
+    let s: Vec<&dyn uw::Signer> = signers.0.iter().map(|k| signer(k)).collect();
+    let ua = match unsafe { ua_key.as_ref() } {
+        Some(k) => Some(self::ua_key(k)?),
+        None => None,
+    };
+    f(&pool::PoolHandles {
+        signers: &s,
+        ua,
+        zether: unsafe { zether_key.as_ref() }.map(|k| &k.0),
+        payment_kem: unsafe { payment_kem_key.as_ref() }.map(|k| &k.0),
+    })
+}
+fn pool_keys_load(transcript: &[u8]) -> R<()> {
+    guard(|| Ok(pool::pool_keys_load(transcript)?))
+}
+/// The pool's commands (JSON `[{name, doors, fields}]`, `doors` the bits 1 free, 2 spend, 4 and 8 a viewing handle): the list
+/// a wrapper's surface test reads. Names and fields are ASCII identifiers: no escape needed.
+pub fn pool_commands() -> String {
+    pool::pool_commands_json()
+}
+/// A registration's `args` -> `{calldata}` (the registry entry's calldata byte for byte).
+fn registry_calldata(input: &str) -> R<String> {
+    guard(|| Ok(ua::json::registry_call_json(input)?))
+}
+fn wallet_pool_spend(w: &Wallet, ua: &[u8], chain_uid: &[u8], token: &[u8]) -> R<Box<PoolSpend>> {
+    guard(|| {
+        Ok(Box::new(PoolSpend(
+            w.0.zether_pool_spend(a(ua)?, a(chain_uid)?, a(token)?)?,
+            Live::new(),
+        )))
+    })
+}
+fn wallet_payment_kem_key(
+    w: &Wallet,
+    ua: &[u8],
+    family: u8,
+    version: u64,
+) -> R<Box<PaymentKemKey>> {
+    guard(|| {
+        Ok(Box::new(PaymentKemKey(
+            w.0.payment_kem_key(a(ua)?, family, version)?,
+            Live::new(),
+        )))
+    })
+}
+fn payment_kem_pk(k: &PaymentKemKey) -> Vec<u8> {
+    k.0.kem_pk()
+}
+fn payment_kem_pk_hash(k: &PaymentKemKey) -> Vec<u8> {
+    k.0.kem_pk_hash().to_vec()
+}
+unsafe fn pool_call(
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    ua_key: *const Key,
+    zether_key: *const ZetherKey,
+    payment_kem_key: *const PaymentKemKey,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pool_handles(signers, ua_key, zether_key, payment_kem_key, |h| {
+            Ok(pool::pool_call(cmd, request_json.as_bytes(), h)?)
+        })
+    })
+}
+unsafe fn pool_spend_call(
+    s: &PoolSpend,
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    ua_key: *const Key,
+    zether_key: *const ZetherKey,
+    payment_kem_key: *const PaymentKemKey,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pool_handles(signers, ua_key, zether_key, payment_kem_key, |h| {
+            Ok(s.0.pool_call(cmd, request_json.as_bytes(), h)?)
+        })
+    })
+}
+/// The view key's bytes are a secret input, wiped here whatever the outcome (review cx-F-7: never in the JSON).
+fn pool_view_import(key: &mut [u8], request_json: &str) -> R<ffi::PoolViewImported> {
+    let r = guard(|| {
+        let (v, json) = pool::pool_view_import(key, request_json.as_bytes())?;
+        Ok(ffi::PoolViewImported {
+            view: Box::new(PoolView(v, Live::new())),
+            json,
+        })
+    });
+    wipe(&mut [key]);
+    r
+}
+/// `poolViewKeyExport`'s bytes, a secret output (the C++ `Secret` wipes it); never in a JSON answer (review cx-F-7).
+fn pool_spend_view_key_export(s: &PoolSpend, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *s.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
+    })
+}
+fn pool_view_view_key_export(v: &PoolView, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *v.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
+    })
+}
+unsafe fn pool_view_call(
+    v: &PoolView,
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    ua_key: *const Key,
+    zether_key: *const ZetherKey,
+    payment_kem_key: *const PaymentKemKey,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pool_handles(signers, ua_key, zether_key, payment_kem_key, |h| {
+            Ok(v.0.pool_call(cmd, request_json.as_bytes(), h)?)
+        })
     })
 }

@@ -111,9 +111,11 @@ interface IUARegistry is IERC5267 {
         BlsMultiMember[] members;
     }
 
-    /// ZAP-0054: a published payment request as the views return it (`seq` is its index; `sig` the stored signature).
+    /// ZAP-0054: a published payment request as the views return it (`seq` is its index; `sig` the stored signature;
+    /// `kemPkHash` zero when the request names no key, Task 25d).
     struct PaymentRequest {
         uint64 kemVersion;
+        bytes32 kemPkHash;
         uint32 k;
         bytes aK;
         bytes sig;
@@ -257,10 +259,12 @@ interface IUARegistry is IERC5267 {
     /// A page of more than 100 entries (`paymentKemVersions`, `paymentRequests`).
     error PageTooLarge(uint256 n);
     /// ZAP-0054's request checks: `chainUid` not this chain's word; `token` zero; `kemVersion` not published for `(ua,
-    /// family)`; `aK` not the family's length (32 B family 1, 64 B family 2); `seq` not `paymentRequestCount`.
+    /// family)`; a non-zero `kemPkHash` not the hash stored for `(ua, family, kemVersion)` (Task 25d); `aK` not the family's
+    /// length (32 B family 1, 64 B family 2); `seq` not `paymentRequestCount`.
     error UAPaymentRequestChain(bytes32 chainUid);
     error UAPaymentRequestToken();
     error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
+    error UAPaymentRequestKey(bytes32 kemPkHash);
     error UAPaymentRequestLength(uint256 length);
     error UAPaymentRequestSeq(uint32 seq);
     error UAKemKeyHash(bytes32 ua); // setKemKey version 0: the key does not hash to the `kemPkHash` committed at register
@@ -494,7 +498,8 @@ interface IUARegistry is IERC5267 {
     /// list, write-once, never revoked; anyone, no fee (the signature is the authority). Checks in order: an id this
     /// generation holds (`UAUnauthorized`) → the family listed (`PaymentKemFamily`) → `chainUid` this chain's
     /// (`UAPaymentRequestChain`) → `token` non-zero (`UAPaymentRequestToken`) → `kemVersion` published for `(ua, family)`
-    /// (`UAPaymentRequestVersion`) → `aK` the family's length (`UAPaymentRequestLength`) → `seq` equal to the list's length
+    /// (`UAPaymentRequestVersion`) → `kemPkHash` zero or the hash stored for `(ua, family, kemVersion)` (`UAPaymentRequestKey`;
+    /// Task 25d, optional) → `aK` the family's length (`UAPaymentRequestLength`) → `seq` equal to the list's length
     /// (`UAPaymentRequestSeq`) → `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest)`
     /// (`UAUnauthorized`). The signature stored in one `SSTORE2.write` blob (over 65,534 B: `SSTORE2WriteFailed`);
     /// `UAPaymentRequestSet`.
@@ -505,6 +510,7 @@ interface IUARegistry is IERC5267 {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes calldata aK,
         UASig calldata sig
@@ -720,11 +726,11 @@ interface IUARegistry is IERC5267 {
         external
         view
         returns (PaymentRequest[] memory requests);
-    /// The request published last (the one a payer by UA uses); `(0, 0, "", "")` with none (a published `aK` is never empty).
+    /// The request published last (the one a payer by UA uses); `(0, 0, 0, "", "")` with none (a published `aK` is never empty).
     function paymentRequestLatest(bytes32 ua, uint8 family, address token)
         external
         view
-        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig);
+        returns (uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes memory aK, bytes memory sig);
     function kindOf(bytes32 ua) external view returns (uint16); // 0 = not registered (native ids too)
     function isRegistered(bytes32 ua) external view returns (bool);
     function keyOwner(bytes32 keyHash) external view returns (bytes32);

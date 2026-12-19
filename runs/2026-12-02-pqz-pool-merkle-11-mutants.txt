@@ -1,0 +1,4 @@
+# merkle-11 mutants at commit eaeb6f052 (name | outcome | test)
+cal-merkle-append-smaller-shape | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_price_selection_over_fixed_samples' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+cal-merkle-control-in-p99 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_price_selection_over_fixed_samples' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

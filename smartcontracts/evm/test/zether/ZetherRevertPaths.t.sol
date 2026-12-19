@@ -30,6 +30,7 @@ import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {IUALedger} from "../../src/metatx/IUALedger.sol";
 import {UACall} from "../ua/UACall.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {nid} from "../helpers/Ids.sol";
@@ -194,11 +195,17 @@ contract ZetherRevertPathsTest is ZetherFixture {
         );
     }
 
-    /// The fee is no back door to register an account: the beneficiary must be registered.
+    /// An unregistered derived id is refused as the beneficiary under an unshield's recipient rule (CTR-ZTH-0005's
+    /// Change of 2026-12-08): the ledger's one receiver rule, `UANotRegistered` (no longer `AccountNotRegistered`).
     function test_unregisteredBeneficiaryRejected() public {
         Tx memory t = _aliceTx();
         ZetherTypes.UA ghost = ZetherTypes.toUA(ZetherKeys.pub(0x6057, true));
-        _call(t.payload, t.proof, ghost, abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, ghost));
+        _call(
+            t.payload,
+            t.proof,
+            ghost,
+            abi.encodeWithSelector(IUALedger.UANotRegistered.selector, ZetherTypes.UA.unwrap(ghost))
+        );
     }
 
     /// The beneficiary is in the statement: a valid fee-bearing proof made for carol is refused with another registered

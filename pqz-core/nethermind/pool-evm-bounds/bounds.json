@@ -1,0 +1,139 @@
+{
+ "generator": "pqz-core/nethermind/pool-evm-bounds/bounds.py",
+ "status": "UNAUDITED. PQP-0053's conservative EVM-side bounds before L2 (regular gas, forge under isolate = true, op prices excluded); L2's own measurement replaces them",
+ "commit": "26cca87669e49c4d79213f7dea6a07f8ab004c12",
+ "sets": {
+  "n2048-kmax1024": {
+   "append": {
+    "gas": 251077,
+    "measured": 251077,
+    "allowance": 0,
+    "state": 587520,
+    "worst": "mds append_31, ring slot fresh",
+    "justification": "the largest regular gas over APPEND at index 0 (no frontier read, frontier[0] written fresh), 2^31 - 1 (31 entries read, frontier[31] written for the first time) and 2^32 - 1 (32 entries read, no frontier write), each with the root ring's slot fresh and overwritten, both matrices; every slot cold (one isolated transaction per call), the leaf's two slots fresh. An L2 APPEND reads at most 32 entries and writes at most one entry, the leaf, the root and the counters, which these cases hold at their largest; the stand-in at the op's address is a cold account in forge (2,600) where the precompile is warm (100): an over-count"
+   },
+   "pathStored": {
+    "gas": 1022897,
+    "measured": 1022626,
+    "allowance": 271,
+    "state": 6658560,
+    "worst": "mds stored-deposits-ascending.0, path slots fresh",
+    "justification": "the stored-node association write of stored-deposits-ascending (siblings read by nodeAt: 31 empty subtrees, 1 stored node) and the same with the 33 path nodes' slots overwritten instead of fresh, both matrices, the larger, plus the allowance for a stored sibling read as an empty subtree (the one stored level: the harness reads z_h from a data contract, EXTCODECOPY, where L2 holds code constants: an over-count); the leaf H_5(label) is the entry's work, outside this bound"
+   },
+   "exclusion1": {
+    "gas": 1059755,
+    "measured": 1058942,
+    "allowance": 813,
+    "state": 489600,
+    "worst": "mds stored-exclusion.0, path slots overwritten",
+    "justification": "the one-call exclusion (poolAssocStep() = 2) of stored-exclusion, its path nodes fresh and overwritten, both matrices, the larger, plus the allowance for each stored sibling read as an empty subtree"
+   },
+   "exclusion2": {
+    "gas": 138180,
+    "measured": 138180,
+    "allowance": 0,
+    "state": 489600,
+    "worst": "mds frontier_exclusion_h31.0",
+    "justification": "the two-call exclusion (poolAssocStep() = 1) of each frontier-exclusion scenario's first exclusion (h = 0, 16, 31, 32 and 3), both matrices, the largest: 32 sibling checks, both calls, the root comparison, the frontier repair, the root, epoch and record writes"
+   },
+   "codec1": {
+    "gas": 316532,
+    "measured": 316532,
+    "allowance": 0,
+    "state": 0,
+    "worst": "every coefficient q - 1, 1 v leg(s); the be8 handling of the same coefficients, not deducted: 169545",
+    "justification": "the packed u and one v leg: length and canonical checks and the expansion to be8 words at every coefficient q - 1 (a full-width ciphertext); gross: the be8 handling it replaces is in no item of E (the entry-work allowance covers the nullifier and the payout), so it is not deducted"
+   },
+   "codec2": {
+    "gas": 319331,
+    "measured": 319331,
+    "allowance": 0,
+    "state": 0,
+    "worst": "every coefficient q - 1, 2 v leg(s); the be8 handling of the same coefficients, not deducted: 171290",
+    "justification": "as codec1 with two v legs (the auditor copy)"
+   },
+   "hashMds": {
+    "gas": 138257,
+    "measured": 138257,
+    "allowance": 0,
+    "state": 0,
+    "worst": "mds h5's generator row",
+    "justification": "one sponge of one permutation in Solidity over the Cauchy matrix, the set's generated PqzPoolPermMds: the label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation (its gas does not move with the words), the digest packed; pi's read is the entry's work"
+   },
+   "hashP2": {
+    "gas": 89600,
+    "measured": 89600,
+    "allowance": 0,
+    "state": 0,
+    "worst": "p2 h5's generator row",
+    "justification": "as hashMds over the Poseidon2 matrix (PqzPoolPermP2)"
+   }
+  },
+  "n2304-kmax4096": {
+   "append": {
+    "gas": 251077,
+    "measured": 251077,
+    "allowance": 0,
+    "state": 587520,
+    "worst": "mds append_31, ring slot fresh",
+    "justification": "the largest regular gas over APPEND at index 0 (no frontier read, frontier[0] written fresh), 2^31 - 1 (31 entries read, frontier[31] written for the first time) and 2^32 - 1 (32 entries read, no frontier write), each with the root ring's slot fresh and overwritten, both matrices; every slot cold (one isolated transaction per call), the leaf's two slots fresh. An L2 APPEND reads at most 32 entries and writes at most one entry, the leaf, the root and the counters, which these cases hold at their largest; the stand-in at the op's address is a cold account in forge (2,600) where the precompile is warm (100): an over-count"
+   },
+   "pathStored": {
+    "gas": 1022897,
+    "measured": 1022626,
+    "allowance": 271,
+    "state": 6658560,
+    "worst": "mds stored-deposits-ascending.0, path slots fresh",
+    "justification": "the stored-node association write of stored-deposits-ascending (siblings read by nodeAt: 31 empty subtrees, 1 stored node) and the same with the 33 path nodes' slots overwritten instead of fresh, both matrices, the larger, plus the allowance for a stored sibling read as an empty subtree (the one stored level: the harness reads z_h from a data contract, EXTCODECOPY, where L2 holds code constants: an over-count); the leaf H_5(label) is the entry's work, outside this bound"
+   },
+   "exclusion1": {
+    "gas": 1059755,
+    "measured": 1058942,
+    "allowance": 813,
+    "state": 489600,
+    "worst": "mds stored-exclusion.0, path slots overwritten",
+    "justification": "the one-call exclusion (poolAssocStep() = 2) of stored-exclusion, its path nodes fresh and overwritten, both matrices, the larger, plus the allowance for each stored sibling read as an empty subtree"
+   },
+   "exclusion2": {
+    "gas": 138180,
+    "measured": 138180,
+    "allowance": 0,
+    "state": 489600,
+    "worst": "mds frontier_exclusion_h31.0",
+    "justification": "the two-call exclusion (poolAssocStep() = 1) of each frontier-exclusion scenario's first exclusion (h = 0, 16, 31, 32 and 3), both matrices, the largest: 32 sibling checks, both calls, the root comparison, the frontier repair, the root, epoch and record writes"
+   },
+   "codec1": {
+    "gas": 355710,
+    "measured": 355710,
+    "allowance": 0,
+    "state": 0,
+    "worst": "every coefficient q - 1, 1 v leg(s); the be8 handling of the same coefficients, not deducted: 190483",
+    "justification": "the packed u and one v leg: length and canonical checks and the expansion to be8 words at every coefficient q - 1 (a full-width ciphertext); gross: the be8 handling it replaces is in no item of E (the entry-work allowance covers the nullifier and the payout), so it is not deducted"
+   },
+   "codec2": {
+    "gas": 358510,
+    "measured": 358510,
+    "allowance": 0,
+    "state": 0,
+    "worst": "every coefficient q - 1, 2 v leg(s); the be8 handling of the same coefficients, not deducted: 192229",
+    "justification": "as codec1 with two v legs (the auditor copy)"
+   },
+   "hashMds": {
+    "gas": 141629,
+    "measured": 141629,
+    "allowance": 0,
+    "state": 0,
+    "worst": "mds h5's generator row",
+    "justification": "one sponge of one permutation in Solidity over the Cauchy matrix, the set's generated PqzPoolPermMds: the label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation (its gas does not move with the words), the digest packed; pi's read is the entry's work"
+   },
+   "hashP2": {
+    "gas": 92972,
+    "measured": 92972,
+    "allowance": 0,
+    "state": 0,
+    "worst": "p2 h5's generator row",
+    "justification": "as hashMds over the Poseidon2 matrix (PqzPoolPermP2)"
+   }
+  }
+ }
+}

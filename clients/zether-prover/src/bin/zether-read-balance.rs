@@ -448,7 +448,7 @@ fn open<'u>(a: &Args, url: &'u str, at: Option<u64>) -> Result<Reader<'u>, Strin
 
 /// The `registry` of a clone's `ChainEnv` when the code is exactly a clone of a chain-neutral release (chain-neutral spec §2;
 /// ua-rs `factory::clone_env`, this crate does not link ua-rs): the 45-byte EIP-1167 proxy, `chainUid(32) ‖ registry(20) ‖
-/// govRouter(20) ‖ smartKeyAccountImpl(20) ‖ hedera(1, 0 or 1) ‖ nDeps(1, ≤ 4) ‖ deps ‖ nParams(1, ≤ 2) ‖ params`, nothing after;
+/// govRouter(20) ‖ smartKeyAccountImpl(20) ‖ hedera(1, 0 or 1) ‖ nDeps(1, ≤ 5) ‖ deps ‖ nParams(1, ≤ 2) ‖ params`, nothing after;
 /// `None` for any other code. Held to `create3_kat.json` by `clone_registry_is_the_kat_layout`.
 fn clone_registry(code: &[u8]) -> Option<[u8; 20]> {
     const HEAD: [u8; 10] = [0x36, 0x3d, 0x3d, 0x37, 0x3d, 0x3d, 0x3d, 0x36, 0x3d, 0x73];
@@ -459,7 +459,7 @@ fn clone_registry(code: &[u8]) -> Option<[u8; 20]> {
     let deps = usize::from(*code.get(138)?);
     let at = 139 + 20 * deps;
     let params = usize::from(*code.get(at)?);
-    (deps <= 4 && params <= 2 && code.len() == at + 1 + 32 * params).then_some(())?;
+    (deps <= 5 && params <= 2 && code.len() == at + 1 + 32 * params).then_some(())?;
     code.get(77..97)?.try_into().ok()
 }
 
@@ -962,7 +962,8 @@ mod tests {
     }
 
     /// Owner 2026-11-08: the `ChainEnv` layout of `create3_kat.json`: each KAT clone (its init code less the 10-byte prefix) gives
-    /// its env's registry; another proxy byte, a byte short or long, five deps or the proxy alone give none.
+    /// its env's registry; another proxy byte, a byte short or long, six deps or the proxy alone give none
+    /// (five, the `zether-pool` row, since zether-pool L2 Task 13).
     #[test]
     fn clone_registry_is_the_kat_layout() {
         let kat: Value = serde_json::from_str(
@@ -998,10 +999,10 @@ mod tests {
             assert_eq!(clone_registry(&rt[..45]), None, "the proxy alone");
         }
         let rt = &unhex(kat["envs"][0]["cloneInitCode"].as_str().unwrap()).unwrap()[10..];
-        let mut five = rt.to_vec();
-        five[138] = 5;
-        five.splice(139..139, [0u8; 100]);
-        assert_eq!(clone_registry(&five), None, "five deps");
+        let mut six = rt.to_vec();
+        six[138] = 6;
+        six.splice(139..139, [0u8; 120]);
+        assert_eq!(clone_registry(&six), None, "six deps");
         let mut hedera = rt.to_vec();
         hedera[137] = 2;
         assert_eq!(clone_registry(&hedera), None, "hedera 2");

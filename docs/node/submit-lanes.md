@@ -63,7 +63,13 @@ The EVM runner implements the trait over `chain.rs`; its nonce pipelining, repla
 unchanged and covered by its tests. The EVM indexer runs through `final_head`/`events`. `final_head` and `events` must
 agree across ≥ `quorum` endpoints on every family ([NODE-IDX-0001](indexer-feeds.md#NODE-IDX-0001)). Normalized event
 object (every family): `{event, contract, block_number, block_hash, tx_hash, log_index, from, to, amount, fee,
-fee_recipient, entry_ref}` with addresses in the **family's canonical form**
+fee_recipient, entry_ref | digest}` (`digest`: the family's canonical operation digest the executed event
+carries, which a client reproduces to tell its own executed payment apart: on the EVM the signed digest of a
+`MetaTransactionExecuted` or `UAMetaTransactionExecuted`, BUILT (`indexer.rs`; tests `executed_carries_the_digest` for `MetaTransactionExecuted` and
+`ua_payments_are_payment_rows_and_join_their_meta_and_relay_fee` for `UAMetaTransactionExecuted`; re-review 12, RR12-1); on
+native Soroban the emitted op digest, not the host authorization hash ([NET-SOR-0016](../networks/soroban.md#NET-SOR-0016));
+its use for a client's payment verdict SPECIFIED; re-review 9, RR9-1; re-review 10, RR10-4, F10-3)
+with addresses in the **family's canonical form**
 ([indexer-feeds.md#event-normalization](indexer-feeds.md#event-normalization)). Head-of-line rules per family (which
 account sends, why one stuck tx locks nothing else) are in [NET-ALL-0003](../networks/README.md#NET-ALL-0003); every
 family has an anti-lock test (a subject signs X on contract 1 and Y on contract 2; X held back; Y succeeds; then X

@@ -16,11 +16,15 @@
 # KeyGen / Enc / Dec, 0 secret-dependent reports; review 3w u1-1), cth (the PQZH prover's: Ligero runs/ct.sh, every
 # relation, and the wasm32 division count; at a set with PQZH), ub (the C core under UBSan + ASan,
 # pqzl/test/ub_test.sh, parts a .. h), the PQZL differential (SV vs generic, z21), C = Rust = wasm32 on the bench proofs (fnv), the vectors job (pqz-vectors --check,
-# pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay), the pqz-ffi job (tests, symbol scans, native =
+# pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay; at a set with a pool its rows: pqz-pool-vectors
+# --check, pqz_kat.py --check --pool, the offchain and wasm32 pool rows, op 13's merkle-op.json among them; at every set
+# the Falcon vector file: fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py), the pqz-ffi job (tests, symbol scans, native =
 # wasm32 digests), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
-# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (build, then
+# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (one per pool op, op 13 included, and
+# the Falcon export's and the fndsa512-multi verifier's; build, then
 # <fuzz-seconds> per target, default 60), and the Rust PQZL core pqzl/rust (step rust: its tests with the C oracle and
-# the cheating fixtures, to_rust.py --check, gen_set.py --all --check). Every step runs at the set: its vectors are
+# the cheating fixtures, to_rust.py --check, gen_set.py --all --check), and fndsa-multi (spec CTR-PQZ-0055, set-independent:
+# the fndsa512-multi crate's lock and source checks, tests, back-end and wasm32 runs). Every other step runs at the set: its vectors are
 # smartcontracts/vectors/pqz/ (n2048-kmax1024) or smartcontracts/vectors/pqz/<set>/ (pqz-vectors, pqz_kat.py, fuzz
 # seeds and the Rust tests read the set's). PQZH (Ligero over F_q) exists for the sets whose set.json says pqzh
 # (n2048-kmax1024, n2304-kmax4096, n2560-kmax16384 since plan 5h Task 8c part 2): pqz-ffi / pqz-vectors / fuzz build it
@@ -205,7 +209,9 @@ ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
 # the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
 # every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate
 # (runs/wasm_div.py --check: only the public Domain functions; research/code-review-2026-10-19/O-pqzh-constant-time.md)
-cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 4095 1 "$PQZ_SET" &&
+# mask 1048575: the twelve PQZH relations and the eight pool relations (pqz-pool L1 Task 26a; at a set without a pool
+# there is no PQZH and no cth step)
+cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 1048575 1 "$PQZ_SET" &&
     part cth/wasm-div sh -c "W=target/wdiv-$PQZ_SET &&
      CARGO_TARGET_DIR=\$W cargo clean -p pqzh-ligero --release --target wasm32-unknown-unknown &&
      CARGO_TARGET_DIR=\$W cargo rustc -j2 --release --offline --no-default-features \
@@ -214,7 +220,11 @@ cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 4095 1 "$PQZ_SET" &&
 # pqz-stmt at the set; Ligero's tests at the set where it has PQZH (per-set target, plan 5h Task 8c part 2);
 # --no-fail-fast: one failing test binary must not hide the others (R0 fix round I1)
 cargo_tests() { (cd stmt && part cargo/stmt env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --no-default-features --features "set-$PQZ_SET") &&
-    if [ "$PQZH" = True ]; then (cd pqzh/ligero && part cargo/ligero env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --features "set-$PQZ_SET"); else echo "Ligero: $NOPQZH"; fi; }
+    if [ "$PQZH" = True ]; then (cd pqzh/ligero && part cargo/ligero env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --features "set-$PQZ_SET" &&
+        # the pool relations' and the generic circuit's tests need feature test-hooks (L0+L1 review Fable V-1 / cx V-9;
+        # the same targets as CI's pqz job)
+        part cargo/ligero-hooks env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast \
+            --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic); else echo "Ligero: $NOPQZH"; fi; }
 # PQZH cross-checks: the STARK backup's (R_REG / R_TX, Plonky3 crate: n2048-kmax1024 only) and Ligero's (all six forms
 # and pqz_kat.py's statement rebuild, at the set)
 xcheck() {
@@ -223,7 +233,22 @@ xcheck() {
 }
 # a smoke run is too short to merge into the committed corpora (the 2 h campaigns'): with PQZ_BUILD_TAG, run.sh merges
 # into build/fuzz-<set>/corpus/ and only reads fuzz/corpus/
-fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
+# pqz-pool L1 Task 26 (PQP-0111): the seven pool targets pool_op8 ... pool_op12, pool_op14 and pool_op15 at every set
+# (op 15's answer, the pool self-test's since the owner's numbering of 2026-12-08, is checked where there is no pool too);
+# the Merkle hash plan's Task 8: pool_merkle (op 13, PQP-0111; without a pool its fixed seed's zero word) and fndsa (the
+# Falcon export, fndsa-precompile FP-8; run.sh gives it its own -max_len) at every set; fndsa_multi (the fndsa512-multi
+# verifier, plan 2026-12-13-fndsa-multi-l01 Task 10; its own -max_len too) at every set
+fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa fndsa_multi; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
+# fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): set-independent, once per gate run; its
+# commands are fndsa-multi/backends.sh's modes (CI's pqz job runs `backends.sh gate`, the five in a row): locks
+# (CTR-PQZ-0049 on every workspace that builds the vendored Aerie), tests (the crate's, the negatives included), native
+# (every vector row and proof per back-end of this CPU), grid (the Akita entropy grid, native = wasm32), wasm32 (every
+# vector row in wasm32). Its fuzz target fndsa_multi runs in step fuzz.
+fndsa_multi() {
+    for m in locks tests native grid wasm32; do
+        part "fndsa-multi/$m" fndsa-multi/backends.sh "$m" || return 1
+    done
+}
 
 say "set $PQZ_SET"
 step kat kat
@@ -245,6 +270,7 @@ step rust rust
 if [ "$CORE_ONLY" = True ]; then skip cargo core_only; else step cargo cargo_tests; fi
 if [ "$PQZH" = True ]; then step xcheck xcheck; else skip xcheck "$NOPQZH"; fi
 if [ "$CORE_ONLY" = True ]; then skip fuzz core_only; else step fuzz fuzz; fi
+step fndsa-multi fndsa_multi
 say "gate $L (set $PQZ_SET): $([ $fail = 0 ] && echo PASS || echo FAIL)"
 glog "gate $L (set $PQZ_SET): $([ $fail = 0 ] && echo PASS || echo FAIL)"
 st="status=$([ $fail = 0 ] && echo PASS || echo FAIL) $(date +%FT%T)"

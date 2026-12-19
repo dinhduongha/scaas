@@ -334,3 +334,110 @@ fn release_tools_refuse_links() {
     }
     std::fs::remove_dir_all(&t).unwrap();
 }
+
+/// The Zether pool L2 plan's Task 31 Step 0: a fresh directory holding `keys-release.json` and the ragequit fixture
+/// (the release form reads both from its directory).
+#[cfg(feature = "test-hooks")]
+fn release_entry_dir(name: &str) -> std::path::PathBuf {
+    let t = fresh(name);
+    for f in ["keys-release.json", "ragequit-fixture.json"] {
+        std::fs::copy(vec_dir().join(f), t.join(f)).unwrap();
+    }
+    t
+}
+
+/// Task 31 Step 0: `release <entry>` with no mode or with an unknown entry is usage (exit 2), nothing written.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn release_entry_usage() {
+    let t = release_entry_dir("release-entry-usage");
+    for args in [
+        vec!["release", "ragequits"],
+        vec!["release", "ragequits", "write", &transcript()],
+        vec!["release", "nosuch", "write", &transcript(), &path(&t)],
+    ] {
+        let o = std::process::Command::new(VECTORS)
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("usage"),
+            "{args:?}"
+        );
+    }
+    assert!(!t.join("ragequit-entries.json").exists());
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// Task 31 Step 0: the release form is refused by name, with no file written, over a transcript with one point changed
+/// (`NOT_RELEASE`) and over a `keys-release.json` with one key row changed (`MISMATCH keys-release.json`); over the
+/// committed pair it writes, and a second run over the same fixture is byte-identical (`--check`).
+#[cfg(feature = "test-hooks")]
+#[test]
+fn release_entry_refuses_another_string() {
+    let t = release_entry_dir("release-entry-string");
+    let edited = flip(
+        &std::fs::read_to_string(transcript()).unwrap(),
+        "\"G1Powers\": [\n      \"0x",
+    );
+    std::fs::write(t.join("t.json"), edited).unwrap();
+    let (ok, out) = run(
+        VECTORS,
+        &[
+            "release",
+            "ragequits",
+            "write",
+            &path(&t.join("t.json")),
+            &path(&t),
+        ],
+    );
+    assert!(
+        !ok && out.contains("NOT_RELEASE"),
+        "a changed transcript accepted: {out}"
+    );
+    assert!(
+        !t.join("ragequit-entries.json").exists(),
+        "written after NOT_RELEASE"
+    );
+    let keys = std::fs::read_to_string(t.join("keys-release.json")).unwrap();
+    std::fs::write(t.join("keys-release.json"), flip(&keys, "\"vk\": \"0x")).unwrap();
+    let (ok, out) = run(
+        VECTORS,
+        &["release", "ragequits", "write", &transcript(), &path(&t)],
+    );
+    assert!(
+        !ok && out.contains("MISMATCH keys-release.json"),
+        "a changed key row accepted: {out}"
+    );
+    assert!(
+        !t.join("ragequit-entries.json").exists(),
+        "written after a key mismatch"
+    );
+    std::fs::write(t.join("keys-release.json"), keys).unwrap();
+    let (ok, out) = run(
+        VECTORS,
+        &["release", "ragequits", "write", &transcript(), &path(&t)],
+    );
+    assert!(ok, "the release form refused: {out}");
+    // each row proved under its circuit's release key (the key rows' digests, not the test string's)
+    let (_, krows) = read("keys-release.json");
+    let rows: Value =
+        serde_json::from_slice(&std::fs::read(t.join("ragequit-entries.json")).unwrap()).unwrap();
+    assert_eq!(rows["srs"], "release");
+    for r in rows["rows"].as_array().unwrap() {
+        let id = r["circuitId"].as_u64().unwrap() as usize;
+        assert_eq!(r["srs"], "release");
+        assert_eq!(
+            r["keyDigest"], krows[id]["digest"],
+            "row {}: not its release key",
+            r["name"]
+        );
+    }
+    let (ok, out) = run(
+        VECTORS,
+        &["release", "ragequits", "--check", &transcript(), &path(&t)],
+    );
+    assert!(ok, "a second run differs: {out}");
+    std::fs::remove_dir_all(&t).unwrap();
+}

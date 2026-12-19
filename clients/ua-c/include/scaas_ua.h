@@ -173,6 +173,12 @@
 #define SCAAS_UA_ZETHER_USE_VIEWING 8
 
 /**
+ * The buffer a view key's export needs (ZAP-0087's longest key: a shared or full key at 1,024 dedication entries and 2,048
+ * known versions).
+ */
+#define SCAAS_UA_POOL_VIEW_KEY_MAX 78042
+
+/**
  * The buffer `scaas_ua_pqz_call` needs at most, at every parameter set: twice the largest `MAX_INPUT` (524,288: a statement
  * and its proof, in hex) and 4,096 bytes for the memo, the message and the JSON. A proof's length varies from one build to the
  * next, so size `out_json` by this bound, not by a size query.
@@ -195,6 +201,24 @@ typedef struct ScaasUaKey ScaasUaKey;
  * which every call on it is SCAAS_UA_ERR_KEY_REVOKED. Free it with `scaas_ua_link_session_free`.
  */
 typedef struct ScaasUaLinkSession ScaasUaLinkSession;
+
+/**
+ * A payment KEM key (`scaas_ua_wallet_payment_kem_key`, ZAP-0054): the secret stays in the wallet's store. Free it with
+ * `scaas_ua_payment_kem_key_free`.
+ */
+typedef struct ScaasUaPaymentKemKey ScaasUaPaymentKemKey;
+
+/**
+ * The pool's spend handle of a UA on one (chainUid, token) (`scaas_ua_wallet_pool_spend`): `poolSeed` stays in the wallet's
+ * store (lock and free revoke it: SCAAS_UA_ERR_KEY_REVOKED). Free it with `scaas_ua_pool_spend_free`.
+ */
+typedef struct ScaasUaPoolSpend ScaasUaPoolSpend;
+
+/**
+ * A viewing handle of the pool (`scaas_ua_pool_view_import`: the full or the incoming tier of a view key, as exported).
+ * Free it with `scaas_ua_pool_view_free`.
+ */
+typedef struct ScaasUaPoolView ScaasUaPoolView;
 
 /**
  * A PQZ key (spec §10.2, feature `pqz`; `scaas_ua_wallet_pqz_key`): its wallet's store, a generation and the slot of the PQZ
@@ -329,6 +353,18 @@ typedef struct {
   ScaasUaStatus (*sign)(void *ctx, const char *request_json, uint8_t *sig, size_t *sig_len);
   void (*release)(void *ctx);
 } ScaasUaExternalSigner;
+
+/**
+ * The handles a pool command may use (each NULL when the command takes none): `signers[0..n_signers]` the keys a command's
+ * `by` (or `signer`) names by position, `ua_key` a UA key, `zether_key` a Zether key, `payment_kem_key` a payment KEM key.
+ */
+typedef struct {
+  const ScaasUaKey *const *signers;
+  size_t n_signers;
+  const ScaasUaKey *ua_key;
+  const ScaasUaZetherKey *zether_key;
+  const ScaasUaPaymentKemKey *payment_kem_key;
+} ScaasUaPoolHandles;
 
 #define SCAAS_UA_OK 0
 
@@ -553,6 +589,46 @@ typedef struct {
  * appended, ABI 6 kept).
  */
 #define SCAAS_UA_ERR_WEBAUTHN_TOO_LONG 43
+
+/**
+ * "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_POOL_TRANSCRIPT 44
+
+/**
+ * "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_POOL_CIRCUIT 45
+
+/**
+ * "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_POOL_KEY_MISMATCH 46
+
+/**
+ * "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_POOL_PROOF 47
+
+/**
+ * "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_KEM_HASH_MISMATCH 48
+
+/**
+ * "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_ANON_REQUEST_FOREIGN 49
+
+/**
+ * "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_LEAF_MISMATCH 50
+
+/**
+ * "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED 51
 
 #ifdef __cplusplus
 extern "C" {
@@ -1026,6 +1102,15 @@ ScaasUaStatus scaas_ua_id_display(const char *id,
  * that holds no KEM key, an msig among them (CTR-UA-0032), `SCAAS_UA_ERR_KEM_HOLDER`.
  */
 ScaasUaStatus scaas_ua_registration_args(const char *input,
+                                         char *out,
+                                         size_t *out_len);
+
+/**
+ * The registry call of a registration, JSON in and out as `scaas_ua_registration_args`: `input` the `args` it gives
+ * (`entry` one of the registry's registration functions, `attrs.paymentKems` the payment KEM entries); out
+ * `{calldata}` ("0x..." hex, selector first). Anything else `SCAAS_UA_ERR_ARGUMENT`.
+ */
+ScaasUaStatus scaas_ua_registry_calldata(const char *input,
                                          char *out,
                                          size_t *out_len);
 
@@ -1827,6 +1912,117 @@ ScaasUaStatus scaas_ua_zether_open_balance_cache(const ScaasUaZetherKey *k,
                                                  const char *box_json,
                                                  uint8_t *out,
                                                  size_t *out_len);
+
+/**
+ * The pool's proving keys from the transcript's bytes (`srs/eip4844-2p15.json`'s extracted transcript, Task 15): once per
+ * process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_POOL_TRANSCRIPT.
+ */
+ScaasUaStatus scaas_ua_pool_keys_load(const uint8_t *transcript,
+                                      size_t transcript_len);
+
+/**
+ * The pool's commands (JSON `[{name, doors, fields}]`, `doors` the bits 1 free (`scaas_ua_pool_call`), 2 spend
+ * (`scaas_ua_pool_spend_call`), 4 and 8 a viewing handle (`scaas_ua_pool_view_call`)): the list a wrapper's surface test reads.
+ */
+ScaasUaStatus scaas_ua_pool_commands(char *out_json,
+                                     size_t *out_len);
+
+/**
+ * The spend handle of `ua32` (the UA the notes are keyed by, ZAP-0053) on (`chain_uid32`, `token20`), from the wallet's seed.
+ * SCAAS_UA_ERR_WALLET_LOCKED while locked.
+ */
+ScaasUaStatus scaas_ua_wallet_pool_spend(const ScaasUaWallet *w,
+                                         const uint8_t *ua32,
+                                         const uint8_t *chain_uid32,
+                                         const uint8_t *token20,
+                                         ScaasUaPoolSpend **out);
+
+void scaas_ua_pool_spend_free(ScaasUaPoolSpend *s);
+
+/**
+ * The payment KEM key of `ua32`, `family` (1 or 2) and `version` (ZAP-0054), from the wallet's seed.
+ * SCAAS_UA_ERR_WALLET_LOCKED while locked.
+ */
+ScaasUaStatus scaas_ua_wallet_payment_kem_key(const ScaasUaWallet *w,
+                                              const uint8_t *ua32,
+                                              uint8_t family,
+                                              uint64_t version,
+                                              ScaasUaPaymentKemKey **out);
+
+void scaas_ua_payment_kem_key_free(ScaasUaPaymentKemKey *k);
+
+/**
+ * The payment KEM key's `kemPk` (SCAAS_UA_KEM_PK_LEN bytes) and its `kemPkHash` (keccak256 of it, the registered word).
+ */
+ScaasUaStatus scaas_ua_payment_kem_pk(const ScaasUaPaymentKemKey *k,
+                                      uint8_t *out1601,
+                                      uint8_t *out_hash32);
+
+/**
+ * A free pool command (door 1: builders and digests, the tree calls, the payer's checks, the key digest, the ragequit
+ * verifier, the custody check, the signing calls on key handles, the auditor link read) on `request_json`: its JSON answer
+ * into `out_json`. A size query runs the command again.
+ */
+ScaasUaStatus scaas_ua_pool_call(const char *cmd,
+                                 const char *request_json,
+                                 const ScaasUaPoolHandles *h,
+                                 char *out_json,
+                                 size_t *out_len);
+
+/**
+ * A spend command (door 2: the derivations, the delivery's seal and open, the proving and signing calls, the reading calls,
+ * the view-key export) on the spend handle `s`. A size query runs the command again (a proof is made again).
+ */
+ScaasUaStatus scaas_ua_pool_spend_call(const ScaasUaPoolSpend *s,
+                                       const char *cmd,
+                                       const char *request_json,
+                                       const ScaasUaPoolHandles *h,
+                                       char *out_json,
+                                       size_t *out_len);
+
+/**
+ * A view key's import: `key` (`key_len` bytes, a secret the caller zeroizes) and `request_json`, `poolViewKeyImport`'s fields
+ * `{named, kemRecords}` (the bytes never in JSON); the viewing handle into `*out` and the import's JSON answer into
+ * `out_json`; the handle is given only with the answer (a size query gives none).
+ */
+ScaasUaStatus scaas_ua_pool_view_import(const uint8_t *key,
+                                        size_t key_len,
+                                        const char *request_json,
+                                        ScaasUaPoolView **out,
+                                        char *out_json,
+                                        size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the spend handle `s` (`request_json` the command's fields, `confirmed` the `check` the
+ * user confirmed after `scaas_ua_pool_spend_call` showed the terms): the view key into `out`, a secret the caller
+ * zeroizes, `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+ * SCAAS_UA_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+ * SCAAS_UA_ERR_ARGUMENT; another check: SCAAS_UA_ERR_POLICY_REFUSED.
+ */
+ScaasUaStatus scaas_ua_pool_spend_view_key_export(const ScaasUaPoolSpend *s,
+                                                  const char *request_json,
+                                                  uint8_t *out,
+                                                  size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the viewing handle `v` (a key below its tier), as scaas_ua_pool_spend_view_key_export.
+ */
+ScaasUaStatus scaas_ua_pool_view_view_key_export(const ScaasUaPoolView *v,
+                                                 const char *request_json,
+                                                 uint8_t *out,
+                                                 size_t *out_len);
+
+/**
+ * A viewing command (doors 4 and 8, as the handle's tier allows) on the viewing handle `v`.
+ */
+ScaasUaStatus scaas_ua_pool_view_call(const ScaasUaPoolView *v,
+                                      const char *cmd,
+                                      const char *request_json,
+                                      const ScaasUaPoolHandles *h,
+                                      char *out_json,
+                                      size_t *out_len);
+
+void scaas_ua_pool_view_free(ScaasUaPoolView *v);
 
 /**
  * The PQZ key of `account` / `index` (each below 2^31, else SCAAS_UA_ERR_ARGUMENT): seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1",

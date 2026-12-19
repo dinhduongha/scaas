@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {NormalZetherToken} from "../src/zether/NormalZetherToken.sol";
 
 import {console} from "forge-std/Script.sol";
-import {DeployBook} from "./DeployBook.sol";
+import {ZetherPoolProofs} from "./ZetherPoolProofs.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -23,6 +23,10 @@ import {IZetherToken} from "../src/zether/IZetherToken.sol";
 import {ITransferDisclosure} from "../src/zether/ITransferDisclosure.sol";
 import {ZetherTypes} from "../src/zether/ZetherTypes.sol";
 import {MockERC20} from "../test/helpers/Mocks.sol";
+import {ZetherKeys} from "../test/zether/helpers/ZetherKeys.sol";
+import {IZetherPool} from "../src/zether/pool/IZetherPool.sol";
+import {IZetherPoolVerifier} from "../src/zether/pool/IZetherPoolVerifier.sol";
+import {ZetherPoolTypes} from "../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @title The classical Zether e2e (`scripts/e2e-zether.sh`) on a chain deployed by `deploy.sh evm` with `DEPLOY_ZETHER=1`
 ///        (`deployments/<key>.json`, NET-EVM-0013: an anvil needs DEPLOY_NAME): an anvil, or the SCaaS testnet. Needs
@@ -40,13 +44,16 @@ import {MockERC20} from "../test/helpers/Mocks.sol";
 ///         (`mtxConfidentialTransferSingle(UAEnvelope, …, UASig)`, `…Compact`, `mtxUnshield`; ua-mtx-merge T12, the calldata
 ///         from `zether-cli namedCall`): 15, 10 and 5; every UA binding also from `zether-cli uaEnvelope`, checked against the
 ///         script's and the token's `envelopeBinding`; then a test ERC-20 (`MockERC20`) and a `WRAPPED_ZETHER` token over it
-///         (1:1): wrap-shield 500 to alice, roll-over. Each step is checked by decryption (`zether-cli decrypt`) in the
+///         (1:1): wrap-shield 500 to alice, roll-over; a pool token (`NORMAL_ZETHER`, `CUSTOM` 1000, zether-pool L2 Task 31
+///         Steps 2-4): alice's hidden deposit, the deployer's public deposit, a withdraw of the hidden note (600 public to
+///         the deployer, its test-key proof refused `BadProof` first) and a ragequit of the public note, each proved in
+///         the run under the release keys (`ZetherPoolProofs`). Each step is checked by decryption (`zether-cli decrypt`) in the
 ///         simulation, and the single transfer by the disclosure view (`ZetherDisclosure.verifyTransferAmount`,
 ///         `SENDER_S`). Writes `deployments/<key>-zether-e2e.json` (its header first; tokens, entry refs, the sender's `s`).
 ///         `check()` (no broadcast): the same final balances and the disclosure view against the chain's state.
 ///         env PRIVATE_KEY (the deployer: holds the tokens' initial supply, relays the registrations), E2E_SALT
 ///         (optional, the token salts; default from the block number).
-contract ZetherE2E is DeployBook {
+contract ZetherE2E is ZetherPoolProofs {
     using stdJson for string;
 
     uint8 internal constant N = 6; // alice, bob, carol, three decoys
@@ -325,6 +332,137 @@ contract ZetherE2E is DeployBook {
         });
     }
 
+    // ------------------------------------------------------------------ the pool (zether-pool L2 Task 31 Steps 2-4)
+
+    uint64 internal constant PV = 1000; // the pool token's one denomination
+    uint256 internal constant POOL_SHIELDED = 2 * PV; // alice's acc on the pool token before the hidden deposit
+    uint64 internal constant W_AMOUNT = 600; // the withdraw's public amount (change 400)
+    uint256 internal constant RHO_HIDDEN = 0x7e1; // the hidden deposit's note
+    uint256 internal constant RHO_PUBLIC = 0x7e2; // the public deposit's note
+
+    address internal pt; // NORMAL_ZETHER, the pool on (CUSTOM, one denomination, LINEAGE, ALL, link off)
+    bytes32 internal labelHidden;
+    bytes32 internal labelPublic;
+    bytes32 internal nfWithdraw;
+    bytes32 internal nfRagequit;
+
+    function _poolConf() internal pure returns (IFactoryToken.ConfidentialConfig memory c) {
+        c = _conf();
+        c.zetherPool.mode = 1; // CUSTOM
+        c.zetherPool.denominations = new uint64[](1);
+        c.zetherPool.denominations[0] = PV;
+    }
+
+    /// One hidden deposit (alice, circuit 18), one public deposit (the deployer's native id), one withdraw of the hidden
+    /// note (circuit 0, `PUBLIC` leg to the deployer), one ragequit of the public note (circuit 16), each proved in the run
+    /// under the release keys (`ZetherPoolProofs`); the withdraw's test-key proof refused `BadProof` by `eth_call` first.
+    /// Every record read back from state.
+    function _pool() internal {
+        IFactoryToken.TokenConfig memory c;
+        (c.name, c.symbol, c.decimals, c.features) = ("Zether pool E2E", "zpE2E", 6, 1 << GovernanceBits.PAYABLE);
+        (c.initialSupply, c.initialHolder, c.conf) = (1_000_000, me, _conf());
+        c.conf.zetherPool = _poolConf().zetherPool;
+        pt = fac.createToken(
+            IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), keccak256(abi.encode(salt, "pool"))
+        );
+        require(IZetherPool(pt).poolOn(), "the pool is off on the deployed release");
+        console.log(string.concat("      NORMAL_ZETHER pool token at ", vm.toString(pt)));
+        NormalZetherToken(pt).mtxShield(uas[0], POOL_SHIELDED);
+        NormalZetherToken(pt).mtxRollOver(uas[0], 1);
+        _expect(pt, 0, POOL_SHIELDED, 0, "pool token: shield 2000 to alice + roll-over");
+        uint64 vub = uint64(block.number + 100_000);
+        _poolHidden(vub);
+        _poolPublic(vub);
+        _poolWithdraw(vub);
+        _poolRagequit(vub);
+    }
+
+    /// The deployer's native id signs `digest` under purpose `zether-pool` (`uaAuthDigest`).
+    function _nativeSig(bytes32 digest) internal view returns (IUARegistry.UASig memory auth) {
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(pk_, reg.uaAuthDigest(MetaTxLib.pad(me), ZetherPoolTypes.PURPOSE_ZETHER_POOL, digest));
+        auth.signature = abi.encodePacked(r, s, v);
+    }
+
+    function _poolHidden(uint64 vub) internal {
+        HiddenIn memory h = HiddenIn(pt, xs[0], uas[0], POOL_SHIELDED, PV, _right(RHO_HIDDEN), vub, false);
+        HiddenCall memory k = _proveHidden(h);
+        IUARegistry.UASig memory auth;
+        auth.signature = ZetherKeys.schnorr(
+            xs[0],
+            reg.uaMessage(UAKinds.ZETHER_BLS12381, ZetherPoolTypes.PURPOSE_ZETHER_POOL, _hiddenSigned(pt, k)),
+            true
+        );
+        labelHidden = _sendHidden(k, vub, auth);
+        require(labelHidden == k.label, "hidden deposit: label");
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = IZetherPool(pt).poolDeposit(labelHidden);
+        require(d.depositor == uas[0] && d.source == 1 && d.leafIndex == 0 && d.entryRef == k.entryRef, "hidden record");
+        require(IZetherPool(pt).poolLeaves(0, 1)[0] == k.leaf, "hidden deposit: leaf 0");
+        _expect(pt, 0, POOL_SHIELDED - PV, 0, "hidden deposit 1000 (release key 18): alice");
+        console.log(string.concat("ok    hidden deposit label ", vm.toString(labelHidden)));
+    }
+
+    function _sendHidden(HiddenCall memory k, uint64 vub, IUARegistry.UASig memory auth) internal returns (bytes32) {
+        return IZetherPool(pt)
+            .mtxPoolDepositHidden(k.m, k.transferProof, k.leaf, k.sigma, k.depositProof, k.delivery, vub, auth);
+    }
+
+    function _poolPublic(uint64 vub) internal {
+        bytes32 dep = MetaTxLib.pad(me);
+        uint64 nonce = IZetherPool(pt).poolNonce(dep);
+        bytes32 right = _right(RHO_PUBLIC);
+        IUARegistry.UASig memory auth = _nativeSig(_publicDigest(pt, dep, PV, right, nonce, vub));
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        uint256 pub = IERC20(pt).balanceOf(me);
+        labelPublic = IZetherPool(pt).mtxPoolDepositPublic(dep, PV, right, bytes16(0), nonce, none, vub, auth);
+        require(labelPublic == _labelOf(pt, dep, 2, nonce), "public deposit: label");
+        require(IERC20(pt).balanceOf(me) == pub - PV, "public deposit: the depositor's balance");
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = IZetherPool(pt).poolDeposit(labelPublic);
+        require(d.depositor == dep && d.source == 2 && d.leafIndex == 1, "public record");
+        require(IZetherPool(pt).poolLeaves(1, 1)[0] == _leafOf(PV, labelPublic, right), "public deposit: leaf 1");
+        console.log(string.concat("ok    public deposit label ", vm.toString(labelPublic)));
+    }
+
+    function _poolWithdraw(uint64 vub) internal {
+        WithdrawIn memory w; // circuit 0 (LINEAGE), leaf 0, the PUBLIC leg to the deployer, no relayer
+        (w.t, w.label, w.v, w.rho, w.leg) = (pt, labelHidden, PV, RHO_HIDDEN, ZetherPoolTypes.LEG_PUBLIC);
+        (w.recipient, w.amount, w.vub) = (MetaTxLib.pad(me), W_AMOUNT, vub);
+        string memory testDir = _tempDir();
+        (ZetherPoolTypes.ZetherPoolWithdraw memory f, bytes memory proof, bytes memory testProof) =
+            _proveWithdraw(w, testDir);
+        // the test-key row refused beside the accepted release row: a call outside the broadcast, never sent
+        vm.stopBroadcast();
+        (bool ok, bytes memory ret) = pt.call(_withdrawCall(f, testProof));
+        require(
+            !ok && bytes4(ret) == IZetherPoolVerifier.BadProof.selector, "the test-key withdraw is not refused BadProof"
+        );
+        console.log(
+            "ok    the test-key withdraw proof refused BadProof (a call, not sent); the release proof lands next"
+        );
+        vm.startBroadcast(pk_);
+        uint256 pub = IERC20(pt).balanceOf(me);
+        (ok,) = pt.call(_withdrawCall(f, proof));
+        require(ok, "withdraw reverted");
+        nfWithdraw = f.nullifier;
+        require(IERC20(pt).balanceOf(me) == pub + W_AMOUNT, "withdraw: the recipient's public balance");
+        ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(pt).poolNullifier(nfWithdraw);
+        require(n.kind == 1 && n.amount == W_AMOUNT && n.changeIndex == 2, "withdraw: the nullifier's record");
+        require(IZetherPool(pt).poolNextIndex() == 3, "withdraw: the change leaf inserted");
+        require(IZetherPool(pt).poolLeaves(2, 1)[0] == f.changeLeaf, "withdraw: the change leaf");
+        console.log(string.concat("ok    withdraw 600 (release key 0) nullifier ", vm.toString(nfWithdraw)));
+    }
+
+    function _poolRagequit(uint64 vub) internal {
+        RagequitCall memory q = _proveRagequit(RagequitIn(pt, 16, 1, labelPublic, PV, RHO_PUBLIC, vub));
+        IUARegistry.UASig memory auth = _nativeSig(q.signed);
+        uint256 pub = IERC20(pt).balanceOf(me);
+        IZetherPool(pt).mtxPoolRagequit(q.label, q.leafIndex, q.amount, q.nullifier, q.vub, q.proof, auth);
+        nfRagequit = q.nullifier;
+        require(IERC20(pt).balanceOf(me) == pub + PV, "ragequit: the depositor's public balance");
+        require(IZetherPool(pt).poolNullifier(nfRagequit).kind == 2, "ragequit: the nullifier's record");
+        console.log(string.concat("ok    ragequit 1000 (release key 16) nullifier ", vm.toString(nfRagequit)));
+    }
+
     // ------------------------------------------------------------------ run
 
     address internal me;
@@ -337,12 +475,15 @@ contract ZetherE2E is DeployBook {
     bytes32 internal refBundle;
     bytes32 internal sSingle;
     uint256 internal bal; // alice's acc on t
+    uint256 internal pk_; // the sender's key (the pool's native depositor)
 
     function run() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         me = vm.addr(pk);
         _load();
         salt = vm.envOr("E2E_SALT", keccak256(abi.encode("scaas.e2e.zether", block.number)));
+        pk_ = pk;
+        _poolProofsInit(cli); // the typed builder in the simulation only, before the broadcast
         vm.startBroadcast(pk);
         _register();
         _normal();
@@ -350,7 +491,9 @@ contract ZetherE2E is DeployBook {
         _unshield();
         _relayed();
         _wrapped();
+        _pool();
         vm.stopBroadcast();
+        _poolProofsDone();
 
         string memory k = "e2e";
         vm.serializeAddress(k, "normal_zether_token", t);
@@ -359,6 +502,11 @@ contract ZetherE2E is DeployBook {
         vm.serializeBytes32(k, "entry_single", refSingle);
         vm.serializeBytes32(k, "entry_compact_m4", refCompact);
         vm.serializeBytes32(k, "entry_bundle_m2", refBundle);
+        vm.serializeAddress(k, "pool_token", pt);
+        vm.serializeBytes32(k, "pool_label_hidden", labelHidden);
+        vm.serializeBytes32(k, "pool_label_public", labelPublic);
+        vm.serializeBytes32(k, "pool_nullifier_withdraw", nfWithdraw);
+        vm.serializeBytes32(k, "pool_nullifier_ragequit", nfRagequit);
         string memory j = vm.serializeBytes32(k, "s_single", sSingle);
         _writeBook(bookUid, _bookPath(bookUid, "-zether-e2e.json"), j);
         console.log(j);
@@ -748,5 +896,24 @@ contract ZetherE2E is DeployBook {
             "chain: disclosure view"
         );
         console.log("ok    chain: disclosure view verifyTransferAmount(single, 100, SENDER_S) = true");
+        _checkPool(e);
+    }
+
+    /// The pool's records on chain (Task 31 Steps 2-4): alice's acc by decryption, the two deposits, the two spends, the
+    /// three leaves.
+    function _checkPool(string memory e) internal {
+        address p = e.readAddress(".pool_token");
+        _expect(p, 0, POOL_SHIELDED - PV, 0, "chain: alice (pool token)");
+        IZetherPool z = IZetherPool(p);
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = z.poolDeposit(e.readBytes32(".pool_label_hidden"));
+        require(d.source == 1 && d.leafIndex == 0 && d.depositor == uas[0], "chain: the hidden deposit's record");
+        d = z.poolDeposit(e.readBytes32(".pool_label_public"));
+        require(d.source == 2 && d.leafIndex == 1 && d.denomination == PV, "chain: the public deposit's record");
+        ZetherPoolTypes.ZetherPoolNullifierRecord memory n = z.poolNullifier(e.readBytes32(".pool_nullifier_withdraw"));
+        require(n.kind == 1 && n.amount == W_AMOUNT && n.changeIndex == 2, "chain: the withdraw's record");
+        n = z.poolNullifier(e.readBytes32(".pool_nullifier_ragequit"));
+        require(n.kind == 2, "chain: the ragequit's record");
+        require(z.poolNextIndex() == 3 && z.poolDepositCount() == 2, "chain: three leaves, two labels");
+        console.log("ok    chain: pool records (two deposits, a withdraw, a ragequit) read back from state");
     }
 }

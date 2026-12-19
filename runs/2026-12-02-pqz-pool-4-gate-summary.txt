@@ -1,0 +1,12 @@
+# pqz-pool L0 Tasks 3-4 gate at b47f01ea2 (smartcontracts, PqzSet*.sol and PqzSetIds.cs equal to 09cae87b0's)
+# step | commit | rc | counts
+forge at-set.sh n2304-kmax4096 sensitive | b47f01ea2 | 0 | 10 dirs, 1662 passed, 0 failed, 6 skipped
+forge at-set.sh n2048-kmax1024 sensitive | b47f01ea2 | 0 | 10 dirs, 1665 passed, 0 failed, 3 skipped
+forge at-set.sh n2560-kmax16384 sensitive | b47f01ea2 | 0 | 10 dirs, 1659 passed, 0 failed, 9 skipped
+forge at-set.sh n2816-kmax65536 sensitive | b47f01ea2 | 0 | 10 dirs, 1647 passed, 0 failed, 21 skipped
+moved pins | b47f01ea2 | - | none
+plugin run-tests.sh Name~Provisional_schedule n2304-kmax4096 | b47f01ea2 | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2048-kmax1024 | b47f01ea2 | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2560-kmax16384 | b47f01ea2 | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2816-kmax65536 | b47f01ea2 | 0 | 1 passed
+# the full every-directory matrix at the four sets: CI ci-full at the round's end (controller call 24)

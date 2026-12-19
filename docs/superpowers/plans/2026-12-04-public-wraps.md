@@ -157,7 +157,7 @@ without the owner's word.**
 - AGENTS.md in full, "Smart contracts (EVM)", "Machine" and "Verify" above all. Heavy commands through
   `scripts/capped`, foreground; never inside `timeout`; no background shell, no `sleep` loop.
 - **No timing and no gas calibration by an agent.** Forge gas under `isolate = true` and receipt gas only. `poolSelftestGas`
-  (op 13's price, PQP-0053) is pinned by the PQZ pool release from the owner's calibration (PQZ L0 / L1 Task 30); Part B reads it.
+  (op 15's price, PQP-0053) is pinned by the PQZ pool release from the owner's calibration (PQZ L0 / L1 Task 30); Part B reads it.
 - Gas pins move only with old → new in the commit. The size baseline (`size-baseline/`, one file per area) is a
   ratchet; `OpenFactory` may move code into,
   or split, `OpenFactoryLib` (owner 2026-12-02, PWR-0018); **any other split or size lever goes to the owner** with sizes.
@@ -193,7 +193,11 @@ without the owner's word.**
   without its build; inside a set lane `lanes.sh` runs it, so no `at-set.sh` call needs a step before it),
   then `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules` (no outer `capped`);
   `--clean` at the round's end. Then **G-size**: `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3
-  ../../scripts/size_gate.py "$T"/sizes.json size-baseline` (the directory, as CI's gate reads it).
+  ../../scripts/size_gate.py "$T"/sizes.json size-baseline` (the directory, as CI's gate reads it). **From the merge
+  with the PQZ pool branch on** (Part B; review of 2026-12-14, C-2) the size gate reads the release build, the PQZ L2
+  plan's G-size (its controller call 21: `script/release.sh forge build src --sizes --json`, then the gate with
+  `FOUNDRY_OUT=out/release`): kinds 5 and 13 are deployed from via-IR bytecode, and a size taken from the default
+  build is not the deployed face's.
 - **G-pqz** (a change in `src/pqz/` or a kind 5 release): every forge directory at the four sets,
   `script/pqz/at-set.sh n2304-kmax4096 test` and `script/pqz/at-set.sh others test`; a directory that exceeds `capped`
   locally runs in CI's `ci-full` dispatch (the PQZ L0 / L1 plan's controller call 24), recorded as such.
@@ -232,7 +236,7 @@ without the owner's word.**
 | `smartcontracts/evm/test/v2/FactoryPreMove.t.sol`, `script/factory/premove-build.sh` (artifacts in the git-ignored `cache/test-fixtures/premove/`) | the differential test against the factory built from git | A1 |
 | `smartcontracts/evm/script/pqz/lanes.sh` (and `.github/workflows/ci.yml` only if a cell runs `test/v2` outside a lane) | the pre-move build inside each set lane, after the clean step | A1 |
 | `smartcontracts/evm/test/v2/layout/OpenFactory.json` | new layout pin | A1, A2 |
-| `smartcontracts/evm/test/v2/mocks/PricedPqzStandIn.sol` | this plan's priced PQZ stand-in of spec §10 for the stub tests (not `RowBurner`; ops 6 and 13 only) | A3 |
+| `smartcontracts/evm/test/v2/mocks/PricedPqzStandIn.sol` | this plan's priced PQZ stand-in of spec §10 for the stub tests (not `RowBurner`; ops 6 and 15 only) | A3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol` | the PQZ pool's forge stand-in: **PQZ L2 Task 6's file, never written here**; read from the merged commit, extended by an op 6 price if it has none | B1, B4 |
 | `smartcontracts/evm/test/v2/PublicWrapsKat.t.sol`, `smartcontracts/vectors/factory/public_wraps.json` | the address vector (PWR-0016), with the entry's calldata, one decoded `publicWraps` answer and one decoded return of the entry per `(underlying, wrap_kind)` | A4 |
 | `smartcontracts/evm/test/metatx/PublicWrapsRelay.t.sol` | the relay rows of spec §10 | A4 |
@@ -260,10 +264,15 @@ without the owner's word.**
    like the existing generic-kind helpers. Its `initialize` optionally calls op 6 on the priced stand-in, so A3's gas
    sweep on a kind-5-shaped stub sees a priced, starvable precompile call.
 4. **Two stand-ins, one owner each** (review X-2). **This plan's**, for Part A: `test/v2/mocks/PricedPqzStandIn.sol`,
-   etched at the precompile's address, ops 6 and 13 only, each set by `setOp(uint8 op, bytes32 word, uint256
+   etched at the precompile's address, ops 6 and 15 only, each set by `setOp(uint8 op, bytes32 word, uint256
    price)`: the call burns exactly `price` and answers `word`, fails and consumes its gas below `price`, and answers
-   32 zero bytes for an op with no row. **Op 13 answers its word only for its exact input,** the five bytes `u8(13) ‖
-   be32(0)`; any other input that opens with op 13 is charged the same and answered with 32 zero bytes (spec §10). Every Part A figure (10f on the stub, 10h's pin) is taken on it. **The
+   32 zero bytes for an op with no row. **Op 15 answers its word only for its exact input,** the five bytes `u8(15) ‖
+   be32(0)`; any other input that opens with op 15 is charged the same and answered with 32 zero bytes (spec §10).
+   **The built stand-in still has the old number** (review of 2026-12-14, A-1): on `public-wraps-build`
+   (`24ac0d62e`) it takes ops 6 and 13 and its test sends `0d00000000`, the self-test's number before op 13 became
+   the Merkle hash. The merge of that branch with `dev` moves both to op 15: the exact input `0f00000000` pinned,
+   with two negatives beside it, a truncated op 15 input and the old `0d00000000`, each answered with 32 zero
+   bytes; a green test on the old opcode is not carried over. Every Part A figure (10f on the stub, 10h's pin) is taken on it. **The
    pool's**, `test/pqz/pool/PqzPoolPrecompile.sol`, is PQZ L2 Task 6's file alone (charging by `RowBurner`'s formula,
    `setPoolSelftest(bytes32 word, uint256 price)`); A3 does not create that path, so no merge meets two versions of
    it. B1 (PQZ half) and B4 run on the pool's file as the merged commit has it: every gas sweep on a real kind 5
@@ -399,7 +408,7 @@ contract half only (the stop at `gasleft() < reserve`, the reserve read from the
 - [ ] **Step 1:** `PublicWrapStub` and this plan's priced stand-in `PricedPqzStandIn` (controller calls 3, 4), each
   with a self-test showing it can fail. The stand-in's: starved at `P − 1` it fails and consumes its gas, at `P` it
   answers; **the charge on success** (a stand-in that refused below `P` and answered free at `P` would pass those
-  two): the same call at two prices, the difference of the gas used equal to the difference of the prices; **op 13's
+  two): the same call at two prices, the difference of the gas used equal to the difference of the prices; **op 15's
   exact input** (spec §10): the five bytes answer the word, a truncated input at the same price answers 32 zero
   bytes.
 - [ ] **Step 2 (red):** spec §10 tests 1 (on the stub, both kinds; addresses against `predictAddress`), 2, 3, 4 (the
@@ -577,9 +586,9 @@ the list below were not built, and the spec now places each:
 
 | Part | Status | Built where |
 |---|---|---|
-| the node's plain job as an SDK send | not specified; open point 3 for the owner | not an SDK send: the direct row is posted by a namespace's client through the job API (BUILT at the node, A7); an SDK send needs a door that takes the job, the owner's ruling (open point 3) |
+| the node's plain job as an SDK send | not specified; open point 3 for the owner | not an SDK send: the direct row is posted by a namespace's client through the job API (SPECIFIED at the node, built on branch `public-wraps-build`, not merged, A7); an SDK send needs a door that takes the job, the owner's ruling (open point 3) |
 | the relay-fee send | SPECIFIED | the SDK relay plan (not written; open point 2), with the node's exact-`gas_limit` rule and fee quote |
-| `not_now(relay_limit)` | SPECIFIED; the result type names it (BUILT, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
+| `not_now(relay_limit)` | SPECIFIED; the result type names it (built on branch `public-wraps-build`, not merged, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
 
 **`UNDERLYING_FEE_ON_TOP` (2026-12-14).** A8 built the refusal of the creation, from the request's record. The spec's
 rule is the wrap, into any wrap (PWR-0015, "Where it applies"); that half is B2's. The creation's refusal stays
@@ -684,13 +693,13 @@ that commit does not hold.
 
 | Task | Built by the pool plans (not here) | What stays here | Takes (branch at the L2 task's commit) | Interface it reads, and the task that fixes it |
 |---|---|---|---|---|
-| B1, PQZ half | PWR-0001 / PWR-0002 as PQP-0001 / PQP-0002: the field (PQZ L2 Task 3), the resolution, the op 13 probe and `ProbeGasLow` (Task 6), the sink check (Task 7); their creation gas pins | spec §10 test 21's PQZ rows on the built release, with the spec's mutants | `pqz-pool-l2` at **PQZ L2 Task 7** | `poolOn() → bool`, `poolConfig() → PqzPoolConfig`, `PoolUnsupportedSet()`, `PoolUnsupportedOnThisChain()`, `IOpenFactory.ProbeGasLow(uint256)`, the stand-in's `setPoolSelftest(bytes32, uint256)`, `PqzMock._mockPoolSelftest(bytes32)` (Task 6); `poolSink()`, `PoolSinkKeyMismatch()`, `ENV_PQZ_POOL_SINK`, `script/pqz/PoolSinkKey.sol` (Task 7); `PqzSet.HAS_POOL`, `POOL_SELFTEST` (PQZ L0 Tasks 4, 21) |
+| B1, PQZ half | PWR-0001 / PWR-0002 as PQP-0001 / PQP-0002: the field (PQZ L2 Task 3), the resolution, the op 15 probe and `ProbeGasLow` (Task 6), the sink check (Task 7); their creation gas pins | spec §10 test 21's PQZ rows on the built release, with the spec's mutants | `pqz-pool-l2` at **PQZ L2 Task 7** | `poolOn() → bool`, `poolConfig() → PqzPoolConfig`, `PoolUnsupportedSet()`, `PoolUnsupportedOnThisChain()`, `IOpenFactory.ProbeGasLow(uint256)`, the stand-in's `setPoolSelftest(bytes32, uint256)`, `PqzMock._mockPoolSelftest(bytes32)` (Task 6); `poolSink()`, `PoolSinkKeyMismatch()`, `ENV_PQZ_POOL_SINK`, `script/pqz/PoolSinkKey.sol` (Task 7); `PqzSet.HAS_POOL`, `POOL_SELFTEST` (PQZ L0 Tasks 4, 21) |
 | B1, Zether half | PWR-0001 / PWR-0002 as ZAP-0001 / ZAP-0002: the field (PQZ L2 Task 3), the probe and `probeGas()` (Zether L2 Task 11), the fifth env dependency (Task 13), the resolution and `poolOn()` (Task 14) | test 21's Zether rows on the built release, with the spec's mutants | `zether-pool-l2` at **Zether L2 Task 14** ("this commit fixes the interface the public-wraps plan's Task B1 (Zether half) reads") | `isSupportedOnThisChain() → bool`, `probeGas() → uint256`, `error ProbeGasLow(uint256 gasLeft)` in `IZetherPool`, `harness/PoolVerifierTwin.sol` (Task 11); `ENV_ZETHER_POOL = 4`, `MAX_DEPS = 5` (Task 13); `poolOn() → bool`, `poolConfig() → IFactoryToken.ZetherPoolConfig`, `PoolDisabled()`, `PoolKeyDigest(uint8)`, `harness/PoolFixture.sol` with its five-dependency env (Task 14) |
 | B2 | the `mode` bytes in `clientkeys`, `ua-rs`, the SDK's create-token builder and the node's `TokenConfig` row, `create_config.json`, the node's `mode: missing` refusal and its mutant, the operators' note (PQZ L2 Task 3) | the SDK's request naming, `AUDITOR_BLIND_TO_POOL`, the SDK's read of `poolOn()` | `dev` holding Part S (**PQZ L2 Task 3**; no commit of the Zether plan) | `IFactoryToken.PqzPoolConfig` / `ZetherPoolConfig`, `ConfidentialConfig.pqzPool` / `.zetherPool` (Task 3); `poolOn()` of each design against a stub until that design's B1 commit is in the branch |
 | B3 (kind 3) | the kind 3 release with the pool's `initialize` and first writes, on the test-SRS harness (Zether L2 Task 27's tree) | the hook, PWR-0009 … PWR-0011, `PUBLIC_WRAP_GAS` (kind 3) | `zether-pool-l2` at **Zether L2 Task 27** (its controller call 9; Task 31's release keys are not needed to build B3) | B1's Zether rows; how `initialize` learns the resolved pool state: read from Zether L2 Task 14's commit (`bacf66124` on `zether-pool-l2`), which fixes no return shape this plan may assume; the faces' rows in `script/modules/entries.json`: the pool rows in group `O` (CTR-TOK-0030's Change of 2026-12-06, which replaces the `K` forwarders of Zether L2 controller call 10), the two hook rows in group `K` |
 | B4 (kind 5) | the kind 5 pool release: libraries, `LinkClosure` pins, deploy scripts (PQZ L2 Task 27) | the hook, PWR-0009 … PWR-0011, PWR-0019, `PUBLIC_WRAP_GAS` per set | `pqz-pool-l2` at **PQZ L2 Task 27** | B1's PQZ rows; `PqzPoolInitLib.resolve(PqzPoolConfig, uint8 kind, ConfidentialConfig) → bool on` (PQZ L2 Task 6); `poolSelftestGas` and the priced rows of `chain/engine-pqz.json` (PQZ L0 / L1 Task 30, the owner's calibration); the faces' rows: the pool rows in group `O` (CTR-TOK-0030's Change of 2026-12-06, which replaces the wait for PQZ L2 Task 1's grouping), the two hook rows in group `K`; the face is measured with both |
 | B5 | — | `public_wrap_config.json` | B3's and B4's commits | `publicWrapGas()`, `publicWrapConfig` (this plan's) |
-| B6 | the kind 4 / 5 publish-order check in the deploy script (`test_publishOrder_refusedBeforeSchedule`, PQZ L2 Task 27, its controller call 15: the one guard; its scope by env and the `0x0142` list check are this plan's request to that task); the anvil e2e of the Zether release with the release keys (Zether L2 Task 31) | the public-wrap e2e on both; the measured gas rows | `pqz-pool-l2` at **PQZ L2 Task 27**; `zether-pool-l2` at **Zether L2 Task 31** | the deploy scripts as those tasks leave them; the local Nethermind copy with the calibrated pool schedule (PQZ L0 / L1 Tasks 27, 30) |
+| B6 | the kind 4 / 5 publish-order check in the deploy script (`test_publishOrder_refusedBeforeSchedule`, PQZ L2 Task 27, its controller call 15: the one guard; its scope by env and the `0x0142` check over the registry line are that task's own since the review of 2026-12-14); the anvil e2e of the Zether release with the release keys (Zether L2 Task 31) | the public-wrap e2e on both; the measured gas rows | `pqz-pool-l2` at **PQZ L2 Task 27**; `zether-pool-l2` at **Zether L2 Task 31** | the deploy scripts as those tasks leave them; the local Nethermind copy with the calibrated pool schedule (PQZ L0 / L1 Tasks 27, 30) |
 | B7 | both pool releases reviewed, gated and merged into `dev` by the owner (PQZ L2 Task 28, Zether L2 Task 34) | the round end | `dev` | — |
 
 ### Task B1: the pool field's three states, tests only (PWR-0001, PWR-0002)
@@ -854,18 +863,24 @@ with PQZ L2 Task 27's commit and a local Nethermind copy whose schedule prices e
 
 **Required properties:** **no second publish-order guard:** PWR-0016's deploy-script check for kinds 4 / 5 is PQZ L2
 Task 27's, and B6 shows a kind 5 release with the hook passing through it **in both environment cases of PWR-0016**:
-- **an env that names a `PqzKeyVerifier`:** refused without the schedule (op 13 not answering `POOL_SELFTEST` in a
-  mined block), refused on a wrong sink pointer, refused while the env registry's `0x0142` list is empty, accepted
+- **an env that names a `PqzKeyVerifier`** (on a chain with this set's precompile; the two refusals by name on any
+  other chain are Task 27's own tests, owner rulings 2026-12-14)**:** refused without the schedule (op 15 not answering `POOL_SELFTEST` in a
+  mined block), refused on a wrong sink pointer, refused while no `0x0142` list of the env's registry line holds a
+  UA (PWR-0016: the walk over the line's enabling generations), accepted
   once one PQZ key has been registered and proven on that registry line; the registration is shown before the
   approval is created;
 - **an env that names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero)** (PWR-0019's first release; test 20's): accepted on the sink pointer check alone, no
-  op 13 asked.
+  op 15 asked.
 
-**The guard's two changes are a request to `pqz-pool-l2` Task 27** (the op 13 condition scoped to an env that names
-a verifier; the `0x0142` list check for kind 5), as controller call 4 does for the op 6 setter: the plan states
-the request and the controller carries it to that builder; B6 edits no guard. Until Task 27's commit holds them,
+**The guard's two changes are `pqz-pool-l2` Task 27's own** (the op 15 condition scoped to an env that names
+a verifier; the `0x0142` check for kind 5 over the registry line), stated there with their tests and mutants
+since the review of 2026-12-14 (B-2; was: a request this plan made to that task); B6 edits no guard. Until Task 27's commit holds them,
 the cases above that need them are red and B6 waits.
-The approval of a kind 4 / 5 pool release is created only after those checks (an owner operating step).
+The deploy script makes those checks before it creates the approval of a kind 4 / 5 pool release or deploys it.
+An approval or a deploy made by another tool (the SDK's or the CLI's approval entry or native send) takes no
+off-chain check; the release's own `validateEnv` refuses its deploy on-chain until the pool schedule is in force
+(PWR-0016, "The publish order on-chain"; owner 2026-12-14; `pqz-pool-l2` Task 24b; was: the SDK's entry under
+Task 27's guard, withdrawn).
 Kinds 3 and 5 enabled. Test 13's reserve rule (`PUBLIC_WRAP_GAS ≥ measured × 1.25`) re-run on the Zether release
 over the release keys: a figure above B3's is a stop, old → new with the owner's word.
 E2E: node and SDK create the public wraps through the direct row; **the relay case is a node relay job with a fee
@@ -959,7 +974,7 @@ All 45 spec mutants are placed; none is dropped. Two forms are run by Part S, wh
 | every pin, size row and generated file after a merge | branch strategy items 2 – 4 | regenerated; old → new on the merged tree |
 
 Moved by the pool plans, not here (listed so no B task moves them twice): every kind's creation gas pins with the
-wider `ConfidentialConfig` (PQZ L2 Task 3); the kind 4 / 5 creation pins with one op 13 call more (PQZ L2 Task 6);
+wider `ConfidentialConfig` (PQZ L2 Task 3); the kind 4 / 5 creation pins with one op 15 call more (PQZ L2 Task 6);
 the Zether kinds' pins and `LinkClosure` rows (Zether L2 Task 14); `OpenFactory`'s size row with `MAX_DEPS` (Zether
 L2 Task 13); `probeGas()` (Zether L2 Task 11).
 

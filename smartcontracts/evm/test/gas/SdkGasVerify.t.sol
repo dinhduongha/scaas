@@ -133,8 +133,8 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
     }
 
     /// The PQ kinds on the paths the registry executes (owner 2026-11-19, item 6): ML-DSA-44 / -65 / -87 on their
-    /// precompiles at the SCaaS testnet's addresses, each a `GasBurner` at the calibrated price (59,000 / 100,000 / 135,000
-    /// + 6 for the one message word, less 2,900: the stand-in is a cold account, a precompile a warm one), the verifier's
+    /// precompiles at the SCaaS testnet's addresses, each a `GasBurner` at the calibrated price (111,712 / 151,712 / 203,712,
+    /// CTR-PQZ-0011 calibration-raise 2026-12-13; + 6 for the one message word, less 2,900: the stand-in is a cold account, a precompile a warm one), the verifier's
     /// probe answered by mocks first; SLH-DSA-128s and FN-DSA-512 / -1024 on their pure-Solidity verifiers (no precompile
     /// for them exists). Caps: `DeployBase`'s (the precompile path 250,000).
     function _withPq(UARegistry.KindConfig[] memory b) internal returns (UARegistry.KindConfig[] memory c) {
@@ -144,14 +144,14 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
         }
         uint16[3] memory ml = [uint16(0x0130), 0x0131, 0x0134];
         uint256[3] memory len = [uint256(1312 + 2420), 1952 + 3309, 2592 + 4627];
-        uint256[3] memory price = [uint256(59_000), 100_000, 135_000];
+        uint256[3] memory price = [uint256(111_712), 151_712, 203_712];
         for (uint256 i; i < 3; ++i) {
             address at = address(uint160(0x5caa0012 + i));
             (bytes memory valid, bytes memory invalid) = (new bytes(len[i] + 32), new bytes(len[i] + 32));
             valid[0] = 0x01;
             vm.mockCall(at, bytes(""), abi.encode(uint256(1)));
             vm.mockCall(at, invalid, abi.encode(uint256(0)));
-            MldsaVerifier v = new MldsaVerifier(ml[i], at, valid, invalid);
+            MldsaVerifier v = new MldsaVerifier(ml[i], at, valid, invalid, PqUA.probeGas(ml[i], 250_000));
             assertEq(v.PRECOMPILE(), at, "the precompile path");
             c[b.length + i] = UARegistry.KindConfig(ml[i], address(v), 250_000, false, 0);
         }
@@ -160,8 +160,12 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
             vm.etch(address(uint160(0x5caa0012 + i)), address(new GasBurner(price[i] + 6 - 2_900)).code);
         }
         c[b.length + 3] = UARegistry.KindConfig(0x0133, address(new SlhdsaVerifier()), 1_400_000, false, 0);
-        c[b.length + 4] = UARegistry.KindConfig(0x0132, address(new FndsaVerifier(0x0132)), 2_500_000, false, 0);
-        c[b.length + 5] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0);
+        c[b.length + 4] = UARegistry.KindConfig(
+            0x0132, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), 2_500_000, false, 0
+        );
+        c[b.length + 5] = UARegistry.KindConfig(
+            0x0135, address(new FndsaVerifier(0x0135, address(0), "", "", 0)), 5_250_000, false, 0
+        );
     }
 
     function _d(uint256 i, string memory f) internal pure returns (string memory) {
@@ -299,7 +303,7 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
     /// each run to the final norm check (full work, false at the end), less the vector's own; pinned as
     /// `verify_<kind>_varied_extra`. The row's `margin` (the input list) is added on top.
     function _fnVaried(uint16 kind, bytes memory pk, bytes32 m, bytes memory sig) internal returns (uint256 extra) {
-        address v = address(new FndsaVerifier(kind));
+        address v = address(new FndsaVerifier(kind, address(0), "", "", 0));
         uint256 same = meter.run(v, abi.encodeCall(FndsaVerifier.verify, (pk, m, sig)));
         uint256 worst = _fnMost(v, kind, pk, m, sig, "sg-fn");
         extra = worst > same ? worst - same : 0;

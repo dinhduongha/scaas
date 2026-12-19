@@ -39,6 +39,13 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
 
 ### Now (order)
 
+- **Zether pool L2 (branch `zether-pool-l2`, plan `docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md`).** Built:
+  Tasks 1–30, 31 Steps 0–1 (release-key entry proofs; deploy, digest refusal, fit check), 32's measurable rows, 33, 35.
+  Open: Task 31 Steps 2–4 (the anvil e2e of the release: hidden deposit, withdraw, ragequit from chain state); Task 32's
+  integrated maximum (`circuitId` 15 needs a proof table), `pendC`-only credit, worst root scan, relayed
+  `mtxZetherPoolExclude` on a real token, SDK reference rows; Task 36 (on-chain group `zetherpool`); Task 34 (round end);
+  the pool tests' `test_gasPin` pins red since before 2026-12-13 (owner). UNAUDITED.
+
 - **Work order (owner 2026-10-29, optimised the same day; supersedes the earlier 2026-10-29 order and the older "next"
   lines below where they conflict).** Streams run in parallel within the limits (3 agents, 2 `capped` slots); each
   stream keeps its order:
@@ -497,6 +504,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 
 ### Recorded, not scheduled
 
+- [ ] **Pay-request lanes, code** (owner 2026-12-16; QR spec §9 and §10 "Repeat payments", [CLI-SGN-0005](docs/decisions/CLI-SGN-0005.md), [CTR-MTX-0010](docs/contracts/metatx.md#per-payment-lane), [NET-ALL-0024](docs/networks/README.md#NET-ALL-0024); re-review 9, RR9-10): the SDK `prepare_pay` lane and nonce input for a further payment, `checkPayment` and the `ua-rs` policy binding the client's own prepared lane and nonce (and the `listed` / `free` token policy), the chain profile's `pay_meta_any_lane`, the collision shown as not paid by digest; the EVM first, each other family with its `ua-<family>` round.
 - [ ] **User profiles wave 2** (branch `user-profiles`, plan `docs/superpowers/plans/2026-11-27-user-profiles.md` "Wave 2"): the chain-profile rename, the CLI's profile commands, the pqchat-core and pqvault-core store adapters, platform unlock, the SDK's key-lock calls, TUI T15, scaas-app's pickers, the bindings of the `user_profile` surface including `UserProfile::lock` (it closes the SDK; `Sdk::close` leaves `tests/binding.rs`'s Rust-only list if it must be bound), the two-instance PqChat e2e and the per-profile Matrix e2e.
 - [ ] **Family redeploys carry the formatted build** (code-format round, 2026-11-18): the family contracts' Rust was formatted (rustfmt); panic locations moved, so these artifacts differ from the deployed ones: Cosmos `scaas_mandate`, `scaas_relayfee`, `scaas_token` (docs/networks/cosmos.md §8); Solana `scaas.so` (docs/networks/solana.md §12); NEAR `scaas_near_token`, `scaas_near_dex`, `scaas_near_relayfee` (docs/networks/near.md §12). No hash of them is pinned.
 - [ ] **A gen-1 UA registry without `zether-bls12381` can never add it** (found 2026-10-31 on the SCaaS testnet, branch
@@ -704,6 +712,18 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   S4F, mesh, A2 — review the current component doc of each area (map in `docs/README.md`), not the frozen spec; all
   already have a Claude review. Command and output paths in COMPLETED.md.
 
+- [ ] **Rule indexes by domain and layer ([ARCH-POS-0042](docs/decisions/ARCH-POS-0042.md), proposal; ON HOLD,
+  the owner has not decided, 2026-12-09):** Fable writes the missing cells (domain × layer) in the form of the
+  core L0 index: the shared base, plain tokens, regulated tokens, the DEX, PqChat, PqVault at L2 to L7, the node and the
+  verifier service; the PQZ-token and Zether-token cells at L3 to L7; S7 (cross-layer). `core-l0/l1/l2` keep their
+  files, with titles and scope lines renamed to their domain. Each cell reads its domain's design specs once and lists
+  spec-only rules and spec/code status mismatches in its "Open items". Then the specs README's layer table: one row per
+  domain per layer, a link and a one-word status, review details moved into the cells.
+  - **The AI audit follows the cells (owner 2026-12-09):** units stay cut by code; `docs/audit/INDEX.md` gains a
+    column naming the cells each unit covers, and each unit's prompt points to those cells' indexes (rule ids, pins,
+    "Open items" fed in as things to check first). The `scaas-audit` skill's step 4 becomes: every cell has at least
+    one unit; a cell with none goes to the owner before the round starts.
+
 ## 1. Code streams (after §0)
 
 **Fix first (bugs found in BUILT code by the 2026-10-07 reviews):**
@@ -735,10 +755,30 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **scaas-node docker-compose** (owner 2026-10-12: after node streams P2 + P3 + P4 + P6): standalone, not tied to an
-  ERP's docker — multi-stage Dockerfile (Rust 1.100.1), `scaas-node` + one-shot `store-init`, store volume, `.env` for
-  secrets / chain RPC / chain_uid; default gateway-only config, a second sample with submit + indexer for an ERP by URL
-  (legacy pull path until the push cutover). Full note in COMPLETED.md.
+- [ ] **Node + verifier service, one deploy bundle**: Parts A to C BUILT on branch `docker-bundle` (2026-12-17, UNAUDITED; done
+  and its row in COMPLETED.md). Open: the review (plan Task 8 Step 6), the full CI run and the whole-list mutant sweep
+  once pushed (Step 7); Part D PLANNED (the node's own queue; a second sample).
+  - [ ] **Node: a gateway operation queued (202) is dropped on a transient refusal** (review B-1 of the bundle, P2,
+    confirmed): seen in the e2e run, the node's simulation of a PQZ debit got 429 from a rate-limiting RPC and the
+    operation was never sent and never reported. `scaas-node/src/submit.rs` `requeue` reports a failure only for a job
+    with a `job_id`; `scaas-node/src/gateway.rs` queues gateway operations with `job_id = None`; `docs/node/gateway.md`
+    step 9 promises G2 (durable once 202). Fix in the node: retry or report a gateway operation as a pulled job is.
+  - [ ] **The verifier's memory limit at the other sets** (review B-3 of the bundle): the limit is set from a
+    `memory.peak` reading at `n2304-kmax4096` only (two starts, each with the keystore at the accepted scrypt
+    maximum: one taking two verdicts at once, one the node's relayed debit and verdicts one at a time); `n2048-kmax1024` and `n2560-kmax16384` are unmeasured by owner ruling 2026-12-17 (only the n2304
+    image built and run in the review's fix round); `n2816-kmax65536` has one reading taken before that ruling
+    (270,573,568 B, its image labelled `86222dc02-dirty`, `docker/runs/2026-12-16-docker-bundle-e2e.txt`), no pool
+    circuits at that set. Read `memory.peak` at each with `docker/e2e.sh`
+    (`PQZ_SET`, `E2E_EVM`, `PQZ_PROVE`) and raise the compose limit if one needs it.
+  - [ ] **End the verifier lock's exemption from the pinned Aerie lock with D5** (re-review R1 F-5 of the bundle, owner
+    ruling 9, [ARCH-POS-0030](docs/decisions/ARCH-POS-0030.md)'s Change of 2026-12-17): `scaas-pqz-verifier/Cargo.lock`
+    resolves the packages below Aerie and Akita under the service's own constraints (27 differences on 2026-12-17), so
+    the `SelfTest.cs`-pinned library is a sibling build, not the binary's graph. When D5 pins the service binary's own
+    hash, the exemption ends: bring the lock under `scripts/aerie_lock_check.py` (`lock` and `sources`) and
+    `pqz-core/fndsa-multi/backends.sh locks`, or rule again. The next Aerie pin re-decides it earlier.
+  - [ ] **Node: `…_FILE` forms for its three secret variables** (review E-7 of the bundle): `SCAAS_GATEWAY_SECRET`,
+    `SCAAS_KEYSTORE_PASSPHRASE`, `SCAAS_RELAY_API_KEY` read from a secret file as the verifier's password is, so they
+    leave `docker inspect`.
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

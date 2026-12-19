@@ -27,7 +27,7 @@ library PqzSet {
     /// entries per rollover: the largest multiple of 16 whose relayed rollover stays under 0.75 * 2^24 on both relay paths, mtxExecute and uaExecute (set.toml roll_max)
     uint256 internal constant ROLL_MAX = 48;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
-    uint256 internal constant PQZ_DEBIT_MIN_GAS = 7_808_000;
+    uint256 internal constant PQZ_DEBIT_MIN_GAS = 7_910_000;
     /// pk / u bytes (k polys x 64 be8)
     uint256 internal constant PK = 20_480;
     /// v bytes (16 be8)
@@ -66,6 +66,19 @@ library PqzSet {
     bool internal constant PQZH_VALUE = false;
     /// PQZH's proofSystemId: keccak256("scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4")
     bytes32 internal constant PQZH_ID = 0x4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7;
+    /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are
+    /// the zero word
+    bool internal constant HAS_POOL = true;
+    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):
+    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)
+    bool internal constant POOL_MERGED_WITHDRAW = false;
+    /// the pool id of hashMatrix mds: keccak256("scaas/pqz/pqzh-pool/ligero-fq50-n32756k817t122-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_MDS = 0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520;
+    /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq50-n32756k817t122-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_P2 = 0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d;
+    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
+    /// selftest.json's digest; 0 at a set without a pool)
+    bytes32 internal constant POOL_SELFTEST = 0xf89ec1ab75fae6f77ad846cf287669715177980b6b149889eaa0f6d61989051c;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (16,100 zero bytes: a new account's `acc`, P46)
     bytes32 internal constant ZERO_HASH = 0xdb188caf390e435cf86da66b12d3313c7eeae1c9315e249ce459f39b595b88e5;
     /// the precompile's OP_SELFTEST answer at this set (smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json hash; 0: no vectors yet)
@@ -77,7 +90,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0xf934ee5bf13c54a870cfbedbdeb32a64e6e96c15a6a5fdfa085654029a127f13;
+    bytes32 internal constant SET_DIGEST = 0x39167400f92757233dc51ab7c2a72b058795accb39975ed4712d9f552d1a2861;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

@@ -182,10 +182,11 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   moves to step 2, and a `CHAIN_DERIVED` token on such a chain takes the Poseidon2-matrix hash variant (step 2 ≈ 14.8 M
   [estimate]); still two transactions, the association index stays `depositNo`. With the auditor link on, the payout
   is released only by the link transaction, so the link cannot be skipped (measured first): a public withdraw is two
-  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst
-  `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
-  ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
-  restricted there, measured first.
+  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata at `n2304-kmax4096` (≈ 0.92 M down to ≈ 0.32 M in the worst
+  `CREATOR` case [estimate]) is not decided: an open owner question (corrected by the owner's clarification of
+  2026-12-07, ARCH-POS-0031's Change of that day, with the current figures); the cases that do not fit at the other sets
+  (the hidden ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value
+  token) are restricted there, measured first.
 - **PQZ pool, a deferred payout's receiver (owner 2026-11-30, spec §18 Q8):** a payout that lands after the withdraw
   (by the link or step B) rechecks the receiver at payout (CTR-AS-0007, no exception); a refused receiver makes the payout
   revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
@@ -349,7 +350,7 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   version to a token or pool `T` after `T` has already received under the shared version, the per-version key sees
   `T`'s deliveries only from the dedication onward; the earlier ones stay under the shared version, and showing them
   takes that version's key too, which opens every other token on it. Payment requests already issued for `T` under the
-  shared version stay usable (a request has no expiry or amount field; the payer reads no registry state for it) and
+  shared version stay usable (a request has no expiry or fixed amount; the payer reads no registry state for it) and
   are delivered under it, so the user re-issues a request under the dedicated version to each payer; from the
   dedication the wallet issues no new request for `T` under the shared version. No funds risk: the spend key and the
   root view keys see every version. The export display shows the dedication point (block) and names the earlier
@@ -367,14 +368,23 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   `setPaymentRequest` (typed `UAPaymentRequestRecord` under `PURPOSE_PAYMENT_KEM`, anyone may send it, fee 0
   allowed, write-once in publication order, views by count, page and latest), one transaction each; a payer then
   pays with the payee's UA alone, reading both under the decryption-read rule and checking the key against its hash
-  and the record's chain word and token. Off-chain requests stay as they are: one request serves many payers and many
-  payments (no amount, no expiry) and may be public. With per-version keys a payment through a published request
+  and the record's chain word and token. The registry request has no amount or expiry. One off-chain request can
+  serve many payers and payments without expiry and may be public. See [CLI-QR-0002](CLI-QR-0002.md) for the
+  off-chain suggestion (owner 2026-12-16). With per-version keys a payment through a published request
   falls under its version; a separate receiving channel uses its own dedicated version. No circuit or
   delivery-record change (ZAP-0054, ZAP-0055, ZAP-0056, ZAP-0074, ZAP-0075, ZAP-0077, ZAP-0087, PQP-0080, PQP-0090, PQP-0092, PQP-0112,
   PQP-0114, PQP-0116, PQP-0126; both overviews' rulings 17 and 14).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
-  after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
+  after the chain [estimate; corrected 2026-12-07 with the packed wire form and the counted ABI, per shape in the
+  contract spec's [table](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#ragequit-n2560), an ML-DSA-65
+  depositor with the auditor copy: Cauchy `LINEAGE` 23,656 under with two openings and an EOA verdict and 25,704 under
+  with no opening and a single-key `mldsa65` verdict; Poseidon2 `LINEAGE` over in both shapes (16,919,448 and
+  16,917,400); two openings with an `mldsa65` verdict over in every matrix and `C` (16,796,568 under `CREATOR` up to 17,126,296
+  for Poseidon2 `LINEAGE`). The listed hidden shape exceeds the budget at maximum proof length. If the chosen exit
+  fails its applicable fit check, the SDK returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate
+  choice, fit check, proof and depositor authorization]:
+  a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
 
 Change (controller, 2026-12-02, the O4 review's second round, `scratchpad/anonymity-o4-review-20261202-1032/`; controller
@@ -437,16 +447,32 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
   a late dedication of a token with a published or pending request republishes it.
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
-  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
-  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
-  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
-  1,024-entry cap at export and import.
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`.
+  For the scope of version uniqueness across chains, see the well-formed list in
+  [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) for PQZ and
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087) for Zether.
+  The carried list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.
 - **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
   version's record has landed; the point is re-read from the `UAPaymentKemSet` event, display data only.
 - **Table gaps** (call 85; review R4-X-3): a public deposit takes a payee UA alone with the hidden deposit's refusals;
   the `KemVersionDedicated` tests cover publication in both directions.
+
+Change (owner 2026-12-14; owner: yes for the rule, owner: no for the reading, controller call 297 of the PQZ spec's
+§17, the owner may override; status: SPECIFIED in PQP-0126, PQP-0116, PQP-0117, ZAP-0087, ZAP-0077, ZAP-0078; Codex
+fix re-read 3 of 2026-12-14, P-7):
+- **A shared or a full view handle fails closed** (owner: yes): when it issues a payment request, the read of that
+  chain's `paymentKemVersions` the issuance already makes decides; a listed version its bytes do not know refuses the
+  request (`KemDedicationsUnconfirmed`) until a new export, and is shown as unconfirmed for watching. This replaces,
+  for issuing, calls 76 and 81's "a listed version no entry names is shared" and R3-S-1's stated limit. Cost: after
+  a new version is published on a chain, shared and full keys stop issuing there until the user exports again. No
+  funds are at risk (privacy and bookkeeping only). Rejected: watch-only shared and full keys; a stated limit only.
+  A per-version handle is unchanged.
+- **The carried known versions** (call 297; owner: no): a shared or a full export carries `knownVersions` after its
+  entries (at most 2,048, `u64be`, strictly ascending; malformed is `Argument`); a version is known when that list or
+  a carried entry names it. The `check` domains become `-V2`; nothing was built on `-V1`. Amends call 75's wire form.
 
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-0030's Change of 2026-12-02 (NODE-GW-0003 points to it).
 
@@ -980,8 +1006,9 @@ L2 plan". Those that move a rule's text:
   succeeds with exactly one non-zero word, else 2, `UAStore.noPrecompile` not reused (old: "the registry's own
   test"); `POOL_MERGED_WITHDRAW` is contract-only, in `SET_DIGEST` and outside the id-digest rows, so a later flip
   needs no pqz gate (old: unstated).
-- **Zether.** ZAP-0002: `depositProofSystem = 1` on a release without circuit 19 is `PoolConfigInvalid(7)` (old: no
-  error named). ZAP-0015: the transfer's cheap checks run directly before (6). ZAP-0009: the key libraries are linked into
+- **Zether.** ZAP-0002: `depositProofSystem = 1` on a release without circuit 19 reverts `DepositProofSystemNotBuilt()`
+  (old: no error named; this clarification first wrote `PoolConfigInvalid(7)`, replaced by the owner's
+  [Change of 2026-12-06](#zether-deposit-lego-planned)). ZAP-0015: the transfer's cheap checks run directly before (6). ZAP-0009: the key libraries are linked into
   the pool verifier set, which serves the key words. ZAP-0080: its chains sentence follows ZAP-0002 as changed by
   [ARCH-POS-0038](ARCH-POS-0038.md) and NET-EVM-0006's Changes (old: "refused at creation").
 - **Both.** PQP-0124, ZAP-0084: the commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows the
@@ -1039,3 +1066,250 @@ Source: the owner's correction, later on 2026-12-06, of the Change above: a depo
 
 <a id="zether-release-transcript-pin"></a>
 Change (controller 2026-12-06, the L0 review's rounds 5 and 6, R5-1 and R6-4; owner: no; status: BUILT): what the Zether pool's release pin covers. `POOL_TRANSCRIPT_SHA256` is the sha256 of the release's final transcript, the committed file `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`: the EIP-4844 ceremony's 2^15 sub-transcript (32,768 G1 and 65 G2 points), extracted in the pool crate's form by `zether-pool-setup extract` (deterministic; 3,552,323 bytes; sha256 `fcb5f57e…7706`). It is not the sha256 of the published `transcript.json`. That file's sha256 (`8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes ≈ 254 MB) is a provenance constant of the extraction tool, cited by ZAP-0042, never a release pin: `extract` refuses any other input, and `extract --check` (a manual workflow, `pool-transcript.yml`) compares its output with the committed file. Clients fetch exactly the committed file (the pinned download beside a release is that file at the release commit) and check it against `POOL_TRANSCRIPT_SHA256`: one pin, no truncated download. Normative text: ZAP-0041, ZAP-0042 ([core spec](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0041)), ZAP-0009, ZAP-0079.
+
+
+**Change (owner 2026-12-07), the PQZ pool's Merkle hash op, frontier writes and ciphertext wire form** (owner: yes;
+status: SPECIFIED, nothing built; the rules are in the layer specs named below; every gas figure is a spike
+measurement or an estimate until the calibration and the contract build):
+- **A native Merkle hash op, two modes.** The PQZ precompile gains op 15 `OP_POOL_MERKLE_HASH`
+  ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). It computes the pool trees' hashes only, with the token's matrix, Cauchy MDS or Poseidon2;
+  the contract reads every input and writes all state. Its header carries the op byte, `hashMatrix`, a mode byte
+  and a 32-bit index. Each mode always runs 32 compressions and refuses, fail closed, a word `≥ q`, a non-zero
+  unused bit or pad byte, a wrong length and an unknown byte.
+  - **`APPEND`**, the frontier append: the canonical leaf the entry has established (step 2's is the proof-bound
+    leaf from its calldata) and the frontier nodes at the set bits of the index; the contract reads the index and
+    those nodes from its own storage, never from calldata; it returns the new root and the node at the lowest zero
+    bit of the index. It serves every frontier insert, the deposits' (op 8's entry) included. The contract keeps its
+    own checks: every leaf word `< q` before it is sent, `TreeFull` before the call, the call's success and its
+    exact output length.
+  - **`PATH`**, one leaf's path: the leaf and its 32 siblings, the index giving the side at each level; it returns
+    the path's 32 nodes, the root last (the contract stores nodes of the path, so the root alone is not enough).
+    It serves the `CHAIN_DERIVED` association tree's stored-node write and the exclusion. One path per call: an
+    exclusion on a frontier association tree makes two calls with the same siblings. The contract never relies on a
+    sibling a caller supplied unchecked: for the stored-node write and the exclusion on a stored-node tree it reads
+    every sibling from its own storage; for the exclusion on a frontier tree it takes them from the argument and
+    requires the first call's root to equal the stored association root before it writes anything
+    ([PQP-0007](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007)).
+  - **Price:** one constant row per mode, set and matrix; the calibration sets it. `APPEND`'s spike measurements at
+    `n2304-kmax4096` are 88,000 (Cauchy) and 130,000 (Poseidon2) at its optimised p99, and at most 247,148 of
+    regular gas on the EVM side, against 5,545,534 and 3,988,498 for the Solidity insert. `PATH` is an estimate from
+    the same per-compression time, about the same figures; it is not measured.
+  - Op 13's self-test covers both modes.
+- **The Solidity insert stays, as the software path** ([ARCH-POS-0018](ARCH-POS-0018.md)): a pool token that does not call
+  the precompile hashes by the Solidity library in both modes' places, and storage is byte-identical with or without the op
+  ([PQP-0007](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007)).
+- **Lazy frontier writes.** An insert writes only the frontier node at the lowest zero bit of its index (two slots),
+  not every zero-bit node. A frontier entry is current only at a set bit of the next index; an entry at a zero bit
+  may be stale, and every reader uses the set-bit entries only. The software path follows the same rule. Measured at
+  index 0: 68 → 6 slots written, 6,071,040 less state gas and 854,656 less regular gas; at index 999, 634,056 less
+  regular gas (PQP-0007).
+- **The output ciphertext travels packed.** In every pool entry that takes an output ciphertext in calldata (ops 10,
+  11, the hidden ragequit of op 12, and 14) the fields `u`, `vRecipient` and `vAuditor` carry the token's stored
+  form, every coefficient in `LOG2Q` bits (46 at `n2304-kmax4096`, 50 at `n2560-kmax16384`), in place of the
+  64-bit-lane form; each stays its own named field, none holds two components. The contract refuses a coefficient
+  `≥ q` and a non-zero padding bit, and rebuilds the exact 64-bit-lane statement bytes for the precompile, so the
+  relations, the statement layouts and the `proofSystemId` do not change. For the same ciphertext the statements and
+  proofs of ops 10, 11 and 12 do not change either; the link's (op 14) do, in the 32-byte `ctx` word, which hashes the
+  packed fields (corrected after review: the first text said no statement changes). The whole ciphertext stays in state,
+  as before ([CTR-PQZ-0007](../contracts/pq-zero-knowledge.md#CTR-PQZ-0007)). At `n2304-kmax4096` op 10 loses 5,248 B of
+  calldata, 335,872 gas at the floor ([PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027)). Clients,
+  the node, the vectors and every encoder change with the contract.
+- **The Poseidon2 matrix** (`hashMatrix = 1`) stays a token-creation option; the op serves both matrices in both modes.
+- **The two-step hidden withdraw stays the fallback form**, and `poolWithdrawForm()`'s conditions are unchanged
+  ([PQP-0003](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0003), re-evaluated with the figures above). At `n2304-kmax4096`, at the calldata floor, which
+  binds [estimate; the ABI figures corrected after review, counted from the specified structs]: the merged form with
+  the Cauchy matrix is 15,678,360 on the spike's argument bytes, 15,772,568 with the counted ABI and 15,891,352 with a
+  `CREATOR` pass delivery, the dearest case (a `PRECOMPILE` token has no openings), and stays merged; with the
+  Poseidon2 matrix it is 16,231,320, 16,325,528 and 16,444,312, inside 2^24 by 332,904 gas in the last case, and
+  stays two-step until the final ABI's bytes, the calibrated price and the wire codec's gas are measured; an
+  association path, the auditor link, an `OFFCHAIN` token and `n2560-kmax16384` stay two-step. `PATH` does not move
+  the association form: a withdraw writes no association node, and no merged relation with an association path exists.
+  `PATH` lowers the association tree's writes [estimate]: the exclusion from ≈ 9.2 M to ≈ 0.55 M on a frontier tree (Cauchy, the leaf's two
+  permutations counted; ≈ 0.93 M relayed)
+  and from ≈ 4.4 M to ≈ 1.5 M on a stored-node tree, and the stored-node write from ≈ 4.4 M to ≈ 1.5 M. The rules
+  that rest on the Solidity cost of those writes (`poolAssocStep()`, and its Poseidon2 requirement where it is 2)
+  stay as they are until the contract build measures them.
+- **State gas of the stored ciphertext, corrected** (contract spec,
+  [the payout blob](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#payout-blob)): a hidden payout's blob holds
+  the ciphertext in the stored form inside op 1's complete layout: with the auditor at `n2304-kmax4096` 13,621 B, or
+  30,165 B on an opening token, 20,840,130 and 46,152,450 of state gas for those bytes, before the records (corrected
+  after review: the first text counted the ciphertext's 13,432 B alone); the link's ciphertext, 13,340 B, is ≈ 20.4 M
+  of payload alone (at least 20,693,250 for the transaction with its account, `STOP` byte and `spendKey`, PQP-0036),
+  where the spec had priced its 64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only
+  ([ARCH-POS-0033](ARCH-POS-0033.md)).
+
+- **The merged hidden withdraw's margin at `n2304-kmax4096` is open** (owner clarification, 2026-12-07). The owner
+  accepted the leaf precommitment (2026-11-30) and keeps `poolWithdrawForm()`'s selection, merged for the Cauchy
+  `PRECOMPILE` form at this set; the headroom that form leaves under 2^24 has not been accepted or decided. The texts
+  that recorded it as accepted (this entry's "PQZ pool spec, after its fix round" bullet, the overview's §18 Q1 and
+  Q7, the verify spec's PQP-0053, the contract spec's §10) now state it as an open owner question, and no rule rests on
+  an acceptance. The current figures, Cauchy, `PRECOMPILE`, the calldata floor at `max_proof_len` with the packed wire
+  form and the counted ABI [computed]: basic 15,719,320 `U0` and 15,772,568 `U1` (1,057,896 and 1,004,648 under), a
+  `CREATOR` pass delivery 15,838,104 and 15,891,352 (939,112 and 885,864 under). The calibration
+  ([PQP-0053](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053)) checks the op-10 price per shape and puts
+  each shape's measured headroom before the owner; `POOL_MERGED_WITHDRAW` keeps its value until the owner rules.
+- **Gas levers not taken** (on the gas of pool ops 9 and 10):
+  - **No further split.** No pool operation is split into more transactions to save gas. The two-step hidden
+    withdraw already specified stays, as the fallback form for the configurations whose merged form does not fit;
+    which configurations can merge is computed again once op 15's price is calibrated.
+  - **No smaller `t` with more grinding.** Grinding at 128 bits is too heavy for phones and browsers: `t = 110` needs
+    24.5 grinding bits and `t = 100` needs 33.9, against 16 today (the ring spike's table of `t`).
+  - **No 16-byte salts in the proof:** the hiding margin per opening falls.
+  - **No new permutation:** it would have no security evaluation.
+  - **The proof's field elements are not packed to `LOG2Q` bits now.** That lever returns only if the merged hidden
+    withdraw is wanted with the Poseidon2 matrix or at `n2560-kmax16384`, and it needs a new `proofSystemId`. It is
+    apart from the packed output ciphertext above, a wire form of the entries' arguments that keeps the
+    `proofSystemId`.
+
+**Source.** The Change of 2026-12-07: owner rulings on the research spikes
+`pqz-core/research/pool-insert-spike/RESULTS.md` and `pqz-core/research/pool-ring-spike/RESULTS.md` (branch
+`pqz-pool-ring-spike`, `c26a25dc7`) and on two Codex reports on the gas of pool ops 9 and 10; applied in the PQZ
+anonymity design's verify, contract, core, SDK and overview files.
+
+Change (controller, 2026-12-07, the PQZ pool's wasm32 prove entry; the owner may override; owner: no; status: the Rust
+entry BUILT, UNAUDITED, the full gate not run on this tree; no byte format, relation or contract check moves):
+- **The entry.** `pqz-ffi` gains `pool::prove_with_host_randomness`, wasm32 only, under feature `prove`. A wasm32 build
+  draws no OS randomness, so the entry takes a fallible source of the host's CSPRNG bytes, called once per proof before
+  any proving; a source error and an all-zero buffer are refused, a fixed or reused non-zero value is not caught
+  ([PQP-0052](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-0052)).
+- **What it changes.** On wasm32 only, the Change of 2026-12-02 (calls 179-182) under which the pool's `prove` draws its
+  randomness inside and takes the caller's only under `test-hooks`; native is unchanged. Of the L0/L1 plan's controller
+  call 38, the Rust prover for wasm32 exists before its first shipped caller, and its peak memory was measured through
+  this entry (the harness compiles `test-hooks` in for its fixtures only). The rest of call 38 stands: the byte witness
+  for C and wasm32 and a wallet
+  module that calls the entry are not built, and the layer that ships that caller builds them and pays its full gate.
+
+Change (owner 2026-12-08; owner: yes; status: SPECIFIED): the rows of op 15's `PATH` mode over the 1,000-insert tree are a
+fixed sample of 32 leaves per set and matrix, not one row per leaf
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The execution bounds the pool's price
+ceilings need before L2 exists come from a forge harness and are recorded as conservative bounds
+([PQP-0053](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053)).
+
+Change (owner 2026-12-08; owner: yes; status: SPECIFIED, the self-test's move not built): the pool's op numbers swap.
+The Merkle hash op ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)) takes op 13 and the
+pool self-test (`OP_POOL_SELFTEST`, [PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)) moves
+to op 15; the link stays op 14 and the proof ops stay 8–12 and 14.
+
+| Op | Before | After |
+|---|---|---|
+| 13 | `OP_POOL_SELFTEST` (built on the branch, unreleased) | `OP_POOL_MERKLE_HASH` (SPECIFIED, not built) |
+| 14 | `OP_POOL_LINK` | `OP_POOL_LINK` |
+| 15 | `OP_POOL_MERKLE_HASH` (SPECIFIED, not built) | `OP_POOL_SELFTEST`, input exactly `u8(15) ‖ be4(0)` |
+
+No proof, statement, pool id or vector moves: neither op has a transcript (the pool seed binds the op byte only for
+ops 8–12 and 14), and neither the self-test's preimage nor the pool id rule holds an op number. The self-test's input
+and its dispatch move; the earlier Change entries above keep the numbers of their day (op 15 there is the Merkle hash, op 13 the self-test).
+The move is Task 0 of the [Merkle hash plan](../superpowers/plans/2026-12-08-pqz-merkle-hash.md); nothing is deployed
+with value, so no compatibility step is needed.
+
+Change (owner 2026-12-13; owner: yes; status: SPECIFIED in ZAP-0054, CTR-UA-0075, PQP-0080 and both designs' `ua-rs` and
+SDK layers; the contract, the node and the vectors BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25d, branch
+`request-kem-hash`, UNAUDITED; the payer's check and the wallet's default not built (L3, L4); the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
+design): **a published payment request may name its key.** `UAPaymentRequestRecord` gains `bytes32 kemPkHash` after
+`kemVersion`, optional.
+- **Non-zero:** it is `keccak256(kemPk)` of the payment KEM key the request was issued for; a payer by UA accepts only
+  the payment KEM record of that UA, family and version whose key hashes to it (`KemHashMismatch`, zero sends), so a
+  node cannot pair one holder's request with another holder's key of the same version.
+- **Zero (absent):** the behaviour before the field. The remaining limit concerns only a UA whose holders can publish
+  two payment KEM keys under one version (the group UAs: MuSig2, FROST, `bls12381-multi`): a node can serve the
+  request beside the other key's genuine record, and the note is undeliverable (stuck, not stolen). The specs state
+  this limit.
+- **No other condition:** no UA, a group UA included, is required to fill the field. The wallet fills it by default
+  with the hash of its own key.
+- **What moves:** the record's typehash (`0xa02d6f3b…e629` → `0xb0a40e7b…2f8a`), `setPaymentRequest`'s selector
+  (`0x55904983` → `0xd25ec809`), the request views, one storage word per request that sets it, the node's `typed.rs`
+  row and the vectors in `smartcontracts/vectors/ua/payment_request.json` with every reader. No circuit, statement or
+  delivery record moves; an off-chain request is unchanged (it already names `kemPkHash` and carries the key).
+- **Controller call beside it (owner: no; the owner may override):** the registry refuses a non-zero `kemPkHash` that
+  is not the hash it stores for that version (`UAPaymentRequestKey`), from the word the version check already reads.
+- **Landing:** the registry source of the release every chain is reset to (Task 25d of the plan
+  2026-12-05-pqz-anonymity-l2, the pieces both pools share); nothing deployed is upgraded.
+
+The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
+payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).
+
+<a id="late-dedication-notice"></a>
+**Payment by UA after a late dedication** (clarification 2026-12-15, Z-3, calls 77, 80 and 84, owner: no,
+SPECIFIED). While republication is pending, declined or unsuccessful, the SDK bases the notice on the latest
+published request for this `(ua, family, token)` under
+[ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054). If a request is published,
+the notice names the version payers by UA use. At count zero it says that no request is published and payment
+by UA is unavailable (`AnonRequestNone`). In either case the SDK warns that anyone may land a signed pending
+request until it lands or the count passes its `seq`. The notice follows whichever request lands first.
+
+**Zether hidden deposit recovery** (2026-12-15, Z-6, Z-7, owner: no, SPECIFIED). Ordinary transfers advance
+the same sender counter as pool deposits. A log-free reader therefore needs the original counter in
+[ZAP-0010](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) to check the transfer location.
+[ZAP-0074's deposit reader](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)
+preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
+[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
+
+<a id="zether-auditor-scan"></a>
+**Zether auditor scans across key replacement** (2026-12-15, Z-11, Z-12, owner: no, SPECIFIED).
+Each `zether_anon_audit_scan` is stateless. With the auditor handle alone, read every list from position
+zero at one final block and validate the complete read under
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) before local recovery.
+A failed read fails the scan. The SDK persists no auditor cursor, pages or results and consumes no wallet
+checkpoint. Restart, interruption and key replacement all cost a full scan. Records retained for display
+live only in the local result of that call.
+
+After a successful read, a [ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)
+`Argument` applies only to the deposit or spend passed to that call. Keep the refusal at its position,
+return no recovered fields for it and continue in order. This includes a copy encrypted for a different
+auditor under [CTR-ZTH-0095](CTR-ZTH-0095.md). Never infer the reason, retry with another key or change the
+external trace. Public fields remain available. The distinct PQZ evidence and restore requirements of
+[PQP-0036](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0036) still apply to PQZ.
+
+<a id="delivery-coverage"></a>
+**Delivery coverage per payment KEM key** (2026-12-15, Z-9, Z-14, owner: no, SPECIFIED). A list cursor proves
+nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
+the sealed checkpoint keeps the length of the contiguous delivery prefix processed under each verified
+`(family, version, kemPkHash)`. A missing entry starts at zero. Only keys the handle can rebuild and use
+count. Coverage neither confirms a dedication nor changes issuance rights.
+
+Bind each prefix to the exact ordered delivery records tried, including their positions, referenced
+bytes and immutable inputs to the opening and acceptance checks. Keep authenticated evidence of that
+content with the checkpoint. A note root alone cannot authenticate a delivery. On a reread, compare
+against that evidence **before** skipping any trial. For every affected key, invalidate coverage
+from the first changed or unverified record onward. Start at zero if no prefix can be verified.
+Apply this also to absent keys before replacing the cached bytes, so their return cannot restore stale
+coverage. Recompute affected scan results from the accepted read and merge them by delivery identity.
+
+At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
+a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
+unchanged. Apply the [replay read policy](#delivery-replay-policy) before using cached inputs.
+Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
+scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
+that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
+checkpoint and roll coverage back with it on a reorganisation.
+
+**Storage failure (2026-12-15, Z4-24, Z-15, Z4-29, owner: no, SPECIFIED).** Stage the changed records under a fresh
+revision. Once every required item is durable, publish the checkpoint, coverage and revision together
+by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name,
+return no partial results and send nothing. A failure before publication leaves the previous revision
+in force. An error after publication can leave the new revision visible. Before retrying, even in the
+same session, read the stored checkpoint and apply the [profile anchor rule](CLI-UPR-0028.md) where
+applicable. Reconcile the in-memory cursor, coverage and local state with that complete revision,
+ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
+This applies over a plain store and over [a user profile](../clients/scaas-sdk.md#pool-manifests).
+Hidden sets keep the same commit order in memory only.
+
+The two designs define their own replay inputs
+and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
+[PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
+
+<a id="delivery-replay-policy"></a>
+**Read policy for delivery replay** (2026-12-15, Z-13, Z-14, owner: no, SPECIFIED). Replay includes
+previously [covered deliveries](#delivery-coverage). Recheck the evidence on failover or a change
+of read policy even when the usable keys are unchanged. Count cached inputs only
+where authenticated local records bind the exact bytes, including pointed-to code, to the chain, pool,
+final block hash and sources that returned them. Apply [ARCH-POS-0015](ARCH-POS-0015.md) and
+[CLI-UAL-0031](CLI-UAL-0031.md) to the **current** endpoint list, source eligibility and agreement setting.
+The same eligible source in failover, or the same strict majority in agreement mode, must cover the
+entire read at that block, including the registry data and every replay input. Separate page majorities,
+unchanged counts and a canonical checkpoint cannot establish this.
+
+If that evidence is missing or insufficient, start a fresh read from zero under the current policy.
+Reread the complete ordered pages and all referenced bytes needed for replay together with the registry
+data, bypassing ineligible caches. Do this before decapsulation, even after restart. If the read fails,
+refuse replay without publishing results or advancing coverage or the checkpoint.

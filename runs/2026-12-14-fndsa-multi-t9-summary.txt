@@ -1,0 +1,21 @@
+# fndsa512-multi L0/L1 Task 9: one verdict on every back-end and target (pqz-core/fndsa-multi/backends.sh)
+step | rc | counts
+red (backends.sh red: a tree copy whose wasm32 clock panics, as std's does there, naming its caller) | 0 | verify panics first at aerie-falcon/src/protocol/transport.rs:151 (inventory: transport.rs:151, verify); prove at akita-cpu-backend/src/opaque/compression.rs:376 of the red copy (upstream line 355, in the inventory); no read outside the inventory
+red, std's own clock (the first draft: the three clock files as upstream) | 0 | verify and prove each panic in std (library/std/src/sys/time/unsupported.rs:13)
+native x86-64 scalar (AERIE_SIMD_BACKEND=scalar, AERIE_KECCAK_BACKEND=platform) | 0 | tests/vectors.rs 4 passed (the back-end requested is the one selected); fndsa-multi-vectors --check byte-identical (every proof regenerated)
+native x86-64 avx2 (avx2, avx2) | 0 | the same: 4 passed; --check byte-identical
+NEON (scalar, neon on AArch64) | on CI | CI job fndsa-multi-arm64 (ubuntu-24.04-arm, owner 2026-12-14): backends.sh native, the same commands; not run on this machine (no AArch64 host or qemu-user)
+aarch64 build check (cargo check --target aarch64-unknown-linux-gnu --all-targets --features test-hooks,backend-override) | 0 | builds (no linker needed)
+AVX-512 path: upstream selection kept; not tested (owner 2026-12-14).
+wasm32 simd128 (wasm-bindgen 0.2.130, nodejs glue, Node 26.8.1) | 0 | 20 verify rows and 6 prove rows identical to native (each row's word and refusal); kat-8 proved in wasm32 = kat-8's bytes, verified natively: Ok(())
+wasm32 without simd128 (the scalar path of every run-time detection site) | 0 | the same: 20 + 6 rows identical; kat-8 verified natively: Ok(())
+wasm32 run.sh (Task 2's entropy grid, after the harness's new dependencies) | 0 | 9216 rows identical (sha256 83e0f22168dac8dc)
+peak memory (backends.sh peak, /usr/bin/time max resident; not a timing) | 0 | verify N = 1: 12,120 KB; N = 64: 13,176 KB; N = 512: 14,288 KB
+ | | prove N = 1: 34,084 KB; N = 64: 40,188 KB; N = 512: 77,420 KB
+cargo test --release --test vectors (default features) | 0 | 2 passed
+clippy --all-targets -D warnings, default and --features test-hooks,backend-override; wasm32/ native and wasm32 | 0 | clean (cargo's "unused dependency aerie" warning predates Task 9)
+format: rust, toml (taplo also reformats the Task 6 dev-dependency line), sh (shfmt also reformats unpatched/make.sh), js, py, yaml | 0 | ok
+Note: Aerie's prover asks getrandom (getrandom 0.2 `js`) for a seed, through spongefish's StdRng::from_entropy; no proof byte reads it (proving
+is deterministic, Task 8). In wasm32 it needs wasm-bindgen's glue: the raw module trapped at the import (the first draft), so vectors.mjs runs
+through the glue.
+Review A-3 (2026-12-14): the override picks Aerie's kernels only; Akita's scalar path is the wasm32 run without `simd128`.

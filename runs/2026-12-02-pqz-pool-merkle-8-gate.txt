@@ -1,0 +1,15 @@
+# pqz-pool Merkle hash plan Task 8: the gate scripts and CI for op 13 and the Falcon export (PQP-0111, fndsa-precompile
+# FP-7, FP-8, FP-15). Default set n2304-kmax4096 only (controller 2026-12-09: the other sets are deferred to Task 10's
+# full gate); mutants deferred to the batch before Task 10. Full logs local, git-ignored. No timing is reported. UNAUDITED.
+
+step | tree | rc | counts
+red: ffi/vectors/run.sh merkle-t8-n2304-kmax4096 (assertions only) | 01f34e91e + the run.sh assertions | 1 | MISSING the wasm32 merkle line, the fndsa-vectors --check line and the check.py line (the merkle-op.json pool-check and pool-kat lines were already printed)
+ffi/vectors/run.sh merkle-t8-n2304-kmax4096 | the Task 8 tree before the format-only falcon-rs line of pqz-core/ffi/Cargo.toml | 0 | wasm32 {"merkle":{"rows":2202,"expected":2202,"inputs_equal":true,"fails":0}}; pool rows 46, positives 38, forced 4, negatives 684, cheats 79, fails 0; pqz-pool-vectors --check merkle-op.json byte-identical; pqz_kat merkle-op.json recomputed (append-seq 2000, path-sample 64, refusal 58, scenario 42, ...); fndsa-vectors --check fndsa/verify.json OK; fndsa check.py 118 rows, 0 failed; ffi tests: tests/fndsa.rs 6 passed, tests/fndsa_vectors.rs 7 passed
+fuzz/build.sh (n2304-kmax4096) | the same | 0 | every target of the list
+fuzz/run.sh pool_merkle 10 merkle-t8-smoke | the same | 0 | seed check ok (2202 pool_merkle, 1 precompile); 2740 APPEND (128 B), 27 APPEND (64 B), 158 PATH results, 20505 refusals; no finding
+fuzz/run.sh precompile 10 merkle-t8-smoke | the same | 0 | 1 capacity answer (the op 13 seed), 53 honest valid; no finding
+fuzz/run.sh fndsa 10 fndsa-t8-smoke | the same | 0 | seed check ok (102 wire rows); fndsa512 246 verdict 1, 47112 refused after the header checks; fndsa1024 39 verdict 1, 15144 refused after the header checks; no finding
+sh pqz-core/gate-controls.sh | 01f34e91e | 1 | gate-controls: FAIL (the stubs lacked pqz_fndsa_verify and falcon-rs's tree lines since Tasks 7a / 7b)
+sh pqz-core/gate-controls.sh | the Task 8 tree | 0 | 47 controls ok, gate-controls: ok
+python3 -I .github/ci_changes.py (self-test) | the Task 8 tree | 0 | the Falcon paths start pqz; control: without the new rules they do not
+scripts/format.sh --check (every part, workflow lint included) | the Task 8 tree | 0 | taplo had refused pqz-core/ffi/Cargo.toml's falcon-rs line since Task 7a: reformatted here

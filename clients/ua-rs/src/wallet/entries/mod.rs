@@ -99,6 +99,20 @@ const NESTED: &[(&str, &str)] = &[
     // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
     ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
     ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash`
+    ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // ZAP-0015, ZAP-0084: the hidden deposit's signed statement, its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
+    ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZAP-0022, ZAP-0084: the ragequit's signed statement
+    ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
+    // ZAP-0019, ZAP-0061 (zether-pool L3 Task 4; the node's rows): the withdraws' fields, the auditor link and the credit, whose
+    // hashes the pool facade builds from the bytes
+    ("ZetherPoolWithdraw", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolAuditorLink", "G1 cA,G1 dA,G1 cCp,G1 a1,G1 a2,G1 a3,uint256 zL,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolCredit", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -571,6 +585,25 @@ fn seq(tys: &[String], vals: &[Val]) -> Result<Vec<u8>> {
     Ok(head)
 }
 
+/// The named fields `fields` (`type name,...`) of `j`, strictly: every one present, no other, each value its type takes
+/// (lists and bytes bounded as an entry's). `Argument` otherwise.
+#[cfg(feature = "zether")]
+pub(crate) fn check_named(fields: &str, j: &Value) -> Result<()> {
+    take(&fields_of(fields)?, j.as_object().ok_or(Error::Argument)?).map(|_| ())
+}
+
+/// `abi.encode` of the values `vals` as the types `tys` (atoms and the structs of [`entry_structs`]), each parsed strictly.
+#[cfg(feature = "zether")]
+pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
+    let parsed: Vec<Val> = tys
+        .iter()
+        .zip(vals)
+        .map(|(t, v)| parse(t, v))
+        .collect::<Result<_>>()?;
+    let tys: Vec<String> = tys.iter().map(|t| t.to_string()).collect();
+    seq(&tys, &parsed)
+}
+
 // --- canonical JSON (the node's `to_json`) ---
 
 fn to_json(ty: &str, v: &Val) -> Result<Value> {
@@ -780,6 +813,22 @@ fn build(
             .map(|f| f.0.clone())
             .ok_or(Error::Argument)
     };
+    // a plan field, a dotted `a.b` (ZAP-0084) member `b` of the struct field `a`: its type and value
+    let field = |n: &str| -> Result<(String, Val)> {
+        let mut parts = n.split('.');
+        let head = parts.next().ok_or(Error::Argument)?;
+        let (mut ty, mut v) = (ty_of(head)?, get(head)?);
+        for k in parts {
+            let f = fields_of(nested(&ty).ok_or(Error::Argument)?)?;
+            let i = f.iter().position(|x| x.1 == k).ok_or(Error::Argument)?;
+            let Val::Tuple(t) = v else {
+                return Err(Error::Argument);
+            };
+            v = t.get(i).cloned().ok_or(Error::Argument)?;
+            ty = f.get(i).map(|x| x.0.clone()).ok_or(Error::Argument)?;
+        }
+        Ok((ty, v))
+    };
     let mut tys = Vec::new();
     let mut args = Vec::new();
     for t in &r.plan {
@@ -799,7 +848,7 @@ fn build(
                     Val::Tuple(e),
                 )
             }
-            Tok::Field(n) => (ty_of(n)?, get(n)?),
+            Tok::Field(n) => field(n)?,
             Tok::Extra(n, ty) => (ty.clone(), get(n)?),
             Tok::Group(g) => {
                 let t: Vec<String> = g.iter().map(|n| ty_of(n)).collect::<Result<_>>()?;

@@ -1,0 +1,3 @@
+# 5 mutants at commit 35c7434f3 (name | outcome | test)
+5 Q9's negative left without its change (the test can fail) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test anvil mldsa65_verdict_lands_on_anvil -- --ignored
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

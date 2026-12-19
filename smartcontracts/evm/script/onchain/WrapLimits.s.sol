@@ -6,6 +6,7 @@ import {console2} from "forge-std/console2.sol";
 import {OnchainBase} from "./OnchainBase.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
@@ -103,6 +104,7 @@ abstract contract WrapLimitsKit is OnchainBase {
         );
         _profile(kept);
         (fw, usd) = (OpenFactory(vm.parseJsonAddress(j, ".fw")), MockERC20(vm.parseJsonAddress(j, ".usd")));
+        gr = GovernanceRouter(vm.parseJsonAddress(j, ".gr"));
         if (vm.keyExistsJson(j, ".t0")) {
             for (uint256 i; i < 3; ++i) {
                 tk[i] = vm.parseJsonAddress(j, string.concat(".t", vm.toString(i)));
@@ -140,6 +142,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     function _save(uint256 next) internal {
         vm.serializeString("wls", "profile", short_ ? "short" : "full");
         vm.serializeAddress("wls", "fw", address(fw));
+        vm.serializeAddress("wls", "gr", address(gr));
         string memory j = vm.serializeAddress("wls", "usd", address(usd));
         _book(address(fw), "OpenFactory");
         _book(address(gr), "GovernanceRouter");
@@ -509,8 +512,20 @@ contract WrapLimitsSetup is WrapLimitsKit {
     function setup() external {
         _start("setup", false);
         OpenFactory f5 = OpenFactory(_dep("token_factory"));
+        // OpenFactory links OpenFactoryLib (G-3, 2026-11-25): referenced here, so forge links it and vm.getCode returns
+        // the linked init code (unreferenced: "vm.getCode: no bytecode for contract; is it abstract or unlinked?")
+        require(address(OpenFactoryLib).code.length != 0, "OpenFactoryLib");
         bytes memory init = abi.encodePacked(vm.getCode("OpenFactory.sol:OpenFactory"), abi.encode(_pad(a1)));
         fw = OpenFactory(_create2(init, "fw", "factory: this group's OpenFactory"));
+        // G-3 (CTR-GOV-0033, 2026-11-25): configureChain refuses a router whose factory() is another factory
+        // (RouterFactoryMismatch), so this group's factory takes a GovernanceRouter of its own, naming it, on the deploy
+        // router's registry and Hedera flag; every router op below goes through it
+        (address r0, address ska, bool h0) = (gr.registry(), _dep("smart_key_account_implementation"), gr.IS_HEDERA());
+        init = abi.encodePacked(
+            vm.getCode("GovernanceRouter.sol:GovernanceRouter"),
+            abi.encode(vm.parseJsonBytes32(dj, ".chain_uid"), r0, ska, h0, address(fw))
+        );
+        gr = GovernanceRouter(_create2(init, "gr", "router: this group's GovernanceRouter, naming its factory (G-3)"));
         _tx(
             k1,
             address(fw),

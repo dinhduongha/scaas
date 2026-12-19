@@ -20,7 +20,7 @@ chain a starved refusal call of a support probe fails exactly as a real refusal 
 `probeGas()` is therefore the least gas at which the probe answers `true` on a supporting chain, found by bisection,
 a presence check with all gas forwarded; the
 guards that stay cover a missing precompile and gas; inside the Zether probe a must-succeed call that fails reverts
-`ProbeGasLow`, as op 13 does, so a chain that prices those calls above the bisection's does not read as "not
+`ProbeGasLow`, as op 15 does, so a chain that prices those calls above the bisection's does not read as "not
 eligible". `OFF` is accepted wherever
 the kind's own field exists, also on a release that does not build that kind's pool. An eligible token
 builds its pool as `CUSTOM` would, so a broken environment still reverts (`PoolSinkKeyMismatch`). The set condition is
@@ -46,7 +46,7 @@ system, holders who never use the pool included, with no way to turn it off afte
 draws on the token's one shielded total (PQP-0060's bound). For PQZ that is the pool's new PQZH relations; for Zether it
 adds a structured reference string (ZAP-0041) to a token whose transfer proofs needed none. The first pool release of
 each kind is UNAUDITED until an audit round covers it. **Gas:** every `PRECOMPILE` kind 4 / 5 `createToken` that leaves
-the field alone pays one more precompile call, the pool self-test op 13 (`poolSelftestGas`, not priced yet; the
+the field alone pays one more precompile call, the pool self-test op 15 (`poolSelftestGas`, not priced yet; the
 smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
 gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
 op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
@@ -70,3 +70,53 @@ kinds 4 / 5 whose env names a `PqzKeyVerifier`. A release with an env that names
 there and an `OFFCHAIN` token is never `DEFAULT`-eligible, so it is approved on the sink pointer check alone. Old:
 the sentence named every pool release, which would forbid the release on a chain without the precompile. The
 rule's reason is unchanged.
+
+Change (owner, 2026-12-14; owner: yes; status: SPECIFIED in
+[PWR-0016](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0016)): **the publish order of "The silent case",
+by the release's env and the chain's precompile.** It supersedes the Change of 2026-12-07 where the two differ; the
+rule text above is unchanged, and its sentence "approved and published on a chain only after its pool schedule is
+active at the head block" is read with these rows. A pool release of kinds 4 / 5 is approved and published:
+- **its env names no `PqzKeyVerifier`** (`deps[ENV_PQZ_VERIFIER]` zero; the zero-dependency env of a chain without
+  the precompile, the `OFFCHAIN` pool): after the sink pointer check, and nothing is asked of the chain's
+  precompile. There is no silent case: a `PRECOMPILE` creation reverts there and an `OFFCHAIN` token is never
+  `DEFAULT`-eligible;
+- **its env names a `PqzKeyVerifier`, on a chain with this set's precompile:** only after the pool gas schedule is
+  in force at the head block, and after the sink pointer check; a kind 5 release also only after at least one PQZ
+  key is registered and proven on the env's registry line (the `0x0142` list);
+- **its env names a `PqzKeyVerifier`, on a chain with no precompile or another set's:** never; refused by name
+  (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`). The env is wrong for the chain, and the release is published there under
+  the zero-dependency env, so no kind is disabled ([ARCH-POS-0018](ARCH-POS-0018.md));
+- **its env names a `PqzKeyVerifier`, and the chain's precompile could not be read:** never; refused by name
+  (`PUBLISH_PRECOMPILE_UNREAD`). A failed or starved read is not an absence (the probe rule above).
+
+The chain's precompile is read by the call `06 00000000` to its address, which returns this set's self-test word
+(op 6). **Why the third row is a refusal:** `PqzKeyVerifier` is a contract on the chain that wraps the precompile
+(op 3), and its constructor runs `PqzSafety.requirePqz` and a probe, so it cannot be deployed on a chain without
+this set's precompile. An env that names a verifier on such a chain is therefore a misconfigured env (an address
+with no code, or another set's verifier) or a chain that removed or switched its precompile after the verifier was
+deployed. Old (the Change of 2026-12-07 with the pool review of 2026-12-13, as PWR-0016 stated them): a release
+whose env names a verifier was published after the sink pointer alone on a chain without the precompile, and the
+kind 5 key rule was open there. The rule's reason is unchanged.
+
+Change (owner, 2026-12-14; owner: yes; status: SPECIFIED in
+[PWR-0016](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0016), "The publish order on-chain"; nothing
+built): **the publish order of "The silent case" is enforced on-chain, by the pool release's own code; the
+off-chain check is an extra layer.** In a build whose set has a pool (`PqzSet.HAS_POOL`), the kind 4 / 5 release
+refuses an env that names a `PqzKeyVerifier` unless the chain's precompile answers this set's self-test (op 6) and
+the pool self-test (op 15) in the transaction that enters the release in a factory's catalogue. `OpenFactory` calls
+that check (`validateEnv`) at every deploy of a token implementation, the native admin's own and one under an
+approval, and a refusal reverts the deploy by name. So no tool publishes such a release before the pool schedule is
+in force: not the deploy script, not the SDK's or the CLI's approval entry, not their native send, not a tool
+outside this repository. The rows of the Change above map to on-chain refusals: no precompile or another set's,
+and a precompile that could not be read, each refused by name. The off-chain guard of PWR-0016 stays, as an extra
+layer, and binds the repository's publishing harnesses only (the deploy script, `script/pqz/e2e.py`, the on-chain
+run's scripts); the SDK and the CLI are generic signing tools and take no publish-order check. Old (controller
+calls of the review of 2026-12-14; owner: no; never built): the SDK's approval entry made the guard's checks before
+its signature; withdrawn, since an approval's hashes name no parameter set, an SDK build with the admin entry may
+carry no PQZ set, and the native send passes beside the entry. **What the contract does not check** stays with the
+harness check and the operator: the sink pointer at publication (a wrong pointer is not silent: every creation
+with the pool on reverts `PoolSinkKeyMismatch`), the kind 5 key rule, and the approval itself, which holds hashes
+only and publishes nothing, so an approval made early cannot publish early. The rule's sentence "the pool release
+is approved and published on a chain only after its pool schedule is active at the head block" is read with this:
+the publication is the part the chain enforces. Nothing deployed is upgraded: the check ships in the pool
+release's code, a new version in the catalogue, and `OpenFactory` is unchanged by it.

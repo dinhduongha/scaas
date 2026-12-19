@@ -388,7 +388,7 @@ contract UARegistryPairTest is UARegistryBase {
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](2);
         c[0] = UARegistry.KindConfig(0x0101, address(mock), 400_000, false, 0);
         c[1] = UARegistry.KindConfig(
-            UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "")), 4_250_000, false, 0
+            UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "", 0)), 4_250_000, false, 0
         );
         UARegistry r = _deploy(REG_C, chainUidA, address(0), false, BUDGET, address(0), true, c);
         vm.expectCall(address(UARegistryRegLib), abi.encodeWithSelector(UARegistryRegLib.keyUa.selector), 1);

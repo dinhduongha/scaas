@@ -170,6 +170,20 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
     set the library was built for are accepted; retired ids and other sets' ids are refused. Ops 1–5 and op 7 verify a
     proof; op 6 returns the self-test hash. A shape that is not built returns `…00` (invalid). `pqz_max_input()`
     returns the set's `MAX_INPUT` (524,288 B at every set), and the node takes its input limit from it.
+  - **The PQZ pool's ops** (UNAUDITED; at the three sets with a pool, none at `n2816-kmax65536`; specs
+    `docs/superpowers/specs/2026-11-30-pqz-anonymity-core.md` and `…-verify.md`):
+
+    | op | What | Code | Tests |
+    |---|---|---|---|
+    | 8–12, 14 | the pool proofs (`R_NOTE_IN`, withdraw, merged hidden withdraw, `R_NOTE_OUT`, ragequit, the link), PQZH under the set's two pool ids | `ffi/src/pool.rs`, `pqzh/ligero/src/pool/` | `ffi/tests/pool.rs`, `pool_precompile.rs`, `pool_vectors.rs` |
+    | 13 | `OP_POOL_MERKLE_HASH`: 32 compressions of one tree update, modes `APPEND` and `PATH`, both matrices; no statement, no proof; a result of 64, 128 or 2,048 bytes, or the 32-byte zero word for a refusal | `ffi/src/merkle.rs`, `pqzh/ligero/src/pool/hash.rs` (`compress_opt`, `empty_subtrees`) | `ffi/tests/pool_merkle.rs`, `pqzh/ligero/tests/pool_hash.rs`; rows `<set>/merkle-op.json` |
+    | 15 | the pool self-test: the digest over the pool ids, `pool_kat`, `merkle_kat` and four verify results | `ffi/src/selftest.rs` | `ffi/tests/pool_precompile.rs`, `pool_once.rs`, `pool_fault.rs` |
+
+    Op 13's results are longer than a word, so the node calls the counted entry `pqz_precompile_bytes(input, len, out,
+    cap, written)`; a capacity below the result is status 5 with nothing written.
+  - **The Falcon export** `pqz_fndsa_verify(logn, input, len)` (UNAUDITED; `ffi/src/fndsa.rs`, tests `ffi/tests/fndsa.rs`
+    and `fndsa_vectors.rs`; rows `smartcontracts/vectors/fndsa/verify.json` from `src/bin/fndsa-vectors.rs`): the verdict
+    of the plugin's `FNDSA512` / `FNDSA1024` precompiles, over the vendored falcon-rs (round-3 Falcon, not FIPS 206).
   - The answer is a 32-byte word, `…01` (valid) or `…00` (invalid). The status code says what happened: 0 ok, 1 input
     over `MAX_INPUT` (the call reverts), 2 bad arguments, 3 the input caused a panic (treated as invalid), 4 a fault in
     the node (no answer; the node stops instead of guessing).
@@ -201,9 +215,24 @@ reset 4, `2.2.0-pqz7` from reset 1; built locally, never pushed) loads `libpqz_f
 | Precompile | Address | Gas (calibrated, plan 5h Task 9 / fs3 Task 13, 2026-10-31) |
 |---|---|---|
 | `PQZ` (ops 1–7, both systems) | `0x000000000000000000000000000000005caa0f01` | per (op, `proofSystemId`, statement length) row: 1,721,000–4,634,000 + 3 per input word; the multi-recipient transfer (op 7) per (`proofSystemId`, M, auditorOn): 3,158,000–6,242,000; `OP_SELFTEST` 1,721,000; an input without a row pays the smallest row and gets `…00` without calling `pqz-ffi` |
-| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 59,000 + 6 per message word (calibrated 2026-11-15; was 49,000) |
-| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 100,000 + 6 per message word (calibrated 2026-11-15, TODO 3zg; was 68,000) |
-| `MLDSA87` (EIP-8355 layout; CTR-UA-0039) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 135,000 (calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
+| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 111,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 59,000 calibrated 2026-11-15; was 49,000) |
+| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 151,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 100,000 calibrated 2026-11-15, TODO 3zg; was 68,000) |
+| `MLDSA87` (EIP-8355 layout; CTR-UA-0039) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 203,712 (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 135,000 calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
+
+**On this branch, not live** (UNAUDITED; `nethermind/chain/engine-pqz.json`, which a chain takes at the owner's next
+reset): the genesis schedule carries the raised ML-DSA prices of the table above, and schedule 1 adds the pool's
+priced rows (ops 8–12 and 14), `poolSelftestGas`, op 13's four prices and two Falcon precompiles, calibrated in the
+owner's run of 2026-12-13 (`nethermind/runs/2026-12-13-t13-pool-schedule.md`):
+
+| Precompile | Address | Gas |
+|---|---|---|
+| `PQZ` ops 8–12, 14 (pool proofs) | `0x000000000000000000000000000000005caa0f01` | per (op, pool id, statement length) row: 2,439,000–11,004,000 + 3 per input word; op 15 `poolSelftestGas` 2,439,000 |
+| `PQZ` op 13 (Merkle hash) | the same | fixed per mode and matrix, no length term: `APPEND` 78,000 (Cauchy MDS) / 90,000 (Poseidon2), `PATH` 71,000 / 87,000 |
+| `FNDSA512` (`pk ‖ sig ‖ msg`, 897 + 666 B) | `0x000000000000000000000000000000005caa0015` | `fndsa512Gas` 18,000 + 64 per message word; inactive under a schedule without the key |
+| `FNDSA1024` (1,793 + 1,280 B) | `0x000000000000000000000000000000005caa0016` | `fndsa1024Gas` 21,904 + 64 per message word; inactive under a schedule without the key |
+
+No deployed verifier calls the Falcon precompiles yet: the contract and deploy side is SPECIFIED
+(`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`), and both Falcon kinds verify in Solidity.
 
 The table's `PQZ` figures are the calibration of 2026-10-31 under the retired ids PQZL v5 / PQZH v3; since reset 5 the
 chain runs the calibration of 2026-11-15 under the three-key ids
@@ -624,7 +653,7 @@ run on that tree is the gate.
   pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
   A newer push to the same branch cancels the run in progress.
 - **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct cth ub diff`, part `b` runs
-  `fnv vectors ffi rust cargo xcheck fuzz`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
+  `fnv vectors ffi rust cargo xcheck fuzz fndsa-multi`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
   the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
   `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them
   (`diff` 1 h 58 min, `rust` 1 h 1 min, `ct` 29 min); a hosted runner (4 vCPU, cold builds) is no faster. Estimated per job:

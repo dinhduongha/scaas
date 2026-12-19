@@ -22,7 +22,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GUARDED = ("scaas-ua", "zether-prover", "pqz-ffi", "scaas-ct", "scaas-sdk", "scaas-profile")
+GUARDED = ("scaas-ua", "zether-prover", "pqz-ffi", "scaas-ct", "scaas-sdk", "scaas-profile", "zether-pool")
 TEST = ("vectors", "hazmat", "test-hooks", "test-fixtures")
 
 
@@ -307,6 +307,18 @@ def main():
         f"positive control (graph): clients/scaas-sdk with test-fixtures forced: {len(forced)} findings, the SDK found: {ok}"
     )
     bad += [] if ok else ["positive control (graph, scaas-sdk test-fixtures) failed"]
+    # zether-pool L3 Task 1: the pool crate (feature `zether` of scaas-ua) is guarded: its `test-hooks` (the seeded SRS, the
+    # fixed prover seed, the forged fixtures) in [dependencies] is found, in [dev-dependencies] not, and forced into ua-rs's
+    # graph it is found
+    pdep = 'zether-pool = { path = "x", features = ["test-hooks"] }\n'
+    forced = check_graph("clients/ua-rs", ["--features", "zether-pool/test-hooks"])
+    ok = (
+        check_manifest("scratch", head + "[dependencies]\n" + pdep) != []
+        and check_manifest("scratch", head + "[dev-dependencies]\n" + pdep) == []
+        and any('zether-pool feature "test-hooks"' in x for x in forced)
+    )
+    print(f"positive control (zether-pool): test-hooks in [dependencies] found, forced in ua-rs {len(forced)}: {ok}")
+    bad += [] if ok else ["positive control (zether-pool) failed"]
     # T15m: the ua-rs row is not vacuous: its own `vectors` forced is found
     forced = check_graph("clients/ua-rs", ["--features", "vectors"])
     ok = "clients/ua-rs" in rows and any('scaas-ua feature "vectors"' in x for x in forced)

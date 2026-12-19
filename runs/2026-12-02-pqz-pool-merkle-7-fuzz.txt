@@ -1,0 +1,62 @@
+# pqz-pool Merkle hash plan Task 7: fuzz smoke runs (pqz-core/fuzz/run.sh <target> 10 <label>), the lines run.sh prints
+# plus seeds.py's check; full logs local. Leak detection is off in the runner: nothing is claimed about leaks.
+
+## merkle-smoke-pool_merkle
+seeds.py check: op 13 seeds ok (2202 pool_merkle, 1 precompile)
+# fuzz pool_merkle (binary pool_merkle), 10 s, commit 9e8bf66aa, Ubuntu clang version 18.1.3 (1ubuntu1), rustc 1.100.1 (20ddd0171 2026-11-25)
+pqz-fuzz init (pool_merkle): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+stat::number_of_executed_units: 26713
+stat::new_units_added:          238
+pqz-fuzz summary (pool_merkle): 26713 inputs checked, 0 decoded (0 op 7), 2738 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 2538 APPEND (128 B), 42 APPEND (64 B), 158 PATH results, 23975 refusals, 0 capacity answers, PQZL core: Rust
+[fuzz rc=0]
+pqz-fuzz init (pool_merkle): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz init (pool_merkle): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz summary (pool_merkle): 83 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 83 refusals, 0 capacity answers, PQZL core: Rust
+pqz-fuzz summary (pool_merkle): 0 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+[merge rc=0]
+corpus/pool_merkle: (merged set, not committed), 1776 B (merged set 37 inputs, 3919 B)
+
+## merkle-smoke-precompile
+seeds.py check: op 13 seeds ok (2202 pool_merkle, 1 precompile)
+# fuzz precompile (binary precompile), 10 s, commit 9e8bf66aa, Ubuntu clang version 18.1.3 (1ubuntu1), rustc 1.100.1 (20ddd0171 2026-11-25)
+pqz-fuzz init (precompile): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+stat::number_of_executed_units: 1001
+stat::new_units_added:          0
+pqz-fuzz summary (precompile): 1001 inputs checked, 366 decoded (161 op 7), 53 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 1 capacity answers, PQZL core: Rust
+[fuzz rc=0]
+pqz-fuzz init (precompile): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz init (precompile): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz summary (precompile): 13 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+pqz-fuzz summary (precompile): 0 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+[merge rc=0]
+corpus/precompile: 13 inputs (corpus/precompile), 386 B (merged set 13 inputs, 386 B)
+
+## merkle-t7-n2816-pool_merkle
+seeds.py check: op 13 seeds ok (1 pool_merkle, 1 precompile)
+# fuzz pool_merkle (binary pool_merkle), 10 s, commit 9e8bf66aa, Ubuntu clang version 18.1.3 (1ubuntu1), rustc 1.100.1 (20ddd0171 2026-11-25)
+pqz-fuzz init (pool_merkle): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+stat::number_of_executed_units: 1688188
+stat::new_units_added:          0
+pqz-fuzz summary (pool_merkle): 1688188 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 1688188 refusals, 0 capacity answers, PQZL core: Rust
+[fuzz rc=0]
+pqz-fuzz init (pool_merkle): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+pqz-fuzz init (pool_merkle): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+pqz-fuzz summary (pool_merkle): 36 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 36 refusals, 0 capacity answers, PQZL core: Rust
+pqz-fuzz summary (pool_merkle): 0 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+[merge rc=0]
+corpus/pool_merkle: (merged set, not committed), 1 B (merged set 1 inputs, 1 B)
+
+## merkle-t7-n2816-precompile
+seeds.py check: op 13 seeds ok (1 pool_merkle, 1 precompile)
+# fuzz precompile (binary precompile), 10 s, commit 9e8bf66aa, Ubuntu clang version 18.1.3 (1ubuntu1), rustc 1.100.1 (20ddd0171 2026-11-25)
+pqz-fuzz init (precompile): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+stat::number_of_executed_units: 525
+stat::new_units_added:          0
+pqz-fuzz summary (precompile): 525 inputs checked, 156 decoded (73 op 7), 28 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 1 refusals, 0 capacity answers, PQZL core: Rust
+[fuzz rc=0]
+pqz-fuzz init (precompile): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+pqz-fuzz init (precompile): 28 honest inputs valid, 0 pool inputs valid, 0 split inputs, self-test 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740, pool self-test 0000000000000000000000000000000000000000000000000000000000000000, PQZL core: Rust
+pqz-fuzz summary (precompile): 13 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+pqz-fuzz summary (precompile): 0 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers, PQZL core: Rust
+[merge rc=0]
+corpus/precompile: 13 inputs (pqz-core/build/fuzz-n2816-kmax65536/corpus/precompile), 386 B (merged set 13 inputs, 386 B)

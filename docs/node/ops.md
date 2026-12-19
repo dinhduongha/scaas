@@ -23,6 +23,7 @@ own. Status: the metrics marked BUILT exist; everything else **SPECIFIED**. Inci
 12. [Capacity](#capacity)
 13. [Post-quantum Zether chains](#13-post-quantum-zether-chains)
 14. [Operator notes, branch `ua-mtx-merge`](#operator-notes)
+15. [Container bundle](#container-bundle)
 
 ## 1. Scope
 
@@ -352,6 +353,15 @@ per listed family and checks the rest; the field's rule is [job-api.md's registr
 registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)): a client or indexer on the old ABI sends to no entry and sees no
 registration. Soroban registration jobs are unchanged. The sponsored registration blob (`v: 1`) is unchanged; the SDK
 adds the empty list when it builds the call from a blob.
+
+<a id="payment-request-job-shape"></a>**Operator note: the `setPaymentRequest` job shape changed (BUILT, plan
+2026-12-05-pqz-anonymity-l2 Task 25d, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075)'s Change of 2026-12-13).** The
+published payment request gains `kemPkHash` between `kemVersion` and `k`, always named (the zero word written out when the
+request names no key). A job built for the old shape is refused `BAD_PAYLOAD: args.kemPkHash: missing`, never sent; the
+selector moved `0x55904983` → `0xd25ec809` with the registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)), so a
+client on the old ABI sends to no entry. The event `UAPaymentRequestSet` is unchanged; `paymentRequests` and
+`paymentRequestLatest` return the word (a reader on the old ABI decodes them wrongly). The field's rule is
+[job-api.md's registry row](job-api.md#named-entries).
 
 <a id="ops-watch"></a><a id="NODE-OPS-0008"></a>**NODE-OPS-0008** — **Ops watch for registered EVM/Hedera tokens**: (a)
 **in the node**: leg backing (`underlying.balanceOf(token) ÷ reserve_i`, only for legs that exist) polled every 300 s
@@ -1014,3 +1024,59 @@ both applies `maxSupply` first. No cancel entry: propose the current value to re
 
 Alerts: the indexer marks `alert` on `OrderRecorded`, `RelaxProposed`, `AccountFrozen` and `Paused` (BUILT, T35,
 `scaas-node/src/indexer.rs` `ALERTS`); an alert on `FeatureDisabled` is SPECIFIED.
+
+## <a id="container-bundle"></a>15. Container bundle
+
+**BUILT, UNAUDITED** ([ARCH-POS-0045](../decisions/ARCH-POS-0045.md); tests: `docker/test_bundle.py` (`static`, `image`), `docker/e2e.sh` (beside a stock Nethermind copy: the three modes, the negatives, a verdict accepted and refused, a relayed debit through the node); plan
+[2026-12-16-node-verifier-docker](../superpowers/plans/2026-12-16-node-verifier-docker.md)). `docker/` holds one compose
+bundle of two images: the node's and the PQZ verifier service's. They are two containers and two trust roles
+([the PQZ verifier](#pqz-verifier)); the bundle only starts them together.
+
+- **Start.** From the repository root, each service by its own profile: `docker compose -f docker/docker-compose.yml
+  --profile node up -d` starts the node alone, `--profile verifier` the verifier alone, both profiles both
+  (`COMPOSE_PROFILES` in the git-ignored `docker/.env`, made from the committed example, may hold `node`, `verifier`
+  or `node,verifier`). Neither service waits for or requires the other. The store is created once, before the first start, by the node's own
+  `store init` run as a one-off container; the node never creates it. It lives in the node's named volume:
+  `down -v` removes it with every job it held, so the bundle stops with `down` alone. The node needs its `[external_pull]` endpoint
+  today: the gateway needs `submit`, `submit` the legacy pull path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), and the node
+  reads that endpoint before its listeners bind. The bundle's node sample therefore runs gateway + submit on the
+  legacy pull path, with the admin listener and `/healthz` as its health check (owner 2026-12-16,
+  [ARCH-POS-0045](../decisions/ARCH-POS-0045.md)). That sample is transitional: the node depends on no ERP
+  ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)), and once the node's own queue
+  ([NODE-JOB-0021](job-api.md#NODE-JOB-0021)) replaces the pull path the default sample is gateway-only, with no
+  `[external_pull]`.
+- **Configuration.** Each service reads its own file, mounted read-only (a host path that does not exist stops
+  `up`): the node's `node.toml` ([node.example.toml](../../scaas-node/node.example.toml)) with its optional fee file
+  beside it ([NODE-JOB-0037](job-api.md#NODE-JOB-0037); mounted only by the override `docker/docker-compose.fee.yml`, so a
+  `node.toml` naming `fee_file` without it stops at `FEE_FILE_MISSING`), the verifier's `pqz-verifier.toml`
+  ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC
+  nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
+  verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each
+  listener is published on the host's loopback only; wider exposure is the operator's reverse proxy.
+- **The verifier's key** (BUILT, UNAUDITED, [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014);
+  tests named there) is post-quantum, `mldsa65` by default, from its keystore or from a BIP-39 seed in a secret file
+  (the seed file is the operator's path: a tool makes, caches and registers its key; the keystore source has no such
+  tool yet). The bundle's committed seed override grants the seed file to the verifier in place of the keystore and
+  its password. The verifier starts only when its UA is registered with this key and, where the chain needs it, its
+  expanded key cached; it refuses a `secp256k1` key without its setting. That seed is made
+  for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
+- **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
+  into the verifier container only; the verifier's environment names the password file and never holds the
+  password; the node's lane keystore and its
+  variables are the node's only. Neither container can read the other's. Compose mounts a file secret by bind mount
+  with the host file's owner and mode (its `uid`, `gid` and `mode` keys do nothing for a file), so each secret file
+  is owned by the uid its service runs as, with mode 0400, and the verifier's and the node's secret files are
+  different paths. The verifier refuses at start a password or seed file with any group or other permission bit
+  (the mode in the container is the host file's). The node's own secrets that stay variables (the gateway secret,
+  the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names: unset, the node does
+  not start; set but empty, the secret is refused, the keystore does not open, the empty key is refused 401) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
+- **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
+  and a CPU limit, a restart policy `on-failure` with a bounded count over the container's life (a start that fails closed does not
+  loop), Docker's init as PID 1, and a health check that turns healthy only after the process passed its start
+  checks and accepts on the container's own address (the node: [NODE-OPS-0001](#NODE-OPS-0001); the verifier: its
+  self-test and its pinned chain reads).
+- **Logs.** Both write to stdout; [NODE-OPS-0010](#NODE-OPS-0010) binds the node's lines, and the bundle bounds each
+  container's log by size.
+- **Images.** Built locally with a memory cap and limited jobs, never pushed to GitHub
+  ([ARCH-POS-0027](../decisions/ARCH-POS-0027.md)). The verifier image is one per parameter set (`PQZ_SET`); a build
+  whose PQZ library is not the reviewed one of its set fails.

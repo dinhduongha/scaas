@@ -1,0 +1,13 @@
+{
+  "evmFork": "amsterdam",
+  "codeSizeLimit": 65536,
+  "initCodeSizeLimit": 131072,
+  "txGasCap": 16777216,
+  "blockGasLimit": 187934814,
+  "finality": "tag",
+  "txType": 2,
+  "l1Fee": null,
+  "eip2537": true,
+  "status": "draft",
+  "source": "RPC reads of 2026-12-15/16 (publicnode, drpc, ethpandaops, the same block hash): Glamsterdam from block 4,219,717 (2026-12-15 19:12:24 UTC, epoch 143,616); runtime 65,536 B created and 65,537 B refused, init 131,072 B accepted and 131,073 B refused (EIP-7954); eth_config lists EIP-2537 and no PQ precompile; blockGasLimit read at block 4,221,420 (2026-12-16) while the validators' vote ramps to the announced 200 M (EF blog 2026-12-01; UNCONFIRMED on chain); txGasCap EIP-7825"
+}

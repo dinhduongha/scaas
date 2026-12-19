@@ -3115,10 +3115,12 @@ pub(crate) mod tests {
         // round 3zc (CTR-GOV-0030): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-0031): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-0033 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-0034: -> (140, 3, 140), the router's two
-        // pool exclusions
+        // pool exclusions; zether-pool T17 (ZAP-0084): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
+        // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`); T20: -> (143, 3, 143),
+        // `ZetherPoolRagequit` (`mtxPoolRagequit`); T23: -> (144, 3, 144), `ZetherPoolAspRoot` (`mtxPoolSetAspRoot`)
         assert_eq!(
             (sent, relayed, refused),
-            (140, 3, 140),
+            (144, 3, 144),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3136,12 +3138,16 @@ pub(crate) mod tests {
         // PqVault plan V8 (CTR-PQV-0011): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027): 157 -> 163, `PqChat`'s six tree writes
         // CTR-GOV-0033 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 166, the router's two pool exclusions;
-        // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`; public
-        // wraps A7 (PWR-0014): 168 -> 169, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
+        // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
+        // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
+        // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
+        // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`; zether-pool T22 (ZAP-0084): 172 -> 173, the plain `mtxPoolWithdrawHidden`;
+        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; public wraps A7
+        // (PWR-0014): 174 -> 175, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            169,
-            "table rows: 114 typed with an entry, 55 plain"
+            175,
+            "table rows: 118 typed with an entry, 57 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4169,8 +4175,9 @@ pub(crate) mod tests {
                 .filter(|r| r["class"] == "SIGNED")
                 .map(|r| sel(r["sig"].as_str().unwrap()))
                 .collect();
-            // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row)
-            let open_rows = matches!(kind, "registry" | "factory" | "open_factory");
+            // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row);
+            // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
+            let open_rows = matches!(kind, "registry" | "factory" | "zether" | "open_factory");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -4432,12 +4439,18 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "setDenied(bytes32[],bool,bytes32)",
             "enableFeature(uint8,bytes32)",
         ];
+        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 only (the router relays it)
+        let pool_exclude = ["poolExclude(bytes32,bytes32,bytes32[32],bytes32)"];
+        let zether_pool = kind.contains("Zether");
         assert_eq!(
             added
                 .keys()
                 .map(|s| s.as_str())
                 .collect::<std::collections::BTreeSet<_>>(),
-            controls.into_iter().collect(),
+            controls
+                .into_iter()
+                .chain(pool_exclude.into_iter().filter(|_| zether_pool))
+                .collect(),
             "{kind}"
         );
         for (s, c) in added.iter().filter(|(s, _)| s.as_str() != PAY_WITH_TAX) {
@@ -5131,12 +5144,20 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-0033 Change: -> 311, the router's
     // `mtxCancelNonceFor` (SIGNED); CTR-GOV-0034: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
     // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
-    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); public wraps A7 (PWR-0014): 315 -> 316,
-    // `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind `open_factory`)
-    const ROWED: usize = 316;
+    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); zether-pool T17 (ZAP-0084): 315 -> 319,
+    // `mtxPoolDepositPublic` on the four Zether kinds (SIGNED); zether-pool T18 (ZAP-0084): 319 -> 323, `mtxPoolDepositHidden` on
+    // the four Zether kinds (SIGNED); zether-pool T19 (ZAP-0084, controller call 17): 323 -> 327, `mtxPoolWithdraw` on the four
+    // Zether kinds (PERMISSIONLESS, rowed: the Zether kinds' open rows); zether-pool T20 (ZAP-0084): 327 -> 331, `mtxPoolRagequit`
+    // on the four Zether kinds (SIGNED); zether-pool T22 (ZAP-0084): 331 -> 335, `mtxPoolWithdrawHidden` on the four Zether kinds
+    // (PERMISSIONLESS, rowed); zether-pool T23 (ZAP-0084): 335 -> 339, `mtxPoolSetAspRoot` on the four Zether kinds (SIGNED);
+    // zether-pool T24 (ZAP-0025, ZAP-0084): GOVERNED 317 -> 319, `poolExclude` BIT(5) on the Zether kinds 10, 11 (no node row:
+    // the router's `mtxZetherPoolExclude` relays it)
+    // public wraps A7 (PWR-0014): 339 -> 340, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
+    // `open_factory`)
+    const ROWED: usize = 340;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
-    const GOVERNED: usize = 317;
+    const GOVERNED: usize = 319;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

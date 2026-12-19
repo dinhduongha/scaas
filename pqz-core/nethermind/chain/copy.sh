@@ -13,6 +13,9 @@
 #   copy.sh wipe                       empty both data dirs (through alpine:3: the files belong to the container user)
 #   copy.sh rpc <method> [params-json] JSON-RPC to the follower through nginx
 #   copy.sh signer-rpc <method> [params-json]  JSON-RPC to the signer inside the network (curl container)
+#   copy.sh profile <genesis file> <rpc> <out>   the run-time test profile (fndsa-precompile FP-9; pool L2 plan U5): keyed to
+#                                      the node's chain id and block-zero hash, the five PQ addresses each with the timestamp of
+#                                      the first engine.Pqz schedule that prices it (its activation); written outside the repo
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -44,18 +47,8 @@ k = json.load(open(sys.argv[1])); k["address"] = sys.argv[3]
 json.dump(k, open(sys.argv[2], "w")); os.remove(sys.argv[1])
 PY
         PUB=$(cast wallet public-key --private-key "$PK" | sed 's/^0x//')
-        python3 -I - "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json" <<'PY'
-import json, sys
-g = json.load(open(sys.argv[1]))
-g["genesis"]["extraData"] = "0x" + "00" * 32 + sys.argv[3] + "00" * 65
-g["accounts"] = {"0x" + sys.argv[3]: {"balance": hex(10**30)}}
-json.dump(g, open(sys.argv[4], "w"), indent=1)  # the SCaaS testnet params as they are (path B starts from this)
-# copy deviations (runs/2026-10-15-copy-stock-history.txt): a follower cannot sync the SCaaS testnet params as they are --
-# eip4844 without eip4895 (InvalidWithdrawalsRoot) and no maximumExtraDataSize (default 32 B < Clique's 97 B)
-g["params"]["eip4895TransitionTimestamp"] = 0
-g["params"]["maximumExtraDataSize"] = "0xffff"
-json.dump(g, open(sys.argv[2], "w"), indent=1)
-PY
+        # the genesis step (copy-genesis.py: tested alone; refuses a source holding the fndsaMulti placeholder, spec §9 item 21)
+        python3 -I "$HERE/copy-genesis.py" "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json"
         sed "s/@SIGNER@/$ADDR/g" "$HERE/config.signer.json" >"$COPY/config.signer.json"
         sed "s/@ENODE@/$PUB/g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
         echo "copy at $COPY: signer $ADDR (throwaway key, $COPY/signer.json), enode $PUB"
@@ -91,6 +84,22 @@ PY
         docker run --rm --memory 64m --network pqzcopy_net curlimages/curl:8.21.0 -s -H 'content-type: application/json' \
             --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" http://10.76.22.10:8545
         echo
+        ;;
+    profile)
+        G0=$(curl -s -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["0x0",false]}' "$2")
+        python3 -I - "$1" "$G0" "$3" <<'PY'
+import json, sys
+g, b0, out = json.load(open(sys.argv[1])), json.loads(sys.argv[2])["result"], sys.argv[3]
+own = {"mldsa44": 0x5CAA0012, "mldsa65": 0x5CAA0013, "mldsa87": 0x5CAA0014, "fndsa512": 0x5CAA0015, "fndsa1024": 0x5CAA0016}
+listed = {}
+for s in sorted(g["engine"]["Pqz"]["schedules"], key=lambda s: int(str(s["timestamp"]), 0)):
+    for name, a in own.items():
+        if name + "Gas" in s and name not in listed:
+            listed[name] = {"address": f"0x{a:040x}", "activation": int(str(s["timestamp"]), 0)}
+p = {"chainId": int(g["params"]["chainId"], 0), "genesisHash": b0["hash"], "keepsOwnPrecompiles": True, "ownPrecompiles": listed}
+json.dump(p, open(out, "w"))
+print(f"profile {out}: chain {p['chainId']}, block 0 {b0['hash'][:18]}..., {', '.join(sorted(listed)) or 'none'}")
+PY
         ;;
     *)
         echo "unknown command $cmd"

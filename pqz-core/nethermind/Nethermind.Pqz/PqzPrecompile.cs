@@ -12,8 +12,14 @@ namespace Nethermind.Pqz;
 /// The one <c>PQZ</c> precompile (pq-zero-knowledge.md §9.1, CTR-PQZ-0010) at <see cref="PqzAddresses.Pqz"/>: both proof systems
 /// through <c>pqz_precompile</c>. Gas (P6f D6) = the active schedule's row (op, id, stmtLen) + 3·⌈len/32⌉, a miss at
 /// the smallest row (and <c>…00</c> without calling pqz-ffi: the rows are the allowlist), op 6 at the fixed
-/// <c>selftestGas</c>. Statuses (D4): 0 ⇒ the 32 bytes; 1 ⇒ failed call (all gas); 3 ⇒ <c>…00</c> + Warn
-/// <c>PQZ-INPUT-PANIC</c>; anything else ⇒ <c>PQZ-NODE-FAULT</c> and exit 120 (never a verdict).
+/// <c>selftestGas</c>, op 15 (PQP-0051; the pool self-test, op 13 until the owner's numbering of 2026-12-08) at
+/// <c>poolSelftestGas</c> under a schedule with the complete pool row set (<see cref="PqzSchedule.PoolComplete"/>), else
+/// a miss; op 13 (PQP-0054, the Merkle hash) at the fixed price its first three bytes select under such a schedule
+/// (<see cref="PqzSchedule.MerkleGas"/>, no length term), else a miss. The library is called through its counted entry
+/// and the call returns exactly the bytes it reports written: 32 for a word or a refusal, 64, 128 or 2,048 for an op 13
+/// result. Statuses (D4): 0 ⇒ those bytes; 1 ⇒ failed call (all gas); 3 ⇒ <c>…00</c> + Warn
+/// <c>PQZ-INPUT-PANIC</c>; anything else (5, a capacity below the result, the plugin's own error, included) ⇒
+/// <c>PQZ-NODE-FAULT</c> and exit 120 (never a verdict, no partial result).
 /// </summary>
 public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
 {
@@ -38,6 +44,11 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
     {
         if (s is null) return ulong.MaxValue;
         if (input.Length > 0 && input[0] == 6) return (ulong)s.SelftestGas;
+        // PQP-0051: op 15 at its fixed price only under a schedule with the complete pool row set, a wrong input included;
+        // otherwise a miss (no row has op 15)
+        if (input.Length > 0 && input[0] == PqzSchedule.OpPoolSelftest && s.PoolComplete) return (ulong)s.PoolSelftestGas!.Value;
+        // PQP-0054: op 13's selected price, charged once, no length term; otherwise a miss (no row has op 13)
+        if (s.MerkleGas(input) is { } merkle) return (ulong)merkle;
         return (ulong)((s.RowGas(input) ?? s.MinGas) + 3L * ((input.Length + 31L) / 32));
     }
 
@@ -47,18 +58,27 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
     /// <summary>A managed exception on this path (outside the library's statuses: loading or binding the library, the
     /// log line) is a fault of this node (D4, review 3w T-16): <see cref="NodeFault(string, Exception, ReadOnlySpan{byte})"/>,
     /// never Nethermind's failed call. <see cref="DllNotFoundException"/> stays Nethermind's own exit 110.</summary>
-    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s) => Run(input, s, PqzNative.Call);
+    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s) => Run(input, s, PqzNative.CallBytes);
 
-    /// <summary>The library call (<see cref="PqzNative.Call"/>); a seam for the fault-boundary tests, as
+    /// <summary>The library call (<see cref="PqzNative.CallBytes"/>: the status, and the bytes written to
+    /// <paramref name="output"/>, whose length is the capacity); a seam for the fault-boundary tests, as
     /// <see cref="MlDsa.VerifyFn"/>.</summary>
-    public delegate int CallFn(ReadOnlySpan<byte> input, Span<byte> output);
+    public delegate int CallFn(ReadOnlySpan<byte> input, Span<byte> output, out int written);
 
     /// <summary><paramref name="call"/> is the seam the tests use to raise an exception inside the boundary.</summary>
-    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call)
+    public static Result<byte[]> Run(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call) => Guarded(input, s, call, RunUnguarded);
+
+    /// <summary>A precompile's body inside <see cref="Guarded"/>: its own refusals and misses, then
+    /// <see cref="CallLibrary"/>.</summary>
+    public delegate Result<byte[]> Body(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call);
+
+    /// <summary>The fault boundary of every precompile over a pqz-ffi export (PQZ and <c>FNDSA_MULTI</c>, CTR-PQZ-0052:
+    /// "the PQZ precompile's, unchanged").</summary>
+    public static Result<byte[]> Guarded(ReadOnlySpan<byte> input, PqzSchedule? s, CallFn call, Body body)
     {
         try
         {
-            return RunUnguarded(input, s, call);
+            return body(input, s, call);
         }
         catch (Exception e) when (e is not DllNotFoundException)
         {
@@ -71,15 +91,26 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
     {
         if (s is null) return Result<byte[]>.Fail("PQZ: no active schedule");
         if (input.Length > PqzNative.MaxInput) return Result<byte[]>.Fail("PQZ: input over MAX_INPUT");
-        bool selftest = input.Length > 0 && input[0] == 6;
-        if (!selftest && s.RowGas(input) is null) return new byte[32];
-        byte[] output = new byte[32];
+        bool selftest = input.Length > 0 && (input[0] == 6 || (input[0] == PqzSchedule.OpPoolSelftest && s.PoolComplete));
+        bool merkle = s.MerkleGas(input) is not null;
+        if (!selftest && !merkle && s.RowGas(input) is null) return new byte[32];
+        return CallLibrary(input, merkle ? PqzNative.MaxOutput : 32, call);
+    }
+
+    /// <summary>One counted library call (<see cref="FfiCalls"/>) and the status mapping of D4, shared by PQZ and
+    /// <c>FNDSA_MULTI</c>: 0 ⇒ exactly the bytes written; 1 ⇒ failed call; 3 ⇒ <c>…00</c> + <c>PQZ-INPUT-PANIC</c>; any
+    /// other ⇒ <see cref="NodeFault(int, ReadOnlySpan{byte})"/>. Called inside <see cref="Guarded"/> only.</summary>
+    public static Result<byte[]> CallLibrary(ReadOnlySpan<byte> input, int capacity, CallFn call)
+    {
+        byte[] output = new byte[capacity];
         Interlocked.Increment(ref _ffiCalls);
-        int status = call(input, output);
+        int status = call(input, output, out int written);
         switch (status)
         {
             case PqzNative.Ok:
-                return output;
+                // exactly the bytes the library reports (PQP-0054: a refused PATH is 32 bytes, never the buffer)
+                if (written is <= 0 || written > output.Length) throw new InvalidOperationException($"the library reports {written} bytes written of a {output.Length}-byte capacity");
+                return written == output.Length ? output : output[..written];
             case PqzNative.Revert:
                 return Result<byte[]>.Fail("PQZ: input over MAX_INPUT");
             case PqzNative.InputPanic:

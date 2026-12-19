@@ -29,7 +29,10 @@ use abi::{
 };
 use chain::{Block, Chain, ChainError};
 
-pub use key::{password_from_env, VerdictKey};
+pub use key::{
+    load_keystore, load_mnemonic, load_mnemonic_file, password_from_env, read_secret_file,
+    PqVerdictKey, VerdictKey, VerdictSigner, MLDSA44, MLDSA65, SECP256K1, SECRET_FILE_MAX,
+};
 pub use pqz_ffi::{Word, INVALID, VALID};
 
 /// pqz-ffi's verdict on a precompile input `u8(op) ‖ be32(len) ‖ statement ‖ proof`; in production [`offchain`].
@@ -128,9 +131,32 @@ pub struct Config {
     pub registry: Address,
     /// that registry's generation (1 to 16, CTR-UA-0070): its domain's version
     pub registry_generation: u8,
-    pub keystore: PathBuf,
-    /// the name of the environment variable that holds the keystore's password
+    /// key source (a) (VS-0014): the keystore's path; exactly one of this and the seed file `<mnemonic_env>_FILE`
+    #[serde(default)]
+    pub keystore: Option<PathBuf>,
+    /// the name of the environment variable that holds the keystore's password (or `<name>_FILE`, a file holding it)
+    #[serde(default = "default_password_env")]
     pub keystore_password_env: String,
+    /// key source (b) (VS-0014): `<mnemonic_env>_FILE` names a secret file holding a BIP-39 seed of 24 words; the plain
+    /// variable `<mnemonic_env>` is refused
+    #[serde(default = "default_mnemonic_env")]
+    pub mnemonic_env: String,
+    /// the seed's derivation path (VS-0014, owner ruling 2): account and index, 0 and 0 by default
+    #[serde(default)]
+    pub account: u32,
+    #[serde(default)]
+    pub index: u32,
+    /// normal mode (VS-0014): a key that is not post-quantum (`secp256k1`, the control) starts only with this on
+    #[serde(default)]
+    pub allow_non_post_quantum_key: bool,
+    /// local tests only (VS-0014): a seed in the plain variable `<mnemonic_env>` is read only with this on; a setting of
+    /// its own, never implied by the other
+    #[serde(default)]
+    pub allow_seed_in_variable: bool,
+    /// the verdict key's kind (VS-0014): `mldsa65` (the default) or `mldsa44`; `secp256k1`, today's native key, the
+    /// control. The keystore's 32 bytes do not say their kind: this names it (CTR-PQZ-0028's Change of 2026-12-16).
+    #[serde(default = "default_key_kind")]
+    pub key_kind: String,
     pub valid_minutes: u64,
     pub concurrency: usize,
     pub queue: usize,
@@ -153,9 +179,108 @@ pub enum RpcPolicy {
     StrictMajority,
 }
 
+fn default_key_kind() -> String {
+    "mldsa65".into()
+}
+
+fn default_password_env() -> String {
+    "SCAAS_PQZ_VERIFIER_PASSWORD".into()
+}
+
+fn default_mnemonic_env() -> String {
+    "SCAAS_PQZ_VERIFIER_MNEMONIC".into()
+}
+
 impl Config {
+    /// The verdict key from exactly one source (VS-0014): the keystore with its password, or the seed file
+    /// `<mnemonic_env>_FILE`; both named, neither, or a seed in the plain variable `<mnemonic_env>` is a named refusal.
+    pub fn verdict_key(&self) -> anyhow::Result<Box<dyn VerdictSigner>> {
+        let kind = self.key_kind()?;
+        let file_var = format!("{}_FILE", self.mnemonic_env);
+        // review CX-6: the plain variable's copy zeroed on every path, a refusal's too
+        if let Some(raw) = std::env::var_os(&self.mnemonic_env)
+            .map(|v| zeroize::Zeroizing::new(v.into_encoded_bytes()))
+        {
+            if !self.allow_seed_in_variable {
+                anyhow::bail!(
+                    "the verifier key: env {} holds a seed in a plain variable: refused (name a file with {file_var}; \
+                     allow_seed_in_variable is for local tests only)",
+                    self.mnemonic_env
+                );
+            }
+            if self.keystore.is_some() || std::env::var_os(&file_var).is_some() {
+                anyhow::bail!(
+                    "the verifier key: env {} and another source both named (one source only)",
+                    self.mnemonic_env
+                );
+            }
+            return load_mnemonic(
+                &raw,
+                &format!("the seed (env {}, a plain variable)", self.mnemonic_env),
+                kind,
+                self.account,
+                self.index,
+            );
+        }
+        match (&self.keystore, std::env::var_os(&file_var)) {
+            (Some(_), Some(_)) => anyhow::bail!(
+                "the verifier key: keystore and env {file_var} both named (one source only)"
+            ),
+            (Some(ks), None) => {
+                // review B-5: the keystore holds the key itself; a path configured beside it would be ignored
+                anyhow::ensure!(
+                    self.account == 0 && self.index == 0,
+                    "the verifier key: account and index apply to the seed file only (keystore named)"
+                );
+                let password = password_from_env(&self.keystore_password_env)?;
+                load_keystore(ks, &password[..], kind)
+            }
+            (None, Some(f)) => load_mnemonic_file(
+                std::path::Path::new(&f),
+                &format!("the seed file (env {file_var})"),
+                kind,
+                self.account,
+                self.index,
+            ),
+            (None, None) => anyhow::bail!(
+                "the verifier key: neither keystore nor env {file_var} named (one source)"
+            ),
+        }
+    }
+
+    /// The start line's note on the key (VS-0014): its kind and every setting that is on.
+    pub fn start_note(&self) -> String {
+        let mut n = format!("kind {}", self.key_kind);
+        if self.allow_non_post_quantum_key {
+            n += "; setting allow_non_post_quantum_key on (a key that is not post-quantum: tests and the control only)";
+        }
+        if self.allow_seed_in_variable {
+            n += "; setting allow_seed_in_variable on (a seed in a plain variable: local tests only)";
+        }
+        n
+    }
+
+    /// [`Config::key_kind`]'s UA kind: `mldsa65`, `mldsa44`, `secp256k1`; any other name has no signer here (VS-0014).
+    pub fn key_kind(&self) -> anyhow::Result<u16> {
+        match self.key_kind.as_str() {
+            "mldsa65" => Ok(MLDSA65),
+            "mldsa44" => Ok(MLDSA44),
+            "secp256k1" => Ok(SECP256K1),
+            k => anyhow::bail!(
+                "key_kind {k}: this service has no signer for it (VS-0014: mldsa65, mldsa44, secp256k1)"
+            ),
+        }
+    }
+
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let c: Self = toml::from_str(s)?;
+        // normal mode (VS-0014): checked here, before the key is read, any RPC asked or the listener bound
+        if c.key_kind()? == SECP256K1 && !c.allow_non_post_quantum_key {
+            anyhow::bail!(
+                "key_kind secp256k1: not post-quantum, refused in normal mode (allow_non_post_quantum_key: tests and \
+                 the control only)"
+            );
+        }
         anyhow::ensure!(!c.releases.is_empty(), "no release configured");
         anyhow::ensure!(!c.rpc_urls.is_empty(), "rpc_urls: at least one");
         anyhow::ensure!(
@@ -216,6 +341,121 @@ pub fn selftest_hash() -> String {
         .unwrap_or_default()
 }
 
+/// Q11 (VS-0014, controller call 3): the verifier is usable before it serves. The registry's record of the signer's own UA,
+/// read by the configured policy as a request's reads are (ARCH-POS-0015, review CX-4): `failover`, the first node that
+/// answers, at its head (a node that does not answer is passed over); `strict_majority`, the reads agreed by ⌊n/2⌋ + 1 nodes
+/// at one block, by hash. The record: registered (`kindOf` not 0), of the signer's kind, holding the signer's key
+/// (`keyOf`), and, where the registry checks it with the cache, with every part of its expanded key cached at the
+/// generation holding the record (`expandedKeyOf` at `holderOf`'s holder, as `UAStore.cacheAt`: one part for `mldsa44`,
+/// two for `mldsa65`). The registry checks it with the cache where the holding generation's verifier (review CX-3) has no
+/// precompile (`PRECOMPILE()` answering 0, as the registry's `noPrecompile`; a revert is its "has one"), or, where the kind
+/// is verify-only at the pinned registry (which then checks it with its own verifier, `requireAuthorized`), where that
+/// verifier's `KEY_FORM()` is 1 (re-review FR1-1, CTR-UA-0060). Each failure is a named refusal printing the UA id and the
+/// kind (both public); an RPC failure is that node's, never a skipped check; `strict_majority` over fewer than two nodes is
+/// a named refusal (re-review RR1-B-2). A native key (`secp256k1`, the control) reads nothing. The endpoints' identity
+/// pins stay `Rpc::connect_pinned` and [`check_pins`], on every node.
+pub async fn check_verifier_ua(
+    chain: &dyn Chain,
+    signer: &dyn VerdictSigner,
+    registry: Address,
+    policy: RpcPolicy,
+) -> anyhow::Result<()> {
+    if signer.kind() == SECP256K1 {
+        return Ok(());
+    }
+    let r = match policy {
+        RpcPolicy::Failover => on_nodes(chain, |at| usable_at(at, signer, registry)).await,
+        RpcPolicy::StrictMajority => {
+            agree(
+                chain,
+                &strict_pool(chain.nodes())?,
+                registry,
+                &Usable(signer, registry),
+            )
+            .await
+        }
+    };
+    r.map_err(|e| anyhow::anyhow!("{}: {}", e.error, e.detail))
+}
+
+/// [`check_verifier_ua`]'s reads at one node and block.
+async fn usable_at(
+    at: At<'_>,
+    signer: &dyn VerdictSigner,
+    registry: Address,
+) -> Result<(), Refusal> {
+    let (kind, ua, node) = (signer.kind(), signer.ua(), at.node);
+    let who = format!("the verifier UA {ua} (kind {kind:#06x})");
+    let no = |why: String| {
+        refuse(
+            "VERIFIER_NOT_USABLE",
+            format!("{who}{why} (rpc_urls[{node}]); not started"),
+        )
+    };
+    let k = read_at(at, registry, IUARegistry::kindOfCall { ua }).await?;
+    if k == 0 {
+        return Err(no(format!(" is not registered at registry {registry}")));
+    }
+    if k != kind {
+        return Err(no(format!(
+            ": the registry holds a record of kind {k:#06x} under this id"
+        )));
+    }
+    let stored = read_at(at, registry, IUARegistry::keyOfCall { ua }).await?;
+    if stored.as_ref() != signer.key_data().as_slice() {
+        return Err(no(": the registry's record holds another key".into()));
+    }
+    let held = read_at(at, registry, IUARegistry::holderOfCall { ua })
+        .await?
+        .holder;
+    // the generation holding the record (this one where none other does): its cache is the one checked
+    // (`UAStore.cacheAt(h, …)`; re-review FR1-2)
+    let holder = if held == Address::ZERO {
+        registry
+    } else {
+        held
+    };
+    let verify_only =
+        holder != registry && read_at(at, registry, IUARegistry::verifyOnlyCall { kind }).await?;
+    let needs_cache = if verify_only {
+        // re-review FR1-1 (CTR-UA-0060): this generation's verify-only verifier is handed the holder's complete cache iff
+        // its key form is 1, the word's, equal to the verifier's `KEY_FORM()` (`_kindRule`, `_voCheck`); no `PRECOMPILE()`
+        let verifier = read_at(at, registry, IUARegistry::verifierOfCall { kind }).await?;
+        read_at(at, verifier, abi::IUAVerifyOnlyVerifier::KEY_FORMCall {}).await? == 1
+    } else {
+        let verifier = read_at(at, holder, IUARegistry::verifierOfCall { kind }).await?;
+        // the registry's own probe: no precompile iff PRECOMPILE() answers one word, zero; a revert answers "has one"
+        match at
+            .chain
+            .call(
+                node,
+                at.block,
+                verifier,
+                abi::IUAVerifyOnlyVerifier::PRECOMPILECall {}
+                    .abi_encode()
+                    .into(),
+            )
+            .await
+        {
+            Ok(out) => out.len() == 32 && out.iter().all(|b| *b == 0),
+            Err(ChainError::Revert(_)) => false,
+            Err(e) => return Err(chain_refusal("PRECOMPILE()", e)),
+        }
+    };
+    if needs_cache {
+        let parts = read_at(at, holder, IUARegistry::expandedKeyOfCall { ua }).await?;
+        let n = if kind == MLDSA44 { 1 } else { 2 };
+        if !parts[..n].iter().all(|p| !p.is_zero()) {
+            return Err(no(format!(
+                ": no cached expanded key (cacheExpandedKey, {n} part(s)) at the generation holding the record {holder}, \
+                 and the registry checks the kind with that cache (its verifier has no precompile, or is verify-only of \
+                 key form 1)"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// [`check_pins`] against the self-test hash `selftest`. Fable F-4 (F-CPZ-2's class): first `OP_SELFTEST`, which builds
 /// every relation's specialised-verifier tables (`sv_setup_all`), runs the KAT and the `R_REG` proofs; a fault or another
 /// hash refuses to start, never a service that answers every proof of a broken relation "invalid".
@@ -233,6 +473,14 @@ pub async fn check_pins_with(
         hex::encode(got),
         stmt::SET
     );
+    // the pool circuit cache (owner 2026-12-07): the pool verifier's cached circuits, made here at the start (preload: built; file: loaded)
+    // before any request; not made = not started, never a service that refuses every pool proof as a fault
+    pqz_ffi::pool::init().map_err(|_| {
+        anyhow::anyhow!(
+            "PQZ pool cached circuits: a node fault (not built or not loaded at set {}); not started",
+            stmt::SET
+        )
+    })?;
     async fn read<C: SolCall>(
         chain: &dyn Chain,
         node: usize,
@@ -780,7 +1028,7 @@ impl Keys {
 pub struct Service {
     chain: Arc<dyn Chain>,
     pqz: Pqz,
-    signer: VerdictKey,
+    signer: Box<dyn VerdictSigner>,
     ua: B256,
     chain_id: u64,
     chain_uid: B256,
@@ -792,6 +1040,166 @@ pub struct Service {
     keys: Mutex<Keys>,
     /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
+}
+
+/// One pass of checks at one node and block, by its reads (a method, so its borrows outlive the recorder [`agree`] owns).
+trait Pass: Sync {
+    type Out: Send;
+    fn run<'a>(
+        &'a self,
+        at: At<'a>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Self::Out, Refusal>> + Send + 'a>>;
+}
+
+/// A request's pass.
+struct OnReq<'s, 'r>(&'s Service, &'s Req<'r>);
+
+impl Pass for OnReq<'_, '_> {
+    type Out = Signed;
+    fn run<'a>(
+        &'a self,
+        at: At<'a>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Signed, Refusal>> + Send + 'a>>
+    {
+        Box::pin(self.0.request_at(at, self.1))
+    }
+}
+
+/// The start's UA check's pass.
+struct Usable<'s>(&'s dyn VerdictSigner, Address);
+
+impl Pass for Usable<'_> {
+    type Out = ();
+    fn run<'a>(
+        &'a self,
+        at: At<'a>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), Refusal>> + Send + 'a>> {
+        Box::pin(usable_at(at, self.0, self.1))
+    }
+}
+
+/// CLI-RPC-0012 under `strict_majority`: every node runs `pass`'s reads (a reads-only pass, pinned by hash to the block of
+/// `Depth(1)`, no proof, nothing signed); ⌊n/2⌋ + 1 equal complete sets of reads stand (`scaas_rpc::pool::Pool::agree`);
+/// then `pass` runs its checks in their order on the agreed values, no node asked again. No majority is `RPC_NO_MAJORITY`,
+/// nothing signed. A request (`Service::request`) and the start's UA check ([`check_verifier_ua`]) both.
+async fn agree<P: Pass>(
+    chain: &dyn Chain,
+    pool: &scaas_rpc::pool::Pool,
+    registry: Address,
+    pass: &P,
+) -> Result<P::Out, Refusal> {
+    use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
+    let nodes = Nodes(chain);
+    let r = pool
+        .agree(
+            &nodes,
+            BlockChoice::Depth(1),
+            scaas_rpc::Purpose::Plain,
+            |p: ReadAt<B256>| async move {
+                let rec = Recorder {
+                    inner: chain,
+                    reads: Mutex::default(),
+                    failed: Mutex::default(),
+                };
+                let at = At {
+                    node: p.endpoint,
+                    block: Block::Hash(p.hash),
+                    chain: &rec,
+                    reads_only: true,
+                };
+                let left = p
+                    .deadline
+                    .map(|d| d.saturating_duration_since(std::time::Instant::now()))
+                    .unwrap_or(chain::RPC_TIMEOUT);
+                if tokio::time::timeout(left, pass.run(at)).await.is_err() {
+                    return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                        p.endpoint,
+                        scaas_rpc::FailureKind::Timeout,
+                        "the read's deadline",
+                    )));
+                }
+                if let Some(m) = rec.failed.lock().unwrap().take() {
+                    return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                        p.endpoint,
+                        scaas_rpc::FailureKind::Transport,
+                        &m,
+                    )));
+                }
+                Ok(Reads {
+                    registry,
+                    reads: rec.reads.into_inner().unwrap(),
+                })
+            },
+        )
+        .await;
+    match r {
+        Ok(a) => {
+            let replay = Replay(a.value);
+            pass.run(At {
+                node: a.members[0],
+                block: Block::Hash(a.hash),
+                chain: &replay,
+                reads_only: false,
+            })
+            .await
+        }
+        Err(e) => Err(refuse(
+            "RPC_NO_MAJORITY",
+            format!("the nodes do not agree: {e}"),
+        )),
+    }
+}
+
+/// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one pass from that one
+/// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
+async fn on_nodes<'c, T, F, Fut>(chain: &'c dyn Chain, f: F) -> Result<T, Refusal>
+where
+    F: Fn(At<'c>) -> Fut,
+    Fut: std::future::Future<Output = Result<T, Refusal>>,
+{
+    let mut last = refuse("RPC_UNAVAILABLE", "no RPC endpoint");
+    for node in 0..chain.nodes() {
+        let r = match chain.head(node).await {
+            Ok(block) => {
+                f(At {
+                    node,
+                    block: Block::Number(block),
+                    chain,
+                    reads_only: false,
+                })
+                .await
+            }
+            Err(e) => Err(chain_refusal("eth_blockNumber", e)),
+        };
+        match r {
+            Err(e) if e.error == "RPC_UNAVAILABLE" => last = e,
+            r => return r,
+        }
+    }
+    Err(last)
+}
+
+/// One `eth_call` of `c` to `to` at `at`, decoded.
+async fn read_at<C: SolCall>(at: At<'_>, to: Address, c: C) -> Result<C::Return, Refusal> {
+    let out = at
+        .chain
+        .call(at.node, at.block, to, c.abi_encode().into())
+        .await
+        .map_err(|e| chain_refusal(C::SIGNATURE, e))?;
+    C::abi_decode_returns(&out)
+        .map_err(|e| refuse("CHAIN_READ_FAILED", format!("{}: {e}", C::SIGNATURE)))
+}
+
+/// The `strict_majority` pool over `n` named endpoints (T13 S11: pinned by `Rpc::connect_pinned`); fewer than two is the
+/// named refusal `Config::parse` makes too.
+fn strict_pool(n: usize) -> anyhow::Result<scaas_rpc::pool::Pool> {
+    scaas_rpc::pool::Pool::of_classes(
+        &vec![scaas_rpc::Class::Named; n],
+        scaas_rpc::Policy::StrictMajority,
+        scaas_rpc::endpoint::READ_TIMEOUT_MS,
+        true,
+    )
+    .map_err(|_| anyhow::anyhow!("rpc_policy strict_majority: two rpc_urls or more"))
 }
 
 fn chain_refusal(what: &str, e: ChainError) -> Refusal {
@@ -834,12 +1242,23 @@ fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
 }
 
 impl Service {
-    pub fn new(chain: Arc<dyn Chain>, pqz: Pqz, signer: VerdictKey, cfg: &Config) -> Self {
-        Self {
+    /// The service over `chain` with the verdict key `signer` and the configuration `cfg`; `strict_majority` over fewer than
+    /// two nodes is the named refusal `Config::parse` makes (re-review RR1-B-2's class: a hand-built `Config` too).
+    pub fn new(
+        chain: Arc<dyn Chain>,
+        pqz: Pqz,
+        signer: impl VerdictSigner + 'static,
+        cfg: &Config,
+    ) -> anyhow::Result<Self> {
+        let strict = match cfg.rpc_policy {
+            RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),
+            RpcPolicy::Failover => None,
+        };
+        Ok(Self {
             chain: chain.clone(),
             pqz,
-            ua: signer.address().into_word(),
-            signer,
+            ua: signer.ua(),
+            signer: Box::new(signer),
             chain_id: cfg.chain_id,
             chain_uid: cfg.chain_uid,
             registry: cfg.registry,
@@ -853,33 +1272,22 @@ impl Service {
             valid_secs: cfg.valid_minutes * 60,
             work: Semaphore::new(cfg.concurrency),
             keys: Mutex::default(),
-            strict: (cfg.rpc_policy == RpcPolicy::StrictMajority).then(|| {
-                // T13 S11: the pool of the nodes' classes (every rpc_urls endpoint is named), pinned (`Rpc::connect_pinned`)
-                let classes = vec![scaas_rpc::Class::Named; chain.nodes()];
-                scaas_rpc::pool::Pool::of_classes(
-                    &classes,
-                    scaas_rpc::Policy::StrictMajority,
-                    scaas_rpc::endpoint::READ_TIMEOUT_MS,
-                    true,
-                )
-                .expect("strict_majority: two rpc_urls or more (Config::parse)")
-            }),
-        }
+            strict,
+        })
     }
 
-    /// The verifier UA: the signer's address as a native id.
+    /// The verifier UA: the signer's address as a native id (`secp256k1`), else `uaOf(kind, pk)`.
     pub fn ua(&self) -> B256 {
         self.ua
     }
 
+    /// The verdict key's UA kind.
+    pub fn kind(&self) -> u16 {
+        self.signer.kind()
+    }
+
     async fn read<C: SolCall>(&self, at: At<'_>, to: Address, c: C) -> Result<C::Return, Refusal> {
-        let out = at
-            .chain
-            .call(at.node, at.block, to, c.abi_encode().into())
-            .await
-            .map_err(|e| chain_refusal(C::SIGNATURE, e))?;
-        C::abi_decode_returns(&out)
-            .map_err(|e| refuse("CHAIN_READ_FAILED", format!("{}: {e}", C::SIGNATURE)))
+        read_at(at, to, c).await
     }
 
     async fn code(&self, r: At<'_>, at: Address) -> Result<Bytes, Refusal> {
@@ -909,7 +1317,8 @@ impl Service {
             Ok(Ok(w)) => Ok(w),
             // over MAX_INPUT: the precompile reverts, no …01
             Ok(Err(pqz_ffi::Error::Revert)) => Ok(INVALID),
-            Ok(Err(pqz_ffi::Error::NodeFault)) | Err(_) => {
+            // Capacity: a result longer than a word (op 13, PQP-0054), never an answer of the off-chain entry
+            Ok(Err(pqz_ffi::Error::NodeFault | pqz_ffi::Error::Capacity)) | Err(_) => {
                 Err(refuse("VERIFIER_FAULT", "pqz-ffi gave no result"))
             }
         }
@@ -1002,12 +1411,12 @@ impl Service {
         self.request(&Req::Verdict(&req, &plan, binding)).await
     }
 
-    /// One request by the configured policy: `failover` (today's path, [`Service::on_nodes`]) or `strict_majority` (the
-    /// request's reads agreed first, then checked from the agreed values: [`Service::agreed`]).
+    /// One request by the configured policy: `failover` (today's path, [`on_nodes`]) or `strict_majority` (the request's
+    /// reads agreed first, then checked from the agreed values: [`agree`]).
     async fn request(&self, req: &Req<'_>) -> Result<Signed, Refusal> {
         match &self.strict {
-            None => self.on_nodes(|at| self.request_at(at, req)).await,
-            Some(pool) => self.agreed(pool, req).await,
+            None => on_nodes(&*self.chain, |at| self.request_at(at, req)).await,
+            Some(pool) => agree(&*self.chain, pool, self.registry, &OnReq(self, req)).await,
         }
     }
 
@@ -1016,109 +1425,6 @@ impl Service {
             Req::Verdict(r, plan, binding) => self.verdict_at(at, r, plan, *binding).await,
             Req::Probe(token, proposal) => self.probe_at(at, *token, *proposal).await,
         }
-    }
-
-    /// CLI-RPC-0012 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
-    /// `Depth(1)`, no proof, nothing signed); ⌊n/2⌋ + 1 equal complete sets of reads stand (`scaas_rpc::pool::Pool::agree`);
-    /// then the request runs today's checks in today's order on the agreed values, no node asked again. No majority is
-    /// `RPC_NO_MAJORITY`, nothing signed.
-    async fn agreed(&self, pool: &scaas_rpc::pool::Pool, req: &Req<'_>) -> Result<Signed, Refusal> {
-        use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
-        let nodes = Nodes(&*self.chain);
-        let r = pool
-            .agree(
-                &nodes,
-                BlockChoice::Depth(1),
-                scaas_rpc::Purpose::Plain,
-                |p: ReadAt<B256>| async move {
-                    let rec = Recorder {
-                        inner: &*self.chain,
-                        reads: Mutex::default(),
-                        failed: Mutex::default(),
-                    };
-                    let at = At {
-                        node: p.endpoint,
-                        block: Block::Hash(p.hash),
-                        chain: &rec,
-                        reads_only: true,
-                    };
-                    let left = p
-                        .deadline
-                        .map(|d| d.saturating_duration_since(std::time::Instant::now()))
-                        .unwrap_or(chain::RPC_TIMEOUT);
-                    if tokio::time::timeout(left, self.request_at(at, req))
-                        .await
-                        .is_err()
-                    {
-                        return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
-                            p.endpoint,
-                            scaas_rpc::FailureKind::Timeout,
-                            "the read's deadline",
-                        )));
-                    }
-                    if let Some(m) = rec.failed.lock().unwrap().take() {
-                        return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
-                            p.endpoint,
-                            scaas_rpc::FailureKind::Transport,
-                            &m,
-                        )));
-                    }
-                    Ok(Reads {
-                        registry: self.registry,
-                        reads: rec.reads.into_inner().unwrap(),
-                    })
-                },
-            )
-            .await;
-        match r {
-            Ok(a) => {
-                let replay = Replay(a.value);
-                self.request_at(
-                    At {
-                        node: a.members[0],
-                        block: Block::Hash(a.hash),
-                        chain: &replay,
-                        reads_only: false,
-                    },
-                    req,
-                )
-                .await
-            }
-            Err(e) => Err(refuse(
-                "RPC_NO_MAJORITY",
-                format!("the nodes do not agree: {e}"),
-            )),
-        }
-    }
-
-    /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one request from that one
-    /// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-    // ponytail: failover only; ARCH-POS-0015's strict-majority agreement option is not built (no decryption here)
-    async fn on_nodes<'s, T, F, Fut>(&'s self, f: F) -> Result<T, Refusal>
-    where
-        F: Fn(At<'s>) -> Fut,
-        Fut: std::future::Future<Output = Result<T, Refusal>>,
-    {
-        let mut last = refuse("RPC_UNAVAILABLE", "no RPC endpoint");
-        for node in 0..self.chain.nodes() {
-            let r = match self.chain.head(node).await {
-                Ok(block) => {
-                    f(At {
-                        node,
-                        block: Block::Number(block),
-                        chain: &*self.chain,
-                        reads_only: false,
-                    })
-                    .await
-                }
-                Err(e) => Err(chain_refusal("eth_blockNumber", e)),
-            };
-            match r {
-                Err(e) if e.error == "RPC_UNAVAILABLE" => last = e,
-                r => return r,
-            }
-        }
-        Err(last)
     }
 
     async fn verdict_at(
@@ -1621,8 +1927,10 @@ impl Service {
         self.sign(t, psid, statement_hash, proof_hash, epoch).await
     }
 
-    /// The verdict, its `UAAuth` digest built locally from the pinned chain id, `chainUid` and registry (never a hash an
-    /// RPC returned: Fable C-1), the 65-byte low-s signature; logged with the token and both hashes. The only signing path.
+    /// The verdict and its `UASig` by the signing seam ([`VerdictSigner`]): a native key over the `UAAuth` digest built
+    /// locally from the pinned chain id, `chainUid` and registry (never a hash an RPC returned: Fable C-1), a post-quantum key
+    /// through `ua-rs` over the verdict digest (VS-0014); logged with the token and both hashes. The only signing path; a
+    /// failure of the key is `VERIFIER_FAULT`, nothing signed (Q13).
     async fn sign(
         &self,
         t: &Token,
@@ -1643,21 +1951,15 @@ impl Service {
             pqzVerifierEpoch: epoch,
             validUntil: now + self.valid_secs,
         };
-        let auth = verdict_auth_digest(
-            &self.registry_domain,
-            self.ua,
-            verdict_digest(&v, self.chain_uid),
-        );
-        let sig = self.signer.sign_hash(&auth);
+        let sig = self
+            .signer
+            .sign_verdict(&self.registry_domain, verdict_digest(&v, self.chain_uid))
+            .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
         tracing::info!(token = %t.at, statement_hash = %statement_hash, proof_hash = %proof_hash, epoch,
             valid_until = v.validUntil, "pqz verdict signed");
         Ok(Signed {
             pqz_verdict: v,
-            pqz_verdict_sig: WireSig {
-                key_data: Bytes::new(),
-                signature: sig.to_vec().into(),
-                members: vec![],
-            },
+            pqz_verdict_sig: sig,
         })
     }
 }
@@ -1674,7 +1976,7 @@ mod tests {
             format!(
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
-                 registry_generation = 1\nkeystore = \"k.json\"\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
+                 registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
                  concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)

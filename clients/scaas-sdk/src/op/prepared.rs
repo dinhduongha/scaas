@@ -290,6 +290,16 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxConfidentialTransfer", &["pqz"]),
     ("mtxConfidentialTransferCompact", &["pqz"]),
     ("mtxRollOverSigned", &["pqz"]),
+    // zether-pool L2 Task 17 (ZAP-0017): the Zether pool's public deposit, no SDK entry point yet (`surface::PLANNED`); its
+    // sdk_gas rows and the three below's are measured since Task 32; no reference row until the entry point (the pool's
+    // nonce is the depositor's, not an envelope lane: its fresh / used split is the entry point's call)
+    ("mtxPoolDepositPublic", &["zether"]),
+    // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
+    ("mtxPoolDepositHidden", &["zether"]),
+    // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
+    ("mtxPoolRagequit", &["zether"]),
+    // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
+    ("mtxPoolSetAspRoot", &["zether"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";

@@ -869,7 +869,7 @@ struct TokenConfig {
     address rescueTo;                          // with RESCUABLE only (CTR-GOV-0006; 0: SCAAS_DEV_RESCUE, CTR-GOV-0025), immutable; never the token or a pool
     uint256 maxSupply;                         // WRAPPED* only (ConfigFieldForOtherKind(5) elsewhere): the hybrid's cap, with MINTABLE only; 0 = no hybrid (CTR-GOV-0012); changeable under bit 31 (CTR-GOV-0030)
     uint256 maxWrapSupply;                     // WRAPPED* only (ConfigFieldForOtherKind(5) elsewhere): the wrap cap, 0 = none; <= a non-zero maxSupply (MaxWrapSupplyInvalid); CTR-GOV-0030, BUILT, build 3zb + 3zc
-    ConfidentialConfig conf;                   // auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL}, minDecoyFee (both confidential layers; the least per-leg `decoyFee`, renamed from `multiLegFee`, owner 2026-10-20) — confidential kinds only (modes: CTR-ZTH-0048/0049, built in P3b; the token refuses a key that does not match auditorMode); no verifier field since plan 5g-Z2: the verifiers are the release's env deps, CTR-ZTH-0020
+    ConfidentialConfig conf;                   // auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL}, minDecoyFee (both confidential layers; the least per-leg `decoyFee`, renamed from `multiLegFee`, owner 2026-10-20) — confidential kinds only (modes: CTR-ZTH-0048/0049, built in P3b; the token refuses a key that does not match auditorMode); no verifier field since plan 5g-Z2: the verifiers are the release's env deps, CTR-ZTH-0020; the two anonymity pool fields `pqzPool` then `zetherPool` (PQP-0001, ZAP-0001; each read by its own design's kinds, the other's empty, `ConfigFieldForOtherKind(4)`): `zetherPool` (`ZetherPoolConfig {mode, denominations, ragequitMode, auditorLink, associationMode, aspUA, depositProofSystem}`) on kinds 2, 3, 10, 11, BUILT on branch `zether-pool-l2` (zether.md §23), UNAUDITED
     RegulatedParams reg;                       // *_REGULATED (8-13) only (ConfigFieldForOtherKind(6) elsewhere): complianceRegistry, requiredFlags, deniedFlags, termsHash ([asset-suite §2.2](asset-suite.md#22-configuration-and-init))
 }
 struct DexConfig { bytes32 owner; uint32 relayerSharePpm; address treasury; bool listedOnly; uint64 grantDelay; address rescueTo;
@@ -939,13 +939,13 @@ chains T74; `test/v2/ChainNeutral.t.sol`, `ChainNeutralFactory.t.sol`, `test/gov
   parameter. `initialize` on code that is not such a clone reverts `EnvMissing`; the implementation reads an all-zero env
   and signs nothing (`ChainUidZero`).
 - **The bounds of an env:** at most `MAX_DEPS` dependencies and `MAX_PARAMS` = 2 parameters (`EnvInvalid` at
-  `publishTokenEnv`, `EnvMissing` at `initialize`). `MAX_DEPS` is 4, BUILT. **SPECIFIED (owner 2026-12-06): 5.** The
-  fifth dependency is the Zether pool's verifier set, `deps[ENV_ZETHER_POOL]`, index 4, carried only by a Zether
-  release with the pool ([ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009)); every other
-  kind's env is unchanged. The cap's copies move in the same commit as `ChainEnvCode`: `clients/ua-rs/src/factory.rs`
-  (`MAX_DEPS`), `clients/clientkeys/src/factory.js`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), and the ChainEnv KAT
-  rows of `smartcontracts/vectors/factory/create3_kat.json` gain a five-dependency row (the existing rows keep their
-  bytes).
+  `publishTokenEnv`, `EnvMissing` at `initialize`). `MAX_DEPS` is 5 (owner 2026-12-06; was 4), BUILT by the Zether
+  pool's L2 plan, Task 13 (UNAUDITED). The fifth dependency is the Zether pool's verifier set,
+  `deps[ENV_ZETHER_POOL]`, index 4, carried only by a Zether release with the pool
+  ([ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009)); every other kind's env is unchanged.
+  The cap's copies move in the same commit as `ChainEnvCode`: `clients/ua-rs/src/factory.rs` (`MAX_DEPS`),
+  `clients/clientkeys/src/factory.js`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), and the ChainEnv KAT rows of
+  `smartcontracts/vectors/factory/create3_kat.json` gain a five-dependency row (the existing rows keep their bytes).
 - Every creation is CREATE3 with `s = keccak256(abi.encode(creatorId, class, kind, salt))`; `predictAddress(creatorId,
   class, kind, salt)`; `InstanceNotCreated`, `SaltAlreadyUsed`; the clone's `chainUid()` checked after `initialize`.
 - Through the chain's `GovernanceRouter` the creator is the signing UA (S3): `mtxCreateToken`, `mtxCreateDex`,
@@ -1331,7 +1331,8 @@ own code limit above 65,536 B.
   check on `deployImplementation`); the check applies to the releases registered on a factory built from this code.
 - **Modules by function (owner 2026-11-10; BUILT on branch `ua-mtx-3p`, group 3p; UNAUDITED).** On every kind a module
   holds one function: A admin, P pipeline / pay, T trade, **W wrap only**, **R regulated only**, Z Zether, Q PQZ, **S** the PQZ
-  state (was Q2). Kinds 8, 10, 12 rename their W to R; kinds 9, 11, 13 split their W into W (wrap) and R (the regulated layer's
+  state (was Q2), **O** the anonymity pool (owner 2026-12-06, group id 13; on the Zether kinds 2, 3, 10, 11 BUILT on branch
+  `zether-pool-l2`, UNAUDITED; on the PQZ kinds SPECIFIED, the PQZ pool's L2 plan). Kinds 8, 10, 12 rename their W to R; kinds 9, 11, 13 split their W into W (wrap) and R (the regulated layer's
   entries: the same 14 on every regulated kind), one more module per release; kinds 5 and 13 rename Q2 to S. The compliance
   hooks that wrap and unwrap call are internal and stay compiled into W; only the regulated entries move. The token ABI, the
   storage (a module has its core's layout), the call count (one hop) and every rule are unchanged; the group ids keep their
@@ -1353,6 +1354,7 @@ own code limit above 65,536 B.
 | **Q** | 6 | PQZ (4, 5, 12, 13): the ops and their verdict entries | `PqzTransferLib`, `PqzBurnLib`, `PqzStateLib`, `PqzViewLib`, `PqzWrappedLib` |
 | **S** | 8 | on 5, 12 and 13: the PQZ state, setters and views (Q split by the rule below; named Q2 until 2026-11-10; on 12 since owner 2026-11-13) | the PQZ libraries |
 | **D** | 10 | the DEX's 22 governance entries (`SCaaSDexGovernanceModule`); from build 3zb + 3zc (SPECIFIED, owner O8, [CTR-TOK-0030](../decisions/CTR-TOK-0030.md)'s Change) 26: also the four powers `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit` ([dex.md](dex.md#dex-governance-module)) | `GovernanceLib` |
+| **O** | 13 | the anonymity pool's entries and views on the Zether kinds 2, 3, 10, 11 ([ZAP-0066](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0066), [zether.md §23](zether.md#23-anonymity-pool-zetherpool)); last in `modules()`, after R; BUILT on branch `zether-pool-l2`, UNAUDITED (the PQZ kinds' O: SPECIFIED) | `ZetherPoolLib`, `ZetherPoolSpendLib`, `PoseidonBls` |
 | **L** | 11 | the DEX's liquidity entries `mtxLiquidity` and `liquidityOrderDigest` (`SCaaSDexLiquidityModule`, [CTR-DEX-0030](dex.md#CTR-DEX-0030)); `mtxLiquidity`'s stub is an S1 variant (the DEX's `nonReentrant` around a DELEGATECALL with a normal return) | — |
 
 Ids 7 (P2, pay) and 9 (G, governance) are reserved for the splits below. **Modules per kind and runtime (B)**, release
@@ -1389,6 +1391,7 @@ generator's input; a kind has the subset it declares):
 | R (8–13) | `canReceive`, `disableFeature`, `forceTransfer`, `freeze`, `freezeOf`, `isFrozen`, `operatorTransfer`, `order`, `pause`, `recordOrder`, `regulatedConfig`, `revokeOrder`, `unfreeze`, `unpause` |
 | Z | `accountState`, `auditorKey`, `auditorMode`, `burnVerifier`, `confidentialFee`, `curve`, `disableFeature`, `disclosure`, `disclosureMode`, `envelopeBinding`, `executeRate`, `maxDecryptableShielded`, `minDecoyFee`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialTransferSingle`, `mtxRollOver`, `mtxRollOverBatch`, `mtxRollOverSigned`, `mtxSetRollOverMode`, `mtxShield`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxWrapShield`, `registered`, `rescue`, `sendCounter`, `shieldScale`, `totalShielded`, `transferEntry`, `transferMemo`, `underlyings`, `verifier` |
 | Q | `auditorMode`, `auditorUA`, `burnStatement`, `confidentialFee`, `disableFeature`, `disclosureMode`, `disclosureStatement`, `envelopeBinding`, `executeRate`, `maxShielded`, `minDecoyFee`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransferSingleCompact`, `mtxPrepareAcc`, `mtxRollOver`, `mtxShield`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxWrapShield`, `pqzAcc`, `pqzAccount`, `pqzCancelVerifier`, `pqzDebitRecord`, `pqzEntryBlob`, `pqzPending`, `pqzPendingCt`, `pqzRevokeVerifier`, `pqzSetVerifier`, `pqzVerifyConfig`, `precompile`, `proofStore`, `proofSystemId`, `rescue`, `setProofStore`, `setVerifierFee`, `shieldScale`, `totalShielded`, `transferCiphertextHash`, `transferEntry`, `transferSingleStatement`, `transferStatement`, `verifier`, `verifyTransferAmount` |
+| O (2, 3, 10, 11; BUILT on branch `zether-pool-l2`) | `mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`, `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `poolAspRoots`, `poolAuditorLink`, `poolConfig`, `poolCredit`, `poolDeliveries`, `poolDeliveryCount`, `poolDeposit`, `poolDepositCount`, `poolDeposits`, `poolId`, `poolLeaves`, `poolNextIndex`, `poolNonce`, `poolNullifier`, `poolOn`, `poolRoots`, `poolSink`, `poolSpends`; on 10 and 11 also `poolAssocRoots`, `poolExclude` |
 | S (5, 12, 13) | `auditorMode`, `auditorUA`, `burnStatement`, `confidentialFee`, `disclosureMode`, `disclosureStatement`, `envelopeBinding`, `maxShielded`, `minDecoyFee`, `pqzAcc`, `pqzAccount`, `pqzCancelVerifier`, `pqzDebitRecord`, `pqzEntryBlob`, `pqzPending`, `pqzPendingCt`, `pqzRevokeVerifier`, `pqzSetVerifier`, `pqzVerifyConfig`, `precompile`, `proofStore`, `proofSystemId`, `setProofStore`, `setVerifierFee`, `shieldScale`, `totalShielded`, `transferCiphertextHash`, `transferEntry`, `transferSingleStatement`, `transferStatement`, `underlyings`, `unshieldUnwrapStatement`, `unwrapBinding`, `verifier` |
 
 An entry in two rows runs in the module of the kind's own override: `setVerifierFee` (group 3t, [CTR-PQZ-0036](pq-zero-knowledge.md#CTR-PQZ-0036)) in Q on 4, in S on 5, 12, 13; `disableFeature` in A on 0, 2, 4, in W on 1, in R on

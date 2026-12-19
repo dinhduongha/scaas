@@ -1,0 +1,93 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-16)
+# workflow pqz-gate.yml (ARCH-POS-0026), run https://github.com/dinhduongha/scaas/actions/runs/49726804620
+# branch pqz-gate/fndsa-multi on fndsa-multi-build cf011476c (fndsa-multi Part C final core tree: Tasks 18-23, the
+# cap of 1,024 signers, schedule 2 from three calibration passes); two parts per set (a, b), one runner each.
+# Plan 2026-12-13-fndsa-multi-l01 Task 24. A post-check; nothing waits on it. Per-step logs are in the run's artifacts.
+
+### set n2048-kmax1024: PASS
+
+tree n2048-kmax1024-9d5acf5c22715532, commit cf011476, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | cf011476 | 0 | 0h0m16s | -
+tbox | cf011476 | 0 | 0h1m13s | -
+sv | cf011476 | 0 | 0h2m22s | -
+ct | cf011476 | 0 | 0h14m23s | -
+cth | cf011476 | 0 | 0h4m10s | 2 ok
+ub | cf011476 | 0 | 0h0m33s | -
+diff | cf011476 | 0 | 0h43m22s | 3 ok
+fnv | cf011476 | 0 | 0h7m21s | 3 ok
+vectors | cf011476 | 0 | 0h18m23s | 11 ok
+ffi | cf011476 | 0 | 0h21m27s | 5 ok
+rust | cf011476 | 0 | 0h42m16s | 25 ok
+cargo | cf011476 | 0 | 0h5m32s | 3 ok
+xcheck | cf011476 | 0 | 0h1m19s | 2 ok
+fuzz | cf011476 | 0 | 0h40m28s | 14 ok
+fndsa-multi | cf011476 | 0 | 0h19m26s | 5 ok
+
+### set n2304-kmax4096: PASS
+
+tree n2304-kmax4096-9d5acf5c22715532, commit cf011476, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | cf011476 | 0 | 0h0m20s | -
+tbox | cf011476 | 0 | 0h1m45s | -
+sv | cf011476 | 0 | 0h4m33s | -
+ct | cf011476 | 0 | 0h23m51s | -
+cth | cf011476 | 0 | 0h7m53s | 2 ok
+ub | cf011476 | 0 | 0h0m49s | -
+diff | cf011476 | 0 | 1h23m40s | 3 ok
+fnv | cf011476 | 0 | 0h9m7s | 3 ok
+vectors | cf011476 | 0 | 0h29m10s | 11 ok
+ffi | cf011476 | 0 | 0h29m5s | 5 ok
+rust | cf011476 | 0 | 0h54m8s | 25 ok
+cargo | cf011476 | 0 | 0h8m49s | 3 ok
+xcheck | cf011476 | 0 | 0h0m20s | 1 ok
+fuzz | cf011476 | 0 | 0h47m36s | 14 ok
+fndsa-multi | cf011476 | 0 | 0h23m52s | 5 ok
+
+### set n2560-kmax16384: PASS
+
+tree n2560-kmax16384-9d5acf5c22715532, commit cf011476, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | cf011476 | 0 | 0h0m17s | -
+tbox | cf011476 | 0 | 0h1m49s | -
+sv | cf011476 | 0 | 0h3m56s | -
+ct | cf011476 | 0 | 0h27m21s | -
+cth | cf011476 | 0 | 0h7m19s | 2 ok
+ub | cf011476 | 0 | 0h0m49s | -
+diff | cf011476 | 0 | 1h22m10s | 3 ok
+fnv | cf011476 | 0 | 0h6m8s | 3 ok
+vectors | cf011476 | 0 | 0h17m56s | 11 ok
+ffi | cf011476 | 0 | 0h17m7s | 5 ok
+rust | cf011476 | 0 | 0h36m27s | 25 ok
+cargo | cf011476 | 0 | 0h4m25s | 3 ok
+xcheck | cf011476 | 0 | 0h0m11s | 1 ok
+fuzz | cf011476 | 0 | 0h35m3s | 14 ok
+fndsa-multi | cf011476 | 0 | 0h15m13s | 5 ok
+
+### set n2816-kmax65536: PASS
+
+tree n2816-kmax65536-9d5acf5c22715532, commit cf011476, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | cf011476 | 0 | 0h0m29s | -
+tbox | cf011476 | 0 | 0h1m48s | -
+sv | cf011476 | 0 | 0h4m56s | -
+ct | cf011476 | 0 | 0h28m2s | -
+cth | cf011476 | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+ub | cf011476 | 0 | 0h0m43s | -
+diff | cf011476 | 0 | 1h30m3s | 3 ok
+fnv | cf011476 | 0 | 0h11m14s | 4 ok
+vectors | cf011476 | 0 | 0h21m45s | 8 ok
+ffi | cf011476 | 0 | 0h11m58s | 5 ok
+rust | cf011476 | 0 | 0h40m51s | 25 ok
+cargo | cf011476 | 0 | 0h0m2s | 1 ok
+xcheck | cf011476 | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+fuzz | cf011476 | 0 | 0h19m37s | 14 ok
+fndsa-multi | cf011476 | 0 | 0h14m20s | 5 ok

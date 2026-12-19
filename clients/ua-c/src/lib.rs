@@ -26,6 +26,14 @@ use ua::wallet as uw;
 pub const SCAAS_UA_ABI_VERSION: u32 = 8;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
+// The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
+// apart (`--target-dir target/vectors`), never a shipped one; tests/refuse_vectors.rs proves that a build turning on
+// scaas-ua's `vectors` without it still stops here.
+// Review B-4: that test feature builds a debug library only; a release build with it (the product's file name) does not
+// compile, since a C or C++ caller has no load check of its own.
+#[cfg(all(feature = "vectors", not(debug_assertions)))]
+compile_error!("ua-c's feature `vectors` is test-only: never in a release build");
+#[cfg(not(feature = "vectors"))]
 const _: () = assert!(
     !ua::build::VECTORS,
     "ua-c must not build scaas-ua with feature `vectors`"
@@ -128,6 +136,22 @@ pub const SCAAS_UA_ERR_KEY_IN_USE: ScaasUaStatus = 42;
 /// "UAWebAuthnTooLong": an assertion whose authData and clientDataJSON together exceed 1,024 bytes (owner 2026-11-19, G3:
 /// appended, ABI 6 kept).
 pub const SCAAS_UA_ERR_WEBAUTHN_TOO_LONG: ScaasUaStatus = 43;
+/// "UAPoolTranscript": a Zether pool transcript that is not the release's (its length, then its sha256), or a key built from it whose digest is not its row's: no key (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_POOL_TRANSCRIPT: ScaasUaStatus = 44;
+/// "UAPoolCircuit": a Zether pool circuit specified and not built (19, LegoGroth16), or a circuit the call does not take: no key, no proof (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_POOL_CIRCUIT: ScaasUaStatus = 45;
+/// "UAPoolKeyMismatch": a Zether pool key not made for the circuit named: nothing verified (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_POOL_KEY_MISMATCH: ScaasUaStatus = 46;
+/// "UAPoolProof": a Zether pool proof refused by the strict entry (its length, a scalar, a point, the verifier) (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_POOL_PROOF: ScaasUaStatus = 47;
+/// "UAKemHashMismatch": a payment KEM key whose hash is not the one registered or named (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_KEM_HASH_MISMATCH: ScaasUaStatus = 48;
+/// "UAAnonRequestForeign": a payment request that is not this handle's (its recipient, chain or token) (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_ANON_REQUEST_FOREIGN: ScaasUaStatus = 49;
+/// "UALeafMismatch": a Zether pool leaf that is not the one the opening rebuilds (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_LEAF_MISMATCH: ScaasUaStatus = 50;
+/// "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED: ScaasUaStatus = 51;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -193,6 +217,10 @@ impl From<ua::UAError> for Fail {
             Pop => SCAAS_UA_ERR_POP,
             Unauthorized => SCAAS_UA_ERR_UNAUTHORIZED,
             NotVerifiable => SCAAS_UA_ERR_INTERNAL, // ua_portable::check_* only, not exported here
+            // ua_portable::PaymentRequestRecord only, not exported here
+            PaymentKemFamily(_) | PaymentRequestToken | PaymentRequestLength(_) => {
+                SCAAS_UA_ERR_INTERNAL
+            }
         };
         Fail(status, e.to_string())
     }
@@ -228,6 +256,14 @@ impl From<uw::Error> for Fail {
             E::PqzSetMismatch => SCAAS_UA_ERR_PQZ_SET_MISMATCH,
             E::ExternalSignature => SCAAS_UA_ERR_EXTERNAL_SIGNATURE,
             E::WebAuthnTooLong => SCAAS_UA_ERR_WEBAUTHN_TOO_LONG,
+            E::PoolTranscript => SCAAS_UA_ERR_POOL_TRANSCRIPT,
+            E::PoolCircuit => SCAAS_UA_ERR_POOL_CIRCUIT,
+            E::PoolKeyMismatch => SCAAS_UA_ERR_POOL_KEY_MISMATCH,
+            E::PoolProof => SCAAS_UA_ERR_POOL_PROOF,
+            E::KemHashMismatch => SCAAS_UA_ERR_KEM_HASH_MISMATCH,
+            E::AnonRequestForeign => SCAAS_UA_ERR_ANON_REQUEST_FOREIGN,
+            E::LeafMismatch => SCAAS_UA_ERR_LEAF_MISMATCH,
+            E::AnonRequestUnverified => SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
         fail(status)
@@ -421,6 +457,14 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PQZ_KEY_VERSION => c"UAPqzKeyVersion",
         SCAAS_UA_ERR_KEY_IN_USE => c"UAKeyInUse",
         SCAAS_UA_ERR_WEBAUTHN_TOO_LONG => c"UAWebAuthnTooLong",
+        SCAAS_UA_ERR_POOL_TRANSCRIPT => c"UAPoolTranscript",
+        SCAAS_UA_ERR_POOL_CIRCUIT => c"UAPoolCircuit",
+        SCAAS_UA_ERR_POOL_KEY_MISMATCH => c"UAPoolKeyMismatch",
+        SCAAS_UA_ERR_POOL_PROOF => c"UAPoolProof",
+        SCAAS_UA_ERR_KEM_HASH_MISMATCH => c"UAKemHashMismatch",
+        SCAAS_UA_ERR_ANON_REQUEST_FOREIGN => c"UAAnonRequestForeign",
+        SCAAS_UA_ERR_LEAF_MISMATCH => c"UALeafMismatch",
+        SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED => c"UAAnonRequestUnverified",
         _ => c"UAStatusUnknown",
     }
 }
@@ -1420,6 +1464,18 @@ pub extern "C" fn scaas_ua_registration_args(
     out_len: *mut usize,
 ) -> ScaasUaStatus {
     json_call(ua::json::registration_args_json, input, out, out_len)
+}
+
+/// The registry call of a registration, JSON in and out as `scaas_ua_registration_args`: `input` the `args` it gives
+/// (`entry` one of the registry's registration functions, `attrs.paymentKems` the payment KEM entries); out
+/// `{calldata}` ("0x..." hex, selector first). Anything else `SCAAS_UA_ERR_ARGUMENT`.
+#[no_mangle]
+pub extern "C" fn scaas_ua_registry_calldata(
+    input: *const c_char,
+    out: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    json_call(ua::json::registry_call_json, input, out, out_len)
 }
 
 /// `setKemKey`'s explicit arguments, JSON in and out as `scaas_ua_registration_args`. `input`: `{ua, version, kemPk, sig}`, `sig`
@@ -3498,6 +3554,425 @@ pub extern "C" fn scaas_ua_zether_open_balance_cache(
             Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
         }
     })
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The Zether pool (zether-pool L3 Task 25, ZAP-0076; feature `zether`): ua-rs's pool command door through the ABI. One JSON
+// command per pool call (`scaas_ua_pool_commands` lists them with their doors and fields), each read by ua-rs's bounded
+// reader against its own allow-list (named fields, `0x` hex, at most 1 MiB, depth 8; an unknown field: SCAAS_UA_ERR_ARGUMENT).
+// Keys and signers are handles, never command fields; the proving keys are loaded once from the transcript's bytes. No
+// cryptography here. Zether and PQZ stay apart. Without the feature every call is SCAAS_UA_ERR_KIND_UNAVAILABLE.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// The pool's spend handle of a UA on one (chainUid, token) (`scaas_ua_wallet_pool_spend`): `poolSeed` stays in the wallet's
+/// store (lock and free revoke it: SCAAS_UA_ERR_KEY_REVOKED). Free it with `scaas_ua_pool_spend_free`.
+pub struct ScaasUaPoolSpend(PoolSpendInner);
+#[cfg(feature = "zether")]
+type PoolSpendInner = uw::ZetherPoolSpend;
+#[cfg(not(feature = "zether"))]
+type PoolSpendInner = ();
+
+/// A viewing handle of the pool (`scaas_ua_pool_view_import`: the full or the incoming tier of a view key, as exported).
+/// Free it with `scaas_ua_pool_view_free`.
+pub struct ScaasUaPoolView(PoolViewInner);
+#[cfg(feature = "zether")]
+type PoolViewInner = uw::ZetherPoolViewHandle;
+#[cfg(not(feature = "zether"))]
+type PoolViewInner = ();
+
+/// A payment KEM key (`scaas_ua_wallet_payment_kem_key`, ZAP-0054): the secret stays in the wallet's store. Free it with
+/// `scaas_ua_payment_kem_key_free`.
+#[cfg_attr(not(feature = "zether"), allow(dead_code))] // read by the pool commands only
+pub struct ScaasUaPaymentKemKey(uw::PaymentKemKey);
+
+/// The handles a pool command may use (each NULL when the command takes none): `signers[0..n_signers]` the keys a command's
+/// `by` (or `signer`) names by position, `ua_key` a UA key, `zether_key` a Zether key, `payment_kem_key` a payment KEM key.
+#[repr(C)]
+pub struct ScaasUaPoolHandles {
+    pub signers: *const *const ScaasUaKey,
+    pub n_signers: usize,
+    pub ua_key: *const ScaasUaKey,
+    pub zether_key: *const ScaasUaZetherKey,
+    pub payment_kem_key: *const ScaasUaPaymentKemKey,
+}
+
+/// The handles behind `h` (NULL: none), and the call `f` on them.
+#[cfg(feature = "zether")]
+fn with_pool_handles<T>(
+    h: *const ScaasUaPoolHandles,
+    f: impl FnOnce(&ua::facade::zether_pool::cmd::PoolHandles<'_>) -> R<T>,
+) -> R<T> {
+    use ua::facade::zether_pool::cmd::PoolHandles;
+    if h.is_null() {
+        return f(&PoolHandles::default());
+    }
+    let h = unsafe { &*h };
+    let signers = bytes(h.signers, h.n_signers)?
+        .iter()
+        .map(|k| handle(*k).map(signer))
+        .collect::<R<Vec<_>>>()?;
+    let ua_key = if h.ua_key.is_null() {
+        None
+    } else {
+        Some(ua_key(handle(h.ua_key)?)?)
+    };
+    let zether_key = if h.zether_key.is_null() {
+        None
+    } else {
+        Some(zether(h.zether_key)?)
+    };
+    let payment_kem = if h.payment_kem_key.is_null() {
+        None
+    } else {
+        Some(&handle(h.payment_kem_key)?.0)
+    };
+    f(&PoolHandles {
+        signers: &signers,
+        ua: ua_key,
+        zether: zether_key,
+        payment_kem,
+    })
+}
+
+/// The pool's proving keys from the transcript's bytes (`srs/eip4844-2p15.json`'s extracted transcript, Task 15): once per
+/// process; a later load changes nothing. Another length or a changed byte: SCAAS_UA_ERR_POOL_TRANSCRIPT.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_keys_load(
+    transcript: *const u8,
+    transcript_len: usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return Ok(ua::facade::zether_pool::cmd::pool_keys_load(bytes(
+            transcript,
+            transcript_len,
+        )?)?);
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (transcript, transcript_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// `scaas_ua_pool_commands`' answer; names and fields are ASCII identifiers, so no escape is needed.
+#[cfg(feature = "zether")]
+fn pool_commands_json() -> String {
+    ua::facade::zether_pool::cmd::pool_commands_json()
+}
+
+/// The pool's commands (JSON `[{name, doors, fields}]`, `doors` the bits 1 free (`scaas_ua_pool_call`), 2 spend
+/// (`scaas_ua_pool_spend_call`), 4 and 8 a viewing handle (`scaas_ua_pool_view_call`)): the list a wrapper's surface test reads.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_commands(
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return write_str(out_json, out_len, &pool_commands_json());
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The spend handle of `ua32` (the UA the notes are keyed by, ZAP-0053) on (`chain_uid32`, `token20`), from the wallet's seed.
+/// SCAAS_UA_ERR_WALLET_LOCKED while locked.
+#[no_mangle]
+pub extern "C" fn scaas_ua_wallet_pool_spend(
+    w: *const ScaasUaWallet,
+    ua32: *const u8,
+    chain_uid32: *const u8,
+    token20: *const u8,
+    out: *mut *mut ScaasUaPoolSpend,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        #[cfg(feature = "zether")]
+        return give(
+            out,
+            ScaasUaPoolSpend(handle(w)?.0.zether_pool_spend(
+                *arr(ua32)?,
+                *arr(chain_uid32)?,
+                *arr(token20)?,
+            )?),
+        );
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (w, ua32, chain_uid32, token20);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_spend_free(s: *mut ScaasUaPoolSpend) {
+    free(s)
+}
+
+/// The payment KEM key of `ua32`, `family` (1 or 2) and `version` (ZAP-0054), from the wallet's seed.
+/// SCAAS_UA_ERR_WALLET_LOCKED while locked.
+#[no_mangle]
+pub extern "C" fn scaas_ua_wallet_payment_kem_key(
+    w: *const ScaasUaWallet,
+    ua32: *const u8,
+    family: u8,
+    version: u64,
+    out: *mut *mut ScaasUaPaymentKemKey,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        give(
+            out,
+            ScaasUaPaymentKemKey(handle(w)?.0.payment_kem_key(*arr(ua32)?, family, version)?),
+        )
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_payment_kem_key_free(k: *mut ScaasUaPaymentKemKey) {
+    free(k)
+}
+
+/// The payment KEM key's `kemPk` (SCAAS_UA_KEM_PK_LEN bytes) and its `kemPkHash` (keccak256 of it, the registered word).
+#[no_mangle]
+pub extern "C" fn scaas_ua_payment_kem_pk(
+    k: *const ScaasUaPaymentKemKey,
+    out1601: *mut u8,
+    out_hash32: *mut u8,
+) -> ScaasUaStatus {
+    run(|| {
+        let k = &handle(k)?.0;
+        let pk: [u8; SCAAS_UA_KEM_PK_LEN] = k
+            .kem_pk()
+            .try_into()
+            .map_err(|_| fail(SCAAS_UA_ERR_INTERNAL))?;
+        put(out1601.cast(), pk)?;
+        put(out_hash32.cast(), k.kem_pk_hash())
+    })
+}
+
+/// Test-only (feature `vectors`, zether-pool L3 controller call 25d; never in a shipped build, not in the header): ua-rs's
+/// test door of the rows that need a secret, fixed randomness or the test string, on the wallet `w` and spend handle `s`
+/// (each NULL when the command reads none). Built only by the test runner, apart: `cargo build --locked --features vectors
+/// --target-dir target/vectors`.
+#[cfg(feature = "vectors")]
+#[no_mangle]
+pub extern "C" fn scaas_ua_vectors_pool_call(
+    w: *const ScaasUaWallet,
+    s: *const ScaasUaPoolSpend,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        let w = if w.is_null() {
+            None
+        } else {
+            Some(&handle(w)?.0)
+        };
+        let s = if s.is_null() {
+            None
+        } else {
+            Some(&handle(s)?.0)
+        };
+        let r =
+            ua::facade::zether_pool::cmd::vectors_pool_call(w, s, text(cmd)?, cstr(request_json)?)?;
+        write_str(out_json, out_len, &r)
+    })
+}
+
+/// A free pool command (door 1: builders and digests, the tree calls, the payer's checks, the key digest, the ragequit
+/// verifier, the custody check, the signing calls on key handles, the auditor link read) on `request_json`: its JSON answer
+/// into `out_json`. A size query runs the command again.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_call(
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return with_pool_handles(h, |h| {
+            let r = ua::facade::zether_pool::cmd::pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// A spend command (door 2: the derivations, the delivery's seal and open, the proving and signing calls, the reading calls,
+/// the view-key export) on the spend handle `s`. A size query runs the command again (a proof is made again).
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_spend_call(
+    s: *const ScaasUaPoolSpend,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return with_pool_handles(h, |h| {
+            let r = handle(s)?.0.pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (s, cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The buffer a view key's export needs (ZAP-0087's longest key: a shared or full key at 1,024 dedication entries and 2,048
+/// known versions).
+pub const SCAAS_UA_POOL_VIEW_KEY_MAX: usize = 78_042;
+#[cfg(feature = "zether")]
+const _: () = assert!(SCAAS_UA_POOL_VIEW_KEY_MAX == uw::POOL_VIEW_KEY_MAX);
+
+/// A view key's import: `key` (`key_len` bytes, a secret the caller zeroizes) and `request_json`, `poolViewKeyImport`'s fields
+/// `{named, kemRecords}` (the bytes never in JSON); the viewing handle into `*out` and the import's JSON answer into
+/// `out_json`; the handle is given only with the answer (a size query gives none).
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_view_import(
+    key: *const u8,
+    key_len: usize,
+    request_json: *const c_char,
+    out: *mut *mut ScaasUaPoolView,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        #[cfg(feature = "zether")]
+        return ua::facade::zether_pool::cmd::pool_view_import(
+            bytes(key, key_len)?,
+            cstr(request_json)?,
+        )
+        .map_err(Fail::from)
+        .and_then(|(v, r)| {
+            write_str(out_json, out_len, &r)?;
+            give(out, ScaasUaPoolView(v))
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (key, key_len, request_json, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The bytes of an export of `x` into `out`, its capacity checked first: at least SCAAS_UA_POOL_VIEW_KEY_MAX (smaller:
+/// SCAAS_UA_ERR_BUFFER, `*out_len` set to it, nothing exported); `*out_len` the bytes written.
+#[cfg(feature = "zether")]
+fn view_key_out<B: std::ops::Deref<Target = Vec<u8>>>(
+    out: *mut u8,
+    out_len: *mut usize,
+    export: impl FnOnce() -> R<B>,
+) -> R<()> {
+    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;
+    if out.is_null() {
+        return Err(argument("NULL"));
+    }
+    let b = export()?;
+    unsafe {
+        ptr::copy_nonoverlapping(b.as_ptr(), out, b.len());
+        out_len.write(b.len());
+    }
+    Ok(())
+}
+
+/// `poolViewKeyExport`'s bytes on the spend handle `s` (`request_json` the command's fields, `confirmed` the `check` the
+/// user confirmed after `scaas_ua_pool_spend_call` showed the terms): the view key into `out`, a secret the caller
+/// zeroizes, `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+/// SCAAS_UA_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+/// SCAAS_UA_ERR_ARGUMENT; another check: SCAAS_UA_ERR_POLICY_REFUSED.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_spend_view_key_export(
+    s: *const ScaasUaPoolSpend,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return view_key_out(out, out_len, || {
+            Ok(handle(s)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (s, request_json, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// `poolViewKeyExport`'s bytes on the viewing handle `v` (a key below its tier), as scaas_ua_pool_spend_view_key_export.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_view_view_key_export(
+    v: *const ScaasUaPoolView,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return view_key_out(out, out_len, || {
+            Ok(handle(v)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (v, request_json, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// A viewing command (doors 4 and 8, as the handle's tier allows) on the viewing handle `v`.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_view_call(
+    v: *const ScaasUaPoolView,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "zether")]
+        return with_pool_handles(h, |h| {
+            let r = handle(v)?.0.pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "zether"))]
+        {
+            let _ = (v, cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_pool_view_free(v: *mut ScaasUaPoolView) {
+    free(v)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

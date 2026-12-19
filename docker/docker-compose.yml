@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The node + verifier service bundle (ARCH-POS-0045; docker/README.md). Two services, each under its own profile, neither
+# needing the other: from the repository root
+#   docker compose -f docker/docker-compose.yml --profile node up -d --wait          the node alone
+#   docker compose -f docker/docker-compose.yml --profile verifier up -d --wait      the verifier alone
+#   docker compose -f docker/docker-compose.yml --profile node --profile verifier up -d --wait   both
+# or COMPOSE_PROFILES in docker/.env (from docker/env.example). The images are docker/build.sh's local tags, never pulled
+# and never built here. Every secret comes from a `secrets:` file or a variable passed by name: no value in this file.
+# An unset path variable mounts /dev/null, which the service refuses at start by its own error (it never turns healthy).
+# A host path that does not exist stops `up` (no directory made). The verifier from a BIP-39 seed file instead of its
+# keystore: add -f docker/docker-compose.seed.yml. A node.toml naming fee_file: add -f docker/docker-compose.fee.yml
+# (without it such a node stops at FEE_FILE_MISSING).
+# Two trust roles (ARCH-POS-0039): the verdict key reaches the verifier only, the lane key the node only. UNAUDITED.
+name: scaas-bundle
+
+services:
+  scaas-node:
+    image: scaas/scaas-node:local
+    pull_policy: never
+    profiles: [node]
+    # node.toml (read-only) and the lane keystore (a secret); the store on the node's own volume (`store init` first)
+    command: ["--config", "/etc/scaas-node/node.toml"]
+    # Docker's init as PID 1: `stop` reaches the node with SIGTERM
+    init: true
+    volumes:
+      - type: bind
+        source: ${SCAAS_NODE_CONFIG_PATH:-/dev/null}
+        target: /etc/scaas-node/node.toml
+        read_only: true
+        bind: { create_host_path: false }
+      - node-store:/var/lib/scaas
+    secrets:
+      - node_lane_keystore
+    # the node's secret variables, by name only (unset stays unset: the node refuses to start)
+    environment:
+      - SCAAS_GATEWAY_SECRET
+      - SCAAS_KEYSTORE_PASSPHRASE
+      - SCAAS_RELAY_API_KEY
+    ports:
+      - 127.0.0.1:${SCAAS_NODE_GATEWAY_PORT:-8547}:8547
+    # healthy once the admin listener answers /healthz (it binds after the store, the registry line and the pull
+    # endpoint's node_config were read; node.toml: admin_bind = "127.0.0.1:9108") and the gateway accepts on the
+    # container's own address (a gateway_bind on loopback serves no one: never healthy)
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9108 && printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+          && exec 4<>/dev/tcp/$$HOSTNAME/8547
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: on-failure:3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # peak 11.0 MiB (11,501,568 B) in the e2e run at n2304-kmax4096 (gateway + submit, one relayed debit, one verdict
+    # asked through it; cgroup memory.peak): the limit leaves room for a busier lane and its store
+    mem_limit: 256m
+    cpus: ${SCAAS_NODE_CPUS:-2}
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    networks: [bundle]
+
+  scaas-pqz-verifier:
+    image: scaas/scaas-pqz-verifier:${PQZ_SET:-n2304-kmax4096}
+    pull_policy: never
+    profiles: [verifier]
+    # pqz-verifier.toml (read-only; bind = "0.0.0.0:8547"); the keystore and its password file (secrets): the
+    # environment holds the password file's path, never the password (P19)
+    command: ["/etc/scaas-pqz-verifier/pqz-verifier.toml"]
+    init: true
+    volumes:
+      - type: bind
+        source: ${SCAAS_PQZ_VERIFIER_CONFIG_PATH:-/dev/null}
+        target: /etc/scaas-pqz-verifier/pqz-verifier.toml
+        read_only: true
+        bind: { create_host_path: false }
+    secrets:
+      - verifier_keystore
+      - verifier_password
+    environment:
+      SCAAS_PQZ_VERIFIER_PASSWORD_FILE: /run/secrets/verifier_password
+    ports:
+      - 127.0.0.1:${SCAAS_PQZ_VERIFIER_PORT:-8550}:8547
+    # no health route (F2): the listener binds only after the key, the pinned chain_id, the self-test and the
+    # registry's checks passed, so an accepted connection is a start that passed; on the container's own address, so a
+    # bind on loopback (the crate's example) serves no one and never turns healthy
+    healthcheck:
+      test: [CMD, bash, -c, exec 3<>/dev/tcp/$$HOSTNAME/8547]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    restart: on-failure:3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # peak 258.9 MiB (271,454,208 B) in the e2e run at n2304-kmax4096 (cgroup memory.peak since a start with the
+    # keystore at the accepted scrypt maximum, n 2^18 r 8 p 4 = 256 MiB, then verdicts one at a time; the start that
+    # took two verdicts at once peaked at 270,258,176 B; docker/runs/2026-12-16-docker-bundle-e2e.txt run 6): about 3x
+    # headroom. Measured at
+    # n2304-kmax4096 only (TODO.md): the other sets are unmeasured by owner ruling 2026-12-17
+    mem_limit: 768m
+    cpus: ${SCAAS_PQZ_VERIFIER_CPUS:-2}
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    networks: [bundle]
+
+secrets:
+  node_lane_keystore:
+    file: ${SCAAS_NODE_LANE_KEYSTORE_PATH:-/dev/null}
+  verifier_keystore:
+    file: ${SCAAS_PQZ_VERIFIER_KEYSTORE_PATH:-/dev/null}
+  verifier_password:
+    file: ${SCAAS_PQZ_VERIFIER_PASSWORD_PATH:-/dev/null}
+
+volumes:
+  node-store: {}
+
+networks:
+  bundle: {}

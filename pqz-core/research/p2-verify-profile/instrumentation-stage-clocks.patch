@@ -1,0 +1,152 @@
+diff --git a/pqz-core/pqzh/ligero/src/ligero.rs b/pqz-core/pqzh/ligero/src/ligero.rs
+index be35406..62e0d5a 100644
+--- a/pqz-core/pqzh/ligero/src/ligero.rs
++++ b/pqz-core/pqzh/ligero/src/ligero.rs
+@@ -938,6 +938,8 @@ pub mod hooks {
+ 
+ /// The generic verifier (plan Task 7): `Ok(None)` = valid, `Ok(Some(check))` = rejected by that check. Its first
+ /// check is the length, `1 <= len <= max_len_rows(m)`, before any hash (Q4, Codex V-12).
++macro_rules! ck0 { () => {{ #[cfg(feature = "stage-clock")] { std::time::Instant::now() } #[cfg(not(feature = "stage-clock"))] { () } }} }
++macro_rules! ck { ($i:expr, $t:expr) => {{ #[cfg(feature = "stage-clock")] { crate::pool::clock::add($i, $t); $t = std::time::Instant::now(); } #[cfg(not(feature = "stage-clock"))] { let _ = &$t; } }} }
+ pub fn verify_circuit(
+     c: &Circuit,
+     seed: Seed,
+@@ -949,6 +951,8 @@ pub fn verify_circuit(
+     if !(1..=p.max_len_rows(c.m)).contains(&proof.len()) {
+         return Ok(Some(Why::Malformed));
+     }
++    #[allow(unused_mut, unused_variables)]
++    let mut tk = ck0!();
+     let (n, k, ell, m) = (p.n, p.k, p.ell, c.m);
+     let d2 = 2 * k - 1;
+     let mut rd = Rd(proof);
+@@ -971,6 +975,7 @@ pub fn verify_circuit(
+     idx.sort_unstable();
+     idx.dedup();
+ 
++    ck!(6, tk);
+     let w = m + BLIND;
+     let mut cols = try_vec(idx.len())?;
+     let mut leaves = Vec::with_capacity(idx.len());
+@@ -993,8 +998,10 @@ pub fn verify_circuit(
+         return Ok(Some(Why::Merkle));
+     }
+ 
++    ck!(7, tk);
+     // linear test: sum over H_k of q = k (q_0 + q_k) = r^T b
+     let comb: Comb = (c.comb)(rho)?;
++    tk = ck0!();
+     #[cfg(feature = "test-hooks")]
+     let comb = hooks::edit(comb);
+     if (qp[0] + qp[k]) * Fq(k as u64) != comb.rhs {
+@@ -1021,6 +1028,7 @@ pub fn verify_circuit(
+         beta.push(beta[c - 1] * rho);
+     }
+     let k_inv = Fq(k as u64).inv();
++    ck!(8, tk);
+     // per-column buffers, reserved once
+     let (mut xp, mut dif, mut lc) = (try_vec(d2)?, try_vec(ell)?, try_vec(ell)?);
+     for (&j, u) in idx.iter().zip(&cols) {
+@@ -1041,6 +1049,7 @@ pub fn verify_circuit(
+             ])
+         };
+         let (b0, bl, bq) = (blind(0), blind(1), blind(2));
++        ck!(9, tk);
+ 
+         // proximity
+         let (mut sa, mut sb) = (Acc4::default(), Acc4::default());
+@@ -1051,6 +1060,7 @@ pub fn verify_circuit(
+         if we != sa.get() + sb.get() * xp[k - 1] + cl * bl + cq * bq + b0 {
+             return Ok(Some(Why::Proximity));
+         }
++        ck!(10, tk);
+ 
+         // Lagrange basis of H_k at eta: L_c = s omega^c / (eta - omega^c), s = (eta^k - 1) / k; Z_zeta(eta) on the way.
+         // lc holds L_c / s: the linear test is linear in the L_c, so s multiplies its sum once (spike C `fold_s`)
+@@ -1060,6 +1070,7 @@ pub fn verify_circuit(
+         let s = (xp[k] - Fq::ONE) * k_inv;
+         lc.clear();
+         lc.extend((0..ell).map(|c| hk.w[c] * inv[c]));
++        ck!(11, tk);
+         let r_at = |v: &[F4]| {
+             let mut a = Acc4::default();
+             for (x, &l) in v.iter().zip(&lc) {
+@@ -1100,6 +1111,7 @@ pub fn verify_circuit(
+             return Ok(Some(Why::LinearColumn));
+         }
+ 
++        ck!(12, tk);
+         // quadratic
+         let mut qa = Acc4::default();
+         for (t, &(x, y, z)) in c.triples.iter().enumerate() {
+@@ -1108,6 +1120,7 @@ pub fn verify_circuit(
+         if he * zeta != qa.get() + bq {
+             return Ok(Some(Why::Quadratic));
+         }
++        ck!(13, tk);
+     }
+     Ok(None)
+ }
+diff --git a/pqz-core/pqzh/ligero/src/pool/cs.rs b/pqz-core/pqzh/ligero/src/pool/cs.rs
+index 81b3402..a333c7d 100644
+--- a/pqz-core/pqzh/ligero/src/pool/cs.rs
++++ b/pqz-core/pqzh/ligero/src/pool/cs.rs
+@@ -500,6 +500,16 @@ impl B {
+ 
+     /// the pool permutation of matrix `m` on 16 linear forms (PQP-0010): x^3 per S-box as a Cube column
+     pub fn perm(&mut self, m: PoolMatrix, s: [V; 16]) -> [V; 16] {
++        #[cfg(feature = "stage-clock")]
++        let t0 = std::time::Instant::now();
++        let r = self.perm_inner(m, s);
++        #[cfg(feature = "stage-clock")]
++        if self.consts {
++            super::clock::add(5, t0);
++        }
++        r
++    }
++    fn perm_inner(&mut self, m: PoolMatrix, s: [V; 16]) -> [V; 16] {
+         let c = consts(m);
+         let me = |s: &[V; 16]| -> [V; 16] {
+             std::array::from_fn(|i| {
+diff --git a/pqz-core/pqzh/ligero/src/pool/mod.rs b/pqz-core/pqzh/ligero/src/pool/mod.rs
+index 042e8b4..3a272af 100644
+--- a/pqz-core/pqzh/ligero/src/pool/mod.rs
++++ b/pqz-core/pqzh/ligero/src/pool/mod.rs
+@@ -32,15 +32,24 @@ pub mod clock {
+     use std::cell::Cell;
+     /// the stages: the cached circuit's lookup, the statement's constants-only pass, the whole combination, its ring
+     /// part, and Ligero's `verify_circuit` (the combination inside it)
+-    pub const NAMES: [&str; 5] = [
++    pub const NAMES: [&str; 14] = [
+         "shape lookup",
+         "constants pass",
+         "comb",
+         "comb ring part",
+         "verify_circuit",
++        "consts: perm",
++        "vc: header+transcript+PoW+idx",
++        "vc: columns read + leaf + Merkle",
++        "vc: H_k + own filter",
++        "vc: xp + eval4 x3",
++        "vc: proximity",
++        "vc: lagrange",
++        "vc: linear (own+beta+ones)",
++        "vc: quadratic",
+     ];
+     thread_local! {
+-        static NS: Cell<[u64; 5]> = const { Cell::new([0; 5]) };
++        static NS: Cell<[u64; 14]> = const { Cell::new([0; 14]) };
+     }
+     pub fn add(i: usize, t: std::time::Instant) {
+         let d = t.elapsed().as_nanos() as u64;
+@@ -50,8 +59,8 @@ pub mod clock {
+             c.set(v)
+         });
+     }
+-    pub fn take() -> [u64; 5] {
+-        NS.with(|c| c.replace([0; 5]))
++    pub fn take() -> [u64; 14] {
++        NS.with(|c| c.replace([0; 14]))
+     }
+ }
+ // the honest fixtures also under `ctgrind` (L0+L1 review cx R-11 + Fable C-2: the cth binary is built without

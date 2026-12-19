@@ -223,7 +223,7 @@ canonical and a reader refuses the result.
 
 **The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the pinned
 values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()` outside the pool
-and for step 1, `poolPsid()` for ops 8–14); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
+and for step 1, `poolPsid()` for ops 8–12 and 14); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
 keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the request's.
 `writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent fields omitted,
 separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index` as JSON numbers (no
@@ -261,6 +261,91 @@ nowhere.
 fields (VS-0001). A verifier's only key is its verdict signing key, named on chain by the token (`pqzVerifyConfig().verifier`,
 for an `msig` `msigOf`).
 
+<a id="VS-0014"></a>**VS-0014 — The verdict key is post-quantum** (owner 2026-12-16, a Change of
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md); **BUILT** on branch `verifier-pq-sign`, **UNAUDITED**; plan
+[2026-12-16-verifier-pq-sign](../plans/2026-12-16-verifier-pq-sign.md); tests:  `scaas-pqz-verifier` (`pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs`; opt-in `anvil.rs` `mldsa65_verdict_lands_on_anvil`, `verifier_ua_usable_before_it_serves`), `ua-rs` `tests/mldsa_signer.rs`, `scaas-sdk` `confidential_pqz.rs` `verdict_of_a_stored_key`, `scaas-rpc` `tests/node.rs`; the
+per-shape gas below measured, Q10, by the Docker plan's Part C on the stock Nethermind copy). The `mldsa65` verdict fixture
+(`scaas-pqz-verifier/tests/fixtures/verdict-mldsa65.json`, read by the service and the SDK) becomes a row of
+`smartcontracts/vectors/pqz/verdict_wire.json` with the [lean service plan](../plans/2026-12-09-pqz-verifier-service.md)'s
+Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil test ties it to Solidity.
+
+- **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
+  `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
+  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. **SPECIFIED** (not built
+  here: the service answers for its own UA only): an `msig` member's part follows the same rule for the member's own
+  key, with the lean service plan's member tasks.
+- **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change here). The verifier kinds are
+  the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table; `mldsa65` is one of
+  them as built, and the default. The owner's ruling of 2026-12-16 widens the contract's list (`fndsa512`,
+  `fndsa1024`, `slhdsa128s`, a cached `mldsa87` within a 2^24 bound) by a separate contract Change on `pqz-pool-l2`.
+  The service signs with the kinds it has a signer for: `mldsa44` and `mldsa65` (and `secp256k1` only under its
+  setting, below); any other kind, in the contract's list or not, is a named refusal at start until a signer for it
+  exists. The
+  token's check is the registry's `requireAuthorized`: on a chain whose `mldsa65` verifier has no precompile it runs
+  on the UA's cached expanded key (the registry's cache, [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)),
+  which `register` itself requires there.
+- **Registration is not the service's.** Before a token names a derived verifier UA, on a chain whose verifier for
+  the kind has no precompile every part of its expanded key is cached, and then the UA is registered (the registry
+  accepts no other order). Those writes are signed by a wallet that holds the same key (any `ua-rs` signer from the
+  same seed); the service signs verdicts and nothing else. **At start, once,** the service reads its own UA's record,
+  by its RPC policy as a request's reads ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): the first node that
+  answers under failover, the reads a majority agrees at one block under strict majority), and refuses to start
+  unless the UA is registered with this key and, where the registry checks it with the cache, its expanded key is stored
+  at the generation holding the record (`UAStore.cacheAt`): where the verifier `requireAuthorized` uses has no
+  precompile (the holding generation's), or, for a kind verify-only at the pinned registry, where that registry's
+  verifier has key form 1 (`KEY_FORM()`, CTR-UA-0060); the refusal names the UA id and the kind (both public). On a chain only
+  "not registered" can be the cause: a configured kind other than the key's derives another id (`uaOf(kind, pk)`)
+  with no record, the same refusal; the other answers (another key, no cached key, a record of another kind) are a
+  lying node's, refused the same way. The `secp256k1` control reads no record: a keystore of another kind read as
+  `secp256k1` is not detected at start; it signs as a native UA of its own, its verdicts and ordinary probes only for a
+  token that names that UA (a token meant for the post-quantum UA gets `NOT_THIS_VERIFIER`; a proposal probe signs
+  the fixed probe statement whatever verifier the token names, as for every kind), and its start line prints its UA for the operator's
+  compare against the token's verifier.
+- **Key sources, exactly one per run.** (a) The keystore with its password, the password from a variable or from
+  the file a `…_FILE` variable names; the keystore holds the 32-byte ML-DSA seed of this key only, never the BIP-39
+  entropy, and the configuration names the kind. (b) A BIP-39 seed of 24 words read from a secret file a `…_MNEMONIC_FILE`
+  variable names; the key is derived through `ua-rs` by the UA PQ rule (`HKDF-SHA256(BIP-39 seed,
+  "scaas.ua.pq.v1", kind tag ‖ u32 account ‖ u32 index)`,
+  [signers](../../clients/signers-clientkeys.md)), so it is the key a wallet derives from that seed; the configuration
+  names the kind, the account and the index, account 0 and index 0 by default, with an empty BIP-39 passphrase. A
+  seed in a plain variable is accepted only under an explicit local-test setting and refused otherwise; that setting
+  and the one below are keys of the configuration file, never environment variables. Two sources named, a
+  bad checksum, a word count other than 24, or a file missing, empty or above its bound is a named refusal at
+  start; so is a password file or a seed file with any group or other permission bit, checked before the read (a
+  controller call of the [Docker plan](../plans/2026-12-16-node-verifier-docker.md), its P20; the owner may
+  override it); no error or log line carries a word of the seed or a byte of the password.
+- **The seed is the verifier's own.** It is made for this role and used for nothing else; it is never a person's
+  wallet seed, and never the node's lane mnemonic.
+- **A non-post-quantum key is refused in normal mode.** `secp256k1` (today's native key) stays for local tests and
+  as the control of the tests; the service starts with it only under an explicit setting, and says so in its start
+  line.
+- **Gas.** On a chain without the ML-DSA precompile the verdict's signature is checked in software on the cached
+  key ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the generation-1 cap for `mldsa65` is 5,950,000 gas,
+  measured 5.80 M). The per-verdict gas of a debit there is measured per shape (Q10, by the Docker plan's Part C on the stock
+  Nethermind copy, `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-gas.txt`: direct (an `mldsa65` holder, the `mldsa65` verifier) 13.6 M regular + 21.6 M state; relayed (a classical envelope signer, an `mldsa65` holder, the `mldsa65` verifier) 13.9 M regular + 21.2 M state; both fit 2^24 regular gas, and their sums (35.2 M, 35.1 M) were included under the copy's 200 M block gas limit: a chain includes them only with a block gas limit above the sum (EIP-8037); the `fndsa512` and
+  `slhdsa128s` verifier shapes PENDING the `pqz-pool-l2` change), named by its signer kinds, and a
+  debit with its verdict must fit the transaction cap (2^24 regular gas); a shape that does not fit goes to the owner
+  with its numbers. One does not, by arithmetic: a relayed debit whose envelope signer, holder and verifier are all
+  `mldsa65` checks 3 × 5,950,000 = 17,850,000 at the caps (17.4 M measured), above 16,777,216, beside
+  [CTR-UA-0023](../../contracts/accounts.md#mldsa-cache-known-limits)'s two known limits. Owner 2026-12-16: it is a
+  known limit; a post-quantum holder relays through a classical envelope signer, as the cached `mldsa87` rollover
+  row of [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) already says (with a classical envelope signer, or
+  directly, an `mldsa65` holder and verifier are about 11.9 M). The shapes with a cheaper verifier (`fndsa512`,
+  `slhdsa128s`) are measured when the contract Change on `pqz-pool-l2` that widens the verifier kinds lands.
+- **Callers.** A verdict of a stored-key kind carries empty `keyData`; a caller checks it against the key in the
+  registry record. The node passes the verifier's `UASig` through. The SDK's reader takes a stored-key kind's key from
+  the record, requires the answer's `keyData` empty and attaches it empty (the native-id and derived `secp256k1` paths
+  unchanged).
+  Under `strict_majority` a replica with a wrong but well-formed signature can be the returned median: an accepted
+  liveness limit, stated once in [scaas-rpc's list of verifiers](../../clients/scaas-rpc.md) (§7).
+  A strict-majority client compares a probe's answers by their content only, never by their signature bytes (owner
+  2026-12-16): an ML-DSA signature is randomized, so honest replicas with one key differ. The content is what a
+  verdict's compare takes, the `pqzVerdict` fields without `validUntil` (each verifier sets it from its own clock),
+  and the group's answer with the median `validUntil` is returned. An answer counts only if its `pqzVerdict` is an
+  object with every field of the `PqzVerdict` type (§2) present and readable as its type; any other 2xx answer is
+  malformed and never a vote, so answers without `pqzVerdict`, or holding only its `validUntil`, never agree as empty
+  content.
+
 <a id="VS-0015"></a>**VS-0015** — dropped in the lean rewrite (2026-12-01), see history: the signed descriptor; endpoints and
 stores are configuration.
 
@@ -280,7 +365,7 @@ stores are configuration.
 | 4 | the subject is the entry's party (VS-0003), read at the pinned block where it comes from state (D-V4), then authenticated (VS-0003) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
 | 5 | a known `requestId`: answered from its record (VS-0011); else the record is created `pending` (create-if-absent, one winner across the signer's endpoints), and only the creator calls the quota hook once (VS-0024); a refusal by the hook finalises the record | the hook's code |
 | 6 | the statement rebuilt: the entry's statement view (VS-0003) on `op` at the pinned block equals `statement` byte for byte (D-V1, D-V2; the fee word, the header, the context word all inside) | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` |
-| 7 | every key the statement names passes CTR-PQZ-0030 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it). **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-0011) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-0030's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-0050); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the chain's sink seed (one key per chain and parameter set) (pool PQP-0005, PQP-0062), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
+| 7 | every key the statement names passes CTR-PQZ-0030 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it); for step A (`mtxPoolWithdrawStepA`, whose op 9 statement names no recipient key) also the keys its step B will name: the recipient's current scoped key and, where the token carries the auditor copy, the current scoped key of the auditor of the token's auditor epoch at the pinned block (the epoch step A records; pool PQP-0028), so a step A whose step B could get no verdict **at the pinned block** gets none either; a rotation after that block, before step A lands or after, is step B's own wait (pool PQP-0028; review of 2026-12-13, S-4, re-review R-3). **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-0011) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-0030's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-0050); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the chain's sink seed (one key per chain and parameter set) (pool PQP-0005, PQP-0062), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
 | 8 | `pqz-offchain` over the token's framing `u8(op) ‖ be32(len) ‖ statement ‖ proof`, the op byte and `proofSystemId` by entry (VS-0003), answers `…01` | `VERDICT_ZERO` |
 | 9 | sign (VS-0010, VS-0051), then measure the result in the record's encoding (VS-0011): over 64 KiB (a long WebAuthn assertion is known only after signing), the record is finalised `RESULT_TOO_LARGE` and the signature discarded, never kept, returned or published | `RESULT_TOO_LARGE` |
 
@@ -296,7 +381,8 @@ request is signed and useless.
 `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
 `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
 today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
-member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle), the
+member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle; the
+key's kind and its other sources: VS-0014), the
 record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
 or 3. Nothing in it is a secret.
 
@@ -560,7 +646,14 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
   recipient accepted, by another UA `SUBJECT_MISMATCH`, with no record `SUBJECT_MISMATCH`; a statement differing from the
   view (the fee word, the context word) `STATEMENT_MISMATCH`; a fixture token whose sink key is not the seed's expansion
   `KEY_SINK_MISMATCH`, and a mutant that skips the expansion failing that row; the swapped-id pair refused by the token
-  (`PqzVerdictMismatch(2)`).
+  (`PqzVerdictMismatch(2)`); step A on an `OFFCHAIN` token whose recipient's current scoped key is stored `CHECKED_NONE`
+  with an `R_REG` proof that fails: refused `POP_INVALID` (the built code of a failed `R_REG`), zero verdicts, and the
+  same step A with a valid recipient key signed (the control); the same pair for the epoch auditor's key; a mutant
+  that checks only the statement's keys for op 9 failing the first row (S-4). The guarantee is at the pinned block
+  (re-review R-3): a step A signed while the recipient's key was valid, then the recipient rotated to a version whose
+  `R_REG` fails: the request for step B at the new version refused `POP_INVALID`, zero verdicts, the earlier step A
+  verdict unchanged (a verdict is never withdrawn); after a further rotation to a valid key, step B's request
+  signed.
 - Results (D-V7, D-V8): the fixed JSON form of each outcome and its size; a result that fits 64 KiB in ABI and not in JSON:
   signed for an ABI request, `RESULT_TOO_LARGE` for a JSON one, its signature discarded and never kept, returned or published; a JSON copy then an ABI copy of one
   request, and the reverse: one record in the first copy's encoding, every answer and row in it.

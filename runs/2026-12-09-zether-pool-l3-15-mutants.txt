@@ -1,0 +1,6 @@
+# 15 mutants at commit bfcb7a5f2 (name | outcome | test)
+pk-transcript-length-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_keys transcript_length_refused_before_the_hash
+pk-transcript-digest-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_keys transcript_one_byte_off_refused
+pk-circuit-19-proved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_keys circuit_19_refused
+pk-test-srs-in-product | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --doc PoolKeys
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

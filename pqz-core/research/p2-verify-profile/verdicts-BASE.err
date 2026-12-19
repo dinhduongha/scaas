@@ -1,0 +1,3 @@
+# BASE: the branch's code paths (generic consts permutation, single chains)
+# cache init 2901 ms
+# rows 2044, verdict != expect: 28

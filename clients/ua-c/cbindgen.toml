@@ -37,3 +37,7 @@ header = """
 //   seal opens again; a link session opens once, a restore compares backup generations).
 // - Every export runs inside catch_unwind (the library keeps panic = "unwind"): a panic is SCAAS_UA_ERR_INTERNAL, never an
 //   unwind into C."""
+
+[export]
+# the test-only door (feature `vectors`, zether-pool L3 controller call 25d): never in the shipped header
+exclude = ["scaas_ua_vectors_pool_call"]

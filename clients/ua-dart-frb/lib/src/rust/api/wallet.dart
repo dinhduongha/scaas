@@ -4,11 +4,14 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'dart:ffi' as ffi;
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'ua.dart';
 
-// These functions are ignored because they are not marked as `pub`: `a`, `alg`, `alloc`, `arg`, `container`, `get_mut`, `get`, `k32`, `key`, `native`, `network`, `new`, `out`, `raw`, `read`, `read`, `restore`, `signer`, `text`, `ua`, `unlock`, `with`, `with`
+// These functions are ignored because they are not marked as `pub`: `a`, `alg`, `alloc`, `arg`, `container`, `get_mut`, `get`, `k32`, `key`, `native`, `network`, `new`, `out`, `raw`, `read`, `read`, `restore`, `signer`, `text`, `ua`, `unlock`, `with`, `with`, `with`, `word`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `KeyInner`, `Live`, `Opening`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `drop`, `from`
 
@@ -415,6 +418,43 @@ Future<SecretBytes> walletExportPqzLeafRawVersion({
   version: version,
 );
 
+Future<UaPoolHandles> poolHandlesNew() =>
+    ScaasUa.instance.api.crateApiWalletPoolHandlesNew();
+
+/// Loads the pool's proving and verifying keys from the release transcript, once per process (`UAPoolTranscript` unless it is
+/// the release file byte for byte); a second load changes nothing. The transcript is a byte input, never a command field.
+Future<void> poolKeysLoad({required List<int> transcript}) =>
+    ScaasUa.instance.api.crateApiWalletPoolKeysLoad(transcript: transcript);
+
+/// The pool's commands: JSON `[{name, doors, fields}]`, ua-rs's `POOL_COMMANDS` (doors: 1 free, 2 spend, 4 and 8 view).
+Future<String> poolCommands() =>
+    ScaasUa.instance.api.crateApiWalletPoolCommands();
+
+/// A free pool command (door 1): JSON in, JSON out.
+Future<String> poolCall({
+  required String cmd,
+  required String requestJson,
+  required UaPoolHandles h,
+}) => ScaasUa.instance.api.crateApiWalletPoolCall(
+  cmd: cmd,
+  requestJson: requestJson,
+  h: h,
+);
+
+/// A registration's `args` -> `{calldata}` (the registry entry's calldata byte for byte).
+Future<String> registryCalldata({required String argsJson}) =>
+    ScaasUa.instance.api.crateApiWalletRegistryCalldata(argsJson: argsJson);
+
+/// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON, review
+/// cx-F-7) and `request_json` `{named, kemRecords}`, and the import's JSON answer.
+Future<(UaPoolView, String)> poolViewImport({
+  required SecretBytes viewKey,
+  required String requestJson,
+}) => ScaasUa.instance.api.crateApiWalletPoolViewImport(
+  viewKey: viewKey,
+  requestJson: requestJson,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SecretBytes>>
 abstract class SecretBytes implements RustOpaqueInterface {
   /// The address of the first byte, for Dart's in-place write or read; the same for the buffer's life.
@@ -428,9 +468,9 @@ abstract class SecretBytes implements RustOpaqueInterface {
   static SecretBytes take(Uint8List src) {
     try {
       final s = secretAlloc(len: src.length);
-      ffi.Pointer<ffi.Uint8>.fromAddress(
-        s.addr().toInt(),
-      ).asTypedList(src.length).setAll(0, src);
+      ffi.Pointer<ffi.Uint8>.fromAddress(s.addr().toInt())
+          .asTypedList(src.length)
+          .setAll(0, src);
       return s;
     } finally {
       src.fillRange(0, src.length, 0);
@@ -440,9 +480,8 @@ abstract class SecretBytes implements RustOpaqueInterface {
   /// A view of [s] in Rust memory, no copy; valid until [s] is disposed (a view kept past that reads freed memory). The view
   /// keeps [s] reachable (an Expando entry), so the GC never drops the handle, and with it the block, under a live view (T21 L55).
   static Uint8List view(SecretBytes s) {
-    final v = ffi.Pointer<ffi.Uint8>.fromAddress(
-      s.addr().toInt(),
-    ).asTypedList(s.size());
+    final v = ffi.Pointer<ffi.Uint8>.fromAddress(s.addr().toInt())
+        .asTypedList(s.size());
     _views[v] = s;
     return v;
   }
@@ -569,6 +608,51 @@ abstract class UaLinkSession implements RustOpaqueInterface {
   String shortCode();
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPaymentKemKey>>
+abstract class UaPaymentKemKey implements RustOpaqueInterface {
+  Uint8List kemPk();
+
+  Uint8List kemPkHash();
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPoolHandles>>
+abstract class UaPoolHandles implements RustOpaqueInterface {
+  /// Adds `k` as the next signer.
+  void pushSigner({required UaKey k});
+
+  void setPaymentKem({required UaPaymentKemKey k});
+
+  void setUa({required UaKey k});
+
+  void setZether({required UaZetherKey k});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPoolSpend>>
+abstract class UaPoolSpend implements RustOpaqueInterface {
+  /// A spend-door command (door 2) with this handle's seed.
+  Future<String> call({
+    required String cmd,
+    required String requestJson,
+    required UaPoolHandles h,
+  });
+
+  /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the check `call` showed): a `SecretBytes`, never in JSON.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPoolView>>
+abstract class UaPoolView implements RustOpaqueInterface {
+  /// A viewing-door command (doors 4 and 8) with this handle's key.
+  Future<String> call({
+    required String cmd,
+    required String requestJson,
+    required UaPoolHandles h,
+  });
+
+  /// A view key below this handle's tier, as `UaPoolSpend::view_key_export`.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>>
 abstract class UaPqzKey implements RustOpaqueInterface {
   /// The PQZ commands with this handle's key; the whole JSON (at most 1,052,672 bytes), never sized by a query.
@@ -649,8 +733,22 @@ abstract class UaWallet implements RustOpaqueInterface {
     PlatformInt64? coinType,
   });
 
+  /// The payment KEM key of `ua` (32 bytes) for a family at a version.
+  Future<UaPaymentKemKey> paymentKemKey({
+    required List<int> ua,
+    required int family,
+    required BigInt version,
+  });
+
   /// The Polkadot key of the junction path `path` ("" the bare account; ua-rs-native).
   Future<UaKey> polkadotKey({required String path});
+
+  /// The pool's spend handle of `ua` (32 bytes) on `chain_uid` (32) and `token` (20).
+  Future<UaPoolSpend> poolSpend({
+    required List<int> ua,
+    required List<int> chainUid,
+    required List<int> token,
+  });
 
   Future<UaPqzKey> pqzKey({
     required PlatformInt64 account,

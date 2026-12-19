@@ -84,12 +84,15 @@ Glamsterdam; under their rules a 20 KB SSTORE2 blob is ≈ 4.2 M gas.)
 
 **Why a 60 M block, and the outlook.** 60 M is Ethereum mainnet's block gas limit on 2026-10-21 (read over RPC), used as
 the "customer-like" yardstick instead of the testnet's 200 M target; it is not a protocol constant (operators choose it,
-±1/1024 per block). Reported plans: Sepolia raised to 200 M with Glamsterdam (October 2026), Hoodi activates Glamsterdam
-on 2026-10-26 with 200 M, mainnet date open, 300 M floated as a later step (news coverage of the Ethereum Foundation
-announcement — [CCN](https://www.ccn.com/news/crypto/ethereum-glamsterdam-upgrade-testnet-200m-gas-limit/),
-[U.Today](https://u.today/ethereum-eyes-massive-33x-gas-limit-boost-as-glamsterdam-approaches),
-[FinanceFeeds](https://financefeeds.com/ethereum-schedules-glamsterdam-upgrade-on-hoodi-for-october-26-targeting-200-million-gas-limit/);
-no primary EF page read). Larger blocks cost node processing time, state growth (which EIP-8037 prices on purpose),
+±1/1024 per block). Reported plans: Sepolia raised to 200 M with Glamsterdam (October 2026), mainnet date open, 300 M
+floated as a later step (news coverage of the Ethereum Foundation announcement —
+[CCN](https://www.ccn.com/news/crypto/ethereum-glamsterdam-upgrade-testnet-200m-gas-limit/),
+[U.Today](https://u.today/ethereum-eyes-massive-33x-gas-limit-boost-as-glamsterdam-approaches)). Hoodi's Glamsterdam,
+first set for 2026-10-26 with 200 M ([FinanceFeeds](https://financefeeds.com/ethereum-schedules-glamsterdam-upgrade-on-hoodi-for-october-26-targeting-200-million-gas-limit/)),
+was postponed on 2026-10-22 ([EF blog](https://blog.ethereum.org/2026/10/22/glamsterdam-hoodi-delay)) and activated on
+2026-12-15 at 19:12:24 UTC, epoch 143,616, with 200 M announced
+([EF blog 2026-12-01](https://blog.ethereum.org/2026/12/01/glamsterdam-hoodi-reschedule); first Amsterdam block 4,219,717
+read over RPC; correction of 2026-12-16). Larger blocks cost node processing time, state growth (which EIP-8037 prices on purpose),
 sync time and hardware; 200 M blocks were not load-rehearsed on the SCaaS testnet. With 200 M blocks every layout fits
 M = 8, so cost decides, not block fit.
 

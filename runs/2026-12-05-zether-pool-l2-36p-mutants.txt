@@ -1,0 +1,4 @@
+# 36p mutants at commit 162c5e5e0 (name | outcome | test)
+op-hidden-credit-other-recipient | killed | RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \|'; grep -h 'script failed' $M/zetherpool-local.log; rm -rf $M; exit $r
+op-hidden-neg-expects-other | killed | RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \|'; grep -h 'script failed' $M/zetherpool-local.log; rm -rf $M; exit $r
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

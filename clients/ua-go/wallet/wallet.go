@@ -1467,3 +1467,230 @@ func PqzCheckSet(deployed string) error {
 	defer a.done()
 	return call(func() C.ScaasUaStatus { return C.scaas_ua_pqz_check_set(a.str(deployed)) })
 }
+
+// --- the Zether pool (zether-pool L3 Task 25, ZAP-0076): ua-rs's pool command door through libscaas_ua_c. One JSON command
+// per pool call (PoolCommands lists them with their doors), read by ua-rs's bounded reader against its allow-list; keys and
+// signers are handles, never command fields; the proving keys load once from the transcript's bytes. No cryptography here.
+
+// PoolOut is a pool answer's buffer: one call into it (a size query would run the command again, a proof made again).
+const PoolOut = 1 << 20
+
+// PoolSpend is the pool's spend handle of a UA on one (chainUid, token): poolSeed stays in the wallet's store.
+type PoolSpend struct{ h handle }
+
+// PoolView is a viewing handle of the pool (PoolViewImport).
+type PoolView struct{ h handle }
+
+// PaymentKemKey is a payment KEM key (ZAP-0054): its secret stays in the wallet's store.
+type PaymentKemKey struct{ h handle }
+
+func (s *PoolSpend) hd() *handle     { return &s.h }
+func (v *PoolView) hd() *handle      { return &v.h }
+func (k *PaymentKemKey) hd() *handle { return &k.h }
+
+// Close frees the handle (once; the finalizer does it otherwise).
+func (s *PoolSpend) Close()     { s.h.Close() }
+func (v *PoolView) Close()      { v.h.Close() }
+func (k *PaymentKemKey) Close() { k.h.Close() }
+
+// PoolHandles are the handles a pool command may use (nil: none): Signers the keys its `by` (or `signer`) names by position.
+type PoolHandles struct {
+	Signers       []*Key
+	UAKey         *Key
+	ZetherKey     *ZetherKey
+	PaymentKemKey *PaymentKemKey
+}
+
+// PoolKeysLoad loads the pool's proving keys from the transcript's bytes (srs/eip4844-2p15.json), once per process; a later
+// load changes nothing. Another length or a changed byte: UAPoolTranscript.
+func PoolKeysLoad(transcript []byte) error {
+	if err := Load(); err != nil {
+		return err
+	}
+	return call(func() C.ScaasUaStatus { return C.scaas_ua_pool_keys_load(u8(transcript), C.size_t(len(transcript))) })
+}
+
+// PoolCommands is the pool's command list (JSON [{name, doors, fields}]).
+func PoolCommands() (string, error) {
+	if err := Load(); err != nil {
+		return "", err
+	}
+	return outStr(1<<16, func(o unsafe.Pointer, n *C.size_t) C.ScaasUaStatus { return C.scaas_ua_pool_commands((*C.char)(o), n) })
+}
+
+// RegistryCalldata is the registry call of a registration's args (entry, attrs.paymentKems ...): JSON {calldata}.
+func RegistryCalldata(registration string) (s string, err error) {
+	if err = Load(); err != nil {
+		return
+	}
+	var a args
+	defer a.done()
+	return outStr(1<<16, func(o unsafe.Pointer, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_registry_calldata(a.str(registration), (*C.char)(o), n)
+	})
+}
+
+// poolRun is one door call: lead the door's handle (or nil), h the command's handles; its JSON answer.
+func poolRun(lead *handle, cmd, request string, h *PoolHandles,
+	f func(lead unsafe.Pointer, cmd, req *C.char, hc *C.ScaasUaPoolHandles, o *C.char, n *C.size_t) C.ScaasUaStatus) (s string, err error) {
+	if err = Load(); err != nil {
+		return
+	}
+	if h == nil {
+		h = &PoolHandles{}
+	}
+	hs := []*handle{lead, nil, nil, nil}
+	if h.UAKey != nil {
+		hs[1] = &h.UAKey.h
+	}
+	if h.ZetherKey != nil {
+		hs[2] = &h.ZetherKey.h
+	}
+	if h.PaymentKemKey != nil {
+		hs[3] = &h.PaymentKemKey.h
+	}
+	for _, k := range h.Signers {
+		if k == nil { // review B-7: UAArgument, as C++ and Python answer, never a nil dereference
+			return "", &Error{Status: errArgument, Code: "UAArgument", Detail: "a pool signer is nil"}
+		}
+		hs = append(hs, &k.h)
+	}
+	var a args
+	defer a.done()
+	err = useAll(func(ps []unsafe.Pointer) error {
+		n := len(ps) - 4
+		arr := (*[1 << 16]*C.ScaasUaKey)(C.malloc(C.size_t(n+1) * C.size_t(unsafe.Sizeof(uintptr(0)))))
+		defer C.free(unsafe.Pointer(arr))
+		for i, p := range ps[4:] {
+			arr[i] = kp(p)
+		}
+		hc := C.ScaasUaPoolHandles{signers: &arr[0], n_signers: C.size_t(n), ua_key: kp(ps[1]),
+			zether_key: (*C.ScaasUaZetherKey)(ps[2]), payment_kem_key: (*C.ScaasUaPaymentKemKey)(ps[3])}
+		// review B-6: one call into PoolOut bytes; an answer past it is UABuffer, never the command run again at the size
+		// asked (a proof or a signature made again)
+		buf := make([]byte, PoolOut)
+		on := C.size_t(PoolOut)
+		if err := call(func() C.ScaasUaStatus {
+			return f(ps[0], a.str(cmd), a.str(request), &hc, (*C.char)(unsafe.Pointer(&buf[0])), &on)
+		}); err != nil {
+			return err
+		}
+		s = string(buf[:on-1]) // on counts the NUL
+		return nil
+	}, hs...)
+	return
+}
+
+// PoolCall is a free pool command (door 1) on request (named fields): its JSON answer.
+func PoolCall(cmd, request string, h *PoolHandles) (string, error) {
+	return poolRun(nil, cmd, request, h, func(_ unsafe.Pointer, c, r *C.char, hc *C.ScaasUaPoolHandles, o *C.char, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_call(c, r, hc, o, n)
+	})
+}
+
+// PoolSpend is the pool's spend handle of ua on (chainUid, token) (ZAP-0053).
+func (w *Wallet) PoolSpend(ua, chainUID [32]byte, token [20]byte) (*PoolSpend, error) {
+	var s *C.ScaasUaPoolSpend
+	if err := w.h.use(func(p unsafe.Pointer) error {
+		return call(func() C.ScaasUaStatus {
+			return C.scaas_ua_wallet_pool_spend(wp(p), (*C.uint8_t)(&ua[0]), (*C.uint8_t)(&chainUID[0]), (*C.uint8_t)(&token[0]), &s)
+		})
+	}); err != nil {
+		return nil, err
+	}
+	return track(&PoolSpend{h: handle{p: unsafe.Pointer(s), free: func(p unsafe.Pointer) { C.scaas_ua_pool_spend_free((*C.ScaasUaPoolSpend)(p)) }}}), nil
+}
+
+// Call is a spend command (door 2): its JSON answer.
+func (s *PoolSpend) Call(cmd, request string, h *PoolHandles) (string, error) {
+	return poolRun(&s.h, cmd, request, h, func(l unsafe.Pointer, c, r *C.char, hc *C.ScaasUaPoolHandles, o *C.char, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_spend_call((*C.ScaasUaPoolSpend)(l), c, r, hc, o, n)
+	})
+}
+
+// PoolViewKeyMax is a view key's export buffer (SCAAS_UA_POOL_VIEW_KEY_MAX).
+const PoolViewKeyMax = 78042
+
+// viewKey is poolViewKeyExport's bytes (request with confirmed, the shown check) into a buffer of PoolViewKeyMax: a secret
+// the caller wipes (Wipe); never in a JSON answer.
+func viewKey(h *handle, request string, f func(p unsafe.Pointer, req *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus) ([]byte, error) {
+	if err := Load(); err != nil {
+		return nil, err
+	}
+	var a args
+	defer a.done()
+	buf := make([]byte, PoolViewKeyMax)
+	n := C.size_t(PoolViewKeyMax)
+	if err := h.use(func(p unsafe.Pointer) error {
+		return call(func() C.ScaasUaStatus { return f(p, a.str(request), u8(buf), &n) })
+	}); err != nil {
+		Wipe(buf)
+		return nil, err
+	}
+	return buf[:n:n], nil
+}
+
+// ViewKeyExport is a view key's bytes (poolViewKeyExport's fields, confirmed the check Call showed): the caller wipes them.
+func (s *PoolSpend) ViewKeyExport(request string) ([]byte, error) {
+	return viewKey(&s.h, request, func(p unsafe.Pointer, r *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_spend_view_key_export((*C.ScaasUaPoolSpend)(p), r, o, n)
+	})
+}
+
+// ViewKeyExport is a view key below this handle's tier, as PoolSpend.ViewKeyExport.
+func (v *PoolView) ViewKeyExport(request string) ([]byte, error) {
+	return viewKey(&v.h, request, func(p unsafe.Pointer, r *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_view_view_key_export((*C.ScaasUaPoolView)(p), r, o, n)
+	})
+}
+
+// PoolViewImport imports a view key: key its bytes (a secret the caller wipes; never in the JSON) and request
+// {named, kemRecords}; the viewing handle and the import's JSON answer.
+func PoolViewImport(key []byte, request string) (*PoolView, string, error) {
+	if err := Load(); err != nil {
+		return nil, "", err
+	}
+	var a args
+	defer a.done()
+	var v *C.ScaasUaPoolView
+	buf := make([]byte, PoolOut)
+	n := C.size_t(PoolOut)
+	if err := call(func() C.ScaasUaStatus {
+		return C.scaas_ua_pool_view_import(u8(key), C.size_t(len(key)), a.str(request), &v, (*C.char)(unsafe.Pointer(&buf[0])), &n)
+	}); err != nil {
+		return nil, "", err
+	}
+	pv := track(&PoolView{h: handle{p: unsafe.Pointer(v), free: func(p unsafe.Pointer) { C.scaas_ua_pool_view_free((*C.ScaasUaPoolView)(p)) }}})
+	return pv, string(buf[:n-1]), nil
+}
+
+// Call is a viewing command (doors 4 and 8, as the handle's tier allows): its JSON answer.
+func (v *PoolView) Call(cmd, request string, h *PoolHandles) (string, error) {
+	return poolRun(&v.h, cmd, request, h, func(l unsafe.Pointer, c, r *C.char, hc *C.ScaasUaPoolHandles, o *C.char, n *C.size_t) C.ScaasUaStatus {
+		return C.scaas_ua_pool_view_call((*C.ScaasUaPoolView)(l), c, r, hc, o, n)
+	})
+}
+
+// PaymentKemKey is the payment KEM key of ua, family (1 or 2) and version (ZAP-0054).
+func (w *Wallet) PaymentKemKey(ua [32]byte, family uint8, version uint64) (*PaymentKemKey, error) {
+	var k *C.ScaasUaPaymentKemKey
+	if err := w.h.use(func(p unsafe.Pointer) error {
+		return call(func() C.ScaasUaStatus {
+			return C.scaas_ua_wallet_payment_kem_key(wp(p), (*C.uint8_t)(&ua[0]), C.uint8_t(family), C.uint64_t(version), &k)
+		})
+	}); err != nil {
+		return nil, err
+	}
+	return track(&PaymentKemKey{h: handle{p: unsafe.Pointer(k), free: func(p unsafe.Pointer) { C.scaas_ua_payment_kem_key_free((*C.ScaasUaPaymentKemKey)(p)) }}}), nil
+}
+
+// Public is the key's kemPk (KemPkLen bytes) and kemPkHash (keccak256 of it, the registered word).
+func (k *PaymentKemKey) Public() (pk []byte, hash [32]byte, err error) {
+	pk = make([]byte, KemPkLen)
+	err = k.h.use(func(p unsafe.Pointer) error {
+		return call(func() C.ScaasUaStatus {
+			return C.scaas_ua_payment_kem_pk((*C.ScaasUaPaymentKemKey)(p), u8(pk), (*C.uint8_t)(&hash[0]))
+		})
+	})
+	return
+}

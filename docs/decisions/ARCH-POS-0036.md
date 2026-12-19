@@ -7,7 +7,8 @@
 | Work | Writer |
 |---|---|
 | Every spec, and every fix or rewrite of a spec (a review's findings included) | Fable |
-| Code inventories, research notes that collect facts, plans built from a settled spec, fixes of well-defined findings, doc edits | Opus |
+| Plans for layers L3 to L7, the node and the verifier service | Fable |
+| Code inventories, research notes that collect facts, other plans built from a settled spec, fixes of well-defined findings, doc edits | Opus |
 | Code written from a plan, red test first | Opus (audited by Fable afterwards) |
 | Review, audit, adjudication | Fable, a fresh agent that did not write the work; Codex as well where the review rules call for it |
 
@@ -22,4 +23,5 @@ and most new P2 came from interface detail the fixes themselves added; Fable as 
 work whose errors lose value or leak secrets.
 **Source.** Owner 2026-12-02 (through the controller): if a spec still fails review and must be rewritten, Fable writes it
 and another Fable agent reviews it; the owner approved the table above, asked that it always apply, and then widened the
-first row: every spec is written by Fable.
+first row: every spec is written by Fable. Owner 2026-12-08: the plans for layers L3 to L7, the node and the verifier service are written by Fable
+too; the other plans stay with Opus, and a plan is reviewed by a fresh Fable agent (then Codex for cryptography).

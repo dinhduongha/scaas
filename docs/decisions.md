@@ -118,6 +118,10 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0033](decisions/ARCH-POS-0033.md) | Gas under EIP-8037: regular gas against the transaction cap, regular + state against the block; every contract measured again | current | yes |
 | [ARCH-POS-0034](decisions/ARCH-POS-0034.md) | Language bindings support a floor version per language, chosen once | current | yes |
 | [ARCH-POS-0035](decisions/ARCH-POS-0035.md) | The node and the verifier service are specified separately; client and pool behaviour lives in the pool spec | current | yes |
+| [ARCH-POS-0042](decisions/ARCH-POS-0042.md) | Rule indexes by domain and layer; the specs README's layer table points to them | open | no |
+| [ARCH-POS-0043](decisions/ARCH-POS-0043.md) | A round's gates per task are minimal; sweeps, pins and other sets run once per group of tasks | current | yes |
+| [ARCH-POS-0044](decisions/ARCH-POS-0044.md) | Falcon verify precompiles in the PQZ plugin, and one decider for the deploy of the five PQ verify kinds | current | yes |
+| [ARCH-POS-0045](decisions/ARCH-POS-0045.md) | The node and the verifier service deploy as one compose bundle: two images, two containers, the verdict key in the verifier's only | current | yes |
 
 ## 2. Node — General
 
@@ -265,6 +269,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-GW-0007](decisions/NODE-GW-0007.md) | Every SCaaS contract bound to the chain's chain_uid | current | no |
 | [NODE-GW-0008](decisions/NODE-GW-0008.md) | A job submission's body cap fits the largest PQZ debit, on every chain | current | no |
 | [NODE-GW-0080](decisions/NODE-GW-0080.md) | Three intake doors with trust levels | superseded | yes |
+| [NODE-GW-0010](decisions/NODE-GW-0010.md) | One gateway route takes the standalone registry writes of a registered UA | superseded | no |
 
 ## 8. Node — Admin and auth
 
@@ -797,6 +802,8 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-UA-0070](decisions/CTR-UA-0070.md) | The registry line: up to 16 generations, one walk `holderOf`, every lookup read where the record is held | current | yes |
 | [CTR-UA-0071](decisions/CTR-UA-0071.md) | A record's PQZ attachment lives at its PQZ home: the oldest generation from its holder to the reader with `0x0142` | current | yes |
 | [CTR-UA-0072](decisions/CTR-UA-0072.md) | Every generation carries the walked views; the walked interface is frozen; predecessors are trusted fully | current | yes |
+| [CTR-UA-0076](decisions/CTR-UA-0076.md) | `fndsa512-multi`: a Falcon-only group kind on one aggregate proof; the core and the precompile are built first | current | yes |
+| [CTR-UA-0077](decisions/CTR-UA-0077.md) | `fndsa512-multi`: a member's key is its own registry blob; the group's member list is pages of blob addresses in member-index order | current | yes |
 
 ## 25. Contracts — Post-quantum Zether
 
@@ -912,6 +919,17 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0044](decisions/CTR-PQZ-0044.md) | PQZH (Ligero): the proven soundness regime, what its 128 bits count, and zero knowledge | current | yes |
 | [CTR-PQZ-0080](decisions/CTR-PQZ-0080.md) | PqzMetaTx: own mixin with op arguments sliced from calldata | superseded | yes |
 | [CTR-PQZ-0081](decisions/CTR-PQZ-0081.md) | The PQZ verifier runs as a service with two transports: direct, and an external store as a mailbox | current | yes |
+| [CTR-PQZ-0045](decisions/CTR-PQZ-0045.md) | `fndsa512-multi`: the statement of the aggregate proof | current | no |
+| [CTR-PQZ-0046](decisions/CTR-PQZ-0046.md) | `fndsa512-multi`: the round-3 adaptation of Aerie and the security statement | current | no |
+| [CTR-PQZ-0047](decisions/CTR-PQZ-0047.md) | `fndsa512-multi`: the proof format and its size bound | current | no |
+| [CTR-PQZ-0048](decisions/CTR-PQZ-0048.md) | `fndsa512-multi`: the parameters are Aerie's, and what the source says is missing | current | no |
+| [CTR-PQZ-0049](decisions/CTR-PQZ-0049.md) | `fndsa512-multi`: Aerie and Akita are vendored at a pin, changed only by patch files, and their lock is held | current | no |
+| [CTR-PQZ-0050](decisions/CTR-PQZ-0050.md) | `fndsa512-multi`: one crate, `verify` always and `prove` behind a feature, native and wasm32 | current | no |
+| [CTR-PQZ-0051](decisions/CTR-PQZ-0051.md) | `fndsa512-multi`: the `pqz-ffi` export is deterministic, bounded and set-independent | current | no |
+| [CTR-PQZ-0052](decisions/CTR-PQZ-0052.md) | The precompile `FNDSA_MULTI` at `0x…5caa0f02`: input layout, the one failed call, `OP_SELFTEST`, and it stays once active | current | no |
+| [CTR-PQZ-0053](decisions/CTR-PQZ-0053.md) | `FNDSA_MULTI` gas: a row per padded size plus a charge per input word, from `op`, `count` and the length only; keep and no rise | current | no |
+| [CTR-PQZ-0054](decisions/CTR-PQZ-0054.md) | `fndsa512-multi`: one vector file from one generator; negatives name their refusal; the calibration corpus is generated and valid only | current | no |
+| [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
 
 ## 26. Networks — common model
 
@@ -1567,6 +1585,7 @@ The rules are in [clients/scaas-sdk.md](clients/scaas-sdk.md); the design is the
 | [CLI-QR-0006](decisions/CLI-QR-0006.md) | Export as PNG or SVG for one QR, as a numbered PNG set or an animated APNG for several, as a text file; import from text, image files and the camera | current | yes |
 | [CLI-QR-0007](decisions/CLI-QR-0007.md) | A scanned QR is untrusted: never signed on scan, reviewed and quoted in full, chain mismatch refused, expiry shown and capped, replay as the contracts rule, nothing decrypted, no secret in any payload, `link` only in its own flow | current | no |
 | [CLI-QR-0008](decisions/CLI-QR-0008.md) | QR vectors in `smartcontracts/vectors/qr/`, generated by clientkeys and read by `scaas-qr` and the SDK | current | yes |
+| [CLI-SDK-0038](decisions/CLI-SDK-0038.md) | Proposal, not ruled: before the holder confirms a confidential operation, no request in any layer depends on the preview | open | no |
 
 ## 42. Clients — terminal UI (`scaas-tui`)
 

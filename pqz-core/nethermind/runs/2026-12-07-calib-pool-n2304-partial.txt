@@ -1,0 +1,31 @@
+# PARTIAL — STOPPED BY THE OWNER (2026-12-07, ~10:50 local), after 13 of the 46 pool rows at n2304-kmax4096.
+# NOT USED to move any pin, ceiling or price: no schedule, no poolSelftestGas, no engine-pqz.json was written.
+# Task 30 Step 1 (pqz-pool L1), `scripts/capped pqz-core/nethermind/calibrate.sh pooll1 --ops 8,9,10,11,12,13,14` in
+# scaas/nethermind-pqz:2.2.0-pooll1-calib (from ccec29530, library of 2174db87f); machine paused for it (other
+# builders stopped), load before 3.26 / 9.86 / 12.05 (falling), about 1.5-1.9 during. Started 09:41:43 local.
+# Every measured row is above its call-14 ceiling by more than 1,000,000 (2-5x); the owner ruled: stop, find the
+# cause first (runs/2026-12-07-pool-gap-diagnosis.txt). Calibrate's stdout as printed (the run file is written at the
+# end only); the last verdict cells are cut where the process stopped. UNAUDITED.
+# P6f calibration (2026-12-07-calib-ops891011121314) 2026-12-07 02:41:44Z  host 6c5d9b9d4e0d  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea; n = 1000 per set; cold self-test 200 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.023, n 10000) ⇒ 0.373 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 0: 
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | peak MiB | figure (call 14) | verdict (Task 30 Step 2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 8 | 0217a990 | 37424 | NOTE-IN A0C1L0U0 p2 | 1 | 42.508 | 46.731 | 7.375 | proof bit flips (1000) | 46.731 | 17,416,000 | 690.812 | 7825-margin 8,281,988 (NOTE-IN A0C0L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 8 | 1ac4d8e7 | 37424 | NOTE-IN A0C0L0U0 mds + NOTE-IN A0C1L0U0 mds | 2 | 41.549 | 48.971 | 32.570 | pool negatives (32) | 48.971 | 18,250,000 | 692.516 | 7825-margin 6,759,268 (NOTE-IN A0C0L0U0 mds) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.322 | 108.719 | 89.656 | stmt last word (1) | 108.719 | 40,517,000 | 923.160 | 7825-margin 8,525,908 (WITHDRAW A0C0L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.365 | 111.802 | 84.101 | stmt last word (1) | 111.802 | 41,666,000 | 786.523 | 7825-margin 8,491,604 (WITHDRAW A0C1L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.534 | 109.187 | 119.019 | stmt last word (1) | 119.019 | 44,356,000 | 893.609 | 7825-margin 8,180,308 (WITHDRAW A1C0L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.221 | 109.124 | 85.452 | proof bit flips (1000) | 109.124 | 40,668,000 | 755.621 | 7825-margin 8,491,604 (WITHDRAW A0C0L1U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.306 | 108.911 | 92.305 | stmt last word (1) | 108.911 | 40,588,000 | 894.117 | 7825-margin 8,146,004 (WITHDRAW A1C1L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.279 | 109.935 | 86.093 | proof bit flips (1000) | 109.935 | 40,970,000 | 724.980 | 7825-margin 8,491,604 (WITHDRAW A0C1L1U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.353 | 109.590 | 87.669 | pool negatives (1) | 109.590 | 40,841,000 | 877.902 | 7825-margin 8,146,004 (WITHDRAW-COMMIT A1C0L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 102.307 | 109.887 | 105.203 | stmt last word (1) | 109.887 | 40,952,000 | 708.852 | 7825-margin 8,146,004 (WITHDRAW A1C0L1U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 97.120 | 108.377 | 90.857 | pool negatives (1) | 108.377 | 40,390,000 | 884.324 | 7825-margin 8,111,188 (WITHDRAW-COMMIT A1C1L0U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |
+| 9 | 0217a990 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 97.713 | 103.015 | 94.344 | pool negatives (2) | 103.015 | 38,391,000 | 715.473 | 7825-margin 8,111,188 (WITHDRAW A1C1L1U0 p2) | above ceiling + 1,000,000: to owner (ARCH-POS-18) |

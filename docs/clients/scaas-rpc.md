@@ -271,6 +271,20 @@ kept as bytes, and a revert is a refusal by name, never a signature (owner 2026-
 operator trusts that fewer than ⌊n/2⌋ + 1 endpoints lie together (`n = 2` detects one liar and tolerates no failure; tolerance of
 one needs `n ≥ 3`).
 
+**A list of verifiers** (the caller's side, `node::VerifierClient`; owner 2026-12-16,
+[VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014) "Callers"; **BUILT** on branch `verifier-pq-sign`,
+UNAUDITED, `tests/node.rs`). Under `strict_majority` both routes, `verdict` and `probe`, compare an answer by its `pqzVerdict`
+without `validUntil`, never by its signature bytes (an ML-DSA signature is randomized, so honest replicas of one key differ), and
+return the group's answer with the median `validUntil`; an answer whose `pqzVerdict` lacks a field of the `PqzVerdict` type or holds
+one unreadable as its type, or that has no `pqzVerdictSig` of the `UASig` shape beside it (`keyData` hex, `signature` non-empty
+hex, `members` an array; its bytes never compared), is `AnswerMalformed`, never a vote. The fields are compared as the replicas
+spell them: replicas of one service version spell alike, and two spellings of one value do not agree (fails closed).
+**Known limit, accepted** (controller call 2026-12-16, owner away, the owner may override; review OQ-1): one replica whose
+`pqzVerdictSig` is well-formed but whose signature is wrong can become the returned median answer. The caller's check refuses it
+and the caller retries; this is liveness only, never a wrong acceptance (verification stays the caller's, owner ruling 6 of
+VS-0014). A possible later fix: return the agreeing group, median first, for the caller to verify in turn (a new
+`VerifierClient` surface, not built).
+
 ## 8. Errors
 
 Named, stable codes; the names shared with the app's endpoint lists are the same names.

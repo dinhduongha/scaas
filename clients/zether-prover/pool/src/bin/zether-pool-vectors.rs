@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit;
-use zether_pool::circuit::withdraw::{self, Variant, WithdrawWit};
+use zether_pool::circuit::withdraw::{self, WithdrawWit};
 use zether_pool::forged::{self, Alias};
 use zether_pool::keys::{self, KeyRow};
 use zether_pool::note;
@@ -30,9 +30,11 @@ use zether_pool::sigma::{
     WithdrawStmt,
 };
 use zether_pool::strict::{self, Check};
-use zether_pool::tree::Tree;
+use zether_pool::tree::{zeros, Tree, DEPTH};
 
-use zether_pool::kat::{ragequit_case, SRS_SEED};
+use zether_pool::kat::{
+    domain, dstmt, ragequit_case, var, withdraw_wit, wstmt, D, SRS_SEED, V, W, X_S,
+};
 const SRS: &str = "test-insecure";
 
 fn hx(b: &[u8]) -> String {
@@ -53,15 +55,6 @@ fn f(x: u64) -> Fr {
 
 fn sha(b: &[u8]) -> String {
     hex::encode(Sha256::digest(b))
-}
-
-fn var(id: u8) -> Variant {
-    Variant {
-        hidden: id & 8 != 0,
-        creator: id & 4 != 0,
-        association: id & 2 != 0,
-        link: id & 1 != 0,
-    }
 }
 
 // ---- the files, in the order they are made; each names the files it reads ----
@@ -97,14 +90,6 @@ impl Gen {
             .insert(name, serde_json::to_string_pretty(&o).unwrap() + "\n");
         eprintln!("[vectors] {name}: made");
         self.order.push(name);
-    }
-}
-
-fn domain() -> Domain {
-    Domain {
-        chain_uid: [0x24; 32],
-        chain_id: 22_779,
-        token: [0x5f; 20],
     }
 }
 
@@ -212,7 +197,125 @@ fn trees_body() -> Value {
     }
     let (sib, bits) = t.path(2).unwrap();
     json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits},
-        "association": association_body()})
+        "association": association_body(), "asp": asp_body(), "olderRoot": older_root_body()})
+}
+
+/// Zether pool L3 Task 2 (ZAP-0026, ZAP-0079; Codex L3L4 A-5): an ASP list in non-deposit order at sparse positions,
+/// its root rebuilt densely (an empty leaf at every position the list leaves out), a member's position and siblings,
+/// the path the same labels in deposit order would give (which does not verify against the ASP's root), and `rows`
+/// (review C-6, RFP-0001, RFP-0008: a mixed list every reader runs through the call `poolAspTree`): each a call's
+/// `list` and optional `label` with its outcome, the root and the label's path (`null` for a label the list does not
+/// name) when accepted; a list naming one position twice is refused (`Argument`) beside the same list without it.
+fn asp_body() -> Value {
+    let labels = [0x1abe1u64, 0x1abe2, 0x1abe3, 0x1abe4, 0x1abe5].map(f);
+    let list = [
+        (9u32, labels[3]),
+        (2, labels[0]),
+        (12, labels[4]),
+        (5, labels[1]),
+    ];
+    let dense = |list: &[(u32, Fr)]| {
+        let top = list.iter().map(|e| e.0).max().unwrap();
+        let mut t = Tree::new();
+        for p in 0..=top {
+            let leaf = list
+                .iter()
+                .find(|e| e.0 == p)
+                .map_or(Fr::zero(), |e| note::assoc_leaf(e.1));
+            t.insert(leaf).unwrap();
+        }
+        t
+    };
+    let entries = |list: &[(u32, Fr)]| {
+        list.iter()
+            .map(|(p, l)| json!({"position": p, "label": fr(l)}))
+            .collect::<Vec<_>>()
+    };
+    let t = dense(&list);
+    let member = list[3];
+    let (sib, bits) = t.path(member.0).unwrap();
+    let mut by_deposit = Tree::new();
+    for l in &labels[..2] {
+        by_deposit.insert(note::assoc_leaf(*l)).unwrap();
+    }
+    let (dsib, _) = by_deposit.path(1).unwrap();
+    let dup = [(9u32, labels[3]), (2, labels[0]), (9, labels[2])];
+    let path = |position: u32, sib: &[Fr]| json!({"position": position, "siblings": sib.iter().map(fr).collect::<Vec<_>>()});
+    let accept = |name: &str, list: &[(u32, Fr)], label: Option<Fr>, root: &Value, at: Value| {
+        let mut r = json!({"name": name, "list": entries(list), "outcome": "accept", "root": root, "path": at});
+        if let Some(l) = label {
+            r["label"] = json!(fr(&l));
+        }
+        r
+    };
+    let last = last_position_body();
+    let last_label = f(0x1abe6);
+    let last_sib: Vec<Fr> = zeros()[..DEPTH].to_vec();
+    let root = json!(fr(&t.root()));
+    let rows = vec![
+        accept("member", &list, Some(member.1), &root, path(member.0, &sib)),
+        accept("unnamed-label", &list, Some(labels[2]), &root, Value::Null),
+        accept("no-label", &list, None, &root, Value::Null),
+        json!({"name": "duplicate", "list": entries(&dup), "outcome": "Argument"}),
+        accept(
+            "duplicateTwin",
+            &dup[..2],
+            None,
+            &json!(fr(&dense(&dup[..2]).root())),
+            Value::Null,
+        ),
+        accept(
+            "lastPosition",
+            &[(u32::MAX, last_label)],
+            Some(last_label),
+            &last["root"],
+            path(u32::MAX, &last_sib),
+        ),
+    ];
+    json!({
+        "list": entries(&list),
+        "root": fr(&t.root()),
+        "member": {"label": fr(&member.1), "position": member.0, "siblings": sib.iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
+        "depositOrder": {"label": fr(&labels[1]), "position": 1, "siblings": dsib.iter().map(fr).collect::<Vec<_>>(),
+            "note": "the deposit-order path of the member's label: it does not verify against the ASP's root"},
+        "rows": rows,
+        "lastPosition": last,
+    })
+}
+
+/// Spec fix of 2026-12-14 (C-5; ZAP-0076: the ASP calls are sparse): a one-record list at position `2^32 − 1`. Every
+/// index bit is 1, so each sibling is the empty subtree of its height and the root folds the leaf under them; built
+/// from that definition, never from a dense tree of `2^32` leaves.
+fn last_position_body() -> Value {
+    let label = f(0x1abe6);
+    let z = zeros();
+    let mut root = note::assoc_leaf(label);
+    for zh in &z[..DEPTH] {
+        root = hash2(tag::NODE, *zh, root);
+    }
+    let bits = vec![true; DEPTH];
+    json!({
+        "list": [{"position": u32::MAX, "label": fr(&label)}],
+        "root": fr(&root),
+        "member": {"label": fr(&label), "position": u32::MAX, "siblings": z[..DEPTH].iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
+    })
+}
+
+/// Zether pool L3 Task 2 (ZAP-0007, ZAP-0076; Codex L3L4 A-5): a path under an older root of the ring, from the pages as
+/// they stood at that root: the five inserts of `inserts`, index 2's path at 4 leaves against the root at 4 leaves,
+/// beside the root at 5 leaves, which it does not reach.
+fn older_root_body() -> Value {
+    let mut t = Tree::new();
+    for i in 0..4u64 {
+        t.insert(f(100 + i)).unwrap();
+    }
+    let (sib, bits) = t.path(2).unwrap();
+    let older = t.root();
+    t.insert(f(104)).unwrap();
+    json!({"leaves": 4, "index": 2, "leaf": fr(&f(102)), "root": fr(&older),
+        "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits, "currentLeaves": 5, "currentRoot": fr(&t.root())})
 }
 
 /// The association tree (review Z-23, Codex X-10): three labels' `hash2(ASSOC, label, 0)` leaves, the exclusion of
@@ -260,74 +363,6 @@ fn association_body() -> Value {
 
 // ---- witnesses ----
 
-const V: u64 = 1_000;
-const W: u64 = 600;
-const FEE: u64 = 15;
-
-/// An honest note for withdraw variant `id` (the tests' case): `LINEAGE` or `CREATOR` (not passed on, kept), its
-/// label's association leaf at index 1.
-fn withdraw_wit(id: u8) -> WithdrawWit {
-    let v = var(id);
-    let (ask, d, nk, rho, label) = (f(0xa5c), f(0xd1), f(0x5eed), f(7), f(0x1abe1));
-    let a = note::owner(note::ivk(note::ak(ask), nk), d);
-    let mut t = Tree::new();
-    for i in 0..5u64 {
-        t.insert(if i == 2 {
-            note::leaf(V, label, note::pair_right(false, a, rho))
-        } else {
-            f(100 + i)
-        })
-        .unwrap();
-    }
-    let mut at = Tree::new();
-    for i in 0..3u64 {
-        at.insert(if i == 1 {
-            note::assoc_leaf(label)
-        } else {
-            f(200 + i)
-        })
-        .unwrap();
-    }
-    let _ = v;
-    WithdrawWit {
-        v: V,
-        w: W,
-        label,
-        ask,
-        d,
-        nk,
-        rho,
-        rho2: f(8),
-        path: t.path(2).unwrap().0,
-        index: 2,
-        asp_path: at.path(1).unwrap().0,
-        asp_index: 1,
-        rho2_free: f(9),
-        a2: f(0xa2),
-        ..WithdrawWit::default()
-    }
-}
-
-fn wstmt(valid_until: u64) -> WithdrawStmt {
-    WithdrawStmt {
-        domain: domain(),
-        pool_id: f(0x9001),
-        leg: 2,
-        recipient: sigma::zether_ua(&(G1Affine::generator() * f(0x7ecf)).into_affine()),
-        relayer: [0x22; 32],
-        fee: FEE,
-        valid_until,
-        delivery_hash: [0; 32],
-        y_rcpt: (G1Affine::generator() * f(0x7ecf)).into_affine(),
-        y_a: Some((G1Affine::generator() * f(0xa0d1)).into_affine()),
-        key_epoch: 3,
-        credit_copy: true,
-    }
-}
-
-const X_S: u64 = 0x5_0005;
-const D: [u8; 32] = [0xd5; 32];
-
 /// `refusedAt`'s link and equation (`"credit 5 cCpW"` → `(Credit, 5)`).
 fn refused_at(eq: &str) -> sigma::Skip {
     let mut w = eq.split(' ');
@@ -374,21 +409,6 @@ fn isolated_withdraw(
         "{eq}: not isolated"
     );
     json!(format!("{e:?}"))
-}
-
-fn dstmt(v: u64) -> DepositStmt {
-    let g = G1Affine::generator();
-    let h = (g * f(0x4a11)).into_affine();
-    DepositStmt {
-        domain: domain(),
-        digest: D,
-        h_pool: h,
-        c_out: (g * f(v) + h * f(X_S)).into_affine(),
-        d_out: (g * f(X_S)).into_affine(),
-        label: f(0x1abe1),
-        depositor: [0x33; 32],
-        entry_ref: [0x44; 32],
-    }
 }
 
 // ---- the JSON of the calls' outputs ----
@@ -515,7 +535,7 @@ impl Gen {
         let mut proofs = vec![];
         let mut wrong = vec![];
         for id in 0..16u8 {
-            let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
+            let (st, o, _) = self.withdraw(id, withdraw_wit(), 40 + id, Forge::default());
             assert_eq!(
                 sigma::verify_withdraw(self.vk(id), var(id), &st, &o),
                 Ok(())
@@ -615,7 +635,7 @@ impl Gen {
         );
         self.put(
             "trees.json",
-            "ZAP-7: the empty root, inserts with their roots and frontier, a path.",
+            "ZAP-7: the empty root, inserts with their roots and frontier, a path; ZAP-26: an ASP list's root, a member's path, the duplicate-position refusal (L3 Task 2); a path under an older ring root.",
             &["poseidon.json"],
             trees_body(),
             dir,
@@ -650,7 +670,7 @@ impl Gen {
             ki, json!({"rows": proofs, "wrongLength": wrong}), dir);
 
         // Σ links and PoKs: honest per role, a negative per equation, condition 4 per link
-        let (wst, wo, wt) = self.withdraw(9, withdraw_wit(9), 60, Forge::default());
+        let (wst, wo, wt) = self.withdraw(9, withdraw_wit(), 60, Forge::default());
         // the hidden credit without the auditor's copy (review Z-32, Codex A-17): cWa = dWa = a3 = a4 = O, zT = 0
         let nst = WithdrawStmt {
             credit_copy: false,
@@ -660,7 +680,7 @@ impl Gen {
             self.pk(8),
             var(8),
             &nst,
-            withdraw_wit(8),
+            withdraw_wit(),
             Some([74; 32]),
             Forge::default(),
         )
@@ -682,7 +702,7 @@ impl Gen {
             Ok(())
         );
         let neg = |g: &Gen, id: u8, seed: u8, forge: Forge, name: &str, eq: &str| {
-            let (st, o, _) = g.withdraw(id, withdraw_wit(id), seed, forge);
+            let (st, o, _) = g.withdraw(id, withdraw_wit(), seed, forge);
             let err = isolated_withdraw(g.vk(id), id, &st, &o, eq);
             let mut v = withdraw_json(id, &st, &o, seed);
             v["name"] = json!(name);
@@ -710,7 +730,7 @@ impl Gen {
         dmis["error"] = err;
         dmis["name"] = json!("cp_value_mismatch_deposit");
         dmis["refusedAt"] = json!("deposit 2 cCp");
-        let mut w2 = withdraw_wit(8);
+        let mut w2 = withdraw_wit();
         w2.w = W - 9;
         let mut credit_mis = {
             let (st, o, _) = self.withdraw(
@@ -729,7 +749,7 @@ impl Gen {
         };
         credit_mis["name"] = json!("cp_value_mismatch_credit");
         credit_mis["refusedAt"] = json!("credit 5 cCpW");
-        let mut w3 = withdraw_wit(1);
+        let mut w3 = withdraw_wit();
         w3.label = f(0x1abe2);
         let mut audit_mis = {
             let (st, o, _) = self.withdraw(
@@ -911,8 +931,8 @@ impl Gen {
         };
         // aliasNullifier under withdraw keys too (review Z-29): circuit 0 and the hidden circuit 8, `nf` at input 1
         let walias = |g: &Gen, id: u8, seed: u8| {
-            let (_, o, _) = g.withdraw(id, withdraw_wit(id), seed, Forge::default());
-            let (c, cm) = withdraw::build(var(id), &o.public, Some(withdraw_wit(id))).unwrap();
+            let (_, o, _) = g.withdraw(id, withdraw_wit(), seed, Forge::default());
+            let (c, cm) = withdraw::build(var(id), &o.public, Some(withdraw_wit())).unwrap();
             let x = forged::alias(g.pk(id), &c, &cm, Alias::Public(1), [seed; 32]).unwrap();
             assert_eq!(x.stmt[32..64], forged::plus_r(&o.public.nf));
             fx(g, x, Alias::Public(1), "aliasNullifier", id)
@@ -936,7 +956,7 @@ impl Gen {
         .unwrap();
         let (st1, o1, _) = self.withdraw(
             1,
-            withdraw_wit(1),
+            withdraw_wit(),
             71,
             Forge {
                 cp_on_nf: Some(f(0xde17a)),
@@ -1063,27 +1083,8 @@ const NAMES: [&str; 12] = [
 /// verified when made. `keys-release.json` (written by `zether-pool-setup keys`) is the input: its rows must equal the
 /// keys made here and `keys::POOL_KEY_DIGESTS`. Writes or checks `proofs-release.json`.
 fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
-    let b = read_file(transcript, &transcript.display().to_string())?;
-    let digest: [u8; 32] = Sha256::digest(&b).into();
-    if digest != setup::POOL_TRANSCRIPT_SHA256 {
-        return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
-    }
-    let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
-    drop(b);
-    eprintln!("[vectors] release: transcript ok, making the 19 keys");
+    let (powers, digest, keys_file) = release_string(transcript, dir)?;
     let g = Gen::of(powers);
-    let rows = keys::keys(&g.powers).map_err(|e| format!("{e:?}"))?;
-    let keys_file = keys::rows_json(&rows, &g.powers) + "\n";
-    let on_disk = read_in(dir, "keys-release.json")?;
-    if on_disk != keys_file.as_bytes() {
-        return Err("MISMATCH keys-release.json".into());
-    }
-    for r in &rows {
-        if r.digest != keys::POOL_KEY_DIGESTS[r.circuit_id as usize] {
-            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{}]", r.circuit_id));
-        }
-    }
-    eprintln!("[vectors] release: keys equal keys-release.json and POOL_KEY_DIGESTS; proving");
     let (mut proofs, _) = g.proof_rows();
     for p in &mut proofs {
         p["srs"] = json!("release");
@@ -1114,29 +1115,772 @@ fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The release string, refused by name before any proof (`release` and every `release <entry>`, one code path; the
+/// Zether pool L2 plan's Task 31 Step 0): the transcript's sha256 is `POOL_TRANSCRIPT_SHA256` (`NOT_RELEASE`), the 19
+/// keys made from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`.
+/// Returns the string, the transcript's sha256 and the key file's text.
+fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+    let b = read_file(transcript, &transcript.display().to_string())?;
+    let digest: [u8; 32] = Sha256::digest(&b).into();
+    if digest != setup::POOL_TRANSCRIPT_SHA256 {
+        return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
+    }
+    let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
+    drop(b);
+    eprintln!("[vectors] release: transcript ok, making the 19 keys");
+    let rows = keys::keys(&powers).map_err(|e| format!("{e:?}"))?;
+    let keys_file = keys::rows_json(&rows, &powers) + "\n";
+    let on_disk = read_in(dir, "keys-release.json")?;
+    if on_disk != keys_file.as_bytes() {
+        return Err("MISMATCH keys-release.json".into());
+    }
+    for r in &rows {
+        if r.digest != keys::POOL_KEY_DIGESTS[r.circuit_id as usize] {
+            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{}]", r.circuit_id));
+        }
+    }
+    eprintln!("[vectors] release: keys equal keys-release.json and POOL_KEY_DIGESTS; proving");
+    Ok((powers, digest, keys_file))
+}
+
+/// The string an entry generator proves over: the test string (`"srs": "test-insecure"`, the committed entry files) or
+/// the release's (`"srs": "release"`, `release <entry>`, Task 31 Step 0). `verify` is the tests': a row proved under
+/// `srs` and checked under another string's verifying key.
+struct Keys {
+    srs: plonk::Srs,
+    label: &'static str,
+    verify: Option<plonk::Srs>,
+}
+
+impl Keys {
+    fn test() -> Result<Keys, String> {
+        let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
+            .srs()
+            .map_err(|e| format!("{e:?}"))?;
+        Ok(Keys {
+            srs,
+            label: SRS,
+            verify: None,
+        })
+    }
+
+    /// The release string, only from [`release_string`]'s checked powers.
+    fn release(powers: &Powers) -> Result<Keys, String> {
+        Ok(Keys {
+            srs: powers.srs().map_err(|e| format!("{e:?}"))?,
+            label: "release",
+            verify: None,
+        })
+    }
+
+    fn is_release(&self) -> bool {
+        self.label == "release"
+    }
+
+    /// Circuit `id`'s proving key and the verifying key its rows are checked under.
+    fn pair(&self, id: u8) -> Result<(ProvingKey, VerifyingKey), String> {
+        let (pk, vk, _) = keys::preprocess_id(&self.srs, id).map_err(|e| format!("{e:?}"))?;
+        let vk = match &self.verify {
+            Some(v) => keys::preprocess_id(v, id).map_err(|e| format!("{e:?}"))?.1,
+            None => vk,
+        };
+        Ok((pk, vk))
+    }
+
+    /// A release-form file's comment (the test form keeps the committed file's own).
+    fn comment(&self, cmd: &str, test_comment: &str) -> String {
+        if !self.is_release() {
+            return test_comment.into();
+        }
+        format!("Generated by zether-pool-vectors release {cmd}, do not edit. The rows of `{cmd}` (the same fixture form and generator as the test form) proved under the release keys: the keys made from the release's final transcript (srs/eip4844-2p15.json, POOL_TRANSCRIPT_SHA256), equal to keys-release.json and POOL_KEY_DIGESTS; each row's keyDigest is its key's. A fixture written from chain state into a directory made at run time; never a committed vector. UNAUDITED.")
+    }
+}
+
+/// A release-form row names the digest of the verifying key that checked it (Task 31 Step 0); a test-form row is as
+/// committed.
+fn mark(row: &mut Value, k: &Keys, vk: &VerifyingKey) {
+    if k.is_release() {
+        row["srs"] = json!(k.label);
+        row["keyDigest"] = json!(hx(&vk.digest().expect("a key's digest")));
+    }
+}
+
+/// zether-pool L2 Task 18 (the L2 plan's controller call 6, its call of 2026-12-09): the hidden deposit rows bound to the
+/// entry. Reads `entries-fixture.json` (the forge fixture: each row's chain words, token, label, leaf, `entryRef`, `p`,
+/// the witness value and the statement digest `D` the library's typed builder gave) and `entries-transfer.json`
+/// (zether-cli: zether-prover's transfer under the pool opTag over `D`, its opening `s`); makes each row's deposit proof,
+/// Σ link and opening PoK under key 18 (one seed per call, `ctxSource` "call"), every honest row verified and the forged
+/// one (`wv != v`, `cp_value_mismatch_deposit`) refused at "deposit 2 cCp" alone. Writes or checks `entries.json`.
+fn entries(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
+    let fix_b = read_in(dir, "entries-fixture.json")?;
+    let xfer_b = read_in(dir, "entries-transfer.json")?;
+    let fix: Value = serde_json::from_slice(&fix_b).map_err(|_| "MISMATCH entries-fixture.json")?;
+    let xfer: Value =
+        serde_json::from_slice(&xfer_b).map_err(|_| "MISMATCH entries-transfer.json")?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_of = |v: &Value, k: &str| -> Result<Fr, String> {
+        zether_pool::poseidon::fr_from_be32(&b32(v, k)?).ok_or(format!("{k}: not below r"))
+    };
+    let pt = |b: &[u8], at: usize| -> Result<G1Affine, String> {
+        let a: [u8; 128] = b.get(at..at + 128).ok_or("short")?.try_into().unwrap();
+        plonk::g1_from_bytes(&a).map_err(|e| format!("point at {at}: {e:?}"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let (pk, vk) = k.pair(18)?;
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let proved = xfer["rows"].as_array().ok_or("rows")?;
+    if fixed.len() != proved.len() {
+        return Err("ROWS entries-fixture.json / entries-transfer.json".into());
+    }
+    let mut rows = vec![];
+    for (i, (r, x)) in fixed.iter().zip(proved).enumerate() {
+        let name = r["name"].as_str().ok_or("name")?;
+        if x["name"].as_str() != Some(name) {
+            return Err(format!("ORDER {name}"));
+        }
+        let d = b32(r, "D")?;
+        if b32(x, "D")? != d {
+            return Err(format!("{name}: the transfer was proved over another D"));
+        }
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let domain = Domain {
+            chain_uid: b32(r, "chainUid")?,
+            chain_id: num(r, "chainId")?,
+            token,
+        };
+        let stm = hex::decode(
+            x["statement"]
+                .as_str()
+                .ok_or("statement")?
+                .trim_start_matches("0x"),
+        )
+        .map_err(|_| "statement")?;
+        // zether.md §7: the 512-byte header, then Y_f ‖ Y_a ‖ C_acc ‖ D_acc ‖ D_out ‖ C_deb ‖ M ‖ (Y_t ‖ C_out ‖ …)
+        let (h, p) = (512, 128);
+        let h_pool_b = hex::decode(r["hPool"].as_str().ok_or("hPool")?.trim_start_matches("0x"))
+            .map_err(|_| "hPool")?;
+        let st = DepositStmt {
+            domain,
+            digest: d,
+            h_pool: pt(&h_pool_b, 0)?,
+            c_out: pt(&stm, h + 6 * p + 32 + p)?,
+            d_out: pt(&stm, h + 4 * p)?,
+            label: fr_of(r, "label")?,
+            depositor: b32(r, "depositor")?,
+            entry_ref: b32(r, "entryRef")?,
+        };
+        if g1_bytes(&st.h_pool)[..] != stm[h + 6 * p + 32..h + 7 * p + 32] {
+            return Err(format!("{name}: the leg's key is not H_pool"));
+        }
+        let (v, wv) = (num(r, "v")?, num(r, "wv")?);
+        let seed = 100 + i as u8;
+        let forge = if wv == v {
+            Forge::default()
+        } else {
+            Forge {
+                sigma_value: Some(f(v)),
+                ..Forge::default()
+            }
+        };
+        let (o, _) = sigma::prove_deposit_traced(
+            &pk,
+            &st,
+            DepositWit {
+                v: wv,
+                p: fr_of(r, "p")?,
+            },
+            fr_of(x, "s")?,
+            Some([seed; 32]),
+            forge,
+        )
+        .map_err(|e| format!("{name}: {e:?}"))?;
+        if o.leaf != fr_of(r, "leaf")? {
+            return Err(format!("{name}: the proof's leaf is not the fixture's"));
+        }
+        let mut row = deposit_json(&st, &o, seed);
+        if wv == v {
+            sigma::verify_deposit(&vk, &st, &o).map_err(|e| format!("{name}: {e:?}"))?;
+        } else {
+            row["error"] = isolated_deposit(&vk, &st, &o, "deposit 2 cCp");
+            row["refusedAt"] = json!("deposit 2 cCp");
+        }
+        row["name"] = json!(name);
+        row["ctxSource"] = json!("call");
+        row["token"] = r["token"].clone();
+        row["entryRef"] = r["entryRef"].clone();
+        row["statement"] = x["statement"].clone();
+        row["memo"] = x["memo"].clone();
+        row["transferProof"] = x["proof"].clone();
+        row["depositProof"] = row["proof"].take();
+        row.as_object_mut().unwrap().remove("proof");
+        mark(&mut row, k, &vk);
+        rows.push(row);
+        eprintln!("[vectors] entries: {name}");
+    }
+    let mut o = json!({
+        "comment": k.comment("entries", "Generated by zether-pool-vectors entries, do not edit. zether-pool L2 Task 18: the hidden deposit rows bound to the entry (the L2 plan's controller call 6): zether-prover's transfer under the pool opTag over the statement digest D (entries-transfer.json), the deposit proof, Σ link and opening PoK under key 18 of the test string (srs test-insecure). Test keys only. UNAUDITED."),
+        "inputs": {"entries-fixture.json": sha(&fix_b), "entries-transfer.json": sha(&xfer_b)},
+        "rows": rows,
+    });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, "entries.json")? != text.as_bytes() {
+            return Err("MISMATCH entries.json".into());
+        }
+        println!("zether-pool entries: {} rows current", fixed.len());
+    } else {
+        write_in(dir, "entries.json", text.as_bytes())?;
+        println!(
+            "zether-pool entries: entries.json written ({} rows)",
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
+/// One file of entry-bound withdraw rows: the forge fixture it reads, the file it writes, the subcommand, the circuits
+/// its rows may name, the file's comment.
+struct WithdrawFile {
+    fixture: &'static str,
+    out: &'static str,
+    cmd: &'static str,
+    ids: &'static [u8],
+    comment: &'static str,
+}
+
+/// zether-pool L2 Task 19 (the L2 plan's controller call 18): the public-amount withdraw rows, keys 0 and 4.
+const WITHDRAWS: WithdrawFile = WithdrawFile {
+    fixture: "withdraw-fixture.json",
+    out: "withdraw-entries.json",
+    cmd: "withdraws",
+    ids: &[0, 4],
+    comment: "Generated by zether-pool-vectors withdraws, do not edit. zether-pool L2 Task 19: the public-amount withdraw rows bound to the entry (the L2 plan's controller call 18): each row's proof under key 0 (LINEAGE) or 4 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 21 (the L2 plan's controller call 23): the public-amount withdraw rows with the auditor link, key 1
+/// (`LINEAGE`, `ALL`), the honest row and the forged ones the entry refuses.
+const LINKS: WithdrawFile = WithdrawFile {
+    fixture: "link-fixture.json",
+    out: "link-entries.json",
+    cmd: "links",
+    ids: &[1],
+    comment: "Generated by zether-pool-vectors links, do not edit. zether-pool L2 Task 21: the public-amount withdraw rows with the auditor link bound to the entry (the L2 plan's controller call 23): each row's proof under key 1 (LINEAGE, ALL, auditor link) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw, its link under the token's auditor key and epoch; a row with \"forge\" is made with that forgery and carries the reference verifier's refusal. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 24 (the L2 plan's controller call 27): the public-amount withdraw rows under `CHAIN_DERIVED`
+/// (`CREATOR`), key 6, the note's label in the contract's association tree over the fixture's `aspLabels`.
+const EXCLUDES: WithdrawFile = WithdrawFile {
+    fixture: "exclude-fixture.json",
+    out: "exclude-entries.json",
+    cmd: "excludes",
+    ids: &[6],
+    comment: "Generated by zether-pool-vectors excludes, do not edit. zether-pool L2 Task 24: the public-amount withdraw rows under CHAIN_DERIVED bound to the entry (the L2 plan's controller call 27): each row's proof under key 6 (CREATOR, association) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw, its association leaf in the contract's association tree over the fixture's aspLabels (the deposits' labels in deposit order), whose root the row's w.aspRoot is. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 23 (the L2 plan's controller call 26): the public-amount withdraw rows under `NAMED_ASP`, key 2
+/// (`LINEAGE`, association), the note's label in the ASP's tree over the fixture's `aspLabels`.
+const ASPS: WithdrawFile = WithdrawFile {
+    fixture: "asp-fixture.json",
+    out: "asp-entries.json",
+    cmd: "asps",
+    ids: &[2],
+    comment: "Generated by zether-pool-vectors asps, do not edit. zether-pool L2 Task 23: the public-amount withdraw rows under NAMED_ASP bound to the entry (the L2 plan's controller call 26): each row's proof under key 2 (LINEAGE, association) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw, its association leaf in the ASP's tree over the fixture's aspLabels (positions 0, 1, ...), whose root the row's w.aspRoot is. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 22 (the L2 plan's controller call 25): the hidden-amount withdraw rows, keys 8 (`LINEAGE`, `ALL`)
+/// and 9 (the auditor link on), each credit under the recipient's registered key, with the auditor copy as the fixture's
+/// `creditCopy` says; the honest rows and the forged ones the entry refuses.
+const HIDDENS: WithdrawFile = WithdrawFile {
+    fixture: "hidden-fixture.json",
+    out: "hidden-entries.json",
+    cmd: "hiddens",
+    ids: &[8, 9],
+    comment: "Generated by zether-pool-vectors hiddens, do not edit. zether-pool L2 Task 22: the hidden-amount withdraw rows bound to the entry (the L2 plan's controller call 25): each row's proof under key 8 (LINEAGE, ALL) or 9 (with the auditor link) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw, its credit under the fixture's recipient key, the auditor copy and the link under the token's auditor key and epoch; a row with \"forge\" is made with that forgery and carries the reference verifier's refusal. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 32 (ZAP-0048): the integrated maximum, key 15 (`CREATOR`, association, the auditor link, hidden),
+/// under `CHAIN_DERIVED` with a delivery, the auditor copy and the link under the token's auditor key; the rows' trees cut to
+/// the fixture's leaves and `aspLabels`, so each row's roots sit at a chosen slot of the windows (the worst-case root scan).
+const INTEGRATED: WithdrawFile = WithdrawFile {
+    fixture: "integrated-fixture.json",
+    out: "integrated-entries.json",
+    cmd: "integrated",
+    ids: &[15],
+    comment: "Generated by zether-pool-vectors integrated, do not edit. zether-pool L2 Task 32 (ZAP-0048): the integrated maximum bound to the entry: each row's proof under key 15 (CREATOR, association, auditor link, hidden amount) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw with its delivery hash, its credit under the fixture's recipient key with the auditor copy, the link under the token's auditor key and epoch, its association leaf in the contract's association tree over the fixture's aspLabels; each row's trees are the fixture's prefix, so its roots sit at the slot the fixture names. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Tasks 19, 21 and 22 (the L2 plan's controller calls 18, 23, 25): the withdraw rows bound to the entry. Reads the
+/// forge fixture (each row's chain words, pool constant, tree leaves, note and withdraw fields; with the link the
+/// token's auditor key `yA` and its `keyEpoch`; a hidden row's recipient key `yRcpt` and `creditCopy`; optionally a
+/// `forge`: `sigmaValue`, `cpOnNf` of the pool crate's `Forge`, or `otherKey`, a credit under `yRcpt` that is not the
+/// recipient's) and proves each under
+/// its key (the test string, one seed per call) for the owner of `kat::withdraw_wit`'s keys (`ask`, `nk`, `d`), the note
+/// not passed on with the row's `ρ` (its leaf checked against the row's tree first). An honest row is verified by the
+/// reference verifier; a forged one must be refused by it (`refusedBy`). Writes or checks the file's rows.
+fn withdraws(check: bool, dir: &Path, file: &WithdrawFile, k: &Keys) -> Result<(), String> {
+    let fix_b = read_in(dir, file.fixture)?;
+    let fix: Value =
+        serde_json::from_slice(&fix_b).map_err(|_| format!("MISMATCH {}", file.fixture))?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_word = |h: &str| -> Result<Fr, String> {
+        let b: [u8; 32] = hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{h}: not 32 bytes"))?;
+        zether_pool::poseidon::fr_from_be32(&b).ok_or(format!("{h}: not below r"))
+    };
+    let point = |v: &Value, k: &str| -> Result<Option<G1Affine>, String> {
+        let Some(h) = v[k].as_str() else {
+            return Ok(None);
+        };
+        let b: [u8; 128] = hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 128 bytes"))?;
+        plonk::g1_from_bytes(&b)
+            .map(Some)
+            .map_err(|e| format!("{k}: {e:?}"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let mut keyset = BTreeMap::new();
+    let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let mut rows = vec![];
+    for r in fixed {
+        let name = r["name"].as_str().ok_or("name")?;
+        let id = num(r, "circuitId")? as u8;
+        if !file.ids.contains(&id) {
+            return Err(format!("{name}: circuit {id} is not one of {:?}", file.ids));
+        }
+        if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
+            e.insert(k.pair(id)?);
+        }
+        let (pk, vk) = &keyset[&id];
+        let mut tree = Tree::new();
+        let leaves = r["leaves"].as_array().ok_or("leaves")?;
+        for l in leaves {
+            tree.insert(fr_word(l.as_str().ok_or("leaf")?)?)
+                .map_err(|_| "tree full")?;
+        }
+        let index = num(r, "index")? as u32;
+        let (v, rho, label) = (
+            num(r, "v")?,
+            f(num(r, "rho")?),
+            fr_word(r["label"].as_str().ok_or("label")?)?,
+        );
+        let at = leaves
+            .get(index as usize)
+            .and_then(Value::as_str)
+            .ok_or("index")?;
+        if note::leaf(v, label, note::pair_right(false, a, rho)) != fr_word(at)? {
+            return Err(format!("{name}: the row's leaf is not the owner's note"));
+        }
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let st = WithdrawStmt {
+            domain: Domain {
+                chain_uid: b32(r, "chainUid")?,
+                chain_id: num(r, "chainId")?,
+                token,
+            },
+            pool_id: fr_word(r["poolId"].as_str().ok_or("poolId")?)?,
+            leg: num(r, "leg")? as u8,
+            recipient: b32(r, "recipient")?,
+            relayer: b32(r, "relayer")?,
+            fee: num(r, "fee")?,
+            valid_until: num(r, "validUntilBlock")?,
+            delivery_hash: b32(r, "deliveryHash")?,
+            y_rcpt: point(r, "yRcpt")?.unwrap_or(G1Affine::generator()),
+            y_a: point(r, "yA")?,
+            key_epoch: r["keyEpoch"].as_u64().unwrap_or(0),
+            credit_copy: r["creditCopy"].as_bool().unwrap_or(false),
+        };
+        // with association: the tree of `hash2(ASSOC, label, 0)` over the row's `aspLabels` at positions 0, 1, ... (the ASP's
+        // under `NAMED_ASP`, the contract's under `CHAIN_DERIVED`) and the note's label at `aspIndex`
+        let (mut asp_path, mut asp_index) = ([Fr::zero(); zether_pool::tree::DEPTH], 0u32);
+        if let Some(labels) = r["aspLabels"].as_array() {
+            let mut asp = Tree::new();
+            for l in labels {
+                // `null`: an excluded position, its leaf 0 (ZAP-0025)
+                let leaf = match l.as_str() {
+                    Some(h) => note::assoc_leaf(fr_word(h)?),
+                    None if l.is_null() => Fr::zero(),
+                    None => return Err("aspLabels".into()),
+                };
+                asp.insert(leaf).map_err(|_| "tree full")?;
+            }
+            asp_index = num(r, "aspIndex")? as u32;
+            asp_path = asp.path(asp_index).ok_or("aspIndex")?.0;
+        }
+        let wit = WithdrawWit {
+            v,
+            w: num(r, "amount")?,
+            label,
+            ask,
+            d,
+            nk,
+            rho,
+            rho2: rho + f(0x100),
+            path: tree.path(index).ok_or("path")?.0,
+            index,
+            rho2_free: rho + f(0x200),
+            a2: f(0xa2),
+            asp_path,
+            asp_index,
+            ..WithdrawWit::default()
+        };
+        let forge = Forge {
+            sigma_value: r["forge"]["sigmaValue"].as_u64().map(f),
+            cp_on_nf: r["forge"]["cpOnNf"].as_u64().map(f),
+            ..Forge::default()
+        };
+        let forged = !r["forge"].is_null();
+        let seed = num(r, "seed")? as u8;
+        let (o, _) = sigma::prove_withdraw_traced(pk, var(id), &st, wit, Some([seed; 32]), forge)
+            .map_err(|e| format!("{name}: {e:?}"))?;
+        let verdict = sigma::verify_withdraw(vk, var(id), &st, &o);
+        match (&verdict, forged) {
+            (Ok(()), true) => return Err(format!("{name}: the forged row verifies")),
+            (Err(e), false) => return Err(format!("{name}: {e:?}")),
+            _ => {}
+        }
+        let p = &o.public;
+        if p.root != tree.root() {
+            return Err(format!("{name}: the proof's root is not the tree's"));
+        }
+        let w = if var(id).hidden {
+            json!({"chainUid": hx(&st.domain.chain_uid), "root": fr(&p.root), "aspRoot": fr(&p.asp_root),
+                "nullifier": fr(&p.nf), "changeLeaf": fr(&p.change_leaf), "recipient": hx(&st.recipient),
+                "wMemo": fr(&p.wmemo), "relayer": hx(&st.relayer), "fee": st.fee, "validUntilBlock": st.valid_until})
+        } else {
+            json!({"chainUid": hx(&st.domain.chain_uid), "root": fr(&p.root), "aspRoot": fr(&p.asp_root),
+                "nullifier": fr(&p.nf), "changeLeaf": fr(&p.change_leaf), "leg": st.leg,
+                "recipient": hx(&st.recipient), "amount": num(r, "amount")?, "relayer": hx(&st.relayer),
+                "fee": st.fee, "validUntilBlock": st.valid_until})
+        };
+        let mut row = json!({
+            "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call",
+            "token": r["token"].clone(), "w": w,
+            "deliveryHash": hx(&st.delivery_hash), "digest": hx(&o.digest), "ctx": fr(&p.ctx),
+            "proof": hx(&o.proof.to_bytes()),
+        });
+        if let Some(l) = &o.link {
+            row["keyEpoch"] = json!(st.key_epoch);
+            row["link"] = json!({"cA": g1(&l.c_a), "dA": g1(&l.d_a), "cCp": g1(&l.ccp), "a1": g1(&l.a1),
+                "a2": g1(&l.a2), "a3": g1(&l.a3), "zL": fr(&l.z_l), "zT": fr(&l.z_t), "zR0": fr(&l.z_r0),
+                "zR1": fr(&l.z_r1), "pok": pok_json(&l.pok)});
+        }
+        if let Some((c, s)) = &o.credit {
+            row["keyEpoch"] = json!(st.key_epoch);
+            row["credit"] = json!({"cW": g1(&c.c_w), "dW": g1(&c.d_w), "cWa": g1(&c.c_wa), "dWa": g1(&c.d_wa),
+                "cCpW": g1(&c.ccp_w)});
+            row["sigma"] = json!({"a1": g1(&s.a[0]), "a2": g1(&s.a[1]), "a3": g1(&s.a[2]), "a4": g1(&s.a[3]),
+                "a5": g1(&s.a[4]), "zW": fr(&s.z_w), "zS": fr(&s.z_s), "zT": fr(&s.z_t), "zR0": fr(&s.z_r0),
+                "zR1": fr(&s.z_r1), "pok": pok_json(&s.pok)});
+        }
+        if let Err(e) = verdict {
+            row["forge"] = r["forge"].clone();
+            row["refusedBy"] = json!(format!("{e:?}"));
+        }
+        mark(&mut row, k, vk);
+        rows.push(row);
+        eprintln!("[vectors] {}: {name}", file.cmd);
+    }
+    let mut o = json!({
+        "comment": k.comment(file.cmd, file.comment),
+        "inputs": {file.fixture: sha(&fix_b)},
+        "rows": rows,
+    });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, file.out)? != text.as_bytes() {
+            return Err(format!("MISMATCH {}", file.out));
+        }
+        println!("zether-pool {}: {} rows current", file.cmd, fixed.len());
+    } else {
+        write_in(dir, file.out, text.as_bytes())?;
+        println!(
+            "zether-pool {}: {} written ({} rows)",
+            file.cmd,
+            file.out,
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
+/// `ZetherPoolRagequitStatement`'s type string (anonymity contract spec §5.4), the digest's struct.
+const RAGEQUIT_STATEMENT_TYPE: &[u8] = b"ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)";
+
+/// zether-pool L2 Task 20 (the L2 plan's controller call 22): the ragequit rows bound to the entry. Reads
+/// `ragequit-fixture.json` (the forge fixture: each row's chain words, pool constant, label, leaf index, note value and
+/// secret `ρ`) and proves each under key 16 (`LINEAGE`, the owner of `kat::withdraw_wit`'s keys `ask`, `nk`, `d`) or 17
+/// (`CREATOR`, the owner's address `a`, not passed on) over the statement digest of `ZetherPoolRagequitStatement`
+/// computed here from the spec's type string (`ctxSource` "call", one seed per call). The leaf is the note's, not read
+/// from a tree: the forge test checks it against the token's state. Every row verified by the reference verifier.
+/// Writes or checks `ragequit-entries.json`.
+/// A ragequit fixture and the rows proved from it (`ragequits` and its siblings).
+struct RagequitFile {
+    fixture: &'static str,
+    out: &'static str,
+    cmd: &'static str,
+    comment: &'static str,
+}
+
+const RAGEQUITS: RagequitFile = RagequitFile {
+    fixture: "ragequit-fixture.json",
+    out: "ragequit-entries.json",
+    cmd: "ragequits",
+    comment: "Generated by zether-pool-vectors ragequits, do not edit. zether-pool L2 Task 20: the ragequit rows bound to the entry (the L2 plan's controller call 22): each row's proof under key 16 (LINEAGE) or 17 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's ragequit. Test keys only. UNAUDITED.",
+};
+
+/// zether-pool L2 Task 24 (the L2 plan's controller call 27): the `CHAIN_DERIVED` token's ragequit rows.
+const EXCL_RAGEQUITS: RagequitFile = RagequitFile {
+    fixture: "exclude-ragequit-fixture.json",
+    out: "exclude-ragequit-entries.json",
+    cmd: "exclude-ragequits",
+    comment: "Generated by zether-pool-vectors exclude-ragequits, do not edit. zether-pool L2 Task 24: the CHAIN_DERIVED token's ragequit rows bound to the entry (the L2 plan's controller call 27): each row's proof under key 17 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's ragequit. Test keys only. UNAUDITED.",
+};
+
+fn ragequits(check: bool, dir: &Path, file: &RagequitFile, k: &Keys) -> Result<(), String> {
+    use zether_pool::circuit::ragequit::{RagequitPublic, RagequitWit};
+    let fix_b = read_in(dir, file.fixture)?;
+    let fix: Value =
+        serde_json::from_slice(&fix_b).map_err(|_| format!("MISMATCH {}", file.fixture))?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_of = |v: &Value, k: &str| -> Result<Fr, String> {
+        zether_pool::poseidon::fr_from_be32(&b32(v, k)?).ok_or(format!("{k}: not below r"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let mut keyset = BTreeMap::new();
+    let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let mut rows = vec![];
+    for r in fixed {
+        let name = r["name"].as_str().ok_or("name")?;
+        let id = num(r, "circuitId")? as u8;
+        if id != 16 && id != 17 {
+            return Err(format!("{name}: circuit {id} is not a ragequit"));
+        }
+        let creator = id == 17;
+        if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
+            e.insert(k.pair(id)?);
+        }
+        let (pk, vk) = &keyset[&id];
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let domain = Domain {
+            chain_uid: b32(r, "chainUid")?,
+            chain_id: num(r, "chainId")?,
+            token,
+        };
+        let (index, amount, vub) = (
+            num(r, "leafIndex")? as u32,
+            num(r, "amount")?,
+            num(r, "validUntilBlock")?,
+        );
+        let (label, pool, rho) = (fr_of(r, "label")?, fr_of(r, "poolId")?, f(num(r, "rho")?));
+        let nf = if creator {
+            note::nf_creator(rho, index, pool)
+        } else {
+            note::nf_lineage(nk, index, pool)
+        };
+        let word = |x: u64| {
+            let mut w = [0u8; 32];
+            w[24..].copy_from_slice(&x.to_be_bytes());
+            w
+        };
+        let sh = sha3_keccak(
+            &[
+                &sha3_keccak(RAGEQUIT_STATEMENT_TYPE)[..],
+                &domain.chain_uid,
+                &fr_bytes(&label),
+                &word(index as u64),
+                &word(amount),
+                &fr_bytes(&nf),
+                &word(vub),
+            ]
+            .concat(),
+        );
+        let digest = sha3_keccak(&[&[0x19u8, 0x01][..], &domain.separator(), &sh].concat());
+        let p = RagequitPublic {
+            leaf: note::leaf(amount, label, note::pair_right(false, a, rho)),
+            index: f(index as u64),
+            label,
+            v: f(amount),
+            nf,
+            pool_id: pool,
+            ctx: Fr::from_be_bytes_mod_order(&digest),
+        };
+        let w = RagequitWit {
+            ask,
+            nk,
+            d,
+            rho,
+            a,
+            passed: false,
+        };
+        let c = ragequit::build(creator, &p, Some(w)).map_err(|x| format!("{name}: {x:?}"))?;
+        let seed = num(r, "seed")? as u8;
+        let proof = plonk::prove_seeded(pk, &c, &[], [seed; 32])
+            .map_err(|x| format!("{name}: {x:?}"))?
+            .0;
+        if !plonk::verify(vk, &p.inputs(), &[], &proof) {
+            return Err(format!("{name}: the proof does not verify"));
+        }
+        let mut row = json!({
+            "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call",
+            "token": r["token"].clone(), "label": fr(&label), "leafIndex": index, "amount": amount,
+            "nullifier": fr(&nf), "validUntilBlock": vub, "leaf": fr(&p.leaf), "digest": hx(&digest),
+            "ctx": fr(&p.ctx), "proof": hx(&proof.to_bytes()),
+        });
+        mark(&mut row, k, vk);
+        rows.push(row);
+        eprintln!("[vectors] {}: {name}", file.cmd);
+    }
+    let mut o = json!({
+        "comment": k.comment(file.cmd, file.comment),
+        "inputs": {file.fixture: sha(&fix_b)},
+        "rows": rows,
+    });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, file.out)? != text.as_bytes() {
+            return Err(format!("MISMATCH {}", file.out));
+        }
+        println!("zether-pool {}: {} rows current", file.cmd, fixed.len());
+    } else {
+        write_in(dir, file.out, text.as_bytes())?;
+        println!(
+            "zether-pool {}: {} written ({} rows)",
+            file.cmd,
+            file.out,
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
+/// The entry generators by subcommand, each run over the string `k` (`entries`, the five withdraw tables, the two
+/// ragequit tables); `None` for another word.
+fn entry_cmd(cmd: &str, check: bool, dir: &Path, k: &Keys) -> Option<Result<(), String>> {
+    if cmd == "entries" {
+        return Some(entries(check, dir, k));
+    }
+    if let Some(file) = [&RAGEQUITS, &EXCL_RAGEQUITS]
+        .into_iter()
+        .find(|r| r.cmd == cmd)
+    {
+        return Some(ragequits(check, dir, file, k));
+    }
+    [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES, &INTEGRATED]
+        .into_iter()
+        .find(|w| w.cmd == cmd)
+        .map(|file| withdraws(check, dir, file, k))
+}
+
+/// The entry subcommands, in `entry_cmd`'s order.
+const ENTRY_CMDS: [&str; 9] = [
+    "entries",
+    "ragequits",
+    "exclude-ragequits",
+    "withdraws",
+    "links",
+    "hiddens",
+    "asps",
+    "excludes",
+    "integrated",
+];
+
+fn usage(u: &str) -> ! {
+    eprintln!("usage: zether-pool-vectors {u}");
+    std::process::exit(2);
+}
+
+fn mode(a: Option<&String>, u: &str) -> bool {
+    match a.map(String::as_str) {
+        Some("--check") => true,
+        Some("write") => false,
+        _ => usage(u),
+    }
+}
+
+fn done(r: Result<(), String>) {
+    if let Err(e) = r {
+        println!("{e}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
-        let (check, rest) = match args.get(1).map(String::as_str) {
-            Some("--check") => (true, &args[2..]),
-            Some("write") => (false, &args[2..]),
-            _ => {
-                eprintln!(
-                    "usage: zether-pool-vectors release write|--check <transcript.json> [dir]"
-                );
-                std::process::exit(2);
-            }
-        };
-        let Some(t) = rest.first() else {
-            eprintln!("usage: zether-pool-vectors release write|--check <transcript.json> [dir]");
-            std::process::exit(2);
-        };
-        let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
-        if let Err(e) = release(check, Path::new(t), &dir) {
-            println!("{e}");
-            std::process::exit(1);
+        // Task 31 Step 0: `release <entry> write|--check <transcript.json> <dir>`, an entry generator over the release
+        // string, after `release_string`'s checks; the fixture is read from and the rows written into `dir`
+        if let Some(cmd) = args.get(1).filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
+            let u = format!("release {cmd} write|--check <transcript.json> <dir>");
+            let check = mode(args.get(2), &u);
+            let (Some(t), Some(dir)) = (args.get(3), args.get(4)) else {
+                usage(&u)
+            };
+            let dir = PathBuf::from(dir);
+            let r = release_string(Path::new(t), &dir).and_then(|(powers, _, _)| {
+                let k = Keys::release(&powers)?;
+                entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand")
+            });
+            return done(r);
         }
-        return;
+        let u = "release write|--check <transcript.json> [dir] | release <entry> write|--check <transcript.json> <dir>";
+        let check = mode(args.get(1), u);
+        let Some(t) = args.get(2) else { usage(u) };
+        let dir = args.get(3).map(PathBuf::from).unwrap_or_else(default_dir);
+        return done(release(check, Path::new(t), &dir));
+    }
+    if let Some(cmd) = args.first().filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
+        let check = mode(args.get(1), &format!("{cmd} write|--check [dir]"));
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        let r = Keys::test()
+            .and_then(|k| entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand"));
+        return done(r);
     }
     let (check, rest) = match args.first().map(String::as_str) {
         Some("--check") => (true, &args[1..]),
@@ -1221,5 +1965,169 @@ mod file_test {
         write_in(&t, "notes.json", b"y").unwrap();
         assert_eq!(read_in(&t, "notes.json").unwrap(), b"y");
         std::fs::remove_dir_all(&t).unwrap();
+    }
+}
+
+/// The Zether pool L2 plan's Task 31 Step 0: every entry generator's release form, per key. Each key's first honest
+/// fixture row (and a table's first forged row) is proved by its table's generator over the release string, in a fresh
+/// directory: verified under the release verifying key and marked with that key's digest; the same row proved under the
+/// test keys is refused by the release verifying key, and the release-form row by the test verifying key.
+#[cfg(all(test, unix))]
+mod release_entry_test {
+    use super::*;
+    use std::sync::OnceLock;
+
+    /// The release string, through `release_string`'s checks over the committed transcript and `keys-release.json`.
+    fn strings() -> &'static (plonk::Srs, plonk::Srs) {
+        static S: OnceLock<(plonk::Srs, plonk::Srs)> = OnceLock::new();
+        S.get_or_init(|| {
+            let t = default_dir().join("srs/eip4844-2p15.json");
+            let (powers, _, _) = release_string(&t, &default_dir()).expect("the release string");
+            (
+                Keys::test().unwrap().srs,
+                Keys::release(&powers).unwrap().srs,
+            )
+        })
+    }
+
+    fn keys(prove: &plonk::Srs, verify: Option<&plonk::Srs>, label: &'static str) -> Keys {
+        Keys {
+            srs: prove.clone(),
+            label,
+            verify: verify.cloned(),
+        }
+    }
+
+    fn fresh() -> PathBuf {
+        (0..)
+            .map(|i| {
+                std::env::temp_dir().join(format!("zether-pool-rel-{}-{i}", std::process::id()))
+            })
+            .find(|t| match std::fs::create_dir(t) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+                Err(e) => panic!("{e}"),
+            })
+            .unwrap()
+    }
+
+    /// The table of `cmd`: its fixture files, its output file.
+    fn table(cmd: &str) -> (Vec<&'static str>, &'static str) {
+        if cmd == "entries" {
+            return (
+                vec!["entries-fixture.json", "entries-transfer.json"],
+                "entries.json",
+            );
+        }
+        if let Some(r) = [&RAGEQUITS, &EXCL_RAGEQUITS]
+            .into_iter()
+            .find(|r| r.cmd == cmd)
+        {
+            return (vec![r.fixture], r.out);
+        }
+        let w = [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES, &INTEGRATED]
+            .into_iter()
+            .find(|w| w.cmd == cmd)
+            .unwrap();
+        (vec![w.fixture], w.out)
+    }
+
+    fn forged(r: &Value) -> bool {
+        !r["forge"].is_null() || (r["wv"].is_u64() && r["wv"] != r["v"])
+    }
+
+    /// A directory holding `cmd`'s fixture cut to the row at the first index `pick` takes (the rows of every fixture
+    /// file of the table at that index).
+    fn one_row(cmd: &str, pick: impl Fn(&Value) -> bool) -> PathBuf {
+        let (files, _) = table(cmd);
+        let first: Value =
+            serde_json::from_slice(&read_in(&default_dir(), files[0]).unwrap()).unwrap();
+        let i = first["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(pick)
+            .unwrap_or_else(|| panic!("{cmd}: no such row"));
+        let t = fresh();
+        for f in files {
+            let mut v: Value =
+                serde_json::from_slice(&read_in(&default_dir(), f).unwrap()).unwrap();
+            let r = v["rows"][i].take();
+            v["rows"] = json!([r]);
+            std::fs::write(t.join(f), serde_json::to_vec(&v).unwrap()).unwrap();
+        }
+        t
+    }
+
+    fn rows_of(dir: &Path, cmd: &str) -> Vec<Value> {
+        let v: Value = serde_json::from_slice(&read_in(dir, table(cmd).1).unwrap()).unwrap();
+        assert_eq!(v["srs"], "release", "{cmd}: the file's string");
+        v["rows"].as_array().unwrap().clone()
+    }
+
+    /// Each of the eleven keys an entry of the L2 plan proves under (18, 0, 4, 1, 8, 9, 2, 6, 16, 17, 15), through each
+    /// of the nine tables.
+    #[test]
+    fn release_rows_per_key() {
+        let (test, rel) = strings();
+        let cases: [(&str, u8); 12] = [
+            ("entries", 18),
+            ("withdraws", 0),
+            ("withdraws", 4),
+            ("links", 1),
+            ("hiddens", 8),
+            ("hiddens", 9),
+            ("asps", 2),
+            ("excludes", 6),
+            ("ragequits", 16),
+            ("ragequits", 17),
+            ("exclude-ragequits", 17),
+            ("integrated", 15),
+        ];
+        for (cmd, id) in cases {
+            let of_key = |r: &Value| {
+                !forged(r) && (cmd == "entries" || r["circuitId"].as_u64() == Some(id as u64))
+            };
+            // the positive control: proved and verified under the release key, marked with its digest
+            let d = one_row(cmd, of_key);
+            entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
+                .unwrap()
+                .unwrap_or_else(|e| panic!("{cmd} key {id}: the release row refused: {e}"));
+            let rows = rows_of(&d, cmd);
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["srs"], "release", "{cmd} key {id}");
+            assert_eq!(
+                rows[0]["keyDigest"],
+                hx(&keys::POOL_KEY_DIGESTS[id as usize]),
+                "{cmd} key {id}: not proved under the release key {id}"
+            );
+            // the test keys' row under the release verifying key, and the release row under the test one
+            for (p, v, what) in [(test, rel, "test-key row"), (rel, test, "release-key row")] {
+                let r = entry_cmd(cmd, false, &d, &keys(p, Some(v), "release")).unwrap();
+                assert!(
+                    r.is_err(),
+                    "{cmd} key {id}: a {what} accepted by the other string's key"
+                );
+            }
+            std::fs::remove_dir_all(&d).unwrap();
+        }
+    }
+
+    /// A forged row of each table that has one is refused under the release keys as in the test form.
+    #[test]
+    fn release_forged_rows_refused() {
+        let (_, rel) = strings();
+        for cmd in ["entries", "links", "hiddens"] {
+            let d = one_row(cmd, forged);
+            entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
+                .unwrap()
+                .unwrap_or_else(|e| panic!("{cmd}: {e}"));
+            let r = &rows_of(&d, cmd)[0];
+            assert!(
+                r["refusedBy"].is_string() || r["refusedAt"].is_string(),
+                "{cmd}: the forged row carries no refusal: {r}"
+            );
+            std::fs::remove_dir_all(&d).unwrap();
+        }
     }
 }

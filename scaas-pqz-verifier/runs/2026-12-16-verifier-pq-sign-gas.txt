@@ -1,0 +1,38 @@
+# verifier-pq-sign Q10: the gas of an OFFCHAIN token's debit with an mldsa65 verdict, on the stock Nethermind copy
+# (nethermind/nethermind:2.2.0, no plugin: no PQZ, ML-DSA or Falcon precompile; the verdict and every mldsa65 signer
+# verify on the cached key, cap 5,950,000 each). Measured 2026-12-17 by docker/e2e.sh (the Docker plan's Part C,
+# branch docker-bundle), set n2304-kmax4096, chain 1337, block gas limit 200,000,000, the verdict signed by the
+# bundle's verifier container. Four clean runs, numbered as in docker/runs/2026-12-16-docker-bundle-e2e.txt: runs 1-2
+# at ad9d48ca9 (verifier image 7fe40703c4fa), run 3 at ec5724ad7 (image 94fbb7e5f354), run 5 at 51d8ec0bf (image
+# 88aa4ec5f2ce, the review's fix round, final tree); run 4 was at another set. No figure here is estimated. UNAUDITED.
+#
+# Method (EIP-8037: a receipt's gasUsed is regular + state; a block's gasUsed is max(sum regular, sum state)):
+# the debit is sent in one block with pure-regular fillers (self-sends of 20,000 bytes of 0x01) whose total gas is at
+# least the debit's receipt, so the block's gasUsed is the block's regular sum: regular = block - fillers,
+# state = receipt - regular. Control, each run: a filler alone has receipt = its block's gasUsed (1,292,000), so a
+# filler holds no state gas. Cross-check: the node's own relayed debit, alone in its block, has block gasUsed = its
+# state gas (its regular is below it), and its receipt - that state is within 6,600 gas of the paired relayed rows.
+# The relayed row is sent by a test key (a classical envelope signer) in the shape the node's lane sends, because the
+# node's transaction cannot be paired with fillers; the node's row stands beside it.
+# The cap is EIP-7825's 2^24 on a transaction's regular gas. "included" = mined with status 1.
+#
+shape | expected (written before the run) | regular | state | cap 16,777,216 | included
+direct: mldsa65 holder, mldsa65 verifier (run 1, tx 0xc8cd9f7cb938850c49c5a4f6f674e57ea590d094c4c893df0967b185ae344c1f) | fits | 13,615,881 | 21,557,700 | fits | yes
+direct: mldsa65 holder, mldsa65 verifier (run 2, tx 0x8adba012255395f4d58562c8b7ac1eaba9573df773f909d848e015cafa954294) | fits | 13,610,977 | 21,557,700 | fits | yes
+direct: mldsa65 holder, mldsa65 verifier (run 3, tx 0x633c9253dca9c31197ac35671c54c06bbdec6694566d94c05e378011e9e274eb) | fits | 13,602,725 | 21,557,700 | fits | yes
+direct: mldsa65 holder, mldsa65 verifier (run 5, tx 0x153470f4d5514807f1a87424712bb1fb6bf4a01237549f7d97c7026b795546c0) | fits | 13,607,244 | 21,557,700 | fits | yes
+relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier (run 1, tx 0x1317919480b8e2eee820fa715eab594ddff4c3fb3492a2b0bb97d0f8f5790244) | fits | 13,906,534 | 21,166,020 | fits | yes
+relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier (run 2, tx 0xaec9e18ccf5235ea8e892a71095287f412d8c4a8aa0a1496b757efc453ec69c7) | fits | 13,900,215 | 21,166,020 | fits | yes
+relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier (run 3, tx 0xe4e8878018ef53c45ab6a7daecbd41dffaf4f4b901035b40e64dd81eb4c1a2d8) | fits | 13,894,976 | 21,166,020 | fits | yes
+relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier (run 5, tx 0xaf1d008af7784de634c8a2dfa318a620db9e47545f4f59d14826a34ef196ba2e) | fits | 13,902,234 | 21,166,020 | fits | yes
+relayed by the node's lane, alone in its block (run 1, tx 0xdade5f09d3bc652a3a3e28954cfb1a21374e270e611529e4f0c5e3b7ba9bc345) | fits | 13,899,977 (receipt 35,163,917 - state) | 21,263,940 (= its block) | fits | yes
+relayed by the node's lane, alone in its block (run 2, tx 0x5aefd759367059b3eebb340f4734e73825720563837912b82b417f3fd4fadab7) | fits | 13,898,173 (receipt 35,162,113 - state) | 21,263,940 (= its block) | fits | yes
+relayed by the node's lane, alone in its block (run 3, tx 0x56871da2071615a0eca7b148778fa5154f0c6d4d7ceb6e35b87cce1bf4cd3abd) | fits | 13,899,552 (receipt 35,163,492 - state) | 21,263,940 (= its block) | fits | yes
+relayed by the node's lane, alone in its block (run 5, tx 0xad5a80998bd4e61e347ba8971656513854c8b4ca32507e4255dd93efe16fcf95) | fits | 13,905,376 (receipt 35,169,316 - state) | 21,263,940 (= its block) | fits | yes
+relayed: three mldsa65 signers (envelope, holder, verifier) | refused (17,850,000 at the caps; known limit, owner ruling 7) | not sent | not sent | above (known limit) | no
+direct and relayed with an fndsa512 or slhdsa128s verifier | - | PENDING (the pqz-pool-l2 change) | PENDING | PENDING | PENDING
+#
+# Regular gas moves by a few thousand between debits of the same shape. State gas followed the debit's place in the
+# run in every run, not its shape: 21,557,700 for the first debit (direct), 21,263,940 for the second (the node's),
+# 21,166,020 for the third (the paired relayed one); its cause was not measured. Every measured shape fits the cap
+# with at least 2,870,682 regular gas to spare.

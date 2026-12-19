@@ -16,7 +16,7 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, crate::NodeFaul
 
 /// Test hook (feature `test-hooks`): the Ligero verifier panics on entry.
 #[cfg(feature = "test-hooks")]
-pub use pqzh_ligero::ligero::TEST_PANIC;
+pub use pqzh_ligero::ligero::{TEST_OTHER_SHAPE, TEST_PANIC};
 
 /// Ligero's prover (hedged with the statement and witness, D6). ARCH-POS-0013: its result goes to the key holder only
 /// (`pqzh_ligero::prove`).

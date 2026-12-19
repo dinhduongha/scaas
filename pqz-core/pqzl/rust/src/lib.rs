@@ -72,6 +72,8 @@ pub const K_MAX: usize = params::set::K_MAX;
 /// the norm bounds ||s||, ||r|| (KeyGen / Enc thresholds) and ||e||, ||e1|| of the set
 pub const BETA_S: usize = params::set::BETA_S;
 pub const BETA_E: usize = params::set::BETA_E;
+/// the `||e2||` bound of the set (each `e2` leg; review U-1: the bound PQZH op 1 and the pool's `R_NOTE_IN` prove too)
+pub const BETA_2: usize = params::set::BETA_2;
 /// k polys x 64 coeffs x be8: a public key or `u`
 pub const POLYVEC_BYTES: usize = K * 512;
 /// 16 coeffs x be8: one `v`

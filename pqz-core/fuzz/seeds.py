@@ -9,14 +9,34 @@ the first 16 being PQZL then PQZH in FORMS order), then the op 7 R_TXM rows (P6-
 proof_pqzh.json's 8 (every built (id, M, auditorOn), statements from statement_transfer_multi.json), then the op 7
 disclosures of both ids (R0-1, statement_transfer_multi.json `disclosures`), then the files of
 regress/valid/ (valid inputs from outside the vectors, see README.md). <out>/seeds/precompile/: those inputs, the
-self-test input and every row of negative.json's rows (input rebuilt by pqz_kat.py's apply_edits); the split transfer
+self-test inputs (op 6, op 15) and every row of negative.json's rows (input rebuilt by pqz_kat.py's apply_edits); the split transfer
 (three-key spec K3-0004, PQZL_SPLIT_ID, which the precompile never serves) goes to the target offchain only:
 <out>/honest_split.bin, proof_pqzl_split.json's honest inputs (the set's own file, at every set), and
 <out>/seeds/offchain/: the honest inputs, the honest split inputs and negative.json's split_rows; seeds/mutate/,
 seeds/codec/: one empty edit script per honest input and mode / codec and selector.
+
+The pool (pqz-pool L1 Task 25; smartcontracts/vectors/pqz-pool/<set>/, absent at a set without a pool):
+<out>/pool_honest.bin, every stored positive of stmts.json (op, stmt, its proof file's proof) as be32(len) || input
+records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14 and 15, without the op byte (the target adds
+it): the op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its
+inputBytes and inputSha3 checked) has that op byte; pool_op15 (the pool self-test, op 13 until the owner's numbering of
+2026-12-08): the exact input `00000000` and two neighbours, at every set; seeds/offchain/pool-*: every one of those
+pool inputs; seeds/precompile/pool-*: the rows whose op byte is none of those keys (L0+L1 review cx L-11).
+
+Op 13 (the Merkle hash plan's Task 7): <out>/seeds/pool_merkle/, every row of the set's merkle-op.json without its op
+byte; seeds/precompile/merkle-000, the first row whose answer is a result (status 0; 64, 128 or 2,048 bytes), whole. At
+a set without merkle-op.json (no pool): the one fixed input 0x0d then 95 zero bytes (the dedicated target's seed its
+95-byte suffix). check_seeds then reads both back from disk and fails the run on any difference.
+
+The Falcon export (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): <out>/seeds/fndsa/, every `wire` row of
+smartcontracts/vectors/fndsa/verify.json behind its degree selector byte (0 fndsa512, 1 fndsa1024), at every set;
+check_fndsa_seeds reads them back and compares them with the file as a multiset.
 """
 
+import hashlib
+import json
 import os
+import re
 import shutil
 import sys
 
@@ -89,7 +109,7 @@ sneg = [
 ]
 d = os.path.join(out, "seeds", "precompile")
 os.makedirs(d, exist_ok=True)
-for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0])] + neg):
+for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0]), bytes([15, 0, 0, 0, 0])] + neg):
     with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
         f.write(b)
 d = os.path.join(out, "seeds", "offchain")
@@ -106,13 +126,230 @@ for t, seeds in (
     for i, b in enumerate(seeds):
         with open(os.path.join(out, "seeds", t, f"seed-{i:03}"), "wb") as f:
             f.write(b)
+# the pool (module doc)
+PD = os.path.join(HERE, "../../smartcontracts/vectors/pqz-pool", k.SET)
+# whether the set has a pool is its generated metadata's word, never a vector file's absence: a file missing at a pool set
+# stops here (final L0 + L1 review B-4)
+with open(os.path.join(HERE, "../params/sets", k.SET, "rust/set.rs"), encoding="utf-8") as f:
+    HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", f.read())[1] == "true"
+
+
+def pool_json(n):
+    with open(os.path.join(PD, n), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def h0(v):
+    return bytes.fromhex(v.removeprefix("0x"))
+
+
+def pin(op, s, p):
+    return bytes([op]) + len(s).to_bytes(4, "big") + s + p
+
+
+ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15)}
+if HAS_POOL:
+    pos = {}
+    for r in pool_json("stmts.json")["rows"]:
+        if r.get("proofFile"):
+            pos[r["relation"], r["flags"], r["matrix"]] = (
+                r["op"],
+                h0(r["stmt"]),
+                h0(pool_json(r["proofFile"])["proof"]),
+            )
+            ppos.append(pin(*pos[r["relation"], r["flags"], r["matrix"]]))
+    pf = [pin(r["op"], h0(r["stmt"]), h0(r["proof"])) for r in pool_json("forced.json")["rows"]]
+    pneg = []
+    for r in pool_json("negatives.json")["rows"]:
+        op, s, p = pos[r["relation"], r["flags"], r["matrix"]]
+        s, p = bytearray(s), bytearray(p)
+        for e in r["edits"]:
+            ((key, v),) = e.items()
+            if key == "op":
+                op = v
+            elif key == "stmt_set":
+                s[v[0] : v[0] + len(h0(v[1]))] = h0(v[1])
+            elif key in ("stmt_resize", "proof_resize"):
+                x = s if key == "stmt_resize" else p
+                del x[v:]
+                x += bytes(v - len(x))
+            elif key in ("stmt_flip", "proof_flip"):
+                (s if key == "stmt_flip" else p)[v[0]] ^= 1 << v[1]
+            else:
+                raise ValueError(f"pool row {r['name']}: edit {key}")
+        b = pin(op, bytes(s), bytes(p))
+        if len(b) != r["inputBytes"] or "0x" + hashlib.sha3_256(b).hexdigest() != r["inputSha3"]:
+            raise ValueError(f"pool row {r['name']}: input differs from its inputBytes / inputSha3")
+        pneg.append(b)
+    pall = ppos + pf + pneg
+    for b in pall:
+        if b[0] in pseeds:
+            pseeds[b[0]].append(b[1:])
+# op 15's exact input and two neighbours at every set: without a pool op 15 is a miss (L0+L1 review cx L-11)
+pseeds[15] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# every pool input to the off-chain entry, and a row whose op edit leaves the dedicated keys to the precompile target
+# (cx L-11)
+for t, seeds in (("offchain", pall), ("precompile", [b for b in pall if b[0] not in pseeds])):
+    for i, b in enumerate(seeds):
+        with open(os.path.join(out, "seeds", t, f"pool-{i:03}"), "wb") as f:
+            f.write(b)
+with open(os.path.join(out, "pool_honest.bin"), "wb") as f:
+    for b in ppos:
+        f.write(len(b).to_bytes(4, "big") + b)
+for op, seeds in pseeds.items():
+    d = os.path.join(out, "seeds", f"pool_op{op}")
+    os.makedirs(d, exist_ok=True)
+    for i, b in enumerate(seeds):
+        with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
+            f.write(b)
+print(
+    f"seeds.py: {len(ppos)} pool positives -> pool_honest.bin; pool seeds "
+    + ", ".join(f"op {op} {len(v)}" for op, v in pseeds.items())
+)
 print(
     f"seeds.py: {len(honest)} honest inputs -> honest.bin ({n_p6e} P6e, {n_multi} op 7, {n_disc} op 7 disclosures, "
     f"{len(extra)} regress/valid); "
-    f"{len(honest) + 1 + len(neg)} precompile seeds ({len(neg)} negative.json rows, "
+    f"{len(honest) + 2 + len(neg)} precompile seeds ({len(neg)} negative.json rows, "
     f"{sum(r['form'] == 'TRANSFER-MULTI' for r in k.load(V, 'negative.json')['rows'])} of them op 7)"
 )
 print(
     f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg)} offchain seeds "
     f"({len(sneg)} negative.json split_rows)"
 )
+
+
+# op 13, OP_POOL_MERKLE_HASH (the Merkle hash plan's Task 7, PQP-0111). The check reads the written seeds back from disk
+# and compares them with merkle-op.json on its own: seeds/pool_merkle/ holds every row's input without the op byte, as a
+# multiset; the generic target's one op 13 seed (seeds/precompile/merkle-*) is a row's whole input whose recorded status
+# is PQZ_FFI_OK (0) and whose output is 64, 128 or 2,048 bytes (never a 32-byte refusal). A set without a pool
+# (controller call 6): the one fixed input, index-zero MDS APPEND, 0x0d then 95 zero bytes (the dedicated target
+# takes the 95-byte suffix, the generic one all 96).
+MERKLE_FIXED = bytes([13]) + bytes(95)
+
+
+def merkle_rows():
+    return pool_json("merkle-op.json")["rows"] if HAS_POOL else None
+
+
+def check_seeds(out):
+    bad = []
+    rows = merkle_rows()
+
+    def files(t, prefix):
+        d = os.path.join(out, "seeds", t)
+        names = sorted(f for f in os.listdir(d) if f.startswith(prefix)) if os.path.isdir(d) else []
+        return [open(os.path.join(d, f), "rb").read() for f in names]
+
+    ded, gen = files("pool_merkle", ""), files("precompile", "merkle-")
+    if rows is None:
+        want, allowed = [MERKLE_FIXED[1:]], {MERKLE_FIXED}
+    else:
+        want = [h0(r["input"])[1:] for r in rows]
+        allowed = {h0(r["input"]) for r in rows if r["status"] == 0 and len(h0(r["output"])) in (64, 128, 2048)}
+    if sorted(ded) != sorted(want):
+        bad.append(f"seeds/pool_merkle/: {len(ded)} inputs, not merkle-op.json's {len(want)} rows without the op byte")
+    if len(gen) != 1 or gen[0] not in allowed:
+        bad.append(f"seeds/precompile/merkle-*: {len(gen)} inputs, not one valid op 13 row's whole input")
+    if bad:
+        sys.exit("seeds.py check: " + "; ".join(bad))
+    print(f"seeds.py check: op 13 seeds ok ({len(ded)} pool_merkle, 1 precompile)")
+
+
+def write_merkle_seeds(out):
+    rows = merkle_rows()
+    if rows is None:
+        ded, gen = [MERKLE_FIXED[1:]], MERKLE_FIXED
+    else:
+        ded = [h0(r["input"])[1:] for r in rows]
+        # the first row with a non-refusal result, whole (op byte included)
+        gen = next(h0(r["input"]) for r in rows if r["status"] == 0 and len(h0(r["output"])) in (64, 128, 2048))
+    d = os.path.join(out, "seeds", "pool_merkle")
+    os.makedirs(d, exist_ok=True)
+    for i, b in enumerate(ded):
+        with open(os.path.join(d, f"vec-{i:04}"), "wb") as f:
+            f.write(b)
+    with open(os.path.join(out, "seeds", "precompile", "merkle-000"), "wb") as f:
+        f.write(gen)
+
+
+# The Falcon export (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): <out>/seeds/fndsa/, every `wire` row of
+# smartcontracts/vectors/fndsa/verify.json behind its degree selector (targets/fndsa.c: the first byte's low bit, 0 =
+# fndsa512, 1 = fndsa1024). check_fndsa_seeds reads them back from disk and compares them with the file, as a multiset.
+FNDSA = os.path.join(HERE, "../../smartcontracts/vectors/fndsa/verify.json")
+FNDSA_SELECT = {"fndsa512": b"\x00", "fndsa1024": b"\x01"}
+
+
+def fndsa_seeds():
+    with open(FNDSA) as f:
+        return [FNDSA_SELECT[r["kind"]] + bytes.fromhex(r["input"][2:]) for r in json.load(f)["wire"]]
+
+
+def write_fndsa_seeds(out):
+    d = os.path.join(out, "seeds", "fndsa")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    for i, b in enumerate(fndsa_seeds()):
+        with open(os.path.join(d, f"wire-{i:04}"), "wb") as f:
+            f.write(b)
+
+
+def check_fndsa_seeds(out):
+    d = os.path.join(out, "seeds", "fndsa")
+    got = sorted(open(os.path.join(d, f), "rb").read() for f in os.listdir(d)) if os.path.isdir(d) else []
+    with open(FNDSA) as f:  # the file read again, the selector spelled apart from the writer's table
+        want = sorted(bytes([r["kind"] == "fndsa1024"]) + bytes.fromhex(r["input"][2:]) for r in json.load(f)["wire"])
+    if got != want or not want:
+        sys.exit(
+            f"seeds.py check: seeds/fndsa/: {len(got)} inputs, not verify.json's {len(want)} wire rows with their selector"
+        )
+    print(f"seeds.py check: fndsa seeds ok ({len(got)} wire rows)")
+
+
+# fndsa512-multi (plan 2026-12-13-fndsa-multi-l01 Task 10): <out>/seeds/fndsa_multi/, every `kat` and `negative` input of
+# smartcontracts/vectors/fndsa-multi/vectors.json; <out>/fndsa_multi_honest.bin, the `kat` inputs (u32 BE length, bytes),
+# the only inputs the oracle lets verify. check_fndsa_multi_seeds reads both back and compares them with the file.
+FNDSA_MULTI = os.path.join(HERE, "../../smartcontracts/vectors/fndsa-multi/vectors.json")
+
+
+def fndsa_multi_rows():
+    with open(FNDSA_MULTI) as f:
+        v = json.load(f)
+    return [bytes.fromhex(r["input"][2:]) for r in v["kat"]], [bytes.fromhex(r["input"][2:]) for r in v["negative"]]
+
+
+def write_fndsa_multi_seeds(out):
+    kat, neg = fndsa_multi_rows()
+    d = os.path.join(out, "seeds", "fndsa_multi")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    for i, b in enumerate(kat + neg):
+        with open(os.path.join(d, f"row-{i:02}"), "wb") as f:
+            f.write(b)
+    with open(os.path.join(out, "fndsa_multi_honest.bin"), "wb") as f:
+        for b in kat:
+            f.write(len(b).to_bytes(4, "big") + b)
+
+
+def check_fndsa_multi_seeds(out):
+    kat, neg = fndsa_multi_rows()
+    d = os.path.join(out, "seeds", "fndsa_multi")
+    got = sorted(open(os.path.join(d, f), "rb").read() for f in os.listdir(d)) if os.path.isdir(d) else []
+    b, honest = open(os.path.join(out, "fndsa_multi_honest.bin"), "rb").read(), []
+    while len(b) >= 4:
+        n = int.from_bytes(b[:4], "big")
+        honest.append(b[4 : 4 + n])
+        b = b[4 + n :]
+    if not kat or got != sorted(kat + neg) or honest != kat:
+        sys.exit(
+            f"seeds.py check: seeds/fndsa_multi/: {len(got)} inputs and {len(honest)} honest, not vectors.json's "
+            f"{len(kat)} kat + {len(neg)} negative"
+        )
+    print(f"seeds.py check: fndsa_multi seeds ok ({len(kat)} kat, {len(neg)} negative)")
+
+
+write_merkle_seeds(out)
+check_seeds(out)
+write_fndsa_seeds(out)
+check_fndsa_seeds(out)
+write_fndsa_multi_seeds(out)
+check_fndsa_multi_seeds(out)

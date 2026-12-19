@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The verifier's other key source (VS-0014 (b)): a BIP-39 seed of 24 words in a secret file, in place of the keystore and
+# its password. Used beside the bundle, from the repository root:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.seed.yml --profile verifier up -d --wait
+# pqz-verifier.toml then names no keystore (both sources at once is refused at start). The seed file is clear text at
+# rest: owner uid 10002, mode 0400, the verifier's only (docker/README.md). UNAUDITED.
+services:
+  scaas-pqz-verifier:
+    secrets: !override
+      - verifier_seed
+    # the seed file's path, never the seed (the plain variable is refused by the service)
+    environment: !override
+      SCAAS_PQZ_VERIFIER_MNEMONIC_FILE: /run/secrets/verifier_seed
+
+secrets:
+  verifier_seed:
+    file: ${SCAAS_PQZ_VERIFIER_SEED_PATH:-/dev/null}

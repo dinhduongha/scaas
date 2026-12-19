@@ -1,0 +1,18 @@
+# fndsa512-multi L0/L1 Task 14: calibration rows in Calibrate (code and a dry run; no timing, no price)
+step | rc | counts
+red: run-tests.sh, filter FnDsaMultiCalibrate, tests before Calibrate's code | 1 | error CS0103: The name 'FnDsaMultiCal' does not exist in the current context
+red: add-schedule.py --check with the --fndsa-multi cases before the flag | 1 | KeyError: 'pqz' (the selected output holds no pqz rows)
+run-tests.sh, filter FnDsaMulti (n2304-kmax4096) | 0 | 13 passed (Task 13's 10, FnDsaMultiCalibrateTests 3)
+run-tests.sh, the whole suite (n2304-kmax4096) | 0 | 156 passed
+add-schedule.py --check | 0 | ok: --fndsa-multi into a new last schedule, the earlier schedules and every inherited price byte-identical; a missing row, a duplicate k, k 10, gas 0, no self-test price, self-test price 0: each refused; the full output (control) taken
+build-image.sh fndsa-multi-14 with CALIB=1 at n2304-kmax4096 | 0 | the crate's generator wrote bin/calib-<set>/fndsa-multi (k 3 .. 9, 33 inputs each; bodies 60,166 to 63,146 B); node and calib images; build-image: ok
+calibrate.sh fndsa-multi-14 --fndsa-multi --dry (the calib image) | 0 | 231 inputs, each ...01, wrong 0 at every k; no clock read, no price; chain/engine-pqz.json sha256 5509ab16... before and after
+calibrate.sh ... --fndsa-multi --dry --fndsa-multi-corpus /opt/pqz-calibrate/data (control) | 2 | "k = 3 holds 0 inputs, not 33 (CTR-PQZ-0054); nothing timed, no schedule written"
+format.sh --check cs py sh yaml lint | 0 | ok
+NOT RUN (coordinator 2026-12-14): the plan's short timed functional run and the schedule path on its output. No timing
+or calibration measurement is an agent's (Task 17, the owner's). The schedule path is tested on fixtures
+(add-schedule.py --check); a timed pass is `PASS=<n> calibrate.sh <label> --fndsa-multi` in the calib image, then
+`add-schedule.py <chainspec> runs/<that label>-engine-pqz.json <timestamp> <out> --fndsa-multi`.
+Controller calls (RESUME): fndsaMultiSelftestGas = the smallest of the seven rows (as D6's selftestGas); the rows are
+timed only under the selector --fndsa-multi (a full run leaves them out); cold first call per k in --multi-cold (20)
+fresh processes, recorded, not priced.

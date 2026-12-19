@@ -101,7 +101,9 @@ pub fn open(key_seed: &[u8], header: &[Word; 20], memo: &[u8]) -> Option<(bool, 
         return None;
     }
     let legs = plain.0[2..]
-        .chunks_exact(40)
+        .as_chunks::<40>()
+        .0
+        .iter()
         .map(|c| {
             (
                 u64::from_be_bytes(c[..8].try_into().unwrap_or_default()),

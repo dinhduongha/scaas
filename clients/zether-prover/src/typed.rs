@@ -1,7 +1,7 @@
 //! Typed EIP-712 digests of every Zether op a Zether key signs or relays (typed-signing C7, TS-D14 / TS-D17 / TS-D19): the
 //! struct of a merged entry (`UAZetherTransferSingle`, `UAZetherUnshield`, `UARollOver`, ...; ua-mtx-merge CTR-MTX-0030: one
 //! signed entry per operation, the address forms in legacy/ua-mtx-merge/), the wraps' address structs and the owner statements
-//! (`ZetherRollOver`, `ZetherSetRollOverMode`), hashed in the token's own domain ("SCaaS ZetherToken", "1", chainId, token, chainUid). `args` and `proof` enter the struct
+//! (`ZetherRollOver`, `ZetherSetRollOverMode`, the pool's `ZetherPoolDepositPublic`, `ZetherPoolDepositHidden`, `ZetherPoolRagequit`, `ZetherPoolAspRoot`), hashed in the token's own domain ("SCaaS ZetherToken", "1", chainId, token, chainUid). `args` and `proof` enter the struct
 //! as the contract hashes them: a nested struct by its struct hash, `bytes` by its keccak.
 //!
 //! One table, [`OPS`]: every op's type string, nested types appended as `encodeType` has them. The hashing is generic over a
@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 type R<T> = Result<T, String>;
 
 /// Every typed op the Zether token kinds take (the rows of `typed_ops.json` with a `zether` domain).
-pub const OPS: [(&str, &str); 29] = [
+pub const OPS: [(&str, &str); 33] = [
     // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
@@ -50,6 +50,16 @@ pub const OPS: [(&str, &str); 29] = [
     ("UACancelNonce", "UACancelNonce(bytes32 from,uint256 lane,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("ZetherRollOver", "ZetherRollOver(bytes32 ua,uint64 accSeq,uint64 expectedPendingSeq,uint64 validUntilBlock)"),
     ("ZetherSetRollOverMode", "ZetherSetRollOverMode(bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock)"),
+    // zether-pool L2 Task 17 (ZAP-0017, anonymity contract spec §5.2): the pool's public deposit, its own struct (no envelope);
+    // the delivery enters as the signed `deliveryHash`
+    ("ZetherPoolDepositPublic", "ZetherPoolDepositPublic(bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock)"),
+    // zether-pool L2 Task 18 (ZAP-0015, spec §5.2): the hidden deposit, its statement nesting the transfer; the proofs and
+    // the Σ link enter by their hashes
+    ("ZetherPoolDepositHidden", "ZetherPoolDepositHidden(ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)ZetherPoolDepositHiddenStatement(bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock)"),
+    // zether-pool L2 Task 20 (ZAP-0022, spec §5.4): the ragequit, its statement nested; the proof enters by its hash
+    ("ZetherPoolRagequit", "ZetherPoolRagequit(ZetherPoolRagequitStatement statement,bytes32 proofHash)ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)"),
+    // zether-pool L2 Task 23 (ZAP-0026, spec §5.6): an ASP root, signed by the pool's `aspUA`
+    ("ZetherPoolAspRoot", "ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock)"),
 ];
 
 /// `(type, name)` fields of the struct definitions of a type string.
@@ -305,8 +315,9 @@ fn single_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
     ))
 }
 
-/// `ZetherMulti` from the packed `payload` of `proveTransferMulti`.
-fn multi_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
+/// `ZetherMulti` from the packed `payload` of `proveTransferMulti` (also `ua-rs`'s pool deposit statement, zether-pool L3
+/// Task 16).
+pub fn multi_args(p: &[u8], ben: &[u8; 32]) -> R<Value> {
     let bad = || "`payload` is not a multi transfer's";
     let (m, legs_end) = envelope::multi_legs(p).ok_or_else(bad)?;
     let pts = 176 + 3 * 128;

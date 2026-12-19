@@ -1,0 +1,7 @@
+# t14 mutants at commit f600bb7cf (name | outcome | test)
+a corpus with 32 inputs at a k accepted | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k scripts/capped pqz-core/nethermind/run-tests.sh
+an input of another count accepted at a k | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k scripts/capped pqz-core/nethermind/run-tests.sh
+the self-test price the largest row | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_output_is_the_schedule_form scripts/capped pqz-core/nethermind/run-tests.sh
+add-schedule.py accepting a calibration output without a row | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+add-schedule.py --fndsa-multi alone importing PQZ rows | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

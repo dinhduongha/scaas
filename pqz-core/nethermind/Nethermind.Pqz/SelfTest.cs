@@ -11,13 +11,13 @@ namespace Nethermind.Pqz;
 public static class SelfTest
 {
 #if PQZ_SET_N2048_KMAX1024
-    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7";
+    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "999ad01fa95ab1912f9bc639989638512e07159ca79ece453cf14fe8dfebe39c";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148";
+    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "02e56b283da7c7ac7c16ffb75e51b99f2c4e943a3a9714c71a4eda19d97c7c58";
 #elif PQZ_SET_N2560_KMAX16384
-    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018";
+    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "014717a232a40d2bf9ab1605432c6157189ff9e0f3858c790654675facff78e6";
 #elif PQZ_SET_N2816_KMAX65536
-    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7";
+    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "3585c48b90e17589572bc677825fe8f375d07a23e3dbb12886b01c91b173eb76";
 #else
 #error "unknown PqzSet (MSBuild -p:PqzSet=<set>, a directory of pqz-core/params/sets)"
 #endif
@@ -26,7 +26,28 @@ public static class SelfTest
     // the set's reviewed libpqz_ffi.so, the Dockerfile's `ffi` stage with --build-arg PQZ_SET=<set> (a reproducible
     // build: features pqzl-rust + set-<set>, no prove, no test-hooks). The plugin refuses to start with any other
     // library; build-image.sh reads the set's line and refuses an image whose freshly built library differs. A library
-    // change = a reviewed new value here. The values above: the core-l0 tree (PQZL /v7, split-v2; the full pqz gate PASSED on
+    // change = a reviewed new value here. The values above: the pool L1 final review's fixes and their re-review
+    // (0c1c097e0 F-1; 52a1701b7 B-1, B-3, A-1..A-4, E-3, B-2, F-2, F-3; f56d06f86 A-5, A-6, B-5, B-6; 3362a5ad8 X-2,
+    // preload records the row counts; e46043bd8 X-4, pool::CIRCUIT_CACHE_MODE; n2816-kmax65536, without PQZH,
+    // unchanged), built by ffi-hashes.sh from commit 49aae719b's archive twice without the build cache, on the
+    // rust:1.100.1-trixie image by digest (b9120ae4d, byte-neutral), rustc 1.100.1, byte-identical
+    // (runs/2026-12-13-pins-pool-l1-rereview.txt); before them the pool Merkle hash tree with the lighter PQZH
+    // verifier (0ad4dbd7e: P1b, the constants pass on a values-free builder; P2, the interleaved eta powers and batch
+    // inversion; n2816-kmax65536, without PQZH, unchanged), built by ffi-hashes.sh from commit 116b93511's archive twice
+    // without the build cache, rustc 1.100.1, toolchain digest 11b2fb3f…, byte-identical
+    // (runs/2026-12-12-pins-pool-merkle-p1b-p2.txt); before them the pool Merkle hash tree with the gate
+    // cth/wasm-div fix (90c8d4cd1: verify_circuit's omega_n by fft::root, no 64-bit division; n2816-kmax65536, without PQZH, unchanged),
+    // built by ffi-hashes.sh from commit d3aac8d0a's archive twice without the build cache, rustc 1.100.1, toolchain
+    // digest 11b2fb3f…, byte-identical (runs/2026-12-09-pins-pool-merkle-cth-fix.txt); before them the pool Merkle hash
+    // tree (op 13, op 15's merkle_kat, the
+    // Falcon export over the vendored falcon-rs 0.4.0 and 0.3.1; the Merkle hash plan's Task 10), built by ffi-hashes.sh
+    // from commit 3149b56d2's archive (Task 8) twice without the build cache, rustc 1.100.1,
+    // toolchain digest 11b2fb3f…, byte-identical (runs/2026-12-09-pins-pool-merkle.txt; its full pqz gate, CI run
+    // 48211574433, was red at cth/wasm-div); before them the pool L0+L1 tree (pqz-pool L1 Task 28; the full pqz gate
+    // PASSED on commit 2174db87f, CI run 47695781208, the repository's runs/2026-12-07-pqz-gate-all-summary.txt),
+    // built by ffi-hashes.sh from the archives of 2174db87f and feb0d6770 (the same library inputs) without the build
+    // cache, rustc 1.100.1, toolchain digest 11b2fb3f…, the same four values (runs/2026-12-07-pins-pool-l0-l1.txt);
+    // before them the core-l0 tree (PQZL /v7, split-v2; the full pqz gate PASSED on
     // it, the repository's runs/2026-12-04-pqz-gate-all-summary.txt), built by ffi-hashes.sh from commit 8f508d2d2's archive without the build
     // cache (runs/2026-12-04-pins-core-l0.txt); before them the dev tree 45bd7d47c built on rust:1.100.0-trixie with rustc
     // 1.100.1 and clang 19.1.7 (deps round 2026-11-29, two builds each, the same hash; runs/2026-11-29-rust-1.100.1-pins.txt,
@@ -53,14 +74,26 @@ public static class SelfTest
 
     /// <summary>The start-up checks of the loaded library (<see cref="PqzStartupCheck"/>): its SHA-256 is the reviewed
     /// <paramref name="expectedSha256"/>, <c>OP_SELFTEST</c> is <see cref="ExpectedHash"/>, and <see cref="Probe(Precompile)"/>
-    /// binds it to <see cref="PqzSetIds"/>. Returns (sha256, self-test); any failure throws.</summary>
+    /// binds it to <see cref="PqzSetIds"/>, and op 15 answers <see cref="PqzSetIds.PoolSelftest"/> (<see cref="PoolProbe"/>). Returns (sha256, self-test); any failure throws.</summary>
     public static (string Sha256, string SelfTest) CheckLibrary(Precompile call, string expectedSha256 = ExpectedLibrarySha256)
     {
         string sha = CheckedLibrarySha256(expectedSha256);
         string st = Run(call);
         if (st != ExpectedHash) throw new InvalidOperationException($"OP_SELFTEST {st} != {ExpectedHash}");
         Probe(call);
+        PoolProbe(call);
         return (sha, st);
+    }
+
+    /// <summary>PQP-0051 (pqz-pool L1 Task 27): the pool ids' probe, op 15 (the pool self-test, op 13 until the owner's
+    /// numbering of 2026-12-08; it verifies a valid and an invalid pair under each pool id): its answer must be
+    /// <see cref="PqzSetIds.PoolSelftest"/>; skipped at a set without a pool (R2-P-3).</summary>
+    public static void PoolProbe(Precompile call)
+    {
+        string want = PqzSetIds.PoolSelftest; // a variable: the set's constant would make one branch unreachable (CS0162)
+        if (want == "") return;
+        string got = Verdict(call, [PqzSchedule.OpPoolSelftest, 0, 0, 0, 0]);
+        if (got != want) throw new InvalidOperationException($"op {PqzSchedule.OpPoolSelftest} (the pool self-test) {got} != {want}");
     }
 
     /// <summary>core-l0 CPZ-1: <c>OP_SELFTEST</c> runs the library's R_REG vectors under the library's own ids, so it

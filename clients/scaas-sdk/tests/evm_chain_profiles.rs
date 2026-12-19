@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet and
-//! testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032; and the chains-arweave plan's T2 and
+//! testnet each; Hoodi, Ethereum's second testnet, owner 2026-12-16, NET-EVM-0020; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032; and the chains-arweave plan's T2 and
 //! T11: Avalanche C-Chain and Fuji, the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22), Moonbeam and Moonbase Alpha) as release data: the row's chain id
 //! and `chain_uid`, the `chain-profile.json` finality, per-transaction cap, transaction type, L1 fee model and disabled kinds. Each
 //! chain profile loads; a native send's type follows the chain's base fee; a kind the chain profile disables is `KindDisabled` before
@@ -30,9 +30,10 @@ use serde_json::Value;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-const KEYS: [&str; 14] = [
+const KEYS: [&str; 15] = [
     "ethereum-mainnet",
     "ethereum-testnet",
+    "ethereum-hoodi",
     "op-mainnet",
     "op-testnet",
     "arbitrum-mainnet",

@@ -101,6 +101,69 @@ fn native_key_signs_the_rows_digest() {
     );
 }
 
+/// Review S-6 (zether-pool L2): the token checks the four pool structs through the registry under `zether-pool`
+/// (`requireAuthorized`), so a native key's bare-digest signature is refused on chain; `sign_scaas` refuses them for a native
+/// key (`Argument`, nothing signed) as it refuses `AuditorConsent`. zether-pool L3 Task 16 (U-6) moved the UA key's row:
+/// old, a UA key signed each under `zether-pool`; new, a UA key is refused too (only the pool's checked calls sign them), and
+/// `ua_sig` refuses the pool's purpose. The control: the same keys sign `UACancelNonce`.
+#[test]
+fn native_key_refuses_the_pool_structs() {
+    let (_w, n) = native();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let key = w.ua_key(0x0101, 0, 0).unwrap();
+    for name in [
+        "ZetherPoolDepositPublic",
+        "ZetherPoolDepositHidden",
+        "ZetherPoolRagequit",
+        "ZetherPoolAspRoot",
+    ] {
+        let r = row(name, "zether");
+        let td = scaas_typed_data(
+            name,
+            Some("SCaaS ZetherToken"),
+            &r.contract,
+            r.chain_id,
+            &r.uid,
+            &r.message,
+        )
+        .unwrap();
+        assert_eq!(td.digest().unwrap().to_vec(), r.digest, "{name}");
+        assert_eq!(
+            sign_scaas(&n, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a native key"
+        );
+        assert_eq!(
+            ua_sig(
+                &key,
+                None,
+                &purpose_tag("zether-pool").unwrap(),
+                &td.digest().unwrap(),
+            )
+            .unwrap_err(),
+            Error::Argument,
+            "{name}: ua_sig under zether-pool"
+        );
+        assert_eq!(
+            sign_scaas(&key, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a UA key"
+        );
+    }
+    let r = row("UACancelNonce", "token");
+    let td = scaas_typed_data(
+        "UACancelNonce",
+        Some("SCaaS MetaToken"),
+        &r.contract,
+        r.chain_id,
+        &r.uid,
+        &r.message,
+    )
+    .unwrap();
+    assert!(sign_scaas(&n, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
+    assert!(sign_scaas(&key, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
+}
+
 #[test]
 fn ua_key_signs_under_the_entrys_purpose() {
     let w = Wallet::from_mnemonic(WORDS, "").unwrap();

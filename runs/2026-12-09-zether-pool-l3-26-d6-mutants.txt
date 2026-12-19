@@ -1,0 +1,9 @@
+# 26 mutants at commit 6f37521bc (name | outcome | test)
+rfp-derivations-unknown-row | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'derivation_secret_rows'"'"'", ": got 62, want 61"]]'
+rfp-requests-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows", ": got 30, want 29"]]'
+rfp-published-unknown-row | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_payment_rows", ": got 20, want 19"]]'
+rfp-resends-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_delivery_rows", null]]'
+rfp-openings-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'delivery_secret_rows'"'"'", null]]'
+rfp-attesting-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'custody_attest_rows'"'"'", null]]'
+rfp-imports-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name '"'"'view_key_rows'"'"'", null]]'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
