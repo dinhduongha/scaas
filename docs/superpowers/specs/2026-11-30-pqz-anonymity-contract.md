@@ -1328,7 +1328,9 @@ the SDK admits that hidden payout (the SDK file's §10).
   (step A reads its kind and scoped key whatever the fee recipient is). An auditor whose key an older generation holds costs the same walk, 12,254 / 20,904 /
   133,354, which the payer does not avoid: the issuer does, with an auditor registered in the token's own generation or a
   verifier below the edge of the bound; a successor registry costs 2,358 whatever anyone chooses. The entry names the
-  verifier quorums with less headroom than that (no single key). Their holders may lose new step A withdraws at the
+  verifier quorums with less headroom than that (no single key); since the re-review R2-1, `REST`'s 50,000 margin holds the
+  two-generation part for every admitted verifier, and at sixteen generations the quorums with less than 85,712 of
+  headroom remain (6 with ML-DSA in Solidity, 57 on its precompile; the earlier list is historical). Their holders may lose new step A withdraws at the
   verifier's caps; this walk alone does not close the ragequit, the deposits, a pending step B or link or, without the
   link, the public withdraw, each under its own limits (step 2 with `poolAssocStep() = 2`, the hidden ragequit at
   `n2560-kmax16384`, the holder's own signature check on a relayed entry). **Stated limit:** a named ASP that posts 30 roots with one first word makes step A 62,901 dearer (9,757,029); it

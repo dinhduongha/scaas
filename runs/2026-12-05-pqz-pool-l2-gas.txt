@@ -74,12 +74,13 @@ slhdsa128s (1,400,000) | accepted | accepted | REFUSED (line 2; accepted before 
 fndsa512 (2,500,000) | accepted | accepted | accepted | accepted
 fndsa1024 (5,250,000) | accepted | accepted | accepted | accepted
 mldsa44 cache (4,250,000) / precompile (200,000) | accepted | accepted | accepted | accepted
-mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | cache REFUSED (line 1, since REST 10,739,000 of the re-review R2-1; accepted before), precompile accepted | accepted
 mldsa87 cache (8,850,000) | REFUSED | REFUSED | REFUSED | accepted
 mldsa87 precompile (250,000) | accepted | accepted | accepted | accepted
 2-of-3 mldsa65 cache (W 12,081,595) | REFUSED | REFUSED | REFUSED | REFUSED
 R5, a kind of the list before 2026-12-16 refused at a set, old -> new: 2-of-3 cached mldsa65, accepted -> refused
-PqzVerifierGas at all four sets (single mldsa44 / mldsa65 keys stay accepted everywhere). Among the kinds added on
+PqzVerifierGas at all four sets (single mldsa44 keys stay accepted everywhere; the single cached mldsa65 is refused at n2560
+since the re-review R2-1's REST, 16,465,764 -> 16,862,364 on line 1; the L2 review's R3-3). Among the kinds added on
 2026-12-16: cached mldsa87, (not listed) -> refused at n2048, n2304, n2560; 2-of-3 msig rows by arithmetic: p256 accepted
 everywhere, fndsa512 accepted everywhere, slhdsa128s refused at n2560 only (line 2, 2 x 8,064 B of signatures),
 mldsa65 precompile accepted everywhere; 2-of-3 cached mldsa44 (W 8,654,611, a kind of the old list): accepted -> refused at
