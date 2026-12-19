@@ -168,6 +168,13 @@ def self_test():
     assert (2, 16_830_816, q) in gone, "the 2-of-2 is listed"
     lo, hi, _ = holder_bands(ks, debit, keep, gone)[(("mldsa87",), 1, 0)]
     assert lo < ks["ed25519"][0] <= hi, "and inside its band"
+
+    def at(c, extra):  # line 1 of mldsa87 + one other member of summed cap c, from worst()'s own terms
+        w, a = worst(ks, ("mldsa87",), False)
+        w, a = w + c + MEMBER, a + 1_216
+        return w + w // 63 + MARGIN + debit + extra + 16 * a
+
+    assert at(lo, keep) <= CAP < at(lo + 1, keep) and at(hi, 0) <= CAP < at(hi + 1, 0), "the band's edges are exact"
     assert all(len(v) == len(set(v)) for v in groups.values()) and "bip340" in groups["secp256k1"]
     print("verifier_admission.py self-test: ok")
 
