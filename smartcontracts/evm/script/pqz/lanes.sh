@@ -23,6 +23,7 @@
 #              rest wait (heartbeat every 30 s; they give up after LANES_WAIT s (1800) with none of ours running).
 #              Output per set in scratchpad/lanes/<set>.log; exit 1 naming the failed sets. Inside an outer
 #              scripts/capped (one 4 GB scope) the sets run one after another instead.
+#   run <command ...>   the command in <set>'s lane, its lock held until the command ends (it calls scripts/capped).
 #   mutants    a lane at the work tree's own set; <command> runs in its smartcontracts/evm (it calls scripts/capped).
 #   mutants-<k> (k 1-9) the same, worker k's own lane of a parallel mutant run (runs/mutants_lib.py, MUTANT_JOBS): the
 #              runner syncs it once, then writes each mutant into the lane's copy and runs with LANES_NOSYNC=1, which
@@ -265,6 +266,11 @@ fi
 cd "$LE"
 if [ -n "$MUT" ]; then
     echo "== lanes.sh: $S ($(setname src/pqz/PqzSet.sol)) in $REL/$S${CLEAN:+, clean}${LANES_NOSYNC:+, no sync}: $*"
+    exec "$@"
+fi
+if [ "${1:-}" = run ]; then
+    shift
+    echo "== lanes.sh: $S ($(setname src/pqz/PqzSet.sol)) in $REL/$S${CLEAN:+, clean}: $*"
     exec "$@"
 fi
 [ -z "$MODULES" ] || LEGACY_EVM=$LE sh "$EVM/runs/2026-11-11-stacked-gate/legacy-at-set.sh" "$S"
