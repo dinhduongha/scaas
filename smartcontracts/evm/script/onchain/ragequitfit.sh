@@ -83,6 +83,8 @@ copy() {
         sh "$COPYSH" init
         python3 -I script/onchain/ragequitfit.py engine --set "$SET" >"$COPY/engine.json"
         sh "$COPYSH" genesis0 "$COPY/engine.json"
+        # the Amsterdam rules from timestamp 1, keys 1-3 funded, the CREATE2 deployer (as matrix.sh's copy)
+        python3 -I script/onchain/copygen.py "$COPY"
         # the stock node's: the same chain without engine.Pqz
         python3 -I -c 'import json, sys
 g = json.load(open(sys.argv[1]))
@@ -98,9 +100,10 @@ up() {
     say "$1 copy up: $2 ($(docker image inspect --format '{{.Id}} {{index .Config.Labels "scaas.pqz.ffi.sha256"}}' "$2"))"
     IMAGE=$2 sh "$COPYSH" up "$2" "$GEN"
     i=0
-    while ! curl -sf -m 5 -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' "$RPC" >/dev/null; do
+    # block 2: past the genesis block, whose timestamp 0 is before the Amsterdam rules (matrix.sh's wait)
+    while [ "$(cast block-number --rpc-url "$RPC" 2>/dev/null || echo 0)" -lt 2 ]; do
         i=$((i + 1))
-        [ $i -lt 60 ] || { echo "FIT_COPY_DOWN no answer from the signer" >&2 && exit 1; }
+        [ $i -lt 60 ] || { echo "FIT_COPY_DOWN the signer produced no block 2" >&2 && exit 1; }
         sleep 2
     done
 }
