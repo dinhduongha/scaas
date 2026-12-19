@@ -623,8 +623,8 @@ checks over the whole.
     (e) *`REST` and `REST_FLOOR`* (B-1, B-6, D-1). The figures are measured outputs under R1 of
     [CTR-PQZ-0028](../../decisions/CTR-PQZ-0028.md): regenerated over the costliest entry of an opening token, the first
     use of a high tree level and a full root ring, old -> new in the commit and the entry's table; a verifier shape
-    whose admission flips is listed for the owner (R5). The figures, the flips and the point left open at
-    `n2560-kmax16384`: [the entry's last Change](../../decisions/CTR-PQZ-0028.md#verifier-rest-figures).
+    whose admission flips is listed for the owner (R5). The figures, the flips and the owner's ruling
+    on `n2560-kmax16384`: [the entry's last Change](../../decisions/CTR-PQZ-0028.md#verifier-rest-figures).
 
 ## Size and gas: where this plan stops for the owner
 
