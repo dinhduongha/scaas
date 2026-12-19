@@ -439,12 +439,15 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
         (bool ok, bytes memory r) = PqzSafety.PQZ.staticcall(OP15);
         assertGe(left - gasleft(), PRICE, "op 15 at the node's gas, for DeploySend's limit");
         assertTrue(ok && abi.decode(r, (bytes32)) == PqzSet.POOL_SELFTEST, "op 15: the node's word");
-        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0d00000000");
-        assertFalse(ok, "an op the node was not asked");
-        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0f0000000000");
-        assertFalse(ok, "another input of op 15");
-        (ok,) = PqzSafety.PQZ.staticcall{gas: 100_000}(hex"0f00000001");
-        assertFalse(ok, "another input of op 15, the same length");
+        // any other input: an invalid opcode, so all the gas goes; enough of it that op 15's price is not what refuses
+        bytes[3] memory other = [bytes(hex"0d00000000"), hex"0f0000000000", hex"0f00000001"];
+        string[3] memory why = ["an op the node was not asked", "op 15, another length", "op 15, another tail"];
+        for (uint256 i; i < 3; ++i) {
+            left = gasleft();
+            (ok,) = PqzSafety.PQZ.staticcall{gas: 2 * PRICE}(other[i]);
+            assertFalse(ok, why[i]);
+            assertGe(left - gasleft(), 2 * PRICE, why[i]);
+        }
     }
 
     /// The stub loosens nothing: each wrong answer of the node is refused by the guard's own name, nothing published: the
