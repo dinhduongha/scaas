@@ -17,8 +17,9 @@ its nullifier read spent, a refused one's read unspent. Controls first, so a ref
   ragequitfit_chain.py run --config <c> --set <set> --rpc <url> --state <file.jsonl> [--only <part of a row's name>]
   ragequitfit_chain.py report --set <set> --state <file.jsonl> [...] [--partial]
   ragequitfit_chain.py self-test
-The state file (git-ignored) holds the deploy (its chain, its registry's and factory's code) and one line a finished row:
-a run cut off resumes on that deploy alone and runs again every row that did not pass. `report` needs one state file of
+The state file (git-ignored) holds whose it is (pool_e2e.py's `state_id`: the chain, the deploy with its release's closure,
+the configuration, the planned rows), then one line a finished row with the last transaction mined: a run cut off resumes
+on that state alone (RUN_STATE) and runs again every row that did not pass. `report` needs one state file of
 each configuration, every row passed; `--partial` prints what there is and certifies nothing (rc 3). Local test chains only:
 genesis test keys 1, 2, 3 and seeds derived from fixed labels. Env: EVM_OUT (the release build at the set), PQZ_SET,
 PQZ_PROVE, POOL_VECTORS, DEPLOY_NAME, as e2e.py. Addresses and hashes only in the log. UNAUDITED."""
@@ -229,21 +230,18 @@ class Offer(P.Rows):
 
 
 def ask(method, tx, gas=None):
-    """The node's answer as ragequitfit.classify reads it: a revert as its 0x data, else its message."""
-    stage = {"eth_call": "call", "eth_estimateGas": "estimate"}[method]
+    """The node's answer to `tx`: "runs", a revert's data (0x...), else its message."""
     try:
         E.rpc(method, [tx | ({"gas": hex(gas)} if gas else {}), "latest"])
-        return {"stage": stage, "gas": gas or 0}
+        return "runs"
     except RuntimeError as e:
-        return {"stage": stage, "gas": gas or 0, "error": error_of(str(e))}
+        return error_of(str(e))
 
 
 def error_of(m):
-    """The revert data in an `e2e.rpc` error (`... 0x<data>`), else the message."""
-    import re
-
-    d = re.findall(r"0x(?:[0-9a-f]{8})(?:[0-9a-f]{64})*\b", m)
-    return d[-1] if d else m
+    """The revert data of an `e2e.rpc` error, its `data` field alone; else the whole message."""
+    d = E.revert_data(m)
+    return "0x" + d if d else m
 
 
 def spent(t, nf):
@@ -254,8 +252,9 @@ def spent(t, nf):
     return any(x not in (0, False, "0x" + "00" * 32, "0x" + "00" * 20) for x in flat(v))
 
 
-def run_row(c, r, results):
-    """The row's token, deposit, proof and offer; returns its result line."""
+def run_row(c, r):
+    """The row's token, deposit, proof and offer; returns its evidence, every figure and answer as the node gave it
+    (`ragequitfit.judge` reads it)."""
     dep = c["H"].of(r["kind"])
     cfg, amode = token_cfg(r)
     off = r["config"] == "offchain"
@@ -275,69 +274,69 @@ def run_row(c, r, results):
     f0 = len(E.FAILS)
     o.run()
     if len(E.FAILS) != f0 or o.call is None:
-        return {"verdict": "FAIL the row's deposit or statement: " + "; ".join(str(x) for x in E.FAILS[f0:])[:300]}
+        return {"fail": "the row's deposit or statement: " + "; ".join(str(x) for x in E.FAILS[f0:])[:300]}
     args, data, plen = o.call
-    tx = {"from": c["sd"].addr, "to": t, "data": "0x" + data.hex()}
-    est, ans = ask("eth_estimateGas", tx), ask("eth_call", tx, c["cap"] + R.ROOM)
-    res = {"token": t, "calldata": len(data), "proofLen": plen, "estimate": est.get("error") or "runs",
-           "call": ans.get("error") or "runs"}  # fmt: skip
-    if not ans.get("error"):
+    tx, gas = {"from": c["sd"].addr, "to": t, "data": "0x" + data.hex()}, c["cap"] + R.ROOM
+    x = {"token": t, "calldata": len(data), "proofLen": plen, "estimate": ask("eth_estimateGas", tx), "callGas": gas,
+         "call": ask("eth_call", tx, gas)} | ({"w": dep.w} if r["kind"] == "msig" else {})  # fmt: skip
+    if x["call"] == "runs":
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         try:
-            rc = c["sd"].send(t, data, f"mtxPoolRagequit {r['name']}", gas=c["cap"] + R.ROOM)
+            rc = c["sd"].send(t, data, f"mtxPoolRagequit {r['name']}", gas=gas)
         except RuntimeError as e:
-            ans = {"stage": "send", "error": f"the call ran, the transaction did not land: {str(e)[:200]}"}
+            x["send"] = error_of(str(e))
         else:
-            ans = {"stage": "send", "landed": spent(t, args["nullifier"])}
             blk = E.rpc("eth_getBlockByNumber", [rc["blockNumber"], False])
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
-            vs = ["0x" + E.words(E.call(c["reg"], E.cd("verifierOf(uint16)", ["w"], k)))[0][12:].hex()
-                  for k in {m.kind for m in getattr(dep, "members", [dep])}]  # fmt: skip
-            res |= {"tx": rc["transactionHash"]}
+            vs = ["0x" + E.words(E.call(c["reg"], E.cd("verifierOf(uint16)", ["w"], m.kind)))[0][12:].hex()
+                  for m in getattr(dep, "members", [dep])]  # fmt: skip
+            x |= {"tx": rc["transactionHash"], "block": rc["blockHash"]}
             try:
-                reg, st, auth, ver = R.gas(rc, blk, tr, c["reg"], dep.ua.hex(), vs, c["cap"])
+                x |= R.evidence(rc, blk, data, tr, c["reg"], dep.ua.hex(), vs)
             except ValueError as e:  # a landed row without its measurements is a failure by name (R1-5)
-                return res | {"verdict": f"FAIL {e}", "control": r["control"]}
-            res |= {"regular": reg, "state": st, "auth": auth, "verify": ver, "gap": R.gap(r, plen)[1],
-                    "atMax": R.at_max(r, plen, reg, len(data))}  # fmt: skip
-    elif spent(t, args["nullifier"]):
-        return res | {"verdict": "FAIL refused, yet the nullifier reads spent"}
-    ctl = results.get(r["control"]) or {}
-    ok = ctl.get("verdict") == "LANDED" and ctl.get("state", R.ROOM + 1) <= R.ROOM
-    verdict = R.classify(r, ans, ok, c["cap"])
-    if verdict == "ACCEPTED_UNDER_BOUND":
-        verdict = R.landed_unfit(r, res)
-    return res | {"verdict": verdict, "control": r["control"]} | ({"w": dep.w} if r["kind"] == "msig" else {})
+                x["fail"] = str(e)
+    return x | {"spent": spent(t, args["nullifier"])}
 
 
 # ------------------------------------------------------------------ the run
 
 
 def load(path):
-    """(the deploy, {row name: result}) of a state file; a row's last line wins."""
-    dep, res = None, {}
-    if os.path.exists(path):
-        for ln in open(path):
+    """(whose it is, {row name: result}, the last transaction mined) of a state file: one deploy line, the rows after it,
+    a row's last line winning; a file of another form is refused by name."""
+    dep, res, last = None, {}, None
+    for i, ln in enumerate(open(path) if os.path.exists(path) else (), 1):
+        bad = lambda why: SystemExit(f"RUN_STATE {os.path.basename(path)} line {i}: {why}")  # noqa: B023, E731
+        try:
             x = json.loads(ln)
-            if "deploy" in x:
-                dep = x["deploy"]
-            else:
-                res[x["name"]] = x
-    return dep, res
+        except ValueError:
+            raise bad("not a whole line of JSON") from None
+        if "deploy" in x:
+            if dep:
+                raise bad("a second deploy")
+            dep = x["deploy"]
+            lost = [k for k in (*P.STATE_KEYS, "config", "cached", "rows") if k not in dep]
+            if lost:
+                raise bad(f"a deploy without {', '.join(lost)}")
+        elif not dep:
+            raise bad("a row before the deploy")
+        else:
+            res[x["name"]] = x
+        last = x.get("last")
+    return dep, res, last
 
 
-def identity(reg, fac):
-    """What a resumed run must find again: the chain, and the code of the deploy's registry and factory."""
-    code = lambda a: "0x" + E.keccak256(E.code_bytes(a)).hex()  # noqa: E731
-    return {"chainId": int(E.rpc("eth_chainId"), 16), "genesis": E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"],
-            "regCode": code(reg), "facCode": code(fac)}  # fmt: skip
+def ident(reg, fac, set_, config, cached):
+    return P.state_id(reg, fac, config=config, cached=sorted(cached), rows=rows_of(set_, config))
 
 
-def same_deploy(dep):
-    """Refuses a state file of another chain or another deploy, by the field that differs."""
-    for k, v in identity(dep["reg"], dep["fac"]).items():
-        if dep.get(k) != v:
-            raise SystemExit(f"FIT_STATE: the state file's deploy has {k} {dep.get(k)}, this chain {v}")
+def rows_of(set_, config):
+    return sorted(r["name"] for r in plan(set_, config))
+
+
+def append(state, x):
+    with open(state, "a") as f:
+        f.write(json.dumps(x | {"last": P.LAST[0]}) + "\n")
 
 
 def run_rows(c, set_, config, state, only):
@@ -352,22 +351,23 @@ def run_rows(c, set_, config, state, only):
         )
     c["H"] = Holders(c["pq"], c["sd"], c["reg"], config != "offchain")
     c["aud"], c["spare"] = (c["H"].single("fndsa512", x) for x in ("auditor", "spare"))
-    _, res = load(state)
-    rs = [r for r in plan(set_, config) if not only or only in r["name"]]
+    res = load(state)[1]
+    by = {r["name"]: r for r in plan(set_, config)}
+    rs = [r for r in by.values() if not only or only in r["name"]]
     for i, r in enumerate(rs):
-        if r["name"] in res and res[r["name"]]["verdict"] in R.PASS:
-            E.log(f"done {i + 1}/{len(rs)} {r['name']}: {res[r['name']]['verdict']}")
+        v = R.judge(r, by, res, c["cap"])[0] if r["name"] in res else ""
+        if v in R.PASS:
+            E.log(f"done {i + 1}/{len(rs)} {r['name']}: {v}")
             continue
         try:
-            x = run_row(c, r, res)
+            x = run_row(c, r)
         except Exception as e:  # noqa: BLE001  (a row's failure is its verdict; the next row has its own token)
             E.log(traceback.format_exc())
-            x = {"verdict": f"FAIL {type(e).__name__}: {str(e)[:300]}"}
-        res[r["name"]] = x = {"name": r["name"], "set": set_} | x
-        with open(state, "a") as f:
-            f.write(json.dumps(x) + "\n")
-        ok = x["verdict"] in R.PASS
-        print(f"[fit] {'ok' if ok else 'FAIL'} {i + 1}/{len(rs)} {r['name']}: {x['verdict']}", flush=True)
+            x = {"fail": f"{type(e).__name__}: {str(e)[:300]}"}
+        res[r["name"]] = {"name": r["name"], "set": set_} | x
+        v = R.judge(r, by, res, c["cap"])[0]  # beside the evidence for a reader of the file, never read back
+        append(state, res[r["name"]] | {"verdict": v})
+        print(f"[fit] {'ok' if v in R.PASS else 'FAIL'} {i + 1}/{len(rs)} {r['name']}: {v}", flush=True)
     return 0
 
 
@@ -383,7 +383,7 @@ def run(a):
     dk = R.deployed_kinds()
     E.EXTRA_CLASSICAL = tuple((KIND[n], *v, dk[n][0]) for n, v in VERIFIERS.items())
     E.SKIP_KINDS |= {0, 5, 12, 13}
-    dep, _ = load(a.state)
+    dep, _, last = load(a.state)
 
     def rows_on(c):
         if a.config != "precompile" and E.ML_CACHED != {E.MLDSA44, E.MLDSA65, E.MLDSA87}:
@@ -393,24 +393,19 @@ def run(a):
         return run_rows(c, a.set, a.config, a.state, a.only)
 
     def deployed(c):
-        with open(a.state, "a") as f:
-            f.write(json.dumps({"deploy": {k: c[k] for k in ("reg", "fac")} | {
-                "config": a.config, "set": a.set, "cached": sorted(E.ML_CACHED)} | identity(c["reg"], c["fac"])})
-                + "\n")  # fmt: skip
+        append(a.state, {"deploy": ident(c["reg"], c["fac"], a.set, a.config, E.ML_CACHED)})
         return rows_on(c)
 
     if not dep:
         E.AFTER_RELEASES = deployed
         E.run(1, 2, 3)
     else:
-        if (dep["config"], dep["set"]) != (a.config, a.set):
-            raise SystemExit(f"FIT_STATE: the state file is of {dep['config']} at {dep['set']}")
         E.set_ctx(int(E.rpc("eth_chainId"), 16), E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
-        same_deploy(dep)
-        E.REG[0] = dep["reg"]
+        P.same_state(a.state, dep, ident(dep["registry"], dep["factory"], a.set, a.config, dep["cached"]), last)
+        P.LAST[0], E.REG[0] = last, dep["registry"]
         E.ML_CACHED.update(dep["cached"])
         sd = E.VERIFIER[0] = E.Sender(1)
-        rows_on(dict(dep, sd=sd, pq=E.PQ()))
+        rows_on(dict(reg=dep["registry"], fac=dep["factory"], sd=sd, pq=E.PQ()))
     rs = plan(a.set, a.config)
     rep = R.coverage(rs, load(a.state)[1], R.CAP)
     print(f"[fit] {a.config} {a.set}: {rep['ok']}/{len(rs)} as expected, {len(rep['missing'])} not run, "
@@ -419,7 +414,7 @@ def run(a):
 
 
 def report(set_, states, partial=False):
-    """The record's table: `config | set | kind | shape | payout | expected | chain's answer | regular | state |
+    """The record's table: `config | set | kind | shape | payout | expected | chain's answer | standard | state | floor |
     authorization | partial overhead | bound | figure | gap | at the maximum length`, then the coverage against
     pool-ceilings.json. The overhead is the registry frame's alone, its verifiers taken out: the key lookup before it and the
     signed digest are work of the token's frame, outside this figure (R1-5). One state file of each configuration, or
@@ -430,23 +425,23 @@ def report(set_, states, partial=False):
         raise SystemExit(f"FIT_CONFIGS: the report needs one state file of each of {', '.join(CONFIGS)}; got {have}")
     f = lambda v: "-" if v is None else f"{v:,}"  # noqa: E731
     for p in states:
-        dep, res = load(p)
-        if not dep or dep["set"] != set_:
-            raise SystemExit(f"FIT_STATE {os.path.basename(p)}: no deploy of {set_}")
+        dep, res, _ = load(p)
+        if not dep or dep["set"] != set_ or dep["rows"] != rows_of(set_, dep["config"]):
+            raise SystemExit(f"RUN_STATE {os.path.basename(p)}: no deploy of {set_}'s rows in pool-ceilings.json")
         rs = plan(set_, dep["config"])
+        by = {r["name"]: r for r in rs}
         for r in rs:
             x = res.get(r["name"])
             if x is None:
                 continue
-            ans = (
-                x["verdict"]
-                if x["verdict"] != "REFUSED_CAP"
-                else f"REFUSED_CAP ({x['call']}; estimate: {x['estimate']})"
-            )
-            over = None if x.get("auth") is None else x["auth"] - x["verify"]
+            ans, m = R.judge(r, by, res, R.CAP)
+            if ans == "REFUSED_CAP":
+                ans += f" ({x['call']}; estimate: {x['estimate']})"
+            over = x["auth"] - x["verify"] if m else None
             print(" | ".join([dep["config"], set_, r["kind"] + (" (new row)" if r.get("new") else ""), r["variant"],
-                              r["payout"], r["expected"], ans, f(x.get("regular")), f(x.get("state")), f(x.get("auth")),
-                              f(over), f(r["bound"]), f(r["figure"]), f(x.get("gap")), f(x.get("atMax"))]))  # fmt: skip
+                              r["payout"], r["expected"], ans, f(m.get("standard")), f(m.get("state")), f(m.get("floor")),
+                              f(x.get("auth")), f(over), f(r["bound"]), f(r["figure"]), f(m.get("gap")),
+                              f(m.get("atMax"))]))  # fmt: skip
         rep = R.coverage(rs, res, R.CAP)
         if dep["config"] != "offchain":
             n += sum(1 for r in rs if not r.get("new") and r["name"] in res)
@@ -470,20 +465,28 @@ def refusal(f, *a, **k):
             return None, str(e)
 
 
+def header(set_, config):
+    """A self-test's deploy line."""
+    return {"deploy": dict.fromkeys(P.STATE_KEYS, "0x0") | {
+        "set": set_, "config": config, "cached": [], "rows": rows_of(set_, config)}}  # fmt: skip
+
+
 def self_test_resume(want, d):
-    """R1-7: a resumed run takes the passed rows alone as done, the others again, controls first; and only on the chain,
-    the registry and the factory of its deploy line."""
+    """R1-7, R2-5: a resumed run takes the rows its evidence proves alone as done, the others again, controls first."""
     s, p = "n2304-kmax4096", os.path.join(d, "resume.jsonl")
     rs = plan(s, "soft")
-    lines = [{"name": r["name"], "verdict": "LANDED"} for r in rs[3:]]
-    lines += [{"name": rs[0]["name"], "verdict": "REFUSED_CAP"}, {"name": rs[1]["name"], "verdict": "NO_CONTROL"},
-              {"name": rs[2]["name"], "verdict": "FAIL the node"}]  # fmt: skip
+    fits = [r for r in rs if r["expected"] == "fit"]
+    unfit = [r for r in rs if r["expected"] == "unfit"][-1]
+    again = sorted((fits[1], fits[2], fits[-1], unfit), key=rs.index)
+    lines = [header(s, "soft")] + [R.sample(r) for r in rs if r not in again]
+    lines += [{"name": fits[1]["name"], "set": s, "verdict": "LANDED"}, R.sample(fits[2]) | {"top": 1, "verdict": "LANDED"},
+              {"name": fits[-1]["name"], "set": s, "fail": "the node"}, R.sample(unfit) | {"spent": None}]  # fmt: skip
     with open(p, "w") as f:
         f.writelines(json.dumps(x) + "\n" for x in lines)
     g, ran = globals(), []
     old = {n: g[n] for n in ("Holders", "run_row")}, {n: getattr(P, n) for n in ("Abi", "load_errors", "tx_cap")}
     g["Holders"] = lambda *a: type("H", (), {"single": lambda self, *x: None})()
-    g["run_row"] = lambda c, r, res: ran.append(r["name"]) or {"verdict": "LANDED"}
+    g["run_row"] = lambda c, r: ran.append(r["name"]) or R.sample(r)
     P.Abi, P.load_errors, P.tx_cap = lambda *a: None, lambda: None, lambda reg: R.CAP
     n0 = len(E.LOG)
     try:
@@ -494,37 +497,93 @@ def self_test_resume(want, d):
             setattr(P, n, v)
         del E.LOG[n0:]
     want(
-        ran == [r["name"] for r in rs[1:3]],
-        "a resumed run: a failed row and one without its control run again, in order",
+        ran == [r["name"] for r in again],
+        "a resumed run: a verdict alone, a landing whose trace names another figure, a failure and a refusal without its "
+        "nullifier run again, in order",
     )
-    want(all(x["verdict"] in R.PASS for x in load(p)[1].values()), "a resumed run: the last line of each is its retry")
-    chain = {"chainId": "0x1", "genesis": "0x" + "9e" * 32, "0xa": "0x60", "0xb": "0x61"}
+    rep = R.coverage(rs, load(p)[1], R.CAP)
+    want(rep["ok"] == len(rs), "a resumed run: the last line of each row is its retry")
+    self_test_state(want, d)
+
+
+def self_test_state(want, d):
+    """R2-6: a state file is one deploy of one plan on one chain; `run` continues it whole or refuses it by name."""
+    s, p = "n2304-kmax4096", os.path.join(d, "state.jsonl")
+    chain = {"eth_chainId": "0x1", "genesis": "0x" + "9e" * 32, "0xa": "0x60", "0xb": "0x61", "0xt": "0xb1"}
+    rel, g, ran = {"4": {"version": 1, "env": 1, "code": {"L": ["0xc", "0xd"]}}}, globals(), []
 
     def rpc(m, p=()):
-        return {"eth_chainId": chain["chainId"], "eth_getBlockByNumber": {"hash": chain["genesis"]}}.get(m) or chain[
-            p[0]
-        ]
+        if m == "eth_getTransactionReceipt":
+            return p[0] in chain and {"blockHash": chain[p[0]]}
+        return {"eth_chainId": chain["eth_chainId"], "eth_getBlockByNumber": {"hash": chain["genesis"]}}.get(
+            m
+        ) or chain[p[0]]
 
-    rpc0, E.rpc = E.rpc, rpc
+    old = [(E, n, getattr(E, n)) for n in ("rpc", "run", "Sender", "PQ", "RPC", "EXTRA_KINDS", "NO_PQZ", "ZERO_DEP",
+           "EXTRA_CLASSICAL", "ML_CACHED", "SKIP_KINDS", "AFTER_RELEASES")] + [(P, "require_release", P.require_release)]  # fmt: skip
+    rows0, last0, ctx0, K0 = g["run_rows"], P.LAST[0], list(E.CTX), K.SET
+    ver0, reg0 = E.VERIFIER[0], E.REG[0]
+    E.rpc, E.Sender, E.PQ, P.require_release = rpc, lambda *a: None, lambda: None, lambda fac: rel
+    E.run = lambda *a: E.AFTER_RELEASES({"reg": "0xa", "fac": "0xb"})
+    E.ML_CACHED, E.SKIP_KINDS, K.SET = {E.MLDSA44, E.MLDSA65, E.MLDSA87}, set(), s
+    g["run_rows"] = lambda c, *a: ran.append((c["reg"], c["fac"]))
+    env0 = os.environ.pop("PQ_TEST_PROFILE_JSON", None)
+    a = argparse.Namespace(config="soft", set=s, rpc="", state=p, only=None)
     try:
-        dep = {"reg": "0xa", "fac": "0xb"} | identity("0xa", "0xb")
-        want(refusal(same_deploy, dep)[1] == "", "a resumed run on its own deploy")
+        P.SET, set0 = s, P.SET
+        head = {"deploy": ident("0xa", "0xb", s, "soft", E.ML_CACHED), "last": {"tx": "0xt", "block": "0xb1"}}
+        row = {"name": "a", "last": head["last"]}
+
+        def go(*lines):
+            with open(p, "w") as f:
+                f.writelines(x if isinstance(x, str) else json.dumps(x) + "\n" for x in lines)
+            ran.clear()
+            return refusal(run, a)[1], list(ran)
+
+        dep = lambda **x: head | {"deploy": head["deploy"] | x}  # noqa: E731
+        want(go(head, row) == ("", [("0xa", "0xb")]), "a resumed run on its own deploy")
+        P.LAST[0] = head["last"]
+        want(go() == ("", [("0xa", "0xb")]) and open(p).read() == json.dumps(head) + "\n",
+             "a fresh run writes whose the state is, with the last transaction")  # fmt: skip
+        for what, lines in (
+            ("a second deploy line", (head, row, head)),
+            ("a row before the deploy", (row, head)),
+            ("rows without a deploy", (row,)),
+            ("a cut-off line", (head, '{"name": "a", "se')),
+            ("a deploy without its release", (head | {"deploy": {k: v for k, v in head["deploy"].items() if k != "release"}},)),
+            ("another set", (dep(set="n2048-kmax1024"),)),
+            ("another configuration", (dep(config="offchain"),)),
+            ("other planned rows", (dep(rows=head["deploy"]["rows"][1:]),)),
+            ("a key this run does not know", (dep(more=1),)),
+            ("no last transaction", (head, {"name": "a"})),
+            ("a last transaction this chain does not hold", (head, row | {"last": {"tx": "0xu", "block": "0xb1"}})),
+            ("a last transaction in another block", (head, row | {"last": {"tx": "0xt", "block": "0xb2"}})),
+        ):  # fmt: skip
+            got = go(*lines)
+            want(got[0].startswith("RUN_STATE state.jsonl") and got[1] == [], f"a resumed run refused: {what}")
         for k, v in (
-            ("chainId", "0x2"),
+            ("eth_chainId", "0x2"),
             ("genesis", "0x" + "9f" * 32),
             ("0xa", "0x62"),
             ("0xb", "0x62"),
             ("0xb", "0x"),
         ):
             good, chain[k] = chain[k], v
-            want("FIT_STATE" in refusal(same_deploy, dep)[1], f"a resumed run refused: another {k} ({v[:6]})")
+            got = go(head, row)
+            want(got[0].startswith("RUN_STATE") and got[1] == [], f"a resumed run refused: another {k} ({v[:6]})")
             chain[k] = good
-        want(
-            "FIT_STATE" in refusal(same_deploy, {"reg": "0xa", "fac": "0xb"})[1],
-            "a deploy line without its identity refused",
-        )
+        rel["4"]["code"]["L"][1] = "0xe"
+        want("release" in go(head, row)[0], "a resumed run refused: another code of one library of the release")
+        rel.clear()
+        want(go(head, row)[0].startswith("RUN_STATE"), "a factory without a release of this build refused")
     finally:
-        E.rpc = rpc0
+        P.SET = set0
+        for m, n, v in old:
+            setattr(m, n, v)
+        g["run_rows"], P.LAST[0], K.SET = rows0, last0, K0
+        E.CTX[:], E.VERIFIER[0], E.REG[0] = ctx0, ver0, reg0
+        if env0 is not None:
+            os.environ["PQ_TEST_PROFILE_JSON"] = env0
 
 
 def self_test_report(want, d):
@@ -534,8 +593,8 @@ def self_test_report(want, d):
     for c in CONFIGS:
         ps[c] = os.path.join(d, c + ".jsonl")
         with open(ps[c], "w") as f:
-            f.write(json.dumps({"deploy": {"reg": "", "fac": "", "config": c, "set": s}}) + "\n")
-            f.writelines(json.dumps({"name": r["name"], "verdict": "LANDED"}) + "\n" for r in plan(s, c))
+            f.write(json.dumps(header(s, c)) + "\n")
+            f.writelines(json.dumps(R.sample(r)) + "\n" for r in plan(s, c))
     every = list(ps.values())
     want(refusal(report, s, every) == (0, ""), "report: the three configurations whole")
     for what, st in (("one alone", every[:1]), ("one missing", every[:2]), ("one twice", every[:2] + every[:1])):
@@ -547,9 +606,22 @@ def self_test_report(want, d):
     want(refusal(report, s, every[:1], partial=True) == (3, ""), "a partial report certifies nothing: rc 3")
     with open(ps["soft"]) as f:
         ls = f.readlines()
+    h = header(s, "soft")
+    dep = h["deploy"]
+    for what, x in (("other planned rows", dep | {"rows": dep["rows"][1:]}), ("another set", dep | {"set": "n2048-kmax1024"}),
+                    ("a deploy without its release", {k: v for k, v in dep.items() if k != "release"})):  # fmt: skip
+        with open(ps["soft"], "w") as f:
+            f.writelines([json.dumps({"deploy": x}) + "\n", *ls[1:]])
+        want("RUN_STATE soft.jsonl" in refusal(report, s, every)[1], f"report refused: {what}")
     with open(ps["soft"], "w") as f:
         f.writelines(ls[:-1])
     want(refusal(report, s, every)[0] == 1, "report: a row not run is no success")
+    last = json.loads(ls[-1])
+    for what, x in (("a verdict alone", {"name": last["name"], "set": s, "verdict": "LANDED"}),
+                    ("its evidence without the state of the nullifier", last | {"spent": None, "verdict": "LANDED"})):  # fmt: skip
+        with open(ps["soft"], "w") as f:
+            f.writelines([*ls[:-1], json.dumps(x) + "\n"])
+        want(refusal(report, s, every)[0] == 1, f"report: a row of {what} is no success")
 
 
 def self_test():
@@ -580,8 +652,9 @@ def self_test():
         want(False, "a ragequit shape with an association refused")
     except SystemExit as e:
         want("FIT_SHAPE" in str(e), "a ragequit shape with an association refused FIT_SHAPE")
-    want(error_of('{"code":3,"data":"0xc3b0d8cd"}') == "0xc3b0d8cd", "error_of: a revert's data")
-    want(error_of("eth_call: out of gas") == "eth_call: out of gas", "error_of: the node's words")
+    want(error_of('eth_call: {"code": 3, "data": "0xc3b0d8cd"}') == "0xc3b0d8cd", "error_of: a revert's data")
+    for m in ("eth_call: out of gas", 'eth_call: {"code": -32000, "message": "no trace of 0xedd8d6f8"}'):
+        want(error_of(m) == m, f"error_of: the node's words as they are ({m})")
     want("0x" + E.sel(E.REQ_AUTH).hex() == R.SEL_AUTH, "requireAuthorized's selector = the ABI's")
     want("0x" + E.sel("UAVerifyGas()").hex() == R.STARVED, "UAVerifyGas()'s selector")
     # every kind signs what its verifier checks: the signed message, the lengths, and the signature by a second code path
@@ -671,16 +744,14 @@ def self_test():
         E.ML_CACHED.clear()
         E.ML_CACHED.update(cached0)
     with tempfile.TemporaryDirectory() as d:
-        p = os.path.join(d, "s.jsonl")
+        p, h = os.path.join(d, "s.jsonl"), header("n2304-kmax4096", "soft")
         with open(p, "w") as f:
-            f.write(
-                '{"deploy": {"reg": "0x1"}}\n{"name": "a", "verdict": "FAIL"}\n{"name": "a", "verdict": "LANDED"}\n'
-            )
+            f.write(json.dumps(h) + '\n{"name": "a", "tx": 1}\n{"name": "a", "tx": 2, "last": 3}\n')
         want(
-            load(p) == ({"reg": "0x1"}, {"a": {"name": "a", "verdict": "LANDED"}}),
+            load(p) == (h["deploy"], {"a": {"name": "a", "tx": 2, "last": 3}}, 3),
             "the state file: a row's last line wins",
         )
-        want(load(os.path.join(d, "none")) == (None, {}), "no state file: a fresh run")
+        want(load(os.path.join(d, "none")) == (None, {}, None), "no state file: a fresh run")
         self_test_resume(want, d)
         self_test_report(want, d)
     print(f"ragequitfit_chain self-test: {f'{len(bad)} FAIL' if bad else 'ok'}")

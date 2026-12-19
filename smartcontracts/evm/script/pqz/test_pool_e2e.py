@@ -70,9 +70,9 @@ def resume_replays_what_did_not_pass():
         except KeyboardInterrupt:
             pass
         st = json.load(open(P.STATE[0]))
-        assert st == {"started": ["failed", "cut"], "done": ["ok"]}, st
+        assert st == {"started": ["failed", "cut"], "done": ["ok"], "last": None}, st
         P.ran(st, "failed", lambda: True)  # the replay
-        assert st == {"started": ["cut"], "done": ["ok", "failed"]}, st
+        assert st == {"started": ["cut"], "done": ["ok", "failed"], "last": None}, st
     P.STATE[0] = None
 
 
@@ -175,33 +175,53 @@ def named_refusals_only():
 
 
 def gas_split_from_the_trace():
-    """G-7, R1-4: alone in the block, the regular part is at most the chain's cap; of two such parts the one the trace
-    accounts for, else unknown; a trace that accounts for a part over the cap is refused."""
-    rc = {"transactionIndex": "0x0", "gasUsed": hex(27_956_814)}
-    blk = {"transactions": ["0x1"], "gasUsed": hex(22_243_140)}
-    cap = 1 << 24
-    tr = lambda g: [{"action": {"input": "0x"}, "traceAddress": [], "result": {"gasUsed": hex(g)}}]  # noqa: E731
-    assert P.split(rc, blk, None, cap) == P.split(rc, blk, tr(5_698_674), cap) == (5_713_674, 22_243_140)
-    assert raises(lambda: P.split(rc, blk, tr(22_228_140), cap), "GAS_SPLIT_CONTRADICTION")
-    assert P.split(rc, blk, tr(22_228_140), 2 * cap) == (22_243_140, 5_713_674)  # a chain of another cap
-    lo = {"transactions": ["0x1"], "gasUsed": hex(15_000_000)}
-    assert P.split(rc, lo, None, cap) == (None, None)
-    assert raises(lambda: P.split(rc, dict(lo, transactions=["0x1", "0x2"]), None, cap), "GAS_NOT_ALONE")
-    # the row's split takes the registry's txGasCap(), no constant
-    seen, names = [], ("wait_block", "rpc", "call", "check")
-    old, split0 = {n: getattr(E, n) for n in names}, P.split
+    """G-7, R1-4, R2-4: a row's gas by ragequitfit.py's split (its self-test holds the cases), with the registry's
+    txGasCap(), the call's own bytes and the room its gas limit leaves above the cap; the regular part as charged."""
+    data = bytes(1_000) + b"\1" * 500  # standard 27,000 before the execution, floor 111,000
+    txs, names = {"n": 0}, ("wait_block", "rpc", "call", "check")
+    old = {n: getattr(E, n) for n in names}
     x = P.Rows.__new__(P.Rows)
     x.reg, x.t, x.tk = "0x" + "ee" * 20, T, {"variant": "v"}
-    x.sd = types.SimpleNamespace(send=lambda *a: {"blockNumber": "0x2", "transactionHash": "0x1", "gasUsed": "0x3"})
+    x.sd = types.SimpleNamespace(send=lambda *a: {"blockNumber": "0x2", "transactionHash": "0x1", "blockHash": "0x3",
+                                 "status": "0x1", "transactionIndex": "0x0", "gasUsed": hex(txs["total"])})  # fmt: skip
     E.wait_block = E.check = lambda *a: None
-    E.rpc = lambda m, p=(): {"eth_blockNumber": "0x1", "trace_transaction": None}.get(m, {"transactions": ["0x1"]})
-    E.call = lambda to, data, frm=None: seen.append((to, data)) or hex(123)
-    P.split = lambda *a: seen.append(a[-1]) or (1, 2)
+    E.call = lambda to, d, frm=None: hex(txs["cap"]) if (to, d) == (x.reg, E.sel("txGasCap()")) else 1 / 0
+
+    def rpc(m, p=()):
+        if m == "trace_transaction":
+            if txs["top"] is None:
+                raise RuntimeError("no trace module")
+            return [
+                {"action": {"input": "0x" + data.hex()}, "traceAddress": [], "result": {"gasUsed": hex(txs["top"])}}
+            ]
+        return {"eth_blockNumber": "0x1", "eth_getTransactionByHash": {"gas": hex(txs["gas"])}}.get(m) or {
+            "transactions": ["0x1"], "hash": "0x3", "gasUsed": hex(txs["blk"])}  # fmt: skip
+
+    E.rpc = rpc
+    cap = 1 << 24
     try:
-        x.send({"k": 0, "entry": "e", "relation": "r"}, b"", "w")
-        assert seen == [(x.reg, E.sel("txGasCap()")), 123], seen
+        for total, blk, top, c, gas, want in (
+            (27_956_814, 22_243_140, 5_686_674, cap, 45 * 10**6, (5_713_674, 22_243_140)),
+            (27_956_814, 22_243_140, None, cap, 45 * 10**6, (5_713_674, 22_243_140)),  # one side under the cap
+            (27_956_814, 22_243_140, 22_216_140, 2 * cap, 45 * 10**6, (22_243_140, 5_713_674)),  # another chain's cap
+            (27_956_814, 22_243_140, 22_216_140, cap, 45 * 10**6, "GAS_SPLIT_CONTRADICTION"),
+            (27_956_814, 22_243_140, 7_700_000, cap, 45 * 10**6, "GAS_SPLIT_CONTRADICTION"),
+            (27_956_814, 22_243_140, 7_700_000, cap, 37 * 10**6, (5_713_674, 22_243_140)),  # 2 M of state past the room
+            (9_000_000, 7_000_000, None, cap, 15 * 10**6, (None, None)),
+            (9_000_000, 7_000_000, 8_973_000, cap, 15 * 10**6, (None, None)),  # no room: the trace names neither
+            (111_000, 111_000, None, cap, 10**6, (111_000, None)),  # the floor is what it was charged
+            (111_000, 111_000, 60_000, cap, 45 * 10**6, (111_000, None)),
+            (121_000, 111_000, 60_000, cap, 45 * 10**6, (111_000, 34_000)),
+        ):
+            txs.update(total=total, blk=blk, top=top, cap=c, gas=gas)
+            P.GAS.clear()
+            send = lambda: x.send({"k": 0, "entry": "e", "relation": "r"}, data, "w")  # noqa: E731
+            if isinstance(want, str):
+                assert raises(send, want), (total, blk, top, want)
+                continue
+            send()
+            assert (P.GAS[0]["regular"], P.GAS[0]["state"]) == want, (total, blk, top, P.GAS[0], want)
     finally:
-        P.split = split0
         P.GAS.clear()
         for n in names:
             setattr(E, n, old[n])
@@ -240,7 +260,13 @@ def a_reused_release_is_this_build():
 
     E.pin_release = pin
     try:
-        P.require_release("0x00")
+        clo = P.require_release("0x00")  # the closure a saved state names (R2-6)
+        assert {(k, x["version"], x["env"]) for k, x in clo.items()} == {
+            (str(k), 1, 3) for k, _ in E.RELEASES if k >= 4
+        }
+        assert clo["4"]["code"]["L"] == [lib, "0x" + E.keccak256(b"\x03").hex()] and len(clo["4"]["code"]) == 3, clo[
+            "4"
+        ]
         for a in list(code):
             good, code[a] = code[a], b"\x09"
             assert raises_exit(lambda: P.require_release("0x00"), "RELEASE_CODE_MISMATCH"), a
@@ -268,33 +294,112 @@ def a_reused_release_is_this_build():
 
 
 def a_finished_group_resumes_to_success():
-    """R1-7: a group whose every planned variant is done makes no twin, calls no stage and fails nothing."""
+    """R1-7: a group whose every planned variant is done makes no twin, calls no stage and fails nothing. R2-6: a state of
+    another chain, deploy, release, group or plan, or whose last transaction the chain does not hold, is refused."""
     names = ("make", "stage", "fixture")
     old, g0 = {n: getattr(P, n) for n in names}, P.GROUP[0]
     calls = []
     for n in names:
         setattr(P, n, lambda *a, _n=n, **k: calls.append(_n) or ("0x", {"tokens": []}, "0x"))
     vs = [P.vname(v) for v in P.VARIANTS[:-1]]
-    rpc0, call0, P.FAC[0] = E.rpc, E.call, T
+    rpc0, call0, P.FAC[0], rel0, cb0, last0 = E.rpc, E.call, T, P.require_release, E.code_bytes, P.LAST[0]
     E.call = lambda *a: "0x" + "00" * 32
+    chain = {"id": "0x1", "hash": "0x9e", "code": b"\1", "rel": {"4": {"L": 1}}, "tx": {"blockHash": "0xb1"}}
+    E.rpc = lambda m, p=(): {"eth_chainId": chain["id"], "eth_getTransactionReceipt": p and p[0] == "0xt" and chain["tx"],
+                             "eth_getBlockByNumber": {"hash": chain["hash"]}}[m]  # fmt: skip
+    E.code_bytes, P.require_release = lambda a: chain["code"], lambda fac: chain["rel"]
     with tempfile.TemporaryDirectory() as d:
         P.STATE[0], P.GROUP[0] = os.path.join(d, "s.json"), "B"
         with open(P.STATE[0], "w") as f:
-            json.dump({"roles": {}, "tokens": [[n, 4, T] for n in vs], "started": [], "done": vs}, f)
+            json.dump({"id": P.state_id(T, T, group="B", tokens=vs, rows=vs), "roles": {}, "started": [], "done": vs,
+                       "tokens": [[n, 4, T] for n in vs], "last": {"tx": "0xt", "block": "0xb1"}}, f)  # fmt: skip
         U = {n: E.UA(name=n, kind=E.MLDSA65, seed=bytes(32), ua=b"\1" * 32) for n in ("alice", "bob", "aud", "carol")}
         E.FAILS.clear()
         try:
-            P.pool(types.SimpleNamespace(ml_pk=lambda *a: b""), None, T, None, U, None, None, None, None)
+            P.LAST[0] = None
+            go = lambda: P.pool(types.SimpleNamespace(ml_pk=lambda *a: b""), None, T, None, U, None, None, None, None)  # noqa: E731
+            go()
             assert calls == [] and not E.FAILS, (calls, E.FAILS)
+            go()  # the state a resumed run saves holds the same identity and last transaction
+            with open(P.STATE[0]) as f:
+                text = f.read()
+            for k, v in (("id", "0x2"), ("hash", "0x9f"), ("code", b"\2"), ("rel", {"4": {"L": 2}}), ("rel", {}),
+                         ("tx", None), ("tx", {"blockHash": "0xb2"})):  # fmt: skip
+                good, chain[k] = chain[k], v
+                assert raises_exit(go, "RUN_STATE"), (k, v)
+                chain[k] = good
+            P.ONLY[0] = vs[:1]
+            assert raises_exit(go, "RUN_STATE s.json: rows"), "other planned rows"
+            P.ONLY[0] = None
+            for k in ("id", "last"):
+                with open(P.STATE[0], "w") as f:
+                    json.dump({x: y for x, y in json.loads(text).items() if x != k}, f)
+                assert raises_exit(go, "RUN_STATE"), k
+            with open(P.STATE[0], "w") as f:
+                f.write("{}")
+            assert raises_exit(go, "RUN_STATE") and calls == [], "an empty state is no fresh run"
         finally:
-            P.STATE[0], P.GROUP[0], P.FAC[0] = None, g0, None
-            E.rpc, E.call = rpc0, call0
+            P.STATE[0], P.GROUP[0], P.FAC[0], P.ONLY[0], P.LAST[0] = None, g0, None, None, last0
+            E.rpc, E.call, P.require_release, E.code_bytes = rpc0, call0, rel0, cb0
             P.OFF.clear()
             P.SCOPED.clear()
             P.WRAPPED.clear()
             E.FAILS.clear()
             for n in names:
                 setattr(P, n, old[n])
+
+
+def a_refusal_row_names_its_arguments():
+    """R2-9: the stage's `PoolWithdrawForm(1)` is that form's refusal; another form, no form or a word more is none."""
+    rpc0, tok0, errs0 = E.rpc, P.TOK, dict(P.ERRS)
+    P.ERRS["PoolWithdrawForm"] = "PoolWithdrawForm(uint8)"
+    P.TOK = types.SimpleNamespace(f=lambda n: {"inputs": [{"type": "uint256"}]}, sig=lambda f: "e(uint256)")
+    x = P.Rows.__new__(P.Rows)
+    x.sd, x.t = types.SimpleNamespace(addr=T), T
+    sel = E.sel("PoolWithdrawForm(uint8)").hex()
+    try:
+        for d, ok in ((f"{1:064x}", True), (f"{2:064x}", False), ("", False), (f"{1:064x}" + "00" * 32, False)):
+
+            def rpc(m, p=()):
+                raise RuntimeError(f'eth_call: {{"code": 3, "data": "0x{sel}{d}"}}')  # noqa: B023
+
+            E.rpc = rpc
+            E.FAILS.clear()
+            x.refusal({"k": 0, "entry": "e", "refusal": "PoolWithdrawForm(1)"})
+            assert (not E.FAILS) is ok, (d, E.FAILS)
+        for t in ("PoolWithdrawForm()", "PoolWithdrawForm(1,2)", "Unknown(1)"):
+            assert raises(lambda: P.named(t), "not the arguments of"), t  # noqa: B023
+    finally:
+        E.rpc, P.TOK = rpc0, tok0
+        P.ERRS.clear()
+        P.ERRS.update(errs0)
+        E.FAILS.clear()
+
+
+def precompile_calls_take_the_chains_cap():
+    """R2-8: group P's calls offer the registry's txGasCap() and go through the relay above the calldata floor of that cap
+    (15,000 + 64 a byte), not of 2^24."""
+    rpc0, call0, pr0, g0, sent = E.rpc, E.call, P.precompile_rows, P.GROUP[0], []
+    fac0, abi0, tok0 = P.FAC[0], P.Abi, P.TOK
+    E.rpc = lambda m, p=(): sent.append(p) or "0x" + f"{1:064x}"
+    at = lambda cap: (cap - 15_000) // 64  # the longest frame whose floor fits  # noqa: E731
+    try:
+        for cap in (10_000_000, 1 << 24, 1 << 25):
+            for n, direct in ((at(cap), True), (at(cap) + 1, False)):
+                sent.clear()
+                assert P._pcall(bytes(n), "w", 1, cap)
+                assert sent[0][0]["gas"] == hex(cap), (cap, sent[0][0]["gas"])
+                assert (sent[0][0]["to"] == E.PQZ, len(sent[0]) == 2) == (direct, direct), (cap, n)
+        got = []
+        P.precompile_rows, P.GROUP[0], P.FAC[0], P.Abi = got.append, "P", T, lambda *a: None
+        E.call = lambda to, d, frm=None: hex(1 << 25) if (to, d) == (T, E.sel("txGasCap()")) else 1 / 0
+        U = {n: types.SimpleNamespace(seed=b"") for n in ("alice", "bob", "aud", "carol")}
+        P.pool(types.SimpleNamespace(ml_pk=lambda *a: b""), None, T, None, U, None, None, None, None)
+        assert got == [1 << 25], got
+    finally:
+        E.rpc, E.call, P.precompile_rows, P.GROUP[0], P.FAC[0], P.Abi = rpc0, call0, pr0, g0, fac0, abi0
+        P.TOK = tok0
+        E.FAILS.clear()
 
 
 def negatives_compare_revert_data():
@@ -359,6 +464,8 @@ for t in (
     gas_split_from_the_trace,
     a_reused_release_is_this_build,
     a_finished_group_resumes_to_success,
+    a_refusal_row_names_its_arguments,
+    precompile_calls_take_the_chains_cap,
     negatives_compare_revert_data,
 ):
     if sys.argv[1:] and t.__name__ not in sys.argv[1:]:

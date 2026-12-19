@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("e2e", os.path.join(HERE, "e2e.py"))
 e2e = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(e2e)
+e2e.OUT_DIR = "out"  # the fixtures below read the default build, whatever EVM_OUT a caller holds
 
 
 class FakeSession:
@@ -355,6 +356,46 @@ def test_one_artifact_directory():
         assert r.returncode != 0 and os.path.join(t, "MlDsa.sol") in r.stderr, (r.returncode, r.stderr[-400:])
 
 
+DRIVERS = ("pq", "pqzpool", "ragequitfit_chain", "pool_e2e", "mldsa_on")
+
+
+def test_every_driver_keeps_EVM_OUT():  # noqa: N802
+    """R2-11: through every driver that imports e2e.py, then pq_verifiers.py as `run` does, the run's artifact directory is
+    EVM_OUT; and the release build's face of kind 5 (via-IR) is what `run` accepts at a deployed address, the default
+    profile's face, which the old reset deployed, refused RELEASE_CODE_MISMATCH."""
+    rel = os.path.join(HERE, "../../out/release")
+    with tempfile.TemporaryDirectory() as t:
+        for n in os.listdir(rel):
+            os.symlink(os.path.join(rel, n), os.path.join(t, n))
+        os.makedirs(os.path.join(t, "Only.sol"))
+        json.dump({"bytecode": {"object": "0xc0de"}}, open(os.path.join(t, "Only.sol", "Only.json"), "w"))
+        paths = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "onchain")]
+        for d in DRIVERS:
+            # as e2e.run: the import, then its chain step (no node here: it stops at its first read)
+            py = (f"import sys, os; sys.path[:0] = {paths!r}; import {d}; import e2e as E; import pq_verifiers as PV\n"
+                  "try: PV.run([], 1, False, dict(os.environ, PQ_VERIFIERS='kinds'))\nexcept BaseException: pass\n"
+                  "assert E.OUT_DIR == os.environ['EVM_OUT'], E.OUT_DIR; print(E.artifact('Only')[0])")  # fmt: skip
+            env = {k: v for k, v in os.environ.items() if k != "FOUNDRY_OUT"} | {"EVM_OUT": t, "FOUNDRY_OUT": "out"}
+            r = subprocess.run([sys.executable, "-I", "-c", py], env=env, capture_output=True, text=True)
+            assert r.stdout == "c0de\n", (d, r.stderr[-400:])
+    face = "WrappedPqzToken"
+    was, out0, evm0 = dict(e2e.PIN), e2e.OUT_DIR, e2e.EVM
+    e2e.EVM = os.path.abspath(os.path.join(HERE, "../.."))
+    try:
+        e2e.PIN.clear()
+        e2e.pin_release(rel)
+        at = "0x" + "77" * 20
+        for build, ok in ((rel, True), (os.path.join(HERE, "../../out"), False)):
+            code = bytes.fromhex(
+                json.load(open(os.path.join(build, face + ".sol", face + ".json")))["deployedBytecode"]["object"][2:]
+            )
+            assert (e2e.code_differs(face, at, code, None) == "") is ok, (build, e2e.code_differs(face, at, code, None))
+    finally:
+        e2e.PIN.clear()
+        e2e.PIN.update(was)
+        e2e.OUT_DIR, e2e.EVM = out0, evm0
+
+
 def test_release_tail():
     """Review G-5: the constructor arguments verify-blockscout.sh reads from a release's own call are what
     `OpenFactory._deploy` appends to the init code, `abi.encode(factory, implArgs)`, for the four PQZ kinds (12, 13 with
@@ -394,6 +435,7 @@ def test_release_tail():
 
 test_release_tail()
 test_one_artifact_directory()
+test_every_driver_keeps_EVM_OUT()
 test_e2e_registers_before_kind5()
 test_publishOrder_everyPath_e2e()
 test_release_bytes_at_the_point_of_use()

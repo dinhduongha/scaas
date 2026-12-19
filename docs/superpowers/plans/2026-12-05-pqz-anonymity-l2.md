@@ -3633,7 +3633,8 @@ from bounds: the depositor's authorization enters at the kind's verifier cap, an
 the registry's call around the verifier are counted 0. By that check a hidden-payout ragequit that does not fit for a
 depositor kind is refused by the SDK (`AnonExitUnfit`, zero sends) and that depositor exits by the public ragequit,
 which fits for every admitted kind; at `n2304-kmax4096` an `msig` with `w` from 10,119,901 to 10,195,070 is over its
-`7825-margin` figure and under 2^24, accepted by the owner. None of it has met a chain: forge and anvil do not enforce
+`7825-margin` figure and under 2^24, accepted by the owner. (Both are measured since 2026-12-19, PQP-0053: more kinds are
+unfit, and the band is wider, from 9,621,129, the owner's since that date.) None of it has met a chain: forge and anvil do not enforce
 EIP-7825's 2^24 transaction cap by default, Nethermind does (`eth_call` included). The owner's ruling: after
 `mtxPoolRagequit` is built, the unfit cases are checked on a real chain. The SDK side is the L4 plan's Task 32.
 
