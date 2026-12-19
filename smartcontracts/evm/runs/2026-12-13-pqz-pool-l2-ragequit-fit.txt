@@ -2,6 +2,8 @@
 # Status 2026-12-18: the list, the verdicts, the gas columns and the chain driver are built, with their self-tests and
 # mutants. The chain run (Step 4) has NOT run: no row below has a chain verdict. It waits for the images of the final tree
 # (controller call 28 (4)).
+# n2048-kmax1024: NOT RUN on a chain and not planned (controller call 30, 2026-12-19); its 108 rows rest on the bounds and
+# the forge tests.
 
 ## step | commit | rc | counts
 red (Step 2)  | before 6500a588b | 2 | `ragequitfit.py self-test`: no such file

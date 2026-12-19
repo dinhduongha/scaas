@@ -625,6 +625,12 @@ checks over the whole.
     use of a high tree level and a full root ring, old -> new in the commit and the entry's table; a verifier shape
     whose admission flips is listed for the owner (R5). The figures, the flips and the owner's ruling
     on `n2560-kmax16384`: [the entry's last Change](../../decisions/CTR-PQZ-0028.md#verifier-rest-figures).
+30. **One pool image, one set on a chain** (2026-12-19; owner: no; it follows the owner's ruling that the SCaaS chains
+    run `n2304-kmax4096`). Replaces call 28 (d)'s second image and Task 30's `n2048-kmax1024` chain run ("Where", and
+    its "Coverage" for that set): the image is built once more at `n2304-kmax4096` only, and every chain run of Tasks 28
+    to 30 is at that set. Task 30's 108 rows at `n2048-kmax1024` are recorded `NOT RUN` on a chain; their figures rest
+    on the bounds and the forge tests. The driver keeps that set, for a customer chain that chooses it: it needs an image
+    built at the set, since the precompile is compiled for one set.
 
 ## Size and gas: where this plan stops for the owner
 
