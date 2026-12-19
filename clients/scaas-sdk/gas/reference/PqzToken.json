@@ -1001,7 +1001,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25888000,
-      "measured": 25887406,
+      "measured": 25887519,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal,pqz_mtxUnshield_fresh_normal_reg,pqz_mtxUnshield_fresh_wrapped,pqz_mtxUnshield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1010,7 +1010,7 @@
       },
       "regular": {
         "gas": 4655000,
-        "measured": 4654066,
+        "measured": 4654179,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal_regular,pqz_mtxUnshield_fresh_normal_reg_regular,pqz_mtxUnshield_fresh_wrapped_regular,pqz_mtxUnshield_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1020,7 +1020,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25790000,
-      "measured": 25789486,
+      "measured": 25789599,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal,pqz_mtxUnshield_used_normal_reg,pqz_mtxUnshield_used_wrapped,pqz_mtxUnshield_used_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1029,7 +1029,7 @@
       },
       "regular": {
         "gas": 4655000,
-        "measured": 4654066,
+        "measured": 4654179,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal_regular,pqz_mtxUnshield_used_normal_reg_regular,pqz_mtxUnshield_used_wrapped_regular,pqz_mtxUnshield_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1039,7 +1039,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25951000,
-      "measured": 25950831,
+      "measured": 25950892,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1048,7 +1048,7 @@
       },
       "regular": {
         "gas": 4718000,
-        "measured": 4717491,
+        "measured": 4717552,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped_regular,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1058,7 +1058,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25853000,
-      "measured": 25852911,
+      "measured": 25852972,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped,pqz_mtxUnshieldUnwrap_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1067,7 +1067,7 @@
       },
       "regular": {
         "gas": 4718000,
-        "measured": 4717491,
+        "measured": 4717552,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped_regular,pqz_mtxUnshieldUnwrap_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: BURN 3,335,000 + 3 a word of its 102,035-byte input = 3,344,567) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
