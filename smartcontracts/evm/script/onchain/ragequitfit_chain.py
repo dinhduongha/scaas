@@ -607,12 +607,11 @@ def self_test_report(want, d):
     with open(ps["soft"]) as f:
         ls = f.readlines()
     h = header(s, "soft")
-    for what, x in (
-        ("other planned rows", {"rows": h["deploy"]["rows"][1:]}),
-        ("another set", {"set": "n2048-kmax1024"}),
-    ):
+    dep = h["deploy"]
+    for what, x in (("other planned rows", dep | {"rows": dep["rows"][1:]}), ("another set", dep | {"set": "n2048-kmax1024"}),
+                    ("a deploy without its release", {k: v for k, v in dep.items() if k != "release"})):  # fmt: skip
         with open(ps["soft"], "w") as f:
-            f.writelines([json.dumps({"deploy": h["deploy"] | x}) + "\n", *ls[1:]])
+            f.writelines([json.dumps({"deploy": x}) + "\n", *ls[1:]])
         want("RUN_STATE soft.jsonl" in refusal(report, s, every)[1], f"report refused: {what}")
     with open(ps["soft"], "w") as f:
         f.writelines(ls[:-1])

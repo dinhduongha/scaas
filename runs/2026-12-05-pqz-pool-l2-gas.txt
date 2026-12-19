@@ -416,3 +416,18 @@ The script's full output (every key, every shape, each with its kind):
       n2304-kmax4096 op 12 1ac4d8e7 56024 RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin: price 6,309,000; fits: mldsa44 precompile 5,059,917, mldsa65 precompile 5,045,581, mldsa87 precompile 4,974,589, mldsa44 cache 1,009,917, fndsa512 solidity 2,788,077, fndsa1024 solidity 28,349; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -704,419 (2^24 295,581), mldsa87 cache -3,625,411 (2^24 -2,625,411); msig w <= 5,245,581 under its figure, <= 6,245,581 under 2^24, register admits <= 10,195,070; w above 5,245,581 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
   shapes over a figure: 1
   t13-pool: ok
+
+# the ragequit's figures take its measured work (Codex re-review R2-7, 2026-12-19; pool_ceilings.py WORK_RAGEQUIT,
+# AUTH_OVERHEAD; derivation: smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt). Only op 12 moves.
+work, gas | old -> new
+public payout | 100,000 -> 585,000
+hidden payout | 200,000 -> 960,000
+hidden payout, the auditor copy | 200,000 -> 1,145,000
+the registry around a single key's verifier | 0 -> 22,000 (an msig's w holds its members' overhead)
+n2304-kmax4096, t13-pool.py --check: lines OVER 1 -> 4, all an msig's w on a public ragequit, none a price:
+shape | w over its figure from, before this change -> now (register admits 10,195,070)
+RAGEQUIT-PUB A0C0L0U0 p2 | 10,106,129 -> 9,621,129
+RAGEQUIT-PUB A0C1L0U0 p2 | 10,141,149 -> 9,656,149
+RAGEQUIT-PUB A0C0L0U0 mds, A0C1L0U0 mds | none (10,280,501 fits) -> 9,795,502
+Headroom under 2^24 at the top of the band: 911,058 -> 426,058. The accepted band (MSIG_PUB_BAND, from 10,119,901) is
+the owner's and is not moved here: question for the owner.

@@ -173,3 +173,14 @@ standard | the receipt's gasUsed = max(standard + state, floor), the block's = m
          | the two sides are exact and the trace names the standard one (within 50,000); at the floor it is the trace's
 fixture  | run 2's 199 rows through the new code, read only, by an adapter (the old lines hold the receipt's and the block's
          | gas, not the trace's top frame): 165 LANDED, 10 LANDED_WITHIN_BOUND, 24 REFUSED_CAP, none refused
+replaces | above, "evidence", "LANDED_WITHIN_BOUND" and "resume": the split's unknown side is now refused, the unused cap adds
+         | nothing under the calldata floor (standard 14,000,000, floor 14,543,768 and 1,500,000 unused is 15,500,000:
+         | ACCEPTED_UNDER_BOUND), and the limit is taken less the record's own rounding (SLACK 45,000; the record stands 13,834 to
+         | 43,978 over run 2's hidden soft rows; mldsa44 A0C1L0U0 p2 measures 21,791 under the limit at its whole cap)
+
+## a saved state is one run's (re-review R2-6)
+holds    | chain id, block 0, registry and factory with their code hashes, set, the release's closure (each contract's address
+         | and code hash), configuration (or pool_e2e.py's group), planned rows; then the last transaction mined with its block
+refused  | RUN_STATE, at the first field that differs or is missing, a second deploy line, a row before the deploy, a line cut
+         | off, a last transaction the chain does not hold (a restored copy). A state written before this is refused: run 2's
+         | files feed no later run

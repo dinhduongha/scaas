@@ -535,6 +535,14 @@ def self_test():
     says(fit, "FAIL GAS_FRAME_OVER_PARENT", "an authorization over the call's execution", auth=sample(fit)["top"] + 1)
     says(fit, "FAIL GAS_CALLDATA", "more standard gas than 16 a byte", dataGas=16 * sample(fit)["calldata"] + 1)
     says(fit, "FAIL the authorization", "a check over the kind's cap", verify=fit["bound"] + 1, auth=fit["bound"] + 2)
+    std = floor_of(sample(fit)["calldata"]) + 100_000
+    says(fit, "FAIL GAS_SPLIT_UNKNOWN", "a landing whose state gas is as large as its standard gas, within the trace's reach",
+         top=std - 15_000 - sample(fit)["dataGas"], blockGas=std + 20_000, gasUsed=2 * std + 20_000)  # fmt: skip
+    over = CAP + 1 - 15_000 - sample(fit)["dataGas"] - gap(fit, fit["maxProofLen"] - 32)[1]
+    want(judge(dict(fit, bound=None), by, {"c": sample(fit) | {
+        "proofLen": fit["maxProofLen"] - 32, "calldata": fit["calldata"] - 32, "top": over,
+        "gasUsed": over + 15_000 + sample(fit)["dataGas"] + 21_700_000}}, CAP)[0].startswith("FAIL 16,777,217 at the maximum"),
+        "a landing of a kind without a bound, over 2^24 at the maximum proof length")  # fmt: skip
     more = {k: sample(fit)[k] + 60_000 for k in ("gasUsed", "top")}
     says(fit, "FAIL 1", "a landing over the record's own figure: the record misses gas", **more)
     says(fit, f"FAIL {STARVED}", "a fitting row refused", tx=None, call=STARVED)
