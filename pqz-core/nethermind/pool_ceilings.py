@@ -89,16 +89,17 @@ WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("R
 # token at the stand-in's prices; an OFFCHAIN token where the entry writes no tree, since its tree runs in Solidity) by the
 # ragequits' rule: <key>_regular + <key>_calldataGas - 16 a calldata byte - the op's price and length charge - this
 # shape's other items (its tree writes, hashes and codec; NOTE-IN's state-heavy pin is its assoc-step-2 shape) + 3 a byte
-# up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. Two
-# keys have no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds), and WITHDRAW-HIDDEN with
-# two legs at n2304-kmax4096 n2048-kmax1024's pin (879,659) times NOTE-OUT's two-leg ratio n2304 / n2048 (1,106,000 /
-# 906,742): 1,072,980. A pass shape's populated delivery is in no pin: the margin under 2^24 covers it.
+# up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. One
+# key has no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds). WITHDRAW-HIDDEN with two
+# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,063,615; the Fable review's
+# D-1), in place of the extrapolation from n2048-kmax1024 (1,072,980 -> 1,075,000). A pass shape's populated delivery is
+# in no pin: the margin under 2^24 covers it.
 WORK_ENTRY = {
     ("NOTE-IN", 0): 615_000,
     ("WITHDRAW", 0): 520_000,
     ("WITHDRAW-COMMIT", 0): 580_000,
     ("WITHDRAW-HIDDEN", 1): 875_000,
-    ("WITHDRAW-HIDDEN", 2): 1_075_000,
+    ("WITHDRAW-HIDDEN", 2): 1_065_000,
     ("NOTE-OUT", 1): 1_110_000,
     ("NOTE-OUT", 2): 1_110_000,
     ("LINK", 1): 835_000,

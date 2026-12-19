@@ -442,8 +442,8 @@ class PoolCeilings(unittest.TestCase):
     def test_entry_work_holds_the_forge_pins(self):
         """R2-10: no forge pin of the other entries passes the record: per pin, its execution and calldata less 16 a byte,
         the op's price and length charge, + 3 a byte up to the maximum proof length, against the shape's E (WORK_ENTRY's
-        comment); the work is the dearest pin per key rounded up to 5,000 (less than 5,000 over it), but for the two keys
-        no pin holds, which take a stated bound"""
+        comment); the work is the dearest pin per key rounded up to 5,000 (less than 5,000 over it), but for the one key
+        no pin holds (NOTE-OUT with one leg), which takes its two legs' figure"""
         evm = os.path.join(P.ROOT, "smartcontracts/evm")
         ent = {"DepositComplete": "NOTE-IN", "Withdraw": "WITHDRAW", "WithdrawStepA": "WITHDRAW-COMMIT"}
         ent |= {"WithdrawHidden": "WITHDRAW-HIDDEN", "WithdrawStepB": "NOTE-OUT", "Link": "LINK"}
@@ -479,14 +479,12 @@ class PoolCeilings(unittest.TestCase):
                 own = e - sum(i["gas"] for i in x["execution"][1:])
                 dear[(rel, nv)] = max(dear.get((rel, nv), 0), own)
                 n += 1
-        self.assertEqual(n, 54, "the pins of the other entries")
+        self.assertEqual(n, 55, "the pins of the other entries (54 and the Fable review's D-1 merged two-leg pin)")
         for key, work in P.WORK_ENTRY.items():
-            if key in (("NOTE-OUT", 1), ("WITHDRAW-HIDDEN", 2)):
+            if key == ("NOTE-OUT", 1):
                 continue
             self.assertTrue(0 <= work - dear[key] < 5_000, f"{key}: {work:,} for the dearest pin {dear[key]:,}")
         self.assertEqual(P.WORK_ENTRY[("NOTE-OUT", 1)], P.WORK_ENTRY[("NOTE-OUT", 2)])
-        # n2048-kmax1024's two-leg hidden withdraw, by NOTE-OUT's two-leg ratio n2304 / n2048, rounded up to 5,000
-        self.assertEqual(P.WORK_ENTRY[("WITHDRAW-HIDDEN", 2)], -(-(879_659 * 1_106_000 // 906_742) // 5_000) * 5_000)
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""

@@ -448,7 +448,7 @@ NOTE-IN | 100,000 -> 615,000 | 610,711 (n2304-kmax4096)
 WITHDRAW | 100,000 -> 520,000 | 515,985 (n2304-kmax4096)
 WITHDRAW-COMMIT | 100,000 -> 580,000 | 575,986 (n2304-kmax4096)
 WITHDRAW-HIDDEN, one leg | 100,000 -> 875,000 | 874,745 (n2304-kmax4096)
-WITHDRAW-HIDDEN, two legs | 100,000 -> 1,075,000 | no pin at n2304-kmax4096: 879,659 (n2048-kmax1024) x 1,106,000 / 906,742
+WITHDRAW-HIDDEN, two legs | 100,000 -> 1,075,000 -> 1,065,000 | the Fable review's D-1: the n2304-kmax4096 merged auditor-copy pin (1,063,615); before, 879,659 (n2048-kmax1024) x 1,106,000 / 906,742
 NOTE-OUT, one leg | 200,000 -> 1,110,000 | no PRECOMPILE pin: its two legs' figure (OFFCHAIN pin 914,092)
 NOTE-OUT, two legs | 200,000 -> 1,110,000 | 1,106,000 (n2304-kmax4096)
 LINK | 200,000 -> 835,000 | 831,971 (n2304-kmax4096)

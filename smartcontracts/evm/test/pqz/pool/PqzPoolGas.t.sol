@@ -11,6 +11,7 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
     PqzPoolAspRoot,
@@ -1223,5 +1224,52 @@ contract PqzPoolFirstInsertGasTest is PqzPoolGasBase {
 
     function test_gas_firstInsert_stepA() public {
         _positions(E_A, "mtxPoolWithdrawStepA");
+    }
+}
+
+/// The Fable review's D-1 (PQP-0053, §10): the merged hidden withdraw's dearest shape at the design set, the auditor copy
+/// (two legs), which the scripts' rows leave out there (their merged row is `A0C0L0U0`): a synthetic entry on a fresh
+/// `PRECOMPILE` `CREATOR` token with the auditor (`A0C1L0U1`, n2048-kmax1024's pinned shape), the change at index 0
+/// (`append-seq-0`'s op 13 row), the set's largest proof of the relation, op 10 accepted on exactly its input at the
+/// stand-in's prices. Pinned as `pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1` (`pool_ceilings.py`'s
+/// two-leg `WITHDRAW-HIDDEN` work reads it). UNAUDITED.
+contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
+    function test_gas_mergedTwoLeg_auditor() public {
+        vm.skip(!PqzSet.POOL_MERGED_WITHDRAW || keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        address t = _make(V(4, false, 0, ALL, true, false, true));
+        _unmock();
+        assertTrue(NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE, "the auditor copy");
+        MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", "mds")[0];
+        pq.loadRow(r.input, r.output);
+        PqzPoolWithdrawHidden memory w;
+        w.chainUid = EnvKit.codeUidOf(t);
+        w.token = t;
+        w.root = _root(t);
+        w.nullifier = _c(700);
+        bytes memory ri = r.input;
+        uint256 a;
+        uint256 b;
+        assembly ("memory-safe") {
+            a := mload(add(ri, 64))
+            b := mload(add(ri, 96))
+        }
+        (w.changeLeaf.w0, w.changeLeaf.w1) = (a, b);
+        w.salt = bytes16(uint128(700));
+        (w.recipient, w.fee, w.feeRecipient) = (bob, WFEE, _feeTo());
+        w.validUntilBlock = uint64(_vub());
+        PqzPoolOutput memory o;
+        o.u = PqzCt.packMem(_blob(701, PqzCt.PK));
+        o.vRecipient = PqzCt.packMem(_blob(702, PqzCt.V));
+        o.vAuditor = PqzCt.packMem(_blob(703, PqzCt.V));
+        bytes memory proof = _filler(_maxProof("WITHDRAW-HIDDEN"));
+        bytes memory st = IPqzPool(t).poolWithdrawHiddenStatement(w, o);
+        pq.accept(abi.encodePacked(uint8(10), uint32(st.length), st, proof));
+        (cntOn, cntA, cntP) = (true, 1, 0);
+        _row(
+            "pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
+            t,
+            abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (w, o, proof, noVerdict()))
+        );
+        cntOn = false;
     }
 }

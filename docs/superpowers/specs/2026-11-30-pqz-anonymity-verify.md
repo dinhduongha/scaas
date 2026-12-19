@@ -237,7 +237,7 @@ every eligible shape of its key. **Dispositions:**
     a pass shape's populated delivery.
 - **The other entries' own work is measured** since 2026-12-19 (L2 re-review R2-10, `pool_ceilings.py` `WORK_ENTRY`;
   BUILT; UNAUDITED) on the forge pins of both figure sets, the largest rounded up to 5,000: NOTE-IN 615,000, WITHDRAW
-  520,000, WITHDRAW-COMMIT 580,000, WITHDRAW-HIDDEN 875,000 with one leg and 1,075,000 with two, NOTE-OUT 1,110,000, the
+  520,000, WITHDRAW-COMMIT 580,000, WITHDRAW-HIDDEN 875,000 with one leg and 1,065,000 with two (measured at `n2304-kmax4096` since the Fable review's D-1; 1,075,000 extrapolated before), NOTE-OUT 1,110,000, the
   link 835,000 (the spike's 100,000 for an entry that inserts and 200,000 for NOTE-OUT and the link before). No shape
   moves from fit to over its figure; the smallest margin is 170,200 at `n2304-kmax4096` (WITHDRAW-HIDDEN A0C0L0U1 p2,
   `floor-bound`) and 479,362 at `n2048-kmax1024` (WITHDRAW A1C0L1U0 p2). Per entry at `n2304-kmax4096`: NOTE-IN

@@ -184,7 +184,7 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
              "registrable-without-retention": (PC, ' - t["debit_retention_gas"]', ""),
              "entry-work-of-the-spike": (PC, '("WITHDRAW-HIDDEN", 1): 875_000', '("WITHDRAW-HIDDEN", 1): 100_000'),
              "entry-work-over-rounded": (PC, '("LINK", 1): 835_000', '("LINK", 1): 845_000'),
-             "entry-hidden-two-legs-unmeasured": (PC, '("WITHDRAW-HIDDEN", 2): 1_075_000',
+             "entry-hidden-two-legs-unmeasured": (PC, '("WITHDRAW-HIDDEN", 2): 1_065_000',
                                                   '("WITHDRAW-HIDDEN", 2): 875_000'),
              "state-no-genesis": (P, "vals = (chain, genesis, ", "vals = (chain, 0, "),
              "state-no-code": (P, "code_hash(reg), code_hash(fac), SET, rel)", "0, 0, SET, rel)"),
