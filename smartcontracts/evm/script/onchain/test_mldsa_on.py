@@ -422,6 +422,8 @@ if __name__ == "__main__":
     )
     check(kind5_order_ok(t_kind5_order()), "test_pqzkeys_kind5_after_registration: kind 5 after the registry key")
     check(t_kind5_order(False) == "PQZ_KINDS_MISSING", "a key stored unproven: kind 5 still absent, PQZ_KINDS_MISSING")
-    check(t_cont_argv(), "continuation (G-1): continuePqz() broadcast with --slow --skip-simulation, the key by env only")
+    check(
+        t_cont_argv(), "continuation (G-1): continuePqz() broadcast with --slow --skip-simulation, the key by env only"
+    )
     print(f"test_mldsa_on: {len(FAILS)} failure(s)")
     sys.exit(1 if FAILS else 0)

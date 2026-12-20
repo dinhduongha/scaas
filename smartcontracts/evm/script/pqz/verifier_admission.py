@@ -117,6 +117,7 @@ def holder_bands(ks, debit, keep, gone):
     where it exceeds every PQ member's (else 0): with those fixed, line 1 grows with the other members' summed caps C alone,
     and a quorum is turned away iff lo < C <= hi. Checked against the enumeration both ways (every turned-away quorum inside
     its band, every kept registrable one outside)."""
+
     def key(q):
         pq = tuple(k for k in q if k in PQ)
         top = max([ks[k][0] for k in q if k not in PQ], default=0)
@@ -231,14 +232,22 @@ def report(name, old):
             one = w + w // 63 + MARGIN + debit + 16 * a
             out.append(f"single {k}: line 1 headroom {CAP - one - keep:,} after")
         before, gone = holder_quorums(ks, debit, keep)
-        out.append(f"holder quorums registrable (a group as one kind): {before:,} -> {before - len(gone):,}; turned away: {len(gone)}")
-        out.append("  by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ")
-        out.append("  member's): turned away where the others' caps sum to the first figure or more and at most the second")
+        out.append(
+            f"holder quorums registrable (a group as one kind): {before:,} -> {before - len(gone):,}; turned away: {len(gone)}"
+        )
+        out.append(
+            "  by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ"
+        )
+        out.append(
+            "  member's): turned away where the others' caps sum to the first figure or more and at most the second"
+        )
         out.append("  (registrable before); then how many such quorums, a group above counted as one kind")
         for (pq, m, top), (lo, hi, n) in sorted(holder_bands(ks, debit, keep, gone).items()):
             c = collections.Counter(pq)
             big = f", the largest cap {top:,}" if top else ""
-            out.append(f"  " + " + ".join(f"{c[k]} {k}" for k in sorted(c)) + f" + {m} other{big}: {lo + 1:,} to {hi:,}, {n}")
+            out.append(
+                f"  " + " + ".join(f"{c[k]} {k}" for k in sorted(c)) + f" + {m} other{big}: {lo + 1:,} to {hi:,}, {n}"
+            )
     return "\n".join(out) + "\n"
 
 

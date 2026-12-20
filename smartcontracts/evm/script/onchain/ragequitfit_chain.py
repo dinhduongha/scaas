@@ -293,8 +293,11 @@ def run_row(c, r):
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
             vs = ["0x" + E.words(E.call(c["reg"], E.cd("verifierOf(uint16)", ["w"], m.kind)))[0][12:].hex()
                   for m in getattr(dep, "members", [dep])]  # fmt: skip
-            x |= {"tx": rc["transactionHash"], "block": rc["blockHash"],
-                  "offer": int(E.rpc("eth_getTransactionByHash", [rc["transactionHash"]])["gas"], 16)}  # R3-4
+            x |= {
+                "tx": rc["transactionHash"],
+                "block": rc["blockHash"],
+                "offer": int(E.rpc("eth_getTransactionByHash", [rc["transactionHash"]])["gas"], 16),
+            }  # R3-4
             try:
                 x |= R.evidence(rc, blk, data, tr, c["reg"], dep.ua.hex(), vs)
             except ValueError as e:  # a landed row without its measurements is a failure by name (R1-5)
@@ -354,6 +357,7 @@ def append(state, x):
 def retained(c, r, x):
     """Whether a passing result of a resumed run still stands on this chain (R3-5): its landing (or, for a refusal, its
     control's) and its checkpoint in the blocks it names, an msig's w the one registered for this run; else it runs again."""
+
     def mined(tx, block):
         rc = E.rpc("eth_getTransactionReceipt", [tx])
         return bool(rc) and rc.get("blockHash") == block
@@ -509,7 +513,9 @@ def self_test_resume(want, d):
     t = tag(header(s, "soft")["deploy"])
     ctl = {r["control"] for r in rs}
     gone = [r for r in rs if r["expected"] == "fit" and r not in again and r["name"] not in ctl][:2]  # R3-5: a landing
-    msr = next(r for r in rs if r["kind"] == "msig" and r["expected"] == "fit" and r not in again + gone)  # not held, ...
+    msr = next(
+        r for r in rs if r["kind"] == "msig" and r["expected"] == "fit" and r not in again + gone
+    )  # not held, ...
     again = sorted(again + gone + [msr], key=rs.index)
     lines = [header(s, "soft")] + [R.sample(r) | {"deployTag": t} for r in rs if r not in again]
     lines += [{"name": fits[1]["name"], "set": s, "verdict": "LANDED"}, R.sample(fits[2]) | {"top": 1, "verdict": "LANDED"},
@@ -638,7 +644,9 @@ def self_test_report(want, d):
         ps[c] = os.path.join(d, c + ".jsonl")
         with open(ps[c], "w") as f:
             f.write(json.dumps(header(s, c)) + "\n")
-            f.writelines(json.dumps(R.sample(r) | {"deployTag": tag(header(s, c)["deploy"])}) + "\n" for r in plan(s, c))
+            f.writelines(
+                json.dumps(R.sample(r) | {"deployTag": tag(header(s, c)["deploy"])}) + "\n" for r in plan(s, c)
+            )
     every = list(ps.values())
     want(refusal(report, s, every) == (0, ""), "report: the three configurations whole")
     for what, st in (("one alone", every[:1]), ("one missing", every[:2]), ("one twice", every[:2] + every[:1])):
@@ -792,7 +800,10 @@ def self_test():
         p, h = os.path.join(d, "s.jsonl"), header("n2304-kmax4096", "soft")
         with open(p, "w") as f:
             t = tag(h["deploy"])
-            f.write(json.dumps(h) + f'\n{{"name": "a", "tx": 1, "deployTag": "{t}"}}\n{{"name": "a", "tx": 2, "last": 3, "deployTag": "{t}"}}\n')
+            f.write(
+                json.dumps(h)
+                + f'\n{{"name": "a", "tx": 1, "deployTag": "{t}"}}\n{{"name": "a", "tx": 2, "last": 3, "deployTag": "{t}"}}\n'
+            )
         want(
             load(p) == (h["deploy"], {"a": {"name": "a", "tx": 2, "last": 3, "deployTag": t}}, 3),
             "the state file: a row's last line wins",

@@ -355,7 +355,10 @@ impl Verifier {
                 "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own until NODE-JOB-0034 \
                 (the job's: {}); nothing is asked of /v1/pqz-verdict",
                 match &job {
-                    Some(x) => format!("epoch {} until {}, the token's epoch {}", x.epoch, x.valid_until, c.pqzVerifierEpoch),
+                    Some(x) => format!(
+                        "epoch {} until {}, the token's epoch {}",
+                        x.epoch, x.valid_until, c.pqzVerifierEpoch
+                    ),
                     None => "none".into(),
                 }
             )));

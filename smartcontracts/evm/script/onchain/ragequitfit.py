@@ -230,7 +230,10 @@ def control_of(row, all_rows):
     return min(c, key=lambda r: r["figure"]) if c else None
 
 
-OOG = {"code": -32000, "message": "out of gas"}  # the supported node's eth_call answer for a call out of gas (Nethermind 2.x)
+OOG = {
+    "code": -32000,
+    "message": "out of gas",
+}  # the supported node's eth_call answer for a call out of gas (Nethermind 2.x)
 
 
 def node_oog(err):
@@ -354,8 +357,21 @@ def evidence(receipt, block, data, trace, registry, ua, verifiers):
     return x | {"auth": used(reg[0]), "verify": sum(map(used, outer))}
 
 
-EVIDENCE = ("tx", "block", "offer", "gasUsed", "blockGas", "calldata", "dataGas", "proofLen", "top", "auth", "verify", "token",
-            "bind")
+EVIDENCE = (
+    "tx",
+    "block",
+    "offer",
+    "gasUsed",
+    "blockGas",
+    "calldata",
+    "dataGas",
+    "proofLen",
+    "top",
+    "auth",
+    "verify",
+    "token",
+    "bind",
+)
 VERDICT = 96  # an OFFCHAIN token's call holds its verifier's 65-byte signature, padded, beyond the record's empty one
 
 
@@ -438,7 +454,10 @@ def judge(row, by, res, cap):
         if m["atMax"] > cap:
             return f"FAIL {m['atMax']:,} at the maximum proof length, over {cap:,}", m
         if row["kind"] == "msig" and not (x["auth"] <= x.get("w", -1) <= row["w"]):
-            return f"FAIL GAS_MSIG_W: the authorization {x['auth']:,}, the registered w {x.get('w')}, the row's {row['w']:,}", m
+            return (
+                f"FAIL GAS_MSIG_W: the authorization {x['auth']:,}, the registered w {x.get('w')}, the row's {row['w']:,}",
+                m,
+            )
         if row["bound"] is not None:
             check = x["auth" if row["kind"] == "msig" else "verify"]
             if check > row["bound"]:
@@ -507,13 +526,20 @@ def sample(row):
     }
     if row["expected"] == "unfit":
         ctl = row.get("control") and format(abs(hash(row["control"])) % (1 << 60), "015x")
-        return x | {"call": STARVED, "estimate": STARVED, "spent": False, "controlTx": ctl and "0x" + ctl.rjust(64, "1")}
+        return x | {
+            "call": STARVED,
+            "estimate": STARVED,
+            "spent": False,
+            "controlTx": ctl and "0x" + ctl.rjust(64, "1"),
+        }
     more = 1_600 if row["kind"] == "msig" else VERDICT if row["config"] == "offchain" else 0
     n, bound = row["calldata"] + more, row["bound"] or 250_000
     auth, verify = (bound - 50_000, bound - 60_000) if row["kind"] == "msig" else (bound + 10_000, bound - 10_000)
     std = 11_500_000 if row["figure"] is None else row["limit"] - row["figure"] + row["price"] + 16 * more - 60_000
     state, data = 21_700_000 if row["payout"] == "hidden" else 783_360, 16 * n - 70_000
-    ms = {"w": row["w"] - 40_000} if row["kind"] == "msig" else {}  # the registered w of a signed shape, under the row's
+    ms = (
+        {"w": row["w"] - 40_000} if row["kind"] == "msig" else {}
+    )  # the registered w of a signed shape, under the row's
     return x | ms | {"tx": "0x" + h.rjust(64, "1"), "block": "0x" + h.rjust(64, "2"), "offer": CAP + ROOM, "calldata": n,
                      "dataGas": data, "proofLen": row["maxProofLen"], "gasUsed": max(std + state, floor_of(n)),
                      "blockGas": max(std, state, floor_of(n)), "top": std - 15_000 - data, "auth": auth, "verify": verify}  # fmt: skip
@@ -607,8 +633,12 @@ def self_test():
     says(unfit, "REFUSED_CAP", "the node's out of gas with the state gas's room above the cap", call=oog)
     says(unfit, "FAIL eth_call", "out of gas at 2^24 exactly may be the state gas (EIP-8037)", call=oog, callGas=CAP)
     # R3-7: only the node's exact answer; other words that hold "out of gas" are not the cap
-    for t in ('eth_call: {"code": -32000, "message": "upstream error: out of gas estimate unavailable"}', "out of gas",
-              'eth_call: {"code": -32000, "message": "out of gas", "data": "0x01"}', oog + " and more"):
+    for t in (
+        'eth_call: {"code": -32000, "message": "upstream error: out of gas estimate unavailable"}',
+        "out of gas",
+        'eth_call: {"code": -32000, "message": "out of gas", "data": "0x01"}',
+        oog + " and more",
+    ):
         says(unfit, "FAIL", f"not the node's out-of-gas answer: {t[:60]}", call=t)
     # R3-6: the refusal names the control's landing that preceded it; a later or another one proves nothing
     says(unfit, "NO_CONTROL", "a refusal saved before its control landed (no control transaction)", controlTx=None)
@@ -769,8 +799,18 @@ def self_test():
     want(gap(r0, 1000) == (0, 0), "gap: none at the maximum length")
     # both regular terms at the maximum length, apart: the gap on the standard one, 64 a byte on the floor
     rg = dict(fit, config="soft", maxProofLen=1000, stmtLen=480, calldata=10_096)
-    x = {"tx": "0x1", "block": "0x2", "calldata": 10_000, "dataGas": 160_000, "proofLen": 900, "auth": 2, "verify": 1,
-         "offer": CAP + ROOM, "token": "0xt", "bind": bind_of(rg)}
+    x = {
+        "tx": "0x1",
+        "block": "0x2",
+        "calldata": 10_000,
+        "dataGas": 160_000,
+        "proofLen": 900,
+        "auth": 2,
+        "verify": 1,
+        "offer": CAP + ROOM,
+        "token": "0xt",
+        "bind": bind_of(rg),
+    }
     m = measured(rg, x | {"gasUsed": 7_000_000, "blockGas": 5_000_000, "top": 4_825_000}, CAP)
     want((m["stdMax"], m["floorMax"], m["atMax"]) == (5_001_545, 661_144, 5_001_545) and m["state"] == 2_000_000,
          "at the maximum length: the standard term plus the gap")  # fmt: skip

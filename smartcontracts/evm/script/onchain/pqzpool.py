@@ -153,7 +153,9 @@ def self_test():
         want(builds(bins["pv"], pp2, "n2048-kmax1024")[1] == pp2, "a pqz_prove in target/<set>/ passes at that set")
         want(refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=bins["pp"], set_="n2048-kmax1024"),
              "the default set's pqz_prove refused at another set")  # fmt: skip
-        want(refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=pp2), "another set's pqz_prove refused at the default set")
+        want(
+            refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=pp2), "another set's pqz_prove refused at the default set"
+        )
         os.utime(src, None)
         os.utime(bins["pv"], (old - 10, old - 10))
         want(refused("POOL_VECTORS_STALE", pv=bins["pv"], pp=bins["pp"]), "a stale pool-vectors refused")
