@@ -235,20 +235,6 @@ function zetherPoolFirstSet(IFactoryToken.ZetherPoolConfig memory z) pure return
     return 0;
 }
 
-/// @dev PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool: the other design's field must be
-///      empty (every field zero, `mode` too; `OFF` there is a set field), `ConfigFieldForOtherKind(4)`; the kind's own field:
-///      `mode > 2` `PoolConfigInvalid(1)`, `CUSTOM` `ConfigFieldForOtherKind(4)`, `DEFAULT` and `OFF` with any other field
-///      set `PoolConfigInvalid(<its position>)`, else accepted and off. `pqz`: the caller is a PQZ kind, else a Zether kind.
-function requirePoolsUnbuilt(IFactoryToken.ConfidentialConfig memory c, bool pqz) pure {
-    (uint8 ownMode, uint8 ownSet, uint8 otherMode, uint8 otherSet) = pqz
-        ? (c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool), c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool))
-        : (c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool), c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool));
-    if (otherMode != 0 || otherSet != 0) revert IFactoryToken.ConfigFieldForOtherKind(4);
-    if (ownMode > 2) revert IFactoryToken.PoolConfigInvalid(1);
-    if (ownMode == 1) revert IFactoryToken.ConfigFieldForOtherKind(4);
-    if (ownSet != 0) revert IFactoryToken.PoolConfigInvalid(ownSet);
-}
-
 /// @dev A kind with no pool design (0, 1, 8, 9): both pool fields empty, `ConfigFieldForOtherKind(4)`.
 function poolsEmpty(IFactoryToken.ConfidentialConfig memory c) pure returns (bool) {
     return c.pqzPool.mode == 0 && pqzPoolFirstSet(c.pqzPool) == 0 && c.zetherPool.mode == 0
