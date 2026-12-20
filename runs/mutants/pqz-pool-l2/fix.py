@@ -182,4 +182,8 @@ MUTANTS = [
     fm("f1-4-p2-right-input-unchecked", "smartcontracts/evm/src/pqz/pool/PqzPoolPermP2.sol",
        "            if iszero(lt(mload(add(s, 0x160)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }\n", "",
        "test/pqz/pool/PqzPoolHashLib.t.sol", "test_hashInput_laneQ_reverts"),
+    # F1-1: the pool entry's own-verdict refusal back in the transport class (503) at the door
+    ("f1-1-pool-refusal-503", [("scaas-node/src/gateway.rs",
+      "if r.starts_with(crate::pqz::POOL_OWN_VERDICT) =>", "if r.starts_with(\"F1-1 mutant\") =>")],
+     node("gateway::tests::pqz_fee_mismatch_is_422"), "pqz_fee_mismatch_is_422"),
 ]

@@ -256,6 +256,11 @@ pub async fn fee_check(
 /// a 400 at the gateway's door (the fill's rule class, as before the wait).
 pub const NO_SOURCE: &str = "no [pqz_verifier] endpoints on this node";
 
+/// The start of a pool entry's refusal without a usable verdict of its own (NODE-JOB-0034, the Fable review's C-1): no
+/// source can serve it, so it waits on the lane as a sourceless job does and is a 400 at the gateway's door (the re-review's
+/// F1-1; job-api.md).
+pub const POOL_OWN_VERDICT: &str = "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own";
+
 /// The `PQZ_FEE_MISMATCH` reason (spec §10): what was proved, the token's word and its three terms.
 pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
     format!("PQZ_FEE_MISMATCH: proved {p}, the token's fee word is {e} (txFee {tx}, verifierFee {vf}, M·d {md}); rebuild the \
@@ -352,8 +357,7 @@ impl Verifier {
         // sourceless job does (zero sends, to its envelope's deadline)
         if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {
             return Err(Refusal::Transport(format!(
-                "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own until NODE-JOB-0034 \
-                (the job's: {}); nothing is asked of /v1/pqz-verdict",
+                "{POOL_OWN_VERDICT} until NODE-JOB-0034 (the job's: {}); nothing is asked of /v1/pqz-verdict",
                 match &job {
                     Some(x) => format!(
                         "epoch {} until {}, the token's epoch {}",

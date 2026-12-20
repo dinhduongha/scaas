@@ -163,6 +163,10 @@ fn fill_reply(e: crate::guard::Refusal) -> Reply {
     match e {
         // NODE-JOB-0022: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
         crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
+        // NODE-JOB-0034 (the re-review's F1-1): a pool entry without a usable verdict of its own: no source serves it, 400
+        crate::guard::Refusal::Transport(r) if r.starts_with(crate::pqz::POOL_OWN_VERDICT) => {
+            bad(r)
+        }
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error": crate::chain::redact_urls(&r)})),
@@ -862,6 +866,14 @@ mod tests {
             ))
             .0,
             StatusCode::SERVICE_UNAVAILABLE
+        ); // NODE-JOB-0034 (the re-review's F1-1): a pool entry without its own verdict, 400 (no source can serve it)
+        let pool = format!(
+            "{} until NODE-JOB-0034 (the job's: none); nothing is asked of /v1/pqz-verdict",
+            crate::pqz::POOL_OWN_VERDICT
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(pool)).0,
+            StatusCode::BAD_REQUEST
         );
     }
     use crate::metatx::{Domain, UaMtx, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER};
