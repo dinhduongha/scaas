@@ -40,8 +40,8 @@ MUTANTS = [
     p(
         "r3-5-no-row-binding",
         RQ,
-        "            bound_to(row, x, res)\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if m[",
-        "            pass\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if m[",
+        "            bound_to(row, x, res)\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if x[\"to\"]",
+        "            pass\n        except ValueError as e:\n            return f\"FAIL {e}\", {}\n        if x[\"to\"]",
         RQT,
         "GAS_OTHER_ROW",
     ),
