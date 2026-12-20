@@ -155,7 +155,7 @@ MUTANTS = [
        "return true;", "test/pqz/pool/PqzPoolGas.t.sol", "test_scheduledRows_missRefused"),
     fm("d-2-op9-row-unchecked", "smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol", "scheduled[keccak256(abi.encodePacked(op, len, id))] = true;",
        "scheduled[keccak256(abi.encodePacked(op, len, id))] = op != 9;", "test/pqz/pool/PqzPoolGas.t.sol",
-       "test_gas_k4_precompile_mds_all_A0C0L0U0"),
+       "test_gas_k4_precompile_mds_all_A0C1L0U1"),  # its mtxPoolWithdraw calls op 9 (A0C0L0U0's step A is a refusal)
     # D-4: the association APPEND before the note's
     ("d-4-assoc-before-note", [("smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol", "        PqzPoolDepositLib.depositPublic(\n",
       "        _assoc(0);\n        PqzPoolDepositLib.depositPublic(\n"), ("smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol",
