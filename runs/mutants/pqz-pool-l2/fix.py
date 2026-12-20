@@ -178,4 +178,8 @@ MUTANTS = [
     fm("b-1-sig-table-copy", "smartcontracts/evm/src/pqz/PqzCore.sol", "else if (k == UAKinds.MLDSA65) b = 3_309;",
        "else if (k == UAKinds.MLDSA65) b = 3_200;", "test/pqz/pool/PqzVerifierBoundCopies.t.sol",
        "test_sigSize_isTheRegistrysTable"),
+    # F1-4: P2's permutation check on the right input's lane 3 (side 4 of the F-1 test)
+    fm("f1-4-p2-right-input-unchecked", "smartcontracts/evm/src/pqz/pool/PqzPoolPermP2.sol",
+       "            if iszero(lt(mload(add(s, 0x160)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }\n", "",
+       "test/pqz/pool/PqzPoolHashLib.t.sol", "test_hashInput_laneQ_reverts"),
 ]
