@@ -278,7 +278,8 @@ def run_row(c, r):
         return {"fail": "the row's deposit or statement: " + "; ".join(str(x) for x in E.FAILS[f0:])[:300]}
     args, data, plen = o.call
     tx, gas = {"from": c["sd"].addr, "to": t, "data": "0x" + data.hex()}, c["cap"] + R.ROOM
-    x = {"token": t, "bind": R.bind_of(r), "calldata": len(data), "proofLen": plen, "estimate": ask("eth_estimateGas", tx),
+    x = {"token": t, "bind": R.bind_of(r), "calldata": len(data), "dataHash": "0x" + E.keccak256(data).hex(),
+         "proofLen": plen, "estimate": ask("eth_estimateGas", tx),
          "callGas": gas, "call": ask("eth_call", tx, gas)} | ({"w": dep.w} if r["kind"] == "msig" else {})  # fmt: skip
     if r["expected"] == "unfit":  # R3-6: the control's landing this refusal follows, by its transaction
         x["controlTx"] = c.get("res", {}).get(r["control"] or "", {}).get("tx")

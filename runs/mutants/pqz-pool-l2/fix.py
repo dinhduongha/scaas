@@ -186,4 +186,6 @@ MUTANTS = [
     ("f1-1-pool-refusal-503", [("scaas-node/src/gateway.rs",
       "if r.starts_with(crate::pqz::POOL_OWN_VERDICT) =>", "if r.starts_with(\"F1-1 mutant\") =>")],
      node("gateway::tests::pqz_fee_mismatch_is_422"), "pqz_fee_mismatch_is_422"),
+    # F1-5: a landing judged without its receipt's target
+    p("f1-5-target-unchecked", RQ, '        if x["to"] != x["token"].lower():', "        if False:", RQT, "GAS_OTHER_TARGET"),
 ]

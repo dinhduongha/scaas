@@ -340,7 +340,8 @@ def evidence(receipt, block, data, trace, registry, ua, verifiers):
     its frame). `verifiers` holds one address per key that signs, so an msig's members of one kind repeat it; a frame
     missing, one more, or one without its gas is refused by name."""
     alone(receipt, block)
-    x = {"tx": receipt["transactionHash"], "block": receipt["blockHash"], "gasUsed": int(receipt["gasUsed"], 16),
+    x = {"tx": receipt["transactionHash"], "block": receipt["blockHash"], "to": (receipt.get("to") or "").lower(),
+         "gasUsed": int(receipt["gasUsed"], 16),
          "blockGas": int(block["gasUsed"], 16), "dataGas": data_gas(data), "top": top_of(trace, data)}  # fmt: skip
     to = lambda f: (f["action"].get("to") or "").lower()  # noqa: E731
     want = SEL_AUTH + ua.removeprefix("0x")
@@ -373,6 +374,8 @@ EVIDENCE = (
     "verify",
     "token",
     "bind",
+    "to",
+    "dataHash",
 )
 VERDICT = 96  # an OFFCHAIN token's call holds its verifier's 65-byte signature, padded, beyond the record's empty one
 
@@ -453,6 +456,8 @@ def judge(row, by, res, cap):
             bound_to(row, x, res)
         except ValueError as e:
             return f"FAIL {e}", {}
+        if x["to"] != x["token"].lower():  # the re-review's F1-5: the landing is a call of this row's token
+            return f"FAIL GAS_OTHER_TARGET: the receipt's to {x['to']}, the row's token {x['token']}", m
         if m["atMax"] > cap:
             return f"FAIL {m['atMax']:,} at the maximum proof length, over {cap:,}", m
         if row["kind"] == "msig" and not (x["auth"] <= x.get("w", -1) <= row["w"]):
@@ -542,7 +547,8 @@ def sample(row):
     ms = (
         {"w": row["w"] - 40_000} if row["kind"] == "msig" else {}
     )  # the registered w of a signed shape, under the row's
-    return x | ms | {"tx": "0x" + h.rjust(64, "1"), "block": "0x" + h.rjust(64, "2"), "offer": CAP + ROOM, "calldata": n,
+    return x | ms | {"tx": "0x" + h.rjust(64, "1"), "block": "0x" + h.rjust(64, "2"), "to": x["token"], "dataHash": "0x" + h.rjust(64, "3"),
+                     "offer": CAP + ROOM, "calldata": n,
                      "dataGas": data, "proofLen": row["maxProofLen"], "gasUsed": max(std + state, floor_of(n)),
                      "blockGas": max(std, state, floor_of(n)), "top": std - 15_000 - data, "auth": auth, "verify": verify}  # fmt: skip
 
@@ -609,6 +615,8 @@ def self_test():
          "a landing with its whole evidence: LANDED; a refusal for the cap beside its control: REFUSED_CAP")  # fmt: skip
     for k in EVIDENCE:
         says(fit, f"FAIL GAS_EVIDENCE_MISSING {k}" if k != "tx" else "FAIL", f"a landing without its {k}", **{k: None})
+    # F1-5: a landing whose receipt names another contract than the row's token
+    says(fit, "FAIL GAS_OTHER_TARGET", "a landing of another contract's call", to="0x" + "b" * 40)
     want(judge(fit, by, {"c": {"name": "c", "set": fit["set"], "verdict": "LANDED"}}, CAP)[0].startswith("FAIL"),
          "a verdict alone proves nothing")  # fmt: skip
     says(fit, "FAIL a result at n2048", "a result of another set", set="n2048-kmax1024")
@@ -710,7 +718,7 @@ def self_test():
 
     def tx(total, blk):
         return ({"status": "0x1", "transactionIndex": "0x0", "gasUsed": hex(total), "gasEstimate": hex(1),
-                 "transactionHash": "0x01", "blockHash": "0x02"},
+                 "transactionHash": "0x01", "blockHash": "0x02", "to": "0x" + "EE" * 20},
                 {"transactions": ["0x01"], "hash": "0x02", "gasUsed": hex(blk)})  # fmt: skip
 
     def frame(at, to, inp, g):
@@ -774,7 +782,7 @@ def self_test():
           frame([1, 2, 1], ver, "0x01", 3_000_000), frame([1, 2, 1, 0], ver, "0x02", 2_900_000),
           frame([1, 2, 2], ver2, "0x01", 600_000)]  # fmt: skip
     ev = lambda t=tr, vs=(ver, ver2), r=rc, b=blk: evidence(r, b, data, t, reg, ua, vs)  # noqa: E731
-    want(ev() == {"tx": "0x01", "block": "0x02", "gasUsed": 9_000_000, "blockGas": 7_000_000, "dataGas": 12_000,
+    want(ev() == {"tx": "0x01", "block": "0x02", "to": "0x" + "ee" * 20, "gasUsed": 9_000_000, "blockGas": 7_000_000, "dataGas": 12_000,
                   "top": 6_973_000, "auth": 4_000_000, "verify": 3_600_000},
          "evidence: the receipt's and the block's gas; the depositor's authorization 4,000,000 and its outermost verifiers "
          "3,600,000, the verdict's frame left out")  # fmt: skip
@@ -813,6 +821,8 @@ def self_test():
         "offer": CAP + ROOM,
         "token": "0xt",
         "bind": bind_of(rg),
+        "to": "0xt",
+        "dataHash": "0x3",
     }
     m = measured(rg, x | {"gasUsed": 7_000_000, "blockGas": 5_000_000, "top": 4_825_000}, CAP)
     want((m["stdMax"], m["floorMax"], m["atMax"]) == (5_001_545, 661_144, 5_001_545) and m["state"] == 2_000_000,
