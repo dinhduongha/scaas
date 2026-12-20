@@ -230,10 +230,12 @@ def control_of(row, all_rows):
     return min(c, key=lambda r: r["figure"]) if c else None
 
 
+# The supported node's eth_call answer for a call out of gas (Nethermind 2.x). Typed, not recorded: to be confirmed from the
+# first chain-copy run (the re-review's F1-3), and corrected there if the node's object differs.
 OOG = {
     "code": -32000,
     "message": "out of gas",
-}  # the supported node's eth_call answer for a call out of gas (Nethermind 2.x)
+}
 
 
 def node_oog(err):
@@ -629,7 +631,8 @@ def self_test():
     says(fit, f"FAIL {STARVED}", "a fitting row refused", tx=None, call=STARVED)
     says(fit, "FAIL the call ran, the transaction did not land: 0xc3b0d8cd", "a call that ran, the send refused",
          tx=None, send="0xc3b0d8cd")  # fmt: skip
-    oog = "eth_call: " + json.dumps(OOG)
+    oog = "eth_call: " + json.dumps(OOG)  # OOG typed: to be confirmed from the first chain-copy run (F1-3)
+    print(f"note  OOG {json.dumps(OOG)} is typed, to be confirmed from the first chain-copy run (F1-3)")
     says(unfit, "REFUSED_CAP", "the node's out of gas with the state gas's room above the cap", call=oog)
     says(unfit, "FAIL eth_call", "out of gas at 2^24 exactly may be the state gas (EIP-8037)", call=oog, callGas=CAP)
     # R3-7: only the node's exact answer; other words that hold "out of gas" are not the cap
