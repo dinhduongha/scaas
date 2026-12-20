@@ -195,7 +195,7 @@ def gas_split_from_the_trace():
                 {"action": {"input": "0x" + data.hex()}, "traceAddress": [], "result": {"gasUsed": hex(txs["top"])}}
             ]
         return {"eth_blockNumber": "0x1", "eth_getTransactionByHash": {"gas": hex(txs["gas"])}}.get(m) or {
-            "transactions": ["0x1"], "hash": "0x3", "gasUsed": hex(txs["blk"])}  # fmt: skip
+            "transactions": ["0x1", *txs.get("more", ())], "hash": "0x3", "gasUsed": hex(txs["blk"])}  # fmt: skip
 
     E.rpc = rpc
     cap = 1 << 24
@@ -221,6 +221,9 @@ def gas_split_from_the_trace():
                 continue
             send()
             assert (P.GAS[0]["regular"], P.GAS[0]["state"]) == want, (total, blk, top, P.GAS[0], want)
+        # first in its block, with another transaction after it: not alone, by that name (mutant g7-not-alone)
+        txs.update(more=["0x9"])
+        assert raises(send, "GAS_NOT_ALONE"), "a block with another transaction after this one"
     finally:
         P.GAS.clear()
         for n in names:
