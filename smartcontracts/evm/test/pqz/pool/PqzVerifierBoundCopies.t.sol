@@ -26,3 +26,50 @@ contract PqzVerifierBoundCopiesTest is Test {
         }
     }
 }
+
+/// The Fable review's B-2: `PqzCore._sort` (heapsort) sorts as the insertion sort it replaced, kept here as the reference:
+/// every n from 0 to 256 (seeded values, many ties), more seeds up to 32, and the descending worst at 256. UNAUDITED.
+contract PqzVerifierSortTest is Test {
+    function _insertion(uint256[] memory x) internal pure {
+        for (uint256 i = 1; i < x.length; ++i) {
+            for (uint256 j = i; j > 0 && x[j - 1] > x[j]; --j) {
+                (x[j - 1], x[j]) = (x[j], x[j - 1]);
+            }
+        }
+    }
+
+    function _same(uint256[] memory a, string memory what) internal pure {
+        uint256[] memory b = new uint256[](a.length);
+        for (uint256 i; i < a.length; ++i) {
+            b[i] = a[i];
+        }
+        PqzCore._sort(a);
+        _insertion(b);
+        for (uint256 i; i < a.length; ++i) {
+            assertEq(a[i], b[i], what);
+        }
+    }
+
+    function _seeded(uint256 n, uint256 seed, uint256 span) internal pure returns (uint256[] memory x) {
+        x = new uint256[](n);
+        for (uint256 i; i < n; ++i) {
+            x[i] = uint256(keccak256(abi.encode(seed, n, i))) % span;
+        }
+    }
+
+    function test_sort_isTheInsertionSort() public pure {
+        for (uint256 n; n <= 256; ++n) {
+            _same(_seeded(n, 1, n / 4 + 2), string.concat("ties, n ", vm.toString(n)));
+            if (n <= 32) {
+                for (uint256 s = 2; s < 6; ++s) {
+                    _same(_seeded(n, s, s == 5 ? type(uint256).max : n + 1), string.concat("n ", vm.toString(n)));
+                }
+            }
+        }
+        uint256[] memory w = new uint256[](256);
+        for (uint256 i; i < 256; ++i) {
+            w[i] = 256 - i;
+        }
+        _same(w, "descending, 256");
+    }
+}

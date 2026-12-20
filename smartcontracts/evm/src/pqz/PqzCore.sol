@@ -1482,12 +1482,28 @@ library PqzCore {
         return 192 + (b + 31) / 32 * 32;
     }
 
-    /// @dev Insertion sort, ascending (a verifier `msig`'s few slots).
-    function _sort(uint256[] memory x) private pure {
-        for (uint256 i = 1; i < x.length; ++i) {
-            for (uint256 j = i; j > 0 && x[j - 1] > x[j]; --j) {
-                (x[j - 1], x[j]) = (x[j], x[j - 1]);
-            }
+    /// @dev Heapsort, ascending, in place: O(n log n) at every input (the Fable review's B-2: an insertion sort's
+    ///      quadratic worst at 256 signing slots took `createToken` past 2^24). The sorted values are the insertion sort's.
+    function _sort(uint256[] memory x) internal pure {
+        uint256 n = x.length;
+        for (uint256 i = n / 2; i > 0; --i) {
+            _sift(x, i - 1, n);
+        }
+        for (uint256 end = n; end > 1; --end) {
+            (x[0], x[end - 1]) = (x[end - 1], x[0]);
+            _sift(x, 0, end - 1);
+        }
+    }
+
+    /// @dev Moves `x[i]` down the max-heap `x[0..n)` to its place.
+    function _sift(uint256[] memory x, uint256 i, uint256 n) private pure {
+        while (true) {
+            uint256 c = 2 * i + 1;
+            if (c >= n) return;
+            if (c + 1 < n && x[c + 1] > x[c]) ++c;
+            if (x[i] >= x[c]) return;
+            (x[i], x[c]) = (x[c], x[i]);
+            i = c;
         }
     }
 
