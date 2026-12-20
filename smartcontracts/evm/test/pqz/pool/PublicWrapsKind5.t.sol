@@ -18,6 +18,7 @@ import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {MockERC20} from "../../helpers/Mocks.sol";
 import {Catalogue} from "../../helpers/Catalogue.sol";
 import {PublicWrapSweep} from "../../helpers/PublicWrapSweep.sol";
+import {PublicWrapConfigCheck} from "../../helpers/PublicWrapConfigRows.sol";
 import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
 import {PQZ_UID, PQZH_ID} from "../helpers/PqzRegistryBase.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
@@ -128,6 +129,11 @@ contract PublicWrapsKind5Test is PublicWrapsKind5Base {
     }
 
     // ------------------------------------------------------------------ test 13
+
+    /// Test 13 / PWR-0016: the release's hook gives every kind 5 row of `public_wrap_config.json`.
+    function test13_config_equalsVector() public {
+        assertGt(new PublicWrapConfigCheck().run(address(_hook()), 5), 0, "rows checked");
+    }
 
     /// Test 13 (kind 5): the config's fields against PWR-0009, the whole struct encoded (the vector file is B5's).
     function test13_config_fieldsArePwr0009() public {

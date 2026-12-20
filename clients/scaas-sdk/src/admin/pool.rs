@@ -182,4 +182,68 @@ mod tests {
             assert!(!apply(kind, None, &mut config(2)).unwrap(), "kind {kind}");
         }
     }
+
+    fn load(p: &str) -> Value {
+        let path = format!("{}/../../{p}", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    fn zeroed(v: &Value) -> Value {
+        match v {
+            Value::Object(m) => {
+                Value::Object(m.iter().map(|(k, x)| (k.clone(), zeroed(x))).collect())
+            }
+            Value::Array(_) => json!([]),
+            Value::Bool(_) => json!(false),
+            Value::Number(_) => json!(0),
+            Value::String(s) if s.starts_with("0x") => {
+                json!(format!("0x{}", "0".repeat(s.len() - 2)))
+            }
+            Value::String(_) => json!("0"),
+            Value::Null => Value::Null,
+        }
+    }
+
+    /// PWR-0016 (public wraps plan B5): a public wrap's config as the SDK's create-token request builds it (no `pool`:
+    /// `mode` 0 written on the kind's own pool field, no auditor warning) encodes to each non-empty row of
+    /// `public_wrap_config.json`.
+    #[test]
+    fn public_wrap_config_rows_through_the_request() {
+        let kat = load("smartcontracts/vectors/factory/public_wrap_config.json");
+        let template =
+            zeroed(&load("smartcontracts/vectors/factory/create_config.json")["token"]["config"]);
+        let mut checked = 0;
+        for r in kat["rows"].as_array().unwrap() {
+            let init = r["initArgs"].as_str().unwrap();
+            if init == "0x" {
+                continue;
+            }
+            let mut c = template.clone();
+            for k in ["name", "symbol"] {
+                c[k] = r[k].clone();
+            }
+            c["decimals"] = r["d"].clone();
+            c["features"] = json!("131073");
+            c["lockedFeatures"] = json!("131073");
+            c["legs"] = json!([{"underlying": r["underlying"], "num": "1", "den": r["den"]}]);
+            c["conf"]["auditorKey"] = json!("0x");
+            c["conf"]["shieldScale"] = json!("1");
+            c["conf"]["maxShielded"] = r["maxShielded"].clone();
+            // the request names no `mode` on the kind's own pool field: the SDK writes it
+            let kind = r["kind"].as_u64().unwrap();
+            c["conf"][own_field(kind).unwrap()]
+                .as_object_mut()
+                .unwrap()
+                .remove("mode");
+            assert!(!apply(kind, None, &mut c).unwrap(), "no warning: {r}");
+            let x = json!({"config": c, "validUntil": "1800000300"});
+            let h = scaas_ua::wallet::entries::init_hash("UACreateToken", "gov_router", &x)
+                .unwrap()
+                .unwrap();
+            let b = alloy::hex::decode(init.trim_start_matches("0x")).unwrap();
+            assert_eq!(h, scaas_ua::keccak256(&b), "{r}");
+            checked += 1;
+        }
+        assert!(checked >= 40, "{checked} rows");
+    }
 }

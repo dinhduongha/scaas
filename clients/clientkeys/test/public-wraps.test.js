@@ -10,6 +10,7 @@ import {
   createPublicWrapsCalldata,
   decodePublicWraps,
   decodeCreatedPublicWraps,
+  creationInitArgs,
 } from "../src/factory.js";
 
 const PW = JSON.parse(
@@ -75,4 +76,49 @@ test("the answer and returned columns into their named places; each decoder refu
     refused(() => decodePublicWraps(hi(a.bytes, 2)), "PublicWrapNotAnAddress");
     refused(() => decodeCreatedPublicWraps(hi(r.bytes, 1)), "PublicWrapNotAnAddress");
   }
+});
+
+// PWR-0009 / PWR-0016 (public wraps plan B5): every non-empty row of public_wrap_config.json is the encoding of its named
+// config: create_config.json's token config with every field zeroed, PWR-0009's fixed fields and the row's own set.
+const zeroed = (v) =>
+  Array.isArray(v)
+    ? []
+    : v !== null && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, zeroed(x)]))
+      : typeof v === "boolean"
+        ? false
+        : typeof v === "number"
+          ? 0
+          : v.startsWith("0x")
+            ? "0x" + "0".repeat(v.length - 2)
+            : "0";
+
+test("public_wrap_config.json: each row's initArgs is its named config", () => {
+  const K = JSON.parse(
+    readFileSync(new URL("../../../smartcontracts/vectors/factory/public_wrap_config.json", import.meta.url)),
+  );
+  const T = zeroed(
+    JSON.parse(readFileSync(new URL("../../../smartcontracts/vectors/factory/create_config.json", import.meta.url)))
+      .token.config,
+  );
+  let checked = 0;
+  for (const r of K.rows) {
+    if (r.initArgs === "0x") {
+      assert.equal(r.name, undefined, r.case);
+      continue;
+    }
+    const c = {
+      ...T,
+      name: r.name,
+      symbol: r.symbol,
+      decimals: r.d,
+      features: "131073",
+      lockedFeatures: "131073",
+      legs: [{ underlying: r.underlying, num: "1", den: r.den }],
+      conf: { ...T.conf, auditorKey: "0x", shieldScale: "1", maxShielded: r.maxShielded },
+    };
+    assert.equal(creationInitArgs("token", c), r.initArgs, `${r.kind} ${r.case} d=${r.d}`);
+    checked++;
+  }
+  assert.ok(checked >= 40, `${checked} rows`);
 });

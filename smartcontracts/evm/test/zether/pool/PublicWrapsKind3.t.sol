@@ -16,6 +16,7 @@ import {PoolFixture} from "./harness/PoolFixture.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {ZUID} from "../helpers/ZetherFixture.sol";
 import {PublicWrapSweep} from "../../helpers/PublicWrapSweep.sol";
+import {PublicWrapConfigCheck} from "../../helpers/PublicWrapConfigRows.sol";
 
 interface IPublicWrapHook {
     function publicWrapConfig(address underlying, uint8 decimals) external view returns (bytes memory);
@@ -122,6 +123,11 @@ contract PublicWrapsKind3Test is PoolFixture {
     }
 
     // ------------------------------------------------------------------ test 13
+
+    /// Test 13 / PWR-0016: the release's hook gives every kind 3 row of `public_wrap_config.json`.
+    function test13_config_equalsVector() public {
+        assertGt(new PublicWrapConfigCheck().run(address(_hook()), 3), 0, "rows checked");
+    }
 
     /// Test 13 (kind 3): the config's fields against PWR-0009, field by field (the vector file is B5's).
     function test13_config_fieldsArePwr0009() public {
