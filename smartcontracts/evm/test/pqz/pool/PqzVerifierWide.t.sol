@@ -18,16 +18,17 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 
-/// The Fable review's B-2 (CTR-PQZ-0028, ARCH-POS-0031): `verifierStrict` prices the verdict, not its own evaluation, which
-/// runs inside `createToken`, `pqzSetVerifier`'s proposal and its confirmation. Measured on the widest verifier: a
-/// 256-slot `msig`, every slot accepted and able to sign, the slots in ten kind groups whose caps and signature sizes
-/// descend (`_verifierWorst`'s three insertion sorts near their worst; the weights 256 down to 1, the sort's worst),
-/// threshold 1 (the bound's `c` = 1, a shape it admits). The registry's answers mocked (`kindOf`, `msigOf`,
-/// `msigStateOf`, `verifyCap` per kind). With the insertion sorts `createToken` took 63,600,590 regular gas; each call
-/// stays under 2^24 (EIP-7825). UNAUDITED.
+/// The Fable review's B-2, as the re-review's F1-2 corrected it (CTR-PQZ-0028, CTR-UA-0044): `verifierStrict` prices the
+/// verdict, not its own evaluation, which runs inside `createToken`, `pqzSetVerifier`'s proposal and its confirmation.
+/// The registry enables at most 16 slots of an `msig` (`UAKinds.sol` at registration, `UARegistryAuxLib` at an update)
+/// and `_signing` is enabled and accepted, so `_verifierWorst`'s three insertion sorts see at most 16 values each (120
+/// moves). Measured on that worst case: 16 slots, every one enabled, accepted and able to sign, in ten kind groups whose
+/// caps and signature sizes descend, the weights 16 down to 1 (every sort at its most moves), threshold 1 (the bound's
+/// `c` = 1, a shape it admits); the registry's answers mocked within that limit (`kindOf`, `msigOf`, `msigStateOf` of
+/// 16 bits, `verifyCap` per kind). Each call stays under 2^24 (EIP-7825). UNAUDITED.
 contract PqzVerifierWideTest is PqzOffchainBase, PqzPoolPins {
     uint256 internal constant TX_CAP = 1 << 24;
-    uint256 internal constant N = 256;
+    uint256 internal constant N = 16; // the registry's most enabled slots of an `msig`
     uint64 internal constant NOTICE = 3 days;
     OpenFactory internal fN;
 
@@ -65,7 +66,7 @@ contract PqzVerifierWideTest is PqzOffchainBase, PqzPoolPins {
         cap = [uint256(1_000_000), 950_000, 900_000, 850_000, 800_000, 750_000, 700_000, 650_000, 400_000, 350_000];
     }
 
-    function _wide(bytes32 ms, bool flat) internal {
+    function _wide(bytes32 ms) internal {
         (uint16[10] memory k, uint256[10] memory cap) = _groups();
         for (uint256 g; g < 10; ++g) {
             if (k[g] != UAKinds.EVM_EOA) {
@@ -76,20 +77,20 @@ contract PqzVerifierWideTest is PqzOffchainBase, PqzPoolPins {
         m.threshold = 1;
         m.members = new IUARegistry.MsigMember[](N);
         for (uint256 i; i < N; ++i) {
-            uint256 g = flat ? 8 : i * 10 / N;
+            uint256 g = i * 10 / N;
             bytes32 id =
                 k[g] == UAKinds.EVM_EOA ? nid(address(uint160(0xB2000 + i))) : keccak256(abi.encode("B-2 member", i));
             if (k[g] != UAKinds.EVM_EOA) {
                 vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (id)), abi.encode(k[g]));
             }
-            m.members[i] = IUARegistry.MsigMember(k[g], id, flat ? 1 : uint16(N - i));
+            m.members[i] = IUARegistry.MsigMember(k[g], id, uint16(N - i));
         }
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.msigOf, (ms)), abi.encode(m));
         vm.mockCall(
             address(reg),
             abi.encodeCall(IUARegistry.msigStateOf, (ms)),
-            abi.encode(uint64(0), type(uint256).max, type(uint256).max)
+            abi.encode(uint64(0), (uint256(1) << N) - 1, (uint256(1) << N) - 1)
         );
     }
 
@@ -135,19 +136,12 @@ contract PqzVerifierWideTest is PqzOffchainBase, PqzPoolPins {
 
     function test_wideMsigVerifier_fitsTheCap() public {
         bytes32 ms = keccak256("B-2 wide verifier");
-        _wide(ms, false);
-        _create(factory, ms, "pqz_verifier_msig256_createToken");
+        _wide(ms);
+        _create(factory, ms, "pqz_verifier_msig16_createToken");
         NormalPqzToken t = _create(fN, vA, "pqz_verifier_eoa_createToken");
-        _set(t, ms, "pqz_verifier_msig256_propose");
+        _set(t, ms, "pqz_verifier_msig16_propose");
         vm.warp(block.timestamp + NOTICE);
-        _set(t, ms, "pqz_verifier_msig256_confirm");
+        _set(t, ms, "pqz_verifier_msig16_confirm");
         assertEq(t.pqzVerifyConfig().verifier, ms, "the wide verifier assigned");
-    }
-
-    /// The control: 256 native slots, equal weights (no sort moves an element).
-    function test_wideMsigVerifier_nativeEqual() public {
-        bytes32 ms = keccak256("B-2 wide verifier, natives");
-        _wide(ms, true);
-        _create(factory, ms, "pqz_verifier_msig256_native_createToken");
     }
 }

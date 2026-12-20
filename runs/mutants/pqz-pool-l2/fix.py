@@ -178,9 +178,4 @@ MUTANTS = [
     fm("b-1-sig-table-copy", "smartcontracts/evm/src/pqz/PqzCore.sol", "else if (k == UAKinds.MLDSA65) b = 3_309;",
        "else if (k == UAKinds.MLDSA65) b = 3_200;", "test/pqz/pool/PqzVerifierBoundCopies.t.sol",
        "test_sigSize_isTheRegistrysTable"),
-    # B-2: the heapsort against the insertion sort it replaced
-    fm("b-2-comparator-wrong", "smartcontracts/evm/src/pqz/PqzCore.sol", "if (c + 1 < n && x[c + 1] > x[c]) ++c;", "if (c + 1 < n && x[c + 1] < x[c]) ++c;",
-       "test/pqz/pool/PqzVerifierBoundCopies.t.sol", "test_sort_isTheInsertionSort"),
-    fm("b-2-heap-index-off-by-one", "smartcontracts/evm/src/pqz/PqzCore.sol", "uint256 c = 2 * i + 1;", "uint256 c = 2 * i + 2;", "test/pqz/pool/PqzVerifierBoundCopies.t.sol", "test_sort_isTheInsertionSort"),
-    fm("b-2-sift-skipped", "smartcontracts/evm/src/pqz/PqzCore.sol", "            _sift(x, 0, end - 1);\n", "", "test/pqz/pool/PqzVerifierBoundCopies.t.sol", "test_sort_isTheInsertionSort"),
 ]
