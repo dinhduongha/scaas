@@ -266,6 +266,7 @@ def alone(receipt, block):
 
 
 TOL = 50_000  # between a transaction's standard gas and its trace's account of it (the base cost's version, refunds)
+REFUND_QUOTIENT = 5  # EIP-3529's MAX_REFUND_QUOTIENT: a refund is at most the gas used before it // 5
 
 
 def parts(total, blk, floor, std, cap, room=ROOM):
@@ -276,7 +277,16 @@ def parts(total, blk, floor, std, cap, room=ROOM):
     A block's gas at the floor hides both: the standard term is the trace's, the state gas the rest of a receipt over the
     floor, else None, unknown. `room`: the gas the call was offered above the cap, for its state; state gas past it is drawn
     from the regular gas, and the trace may count it. (None, None): the evidence names neither. Evidence that cannot be is
-    refused by name."""
+    refused by name.
+    A receipt below the block is a refund: the receipt nets it, the block's gas is taken before it (EIP-7778, this chain's
+    eip7778TransitionTimestamp), and it is at most the gas used before it // 5 (EIP-3529, eip3529Transition). The block is then
+    the standard term, which the trace must name (within TOL), and the receipt is below it by at most the block // 5 (the
+    refund r = block + state - receipt <= (block + state) // 5 holds only then); the state gas is unknown (state - r is
+    what the receipt holds). Any other receipt below the block is refused."""
+    if total < blk:
+        if not (floor <= total and std is not None and abs(std - blk) <= TOL and blk - total <= blk // REFUND_QUOTIENT):
+            raise ValueError(f"GAS_IMPOSSIBLE: receipt {total:,}, block {blk:,}, calldata floor {floor:,}")
+        return blk, None
     if not floor <= blk <= total <= 2 * blk:
         raise ValueError(f"GAS_IMPOSSIBLE: receipt {total:,}, block {blk:,}, calldata floor {floor:,}")
     if blk == floor:
@@ -765,6 +775,14 @@ def self_test():
          "split: 1,000,000 of the state gas past the room")  # fmt: skip
     for total, b in ((6_999_999, 7_000_000), (14_000_001, 7_000_000), (9_000_000, 110_999)):
         refused(lambda: sp(total, b, None), "GAS_IMPOSSIBLE", f"a receipt of {total:,} in a block of {b:,}")  # noqa: B023
+    # a refund (the 2026-12-20 final run's poolExclude: receipt 1,296,455, block 1,319,687, two slots cleared, the refund
+    # counter 23,232): the receipt nets it, the block does not (EIP-7778); at most the block's gas // 5 (EIP-3529)
+    want(sp(1_296_455, 1_319_687, 1_319_687) == (1_319_687, None, 111_000),
+         "split: a refund under its cap, the trace naming the block's standard term: that term, the state gas unknown")  # fmt: skip
+    refused(lambda: sp(7_000_000 - 1_400_001, 7_000_000, 7_000_000), "GAS_IMPOSSIBLE",
+            "a receipt below the block by more than the refund cap (block // 5)")  # fmt: skip
+    refused(lambda: sp(6_976_768, 7_000_000, 5_000_000), "GAS_IMPOSSIBLE",
+            "a receipt below the block whose trace does not name the block's standard term")  # fmt: skip
     big = bytes(100_000)  # floor 6,415,000; standard 415,000 and its execution
     want(sp(6_415_000, 6_415_000, 515_000, d=big) == (515_000, None, 6_415_000),
          "split: a floor-bound transaction: its standard term is the trace's, its state gas unknown")  # fmt: skip
