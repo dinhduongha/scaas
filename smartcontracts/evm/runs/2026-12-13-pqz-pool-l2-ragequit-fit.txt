@@ -428,3 +428,11 @@ offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | 
 offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 12,087,033 | 783,360 | 11,021,208 | 8,646,340 | 21,176 | 8,850,000 | 3,390,156 | 42,745 | 12,129,778
 offchain | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 11,056,908 | 783,360 | 10,898,328 | 7,656,880 | 151,526 | 9,274,679 | 3,008,469 | 60,767 | 11,139,992
 rows of pool-ceilings.json run at n2304-kmax4096: 108 of 108
+
+## the gas split's refund (2026-12-20, 954298be6; found by the final Task 28 Step 1 run's poolExclude)
+step      | commit    | rc | counts
+red       | 954298be6^ | 1 | the refunded-receipt row: GAS_IMPOSSIBLE: receipt 1,296,455, block 1,319,687, calldata floor 111,000
+self-test | 954298be6 | 0 | ragequitfit.py, ragequitfit_chain.py, pqzpool.py, test_pool_e2e.py ok
+mutants   | 954298be6 | 0 | 1 mutant, 1 killed: fit-refund-uncapped (the block // 5 cap dropped) killed by "a receipt below the block by more
+          |           |   | than the refund cap (block // 5)"
+The table above is unaffected: none of its 204 rows had a receipt below its block.

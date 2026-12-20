@@ -159,6 +159,8 @@ MUTANTS = [
     (LT, "artifacts-reset-in-run", None, None),
     (LT, "face-unpinned", None, None),
     (LT, "face-any-length", None, None),
+    # 2026-12-20: a refunded receipt (the final run's poolExclude) taken only under EIP-3529's cap
+    (F, "fit-refund-uncapped", " and blk - total <= blk // REFUND_QUOTIENT):", "):"),
 ]  # fmt: skip
 # a change that another file's self-test sees: (file changed, old, new)
 ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FALCON else kc(TAG[signer.kind], m))",
