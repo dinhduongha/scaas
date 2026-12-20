@@ -7,3 +7,17 @@ release-lane-unlocked | killed | python3 -I smartcontracts/evm/script/pqz/test_r
 release-empty-build-passes | killed | python3 -I smartcontracts/evm/script/pqz/test_rest_release.py
 release-pin-below-its-figure | killed | smartcontracts/evm/script/pqz/rest-release.sh n2304-kmax4096
 7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# r2 mutants at commit 328e5d4a9 (name | outcome | test)
+admission-without-the-hold | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check smartcontracts/evm/runs/2026-12-20-pqz-verifier-admission.txt
+admission-one-configuration | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check smartcontracts/evm/runs/2026-12-20-pqz-verifier-admission.txt
+release-build-in-the-callers-directory | killed | python3 -I smartcontracts/evm/script/pqz/test_rest_release.py
+release-skip-passes | killed | python3 -I smartcontracts/evm/script/pqz/test_rest_release.py
+release-lane-unlocked | killed | python3 -I smartcontracts/evm/script/pqz/test_rest_release.py
+release-empty-build-passes | killed | python3 -I smartcontracts/evm/script/pqz/test_rest_release.py
+release-pin-below-its-figure | killed | smartcontracts/evm/script/pqz/rest-release.sh n2304-kmax4096
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# re-anchored (CI sweep run 50658959466 at 81c1718e1: check refused two anchors): admission-without-the-hold on lines()'s
+# whole return (the w // 63 term now also in the holder rows), killed by --check on the current list
+# (runs/2026-12-20-pqz-verifier-admission.txt at 9699000; the 2026-12-19 list is superseded); release-pin-below-its-figure on
+# the pin R2-1 moved, 9,700,165 -> 9,700,100.

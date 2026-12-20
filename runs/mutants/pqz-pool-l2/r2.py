@@ -10,7 +10,7 @@ RUNNER = EVM + "script/pqz/rest-release.sh"
 LANES = EVM + "script/pqz/lanes.sh"
 CHECK = f"python3 -I {EVM}script/pqz/test_rest_release.py"
 ADM = EVM + "script/pqz/verifier_admission.py"
-LIST = f"python3 -I {ADM} n2304-kmax4096 9637000 --check {EVM}runs/2026-12-19-pqz-verifier-admission.txt"
+LIST = f"python3 -I {ADM} n2304-kmax4096 9699000 --check {EVM}runs/2026-12-20-pqz-verifier-admission.txt"
 STALE = "is not the generator's output"
 
 
@@ -19,7 +19,18 @@ def r(name, path, old, new, text):
 
 
 MUTANTS = [
-    ("admission-without-the-hold", [(ADM, "return w + w // 63 + MARGIN", "return w + MARGIN")], LIST, STALE),
+    (
+        "admission-without-the-hold",
+        [
+            (
+                ADM,
+                "return w + w // 63 + MARGIN + (16 + (SIGEXEC if today else 0)) * a, 64 * a",
+                "return w + MARGIN + (16 + (SIGEXEC if today else 0)) * a, 64 * a",
+            )
+        ],
+        LIST,
+        STALE,
+    ),
     ("admission-one-configuration", [(ADM, '("ML-DSA on its precompile", True)', '("ML-DSA on its precompile", False)')], LIST, STALE),
     r(
         "release-build-in-the-callers-directory",
@@ -48,11 +59,11 @@ MUTANTS = [
         [
             (
                 EVM + "test/vectors/pqz-pool-gas/n2304-kmax4096.json",
-                '"pqz_pool_release_rest_standard": 9698165',
-                '"pqz_pool_release_rest_standard": 9698100',
+                '"pqz_pool_release_rest_standard": 9700165',
+                '"pqz_pool_release_rest_standard": 9700100',
             )
         ],
         EVM + "script/pqz/rest-release.sh n2304-kmax4096",
-        "pqz_pool_release_rest_standard: 9698165 != 9698100",
+        "pqz_pool_release_rest_standard: 9700165 != 9700100",
     ),
 ]
