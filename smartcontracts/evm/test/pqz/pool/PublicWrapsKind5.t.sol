@@ -20,6 +20,7 @@ import {Catalogue} from "../../helpers/Catalogue.sol";
 import {PublicWrapSweep} from "../../helpers/PublicWrapSweep.sol";
 import {PublicWrapConfigCheck} from "../../helpers/PublicWrapConfigRows.sol";
 import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
+import {PublishGuard} from "../../../script/pqz/PublishGuard.sol";
 import {PQZ_UID, PQZH_ID} from "../helpers/PqzRegistryBase.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
@@ -473,6 +474,24 @@ contract PublicWrapsKind5Test is PublicWrapsKind5Base {
         _refusedPublic(_usd(6), err);
     }
 
+    /// Plan B6 (review E-4, Codex E-7): the deploy script's check before a kind 3 / 5 release is sent: on a factory with
+    /// the entry a candidate without the hooks (the kind 4 implementation), or whose config hook answers empty, is
+    /// `PUBLISH_WRAP_HOOKLESS`; the control, the kind 5 hook release, passes; another kind, or a factory without the entry
+    /// (an address answering no `publicWraps`), is not asked.
+    function test_publish_refusesHooklessWrapRelease() public {
+        address hookless = factory.implementationOf(IOpenFactory.TokenKind.NORMAL_PQZ, 1);
+        assertEq(PublishGuard.wrapHooks(address(factory), 5, impl), "", "the control: the hook release");
+        assertEq(PublishGuard.wrapHooks(address(factory), 5, hookless), PublishGuard.WRAP_HOOKLESS, "no hook");
+        assertEq(PublishGuard.wrapHooks(address(factory), 3, hookless), PublishGuard.WRAP_HOOKLESS, "kind 3, no hook");
+        assertEq(
+            PublishGuard.wrapHooks(address(factory), 5, address(new EmptyHook())),
+            PublishGuard.WRAP_HOOKLESS,
+            "an empty config"
+        );
+        assertEq(PublishGuard.wrapHooks(address(factory), 4, hookless), "", "kind 4 not asked");
+        assertEq(PublishGuard.wrapHooks(address(reg), 5, hookless), "", "a factory without the entry");
+    }
+
     /// Test 19, all present: three wraps, each with the pool on (the three sets with a pool).
     function test19_allPresent() public {
         address u = _usd(18);
@@ -495,6 +514,17 @@ contract PqzhVerifierStandIn {
 
     constructor(address p) {
         PRECOMPILE = p;
+    }
+}
+
+/// A kind 3 / 5 candidate whose `publicWrapConfig` answers an empty config for the reference underlying.
+contract EmptyHook {
+    function publicWrapGas() external pure returns (uint256) {
+        return 1;
+    }
+
+    function publicWrapConfig(address, uint8) external pure returns (bytes memory) {
+        return "";
     }
 }
 

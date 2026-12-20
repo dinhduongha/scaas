@@ -21,6 +21,8 @@ library PublishGuard {
     string internal constant SINK_POINTER = "PUBLISH_SINK_POINTER";
     string internal constant KIND5_NO_PROVEN_KEY = "PUBLISH_KIND5_NO_PROVEN_KEY";
     string internal constant HARNESS_ENV = "PUBLISH_HARNESS_ENV";
+    /// public wraps plan B6 (review E-4, Codex E-7): a kind 3 / 5 release without the hook on a factory with the entry.
+    string internal constant WRAP_HOOKLESS = "PUBLISH_WRAP_HOOKLESS";
     /// CTR-UA-0070: the line holds at most 16 generations.
     uint256 internal constant MAX_GENERATION = 16;
 
@@ -90,6 +92,22 @@ library PublishGuard {
         );
     }
 
+    /// @notice Public wraps plan B6 (review E-4, Codex E-7; PWR-0008): a kind 3 / 5 release on a factory that declares
+    ///         `createPublicWraps` (its `publicWraps(address(0))` answers six words) is sent only when its linked candidate
+    ///         `impl` answers both hooks: `publicWrapGas()` with one word, `publicWrapConfig(address(0), 6)` (the native coin,
+    ///         the reference underlying: no token read) with a non-empty config. Else `PUBLISH_WRAP_HOOKLESS`. Any other kind,
+    ///         or a factory without the entry: "".
+    function wrapHooks(address factory, uint8 kind, address impl) internal view returns (string memory) {
+        if (kind != 3 && kind != 5) return "";
+        (bool ok, bytes memory r) = factory.staticcall(abi.encodeWithSignature("publicWraps(address)", address(0)));
+        if (!ok || r.length != 192) return "";
+        (ok, r) = impl.staticcall(abi.encodeWithSignature("publicWrapGas()"));
+        if (!ok || r.length != 32) return WRAP_HOOKLESS;
+        (ok, r) = impl.staticcall(abi.encodeWithSignature("publicWrapConfig(address,uint8)", address(0), uint8(6)));
+        if (!ok || r.length < 64 || abi.decode(r, (bytes)).length == 0) return WRAP_HOOKLESS;
+        return "";
+    }
+
     /// @notice The env-shape check of the on-chain run's publishers: exactly one dependency and it is zero, else
     ///         `PUBLISH_HARNESS_ENV` before any send. A harness that wants a pool or a verifier moves to the guard.
     function harnessEnv(address[] memory deps) internal pure {
@@ -110,6 +128,9 @@ library PublishGuard {
         }
         if (h == keccak256(bytes(SINK_POINTER))) {
             return "the sink slot does not hold PQP-0005's pointer of this chain and set";
+        }
+        if (h == keccak256(bytes(WRAP_HOOKLESS))) {
+            return "the kind 3 / 5 release answers no public wrap hook: build it from the commit that holds the hook";
         }
         if (h == keccak256(bytes(KIND5_NO_PROVEN_KEY))) {
             return "no proven PQZ key on the env's registry line: register and prove one, then run the continuation";

@@ -177,7 +177,7 @@ def test_publishOrder_namesAgree():
     sol = open(os.path.join(HERE, "pqz/PublishGuard.sol")).read()
     names = set(re.findall(r'string internal constant \w+ = "(PUBLISH_\w+)";', sol))
     assert names == PG.NAMES, names ^ PG.NAMES
-    assert len(names) == 6
+    assert len(names) == 7
 
 
 def test_harnessEnv_shape():

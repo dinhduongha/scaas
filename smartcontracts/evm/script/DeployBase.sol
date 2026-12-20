@@ -512,6 +512,27 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _checkMeasuredGas(name, regular, state, _blockGasLimit());
     }
 
+    /// @notice Public wraps plan B6 (review E-4, Codex E-7): before a kind 3 / 5 release is sent, the release run once in a
+    ///         snapshot of this simulation (as `_measuredGas`, the broadcast paused, nothing of it sent) and its
+    ///         implementation asked both hooks (`PublishGuard.wrapHooks`): a release without them on a factory with the entry
+    ///         reverts `PUBLISH_WRAP_HOOKLESS` with its remedy, nothing sent. **UNAUDITED.**
+    function _requireWrapHooks(OpenFactory f, IOpenFactory.TokenKind kind, bytes memory code, bytes memory implArgs)
+        internal
+    {
+        if (uint8(kind) != 3 && uint8(kind) != 5) return;
+        (VmSafe.CallerMode mode, address sender,) = vm.readCallers();
+        bool broadcasting = mode == VmSafe.CallerMode.RecurrentBroadcast;
+        if (broadcasting) vm.stopBroadcast();
+        else sender = address(this);
+        uint256 snap = vm.snapshotState();
+        vm.prank(sender);
+        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
+        string memory refusal = PublishGuard.wrapHooks(address(f), uint8(kind), impl);
+        vm.revertToStateAndDelete(snap);
+        if (broadcasting) vm.startBroadcast(sender);
+        require(bytes(refusal).length == 0, string.concat(refusal, ": ", PublishGuard.remedy(refusal)));
+    }
+
     /// @notice The measured figures of each release the public gate passed: `[regular, state]`.
     mapping(string => uint256[2]) internal releaseGas;
 
@@ -1109,6 +1130,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _requireReleaseGas(
             name, address(f), abi.encodeCall(f.deployTokenImplementation, (kind, 1, 1, code, implArgs, f.chainUid()))
         );
+        _requireWrapHooks(f, kind, code, implArgs);
         address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
         _releaseRow(
             name,
