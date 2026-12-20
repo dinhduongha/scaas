@@ -14,6 +14,7 @@ ZE = "clients/scaas-sdk/src/confidential/zether.rs"
 PQ = "clients/scaas-sdk/src/confidential/pqz.rs"
 DEX = "clients/scaas-sdk/src/dex.rs"
 PREP = "clients/scaas-sdk/src/op/prepared.rs"
+PW = "clients/scaas-sdk/src/wallet/public_wraps.rs"
 
 FEATURES = (
     "vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,"
@@ -77,4 +78,10 @@ MUTANTS = [
      [(PREP, '    ("mtxExecuteTransfer", TOKEN_KINDS),\n',
        '    ("mtxExecuteTransfer", TOKEN_KINDS),\n    ("mtxNewEntry", TOKEN_KINDS),\n')],
      cargo("--lib -- deposit_tests"), dies("op::prepared::deposit_tests::every_entry_is_classified_deposit_or_not")),
+    # PWR-0002's read (owner 2026-12-20: always on a pool kind): a failed read as "off", kind 5 not asked
+    ("PR-failed-read-off", [(PW, 'let b = view(pool, &at, t.into(), selector("poolOn()")).await?;',
+                             'let b = view(pool, &at, t.into(), selector("poolOn()")).await.unwrap_or(vec![0; 32]);')],
+     cargo("--test public_wraps -- pool_read_always_on_a_pool_kind"), dies("pool_read_always_on_a_pool_kind")),
+    ("PR-kind5-not-asked", [(PW, "if !(2..=5).contains(&kind) {", "if !(2..=4).contains(&kind) {")],
+     cargo("--test public_wraps -- pool_read_always_on_a_pool_kind"), dies("pool_read_always_on_a_pool_kind")),
 ]

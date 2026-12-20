@@ -744,8 +744,8 @@ and B5's vector would otherwise be built on a shape that moves again.
 place, over the builder Part S moved; `AUDITOR_BLIND_TO_POOL` decided on the request alone; the pool read from
 `poolOn()`, tested against a stub until the design's B1 commit is in the branch and against a token of that commit
 after. The warning is returned in the prepared create-token operation the wallet reviews before signing (spec §3).
-A token whose release predates the pool is shown with no pool and its `poolOn()` is not called; on a pool release a
-failed `poolOn()` read is an error, never "off" (PWR-0002). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
+A failed `poolOn()` read is an error, never "off" (PWR-0002; owner 2026-12-20: no pre-pool release is
+considered). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
 encoders, or of `create_config.json`.**
 
 **Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; spec §11 item 22; not built by A8):** every
@@ -760,8 +760,10 @@ it is classified. The read and an unwrap are not refused: an unwrap's request ga
 and the SDK keeps the record nowhere. Tested with no RPC answer configured (a request made fails the test).
 
 - [ ] Red first: the SDK `mode` rows of spec §10 (omitted pool → 0; the warning's five negative cases with no chain
-  read); a token of a release older than the pool: no pool, no `poolOn()` call made; a reverting `poolOn()` on a
-  pool release: an error. **The wrap's refusal, one row per deposit entry:** the record set: `UNDERLYING_FEE_ON_TOP`,
+  read); `poolOn()` always read on a token of kind 2, 3, 4 or 5: a true read shows the pool, a false read none, a
+  reverting read is an error, never "off" (owner 2026-12-20: no pre-pool release is considered, the chain's
+  capabilities are the only distinction; the row "a token of a release older than the pool: no pool, no `poolOn()`
+  call made" is withdrawn). **The wrap's refusal, one row per deposit entry:** the record set: `UNDERLYING_FEE_ON_TOP`,
   no prepared operation, no signature, no request; its controls: the same request without the record is prepared,
   and after a refusal an unwrap of the same wrap is prepared (the unwrap requests' shape in the binding list is
   unchanged: no record field). G-sdk, the bindings' checks (each deposit request gains a field). Mutants **M37** (its

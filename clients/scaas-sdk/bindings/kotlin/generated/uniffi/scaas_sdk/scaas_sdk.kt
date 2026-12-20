@@ -1277,6 +1277,8 @@ external fun uniffi_scaas_sdk_checksum_method_wallet_history(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_native_address(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_wallet_pool_on(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_burn(
@@ -1955,6 +1957,8 @@ external fun uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(`ptr`: Long,`
 external fun uniffi_scaas_sdk_fn_method_wallet_history(`ptr`: Long,`account`: RustBuffer.ByValue,`chain`: RustBuffer.ByValue,`before`: RustBuffer.ByValue,`limit`: Int,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_native_address(`ptr`: Long,`key`: RustBuffer.ByValue,`ss58Prefix`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_wallet_pool_on(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
@@ -3071,6 +3075,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_pool_on() != 33283) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179) {
@@ -15276,6 +15283,8 @@ public interface WalletInterface {
     
     suspend fun `nativeAddress`(`key`: NativeKeyRef, `ss58Prefix`: kotlin.UShort?): NativeAddress
     
+    suspend fun `poolOn`(`chain`: kotlin.String, `token`: kotlin.String): kotlin.Boolean?
+    
     suspend fun `prepareAddReserve`(`req`: AddReserve): Prepared
     
     suspend fun `prepareBurn`(`req`: Burn): Prepared
@@ -15505,6 +15514,27 @@ open class Wallet: Disposable, AutoCloseable, WalletInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeNativeAddress.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `poolOn`(`chain`: kotlin.String, `token`: kotlin.String) : kotlin.Boolean? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_wallet_pool_on(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`token`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalBoolean.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -37886,6 +37916,38 @@ public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
         } else {
             buf.put(1)
             FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
         }
     }
 }

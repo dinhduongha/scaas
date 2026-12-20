@@ -8,6 +8,7 @@ public interface WalletInterface {
     public java.util.concurrent.CompletableFuture<PublicWrapsCreated> createPublicWraps(CreatePublicWraps req) ;
     public java.util.concurrent.CompletableFuture<HistoryPage> history(java.lang.String account, java.lang.String chain, Cursor before, int limit) ;
     public java.util.concurrent.CompletableFuture<NativeAddress> nativeAddress(NativeKeyRef key, java.lang.Short ss58Prefix) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Boolean> poolOn(java.lang.String chain, java.lang.String token) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareAddReserve(AddReserve req) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareBurn(Burn req) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareCancelNonce(CancelNonce req) ;

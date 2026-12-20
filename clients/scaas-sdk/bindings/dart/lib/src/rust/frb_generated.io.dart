@@ -844,6 +844,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   BlsMultiPart dco_decode_box_autoadd_bls_multi_part(dynamic raw);
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
   Burn dco_decode_box_autoadd_burn(dynamic raw);
 
   @protected
@@ -1834,6 +1837,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AuthError? dco_decode_opt_box_autoadd_auth_error(dynamic raw);
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
   ConfirmDeleteUnbacked? dco_decode_opt_box_autoadd_confirm_delete_unbacked(
@@ -3080,6 +3086,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   Burn sse_decode_box_autoadd_burn(SseDeserializer deserializer);
 
   @protected
@@ -4292,6 +4301,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AuthError? sse_decode_opt_box_autoadd_auth_error(
     SseDeserializer deserializer,
   );
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   ConfirmDeleteUnbacked? sse_decode_opt_box_autoadd_confirm_delete_unbacked(
@@ -5819,6 +5831,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     BlsMultiPart self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_burn(Burn self, SseSerializer serializer);
@@ -7381,6 +7396,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     AuthError? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_confirm_delete_unbacked(

@@ -96,6 +96,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "evm")] async tokens / tokens_blocking (chain: String, with_index: bool) -> Vec<TokenInfo>;
                 #[cfg(feature = "evm")] async public_wraps / public_wraps_blocking (chain: String, underlying: String) -> PublicWraps;
                 #[cfg(feature = "evm")] async create_public_wraps / create_public_wraps_blocking (req: CreatePublicWraps) -> PublicWrapsCreated;
+                #[cfg(feature = "evm")] async pool_on / pool_on_blocking (chain: String, token: String) -> Option<bool>;
                 #[cfg(feature = "evm")] async prepare_cancel_nonce / prepare_cancel_nonce_blocking (req: CancelNonce) -> Arc<Prepared>;
                 #[cfg(feature = "evm")] async prepare_burn / prepare_burn_blocking (req: Burn) -> Arc<Prepared>;
                 #[cfg(feature = "evm")] async prepare_wrap / prepare_wrap_blocking (req: Wrap) -> Arc<Prepared>;

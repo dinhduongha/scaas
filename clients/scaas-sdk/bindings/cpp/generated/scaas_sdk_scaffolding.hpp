@@ -288,6 +288,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_wallet_balances_blocking(uint64_t ptr, Rus
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_create_public_wraps_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_history_blocking(uint64_t ptr, RustBuffer account, RustBuffer chain, RustBuffer before, uint32_t limit, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_native_address_blocking(uint64_t ptr, RustBuffer key, RustBuffer ss58_prefix, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_wallet_pool_on_blocking(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_burn_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_cancel_nonce_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
@@ -675,6 +676,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_wallet_balances_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_history_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_native_address_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_wallet_pool_on_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_prepare_burn_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce_blocking();

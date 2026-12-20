@@ -156,6 +156,12 @@ struct S {
     call_cap: u64,
     /// the deciding call alone fails in transport
     deciding_down: bool,
+    /// `versionOf(POOL_TOKEN)` on the factory: (kind, version)
+    token_version: (u8, u64),
+    /// `poolOn()` of `POOL_TOKEN`; `None`: it reverts with no data (a release without the view)
+    pool_on: Option<bool>,
+    /// the `poolOn()` calls made
+    pool_on_calls: usize,
 }
 
 impl Default for S {
@@ -176,6 +182,9 @@ impl Default for S {
             psid: PQZL_ID.into(),
             call_cap: 100_000_000,
             deciding_down: false,
+            token_version: (3, 1),
+            pool_on: Some(true),
+            pool_on_calls: 0,
         }
     }
 }
@@ -343,6 +352,10 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
             if data.starts_with(&sel("latestVersion(uint8)")) {
                 return ok(format!("0x{}", w(1)));
             }
+            if data.starts_with(&sel("versionOf(address)")) {
+                let (k, v) = s.token_version;
+                return ok(format!("0x{}{}", w(k.into()), w(v.into())));
+            }
             if data.starts_with(&sel("releaseOf(uint8,uint64)")) {
                 return ok(format!(
                     "0x{}{}{}{}{}",
@@ -354,6 +367,13 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
                 ));
             }
             return None;
+        }
+        if to == POOL_TOKEN && data == sel("poolOn()") {
+            s.pool_on_calls += 1;
+            return match s.pool_on {
+                Some(b) => ok(format!("0x{}", w(b.into()))),
+                None => revert("0x".into()),
+            };
         }
         if to == IMPL && data == sel("publicWrapGas()") {
             return ok(format!("0x{}", w(RESERVE.into())));
@@ -1310,4 +1330,68 @@ fn the_wording_never_vouches_for_a_public_wrap() {
         "the planted line"
     );
     assert!(refused("a safe public wrap") && !refused("an unsafe-free public wrap list"));
+}
+
+/// A token the pool read asks.
+const POOL_TOKEN: &str = "0x5ca00000000000000000000000000000000000c7";
+
+/// `pool_on` of `POOL_TOKEN`, and the `poolOn()` calls made.
+async fn pool_read(s: S) -> (Result<Option<bool>, String>, usize) {
+    let (_, st, url) = chain(s).await;
+    let (sdk, _) = open_sdk(chain_profile(vec![url], scaas_rpc::Policy::Failover)).await;
+    let r = sdk
+        .wallet()
+        .pool_on("local".into(), POOL_TOKEN.into())
+        .await
+        .map_err(|e| e.code().to_string());
+    let n = st.lock().unwrap().pool_on_calls;
+    (r, n)
+}
+
+/// PWR-0002 (owner 2026-12-20: no pre-pool release is considered): a token of kind 2, 3, 4 or 5 is always asked `poolOn()`;
+/// a true read shows the pool, a false read none, and a reverting read is an error, never "off". A kind with no pool is not
+/// asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_read_always_on_a_pool_kind() {
+    for k in [2u8, 3, 4, 5] {
+        let on = S {
+            token_version: (k, 1),
+            ..S::default()
+        };
+        assert_eq!(
+            pool_read(on).await,
+            (Ok(Some(true)), 1),
+            "kind {k}: a true read"
+        );
+        let off = S {
+            token_version: (k, 1),
+            pool_on: Some(false),
+            ..S::default()
+        };
+        assert_eq!(
+            pool_read(off).await,
+            (Ok(Some(false)), 1),
+            "kind {k}: a false read"
+        );
+        let rev = S {
+            token_version: (k, 1),
+            pool_on: None,
+            ..S::default()
+        };
+        let (r, n) = pool_read(rev).await;
+        assert!(
+            n >= 1 && r.is_err(),
+            "kind {k}: a reverting read is an error: {r:?}"
+        );
+    }
+    let plain = S {
+        token_version: (0, 1),
+        pool_on: None,
+        ..S::default()
+    };
+    assert_eq!(
+        pool_read(plain).await,
+        (Ok(None), 0),
+        "kind 0: no pool, no call"
+    );
 }

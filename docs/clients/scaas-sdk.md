@@ -476,8 +476,10 @@ written as `mode = 0` there and nowhere else. The SDK writes `mode` into the con
 needs that field's other values, `"default"` and `"off"` fill an omitted one with zeros, and a kind of neither design
 takes no `pool` (`Argument`). A request with `auditorMode` not 0, the default or omitted pool and kind 2, 3, 4 or 5
 carries the review line `warning` = `AUDITOR_BLIND_TO_POOL` in the prepared operation, decided from the request alone.
-Not built: the read of a token's `poolOn()` (PWR-0002), because the SDK has no source for which release of a kind is
-the first pool release (the factory's catalogue has no such field); see the plan's B2 report.
+`Wallet::pool_on(chain, token)` reads a token's pool (PWR-0002; owner 2026-12-20): the chain profile's factory's
+`versionOf(token)` gives the kind, then, for kinds 2, 3, 4 and 5, `poolOn()` at the same final block; `None` (no call)
+for a kind with no pool. A failed read is its error, never "off" (`tests/public_wraps.rs`
+`pool_read_always_on_a_pool_kind`).
 
 **Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
 `public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph

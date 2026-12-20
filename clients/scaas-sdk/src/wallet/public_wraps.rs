@@ -969,6 +969,46 @@ impl Wallet {
             .await
     }
 
+    /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): `None` for a kind with no
+    /// pool (the chain profile's factory's `versionOf`: not 2, 3, 4 or 5), no `poolOn()` call made; else `poolOn()`, read at the
+    /// final block through the node list. A failed read is its error (`EndpointAllFailed`, `EndpointNoMajority`), never "off".
+    /// `ChainUnknown`, `Argument` (no factory, a bad address).
+    pub async fn pool_on(&self, chain: String, token: String) -> Result<Option<bool>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let (cp, _, pool) = evm(&sdk, &chain)?;
+                let factory = factory_of(&cp)?;
+                let t = addr20(&token.to_ascii_lowercase())?;
+                let pool = &pool;
+                let on = pool
+                    .read_at_block(final_block(&cp), Purpose::Plain, |at| async move {
+                        let v = view(
+                            pool,
+                            &at,
+                            factory.into(),
+                            with_address("versionOf(address)", &t),
+                        )
+                        .await?;
+                        let Some(kind) = arg(&v, 0) else {
+                            return Err(bad(&at, "versionOf"));
+                        };
+                        if !(2..=5).contains(&kind) {
+                            return Ok(None);
+                        }
+                        let b = view(pool, &at, t.into(), selector("poolOn()")).await?;
+                        match w32(&b, 0).map(U256::from_be_bytes) {
+                            Some(x) if x <= U256::from(1) => Ok(Some(x == U256::from(1))),
+                            _ => Err(bad(&at, "poolOn")),
+                        }
+                    })
+                    .await?
+                    .value;
+                Ok(on)
+            })
+            .await
+    }
+
     /// Makes the public wraps of `underlying` of `wrap_kind` that can be made (PWR-0005's loop, PWR-0013's direct send): read;
     /// simulate at the direct-send limit from the payer (its step-down on out of gas or an empty revert); on a simulated
     /// `PublicWrapsComplete` the places of the read made with that simulation; else send, wait for the receipt, again, three sends

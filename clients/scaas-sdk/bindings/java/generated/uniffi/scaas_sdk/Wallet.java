@@ -204,6 +204,30 @@ public class Wallet implements AutoCloseable, WalletInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Boolean> poolOn(java.lang.String chain, java.lang.String token){
+        return poolOn(chain, token, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Boolean> poolOn(java.lang.String chain, java.lang.String token, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_wallet_pool_on(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterOptionalBoolean.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<Prepared> prepareAddReserve(AddReserve req){
         return prepareAddReserve(req, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<Prepared> prepareAddReserve(AddReserve req, java.util.concurrent.Executor uniffiExecutor

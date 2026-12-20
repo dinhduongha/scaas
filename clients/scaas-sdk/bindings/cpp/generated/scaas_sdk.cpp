@@ -747,6 +747,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_wallet_native_address_blocking() != 31109) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_wallet_pool_on_blocking() != 49933) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve_blocking() != 50637) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -4076,6 +4079,12 @@ NativeAddress Wallet::native_address_blocking(const NativeKeyRef &key, std::opti
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeNativeKeyRef::lower(key), uniffi::FfiConverterOptionalUInt16::lower(ss58_prefix), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+std::optional<bool> Wallet::pool_on_blocking(const std::string &chain, const std::string &token, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalBool::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_wallet_pool_on_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::shared_ptr<Prepared> Wallet::prepare_add_reserve_blocking(const AddReserve &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve_blocking,
@@ -4236,6 +4245,7 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
         this->instance
     );
 }
+
 
 
 
@@ -22699,6 +22709,53 @@ uint64_t FfiConverterOptionalUInt64::allocation_size(const std::optional<uint64_
 
     if (val) {
         ret += FfiConverterUInt64::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<bool> FfiConverterOptionalBool::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalBool::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalBool::lower(const std::optional<bool>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalBool::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalBool::write(stream, val);
+
+    return buf;
+}
+
+std::optional<bool> FfiConverterOptionalBool::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterBool::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalBool::write(RustStream &stream, const std::optional<bool>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterBool::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalBool::allocation_size(const std::optional<bool> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterBool::allocation_size(val.value());
     }
 
     return ret;

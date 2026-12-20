@@ -2306,6 +2306,15 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_wallet_pool_on
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_wallet_pool_on = findDowncallHandle("uniffi_scaas_sdk_fn_method_wallet_pool_on", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_wallet_pool_on(long ptr, java.lang.foreign.MemorySegment chain, java.lang.foreign.MemorySegment token) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_wallet_pool_on.invokeExact(ptr, chain, token);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve = findDowncallHandle("uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
 
@@ -6119,6 +6128,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_wallet_native_address() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_wallet_native_address.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_wallet_pool_on
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_wallet_pool_on = findDowncallHandle("uniffi_scaas_sdk_checksum_method_wallet_pool_on", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_wallet_pool_on() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_wallet_pool_on.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 

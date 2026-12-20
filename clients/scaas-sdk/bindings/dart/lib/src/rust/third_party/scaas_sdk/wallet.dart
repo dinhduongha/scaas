@@ -145,6 +145,12 @@ abstract class Wallet implements RustOpaqueInterface {
     int? ss58Prefix,
   });
 
+  /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): `None` for a kind with no
+  /// pool (the chain profile's factory's `versionOf`: not 2, 3, 4 or 5), no `poolOn()` call made; else `poolOn()`, read at the
+  /// final block through the node list. A failed read is its error (`EndpointAllFailed`, `EndpointNoMajority`), never "off".
+  /// `ChainUnknown`, `Argument` (no factory, a bad address).
+  Future<bool?> poolOn({required String chain, required String token});
+
   ///Prepares `AddReserve` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareAddReserve({required AddReserve req});
 

@@ -8471,6 +8471,8 @@ public protocol WalletProtocol: AnyObject, Sendable {
     
     func nativeAddress(key: NativeKeyRef, ss58Prefix: UInt16?) async throws  -> NativeAddress
     
+    func poolOn(chain: String, token: String) async throws  -> Bool?
+    
     func prepareAddReserve(req: AddReserve) async throws  -> Prepared
     
     func prepareBurn(req: Burn) async throws  -> Prepared
@@ -8640,6 +8642,23 @@ open func nativeAddress(key: NativeKeyRef, ss58Prefix: UInt16?)async throws  -> 
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeNativeAddress_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func poolOn(chain: String, token: String)async throws  -> Bool?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_wallet_pool_on(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionBool.lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -34073,6 +34092,30 @@ fileprivate struct FfiConverterOptionUInt64: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -37445,6 +37488,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_wallet_pool_on() != 33283) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179) {

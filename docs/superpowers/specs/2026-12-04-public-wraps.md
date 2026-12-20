@@ -331,10 +331,9 @@ stated there only.
 
 The answer is stored and served by the view `poolOn()` of each pool design (beside `poolConfig()`, PQP-0042 and ZAP-0066);
 nothing changes it later. One rule on every chain: the same config is accepted everywhere, and what differs by chain is
-only what the chain can verify. A token of a release older than the pool release has no pool field and no pool, for
-ever (nothing deployed is upgraded). It has no `poolOn()` either, so the read reverts with no data there: a reader
-that knows the token's release predates the pool (the factory's `versionOf` and the catalogue) shows it with no pool
-and does not call the view; on a pool release a `poolOn()` read that fails is an error, never "off".
+only what the chain can verify. A `poolOn()` read that fails is an error, never "off".
+**Change (owner 2026-12-20; owner: yes):** no pre-pool release is considered; the chain's capabilities are the only
+distinction (was: a token of a release older than the pool release shown with no pool and not asked `poolOn()`).
 **`DEFAULT` on a token with an auditor** (owner 2026-12-04): `auditorMode ≠ NONE`
 does not change the resolution. The pool is on and the auditor link is off, the pool specs' default, so **the auditor
 has a blind spot**: it reads the token's transfers as before, but cannot link a pool deposit to the withdrawal that

@@ -1089,6 +1089,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_wallet_pool_on() != 33283:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_burn() != 67:
@@ -3353,6 +3355,12 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_native_address.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_native_address.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_pool_on.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_pool_on.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4393,6 +4401,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_history.restype = ctypes.c_ui
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_native_address.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_native_address.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_pool_on.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_pool_on.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve.restype = ctypes.c_uint16
@@ -36879,6 +36890,31 @@ class _UniffiFfiConverterTypeVault:
     def write(cls, value: Vault, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
+class _UniffiFfiConverterOptionalBoolean(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterBoolean.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterBoolean.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 class _UniffiFfiConverterSequenceTypeTokenInfo(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -36915,6 +36951,8 @@ class WalletProtocol(typing.Protocol):
     async def history(self, account: str,chain: str,before: typing.Optional[Cursor],limit: int) -> HistoryPage:
         raise NotImplementedError
     async def native_address(self, key: NativeKeyRef,ss58_prefix: typing.Optional[int]) -> NativeAddress:
+        raise NotImplementedError
+    async def pool_on(self, chain: str,token: str) -> typing.Optional[bool]:
         raise NotImplementedError
     async def prepare_add_reserve(self, req: AddReserve) -> Prepared:
         raise NotImplementedError
@@ -37069,6 +37107,26 @@ class Wallet(WalletProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_native_address(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pool_on(self, chain: str,token: str) -> typing.Optional[bool]:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalBoolean.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_pool_on(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,

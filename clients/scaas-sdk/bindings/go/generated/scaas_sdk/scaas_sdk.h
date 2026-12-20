@@ -1859,6 +1859,11 @@ uint64_t uniffi_scaas_sdk_fn_method_wallet_history(uint64_t ptr, RustBuffer acco
 uint64_t uniffi_scaas_sdk_fn_method_wallet_native_address(uint64_t ptr, RustBuffer key, RustBuffer ss58_prefix
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_POOL_ON
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_POOL_ON
+uint64_t uniffi_scaas_sdk_fn_method_wallet_pool_on(uint64_t ptr, RustBuffer chain, RustBuffer token
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PREPARE_ADD_RESERVE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PREPARE_ADD_RESERVE
 uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_add_reserve(uint64_t ptr, RustBuffer req
@@ -4236,6 +4241,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_wallet_history(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_NATIVE_ADDRESS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_NATIVE_ADDRESS
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_native_address(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_POOL_ON
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_POOL_ON
+uint16_t uniffi_scaas_sdk_checksum_method_wallet_pool_on(void
     
 );
 #endif
