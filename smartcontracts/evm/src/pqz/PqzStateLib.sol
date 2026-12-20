@@ -187,7 +187,22 @@ library PqzStateLib {
         s.confidentialFee = c.confidentialFee;
         s.minDecoyFee = c.minDecoyFee;
         s.auditorUA = a;
+        // PWR-0011, kind 5's public creation only (`creatorId == pad(factory())`), after the self-test and before the
+        // pool: the env registry's key kind of the release's set, then the release set's PQZL
+        bool pub = TokenStore.$().kind == TokenStore.KIND_WRAPPED_PQZ && TokenStore.$().creator == msg.sender;
+        if (pub && !_keyKindOfSet(registry)) revert IPqzToken.PublicWrapNeedsKeyKind(UAKinds.PQZ_MLWE);
+        if (pub && s.psid != PqzSet.PQZL_ID) revert IPqzToken.PublicWrapNeedsPqzl();
         PqzPoolInitLib.resolve(c.pqzPool, TokenStore.$().kind, c, registry);
+    }
+
+    /// @dev PWR-0011: the registry has a home for `0x0142` whose `verifierOf(0x0142)` answers `PROOF_SYSTEM_ID()` with the
+    ///      release's `PqzSet.PQZL_ID`, one word (CTR-UA-0043's construction rule, read against the release's set).
+    function _keyKindOfSet(address registry) private view returns (bool) {
+        address home = IUARegistry(registry).kindHome(UAKinds.PQZ_MLWE);
+        if (home == address(0)) return false;
+        address ver = IUARegistry(home).verifierOf(UAKinds.PQZ_MLWE);
+        (bool ok, bytes memory r) = ver.staticcall(abi.encodeWithSignature("PROOF_SYSTEM_ID()"));
+        return ok && r.length == 32 && bytes32(r) == PqzSet.PQZL_ID;
     }
 
     // ------------------------------------------------------------------ the verifier UA (group 3f, spec §4.2, §4.3)

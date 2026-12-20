@@ -15,6 +15,7 @@ import "../metatx/IWrappedToken.sol";
 import "../metatx/MtxPipelineLib.sol";
 import "./IPqzToken.sol";
 import "./PqzSet.sol";
+import "./PqzWrappedLib.sol";
 import "./WrappedPqzTokenCore.sol";
 import "./pool/PqzPoolHashMds.sol";
 import "./pool/PqzPoolHashP2.sol";

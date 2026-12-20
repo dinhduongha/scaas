@@ -683,11 +683,11 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 133000,
-      "measured": 132016,
+      "measured": 132038,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_fresh_normal,pqz_mtxInvalidateNonces_fresh_normal_reg,pqz_mtxInvalidateNonces_fresh_wrapped,pqz_mtxInvalidateNonces_fresh_wrapped_reg",
       "regular": {
         "gas": 35000,
-        "measured": 34096,
+        "measured": 34118,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_fresh_normal_regular,pqz_mtxInvalidateNonces_fresh_normal_reg_regular,pqz_mtxInvalidateNonces_fresh_wrapped_regular,pqz_mtxInvalidateNonces_fresh_wrapped_reg_regular"
       }
     },
@@ -696,11 +696,11 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 133000,
-      "measured": 132016,
+      "measured": 132038,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_used_normal,pqz_mtxInvalidateNonces_used_normal_reg,pqz_mtxInvalidateNonces_used_wrapped,pqz_mtxInvalidateNonces_used_wrapped_reg",
       "regular": {
         "gas": 35000,
-        "measured": 34096,
+        "measured": 34118,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_used_normal_regular,pqz_mtxInvalidateNonces_used_normal_reg_regular,pqz_mtxInvalidateNonces_used_wrapped_regular,pqz_mtxInvalidateNonces_used_wrapped_reg_regular"
       }
     },

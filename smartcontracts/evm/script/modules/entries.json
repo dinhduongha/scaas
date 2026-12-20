@@ -20553,6 +20553,46 @@
     "group": "W"
    },
    {
+    "sel": "f0aa097d",
+    "sig": "publicWrapConfig(address,uint8)",
+    "name": "publicWrapConfig",
+    "decl": "WrappedPqzToken",
+    "kept": true,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "address underlying",
+     "uint8 decimals_"
+    ],
+    "names": [
+     "underlying",
+     "decimals_"
+    ],
+    "returns": "bytes memory initArgs",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "public-wrap",
+    "group": "K",
+    "forward": "PqzWrappedLib.publicWrapConfig(FACTORY, underlying, decimals_)"
+   },
+   {
+    "sel": "424392e5",
+    "sig": "publicWrapGas()",
+    "name": "publicWrapGas",
+    "decl": "WrappedPqzToken",
+    "kept": true,
+    "mut": "pure",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 reserve",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "public-wrap",
+    "group": "K",
+    "forward": "PqzWrappedLib.publicWrapGas()"
+   },
+   {
     "sel": "5d64e3fb",
     "sig": "pulled(bytes32)",
     "name": "pulled",
@@ -49155,6 +49195,7 @@
   "RollOverMode": "src/zether/ZetherTypes.sol",
   "UA": "src/zether/ZetherTypes.sol",
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol",
-  "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol"
+  "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol",
+  "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol"
  }
 }

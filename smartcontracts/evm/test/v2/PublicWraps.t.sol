@@ -801,20 +801,18 @@ contract PublicWrapsRealZetherTest is ZetherFixture {
     }
 }
 
-/// Today's real kind 5 release, the same (B4 adds the hook).
+/// The real kind 5 release since public wraps B4 carries the hook; this fixture's op 15 answers the zero word, so its pool
+/// resolves off and the public creation reverts `PublicWrapNeedsPool` (PWR-0011), six zeros. Before B4 the same call
+/// reverted `PublicWrapUnsupported(5, 1)`.
 contract PublicWrapsRealPqzTest is PqzFixture {
     function setUp() public {
         _stack();
         _releaseWrapped();
     }
 
-    function test_realKind5_unsupported_sixZeros() public {
+    function test_realKind5_poolOff_needsPool_sixZeros() public {
         address u = address(new MockERC20("Mock", "MCK", 18));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IOpenFactory.PublicWrapUnsupported.selector, IOpenFactory.TokenKind.WRAPPED_PQZ, uint64(1)
-            )
-        );
+        vm.expectRevert(bytes4(keccak256("PublicWrapNeedsPool()")));
         factory.createPublicWraps{gas: 15_000_000}(u, IOpenFactory.PublicWrapKind.PQZ);
         address[6] memory p = factory.publicWraps(u);
         for (uint256 i; i < 6; ++i) {
