@@ -524,3 +524,57 @@ async fn zether_auditor_consent_against_the_rows() {
         "another epoch"
     );
 }
+
+/// Public-wraps spec §3: the create-token request's `pool` writes the own field's `mode` (an omitted pool builds `mode = 0`)
+/// and the prepared operation the wallet reviews carries `AUDITOR_BLIND_TO_POOL` for an auditor with the default pool on
+/// kinds 2–5, and not with `off`; the request's pool is never a signed field of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn create_token_pool_and_auditor_warning() {
+    let (sdk, signer, v) = setup().await;
+    let admin = sdk.admin();
+    let mut m = v["ops"]["UACreateToken"]["message"].clone();
+    m["kind"] = json!(3);
+    let mut config =
+        load("smartcontracts/vectors/factory/create_config.json")["token"]["config"].clone();
+    let conf = config["conf"].as_object_mut().unwrap();
+    conf.remove("pqzPool");
+    conf.remove("zetherPool");
+    conf.insert("auditorMode".into(), json!(2));
+    let warned = |p: &Prepared| {
+        p.review()
+            .iter()
+            .any(|f| f.name == "warning" && f.value == pool::AUDITOR_BLIND_TO_POOL)
+    };
+    let prepare = |x: Value| {
+        let (admin, signer, m) = (admin.clone(), signer.clone(), m.clone());
+        async move {
+            admin
+                .prepare_row(
+                    "UACreateToken",
+                    signer,
+                    "local".into(),
+                    text(&m["batch"]),
+                    &m,
+                    &x,
+                    envelope(&m),
+                )
+                .await
+        }
+    };
+    let omitted = prepare(json!({"config": config})).await.unwrap();
+    assert!(warned(&omitted), "omitted pool with an auditor on kind 3");
+    let default = prepare(json!({"config": config, "pool": "default"}))
+        .await
+        .unwrap();
+    assert!(warned(&default));
+    assert_eq!(omitted.id(), default.id(), "omitted is mode 0, as default");
+    let off = prepare(json!({"config": config, "pool": "off"}))
+        .await
+        .unwrap();
+    assert!(!warned(&off), "off");
+    assert_ne!(off.id(), default.id(), "the mode is in the signed initHash");
+    assert!(matches!(
+        prepare(json!({"config": config, "pool": "on"})).await,
+        Err(SdkError::Argument)
+    ));
+}

@@ -561,7 +561,7 @@ impl Wallet {
 
 /// The plain rows (spec §21): one request struct and one `prepare_<op>` each, the struct's fields by name.
 macro_rules! plain_ops {
-    ($( $(#[$m:meta])* $req:ident, $f:ident, $name:literal { $( $field:ident : $ty:ty => $json:literal ),* } )*) => {
+    ($( $(#[$m:meta])* $req:ident, $f:ident, $name:literal $([$dep:ident])? { $( $field:ident : $ty:ty => $json:literal ),* } )*) => {
         $(
             $(#[$m])*
             #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -575,6 +575,11 @@ macro_rules! plain_ops {
                 /// the lane, decimal
                 pub batch: String,
                 $( pub $field: $ty, )*
+                $(
+                    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+                    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+                    pub $dep: bool,
+                )?
                 pub envelope: Envelope,
             }
         )*
@@ -582,6 +587,9 @@ macro_rules! plain_ops {
             $(
                 #[doc = concat!("Prepares `", $name, "` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.")]
                 pub async fn $f(&self, req: $req) -> Result<Arc<Prepared>, SdkError> {
+                    $( if req.$dep {
+                        return Err(SdkError::UnderlyingFeeOnTop);
+                    } )?
                     #[allow(unused_mut)]
                     let mut fields = Map::new();
                     $( fields.insert($json.into(), json!(req.$field)); )*
@@ -596,13 +604,13 @@ plain_ops! {
     /// The ordered cancel of a lane's nonce on ids (a token kind or a mandate wallet).
     CancelNonce, prepare_cancel_nonce, "UACancelNonce" { lane: String => "lane" }
     Burn, prepare_burn, "UABurn" { amount: String => "amount" }
-    Wrap, prepare_wrap, "Wrap" { amount: String => "amount" }
-    WrapLeg, prepare_wrap_leg, "WrapLeg" { underlying: String => "underlying", amount: String => "amount" }
+    Wrap, prepare_wrap, "Wrap" [underlying_fee_on_top] { amount: String => "amount" }
+    WrapLeg, prepare_wrap_leg, "WrapLeg" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount" }
     Unwrap, prepare_unwrap, "UAUnwrap" { wrapped: String => "wrapped", recipient: String => "recipient", min_out: String => "minOut" }
     UnwrapLeg, prepare_unwrap_leg, "UAUnwrapLeg" { underlying: String => "underlying", wrapped: String => "wrapped",
         recipient: String => "recipient", min_out: String => "minOut" }
-    AddReserve, prepare_add_reserve, "AddReserve" { underlying: String => "underlying", amount: String => "amount" }
-    WrapToUa, prepare_wrap_to_ua, "WrapToUA" { underlying: String => "underlying", amount: String => "amount", to: String => "to" }
+    AddReserve, prepare_add_reserve, "AddReserve" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount" }
+    WrapToUa, prepare_wrap_to_ua, "WrapToUA" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount", to: String => "to" }
     UnwrapToUa, prepare_unwrap_to_ua, "UAUnwrapToUA" { underlying: String => "underlying", wrapped: String => "wrapped",
         to: String => "to", min_out: String => "minOut" }
     SetMandate, prepare_set_mandate, "UASetMandate" { token: String => "token", delegate: String => "delegate",

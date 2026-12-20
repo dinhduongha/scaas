@@ -994,6 +994,7 @@ class UaCreateToken {
   final String version;
   final String salt;
   final String config;
+  final String? pool;
 
   /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
@@ -1008,6 +1009,7 @@ class UaCreateToken {
     required this.version,
     required this.salt,
     required this.config,
+    this.pool,
     this.chainUid,
     required this.envelope,
   });
@@ -1022,6 +1024,7 @@ class UaCreateToken {
       version.hashCode ^
       salt.hashCode ^
       config.hashCode ^
+      pool.hashCode ^
       chainUid.hashCode ^
       envelope.hashCode;
 
@@ -1038,6 +1041,7 @@ class UaCreateToken {
           version == other.version &&
           salt == other.salt &&
           config == other.config &&
+          pool == other.pool &&
           chainUid == other.chainUid &&
           envelope == other.envelope;
 }

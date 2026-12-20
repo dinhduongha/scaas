@@ -249,6 +249,10 @@ class AddReserve {
   final String batch;
   final String underlying;
   final String amount;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+  /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const AddReserve({
@@ -258,6 +262,7 @@ class AddReserve {
     required this.batch,
     required this.underlying,
     required this.amount,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -269,6 +274,7 @@ class AddReserve {
       batch.hashCode ^
       underlying.hashCode ^
       amount.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -282,6 +288,7 @@ class AddReserve {
           batch == other.batch &&
           underlying == other.underlying &&
           amount == other.amount &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }
 
@@ -1912,6 +1919,10 @@ class Wrap {
   /// the lane, decimal
   final String batch;
   final String amount;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+  /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const Wrap({
@@ -1920,6 +1931,7 @@ class Wrap {
     required this.contract,
     required this.batch,
     required this.amount,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -1930,6 +1942,7 @@ class Wrap {
       contract.hashCode ^
       batch.hashCode ^
       amount.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -1942,6 +1955,7 @@ class Wrap {
           contract == other.contract &&
           batch == other.batch &&
           amount == other.amount &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }
 
@@ -1959,6 +1973,10 @@ class WrapLeg {
   final String batch;
   final String underlying;
   final String amount;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+  /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const WrapLeg({
@@ -1968,6 +1986,7 @@ class WrapLeg {
     required this.batch,
     required this.underlying,
     required this.amount,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -1979,6 +1998,7 @@ class WrapLeg {
       batch.hashCode ^
       underlying.hashCode ^
       amount.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -1992,6 +2012,7 @@ class WrapLeg {
           batch == other.batch &&
           underlying == other.underlying &&
           amount == other.amount &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }
 
@@ -2007,6 +2028,10 @@ class WrapToUa {
   final String underlying;
   final String amount;
   final String to;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+  /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const WrapToUa({
@@ -2017,6 +2042,7 @@ class WrapToUa {
     required this.underlying,
     required this.amount,
     required this.to,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -2029,6 +2055,7 @@ class WrapToUa {
       underlying.hashCode ^
       amount.hashCode ^
       to.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -2043,5 +2070,6 @@ class WrapToUa {
           underlying == other.underlying &&
           amount == other.amount &&
           to == other.to &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }

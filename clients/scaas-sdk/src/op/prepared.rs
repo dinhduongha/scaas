@@ -304,6 +304,142 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["pqz"]),
 ];
 
+/// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
+/// `UnderlyingFeeOnTop` on the client's record before anything is read or built. Test-only, beside [`NOT_DEPOSIT`]: every
+/// entry of [`QUOTABLE`] and [`UNMEASURED`] is in exactly one of the two, so a new entry fails until it is classified.
+#[cfg(test)]
+pub(crate) const DEPOSIT: &[&str] = &[
+    "mtxWrap",
+    "mtxWrapLeg",
+    "mtxWrapToUA",
+    "mtxWrapShield",
+    "mtxWrapOrder",
+    "mtxAddReserve",
+];
+/// Every other entry the SDK prepares: no underlying moves into a wrap (an unwrap's request takes no record).
+#[cfg(test)]
+pub(crate) const NOT_DEPOSIT: &[&str] = &[
+    "mtxAcceptAdmin",
+    "mtxAddKey",
+    "mtxApproveDexRelease",
+    "mtxApproveRelease",
+    "mtxApproveTokenRelease",
+    "mtxBurn",
+    "mtxCancelGrant",
+    "mtxCancelNonce",
+    "mtxCancelNonceFor",
+    "mtxCancelOrder",
+    "mtxCancelOrders",
+    "mtxCancelRate",
+    "mtxCancelRecovery",
+    "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact",
+    "mtxConfidentialTransferSingle",
+    "mtxConfidentialTransferSingleCompact",
+    "mtxCreateDex",
+    "mtxCreateInstance",
+    "mtxCreateToken",
+    "mtxDelegateRevoke",
+    "mtxDeprecateDex",
+    "mtxDeprecateRelease",
+    "mtxDeprecateToken",
+    "mtxDisableFeature",
+    "mtxDisableWrap",
+    "mtxEnableFeature",
+    "mtxExecute",
+    "mtxExecuteRate",
+    "mtxExecuteTransfer",
+    "mtxForceTransfer",
+    "mtxFreeze",
+    "mtxGrantRole",
+    "mtxInvalidateNonces",
+    "mtxMint",
+    "mtxMintToUA",
+    "mtxOperatorTransfer",
+    "mtxPause",
+    "mtxPay",
+    "mtxPayUnderMandate",
+    "mtxPayWithPayeeFee",
+    "mtxPayWithTax",
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositPublic",
+    "mtxPoolRagequit",
+    "mtxPoolSetAspRoot",
+    "mtxPqzCancelVerifier",
+    "mtxPqzPoolExclude",
+    "mtxPqzRevokeVerifier",
+    "mtxPqzSetVerifier",
+    "mtxPrepareAcc",
+    "mtxProposeRate",
+    "mtxPublishClassEnv",
+    "mtxPublishDexEnv",
+    "mtxPublishTokenEnv",
+    "mtxRecordOrder",
+    "mtxRelayFee",
+    "mtxRemoveKey",
+    "mtxRenounceAdmin",
+    "mtxRenounceRole",
+    "mtxRevokeApproval",
+    "mtxRevokeMandate",
+    "mtxRevokeOrder",
+    "mtxRevokeRole",
+    "mtxRollOver",
+    "mtxRollOverBatch",
+    "mtxRollOverSigned",
+    "mtxRotateKey",
+    "mtxSetAllowed",
+    "mtxSetAuditorKey",
+    "mtxSetAuditorUA",
+    "mtxSetChainEntries",
+    "mtxSetClassKindEnabled",
+    "mtxSetCompliance",
+    "mtxSetDenied",
+    "mtxSetExchangeTarget",
+    "mtxSetFeeSplit",
+    "mtxSetGrant",
+    "mtxSetGuardian",
+    "mtxSetKycProvider",
+    "mtxSetListedOnly",
+    "mtxSetMandate",
+    "mtxSetMarket",
+    "mtxSetMaxSupply",
+    "mtxSetMaxWrapSupply",
+    "mtxSetPayee",
+    "mtxSetProofStore",
+    "mtxSetRollOverMode",
+    "mtxSetTaxRate",
+    "mtxSetTaxRecipient",
+    "mtxSetTokenKindEnabled",
+    "mtxSetVerifierFee",
+    "mtxSetWrapLimits",
+    "mtxSetWrapMember",
+    "mtxShield",
+    "mtxTransferAdmin",
+    "mtxUnfreeze",
+    "mtxUnpause",
+    "mtxUnshield",
+    "mtxUnshieldUnwrap",
+    "mtxUnwrap",
+    "mtxUnwrapLeg",
+    "mtxUnwrapToUA",
+    "mtxZetherPoolExclude",
+];
+
+/// PWR-0015: [`DEPOSIT`] and [`NOT_DEPOSIT`] classify every entry of the gas-coverage lists, none in both or neither.
+#[cfg(test)]
+pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(), String> {
+    for l in lists {
+        for (e, _) in l.iter() {
+            match (DEPOSIT.contains(e), NOT_DEPOSIT.contains(e)) {
+                (true, false) | (false, true) => {}
+                (true, true) => return Err(format!("{e}: deposit and not deposit")),
+                (false, false) => return Err(format!("{e}: not classified as deposit or not")),
+            }
+        }
+    }
+    Ok(())
+}
+
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
 const CANCELLED: &str = "OrderCancelled(bytes32,address)";
 const FILLED_UA: &str = "UATradeFilled(bytes32,bytes32,uint256,uint256,uint256)";
@@ -741,5 +877,21 @@ impl Op {
             Some(q) if Arc::ptr_eq(q, p) => Ok(()),
             _ => Err(SdkError::PreparedUnknown),
         }
+    }
+}
+
+#[cfg(test)]
+mod deposit_tests {
+    use super::*;
+
+    #[test]
+    fn every_entry_is_classified_deposit_or_not() {
+        assert_eq!(deposit_classification(&[QUOTABLE, UNMEASURED]), Ok(()));
+        // positive controls: an unclassified row and a row in both fail
+        let fresh: &[(&str, &[&str])] = &[("mtxNewEntry", &["token"])];
+        assert!(deposit_classification(&[QUOTABLE, fresh]).is_err());
+        let wrap: &[&str] = &["token"];
+        assert!(NOT_DEPOSIT.iter().all(|e| !DEPOSIT.contains(e)));
+        assert!(deposit_classification(&[&[("mtxWrap", wrap)]]).is_ok());
     }
 }

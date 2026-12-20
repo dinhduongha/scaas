@@ -15474,7 +15474,10 @@ type AddReserve struct {
 	Batch      string
 	Underlying string
 	Amount     string
-	Envelope   Envelope
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+	// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *AddReserve) Destroy() {
@@ -15484,6 +15487,7 @@ func (r *AddReserve) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Batch)
 	FfiDestroyerString{}.Destroy(r.Underlying)
 	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -15503,6 +15507,7 @@ func (c FfiConverterAddReserve) Read(reader io.Reader) AddReserve {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -15522,6 +15527,7 @@ func (c FfiConverterAddReserve) Write(writer io.Writer, value AddReserve) {
 	FfiConverterStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 
@@ -21408,7 +21414,10 @@ type PqzWrapShield struct {
 	Underlying string
 	AmountIn   string
 	ToUa       string
-	Envelope   Envelope
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+	// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *PqzWrapShield) Destroy() {
@@ -21419,6 +21428,7 @@ func (r *PqzWrapShield) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Underlying)
 	FfiDestroyerString{}.Destroy(r.AmountIn)
 	FfiDestroyerString{}.Destroy(r.ToUa)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -21439,6 +21449,7 @@ func (c FfiConverterPqzWrapShield) Read(reader io.Reader) PqzWrapShield {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -21459,6 +21470,7 @@ func (c FfiConverterPqzWrapShield) Write(writer io.Writer, value PqzWrapShield) 
 	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
 	FfiConverterStringINSTANCE.Write(writer, value.AmountIn)
 	FfiConverterStringINSTANCE.Write(writer, value.ToUa)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 
@@ -24644,6 +24656,7 @@ type UaCreateToken struct {
 	Version string
 	Salt    string
 	Config  string
+	Pool    *string
 	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
@@ -24658,6 +24671,7 @@ func (r *UaCreateToken) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Version)
 	FfiDestroyerString{}.Destroy(r.Salt)
 	FfiDestroyerString{}.Destroy(r.Config)
+	FfiDestroyerOptionalString{}.Destroy(r.Pool)
 	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
@@ -24681,6 +24695,7 @@ func (c FfiConverterUaCreateToken) Read(reader io.Reader) UaCreateToken {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -24702,6 +24717,7 @@ func (c FfiConverterUaCreateToken) Write(writer io.Writer, value UaCreateToken) 
 	FfiConverterStringINSTANCE.Write(writer, value.Version)
 	FfiConverterStringINSTANCE.Write(writer, value.Salt)
 	FfiConverterStringINSTANCE.Write(writer, value.Config)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Pool)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
@@ -28909,9 +28925,12 @@ type Wrap struct {
 	// the contract (`0x` + 40 hex): a token, or a mandate wallet
 	Contract string
 	// the lane, decimal
-	Batch    string
-	Amount   string
-	Envelope Envelope
+	Batch  string
+	Amount string
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+	// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *Wrap) Destroy() {
@@ -28920,6 +28939,7 @@ func (r *Wrap) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Contract)
 	FfiDestroyerString{}.Destroy(r.Batch)
 	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -28938,6 +28958,7 @@ func (c FfiConverterWrap) Read(reader io.Reader) Wrap {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -28956,6 +28977,7 @@ func (c FfiConverterWrap) Write(writer io.Writer, value Wrap) {
 	FfiConverterStringINSTANCE.Write(writer, value.Contract)
 	FfiConverterStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 
@@ -28974,7 +28996,10 @@ type WrapLeg struct {
 	Batch      string
 	Underlying string
 	Amount     string
-	Envelope   Envelope
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+	// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *WrapLeg) Destroy() {
@@ -28984,6 +29009,7 @@ func (r *WrapLeg) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Batch)
 	FfiDestroyerString{}.Destroy(r.Underlying)
 	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -29003,6 +29029,7 @@ func (c FfiConverterWrapLeg) Read(reader io.Reader) WrapLeg {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -29022,6 +29049,7 @@ func (c FfiConverterWrapLeg) Write(writer io.Writer, value WrapLeg) {
 	FfiConverterStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 
@@ -29051,6 +29079,9 @@ type WrapOrder struct {
 	// `None`: the lane's floor on the underlying
 	Nonce      *string
 	ValidUntil uint64
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+	// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
 }
 
 func (r *WrapOrder) Destroy() {
@@ -29068,6 +29099,7 @@ func (r *WrapOrder) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Batch)
 	FfiDestroyerOptionalString{}.Destroy(r.Nonce)
 	FfiDestroyerUint64{}.Destroy(r.ValidUntil)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 }
 
 type FfiConverterWrapOrder struct{}
@@ -29094,6 +29126,7 @@ func (c FfiConverterWrapOrder) Read(reader io.Reader) WrapOrder {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -29120,6 +29153,7 @@ func (c FfiConverterWrapOrder) Write(writer io.Writer, value WrapOrder) {
 	FfiConverterStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Nonce)
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntil)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 }
 
 type FfiDestroyerWrapOrder struct{}
@@ -29223,7 +29257,10 @@ type WrapToUa struct {
 	Underlying string
 	Amount     string
 	To         string
-	Envelope   Envelope
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+	// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *WrapToUa) Destroy() {
@@ -29234,6 +29271,7 @@ func (r *WrapToUa) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Underlying)
 	FfiDestroyerString{}.Destroy(r.Amount)
 	FfiDestroyerString{}.Destroy(r.To)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -29254,6 +29292,7 @@ func (c FfiConverterWrapToUa) Read(reader io.Reader) WrapToUa {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -29274,6 +29313,7 @@ func (c FfiConverterWrapToUa) Write(writer io.Writer, value WrapToUa) {
 	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
 	FfiConverterStringINSTANCE.Write(writer, value.To)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 
@@ -30174,7 +30214,10 @@ type ZetherWrapShield struct {
 	Underlying string
 	AmountIn   string
 	ToUa       string
-	Envelope   Envelope
+	// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+	// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+	UnderlyingFeeOnTop bool
+	Envelope           Envelope
 }
 
 func (r *ZetherWrapShield) Destroy() {
@@ -30185,6 +30228,7 @@ func (r *ZetherWrapShield) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Underlying)
 	FfiDestroyerString{}.Destroy(r.AmountIn)
 	FfiDestroyerString{}.Destroy(r.ToUa)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 }
 
@@ -30205,6 +30249,7 @@ func (c FfiConverterZetherWrapShield) Read(reader io.Reader) ZetherWrapShield {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 	}
 }
@@ -30225,6 +30270,7 @@ func (c FfiConverterZetherWrapShield) Write(writer io.Writer, value ZetherWrapSh
 	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
 	FfiConverterStringINSTANCE.Write(writer, value.AmountIn)
 	FfiConverterStringINSTANCE.Write(writer, value.ToUa)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 }
 

@@ -21129,6 +21129,7 @@ const _: fn() = || {
         let _: String = AddReserve.batch;
         let _: String = AddReserve.underlying;
         let _: String = AddReserve.amount;
+        let _: bool = AddReserve.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = AddReserve.envelope;
     }
     {
@@ -22156,6 +22157,7 @@ const _: fn() = || {
         let _: String = PqzWrapShield.underlying;
         let _: String = PqzWrapShield.amount_in;
         let _: String = PqzWrapShield.to_ua;
+        let _: bool = PqzWrapShield.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = PqzWrapShield.envelope;
     }
     match None::<scaas_sdk::user_profile::ProfileUnlock>.unwrap() {
@@ -22654,6 +22656,7 @@ const _: fn() = || {
         let _: String = UaCreateToken.version;
         let _: String = UaCreateToken.salt;
         let _: String = UaCreateToken.config;
+        let _: Option<String> = UaCreateToken.pool;
         let _: Option<String> = UaCreateToken.chain_uid;
         let _: scaas_sdk::wallet::Envelope = UaCreateToken.envelope;
     }
@@ -23309,6 +23312,7 @@ const _: fn() = || {
         let _: String = Wrap.contract;
         let _: String = Wrap.batch;
         let _: String = Wrap.amount;
+        let _: bool = Wrap.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = Wrap.envelope;
     }
     {
@@ -23319,6 +23323,7 @@ const _: fn() = || {
         let _: String = WrapLeg.batch;
         let _: String = WrapLeg.underlying;
         let _: String = WrapLeg.amount;
+        let _: bool = WrapLeg.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = WrapLeg.envelope;
     }
     {
@@ -23337,6 +23342,7 @@ const _: fn() = || {
         let _: String = WrapOrder.batch;
         let _: Option<String> = WrapOrder.nonce;
         let _: u64 = WrapOrder.valid_until;
+        let _: bool = WrapOrder.underlying_fee_on_top;
     }
     {
         let WrapOrderTerms = None::<scaas_sdk::dex::WrapOrderTerms>.unwrap();
@@ -23362,6 +23368,7 @@ const _: fn() = || {
         let _: String = WrapToUa.underlying;
         let _: String = WrapToUa.amount;
         let _: String = WrapToUa.to;
+        let _: bool = WrapToUa.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = WrapToUa.envelope;
     }
     {
@@ -23507,6 +23514,7 @@ const _: fn() = || {
         let _: String = ZetherWrapShield.underlying;
         let _: String = ZetherWrapShield.amount_in;
         let _: String = ZetherWrapShield.to_ua;
+        let _: bool = ZetherWrapShield.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = ZetherWrapShield.envelope;
     }
 };
@@ -24819,6 +24827,7 @@ impl SseDecode for scaas_sdk::wallet::AddReserve {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::AddReserve {
             signer: var_signer,
@@ -24827,6 +24836,7 @@ impl SseDecode for scaas_sdk::wallet::AddReserve {
             batch: var_batch,
             underlying: var_underlying,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -28133,6 +28143,7 @@ impl SseDecode for scaas_sdk::confidential::PqzWrapShield {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amountIn = <String>::sse_decode(deserializer);
         let mut var_toUa = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzWrapShield {
             signer: var_signer,
@@ -28142,6 +28153,7 @@ impl SseDecode for scaas_sdk::confidential::PqzWrapShield {
             underlying: var_underlying,
             amount_in: var_amountIn,
             to_ua: var_toUa,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -29451,6 +29463,7 @@ impl SseDecode for scaas_sdk::admin::UaCreateToken {
         let mut var_version = <String>::sse_decode(deserializer);
         let mut var_salt = <String>::sse_decode(deserializer);
         let mut var_config = <String>::sse_decode(deserializer);
+        let mut var_pool = <Option<String>>::sse_decode(deserializer);
         let mut var_chainUid = <Option<String>>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::admin::UaCreateToken {
@@ -29462,6 +29475,7 @@ impl SseDecode for scaas_sdk::admin::UaCreateToken {
             version: var_version,
             salt: var_salt,
             config: var_config,
+            pool: var_pool,
             chain_uid: var_chainUid,
             envelope: var_envelope,
         };
@@ -30905,6 +30919,7 @@ impl SseDecode for scaas_sdk::wallet::Wrap {
         let mut var_contract = <String>::sse_decode(deserializer);
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::Wrap {
             signer: var_signer,
@@ -30912,6 +30927,7 @@ impl SseDecode for scaas_sdk::wallet::Wrap {
             contract: var_contract,
             batch: var_batch,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -30938,6 +30954,7 @@ impl SseDecode for scaas_sdk::wallet::WrapLeg {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::WrapLeg {
             signer: var_signer,
@@ -30946,6 +30963,7 @@ impl SseDecode for scaas_sdk::wallet::WrapLeg {
             batch: var_batch,
             underlying: var_underlying,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -30968,6 +30986,7 @@ impl SseDecode for scaas_sdk::dex::WrapOrder {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_nonce = <Option<String>>::sse_decode(deserializer);
         let mut var_validUntil = <u64>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         return scaas_sdk::dex::WrapOrder {
             signer: var_signer,
             chain: var_chain,
@@ -30983,6 +31002,7 @@ impl SseDecode for scaas_sdk::dex::WrapOrder {
             batch: var_batch,
             nonce: var_nonce,
             valid_until: var_validUntil,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
         };
     }
 }
@@ -31029,6 +31049,7 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
         let mut var_to = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::WrapToUa {
             signer: var_signer,
@@ -31038,6 +31059,7 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
             underlying: var_underlying,
             amount: var_amount,
             to: var_to,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -31362,6 +31384,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherWrapShield {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amountIn = <String>::sse_decode(deserializer);
         let mut var_toUa = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherWrapShield {
             signer: var_signer,
@@ -31371,6 +31394,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherWrapShield {
             underlying: var_underlying,
             amount_in: var_amountIn,
             to_ua: var_toUa,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -33653,6 +33677,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::AddReserve>
             self.0.batch.into_into_dart().into_dart(),
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -36780,6 +36805,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzWr
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount_in.into_into_dart().into_dart(),
             self.0.to_ua.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -38321,6 +38347,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::admin::UaCreateToke
             self.0.version.into_into_dart().into_dart(),
             self.0.salt.into_into_dart().into_dart(),
             self.0.config.into_into_dart().into_dart(),
+            self.0.pool.into_into_dart().into_dart(),
             self.0.chain_uid.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
@@ -39955,6 +39982,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::Wrap> {
             self.0.contract.into_into_dart().into_dart(),
             self.0.batch.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -40002,6 +40030,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapLeg> {
             self.0.batch.into_into_dart().into_dart(),
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -40036,6 +40065,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::dex::WrapOrder> {
             self.0.batch.into_into_dart().into_dart(),
             self.0.nonce.into_into_dart().into_dart(),
             self.0.valid_until.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -40093,6 +40123,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapToUa> {
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
             self.0.to.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -40483,6 +40514,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount_in.into_into_dart().into_dart(),
             self.0.to_ua.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -41147,6 +41179,7 @@ impl SseEncode for scaas_sdk::wallet::AddReserve {
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -43623,6 +43656,7 @@ impl SseEncode for scaas_sdk::confidential::PqzWrapShield {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount_in, serializer);
         <String>::sse_encode(self.to_ua, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -44519,6 +44553,7 @@ impl SseEncode for scaas_sdk::admin::UaCreateToken {
         <String>::sse_encode(self.version, serializer);
         <String>::sse_encode(self.salt, serializer);
         <String>::sse_encode(self.config, serializer);
+        <Option<String>>::sse_encode(self.pool, serializer);
         <Option<String>>::sse_encode(self.chain_uid, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
@@ -45383,6 +45418,7 @@ impl SseEncode for scaas_sdk::wallet::Wrap {
         <String>::sse_encode(self.contract, serializer);
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -45412,6 +45448,7 @@ impl SseEncode for scaas_sdk::wallet::WrapLeg {
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -45433,6 +45470,7 @@ impl SseEncode for scaas_sdk::dex::WrapOrder {
         <String>::sse_encode(self.batch, serializer);
         <Option<String>>::sse_encode(self.nonce, serializer);
         <u64>::sse_encode(self.valid_until, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
     }
 }
 
@@ -45464,6 +45502,7 @@ impl SseEncode for scaas_sdk::wallet::WrapToUa {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
         <String>::sse_encode(self.to, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -45673,6 +45712,7 @@ impl SseEncode for scaas_sdk::confidential::ZetherWrapShield {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount_in, serializer);
         <String>::sse_encode(self.to_ua, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }

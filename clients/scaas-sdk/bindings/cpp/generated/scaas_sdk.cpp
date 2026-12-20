@@ -5922,6 +5922,7 @@ AddReserve FfiConverterTypeAddReserve::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -5933,6 +5934,7 @@ void FfiConverterTypeAddReserve::write(RustStream &stream, const AddReserve &val
     FfiConverterString::write(stream, val.batch);
     FfiConverterString::write(stream, val.underlying);
     FfiConverterString::write(stream, val.amount);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -5945,6 +5947,7 @@ uint64_t FfiConverterTypeAddReserve::allocation_size(const AddReserve &val) {
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterString::allocation_size(val.underlying) +
         FfiConverterString::allocation_size(val.amount) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }
@@ -10765,6 +10768,7 @@ PqzWrapShield FfiConverterTypePqzWrapShield::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -10777,6 +10781,7 @@ void FfiConverterTypePqzWrapShield::write(RustStream &stream, const PqzWrapShiel
     FfiConverterString::write(stream, val.underlying);
     FfiConverterString::write(stream, val.amount_in);
     FfiConverterString::write(stream, val.to_ua);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -10790,6 +10795,7 @@ uint64_t FfiConverterTypePqzWrapShield::allocation_size(const PqzWrapShield &val
         FfiConverterString::allocation_size(val.underlying) +
         FfiConverterString::allocation_size(val.amount_in) +
         FfiConverterString::allocation_size(val.to_ua) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }
@@ -13359,6 +13365,7 @@ UaCreateToken FfiConverterTypeUaCreateToken::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -13372,6 +13379,7 @@ void FfiConverterTypeUaCreateToken::write(RustStream &stream, const UaCreateToke
     FfiConverterString::write(stream, val.version);
     FfiConverterString::write(stream, val.salt);
     FfiConverterString::write(stream, val.config);
+    FfiConverterOptionalString::write(stream, val.pool);
     FfiConverterOptionalString::write(stream, val.chain_uid);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
@@ -13387,6 +13395,7 @@ uint64_t FfiConverterTypeUaCreateToken::allocation_size(const UaCreateToken &val
         FfiConverterString::allocation_size(val.version) +
         FfiConverterString::allocation_size(val.salt) +
         FfiConverterString::allocation_size(val.config) +
+        FfiConverterOptionalString::allocation_size(val.pool) +
         FfiConverterOptionalString::allocation_size(val.chain_uid) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
@@ -16748,6 +16757,7 @@ Wrap FfiConverterTypeWrap::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -16758,6 +16768,7 @@ void FfiConverterTypeWrap::write(RustStream &stream, const Wrap &val) {
     FfiConverterString::write(stream, val.contract);
     FfiConverterString::write(stream, val.batch);
     FfiConverterString::write(stream, val.amount);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -16769,6 +16780,7 @@ uint64_t FfiConverterTypeWrap::allocation_size(const Wrap &val) {
         FfiConverterString::allocation_size(val.contract) +
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterString::allocation_size(val.amount) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }
@@ -16800,6 +16812,7 @@ WrapLeg FfiConverterTypeWrapLeg::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -16811,6 +16824,7 @@ void FfiConverterTypeWrapLeg::write(RustStream &stream, const WrapLeg &val) {
     FfiConverterString::write(stream, val.batch);
     FfiConverterString::write(stream, val.underlying);
     FfiConverterString::write(stream, val.amount);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -16823,6 +16837,7 @@ uint64_t FfiConverterTypeWrapLeg::allocation_size(const WrapLeg &val) {
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterString::allocation_size(val.underlying) +
         FfiConverterString::allocation_size(val.amount) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }
@@ -16861,7 +16876,8 @@ WrapOrder FfiConverterTypeWrapOrder::read(RustStream &stream) {
         FfiConverterUInt8::read(stream),
         FfiConverterString::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream)
     };
 }
 
@@ -16880,6 +16896,7 @@ void FfiConverterTypeWrapOrder::write(RustStream &stream, const WrapOrder &val) 
     FfiConverterString::write(stream, val.batch);
     FfiConverterOptionalString::write(stream, val.nonce);
     FfiConverterUInt64::write(stream, val.valid_until);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
 }
 
 uint64_t FfiConverterTypeWrapOrder::allocation_size(const WrapOrder &val) {
@@ -16898,7 +16915,8 @@ uint64_t FfiConverterTypeWrapOrder::allocation_size(const WrapOrder &val) {
         FfiConverterUInt8::allocation_size(val.flags) +
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterOptionalString::allocation_size(val.nonce) +
-        FfiConverterUInt64::allocation_size(val.valid_until);
+        FfiConverterUInt64::allocation_size(val.valid_until) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top);
     
 }
 
@@ -16999,6 +17017,7 @@ WrapToUa FfiConverterTypeWrapToUa::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -17011,6 +17030,7 @@ void FfiConverterTypeWrapToUa::write(RustStream &stream, const WrapToUa &val) {
     FfiConverterString::write(stream, val.underlying);
     FfiConverterString::write(stream, val.amount);
     FfiConverterString::write(stream, val.to);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -17024,6 +17044,7 @@ uint64_t FfiConverterTypeWrapToUa::allocation_size(const WrapToUa &val) {
         FfiConverterString::allocation_size(val.underlying) +
         FfiConverterString::allocation_size(val.amount) +
         FfiConverterString::allocation_size(val.to) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }
@@ -17770,6 +17791,7 @@ ZetherWrapShield FfiConverterTypeZetherWrapShield::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterTypeEnvelope::read(stream)
     };
 }
@@ -17782,6 +17804,7 @@ void FfiConverterTypeZetherWrapShield::write(RustStream &stream, const ZetherWra
     FfiConverterString::write(stream, val.underlying);
     FfiConverterString::write(stream, val.amount_in);
     FfiConverterString::write(stream, val.to_ua);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
 }
 
@@ -17795,6 +17818,7 @@ uint64_t FfiConverterTypeZetherWrapShield::allocation_size(const ZetherWrapShiel
         FfiConverterString::allocation_size(val.underlying) +
         FfiConverterString::allocation_size(val.amount_in) +
         FfiConverterString::allocation_size(val.to_ua) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
 }

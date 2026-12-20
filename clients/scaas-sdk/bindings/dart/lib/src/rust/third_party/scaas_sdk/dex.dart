@@ -520,6 +520,10 @@ class WrapOrder {
   final String? nonce;
   final BigInt validUntil;
 
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+  /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
+
   const WrapOrder({
     required this.signer,
     required this.chain,
@@ -535,6 +539,7 @@ class WrapOrder {
     required this.batch,
     this.nonce,
     required this.validUntil,
+    required this.underlyingFeeOnTop,
   });
 
   @override
@@ -552,7 +557,8 @@ class WrapOrder {
       flags.hashCode ^
       batch.hashCode ^
       nonce.hashCode ^
-      validUntil.hashCode;
+      validUntil.hashCode ^
+      underlyingFeeOnTop.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -572,7 +578,8 @@ class WrapOrder {
           flags == other.flags &&
           batch == other.batch &&
           nonce == other.nonce &&
-          validUntil == other.validUntil;
+          validUntil == other.validUntil &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop;
 }
 
 /// A wrap order as it was signed (`UAWrapOrder`'s named fields).

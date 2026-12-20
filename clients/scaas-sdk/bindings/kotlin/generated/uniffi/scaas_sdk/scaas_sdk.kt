@@ -16277,6 +16277,12 @@ data class AddReserve (
     , 
     var `amount`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -16300,6 +16306,7 @@ public object FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -16311,6 +16318,7 @@ public object FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             FfiConverterString.allocationSize(value.`batch`) +
             FfiConverterString.allocationSize(value.`underlying`) +
             FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -16321,6 +16329,7 @@ public object FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             FfiConverterString.write(value.`batch`, buf)
             FfiConverterString.write(value.`underlying`, buf)
             FfiConverterString.write(value.`amount`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }
@@ -22385,6 +22394,12 @@ data class PqzWrapShield (
     , 
     var `toUa`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -22409,6 +22424,7 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -22421,6 +22437,7 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
             FfiConverterString.allocationSize(value.`underlying`) +
             FfiConverterString.allocationSize(value.`amountIn`) +
             FfiConverterString.allocationSize(value.`toUa`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -22432,6 +22449,7 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
             FfiConverterString.write(value.`underlying`, buf)
             FfiConverterString.write(value.`amountIn`, buf)
             FfiConverterString.write(value.`toUa`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }
@@ -25815,6 +25833,8 @@ data class UaCreateToken (
     , 
     var `config`: kotlin.String
     , 
+    var `pool`: kotlin.String?
+    , 
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -25846,6 +25866,7 @@ public object FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToke
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -25859,6 +25880,7 @@ public object FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToke
             FfiConverterString.allocationSize(value.`version`) +
             FfiConverterString.allocationSize(value.`salt`) +
             FfiConverterString.allocationSize(value.`config`) +
+            FfiConverterOptionalString.allocationSize(value.`pool`) +
             FfiConverterOptionalString.allocationSize(value.`chainUid`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
@@ -25872,6 +25894,7 @@ public object FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToke
             FfiConverterString.write(value.`version`, buf)
             FfiConverterString.write(value.`salt`, buf)
             FfiConverterString.write(value.`config`, buf)
+            FfiConverterOptionalString.write(value.`pool`, buf)
             FfiConverterOptionalString.write(value.`chainUid`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
@@ -30412,6 +30435,12 @@ data class Wrap (
     , 
     var `amount`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -30434,6 +30463,7 @@ public object FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -30444,6 +30474,7 @@ public object FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             FfiConverterString.allocationSize(value.`contract`) +
             FfiConverterString.allocationSize(value.`batch`) +
             FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -30453,6 +30484,7 @@ public object FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             FfiConverterString.write(value.`contract`, buf)
             FfiConverterString.write(value.`batch`, buf)
             FfiConverterString.write(value.`amount`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }
@@ -30478,6 +30510,12 @@ data class WrapLeg (
     , 
     var `amount`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -30501,6 +30539,7 @@ public object FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -30512,6 +30551,7 @@ public object FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.allocationSize(value.`batch`) +
             FfiConverterString.allocationSize(value.`underlying`) +
             FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -30522,6 +30562,7 @@ public object FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.write(value.`batch`, buf)
             FfiConverterString.write(value.`underlying`, buf)
             FfiConverterString.write(value.`amount`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }
@@ -30569,6 +30610,12 @@ data class WrapOrder (
     var `nonce`: kotlin.String?
     , 
     var `validUntil`: kotlin.ULong
+    , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
     
 ){
     
@@ -30599,6 +30646,7 @@ public object FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -30616,7 +30664,8 @@ public object FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             FfiConverterUByte.allocationSize(value.`flags`) +
             FfiConverterString.allocationSize(value.`batch`) +
             FfiConverterOptionalString.allocationSize(value.`nonce`) +
-            FfiConverterULong.allocationSize(value.`validUntil`)
+            FfiConverterULong.allocationSize(value.`validUntil`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`)
     )
 
     override fun write(value: WrapOrder, buf: ByteBuffer) {
@@ -30634,6 +30683,7 @@ public object FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             FfiConverterString.write(value.`batch`, buf)
             FfiConverterOptionalString.write(value.`nonce`, buf)
             FfiConverterULong.write(value.`validUntil`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
     }
 }
 
@@ -30751,6 +30801,12 @@ data class WrapToUa (
     , 
     var `to`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -30775,6 +30831,7 @@ public object FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -30787,6 +30844,7 @@ public object FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             FfiConverterString.allocationSize(value.`underlying`) +
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterString.allocationSize(value.`to`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -30798,6 +30856,7 @@ public object FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             FfiConverterString.write(value.`underlying`, buf)
             FfiConverterString.write(value.`amount`, buf)
             FfiConverterString.write(value.`to`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }
@@ -31743,6 +31802,12 @@ data class ZetherWrapShield (
     , 
     var `toUa`: kotlin.String
     , 
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    , 
     var `envelope`: Envelope
     
 ){
@@ -31767,6 +31832,7 @@ public object FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWra
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeEnvelope.read(buf),
         )
     }
@@ -31779,6 +31845,7 @@ public object FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWra
             FfiConverterString.allocationSize(value.`underlying`) +
             FfiConverterString.allocationSize(value.`amountIn`) +
             FfiConverterString.allocationSize(value.`toUa`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
@@ -31790,6 +31857,7 @@ public object FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWra
             FfiConverterString.write(value.`underlying`, buf)
             FfiConverterString.write(value.`amountIn`, buf)
             FfiConverterString.write(value.`toUa`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
 }

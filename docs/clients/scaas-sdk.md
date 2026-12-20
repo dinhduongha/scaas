@@ -459,10 +459,25 @@ registration only; until then such a holder is `LegKeyMismatch`), and `PqzRollOv
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
-**Deposits into a wrap and the fee-on-top record** (SPECIFIED, public wraps plan B2; not built): the wrap operations
-(`mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`) take the client's record
-that the underlying charges the sender a fee on top; the rule is stated once, in
-[PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top).
+**Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
+UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,
+`PqzWrapShield`, `WrapOrder`: `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`)
+take the client's record that the underlying charges the sender a fee on top, `underlying_fee_on_top`; set, the request
+is refused `UnderlyingFeeOnTop` before anything is read, built or signed. An unwrap's request takes no such field. The
+rule is stated once, in [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top). Tests:
+`tests/wallet_ops.rs` `deposit_rows_refuse_a_fee_on_top_underlying`, the wrap-shield rows of `tests/confidential.rs` and
+`tests/confidential_pqz.rs`, `tests/dex.rs`; `op::prepared::deposit_tests` holds every entry the SDK prepares classified
+as a deposit or not.
+
+**The create-token request's pool** (public wraps spec §3; BUILT on branch `public-wraps-build` by public wraps plan B2,
+`src/admin/pool.rs`; UNAUDITED): `UaCreateToken.pool` is `"default"`, `"custom"` or `"off"`; `None` is `"default"`,
+written as `mode = 0` there and nowhere else. The SDK writes `mode` into the config's pool field of the kind's own design
+(`zetherPool` for kinds 2, 3, 10, 11, `pqzPool` for kinds 4, 5, 12, 13), which names no `mode` of its own; `"custom"`
+needs that field's other values, `"default"` and `"off"` fill an omitted one with zeros, and a kind of neither design
+takes no `pool` (`Argument`). A request with `auditorMode` not 0, the default or omitted pool and kind 2, 3, 4 or 5
+carries the review line `warning` = `AUDITOR_BLIND_TO_POOL` in the prepared operation, decided from the request alone.
+Not built: the read of a token's `poolOn()` (PWR-0002), because the SDK has no source for which release of a kind is
+the first pool release (the factory's catalogue has no such field); see the plan's B2 report.
 
 **Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
 `public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph
@@ -486,17 +501,15 @@ the second `publicWraps` read), then the send, its receipt, and again, three sen
 `exists`, `created`, `not_possible` (`decimals`, `no_release`, `no_hook`, `no_precompile` after op 6 at the limit does
 not answer the build's set word, `no_pool`, `no_key_kind` after the registry's own read confirms it, `not_pqzl`,
 `underlying_refused`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
-The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request:
-the creation's refusal; the rule itself, the refusal of every deposit into a wrap under that record, is SPECIFIED (plan B2,
-[PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top)).
+The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request,
+as every deposit into a wrap under that record is (the paragraph above).
 `PublicWrapsUnfinished` names a send that reverted with the next simulation not complete, three sends with something
 left, or a receipt that did not come. Both calls are in the binding list (UniFFI, wasm, Dart) and the CLI
 (`wallet public-wraps`, `wallet create-public-wraps`). Not built
 ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-sends)): the relay-fee send with its result
 `not_now(relay_limit)` (SPECIFIED; the type carries the result and no path returns it; the SDK relay plan's); an SDK
 send of the node's plain job (not specified: the direct row is a namespace's job and no door takes it; the plan's
-open point 3 for the owner);
-`AUDITOR_BLIND_TO_POOL` and the `pool` request field (plan B2), the `mode` bytes (plan Part S).
+open point 3 for the owner).
 
 ## 7. App cores above the SDK
 

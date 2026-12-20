@@ -9368,6 +9368,11 @@ public struct AddReserve: Equatable, Hashable {
     public var batch: String
     public var underlying: String
     public var amount: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
@@ -9378,13 +9383,18 @@ public struct AddReserve: Equatable, Hashable {
          */contract: String, 
         /**
          * the lane, decimal
-         */batch: String, underlying: String, amount: String, envelope: Envelope) {
+         */batch: String, underlying: String, amount: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+         * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.underlying = underlying
         self.amount = amount
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -9410,6 +9420,7 @@ public struct FfiConverterTypeAddReserve: FfiConverterRustBuffer {
                 batch: FfiConverterString.read(from: &buf), 
                 underlying: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -9421,6 +9432,7 @@ public struct FfiConverterTypeAddReserve: FfiConverterRustBuffer {
         FfiConverterString.write(value.batch, into: &buf)
         FfiConverterString.write(value.underlying, into: &buf)
         FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }
@@ -17128,11 +17140,20 @@ public struct PqzWrapShield: Equatable, Hashable {
     public var underlying: String
     public var amountIn: String
     public var toUa: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(signer: KeyRef, chain: String, token: String, batch: String, underlying: String, amountIn: String, toUa: String, envelope: Envelope) {
+    public init(signer: KeyRef, chain: String, token: String, batch: String, underlying: String, amountIn: String, toUa: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+         * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -17140,6 +17161,7 @@ public struct PqzWrapShield: Equatable, Hashable {
         self.underlying = underlying
         self.amountIn = amountIn
         self.toUa = toUa
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -17166,6 +17188,7 @@ public struct FfiConverterTypePqzWrapShield: FfiConverterRustBuffer {
                 underlying: FfiConverterString.read(from: &buf), 
                 amountIn: FfiConverterString.read(from: &buf), 
                 toUa: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -17178,6 +17201,7 @@ public struct FfiConverterTypePqzWrapShield: FfiConverterRustBuffer {
         FfiConverterString.write(value.underlying, into: &buf)
         FfiConverterString.write(value.amountIn, into: &buf)
         FfiConverterString.write(value.toUa, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }
@@ -21380,6 +21404,7 @@ public struct UaCreateToken: Equatable, Hashable {
     public var version: String
     public var salt: String
     public var config: String
+    public var pool: String?
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -21391,7 +21416,7 @@ public struct UaCreateToken: Equatable, Hashable {
     public init(signer: KeyRef, chain: String, 
         /**
          * the lane, decimal
-         */batch: String, target: String, kind: String, version: String, salt: String, config: String, 
+         */batch: String, target: String, kind: String, version: String, salt: String, config: String, pool: String?, 
         /**
          * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
@@ -21403,6 +21428,7 @@ public struct UaCreateToken: Equatable, Hashable {
         self.version = version
         self.salt = salt
         self.config = config
+        self.pool = pool
         self.chainUid = chainUid
         self.envelope = envelope
     }
@@ -21431,6 +21457,7 @@ public struct FfiConverterTypeUaCreateToken: FfiConverterRustBuffer {
                 version: FfiConverterString.read(from: &buf), 
                 salt: FfiConverterString.read(from: &buf), 
                 config: FfiConverterString.read(from: &buf), 
+                pool: FfiConverterOptionString.read(from: &buf), 
                 chainUid: FfiConverterOptionString.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
@@ -21445,6 +21472,7 @@ public struct FfiConverterTypeUaCreateToken: FfiConverterRustBuffer {
         FfiConverterString.write(value.version, into: &buf)
         FfiConverterString.write(value.salt, into: &buf)
         FfiConverterString.write(value.config, into: &buf)
+        FfiConverterOptionString.write(value.pool, into: &buf)
         FfiConverterOptionString.write(value.chainUid, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
@@ -26935,6 +26963,11 @@ public struct Wrap: Equatable, Hashable {
      */
     public var batch: String
     public var amount: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
@@ -26945,12 +26978,17 @@ public struct Wrap: Equatable, Hashable {
          */contract: String, 
         /**
          * the lane, decimal
-         */batch: String, amount: String, envelope: Envelope) {
+         */batch: String, amount: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+         * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.amount = amount
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -26975,6 +27013,7 @@ public struct FfiConverterTypeWrap: FfiConverterRustBuffer {
                 contract: FfiConverterString.read(from: &buf), 
                 batch: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -26985,6 +27024,7 @@ public struct FfiConverterTypeWrap: FfiConverterRustBuffer {
         FfiConverterString.write(value.contract, into: &buf)
         FfiConverterString.write(value.batch, into: &buf)
         FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }
@@ -27018,6 +27058,11 @@ public struct WrapLeg: Equatable, Hashable {
     public var batch: String
     public var underlying: String
     public var amount: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
@@ -27028,13 +27073,18 @@ public struct WrapLeg: Equatable, Hashable {
          */contract: String, 
         /**
          * the lane, decimal
-         */batch: String, underlying: String, amount: String, envelope: Envelope) {
+         */batch: String, underlying: String, amount: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+         * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.underlying = underlying
         self.amount = amount
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -27060,6 +27110,7 @@ public struct FfiConverterTypeWrapLeg: FfiConverterRustBuffer {
                 batch: FfiConverterString.read(from: &buf), 
                 underlying: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -27071,6 +27122,7 @@ public struct FfiConverterTypeWrapLeg: FfiConverterRustBuffer {
         FfiConverterString.write(value.batch, into: &buf)
         FfiConverterString.write(value.underlying, into: &buf)
         FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }
@@ -27119,6 +27171,11 @@ public struct WrapOrder: Equatable, Hashable {
      */
     public var nonce: String?
     public var validUntil: UInt64
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -27131,7 +27188,11 @@ public struct WrapOrder: Equatable, Hashable {
          */wrappedToken: String, amount: String, minMinted: String, minFill: String, fee: String, relayer: String, destination: String?, flags: UInt8, batch: String, 
         /**
          * `None`: the lane's floor on the underlying
-         */nonce: String?, validUntil: UInt64) {
+         */nonce: String?, validUntil: UInt64, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+         * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -27146,6 +27207,7 @@ public struct WrapOrder: Equatable, Hashable {
         self.batch = batch
         self.nonce = nonce
         self.validUntil = validUntil
+        self.underlyingFeeOnTop = underlyingFeeOnTop
     }
 
     
@@ -27177,7 +27239,8 @@ public struct FfiConverterTypeWrapOrder: FfiConverterRustBuffer {
                 flags: FfiConverterUInt8.read(from: &buf), 
                 batch: FfiConverterString.read(from: &buf), 
                 nonce: FfiConverterOptionString.read(from: &buf), 
-                validUntil: FfiConverterUInt64.read(from: &buf)
+                validUntil: FfiConverterUInt64.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -27196,6 +27259,7 @@ public struct FfiConverterTypeWrapOrder: FfiConverterRustBuffer {
         FfiConverterString.write(value.batch, into: &buf)
         FfiConverterOptionString.write(value.nonce, into: &buf)
         FfiConverterUInt64.write(value.validUntil, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
     }
 }
 
@@ -27326,6 +27390,11 @@ public struct WrapToUa: Equatable, Hashable {
     public var underlying: String
     public var amount: String
     public var to: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
@@ -27336,7 +27405,11 @@ public struct WrapToUa: Equatable, Hashable {
          */contract: String, 
         /**
          * the lane, decimal
-         */batch: String, underlying: String, amount: String, to: String, envelope: Envelope) {
+         */batch: String, underlying: String, amount: String, to: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+         * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.contract = contract
@@ -27344,6 +27417,7 @@ public struct WrapToUa: Equatable, Hashable {
         self.underlying = underlying
         self.amount = amount
         self.to = to
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -27370,6 +27444,7 @@ public struct FfiConverterTypeWrapToUa: FfiConverterRustBuffer {
                 underlying: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterString.read(from: &buf), 
                 to: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -27382,6 +27457,7 @@ public struct FfiConverterTypeWrapToUa: FfiConverterRustBuffer {
         FfiConverterString.write(value.underlying, into: &buf)
         FfiConverterString.write(value.amount, into: &buf)
         FfiConverterString.write(value.to, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }
@@ -28506,11 +28582,20 @@ public struct ZetherWrapShield: Equatable, Hashable {
     public var underlying: String
     public var amountIn: String
     public var toUa: String
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    public var underlyingFeeOnTop: Bool
     public var envelope: Envelope
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(signer: KeyRef, chain: String, token: String, batch: String, underlying: String, amountIn: String, toUa: String, envelope: Envelope) {
+    public init(signer: KeyRef, chain: String, token: String, batch: String, underlying: String, amountIn: String, toUa: String, 
+        /**
+         * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+         * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+         */underlyingFeeOnTop: Bool, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -28518,6 +28603,7 @@ public struct ZetherWrapShield: Equatable, Hashable {
         self.underlying = underlying
         self.amountIn = amountIn
         self.toUa = toUa
+        self.underlyingFeeOnTop = underlyingFeeOnTop
         self.envelope = envelope
     }
 
@@ -28544,6 +28630,7 @@ public struct FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer {
                 underlying: FfiConverterString.read(from: &buf), 
                 amountIn: FfiConverterString.read(from: &buf), 
                 toUa: FfiConverterString.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
@@ -28556,6 +28643,7 @@ public struct FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer {
         FfiConverterString.write(value.underlying, into: &buf)
         FfiConverterString.write(value.amountIn, into: &buf)
         FfiConverterString.write(value.toUa, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
     }
 }

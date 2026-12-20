@@ -11,6 +11,11 @@ public class ZetherWrapShield {
     private java.lang.String underlying;
     private java.lang.String amountIn;
     private java.lang.String toUa;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    private boolean underlyingFeeOnTop;
     private Envelope envelope;
 
     public ZetherWrapShield(
@@ -21,6 +26,7 @@ public class ZetherWrapShield {
         java.lang.String underlying, 
         java.lang.String amountIn, 
         java.lang.String toUa, 
+        boolean underlyingFeeOnTop, 
         Envelope envelope
     ) {
         
@@ -37,6 +43,8 @@ public class ZetherWrapShield {
         this.amountIn = amountIn;
         
         this.toUa = toUa;
+        
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
         
         this.envelope = envelope;
     }
@@ -69,6 +77,10 @@ public class ZetherWrapShield {
         return this.toUa;
     }
     
+    public boolean underlyingFeeOnTop() {
+        return this.underlyingFeeOnTop;
+    }
+    
     public Envelope envelope() {
         return this.envelope;
     }
@@ -92,6 +104,9 @@ public class ZetherWrapShield {
     }
     public void setToUa(java.lang.String toUa) {
         this.toUa = toUa;
+    }
+    public void setUnderlyingFeeOnTop(boolean underlyingFeeOnTop) {
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
     }
     public void setEnvelope(Envelope envelope) {
         this.envelope = envelope;
@@ -119,6 +134,8 @@ public class ZetherWrapShield {
               
               java.util.Objects.equals(toUa, t.toUa) && 
               
+              underlyingFeeOnTop == t.underlyingFeeOnTop && 
+              
               java.util.Objects.equals(envelope, t.envelope)
               
             );
@@ -135,6 +152,7 @@ public class ZetherWrapShield {
         result = 31 * result + java.util.Objects.hashCode(underlying);
         result = 31 * result + java.util.Objects.hashCode(amountIn);
         result = 31 * result + java.util.Objects.hashCode(toUa);
+        result = 31 * result + java.lang.Boolean.hashCode(underlyingFeeOnTop);
         result = 31 * result + java.util.Objects.hashCode(envelope);
         return result;
     }

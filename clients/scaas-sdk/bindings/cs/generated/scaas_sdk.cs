@@ -22566,6 +22566,10 @@ class FfiConverterTypeAddNative: FfiConverterRustBuffer<AddNative> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record AddReserve (
     KeyRef Signer, 
     string Chain, 
@@ -22579,6 +22583,11 @@ internal record AddReserve (
     string Batch, 
     string Underlying, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -22594,6 +22603,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -22606,6 +22616,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -22616,6 +22627,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -27917,6 +27929,10 @@ class FfiConverterTypePqzVerdictRequest: FfiConverterRustBuffer<PqzVerdictReques
 /// <summary>
 /// `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 /// </summary>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record PqzWrapShield (
     KeyRef Signer, 
     string Chain, 
@@ -27925,6 +27941,11 @@ internal record PqzWrapShield (
     string Underlying, 
     string AmountIn, 
     string ToUa, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -27941,6 +27962,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             AmountIn: FfiConverterString.INSTANCE.Read(stream),
             ToUa: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -27954,6 +27976,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.AmountIn)
             + FfiConverterString.INSTANCE.AllocationSize(value.ToUa)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -27965,6 +27988,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.AmountIn, stream);
             FfiConverterString.INSTANCE.Write(value.ToUa, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -31007,6 +31031,7 @@ internal record UaCreateToken (
     string Version, 
     string Salt, 
     string Config, 
+    string? Pool, 
     /// <summary>
     /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
@@ -31028,6 +31053,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             Version: FfiConverterString.INSTANCE.Read(stream),
             Salt: FfiConverterString.INSTANCE.Read(stream),
             Config: FfiConverterString.INSTANCE.Read(stream),
+            Pool: FfiConverterOptionalString.INSTANCE.Read(stream),
             ChainUid: FfiConverterOptionalString.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
@@ -31043,6 +31069,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Version)
             + FfiConverterString.INSTANCE.AllocationSize(value.Salt)
             + FfiConverterString.INSTANCE.AllocationSize(value.Config)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Pool)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.ChainUid)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
@@ -31056,6 +31083,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             FfiConverterString.INSTANCE.Write(value.Version, stream);
             FfiConverterString.INSTANCE.Write(value.Salt, stream);
             FfiConverterString.INSTANCE.Write(value.Config, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Pool, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.ChainUid, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
@@ -35110,6 +35138,10 @@ class FfiConverterTypeWebAuthnArgs: FfiConverterRustBuffer<WebAuthnArgs> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record Wrap (
     KeyRef Signer, 
     string Chain, 
@@ -35122,6 +35154,11 @@ internal record Wrap (
     /// </summary>
     string Batch, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -35136,6 +35173,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             Contract: FfiConverterString.INSTANCE.Read(stream),
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -35147,6 +35185,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Contract)
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -35156,6 +35195,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             FfiConverterString.INSTANCE.Write(value.Contract, stream);
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -35167,6 +35207,10 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
 /// </param>
 /// <param name="Batch">
 /// the lane, decimal
+/// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
 /// </param>
 internal record WrapLeg (
     KeyRef Signer, 
@@ -35181,6 +35225,11 @@ internal record WrapLeg (
     string Batch, 
     string Underlying, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -35196,6 +35245,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -35208,6 +35258,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -35218,6 +35269,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -35236,6 +35288,10 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
 /// </param>
 /// <param name="Nonce">
 /// `None`: the lane's floor on the underlying
+/// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
 /// </param>
 internal record WrapOrder (
     KeyRef Signer, 
@@ -35260,7 +35316,12 @@ internal record WrapOrder (
     /// `None`: the lane's floor on the underlying
     /// </summary>
     string? Nonce, 
-    ulong ValidUntil
+    ulong ValidUntil, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop
 ) {
 }
 
@@ -35282,7 +35343,8 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             Flags: FfiConverterUInt8.INSTANCE.Read(stream),
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Nonce: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidUntil: FfiConverterUInt64.INSTANCE.Read(stream)
+            ValidUntil: FfiConverterUInt64.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream)
         );
     }
 
@@ -35301,7 +35363,8 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.Flags)
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Nonce)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntil);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntil)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop);
     }
 
     public override void Write(WrapOrder value, BigEndianStream stream) {
@@ -35319,6 +35382,7 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Nonce, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntil, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
     }
 }
 
@@ -35403,6 +35467,10 @@ class FfiConverterTypeWrapOrderTerms: FfiConverterRustBuffer<WrapOrderTerms> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record WrapToUa (
     KeyRef Signer, 
     string Chain, 
@@ -35417,6 +35485,11 @@ internal record WrapToUa (
     string Underlying, 
     string Amount, 
     string To, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -35433,6 +35506,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
             To: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -35446,6 +35520,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterString.INSTANCE.AllocationSize(value.To)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -35457,6 +35532,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
             FfiConverterString.INSTANCE.Write(value.To, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -36247,6 +36323,10 @@ class FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<ZetherUnshiel
 /// <summary>
 /// `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 /// </summary>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record ZetherWrapShield (
     KeyRef Signer, 
     string Chain, 
@@ -36255,6 +36335,11 @@ internal record ZetherWrapShield (
     string Underlying, 
     string AmountIn, 
     string ToUa, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -36271,6 +36356,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             AmountIn: FfiConverterString.INSTANCE.Read(stream),
             ToUa: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -36284,6 +36370,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.AmountIn)
             + FfiConverterString.INSTANCE.AllocationSize(value.ToUa)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -36295,6 +36382,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.AmountIn, stream);
             FfiConverterString.INSTANCE.Write(value.ToUa, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }

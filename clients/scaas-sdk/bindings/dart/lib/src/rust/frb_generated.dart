@@ -19047,8 +19047,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   AddReserve dco_decode_add_reserve(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return AddReserve(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -19056,7 +19056,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[3]),
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
-      envelope: dco_decode_envelope(arr[6]),
+      underlyingFeeOnTop: dco_decode_bool(arr[6]),
+      envelope: dco_decode_envelope(arr[7]),
     );
   }
 
@@ -22655,8 +22656,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzWrapShield dco_decode_pqz_wrap_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return PqzWrapShield(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -22665,7 +22666,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amountIn: dco_decode_String(arr[5]),
       toUa: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -23655,8 +23657,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   UaCreateToken dco_decode_ua_create_token(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return UaCreateToken(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -23666,8 +23668,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       version: dco_decode_String(arr[5]),
       salt: dco_decode_String(arr[6]),
       config: dco_decode_String(arr[7]),
-      chainUid: dco_decode_opt_String(arr[8]),
-      envelope: dco_decode_envelope(arr[9]),
+      pool: dco_decode_opt_String(arr[8]),
+      chainUid: dco_decode_opt_String(arr[9]),
+      envelope: dco_decode_envelope(arr[10]),
     );
   }
 
@@ -24757,15 +24760,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Wrap dco_decode_wrap(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return Wrap(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
       contract: dco_decode_String(arr[2]),
       batch: dco_decode_String(arr[3]),
       amount: dco_decode_String(arr[4]),
-      envelope: dco_decode_envelope(arr[5]),
+      underlyingFeeOnTop: dco_decode_bool(arr[5]),
+      envelope: dco_decode_envelope(arr[6]),
     );
   }
 
@@ -24779,8 +24783,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WrapLeg dco_decode_wrap_leg(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return WrapLeg(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24788,7 +24792,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[3]),
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
-      envelope: dco_decode_envelope(arr[6]),
+      underlyingFeeOnTop: dco_decode_bool(arr[6]),
+      envelope: dco_decode_envelope(arr[7]),
     );
   }
 
@@ -24796,8 +24801,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WrapOrder dco_decode_wrap_order(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return WrapOrder(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24813,6 +24818,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[11]),
       nonce: dco_decode_opt_String(arr[12]),
       validUntil: dco_decode_u_64(arr[13]),
+      underlyingFeeOnTop: dco_decode_bool(arr[14]),
     );
   }
 
@@ -24842,8 +24848,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WrapToUa dco_decode_wrap_to_ua(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return WrapToUa(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24852,7 +24858,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
       to: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -25091,8 +25098,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ZetherWrapShield dco_decode_zether_wrap_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return ZetherWrapShield(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -25101,7 +25108,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amountIn: dco_decode_String(arr[5]),
       toUa: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -26290,6 +26298,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return AddReserve(
       signer: var_signer,
@@ -26298,6 +26307,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       underlying: var_underlying,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -30681,6 +30691,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amountIn = sse_decode_String(deserializer);
     var var_toUa = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return PqzWrapShield(
       signer: var_signer,
@@ -30690,6 +30701,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amountIn: var_amountIn,
       toUa: var_toUa,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -31854,6 +31866,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_version = sse_decode_String(deserializer);
     var var_salt = sse_decode_String(deserializer);
     var var_config = sse_decode_String(deserializer);
+    var var_pool = sse_decode_opt_String(deserializer);
     var var_chainUid = sse_decode_opt_String(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return UaCreateToken(
@@ -31865,6 +31878,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       version: var_version,
       salt: var_salt,
       config: var_config,
+      pool: var_pool,
       chainUid: var_chainUid,
       envelope: var_envelope,
     );
@@ -33267,6 +33281,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_contract = sse_decode_String(deserializer);
     var var_batch = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return Wrap(
       signer: var_signer,
@@ -33274,6 +33289,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       contract: var_contract,
       batch: var_batch,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -33294,6 +33310,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return WrapLeg(
       signer: var_signer,
@@ -33302,6 +33319,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       underlying: var_underlying,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -33323,6 +33341,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_nonce = sse_decode_opt_String(deserializer);
     var var_validUntil = sse_decode_u_64(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     return WrapOrder(
       signer: var_signer,
       chain: var_chain,
@@ -33338,6 +33357,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       nonce: var_nonce,
       validUntil: var_validUntil,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
     );
   }
 
@@ -33382,6 +33402,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
     var var_to = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return WrapToUa(
       signer: var_signer,
@@ -33391,6 +33412,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amount: var_amount,
       to: var_to,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -33705,6 +33727,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amountIn = sse_decode_String(deserializer);
     var var_toUa = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return ZetherWrapShield(
       signer: var_signer,
@@ -33714,6 +33737,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amountIn: var_amountIn,
       toUa: var_toUa,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -35139,6 +35163,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -39250,6 +39275,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amountIn, serializer);
     sse_encode_String(self.toUa, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -40064,6 +40090,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.version, serializer);
     sse_encode_String(self.salt, serializer);
     sse_encode_String(self.config, serializer);
+    sse_encode_opt_String(self.pool, serializer);
     sse_encode_opt_String(self.chainUid, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
@@ -40980,6 +41007,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.contract, serializer);
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -40998,6 +41026,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -41018,6 +41047,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_opt_String(self.nonce, serializer);
     sse_encode_u_64(self.validUntil, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
   }
 
   @protected
@@ -41050,6 +41080,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
     sse_encode_String(self.to, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -41265,6 +41296,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amountIn, serializer);
     sse_encode_String(self.toUa, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 }

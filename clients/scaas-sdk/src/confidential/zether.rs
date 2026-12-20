@@ -123,6 +123,9 @@ pub struct ZetherWrapShield {
     pub underlying: String,
     pub amount_in: String,
     pub to_ua: String,
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    pub underlying_fee_on_top: bool,
     pub envelope: Envelope,
 }
 
@@ -402,6 +405,9 @@ impl super::Confidential {
         &self,
         r: ZetherWrapShield,
     ) -> Result<Arc<Prepared>, SdkError> {
+        if r.underlying_fee_on_top {
+            return Err(SdkError::UnderlyingFeeOnTop);
+        }
         let mut f = Map::new();
         f.insert("underlying".into(), json!(r.underlying));
         f.insert("amountIn".into(), json!(r.amount_in));

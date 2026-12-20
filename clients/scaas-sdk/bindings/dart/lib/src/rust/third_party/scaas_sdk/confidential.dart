@@ -626,6 +626,10 @@ class PqzWrapShield {
   final String underlying;
   final String amountIn;
   final String toUa;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+  /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const PqzWrapShield({
@@ -636,6 +640,7 @@ class PqzWrapShield {
     required this.underlying,
     required this.amountIn,
     required this.toUa,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -648,6 +653,7 @@ class PqzWrapShield {
       underlying.hashCode ^
       amountIn.hashCode ^
       toUa.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -662,6 +668,7 @@ class PqzWrapShield {
           underlying == other.underlying &&
           amountIn == other.amountIn &&
           toUa == other.toUa &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }
 
@@ -1285,6 +1292,10 @@ class ZetherWrapShield {
   final String underlying;
   final String amountIn;
   final String toUa;
+
+  /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+  /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+  final bool underlyingFeeOnTop;
   final Envelope envelope;
 
   const ZetherWrapShield({
@@ -1295,6 +1306,7 @@ class ZetherWrapShield {
     required this.underlying,
     required this.amountIn,
     required this.toUa,
+    required this.underlyingFeeOnTop,
     required this.envelope,
   });
 
@@ -1307,6 +1319,7 @@ class ZetherWrapShield {
       underlying.hashCode ^
       amountIn.hashCode ^
       toUa.hashCode ^
+      underlyingFeeOnTop.hashCode ^
       envelope.hashCode;
 
   @override
@@ -1321,5 +1334,6 @@ class ZetherWrapShield {
           underlying == other.underlying &&
           amountIn == other.amountIn &&
           toUa == other.toUa &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
 }

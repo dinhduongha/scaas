@@ -14,6 +14,7 @@ public enum FfiConverterTypePqzWrapShield implements FfiConverterRustBuffer<PqzW
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf)
     );
   }
@@ -28,6 +29,7 @@ public enum FfiConverterTypePqzWrapShield implements FfiConverterRustBuffer<PqzW
             FfiConverterString.INSTANCE.allocationSize(value.underlying()) +
             FfiConverterString.INSTANCE.allocationSize(value.amountIn()) +
             FfiConverterString.INSTANCE.allocationSize(value.toUa()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.underlyingFeeOnTop()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
       );
   }
@@ -41,6 +43,7 @@ public enum FfiConverterTypePqzWrapShield implements FfiConverterRustBuffer<PqzW
       FfiConverterString.INSTANCE.write(value.underlying(), buf);
       FfiConverterString.INSTANCE.write(value.amountIn(), buf);
       FfiConverterString.INSTANCE.write(value.toUa(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.underlyingFeeOnTop(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
   }
 }

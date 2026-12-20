@@ -137,6 +137,9 @@ pub struct WrapOrder {
     /// `None`: the lane's floor on the underlying
     pub nonce: Option<String>,
     pub valid_until: u64,
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    pub underlying_fee_on_top: bool,
 }
 
 /// A wrap order as it was signed (`UAWrapOrder`'s named fields).
@@ -793,6 +796,9 @@ impl Dex {
     /// Its `amount` (and a `minFill` equal to it) is the wrapper's `previewWrap` `used`, the asked amount rounded down to a
     /// multiple of the wrap unit (core-l0 C-1); `Argument` below one unit.
     pub async fn prepare_wrap_order(&self, req: WrapOrder) -> Result<Arc<Prepared>, SdkError> {
+        if req.underlying_fee_on_top {
+            return Err(SdkError::UnderlyingFeeOnTop);
+        }
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {

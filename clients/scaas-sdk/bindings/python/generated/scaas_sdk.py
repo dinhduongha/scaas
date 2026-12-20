@@ -6166,20 +6166,21 @@ class _UniffiFfiConverterTypeEnvelope(_UniffiConverterRustBuffer):
 
 @dataclass
 class AddReserve:
-    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.underlying = underlying
         self.amount = amount
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "AddReserve(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.envelope)
+        return "AddReserve(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -6192,6 +6193,8 @@ class AddReserve:
         if self.underlying != other.underlying:
             return False
         if self.amount != other.amount:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -6207,6 +6210,7 @@ class _UniffiFfiConverterTypeAddReserve(_UniffiConverterRustBuffer):
             batch=_UniffiFfiConverterString.read(buf),
             underlying=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -6218,6 +6222,7 @@ class _UniffiFfiConverterTypeAddReserve(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.batch)
         _UniffiFfiConverterString.check_lower(value.underlying)
         _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -6228,6 +6233,7 @@ class _UniffiFfiConverterTypeAddReserve(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.batch, buf)
         _UniffiFfiConverterString.write(value.underlying, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
@@ -17376,7 +17382,7 @@ class PqzWrapShield:
     """
     `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, underlying:str, amount_in:str, to_ua:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, underlying:str, amount_in:str, to_ua:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -17384,13 +17390,14 @@ class PqzWrapShield:
         self.underlying = underlying
         self.amount_in = amount_in
         self.to_ua = to_ua
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "PqzWrapShield(signer={}, chain={}, token={}, batch={}, underlying={}, amount_in={}, to_ua={}, envelope={})".format(self.signer, self.chain, self.token, self.batch, self.underlying, self.amount_in, self.to_ua, self.envelope)
+        return "PqzWrapShield(signer={}, chain={}, token={}, batch={}, underlying={}, amount_in={}, to_ua={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.token, self.batch, self.underlying, self.amount_in, self.to_ua, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -17405,6 +17412,8 @@ class PqzWrapShield:
         if self.amount_in != other.amount_in:
             return False
         if self.to_ua != other.to_ua:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -17421,6 +17430,7 @@ class _UniffiFfiConverterTypePqzWrapShield(_UniffiConverterRustBuffer):
             underlying=_UniffiFfiConverterString.read(buf),
             amount_in=_UniffiFfiConverterString.read(buf),
             to_ua=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -17433,6 +17443,7 @@ class _UniffiFfiConverterTypePqzWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.underlying)
         _UniffiFfiConverterString.check_lower(value.amount_in)
         _UniffiFfiConverterString.check_lower(value.to_ua)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -17444,6 +17455,7 @@ class _UniffiFfiConverterTypePqzWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.underlying, buf)
         _UniffiFfiConverterString.write(value.amount_in, buf)
         _UniffiFfiConverterString.write(value.to_ua, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 class _UniffiFfiConverterOptionalTypeLimits(_UniffiConverterRustBuffer):
@@ -21837,7 +21849,7 @@ class UaCreateToken:
     A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACreateToken
 """
-    def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, version:str, salt:str, config:str, chain_uid:typing.Optional[str], envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, version:str, salt:str, config:str, pool:typing.Optional[str], chain_uid:typing.Optional[str], envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.batch = batch
@@ -21846,6 +21858,7 @@ class UaCreateToken:
         self.version = version
         self.salt = salt
         self.config = config
+        self.pool = pool
         self.chain_uid = chain_uid
         self.envelope = envelope
         
@@ -21853,7 +21866,7 @@ class UaCreateToken:
 
     
     def __str__(self):
-        return "UaCreateToken(signer={}, chain={}, batch={}, target={}, kind={}, version={}, salt={}, config={}, chain_uid={}, envelope={})".format(self.signer, self.chain, self.batch, self.target, self.kind, self.version, self.salt, self.config, self.chain_uid, self.envelope)
+        return "UaCreateToken(signer={}, chain={}, batch={}, target={}, kind={}, version={}, salt={}, config={}, pool={}, chain_uid={}, envelope={})".format(self.signer, self.chain, self.batch, self.target, self.kind, self.version, self.salt, self.config, self.pool, self.chain_uid, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -21870,6 +21883,8 @@ class UaCreateToken:
         if self.salt != other.salt:
             return False
         if self.config != other.config:
+            return False
+        if self.pool != other.pool:
             return False
         if self.chain_uid != other.chain_uid:
             return False
@@ -21889,6 +21904,7 @@ class _UniffiFfiConverterTypeUaCreateToken(_UniffiConverterRustBuffer):
             version=_UniffiFfiConverterString.read(buf),
             salt=_UniffiFfiConverterString.read(buf),
             config=_UniffiFfiConverterString.read(buf),
+            pool=_UniffiFfiConverterOptionalString.read(buf),
             chain_uid=_UniffiFfiConverterOptionalString.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
@@ -21903,6 +21919,7 @@ class _UniffiFfiConverterTypeUaCreateToken(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.version)
         _UniffiFfiConverterString.check_lower(value.salt)
         _UniffiFfiConverterString.check_lower(value.config)
+        _UniffiFfiConverterOptionalString.check_lower(value.pool)
         _UniffiFfiConverterOptionalString.check_lower(value.chain_uid)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
@@ -21916,6 +21933,7 @@ class _UniffiFfiConverterTypeUaCreateToken(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.version, buf)
         _UniffiFfiConverterString.write(value.salt, buf)
         _UniffiFfiConverterString.write(value.config, buf)
+        _UniffiFfiConverterOptionalString.write(value.pool, buf)
         _UniffiFfiConverterOptionalString.write(value.chain_uid, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
@@ -26277,19 +26295,20 @@ class _UniffiFfiConverterTypeUserProfileInfo(_UniffiConverterRustBuffer):
 
 @dataclass
 class Wrap:
-    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, amount:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, amount:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.amount = amount
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "Wrap(signer={}, chain={}, contract={}, batch={}, amount={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.amount, self.envelope)
+        return "Wrap(signer={}, chain={}, contract={}, batch={}, amount={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.amount, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -26300,6 +26319,8 @@ class Wrap:
         if self.batch != other.batch:
             return False
         if self.amount != other.amount:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -26314,6 +26335,7 @@ class _UniffiFfiConverterTypeWrap(_UniffiConverterRustBuffer):
             contract=_UniffiFfiConverterString.read(buf),
             batch=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -26324,6 +26346,7 @@ class _UniffiFfiConverterTypeWrap(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.contract)
         _UniffiFfiConverterString.check_lower(value.batch)
         _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -26333,24 +26356,26 @@ class _UniffiFfiConverterTypeWrap(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.contract, buf)
         _UniffiFfiConverterString.write(value.batch, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
 class WrapLeg:
-    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.contract = contract
         self.batch = batch
         self.underlying = underlying
         self.amount = amount
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "WrapLeg(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.envelope)
+        return "WrapLeg(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -26363,6 +26388,8 @@ class WrapLeg:
         if self.underlying != other.underlying:
             return False
         if self.amount != other.amount:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -26378,6 +26405,7 @@ class _UniffiFfiConverterTypeWrapLeg(_UniffiConverterRustBuffer):
             batch=_UniffiFfiConverterString.read(buf),
             underlying=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -26389,6 +26417,7 @@ class _UniffiFfiConverterTypeWrapLeg(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.batch)
         _UniffiFfiConverterString.check_lower(value.underlying)
         _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -26399,6 +26428,7 @@ class _UniffiFfiConverterTypeWrapLeg(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.batch, buf)
         _UniffiFfiConverterString.write(value.underlying, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
@@ -26407,7 +26437,7 @@ class WrapOrder:
     A wrap order (`UAWrapOrder`, CTR-TOK wrap orders): `amount` of the SCaaS token `token` wrapped into `wrapped_token`, at least
     `min_minted` minted; fills whole (`min_fill` = `amount`).
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, wrapped_token:str, amount:str, min_minted:str, min_fill:str, fee:str, relayer:str, destination:typing.Optional[str], flags:int, batch:str, nonce:typing.Optional[str], valid_until:int):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, wrapped_token:str, amount:str, min_minted:str, min_fill:str, fee:str, relayer:str, destination:typing.Optional[str], flags:int, batch:str, nonce:typing.Optional[str], valid_until:int, underlying_fee_on_top:bool):
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -26422,12 +26452,13 @@ class WrapOrder:
         self.batch = batch
         self.nonce = nonce
         self.valid_until = valid_until
+        self.underlying_fee_on_top = underlying_fee_on_top
         
         
 
     
     def __str__(self):
-        return "WrapOrder(signer={}, chain={}, token={}, wrapped_token={}, amount={}, min_minted={}, min_fill={}, fee={}, relayer={}, destination={}, flags={}, batch={}, nonce={}, valid_until={})".format(self.signer, self.chain, self.token, self.wrapped_token, self.amount, self.min_minted, self.min_fill, self.fee, self.relayer, self.destination, self.flags, self.batch, self.nonce, self.valid_until)
+        return "WrapOrder(signer={}, chain={}, token={}, wrapped_token={}, amount={}, min_minted={}, min_fill={}, fee={}, relayer={}, destination={}, flags={}, batch={}, nonce={}, valid_until={}, underlying_fee_on_top={})".format(self.signer, self.chain, self.token, self.wrapped_token, self.amount, self.min_minted, self.min_fill, self.fee, self.relayer, self.destination, self.flags, self.batch, self.nonce, self.valid_until, self.underlying_fee_on_top)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -26457,6 +26488,8 @@ class WrapOrder:
             return False
         if self.valid_until != other.valid_until:
             return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
+            return False
         return True
 
 class _UniffiFfiConverterTypeWrapOrder(_UniffiConverterRustBuffer):
@@ -26477,6 +26510,7 @@ class _UniffiFfiConverterTypeWrapOrder(_UniffiConverterRustBuffer):
             batch=_UniffiFfiConverterString.read(buf),
             nonce=_UniffiFfiConverterOptionalString.read(buf),
             valid_until=_UniffiFfiConverterUInt64.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
         )
 
     @staticmethod
@@ -26495,6 +26529,7 @@ class _UniffiFfiConverterTypeWrapOrder(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.batch)
         _UniffiFfiConverterOptionalString.check_lower(value.nonce)
         _UniffiFfiConverterUInt64.check_lower(value.valid_until)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
 
     @staticmethod
     def write(value, buf):
@@ -26512,10 +26547,11 @@ class _UniffiFfiConverterTypeWrapOrder(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.batch, buf)
         _UniffiFfiConverterOptionalString.write(value.nonce, buf)
         _UniffiFfiConverterUInt64.write(value.valid_until, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
 
 @dataclass
 class WrapToUa:
-    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, to:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, underlying:str, amount:str, to:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.contract = contract
@@ -26523,13 +26559,14 @@ class WrapToUa:
         self.underlying = underlying
         self.amount = amount
         self.to = to
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "WrapToUa(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, to={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.to, self.envelope)
+        return "WrapToUa(signer={}, chain={}, contract={}, batch={}, underlying={}, amount={}, to={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.contract, self.batch, self.underlying, self.amount, self.to, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -26544,6 +26581,8 @@ class WrapToUa:
         if self.amount != other.amount:
             return False
         if self.to != other.to:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -26560,6 +26599,7 @@ class _UniffiFfiConverterTypeWrapToUa(_UniffiConverterRustBuffer):
             underlying=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterString.read(buf),
             to=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -26572,6 +26612,7 @@ class _UniffiFfiConverterTypeWrapToUa(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.underlying)
         _UniffiFfiConverterString.check_lower(value.amount)
         _UniffiFfiConverterString.check_lower(value.to)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -26583,6 +26624,7 @@ class _UniffiFfiConverterTypeWrapToUa(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.underlying, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
         _UniffiFfiConverterString.write(value.to, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
@@ -27621,7 +27663,7 @@ class ZetherWrapShield:
     """
     `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, underlying:str, amount_in:str, to_ua:str, envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, underlying:str, amount_in:str, to_ua:str, underlying_fee_on_top:bool, envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -27629,13 +27671,14 @@ class ZetherWrapShield:
         self.underlying = underlying
         self.amount_in = amount_in
         self.to_ua = to_ua
+        self.underlying_fee_on_top = underlying_fee_on_top
         self.envelope = envelope
         
         
 
     
     def __str__(self):
-        return "ZetherWrapShield(signer={}, chain={}, token={}, batch={}, underlying={}, amount_in={}, to_ua={}, envelope={})".format(self.signer, self.chain, self.token, self.batch, self.underlying, self.amount_in, self.to_ua, self.envelope)
+        return "ZetherWrapShield(signer={}, chain={}, token={}, batch={}, underlying={}, amount_in={}, to_ua={}, underlying_fee_on_top={}, envelope={})".format(self.signer, self.chain, self.token, self.batch, self.underlying, self.amount_in, self.to_ua, self.underlying_fee_on_top, self.envelope)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -27650,6 +27693,8 @@ class ZetherWrapShield:
         if self.amount_in != other.amount_in:
             return False
         if self.to_ua != other.to_ua:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
             return False
         if self.envelope != other.envelope:
             return False
@@ -27666,6 +27711,7 @@ class _UniffiFfiConverterTypeZetherWrapShield(_UniffiConverterRustBuffer):
             underlying=_UniffiFfiConverterString.read(buf),
             amount_in=_UniffiFfiConverterString.read(buf),
             to_ua=_UniffiFfiConverterString.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
         )
 
@@ -27678,6 +27724,7 @@ class _UniffiFfiConverterTypeZetherWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.underlying)
         _UniffiFfiConverterString.check_lower(value.amount_in)
         _UniffiFfiConverterString.check_lower(value.to_ua)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
 
     @staticmethod
@@ -27689,6 +27736,7 @@ class _UniffiFfiConverterTypeZetherWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.underlying, buf)
         _UniffiFfiConverterString.write(value.amount_in, buf)
         _UniffiFfiConverterString.write(value.to_ua, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 
