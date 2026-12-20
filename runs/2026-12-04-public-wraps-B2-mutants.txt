@@ -14,3 +14,7 @@ M37-refusal-dropped-PqzWrapShield | killed | "$CAPPED" cargo test --locked --man
 M37-refusal-dropped-WrapOrder | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test dex
 M37-new-entry-unclassified | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib -- deposit_tests
 14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# B2 mutants at commit ac6ddb0a3 (name | outcome | test)
+PR-failed-read-off | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test public_wraps -- pool_read_always_on_a_pool_kind
+PR-kind5-not-asked | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test public_wraps -- pool_read_always_on_a_pool_kind
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
