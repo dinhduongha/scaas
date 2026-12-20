@@ -15,6 +15,7 @@ import {PqzFixture} from "../pqz/helpers/PqzFixture.sol";
 import {UID_} from "./helpers/V2Fixture.sol";
 import {PublicWrapStub, StubArgs} from "./mocks/PublicWrapStub.sol";
 import {PricedPqzStandIn} from "./mocks/PricedPqzStandIn.sol";
+import {PublicWrapSweep} from "../helpers/PublicWrapSweep.sol";
 
 /// One call's gas, measured inside a frame (not a top-level call, which `isolate = true` makes its own transaction).
 contract PublicWrapsMeter {
@@ -742,38 +743,38 @@ contract PublicWrapsSweepTest is PublicWrapsBase {
     }
 
     function test_10f_sweep_kind5Priced() public {
+        (string memory fault, uint256 k) = _sweep();
+        assertEq(fault, "");
+        assertEq(k, 3, "ample gas creates the three");
+    }
+
+    /// 10f's control (plan B3, review E-9): a stub release whose reserve is under its creation's cost and whose second
+    /// creation is reachable: the same rule fails over the same sweep.
+    function test_10f_control_reserveUnderCost_ruleFails() public {
+        _release(WP, 2, StubArgs(uint8(WP), P / 2, ANSWER, 0, true, W6));
+        (string memory fault,) = _sweep();
+        assertNotEq(fault, "", "the sweep's rule must fail on a reserve under the creation's cost");
+        emit log_named_string("10f control fault", fault);
+    }
+
+    /// The sweep from the least limit that reaches the reserve read's guard to 11 M: the first fault of 10f's rule, or
+    /// "", and the places made at the top limit.
+    function _sweep() internal returns (string memory, uint256) {
         address u = _u(18);
         uint256 lo = 40_000;
         for (; lo < 200_000; lo += 1_000) {
             (, bytes memory r) = _call(u, PQZK, lo);
             if (r.length != 0) break; // the first named answer: the guard is reached
         }
-        uint256 k;
-        bool three;
+        PublicWrapSweep.Seen memory seen;
         for (uint256 g = lo; g <= 11_000_000; g += STEP) {
             uint256 snap = vm.snapshotState();
             (bool ok, bytes memory ret) = _call(u, PQZK, g);
             vm.revertToState(snap);
-            if (!ok) {
-                assertTrue(ret.length >= 4, string.concat("an out-of-gas revert at ", vm.toString(g)));
-                bytes4 s = bytes4(ret);
-                assertTrue(
-                    s == IOpenFactory.ProbeGasLow.selector || s == IOpenFactory.PublicWrapGasLow.selector,
-                    string.concat("another revert at ", vm.toString(g), ": ", vm.toString(ret))
-                );
-                assertEq(k, 0, "a refusal above a creating limit");
-                continue;
-            }
-            address[3] memory a = abi.decode(ret, (address[3]));
-            uint256 n = _count(a);
-            for (uint256 i; i < 3; ++i) {
-                assertEq(a[i] != address(0), i < n, "created in order");
-            }
-            assertGe(n, k, "k non-decreasing in the gas");
-            k = n;
-            if (n == 3) three = true;
+            string memory fault = PublicWrapSweep.step(seen, ok, ret);
+            if (bytes(fault).length != 0) return (string.concat(fault, " at ", vm.toString(g)), seen.k);
         }
-        assertTrue(three, "ample gas creates the three");
+        return ("", seen.k);
     }
 }
 

@@ -15,6 +15,7 @@ import {MockERC20} from "../../helpers/Mocks.sol";
 import {PoolFixture} from "./harness/PoolFixture.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {ZUID} from "../helpers/ZetherFixture.sol";
+import {PublicWrapSweep} from "../../helpers/PublicWrapSweep.sol";
 
 interface IPublicWrapHook {
     function publicWrapConfig(address underlying, uint8 decimals) external view returns (bytes memory);
@@ -294,6 +295,69 @@ contract PublicWrapsKind3Test is PoolFixture {
         assertEq(u.balanceOf(bob.evm), 30_005);
     }
 
+    /// Test 14 (the governance negatives): no admin, no role holder on any valid bit, and no admin, role or feature path
+    /// succeeds for any caller (a stranger, a holder, the factory, the vault, the zero address).
+    function test14_noGovernancePathForAnyCaller() public {
+        MockERC20 u = new MockERC20("USD", "USDC", 6);
+        address w = _wraps(address(u))[2];
+        IGovernance g = IGovernance(w);
+        uint256 valid = g.validBits();
+        for (uint256 bit; bit < 256; ++bit) {
+            if ((valid >> bit) & 1 == 1) assertEq(g.holderCount(uint8(bit)), 0, "a role holder");
+        }
+        address[5] memory callers = [address(0xBEEF), bob.evm, address(factory), IWrapViews(w).rescueTo(), address(0)];
+        bytes32 who = bytes32(uint256(uint160(bob.evm)));
+        for (uint256 i; i < callers.length; ++i) {
+            bytes[8] memory calls = [
+                abi.encodeCall(IGovernance.grantRole, (0, who, ZUID)),
+                abi.encodeCall(IGovernance.revokeRole, (0, who, ZUID)),
+                abi.encodeCall(IGovernance.renounceRole, (0, ZUID)),
+                abi.encodeCall(IGovernance.disableFeature, (17, ZUID)),
+                abi.encodeCall(IGovernance.disableFeature, (0, ZUID)),
+                abi.encodeCall(IGovernance.renounceAdmin, (ZUID)),
+                abi.encodeCall(IGovernance.cancelGrant, (0, who, ZUID)),
+                abi.encodeWithSignature("transferAdmin(bytes32,bytes32)", who, ZUID)
+            ];
+            for (uint256 j; j < calls.length; ++j) {
+                vm.prank(callers[i]);
+                (bool ok,) = w.call(calls[j]);
+                assertFalse(ok, string.concat("caller ", vm.toString(i), " path ", vm.toString(j)));
+            }
+            vm.prank(callers[i]);
+            (bool minted,) = w.call(abi.encodeCall(IWrappedToken.mint, (bob.evm, 1, ZUID)));
+            assertFalse(minted, "mint");
+        }
+        assertEq(IWrapViews(w).admin(), bytes32(0));
+        assertEq(IWrapViews(w).features(), 0x20001);
+        assertEq(IWrapViews(w).lockedFeatures(), 0x20001);
+    }
+
+    /// Test 1 on the real release: ample gas, one `createPublicWraps(U, ZETHER)` on a fresh 18-decimal `U` makes three
+    /// kind 3 tokens at PWR-0004's addresses, each `creatorOf = factory`, `infoOf.creatorId = pad(factory)`, with three
+    /// `TokenCreated`.
+    function test1_ampleGas_threeKind3AtTheirAddresses() public {
+        MockERC20 u = new MockERC20("USD", "USDC", 18);
+        bytes32 pub = bytes32(uint256(uint160(address(factory))));
+        vm.recordLogs();
+        address[3] memory w = factory.createPublicWraps{gas: 30_000_000}(address(u), IOpenFactory.PublicWrapKind.ZETHER);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint8[3] memory ds = [0, 2, 6];
+        for (uint256 i; i < 3; ++i) {
+            bytes32 salt = keccak256(abi.encode(address(u), ds[i]));
+            assertEq(w[i], factory.predictAddress(pub, 1, 3, salt), "PWR-0004's address");
+            assertEq(factory.creatorOf(w[i]), address(factory));
+            IOpenFactory.Created memory c = factory.infoOf(w[i]);
+            assertEq(c.creatorId, pub);
+            assertEq(c.kind, 3);
+        }
+        uint256 created;
+        bytes32 topic = IOpenFactory.TokenCreated.selector;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter == address(factory) && logs[i].topics[0] == topic) ++created;
+        }
+        assertEq(created, 3, "three TokenCreated");
+    }
+
     // ------------------------------------------------------------------ test 16 (the symbol)
 
     function _sym(bytes memory raw, uint8 mode) internal returns (string memory) {
@@ -485,9 +549,7 @@ contract PublicWrapsKind3Test is PoolFixture {
         uint256 r = ZetherWrappedLib.PUBLIC_WRAP_GAS;
         bytes memory cd =
             abi.encodeCall(IOpenFactory.createPublicWraps, (address(0), IOpenFactory.PublicWrapKind.ZETHER));
-        uint256 lowLimit = type(uint256).max;
-        uint256 lastK;
-        bool created;
+        PublicWrapSweep.Seen memory seen;
         uint256 snap = vm.snapshotState();
         for (uint256 g = 20_000; g <= 4 * r; g += r / 16 + 1) {
             vm.revertToState(snap);
@@ -496,23 +558,10 @@ contract PublicWrapsKind3Test is PoolFixture {
                 mstore(add(cd, 36), u)
             }
             (bool ok, bytes memory ret) = address(factory).call{gas: g}(cd);
-            if (ok) {
-                address[3] memory w = abi.decode(ret, (address[3]));
-                uint256 k = (w[0] != address(0) ? 1 : 0) + (w[1] != address(0) ? 1 : 0) + (w[2] != address(0) ? 1 : 0);
-                assertGe(k, 1);
-                assertGe(k, lastK, "k non-decreasing");
-                (created, lastK) = (true, k);
-            } else {
-                assertFalse(created, "a limit above a creation reverted");
-                bytes4 s = ret.length >= 4 ? bytes4(ret) : bytes4(0);
-                if (s == IOpenFactory.PublicWrapGasLow.selector && g < lowLimit) lowLimit = g;
-                if (s == IOpenFactory.ProbeGasLow.selector) {
-                    assertLt(g, lowLimit, "ProbeGasLow above PublicWrapGasLow");
-                }
-            }
+            string memory fault = PublicWrapSweep.step(seen, ok, ret);
+            assertEq(fault, "", string.concat("10f at ", vm.toString(g)));
         }
-        assertTrue(created, "the sweep creates");
-        emit log_named_uint("10f first PublicWrapGasLow limit", lowLimit);
-        emit log_named_uint("10f wraps at the top limit", lastK);
+        assertTrue(seen.created, "the sweep creates");
+        emit log_named_uint("10f wraps at the top limit", seen.k);
     }
 }
