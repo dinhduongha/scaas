@@ -43,3 +43,8 @@ d-2-op9-row-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants
 c-1-pool-row-fetched | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::pool_entry_verdict_is_the_jobs_own --exact
 c-2-pool-errors-undecoded | killed | "$CAPPED" cargo test -j 2 --lib -- abi::tests::pool_refusals_decode_by_name --exact
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 6971721cc (name | outcome | test)
+b-2-comparator-wrong | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+b-2-heap-index-off-by-one | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+b-2-sift-skipped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
