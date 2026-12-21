@@ -1092,6 +1092,228 @@ contract UADeployTest is Test {
         }
     }
 
+    // ----- pq-kind-path Task 12: DeployBase under a profile that declares pqPaths (KP-2, KP-3, KP-4, KP-6, KP-7, KP-8, KP-21)
+
+    /// A declared address that is not `mldsa65`'s own `0x…5caa0013` (KP-6).
+    address internal constant DECL = address(0x0B0b65);
+
+    /// The declaration with `mldsa65` on `precompile` at `a` and the four others on their software path.
+    function _decl65(address a) internal pure returns (string memory) {
+        return string.concat(
+            '{"mldsa44":{"path":"cache"},"mldsa65":{"path":"precompile","address":"',
+            vm.toString(a),
+            '","source":"pq-kind-path test"},"mldsa87":{"path":"cache"},"fndsa512":{"path":"solidity"},',
+            '"fndsa1024":{"path":"solidity"}}'
+        );
+    }
+
+    /// A run-time test profile keyed to `chainId` and `genesis` with `pqPaths` `decl` and the fields `extra` (",…" or "").
+    function _kpProfile(uint256 chainId, bytes32 genesis, string memory decl, string memory extra)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            '{"chainId":',
+            vm.toString(chainId),
+            ',"genesisHash":"',
+            vm.toString(genesis),
+            '","pqPaths":',
+            decl,
+            extra,
+            "}"
+        );
+    }
+
+    /// Kind `j`'s wrapper on the declared address `a` at the harness's precompile cap, created as the chain step does, its
+    /// probe answered by the stand-in etched at `a` (`_ownStandInAt` for ML-DSA).
+    function _declWrap(DeployHarness h, uint256 j, address a) internal returns (address w) {
+        bytes memory init;
+        (w, init) = h.pqWrapper(j, a, h.pqPrecompileCap(j));
+        (bool ok,) = U3_DEPLOYER.call(bytes.concat(U3_SALT, init));
+        require(ok && w.code.length != 0, "the declared wrapper's CREATE2");
+        assertEq(IPqPrecompile(w).PRECOMPILE(), a, "bound to the declared address");
+    }
+
+    /// `deployRegistry` on `h` (chain of `G_U3`): whether it succeeded, the revert data, the harness's creations.
+    function _kpReg(DeployHarness h) internal returns (bool ok, bytes memory ret, uint256 creates) {
+        vm.startStateDiffRecording();
+        (ok, ret) =
+            address(h).call(abi.encodeCall(DeployHarness.deployRegistry, (ChainUid.derive(G_U3, block.chainid))));
+        creates = _creates(vm.stopAndReturnStateDiff(), address(h));
+    }
+
+    function _kpRefused(bool ok, bytes memory ret, uint256 creates, string memory name, string memory what)
+        internal
+        pure
+    {
+        assertFalse(ok, what);
+        assertTrue(vm.contains(string(ret), name), string.concat(what, ": ", string(ret)));
+        assertEq(creates, 0, string.concat(what, ": no registry transaction"));
+    }
+
+    /// KP-2 in forge: from a valid declaring run-time profile (the positive control: it deploys), one change each, every
+    /// case of deploybook.py's check but the repeated key (forge's JSON reader cannot see one; the Python readers' case):
+    /// each `CHAIN_ROW_PQ_PATHS` with no registry transaction. A Draft-number address passes the check (§10 item 3).
+    function test_kp2_profile_refusals_in_forge() public {
+        vm.pauseGasMetering(); // fifteen harnesses: past the test's gas limit, metered
+        string memory ok = _decl65(DECL);
+        string memory a = vm.toString(DECL);
+        string[2][14] memory bad = [
+            ["not an object", "[1]"],
+            ["beside keepsOwnPrecompiles", ""],
+            ["beside ownPrecompiles", ""],
+            ["unknown key", vm.replace(ok, '"fndsa1024":', '"mldsa99":{"path":"cache"},"fndsa1024":')],
+            ["kind missing", vm.replace(ok, ',"fndsa1024":{"path":"solidity"}', "")],
+            ["kind not an object", vm.replace(ok, '"fndsa512":{"path":"solidity"}', '"fndsa512":"solidity"')],
+            ["another path", vm.replace(ok, '"mldsa44":{"path":"cache"}', '"mldsa44":{"path":"solidity"}')],
+            ["a path in other case", vm.replace(ok, '"mldsa44":{"path":"cache"}', '"mldsa44":{"path":"Cache"}')],
+            [
+                "software with an address",
+                vm.replace(
+                    ok, '"mldsa44":{"path":"cache"}', string.concat('"mldsa44":{"path":"cache","address":"', a, '"}')
+                )
+            ],
+            ["precompile without an address", vm.replace(ok, string.concat('"address":"', a, '",'), "")],
+            ["zero address", vm.replace(ok, a, vm.toString(address(0)))],
+            ["short address", vm.replace(ok, a, "0x0b0b65")],
+            ["precompile without its source", vm.replace(ok, ',"source":"pq-kind-path test"', "")],
+            [
+                "two kinds at one address",
+                vm.replace(
+                    ok,
+                    '"fndsa512":{"path":"solidity"}',
+                    string.concat('"fndsa512":{"path":"precompile","address":"', vm.toLowercase(a), '","source":"s"}')
+                )
+            ]
+        ];
+        string[14] memory extra;
+        (extra[1], extra[2]) = (',"keepsOwnPrecompiles":true', ',"ownPrecompiles":{}');
+        bad[1][1] = ok;
+        bad[2][1] = ok;
+        string memory soft = vm.replace(
+            ok,
+            string.concat('{"path":"precompile","address":"', a, '","source":"pq-kind-path test"}'),
+            '{"path":"cache"}'
+        );
+        (bool done,, uint256 acc) = _regWithProfile(31337, G_COPY, _kpProfile(31337, G_COPY, soft, ""));
+        assertTrue(done && acc > 0, "positive control: every kind on software deploys");
+        for (uint256 i; i < bad.length; ++i) {
+            (bool r, bytes memory ret, uint256 c) =
+                _regWithProfile(31337, G_COPY, _kpProfile(31337, G_COPY, bad[i][1], extra[i]));
+            _kpRefused(r, ret, c, "CHAIN_ROW_PQ_PATHS", bad[i][0]);
+        }
+        DeployHarness h = new DeployHarness();
+        h.setRuntimeProfile(_kpProfile(31337, G_COPY, vm.replace(ok, a, vm.toString(address(0x13))), ""));
+        (bool decl, bool[5] memory pre, address[5] memory at) = h.pqPaths(ChainUid.derive(G_COPY, 31337));
+        assertTrue(decl && pre[1] && at[1] == address(0x13), "a Draft number passes the check");
+    }
+
+    /// KP-3, KP-5, KP-6: `mldsa65` declared `precompile` at a non-`5caa` address (its stand-in answering "no code" through
+    /// the harness's code read): its wrapper bound to the declared address at the precompile cap, the four others on
+    /// software, no own or other address called; both flags `off` change nothing (neither flag is read).
+    function test_kp_declared_one_wrapper() public {
+        DeployHarness h = _u3Harness(31337, _kpProfile(31337, G_U3, _decl65(DECL), ""));
+        _ownStandInAt(DECL, 1);
+        address w = _declWrap(h, 1, DECL);
+        h.setNoCode(DECL);
+        h.setFlags(false, false);
+        _noCall(31);
+        vm.expectCall(DECL, bytes(""), 0);
+        UARegistry r = _u3Reg(h);
+        assertEq(r.verifierOf(PQK[1]), w, "mldsa65: the declared wrapper");
+        assertEq(r.verifyCap(PQK[1]), h.pqPrecompileCap(1), "mldsa65: the precompile cap");
+        for (uint256 j; j < 5; ++j) {
+            if (j != 1) _path(r, h, j, false);
+        }
+    }
+
+    /// KP-21 in forge: the same stand-in through the production code read: `PQ_PRECOMPILE_HAS_CODE mldsa65`, no registry
+    /// transaction; the production read gives an etched address's code and an empty account's none.
+    function test_kp21_declared_address_with_code_refused() public {
+        DeployHarness h = _u3Harness(31337, _kpProfile(31337, G_U3, _decl65(DECL), ""));
+        _ownStandInAt(DECL, 1);
+        _declWrap(h, 1, DECL);
+        (bool ok, bytes memory ret, uint256 c) = _kpReg(h);
+        _kpRefused(ok, ret, c, "PQ_PRECOMPILE_HAS_CODE mldsa65", "code at the declared address");
+        assertTrue(h.pqCodeAt(DECL), "the production read: an etched address has code");
+        assertFalse(h.pqCodeAt(address(0x0B0b66)), "the production read: an empty account has none");
+    }
+
+    /// KP-4: the declared wrapper's code missing: `PQ_WRAPPER_MISSING`, never the software path.
+    function test_kp4_declared_wrapper_missing() public {
+        DeployHarness h = _u3Harness(31337, _kpProfile(31337, G_U3, _decl65(DECL), ""));
+        h.setNoCode(DECL);
+        (address w,) = h.pqWrapper(1, DECL, h.pqPrecompileCap(1));
+        vm.expectRevert(_missingWrapper(1, w));
+        _u3Reg(h);
+    }
+
+    /// KP-7: on a declaring profile each of `MLDSA_PRECOMPILE`, `FNDSA_PRECOMPILE` and `DEPLOY_SET` set is refused
+    /// `PQ_FLAG_WITH_PATHS` naming it, no registry transaction; none set: deploys (the control).
+    function test_kp7_flag_with_paths_refused() public {
+        string[3] memory names = ["MLDSA_PRECOMPILE", "FNDSA_PRECOMPILE", "DEPLOY_SET"];
+        for (uint256 i; i < 3; ++i) {
+            DeployHarness h = _u3Harness(31337, _kpProfile(31337, G_U3, _decl65(DECL), ""));
+            h.setNoCode(DECL);
+            h.setPathFlags(names[i]);
+            (bool ok, bytes memory ret, uint256 c) = _kpReg(h);
+            _kpRefused(ok, ret, c, string.concat("PQ_FLAG_WITH_PATHS: ", names[i]), names[i]);
+        }
+    }
+
+    /// The deploy JSON on `profile` (KP-3, KP-20; owner 2026-12-21, §10 item 2), on Hedera's 10.5 M budget: `pq_path_source`
+    /// `profile`, both flag fields `profile`, each installed kind's path the declared one, and `mldsa87` declared `cache`
+    /// not fitting: `not installed` with its cap and the budget.
+    function test_kp_json_on_profile() public {
+        DeployHarness h = _u3Harness(298, _kpProfile(298, G_U3, _decl65(DECL), ""));
+        _ownStandInAt(DECL, 1);
+        _declWrap(h, 1, DECL);
+        h.setNoCode(DECL);
+        (, string memory json) = h.deployOnGenesisHedera(G_U3, ska);
+        assertEq(vm.parseJsonString(json, ".pq_path_source"), "profile");
+        assertEq(vm.parseJsonString(json, ".mldsa_precompile"), "profile");
+        assertEq(vm.parseJsonString(json, ".fndsa_precompile"), "profile");
+        string[5] memory want =
+            ["cache", string.concat("precompile ", vm.toString(DECL)), "not installed", "solidity", "solidity"];
+        for (uint256 j; j < 5; ++j) {
+            assertEq(vm.parseJsonString(json, string.concat(".", PQN[j], "_path")), want[j], PQN[j]);
+        }
+        assertEq(vm.parseJsonUint(json, ".mldsa87_cap"), 8_850_000);
+        assertEq(vm.parseJsonUint(json, ".mldsa87_budget"), 10_500_000);
+    }
+
+    /// The deploy JSON on `flags` (no declaration): `pq_path_source` `flags`, the flag fields `on`, and the same
+    /// `not installed` record (one rule for both kinds of row).
+    function test_kp_json_on_flags() public {
+        vm.chainId(298);
+        DeployHarness h = new DeployHarness();
+        (, string memory json) = h.deploy(UID, false, ska, true);
+        assertEq(vm.parseJsonString(json, ".pq_path_source"), "flags");
+        assertEq(vm.parseJsonString(json, ".mldsa_precompile"), "on");
+        assertEq(vm.parseJsonString(json, ".fndsa_precompile"), "on");
+        assertEq(vm.parseJsonString(json, ".mldsa87_path"), "not installed");
+        assertEq(vm.parseJsonUint(json, ".mldsa87_cap"), 8_850_000);
+        assertEq(vm.parseJsonUint(json, ".mldsa87_budget"), 10_500_000);
+    }
+
+    /// KP-8: the five wrapper addresses on the kinds' own addresses at the precompile caps (the SCaaS testnet row's
+    /// listings) equal those of `46b842c52` (no `src/` input, probe row or salt moved).
+    function test_kp8_own_wrapper_addresses_pinned() public {
+        DeployHarness h = new DeployHarness();
+        address[5] memory pinned = [
+            address(0xE3c195d7a1f315b030a20660C3699cD241e6dd35),
+            address(0x2519bD0923244C6A9758f9D025259403810B6D10),
+            address(0x7A1d1c9C13A0362A4723dAeB2b98128755Fa5738),
+            address(0xdA9c167BF30e0251300472a284E1145acAac75e0),
+            address(0xcb9c644797A5b09f9fb689cE567CE9f5e14EaEee)
+        ];
+        for (uint256 j; j < 5; ++j) {
+            (address w,) = h.pqWrapper(j, _ownPc(j), h.pqPrecompileCap(j));
+            assertEq(w, pinned[j], PQN[j]);
+        }
+    }
+
     // ----- Task U4: the chain step (script/pq_verifiers.py) against DeployBase, through `vm.ffi` (forge test --ffi; without
     // it these two tests skip by name; CI's evm job runs them with --ffi beside the script tests)
 
@@ -1133,6 +1355,69 @@ contract UADeployTest is Test {
                 assertEq(
                     address(bytes20(out)), w, string.concat("kind ", vm.toString(j), " cap ", vm.toString(caps[k]))
                 );
+            }
+        }
+    }
+
+    /// pq-kind-path KP-6 (review focus 2): the wrapper address from a declared address, read by `DeployBase._pqPaths` from
+    /// a profile in mixed case and in lower case, equals the chain step's for the same spelling, per kind.
+    function test_sender_declared_address_equals_deploybase() public {
+        string memory mixed = "0x00000000000000000000000000000000000B0B6";
+        for (uint256 s; s < 2; ++s) {
+            string memory d = "{";
+            string[5] memory spelled;
+            for (uint256 j; j < 5; ++j) {
+                spelled[j] = string.concat(mixed, vm.toString(j));
+                if (s == 1) spelled[j] = vm.toLowercase(spelled[j]);
+                d = string.concat(
+                    d,
+                    j == 0 ? "" : ",",
+                    '"',
+                    PQN[j],
+                    '":{"path":"precompile","address":"',
+                    spelled[j],
+                    '","source":"s"}'
+                );
+            }
+            DeployHarness h = _u3Harness(31337, _kpProfile(31337, G_U3, string.concat(d, "}"), ""));
+            (bool decl,, address[5] memory at) = h.pqPaths(ChainUid.derive(G_U3, block.chainid));
+            assertTrue(decl, "declared");
+            for (uint256 j; j < 5; ++j) {
+                assertEq(at[j], address(uint160(0xB0B60 + j)), spelled[j]);
+                (address w,) = h.pqWrapper(j, at[j], h.pqPrecompileCap(j));
+                (bytes memory out, bool on) = _sender(
+                    string.concat("address ", vm.toString(j), " ", spelled[j], " ", vm.toString(h.pqPrecompileCap(j)))
+                );
+                if (!on) return;
+                assertEq(address(bytes20(out)), w, spelled[j]);
+            }
+        }
+    }
+
+    /// KP-2: DeployBase's kind names and software path names equal deploybook.py's (`PQ_KINDS`, `PQ_SOFTWARE`), in order.
+    function test_sender_kind_names_equal_deploybook() public {
+        DeployHarness h = new DeployHarness();
+        string memory want;
+        for (uint256 j; j < 5; ++j) {
+            (string memory n, string memory soft) = h.pqKindNames(j);
+            want = string.concat(want, n, "=", soft, j < 4 ? "," : "");
+        }
+        string[] memory c = new string[](3);
+        (c[0], c[1], c[2]) =
+        (
+            "sh",
+            "-c",
+            "python3 -I -c 'import sys; sys.path.insert(0, \"script\"); import deploybook as d; print(\",\".join(k + \"=\" + d.PQ_SOFTWARE[k] for k in d.PQ_KINDS), d.PQ_PRECOMPILE, end=\"\")'"
+        );
+        try this.ffiRun(c) returns (bytes memory o) {
+            assertEq(string(o), string.concat(want, " precompile"));
+        } catch (bytes memory e) {
+            if (vm.contains(string(e), "FFI is disabled")) {
+                vm.skip(true, "the comparison needs forge test --ffi");
+                return;
+            }
+            assembly {
+                revert(add(e, 32), mload(e))
             }
         }
     }
