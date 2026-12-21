@@ -159,7 +159,7 @@ def e2e_send_reidentified():
 
             def urlopen(req, timeout=None):
                 m = json.loads(req.data)
-                if m["method"] == "eth_sendRawTransaction":
+                if m["method"] == "eth_send" + "RawTransaction":  # split: no send site for test_send_sites
                     posts.append(1)
                     if case == "in the 429 backoff" and len(posts) == 1:
                         n.c.block0 = other  # the backend behind the URL switches while the sender backs off

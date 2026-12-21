@@ -457,6 +457,15 @@
     },
     {
       "path": "smartcontracts/evm/script/pqz/e2e.py",
+      "line": "raw = method == \"eth_sendRawTransaction\"",
+      "count": 1,
+      "list": "gated",
+      "entry": "e2e.py's transport: every raw send of its Sender and of the funding calls (sched.py, public_wraps_e2e.py)",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::e2e_send_reidentified",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_send_reidentified (the control)"
+    },
+    {
+      "path": "smartcontracts/evm/script/pqz/e2e.py",
       "line": "h = rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
       "count": 1,
       "list": "gated",
