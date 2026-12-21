@@ -471,7 +471,7 @@ def declared_wrapper_present():
         (standin(1), None),
     ):
         err, sends, sims = go([Node(Chain(code=[w], answers={DECL: ans}))], penv(paths(mldsa65=DECL)))
-        assert (want in err if want else err is None) and sends == [0] and sims == [0], (want, err, sends, sims)
+        assert (want in (err or "") if want else err is None) and sends == [0] and sims == [0], (want, err, sends, sims)
 
 
 def declared_majority():
