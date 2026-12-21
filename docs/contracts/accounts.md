@@ -1198,7 +1198,9 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     environment sets `MLDSA_PRECOMPILE` or `FNDSA_PRECOMPILE` on such a profile is refused by name,
     `PQ_FLAG_WITH_PATHS`, before anything is sent, so a deploy-set label is refused there too.
   - **The address is the declared one.** Nothing derives it from an EIP or from the `0x…5caa` range
-    ([CTR-UA-0069](#CTR-UA-0069)'s Change of the same day). The precompile must have the verifier's interface: it
+    ([CTR-UA-0069](#CTR-UA-0069)'s Change of the same day). A declared address may equal a Draft EIP's number
+    (owner 2026-12-21): it is taken as declared and checked like any other below; no address is probed because an
+    EIP names it. The precompile must have the verifier's interface: it
     answers `pk ‖ sig ‖ message` with one 32-byte word, 1 or 0, within the probe gas. One with another interface
     fails the probe, and so does one priced above `PqUA.probeGas` of the kind's precompile cap; the profile then
     declares the software path for that kind. `pqPaths` carries no cap of its own.
@@ -1224,7 +1226,7 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     `cache` deploys one wrapper and two cached verifiers.
   - **The declaration is the path, not the fit.** Whether a kind is installed stays the built rule (`_pqKindFits`,
     `_cacheFits`), the same with and without `pqPaths`: a declared kind that does not fit the chain's budget is not
-    installed, and the deploy JSON says so, `<kind>_path` `not installed` with the cap and the budget. A profile
+    installed (owner 2026-12-21), and the deploy JSON says so, `<kind>_path` `not installed` with the cap and the budget. A profile
     declares all five kinds also where the chain's `disabledKinds` holds some of them.
   - **Every reader of the rule follows the declaration:** `DeployBase`, the chain step and the standalone PQZ e2e's
     `ml_path` give the same path and the same wrapper address for each kind. The `mldsaalt` group of the on-chain
@@ -2745,10 +2747,10 @@ fuller probe of the text above left the build; their code is kept in `smartcontr
 built).** The candidate rule below is the rule of a profile without `pqPaths`. A profile that declares `pqPaths` names
 each kind's path itself, and a kind declared `precompile` takes the declared address: the profile states where that
 chain serves the function. An address is still never probed because an EIP names it, and `probe_draft_precompiles` is
-still refused. Whether a declared address may equal a Draft EIP's number is not ruled (the
-[spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s §10 item 3); until it is, "never a candidate" above holds
-for a declared address too: the profile check refuses a declared address that is a Draft EIP's number
-(`CHAIN_ROW_PQ_PATHS`). The rule is [the deploy rule's Change](#pq-kind-path).
+still refused. A declared address may equal a Draft EIP's number (owner 2026-12-21): it is taken as declared, and the
+deploy's checks of a declared address (no code there, every edge row of the kind) hold for it as for any other.
+"Never a candidate" above holds for a profile without `pqPaths` only. The rule is
+[the deploy rule's Change](#pq-kind-path).
 **The candidates of the five PQ verify kinds come from the chain profile alone** (FP-9; `DeployBase._pqCandidate`). A
 kind's candidate is its listing under `ownPrecompiles.<kind>` (`address`, `activation`) in a profile with
 `keepsOwnPrecompiles: true`, at the kind's own address ([NET-EVM-0015](../networks/evm.md#NET-EVM-0015): `0x…5caa0012` /

@@ -1,8 +1,10 @@
 # Spec: a declared path per PQ verify kind, and Zether refused without EIP-2537
 
 2026-12-21. **Status: SPECIFIED, nothing built; UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
-Docs only; no plan yet. One review round (Fable, areas A and B) and its re-review (Fable, R1) are fixed in this text;
-the second re-review (Fable, R2) left six P3 rows, fixed here with no further round. It carries out three owner rulings of 2026-12-21:
+Docs only; plan: [2026-12-21-pq-kind-path](../plans/2026-12-21-pq-kind-path.md). One review round (Fable, areas A and
+B) and its re-review (Fable, R1) are fixed in this text; the second re-review (Fable, R2) left six P3 rows, fixed here
+with no further round. The owner accepted the four applied defaults the same day (§10, now closed). It carries out three
+owner rulings of 2026-12-21:
 
 - **Ruling 1**, [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)'s Change of 2026-12-21: a chain profile may declare
   the verification path of each of the five PQ verify kinds, and a declared `precompile` fails closed per kind.
@@ -90,9 +92,9 @@ Required properties.
 - **KP-2. A malformed declaration stops every reader, of the table and of a run-time profile.** One check refuses
   by name each of: a field that is not an object; a kind missing or an unknown key; a path that is not one of the
   kind's two; a `precompile` without a non-zero 20-byte address or without its `source`; a software path that carries
-  an address; two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a declared
-  address that is a Draft EIP's number (the Draft addresses the tree names, EIP-8355's `0x12`, `0x13` and `0x14`,
-  one list beside the check), which stays refused until the owner rules on §10 item 3. The table check
+  an address; two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`. A declared
+  address that equals a Draft EIP's number is no refusal (owner 2026-12-21, §10 item 3): KP-21 and KP-22 hold for it
+  as for any other address. The table check
   (`deploybook.py`, which the deploy runs before anything is sent) applies it to every row. A run-time test profile
   never passes through the table (the sender and `DeployBase` read `PQ_TEST_PROFILE_JSON` themselves), so the sender
   applies the same function to the profile it uses, and `DeployBase` refuses the same cases on the profile it reads,
@@ -120,7 +122,8 @@ Required properties.
   stays the built fit rule (`_pqKindFits`, `_cacheFits`), one rule for both kinds of row. A declared kind that does
   not fit the chain's budget is not installed, as today, and the deploy JSON records it (`<kind>_path`:
   `not installed`, with the cap and the budget) beside today's console line. A row declares all five kinds also where
-  the chain's `disabledKinds` holds some: the entry is the path the kind takes where it fits (§10 item 5).
+  the chain's `disabledKinds` holds some: the entry is the path the kind takes where it fits (owner 2026-12-21,
+  §10 item 5).
 - **KP-4. Fail closed per kind.** A kind declared `precompile` whose wrapper creation reverts in simulation refuses
   the run `PQ_PROBE_FAILED <kind>`, with no transaction sent; `DeployBase` refuses `PQ_WRAPPER_MISSING <kind>` where a
   declared wrapper holds no code. In neither case is a registry installed, with or without that kind. A wrapper
@@ -343,7 +346,7 @@ EIPs (the SCaaS testnet runs Amsterdam without EIP-7954, on purpose).
     no fee field. The check is the slope `(E2 − E1) / (R2 − R1)` against the window 1,400 to 1,700 gas per byte,
     both ends inclusive, compared in integers with no division: it passes when
     `1,400 × 3,000 ≤ E2 − E1 ≤ 1,700 × 3,000`, that is 4,200,000 to 5,100,000, and is `FORK_NO_EIP8037` otherwise,
-    on either side. With EIP-8037 the code deposit is state gas at `STATE_GAS_PER_BYTE` (1,530, the constant
+    on either side (the window accepted by the owner 2026-12-21; only the owner widens it). With EIP-8037 the code deposit is state gas at `STATE_GAS_PER_BYTE` (1,530, the constant
     `DeployBase` gates with) and the estimate holds it (`pq_verifiers.gate` already reads the estimate as regular
     plus state); before it the deposit is 200 per byte. Measured on anvil 1.9.0: 1,530.29 at `amsterdam`, 200.10 at
     `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`).
@@ -401,7 +404,7 @@ EIPs (the SCaaS testnet runs Amsterdam without EIP-7954, on purpose).
       `clients/scaas-rpc/tests/evm_fakes.rs`, `script/test_pq_verifiers.py`: no chain behind them); the harnesses
       under `runs/` (a run record's own throwaway chain, the `osaka` regimes of
       `runs/2026-12-21-eip8037-estimate-probe.sh` among them); `forkcheck.py`'s check (4) (the backup's own chain at
-      an older fork, below).
+      an older fork, below; owner 2026-12-21).
   - **No sender runs before Amsterdam.** `deploy_pqchatstore.py local` starts its anvil at `amsterdam`, not
     `cancun`, and `deploy_pqchatstore.py` refuses a chain whose declared fork is not `amsterdam` as `set-gate` does,
     in place of sending after NET-EVM-0018's five checks. `forkcheck.py` keeps those checks as the backup
@@ -504,9 +507,11 @@ path; `FNDSA_MULTI`, which has no software path ([ARCH-POS-0018](../../decisions
 2026-12-13); EIP-2537 by the live probe (§7). Reason for PLANNED: none of them blocks a chain today, and each
 needs its own measured rows.
 
-## 10. Open for the owner
+## 10. The owner's answers (closed)
 
-Each has a default, already applied in the text above; the owner may override. A former item, whether
+Each item had a default, applied in the text above; the owner accepted all of them on 2026-12-21 (items 3 and 5 below,
+and the two defaults of the round-2 fix: `forkcheck.py`'s check (4) is the backup's own throwaway chain, on the "no
+deploy target" list of KP-23, and the slope window of KP-23 stays 1,400 to 1,700, widened only by the owner). A former item, whether
 NET-EVM-0006 and ruling 2 overlap, is closed by ruling 3: the fork gate, declared and live, makes EIP-2537 present on
 every EVM deploy target, and ARCH-POS-0046 is the Zether-specific name of that half. Another former item, whether
 ruling 3 ends [NET-EVM-0018](../../networks/evm.md#NET-EVM-0018)'s single-contract path, was no question:
@@ -522,14 +527,13 @@ ruling 3 ends [NET-EVM-0018](../../networks/evm.md#NET-EVM-0018)'s single-contra
 2. **No keep commitment for another chain's precompile.** A declaring row carries no `keepsOwnPrecompiles`; a chain
    that later removes or re-prices its precompile locks out the kind's holders on that registry (the verifier and its
    cap are immutable). Default: accepted, the `source` naming the chain's fork specification.
-3. **A declared address that is also a Draft EIP's number.** Not ruled. Recommended: taken as declared, since the
+3. **A declared address that is also a Draft EIP's number.** Ruled (owner 2026-12-21): taken as declared, since the
    profile states where this chain serves the function and KP-21 and KP-22 hold for it like for any other address;
-   probing an address because an EIP names it stays refused (`DRAFT_PROBE_UNAVAILABLE`). That would narrow
-   [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069)'s "never a candidate" to rows without `pqPaths`, which
-   only the owner can do; until then no rule text says it, and a row whose declared address is a Draft EIP's number
-   is refused by KP-2's check.
+   probing an address because an EIP names it stays refused (`DRAFT_PROBE_UNAVAILABLE`).
+   [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069)'s "never a candidate" now holds for rows without `pqPaths`
+   only, and KP-2's check has no Draft-number case.
 4. **A flag set on a declaring row** is refused (KP-7) rather than ignored. Default: refused.
 5. **A declared kind that does not fit the chain's budget.** Default (KP-3): not installed, as built for every row
    today, and recorded in the deploy JSON. The alternative is to refuse the run by name, which would make `pqPaths`
    unusable on a chain whose `disabledKinds` holds a PQ kind (Base, OP, Arbitrum, Celo) unless the deploy also read
-   that list. Recommended: the default.
+   that list. Ruled (owner 2026-12-21): the default.

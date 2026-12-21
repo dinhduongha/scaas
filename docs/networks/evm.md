@@ -336,9 +336,10 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   - **Validation** (`script/deploybook.py`, where `CHAIN_ROW_PRECOMPILES` is checked; refused by name,
     `CHAIN_ROW_PQ_PATHS`): a field that is not an object; a kind missing or a key that is no kind; a `path` that is
     not one of the kind's two; a `precompile` without its address or its `source`; a software path with an address;
-    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a declared address that
-    is a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`), until the owner rules on it
-    ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21).
+    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`. A declared address that
+    equals a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`) is not refused: the profile states where that
+    chain serves the kind, and the deploy's checks (no code, the edge rows) hold for it as for any address
+    ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21, owner).
   - **A run-time test profile** takes the same field under the confinement of
     [CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069), and the same validation: it never passes through the table,
     so the sender applies the table's check to it and `DeployBase` refuses the same cases on the profile it reads.
@@ -467,7 +468,7 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   - EIP-8037 (state gas): two `eth_estimateGas` calls of one fixture creation, at 1,000 and at 4,000 runtime bytes,
     with one calldata cost. Each call names `from` and `data` only. The slope between them, in gas
     per runtime byte, must be inside 1,400 to 1,700, both ends inclusive (4,200,000 ≤ the difference ≤ 5,100,000,
-    in integers); outside, on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
+    in integers; the window accepted by the owner 2026-12-21, widened only by the owner); outside, on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
     byte, and its estimate holds it; a chain before it charges 200. What a chain adds to every estimate cancels in
     the slope. Both creations total far below 2^24 gas, so EIP-7825 plays no part. Measured on anvil 1.9.0: 1,530.29
     at `amsterdam`, 200.10 at `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`); the same
@@ -477,7 +478,9 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   `script/onchain/`, `deploy_pqchatstore.py`, `deploy.sh hedera` and the test harnesses that broadcast on an anvil of their own included
   (the list and its completeness test: the spec's KP-23). No sender runs on a chain before Amsterdam
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), which superseded [NET-EVM-0018](#NET-EVM-0018)):
-  `deploy_pqchatstore.py`'s own local gate moves from `cancun` to `amsterdam`.
+  `deploy_pqchatstore.py`'s own local gate moves from `cancun` to `amsterdam`. `forkcheck.py`'s check (4) runs cases on
+  a throwaway anvil at an older fork, the backup's own chain: it is no deploy target and the gate does not bind it
+  (owner 2026-12-21).
 - **One rule on every EVM chain.** The SCaaS testnet and the local chains get both checks; no key is exempt.
 - **Fail closed.** Nodes are compared by each node's verdict, never by an estimate's number. Under failover one node
   answers the whole gate, and a gate call it refuses or fails refuses the run under the check's name: the gate does

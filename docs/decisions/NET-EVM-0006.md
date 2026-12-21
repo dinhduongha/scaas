@@ -33,7 +33,12 @@ exempts `scaas-testnet` and `local-…-testnet` from a profile file, and a chain
 its EIPs (the SCaaS testnet runs it without EIP-7954). So two live checks run before any transaction, by zero-send
 calls, one named refusal each, `FORK_NO_EIP2537` and `FORK_NO_EIP8037`, on every EVM chain, the SCaaS testnet and the
 local chains included, and a check that cannot be made refuses. They bind every entry that sends a creation of these
-contracts, not `deploy.sh evm` alone. [ARCH-POS-0046](ARCH-POS-0046.md) is the
+contracts, not `deploy.sh evm` alone. The EIP-8037 check is a slope of two estimates inside 1,400 to 1,700 gas per
+runtime byte, both ends inclusive (4,200,000 ≤ E2 − E1 ≤ 5,100,000 for 1,000 and 4,000 bytes); the owner accepted
+this window on 2026-12-21, and only the owner widens it. `forkcheck.py`'s check (4), which runs cases on a throwaway
+anvil at an older fork, is no deploy target and the gate does not bind it (owner 2026-12-21). A declared PQ verify
+kind that does not fit the chain's budget is not installed and the deploy JSON records it (owner 2026-12-21;
+[accounts.md](../contracts/accounts.md#pq-kind-path)). [ARCH-POS-0046](ARCH-POS-0046.md) is the
 Zether-specific name of the EIP-2537 half. This is the deploy-time probe the Change of 2026-11-30 left PLANNED.
 The single-contract path of [NET-EVM-0018](NET-EVM-0018.md) was already superseded
 ([ARCH-POS-0033](ARCH-POS-0033.md), owner 2026-11-30), so no sender runs on a chain before Amsterdam. Normative:
