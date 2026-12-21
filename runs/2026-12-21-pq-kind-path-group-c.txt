@@ -1,0 +1,16 @@
+# pq-kind-path Group C's end (plan Task 18; ARCH-POS-0043): the clients (KP-12, KP-13, KP-15), on the final tree of the
+# group, default set. Full output in git-ignored logs. Per-set runs and the full matrix are ci-full's (Task 21).
+step | commit | rc | counts
+task 16 red (as-built semantics) | b97546413 (pre) | 101 | 4 of 4 new tests FAILED (falcon_path_per_kind, mldsa_path_per_kind, solidity_path_parses_only_as_a_falcon_verifier_path, pq_verify_path_is_read_per_kind)
+task 16 mutants | b97546413 | 0 | 7 mutants, 7 killed (runs/2026-12-21-pq-kind-path-16-mutants.txt)
+task 17 check (KP-15, built behaviour) | 754ca7e47 | 0 | green at once, as expected: no bug found, no source change
+task 17 mutants | 754ca7e47 | 0 | 1 mutant, 1 killed (runs/2026-12-21-pq-kind-path-17-mutants.txt)
+scaas-sdk cargo test --locked (CI's feature set: vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton) | dbc6f1e34 | 0 | 628 passed, 0 failed, 18 ignored (44 test binaries; app_core's quote tests included)
+scaas-sdk clippy --all-targets -D warnings (the set above + vectors,native-networks,raw-native; and without evm) | dbc6f1e34 | 0 | clean, clean
+scaas-sdk gas/generate.py --check, gas/test_generate.py, gas/pqchat_tree_rows.py --check | dbc6f1e34 | 0 | 11 files byte-identical, ok, equal
+scaas-sdk bindings runs/2026-11-17-scaas-sdk-gen.sh --check (dart cpp cs python kotlin swift java go) | dbc6f1e34 | 0 | no drift, no test-only entry
+pqvault-core cargo test --locked; clippy --all-targets -D warnings | dbc6f1e34 | 0 | 41 passed, 0 failed, 6 ignored; clean
+pqchat-core cargo test --locked; clippy --all-targets -D warnings | dbc6f1e34 | 0 | 182 passed, 0 failed, 9 ignored; clean
+scaas-pqz-verifier cargo test --locked; clippy --all-targets -D warnings | 754ca7e47 (no source change after) | 0 | 93 passed, 0 failed, 3 ignored; clean
+G-fmt scripts/format.sh --check rust py | dbc6f1e34 | 0 | ok
+pins moved | - | - | none: no gas row, quote pin or reference table moved (generate.py --check byte-identical); no src/ contract touched
