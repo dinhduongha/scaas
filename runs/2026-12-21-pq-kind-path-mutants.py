@@ -25,7 +25,7 @@ def py(test, *cases):
 
 TASKS = {}
 LOCAL_ONLY = ()
-ORDER = ["16"]
+ORDER = ["16", "17"]
 DEFS = Path(__file__).parent / "mutants" / "pq-kind-path"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
