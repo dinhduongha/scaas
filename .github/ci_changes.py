@@ -616,6 +616,14 @@ if __name__ == "__main__":
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
         assert needed([p])["scaas-sdk"], p
     # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
+    # pq-kind-path KP-22: the edge rows' generator --check runs in clientkeys (its noble): the generator, the file and
+    # the Falcon rows it reads select it
+    for f in (
+        "smartcontracts/vectors/ua/gen_pq_edge.mjs",
+        "smartcontracts/vectors/ua/pq_precompile_edge.json",
+        "smartcontracts/vectors/fndsa/verify.json",
+    ):
+        assert needed([f])["clientkeys"], f
     assert needed(["clients/clientkeys/src/ua.js"])["contract-evm"], "clients/clientkeys/src/ua.js"
     assert needed(["clients/clientkeys/package-lock.json"])["contract-evm"], "clients/clientkeys/package-lock.json"
     # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)

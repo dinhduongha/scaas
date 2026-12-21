@@ -11,7 +11,9 @@
 //!   keys (`dec-2047` accepted, `dec-2048` and `dec-minus-zero` refused at the decoder, `norm-eq` at `⌊β²⌋` accepted,
 //!   `norm-over` at `⌊β²⌋ + 1` refused; `norm` = the computed `‖s1‖² + ‖s2‖²`, for the two decoder refusals as if the
 //!   decoder took the encoding), and the timed rows (`timed-valid`, `timed-late` = a well-encoded signature over another
-//!   message; `"timed":true`, `msgLen`, `words` = `⌈msgLen / 32⌉`, `draws` = hash-to-point's 16-bit draws).
+//!   message; `"timed":true`, `msgLen`, `words` = `⌈msgLen / 32⌉`, `draws` = hash-to-point's 16-bit draws), and the
+//!   32-byte twins of the one-change classes the KAT rows hold at 33 bytes (`<kind>-m32-*`, one change from
+//!   `<kind>-m32-valid`; spec 2026-12-21-pq-kind-path KP-22, read by `ua/gen_pq_edge.mjs`).
 //! - `ua` (`keyData`, `msg` = the 32-byte `ua_msg`, `sig`, and `input` in the wire form): ua-rs's Falcon signatures of
 //!   `ua/rs_signatures.json` `rows`; per kind the first is the probe positive (`"probe":"positive"`) and its twin
 //!   (`"probe":"twin"`: the `ua_msg`'s last byte flipped).
@@ -620,6 +622,59 @@ fn kind_rows(rows: &mut Rows, k: Kind, ext: &str, rs: &str) -> Result<(), String
             )?;
         }
     }
+    // spec 2026-12-21-pq-kind-path KP-22: the one-change classes above that the KAT rows hold at a 33-byte message, again
+    // at a 32-byte message (`<kind>-m32-<class>`, the edge rows' Falcon base), each one change from `<kind>-m32-valid`:
+    // the generated key's signature of a fixed 32-byte message, the first sampler label whose s2 holds a zero
+    // coefficient and leaves unused bits in its last byte
+    let m32 = expand(&format!("{name} m32 msg"), 32);
+    let (f32, cs, end) = (0..64)
+        .map(|i| {
+            let f = frame(
+                &gpk,
+                &sign(k, &gsk, &m32, &format!("{name} m32 sig {i}")),
+                &m32,
+            );
+            let (cs, end) = comp_walk(&f[pkl + 41..pkl + sigl], n);
+            (f, cs, end)
+        })
+        .find(|(_, cs, end)| end % 8 != 0 && cs.iter().any(|&(_, m, _)| m == 0))
+        .ok_or("no 32-byte signature with a zero coefficient and unused bits")?;
+    rows.wire(k, &format!("{name}-m32-valid"), "m32-valid", 1, "", &f32)?;
+    let mut one32 = |c: &str, b: Vec<u8>| rows.wire(k, &format!("{name}-m32-{c}"), c, 0, "", &b);
+    let at = |i: usize, v: u8| {
+        let mut b = f32.clone();
+        b[i] = v;
+        b
+    };
+    one32("pk-header-other", at(0, other))?;
+    one32("pk-header-high", at(0, 0x10 | k.logn as u8))?;
+    one32("sig-header-other", at(pkl, 0x30 + other))?;
+    one32("sig-header-unpadded", at(pkl, 0x20 + k.logn as u8))?;
+    one32("padding", at(pkl + sigl - 1, 0x01))?;
+    one32("salt", at(pkl + 1, f32[pkl + 1] ^ 0x01))?;
+    one32("msg", at(pkl + sigl, f32[pkl + sigl] ^ 0x01))?;
+    let i = (0..n)
+        .find(|&i| coeff(&f32, i) < 16384 - Q)
+        .ok_or("no h_i < 2^14 − q")?;
+    let (p, v) = (8 + 14 * i, coeff(&f32, i) + Q);
+    let mut b = f32.clone();
+    let w = u32::from_be_bytes([0, b[p / 8], b[p / 8 + 1], b[p / 8 + 2]]);
+    let sh = 24 - 14 - p % 8;
+    let w = (w & !(0x3fff << sh)) | (v << sh);
+    b[p / 8..p / 8 + 3].copy_from_slice(&w.to_be_bytes()[1..]);
+    one32("pk-coeff-q", b)?;
+    let z = cs.iter().find(|&&(_, m, _)| m == 0).unwrap().2;
+    one32(
+        "minus-zero",
+        at(pkl + 41 + z / 8, f32[pkl + 41 + z / 8] | (0x80 >> (z % 8))),
+    )?;
+    one32(
+        "unused-bit",
+        at(
+            pkl + 41 + end / 8,
+            f32[pkl + 41 + end / 8] | (0x80 >> (end % 8)),
+        ),
+    )?;
     // the ua rows: ua-rs's signatures; the first is the probe positive, then its twin
     let uas = ua_rows(rs, k)?;
     for (i, (purpose, key, m, s)) in uas.iter().enumerate() {

@@ -98,7 +98,8 @@
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
-#   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
+#   clients/clientkeys:    npm ci --ignore-scripts; npm test; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
+#                          KP-22, the precompile edge rows over this job's noble); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
 #   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
@@ -1124,6 +1125,10 @@ jobs:
       # The vendored-bundle tests skip here: the bundle lives in the client repo that embeds scaas.
       - name: unit tests and vectors
         run: npm test
+      # pq-kind-path KP-22: the precompile edge rows (smartcontracts/vectors/ua/pq_precompile_edge.json) regenerated in memory
+      # with this job's pinned noble and compared byte for byte; the Falcon rows are read from vectors/fndsa/verify.json
+      - name: PQ precompile edge rows (gen_pq_edge.mjs --check)
+        run: node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check
       # As zether-prover's ZetherProverCross: the forge test signs through ffi with this job's node_modules (@noble/post-quantum),
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: ./.github/actions/foundry
