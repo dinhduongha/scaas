@@ -100,8 +100,8 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
     `pqz-core/params/sets/gen_set.py`; never edit it.
 - `lib/` is not committed: `smartcontracts/evm/lib/<name>` are links into `vendor/` that `scripts/vendor.sh install` (or `link`)
   writes, then `check` (commit, sha256 and tree pins; `scripts/evm_libs.sh` wraps it).
-- **Size gate** (`scripts/size_gate.py`, `size-baseline/`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
-  chain (CTR-GOV-0019, NET-EVM-0006). No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
+- **Size gate** (`scripts/size_gate.py`, `size-baseline/`): a ratchet; the ceiling is EIP-7954's, 65,536 B runtime and 131,072 B init, on every
+  chain (CTR-GOV-0019, NET-EVM-0006), though the SCaaS testnet's `maxCodeSize` stays 131,072. No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
   `docs/research/evm-size-levers.md`.
 - **Gas pins move only with old → new figures in the commit.** A set-parameter change is the owner's.
 - **Storage layout is pinned** (`test/v2/layout/`); so are typehashes (`*TypehashIsPinned`).

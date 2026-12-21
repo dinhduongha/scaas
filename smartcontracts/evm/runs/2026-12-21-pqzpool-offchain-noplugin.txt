@@ -1,0 +1,90 @@
+# The on-chain run's group `pqzpool` with ONCHAIN_PQZ=offchain on a Nethermind node WITHOUT the PQZ plugin (no PQZ
+# precompile, no ML-DSA precompiles), and the EIP-8037 split of every transaction above 2^24. Follows
+# 2026-12-21-pqzpool-offchain-local.txt, the same mode on the plugin copy, whose deploy still needed the precompile.
+# Contracts and driver UNAUDITED. Receipts and traces only, no timing claim, no calibration.
+# Tree: dev b4a7b17ca + this commit's script/onchain/pqzpool.py (the run used it before `split` and the docstring lines
+#   were added; neither touches the run's path). No contract changed; no contract compiled other than the release build.
+# Node: nethermind/nethermind:2.2.0 (stock, Nethermind/v2.2.0+1d2aff00), chain 22779, a copy made by hand as
+#   ragequitfit.sh's offchain copy: copy.sh init, copy.sh genesis0 pqz-core/nethermind/chain/engine-pqz.json,
+#   copygen.py, then engine.Pqz deleted from genesis.pqz0.json into genesis.plain0.json; copy.sh up
+#   nethermind/nethermind:2.2.0 genesis.plain0.json. COPY=<repo>/scratchpad/pqzpool-noplugin-copy (git-ignored),
+#   COPY_PROJECT=pqznoplug, COPY_PORT=18548, COPY_SUBNET=10.76.25; compose memory 1700m per node. Params: EIP-7825 from 0,
+#   EIP-7778 / EIP-7976 / EIP-8037 from timestamp 1; genesis gasLimit 200,000,000 (TargetBlockGasLimit 80,000,000: the
+#   limit falls block by block, 117-137 M at the pool rows). The node answers OP_SELFTEST with 0x (no code).
+# Command (from smartcontracts/evm): env MATRIX_OUT=<git-ignored scratch dir> ONCHAIN_PQZ=offchain MATRIX_GROUPS=pqzpool
+#   LOCAL_PQ_RPC=http://10.76.25.10:8545 COPY_SUBNET=10.76.25 PQZ_SET=n2304-kmax4096 RPC_SCAAS_TESTNET=http://127.0.0.1:9
+#   CAPPED_SLOT=3 PORT=18625 sh script/onchain/matrix.sh local
+#   then: python3 -I script/onchain/pqzpool.py split http://10.76.25.10:8545 <records-local-pqzpool-precompile.jsonl>
+#   (once during the run on the rows so far, once after it; the node keeps state for its last ~128 blocks only)
+# Teardown: matrix.sh stopped its anvil; copy.sh down (data kept, no -v, no wipe); no pqznoplug container left.
+
+## what needed the PQZ precompile on this path, and how it runs without it (ARCH-POS-0018, CTR-PQZ-0030)
+step | needed | now
+matrix.sh local, its own copy (COPY=...) | the plugin image and genesis.pqz0.json (engine.Pqz) | not used: the stock copy above, given by LOCAL_PQ_RPC (an existing switch); matrix.sh unchanged
+pqzpool.py main, PQ_TEST_PROFILE_JSON | the SCaaS testnet's ownPrecompiles (ML-DSA wrappers) | --offchain-only probes OP_SELFTEST; unanswered: no profile, ML-DSA-44/-65 on the cached key (MldsaVerifier, caps 4,250,000 / 5,950,000)
+e2e.py section 1: OP_SELFTEST read, PqzKeyVerifier, the 0x0142 kind | the precompile (the verifier's constructor probe) | E.NO_PQZ (existing): none of the three; pq_verifiers.py skipped PqzKeyVerifier by itself ("no PQZ precompile")
+e2e.py releases' deps [PqzKeyVerifier, sink] | the verifier above | E.ZERO_DEP (existing): deps [0, sink]; kind 5's proven-key wait (PWR-0016) does not apply on a zero verifier
+e2e.py section 2: holders by R_REG (one call or storePqzPop), dave, erin, the 0x0142 lists | the 0x0142 verifier | E.AFTER_RELEASES (existing) = pqzpool.unproven: alice, bob, aud, carol register ML-DSA-65 + pqz-mlwe key + KEM v0 with the R_REG proof's hash, proof not sent (pqzKeyOf: version 0, unproven; uaCount(0x0142) = 0); then the group's flows (on_deploy)
+the O tokens' pool rows (pool_e2e, pqzpool) | none (OFFCHAIN: PqzVerdict, the tree hash in software, no op 15 probe) | unchanged; now shown on a chain without the precompile
+contracts | - | no contract lacks the path; none changed
+
+step | commit | rc | counts
+matrix.sh local ONCHAIN_PQZ=offchain MATRIX_GROUPS=pqzpool (stock node) | b4a7b17ca + pqzpool.py | 0 | deploy (anvil) ok 137 txs; pqzpool ok txs 178/178, calls 128/128, negatives 93/93 (2,126 s); summary exit 0
+pqzpool.py split (after the run) | this commit | 0 | 108 transactions above 2^24, 108 fit, 0 SPLIT_UNREAD, 0 FINDING
+
+## per record file (records-local-pqzpool-precompile.jsonl: 399 records, status 1: 306, status 2 (refused as expected): 93, status 0: 0)
+records | txs | status 1 | calls ok | negatives
+pqzpool-precompile (offchain-only, stock node) | 178 | 178 | 128 / 128 | 93 / 93
+# the O tokens (O-k4, O-k5, O-k12, O-k13; 13 stage rows each): 48 row transactions, all status 1. 10 txs fewer than the
+# plugin run (188): no PqzKeyVerifier, and the four holders alone in place of e2e's section 2.
+# FAIL rows: none (pqzpool-precompile-local.log: "result: 0 failure(s)").
+# Coverage rows of the four PQZ kinds (state-changing called / reached / views reached), as on the plugin copy:
+tokens | NormalPqzToken | 187 | 72 | 11 / 11 / 32
+tokens | WrappedPqzToken | 233 | 98 | 10 / 10 / 32
+tokens | NormalPqzRegulatedToken | 211 | 88 | 11 / 11 / 32
+tokens | WrappedPqzRegulatedToken | 257 | 114 | 10 / 10 / 32
+
+## the split (EIP-8037), every transaction above 2^24 = 16,777,216, each alone in its block
+# Reading: ragequitfit.split on the receipt, the block and trace_transaction. On this stock node the trace's frames count
+# the REGULAR gas only: intrinsic 15,000 + calldata + the top frame's gasUsed is the standard term, and receipt =
+# standard + state exactly, block = max(standard, state, calldata floor) = the state here. (public_wraps_e2e.py's reading,
+# a trace that counts the state gas in its frames, holds on the plugin image, not on this node: O-k4 NOTE-OUT's trace sum
+# is 4,746,555 against a receipt of 26,261,415.) The top frame was given 2^24 less the intrinsic gas (13,313,916 on O-k4
+# NOTE-OUT): the node caps the regular gas at 2^24 and draws the state gas from the limit above it.
+# Checks: regular = max(standard, calldata floor 15,000 + 64 a byte) <= 2^24 (EIP-7825, EIP-7976); standard + state <=
+# the block's gas limit (inclusion).
+# The O-token rows (20; trace read for all: 17 in the pass after the run, O-k4 rows 0, 2, 4 in the pass during it, the
+# same figures). Columns: row | block | receipt | standard | state | calldata floor | block gas limit | verdict
+O-k4 row 0 step 1 (op 1, pqz_prove) | 383 | 30,289,468 | 7,893,328 | 22,396,140 | 4,572,056 | 137,567,488 | fits
+O-k4 row 2 step 1 | 392 | 29,986,245 | 7,981,785 | 22,004,460 | 4,572,056 | 136,363,123 | fits
+O-k4 row 4 step 1 | 398 | 29,886,400 | 7,979,860 | 21,906,540 | 4,567,960 | 135,566,076 | fits
+O-k4 row 9 LINK (op 14) | 414 | 25,506,621 | 4,519,611 | 20,987,010 | 14,003,096 | 133,463,325 | fits
+O-k4 row 8 NOTE-OUT (op 11) | 417 | 26,261,415 | 4,746,555 | 21,514,860 | 13,925,272 | 133,072,706 | fits
+O-k5 row 0 step 1 | 428 | 30,282,872 | 7,886,732 | 22,396,140 | 4,570,008 | 131,650,189 | fits
+O-k5 row 2 step 1 | 435 | 29,986,308 | 7,981,848 | 22,004,460 | 4,572,056 | 130,752,878 | fits
+O-k5 row 4 step 1 | 441 | 29,886,471 | 7,979,931 | 21,906,540 | 4,567,960 | 129,988,624 | fits
+O-k5 row 9 LINK | 459 | 25,498,821 | 4,511,811 | 20,987,010 | 13,966,232 | 127,722,562 | fits
+O-k5 row 8 NOTE-OUT | 462 | 26,270,326 | 4,755,466 | 21,514,860 | 13,945,752 | 127,348,744 | fits
+O-k12 row 0 step 1 | 473 | 30,291,423 | 7,895,283 | 22,396,140 | 4,570,008 | 125,987,416 | fits
+O-k12 row 2 step 1 | 480 | 29,989,041 | 7,984,581 | 22,004,460 | 4,570,008 | 125,128,703 | fits
+O-k12 row 4 step 1 | 486 | 29,891,904 | 7,985,364 | 21,906,540 | 4,570,008 | 124,397,324 | fits
+O-k12 row 9 LINK | 502 | 25,486,011 | 4,499,001 | 20,987,010 | 13,925,272 | 122,467,812 | fits
+O-k12 row 8 NOTE-OUT | 505 | 26,272,618 | 4,757,758 | 21,514,860 | 13,953,944 | 122,109,374 | fits
+O-k13 row 0 step 1 | 514 | 30,294,337 | 7,898,197 | 22,396,140 | 4,570,008 | 121,040,343 | fits
+O-k13 row 2 step 1 | 521 | 29,984,934 | 7,980,474 | 22,004,460 | 4,570,008 | 120,215,349 | fits
+O-k13 row 4 step 1 | 527 | 29,891,430 | 7,984,890 | 21,906,540 | 4,570,008 | 119,512,689 | fits
+O-k13 row 9 LINK | 545 | 25,490,484 | 4,503,474 | 20,987,010 | 13,925,272 | 117,429,255 | fits
+O-k13 row 8 NOTE-OUT | 548 | 26,273,318 | 4,758,458 | 21,514,860 | 13,941,656 | 117,085,563 | fits
+# Highest regular figure of the O rows: LINK's calldata floor 14,003,096 (218,564 B of calldata), 2,774,120 below 2^24;
+# the floor reaches 2^24 at 261,909 B. Highest standard term 7,985,364 (step 1). State 20,987,010-22,396,140, receipts
+# 25.5-30.3 M: each over 2^24 only by its state gas.
+# The other 88 above 2^24 (the deploy and the holders; trace read where the node still held the block's state, else the
+# side at most 2^24 names the standard term). Columns: group | txs | max standard | max floor | max state | max receipt |
+# min block gas limit | verdict
+deploy (libraries, faces, releases, registry, factory, router, sink) | 60 | 1,057,388 | 3,002,712 | 54,197,190 | 54,803,462 | 152,877,020 | 60 fit (one, PqzWrappedLib 16,916,999, with both parts at most its block's 16,715,250: unnamed, both <= 2^24)
+cacheExpandedKey (ML-DSA-65 parts 0, 1) | 8 | 9,082,446 | 148,376 | 33,282,090 | 42,364,536 | 148,461,091 | 8 fit
+register (holder, unproven key) | 4 | 6,712,015 | 1,672,088 | 40,742,370 | 47,451,640 | 148,171,273 | 4 fit
+setPqzScopedKey (the O tokens' holder records) | 16 | 6,524,034 | 1,446,808 | 28,679,850 | 35,203,884 | 139,734,904 | 16 fit
+# Findings for the owner: none. No row has regular gas above 2^24 or regular + state above its block's gas limit.
+# Full output (git-ignored): the scratch run dir's matrix-local.log, pqzpool-precompile-local.log, the records, and the
+# split passes split-snap1.txt / split-final.txt.
