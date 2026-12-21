@@ -437,6 +437,25 @@ EIPs (the SCaaS testnet runs Amsterdam without EIP-7954, on purpose).
     gives none. A check passes only when a strict majority of the listed nodes give the verdict "passes"; anything
     else refuses the run under the check's name. It is the strict-majority rule applied to verdicts, not unanimity.
 
+<a id="rpc-identity-window"></a>
+**The chain's identity after the gate (owner 2026-12-22).** An RPC that reports another chain id or another block-0
+hash during a run than it reported at the gate is an untrusted RPC. The defence is
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): a list of nodes with the strict-majority option, or an RPC the
+operator trusts. It is no further check in the tooling.
+
+- **The gate identifies the chain once**: the pair (chain id, block 0) an entry passes, else the pair its first node
+  names.
+- **The tooling reads the pair again before a send where that is cheap**, and refuses `FORK_GATE_CHAIN` on another
+  pair: the chain step (every node of the send list, then each node before its own one attempt), the shared sender
+  `fork_live_gate.recipients` (`deploy_pqchatstore.py` sends through it), `script/pqz/e2e.py` before every attempt of
+  a signed transaction, and `deploy.sh evm` on its RPC before each forge batch. The other senders of KP-23 pass the
+  gate and read the pair no second time; nothing requires them to.
+- **The window between a check and the HTTP write that follows it is not closed, and nothing here claims it is.** A
+  check and a send are two requests. A backend that moves to another chain with the same chain id inside that window
+  (another block 0, so a copy of a test chain) takes the signed transaction; this is accepted as the operator's
+  trust in its RPC, not a defect, for every kind and every sender. A chain with another chain id is not reached:
+  the chain id is in the signature (EIP-155).
+
 `forkcheck.py` and `test/forkcheck/cases.json` hold no reusable case for either EIP (the facts above): both checks
 are new code beside `set-gate`, the first reusing the probe contract.
 
@@ -469,8 +488,8 @@ Tests. Zero sends asserted on every refusal.
 
 **Zether (ruling 2).** KP-23 makes EIP-2537 present on every EVM deploy target, so
 Zether needs no declaration of its own. ARCH-POS-0046 is the Zether-specific name beside it, for a forge run that
-still meets a failing probe (a bare `forge script` outside KP-23's entries, or a chain that changes between the gate
-and the forge step).
+still meets a failing probe (a bare `forge script` outside KP-23's entries, or an RPC that moves to another chain
+after the gate, which is the accepted window [above](#rpc-identity-window) and no case of Zether's alone).
 
 - **KP-16. Derived, not listed.** Whether a chain has EIP-2537 is what the live probe answers. No list of chains or
   kinds exists for Zether, `disabledKinds` gains no Zether entry, and no deploy code reads the profile's `eip2537`,
