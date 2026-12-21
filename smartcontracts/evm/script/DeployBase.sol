@@ -548,6 +548,14 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
         if (!_isTestChain(block.chainid)) return ("", "", false);
         j = _runtimeProfile();
+        // review D-4 (KP-2): a profile's genesisHash is 32 bytes of 0x-hex, else refused by name as deploy.sh and the chain
+        // step refuse it (a short one matched no chain and the profile was dropped silently, the flags deciding)
+        if (bytes(j).length != 0 && vm.keyExistsJson(j, ".genesisHash")) {
+            require(
+                bytes(vm.parseJsonString(j, ".genesisHash")).length == 66,
+                "PQ_PROFILE_GENESIS: the run-time profile's genesisHash is not 32 bytes of 0x-hex"
+            );
+        }
         if (
             bytes(j).length == 0 || !vm.keyExistsJson(j, ".chainId") || !vm.keyExistsJson(j, ".genesisHash")
                 || vm.parseJsonUint(j, ".chainId") != block.chainid

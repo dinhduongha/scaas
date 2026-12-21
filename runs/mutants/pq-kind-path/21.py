@@ -154,6 +154,15 @@ TASKS["21"] = [
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
         "test result: FAILED",
     ),
+    (
+        "p3-d4-forge-genesis-unchecked",
+        [("smartcontracts/evm/script/DeployBase.sol",
+          '        if (bytes(j).length != 0 && vm.keyExistsJson(j, ".genesisHash")) {\n',
+          '        if (false) {\n')],
+        "cd smartcontracts/evm && FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test "
+        "--match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_genesis_in_forge",
+        "[FAIL",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's

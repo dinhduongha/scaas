@@ -1257,6 +1257,32 @@ contract UADeployTest is Test {
         assertTrue(decl && pre[1] && at[1] == address(0x13), "a Draft number passes the check");
     }
 
+    /// Review D-4 (KP-2): `DeployBase` refuses a run-time profile whose `genesisHash` is not 32 bytes of 0x-hex,
+    /// `PQ_PROFILE_GENESIS`, as `deploy.sh` and the chain step do, with no registry transaction (such a profile matched
+    /// no chain and was dropped silently, the flags deciding: a bare forge run). Positive control: the 32-byte one
+    /// deploys.
+    function test_kp2_profile_genesis_in_forge() public {
+        vm.pauseGasMetering();
+        string memory soft = vm.replace(
+            _decl65(DECL),
+            string.concat('{"path":"precompile","address":"', vm.toString(DECL), '","source":"pq-kind-path test"}'),
+            '{"path":"cache"}'
+        );
+        string memory ok = _kpProfile(31337, G_COPY, soft, "");
+        (bool done,, uint256 acc) = _regWithProfile(31337, G_COPY, ok);
+        assertTrue(done && acc > 0, "positive control: the 32-byte genesisHash deploys");
+        string[2] memory bad = ["", "0x1234"];
+        for (uint256 i; i < bad.length; ++i) {
+            string memory prof = vm.replace(
+                ok,
+                string.concat('"genesisHash":"', vm.toString(G_COPY), '"'),
+                string.concat('"genesisHash":"', bad[i], '"')
+            );
+            (bool r, bytes memory ret, uint256 c) = _regWithProfile(31337, G_COPY, prof);
+            _kpRefused(r, ret, c, "PQ_PROFILE_GENESIS", string.concat("genesisHash ", bad[i]));
+        }
+    }
+
     /// KP-3, KP-5, KP-6: `mldsa65` declared `precompile` at a non-`5caa` address (its stand-in answering "no code" through
     /// the harness's code read): its wrapper bound to the declared address at the precompile cap, the four others on
     /// software, no own or other address called; both flags `off` change nothing (neither flag is read).

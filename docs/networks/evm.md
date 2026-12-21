@@ -350,7 +350,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
     so the sender applies the table's check to it and `DeployBase` refuses the same cases on the profile it reads.
     `deploy.sh` and the chain step also refuse, before any send, a non-empty profile text that is no JSON object,
     `PQ_PROFILE_JSON`, and a `genesisHash` that is not 32 bytes of hex, `PQ_PROFILE_GENESIS` (such a profile
-    matches no chain and would be dropped silently, the flags deciding; review A-4, D-4, D-5).
+    matches no chain and would be dropped silently, the flags deciding); `DeployBase` refuses the second by the same
+    name, so a bare forge run does too (review A-4, D-4, D-5).
   - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
     round (the spec's §9); until then the `PQZ` self-test, the P-256 probe and `eip2537` decide as built.
   - **What each listed chain declares today** (BUILT data, read at `b4a7b17ca`; `eip2537` and `disabledKinds` are in
