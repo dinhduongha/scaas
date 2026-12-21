@@ -616,6 +616,12 @@ PQ5 = (  # name, kind, pq_signatures.json row, ML-DSA cache parts (PqUA.mldsaPar
 )
 
 
+def left_out(dep, name):
+    """pq-kind-path KP-3: the deploy's fit rule left the kind out (`<kind>_path` `not installed`); pqkinds skips it, as
+    smartcontracts/evm/script/onchain/verifiers.py does (review D-7)."""
+    return dep.get(f"{name}_path") == "not installed"
+
+
 def cmd_pqkinds(a):
     """Pool L2 plan U5 (fndsa-precompile FP-11): the five PQ verify kinds on a deploy (`--deploy`, its JSON): each by its
     named field `<kind>_verifier`, `KIND()` and `PRECOMPILE()` against `<kind>_path`, the registry's `verifierOf`; then a
@@ -647,6 +653,9 @@ def cmd_pqkinds(a):
 
     rows = 0
     for name, kind, row, parts in PQ5:
+        if left_out(dep, name):
+            log(f"skip  {name}: not installed (cap {dep.get(f'{name}_cap')}, budget {dep.get(f'{name}_budget')})")
+            continue
         v = dep.get(f"{name}_verifier")
         if not v:
             check(False, f"{name}: the deploy JSON names no {name}_verifier")

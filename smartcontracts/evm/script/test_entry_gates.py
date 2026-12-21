@@ -175,6 +175,19 @@ def copy_e2e_gated():
         assert "eth_getTransactionCount" not in [m for m, _ in n.calls]
 
 
+def copy_pqkinds_skips_not_installed():
+    """Review D-7 (KP-3): the copy e2e's pqkinds skips a kind the deploy's fit rule left out (`<kind>_path`
+    `not installed`), as script/onchain/verifiers.py does, and checks every other kind."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location("copy_e2e", os.path.join(ROOT, "pqz-core/nethermind/chain/e2e.py"))
+    CE = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(CE)
+    assert CE.left_out({"mldsa87_path": "not installed"}, "mldsa87")
+    for dep in ({"mldsa87_path": "cache"}, {"mldsa87_path": "precompile 0x14"}, {}):
+        assert not CE.left_out(dep, "mldsa87"), dep
+
+
 # ---- opt-in, local: anvils
 
 
@@ -272,6 +285,7 @@ CASES = (
     mldsa_on_gated,
     sched_fund_gated,
     copy_e2e_gated,
+    copy_pqkinds_skips_not_installed,
     shell_entries_on_anvil,
     e2e_sender_on_anvil,
 )

@@ -125,6 +125,13 @@ TASKS["21"] = [
         "python3 -I smartcontracts/evm/script/test_send_sites.py refusals_each_way",
         "AssertionError",
     ),
+    (
+        "p3-d7-not-installed-checked",
+        [("pqz-core/nethermind/chain/e2e.py", '    return dep.get(f"{name}_path") == "not installed"\n',
+          '    return False\n')],
+        "cd smartcontracts/evm && python3 -I script/test_entry_gates.py copy_pqkinds_skips_not_installed",
+        "AssertionError",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's
