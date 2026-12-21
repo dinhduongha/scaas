@@ -170,9 +170,9 @@ modify `.github/workflows/ci.yml` and `.github/ci_changes.py` (A-15).
   fails the test.
 - **CI runs the test on any change that can add a send site:** today `script/test_*.py` run in `contract-evm`,
   which `ci_changes.py` selects only for `smartcontracts/evm/` and three client paths (`ci_changes.py:59`), so a
-  broadcast added under `scaas-node/tests/` or `clients/` would not run it. The test runs in an always-on job, or
-  its job is selected by every path outside `docs/`; the selector's own test holds one such path (e.g. a file under
-  `scaas-node/tests/`).
+  broadcast added under `scaas-node/tests/` or `clients/` would not run it. The test (a static scan) runs in an
+  always-on job; a test of the CI layout shows that job runs it whatever paths changed (e.g. a change under
+  `scaas-node/tests/` alone).
 - The spec's list was read at `c793a1fd1`: a site found here that the spec does not place is classified by the
   spec's own three rules and named in the commit message; a site that fits none stops the task.
 
@@ -252,10 +252,11 @@ held); at `cancun` both names; at `amsterdam`, with and without `--enable-tx-gas
 `script/test_deploy_pqchatstore.py`, `script/test_send_sites.py`.
 
 **Required properties.**
-- **`deploy.sh evm`:** after `set-gate` and before the chain step and before any forge run (both arms of
-  `UA_GEN_BOOK`), the gate runs once over the chain step's node list (`TX_CAP_NODES`, default `NET`), with
-  `RPC_AGREE` mapped to `--rpc-agree`, naming `$C` and `$G0` (review focus 5), over `FOUNDRY_OUT`, into which it
-  first builds `script/UAPrecompileProbe.sol` (A-3). `set-gate` stays first: a chain whose
+- **`deploy.sh evm`:** after `set-gate` and before the chain step and before any forge run but the probe's build
+  (both arms of `UA_GEN_BOOK`), the gate runs once over the chain step's node list (`TX_CAP_NODES`, default `NET`),
+  with `RPC_AGREE` mapped to `--rpc-agree`, naming `$C` and `$G0` (review focus 5), over `FOUNDRY_OUT`. Before the
+  gate, `deploy.sh` builds `script/UAPrecompileProbe.sol` into `FOUNDRY_OUT` by its own forge command
+  (`script/release.sh forge`, the `"${RF[@]}" build` of the chain step), never another profile (A-3). `set-gate` stays first: a chain whose
   declared fork is not `amsterdam` is refused `FORKCHECK_SET_FORK` with no gate call (KP-24). A refusal stops the run before
   `feegate`, the book copy and any send, and restores nothing it did not touch.
 - **The chain step run alone** (`pq_verifiers.py` as `mldsaalt.sh` runs it) is an entry: its command line runs the
@@ -277,8 +278,9 @@ the sender's nonce 0; at `amsterdam` the existing runs pass the gate (CI's `depl
 was. A chain key whose declared fork is not `amsterdam` is refused `FORKCHECK_SET_FORK` with zero gate calls (the
 counting stub sees no `eth_call` or `eth_estimateGas`; KP-24). A local key (`local-…-testnet`) on an anvil at
 `osaka` is refused `FORK_NO_EIP8037`: the case that kills an exemption restored in a caller. Each refusal case
-asserts the refusal's name, not a non-zero exit alone. The send-site entries of these sites name their refusal
-test.
+asserts the refusal's name, not a non-zero exit alone. `deploy.sh evm` at `amsterdam` with a `FOUNDRY_OUT` that
+lacks the probe artifact passes the gate (the probe build's case). The send-site entries of these sites name their
+refusal test.
 
 - [ ] **Step 1 (red):** the refusal cases at `osaka`, and `deploy_pqchatstore.py local` asserting its anvil runs
   `amsterdam`. Seen red.
@@ -289,7 +291,7 @@ test.
   passed by another caller (the send-site test); `deploy_pqchatstore.py local` back at `cancun`; its fork refusal
   removed; the gate moved before `set-gate` (the `FORKCHECK_SET_FORK` case's zero-call count); the local and testnet
   exemption restored in `deploy.sh` and in `deploy_pqchatstore.py` (the local-key `osaka` case); the probe build
-  removed from `deploy.sh evm` (the clean-out-directory case).
+  removed from `deploy.sh evm` (the probe build's case).
 - [ ] **Step 4:** G-py; G-fmt; commit.
 
 ### Task 5: The gate in `script/pqz/`, `script/onchain/` and the copy's own e2e
@@ -438,7 +440,7 @@ file or `verify.json`; the selector's own test).
 - **Generated, then checked:** `--check` regenerates into memory and compares byte for byte; a class missing fails
   it; a test compares the file's class list with the generator's list of classes (both ways).
 - **Each refused ML-DSA row is refused by its class's check alone** (A-1): the generator holds a verify of its own
-  (FIPS 204 verify on the same primitives, its bytes checked against noble's `verify` on the valid rows) with one
+  (FIPS 204 verify on the same primitives, its answers equal noble's `verify` on the valid rows) with one
   switch per class (the `z` bound, the hint padding, the hint index order). For every `0` row it asserts, before
   writing, that the verify with all checks on refuses the row and the verify with exactly that row's class switched
   off accepts it. A wrong `w1`, a wrong hint mask or a second defect fails the generator, so a precompile that lacks
@@ -468,9 +470,10 @@ expected reading (the positive control of the expectations); every row's lengths
 **Required properties.**
 - **The run-time profile** (`PQ_TEST_PROFILE_JSON`) passes Task 8's check (the same function) before use; a malformed
   one refuses `CHAIN_ROW_PQ_PATHS` with zero reads past the profile. `deploy.sh evm` applies the same function to
-  `PQ_TEST_PROFILE` where it loads it (deploy.sh:242-245), before any forge run, in both arms of `UA_GEN_BOOK` (the
-  later generation runs no chain step): the duplicated key is refused there, since forge cannot see it (review focus
-  1).
+  the content of `PQ_TEST_PROFILE_JSON` once it is set, after its load from `PQ_TEST_PROFILE` (deploy.sh:242-245)
+  or as a caller exported it (`scripts/e2e-public-wraps-pqz.sh`, `pqzpool.py`, `ragequitfit.sh`), before any forge
+  run, in both arms of `UA_GEN_BOOK` (the later generation runs no chain step): the duplicated key is refused there,
+  since forge cannot see it (review focus 1).
 - **The declaration decides** on a declaring profile: a kind is sent a wrapper iff declared `precompile`, at the
   CREATE2 address computed from the declared address (never `0x…5caa` substituted); no activation is read; a
   software kind's address is never called.
@@ -481,10 +484,12 @@ expected reading (the positive control of the expectations); every row's lengths
 - **KP-22:** every row of the kind in the edge file is `eth_call`ed at the declared address at the pinned block under
   the kind's probe gas (`PqUA.probeGas` of the precompile cap); any answer but the expected reading is
   `PQ_EDGE_FAILED <kind> <row>`. The reading equals `PqUA.callBool`'s: success, exactly 32 bytes, the word 1; anything
-  else reads as false. Then the creation is simulated (`PQ_PROBE_FAILED <kind>` on a revert).
-- **KP-4, a wrapper already there:** KP-21 and every edge row still run for the kind (the spec: every row before any
-  send, per declared kind); then its two probe rows are `eth_call`ed at the declared address; a wrong answer is
-  `PQ_PROBE_FAILED <kind>`.
+  else reads as false.
+- **Order per kind (R1-1):** KP-21; then the probe: the creation's simulation for a fresh wrapper, or for a wrapper
+  already there (KP-4) its two probe rows `eth_call`ed at the declared address; a revert or a wrong answer is
+  `PQ_PROBE_FAILED <kind>`; then the edge rows (KP-22). So an address that answers no row (absent, or stopped
+  answering) is `PQ_PROBE_FAILED`, never `PQ_EDGE_FAILED`. The edge rows run on both paths (the spec: every row
+  before any send, per declared kind).
 - **Node list:** the code read and the edge calls go through the chain step's node-list reads (failover, or
   `--rpc-agree`'s strict majority per answer, ARCH-POS-0015), never a single node of its own.
 - **Sent = simulated:** the bytes sent are the bytes simulated, byte for byte.
@@ -499,9 +504,11 @@ a wrapper present over a precompile that stopped answering: `PQ_PROBE_FAILED`; s
 Draft-number declared address (`0x…12`) reaches KP-21 and KP-22 (review focus 3); KP-2 for the sender: one
 parametrised case over every refusal of Task 8 (and the valid row passing) through the run-time profile, each
 `CHAIN_ROW_PQ_PATHS` with zero reads past the profile, the duplicated key among them (review focus 1); `deploy.sh
-evm` with a duplicated-key `PQ_TEST_PROFILE` under `UA_GEN_BOOK` refused before any forge run; the reading (A-11): a
+evm` under `UA_GEN_BOOK` with a duplicated-key profile refused before any forge run, once given as
+`PQ_TEST_PROFILE` and once exported as `PQ_TEST_PROFILE_JSON`; the reading (A-11): a
 `1` row answered by 64 bytes whose first word is 1, or by the word 2: refused; a `0` row answered by the word 2 or
-by empty return data: passes; a wrapper already there over a stand-in lax on one `0` row: `PQ_EDGE_FAILED` (A-10);
+by empty return data: passes; a wrapper already there over a stand-in lax on one `0` row and right on both probe
+rows: `PQ_EDGE_FAILED` (A-10);
 under `--rpc-agree` with three nodes: two "no code" and one "code" passes KP-21, the reverse refuses, and an edge
 answer that differs per node follows the majority (A-9); KP-8: every existing case unchanged.
 
@@ -624,8 +631,11 @@ no software row exists, as built).
   verifier-path row;
 - a Falcon row with no verifier path is a `solidity` row;
 - a kind on Solidity takes only `solidity` rows, never a `precompile` row (the under-quote KP-13 removes); a kind on
-  a precompile takes its `precompile` row where one exists, else its `solidity` row (dearer: the safe side, today's
-  answer);
+  a precompile takes its `precompile` row where one exists, else its `solidity` row (today's answer). Its bound
+  (R1-2): it is safe only while the precompile path costs no more than the Solidity row (2,356,000 and 4,825,000
+  with margin), and a Falcon precompile may cost up to the kind's cap (`CAP_FNDSA512` 2,500,000, `CAP_FNDSA1024`
+  5,250,000); a precompile priced in that band is under-quoted and a self-relay runs out of gas (gas lost, nothing
+  else). No listed chain is in that band; a chain that is gets its measured `precompile` row (KP-14);
 - the row parser accepts `solidity` where a verifier path is read; `gas/generate.py`, `inputs.json`,
   `reference/UARegistry.json` and `gas-8037-table.json` stay unchanged (`generate.py --check` byte-identical), so no
   quote pin moves; a moved pin is a finding.
@@ -681,16 +691,18 @@ Output: `smartcontracts/evm/runs/<date>-pq-kind-path-copy.txt`. Local only, by h
 - [ ] **Step 2:** a run-time profile declaring `mldsa65` `precompile` at `0x…5caa0013` (the address the client
   serves) and the four others on software; `deploy.sh evm` on the copy, neither half replaced: the live gate passes
   (both checks named in the log), KP-21 and every edge row of `mldsa65` pass, one wrapper is created, the deploy JSON
-  says `pq_path_source` `profile`, and one `mldsa65` UA verify goes through the wrapper (receipt).
-- [ ] **Step 3:** `copy.sh down` (no `-v`); the record: image, genesis hash, commit, the gate's line, the wrapper
-  address, the receipts; and the `amsterdam` positives of Task 5's PQZ entries (`pqz/e2e.py`,
-  `pqz-core/nethermind/chain/e2e.py`, `mldsa_on_pqz.py`) on the same copy, each gate line in the record; commit.
+  says `pq_path_source` `profile`, and one `mldsa65` UA verify goes through the wrapper (receipt). Then, on the same
+  copy, the `amsterdam` positives of Task 5's PQZ entries (`pqz/e2e.py`, `pqz-core/nethermind/chain/e2e.py`,
+  `mldsa_on_pqz.py`), each gate line kept for the record.
+- [ ] **Step 3:** `copy.sh down` (no `-v`); the record: image, genesis hash, commit, the gate's lines, the wrapper
+  address, the receipts; commit.
 
 ### Task 20: Docs, status
 
 - [ ] Status tags move to BUILT where code and tests now exist, each naming its tests and commit:
   `accounts.md#pq-kind-path`, `evm.md#pq-paths` and `#fork-live-gate`, `zether.md#zether-no-eip2537`,
-  `scaas-sdk.md#pq-kind-path`, `ops.md#pq-kind-path` (the check's result), the Status lines of NET-EVM-0006,
+  `scaas-sdk.md#pq-kind-path` (with Task 16's Falcon fall-back and its bound), `ops.md#pq-kind-path` (the check's
+  result), the Status lines of NET-EVM-0006,
   ARCH-POS-0046, ARCH-POS-0044, CTR-UA-0069 (their Change lines); the BUILT texts that change with the build:
   [hedera.md](../../networks/hedera.md) (`deploy.sh hedera` refused `FORK_NO_EIP2537`) and
   [pqchat.md](../../contracts/pqchat.md) (the `cancun` gate gone); `evm.md`'s NET-EVM-0011 anvil line if Task 1 or 3
@@ -706,8 +718,7 @@ Output: `smartcontracts/evm/runs/<date>-pq-kind-path-copy.txt`. Local only, by h
   ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)).
 - [ ] **Local runs CI does not do:** each harness's refusal case at `osaka` and its run at `amsterdam` (Task 6's
   list) where CI does not run it; the opt-in anvil cases of Tasks 3 to 5 (the gate at `osaka`, `cancun` and
-  `amsterdam` with and without `--enable-tx-gas-limit`; the entries' `osaka` refusals), unless Task 2's CI change runs
-  them in `contract-evm`, which has anvil; Task 5's `amsterdam` positives on anvil (the `script/onchain/` groups
+  `amsterdam` with and without `--enable-tx-gas-limit`; the entries' `osaka` refusals); Task 5's `amsterdam` positives on anvil (the `script/onchain/` groups
   through `matrix.sh` on an anvil at `amsterdam`, `public_wraps_e2e.py`); `docker/e2e.py` through `deploy.sh evm`;
   the Soroban localnet harness `e2e-ua-portable-local.sh`; Task 19's copy run, with Task 5's PQZ positives, if a
   later task changed the deploy path or an entry after it. One summary in `runs/<date>-pq-kind-path-local.txt`.
