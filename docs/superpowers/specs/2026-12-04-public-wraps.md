@@ -441,7 +441,9 @@ another contract.
    to an older one): `VersionUnknown(tokenKind, 0)` on a chain with no release of the kind. Then the reserve of PWR-0013:
    a `staticcall` of the release implementation's `publicWrapGas()` with a fixed 30,000 gas, made only when the gas for
    that whole stipend is present (`ProbeGasLow`, the factory's `_supports` rule: the answer never depends on the
-   sender's gas). A call that fails, or returns anything but exactly one 32-byte word, is
+   sender's gas). The floor is measured after the implementation's address is read and its account accessed (review
+   Codex A-1, owner 2026-12-21): those cold charges come before `gasleft()`, so at the floor the read gets its whole
+   30,000. A call that fails, or returns anything but exactly one 32-byte word, is
    `PublicWrapUnsupported(tokenKind, version)`: the release predates the hook (no pool release yet), and the entry
    refuses it (PWR-0011).
 3. **Gas.** If `gasleft() < reserve`, the entry **stops**: for this `d` and every later one it calls no hook and
@@ -634,6 +636,8 @@ ever. The first pool release of kinds 3 and 5 is **UNAUDITED** until an audit ro
 - `U` is a token of this factory of a confidential kind (2, 3, 4, 5, 10–13, by the factory's `versionOf`): revert
   `UnderlyingConfidential(U)`; a public wrap of a confidential token is a second cap and a nesting with no use.
 - `D`: 18 for the native coin, else `decimals()` by `_addLeg`'s rule (one word `≤ 255`), else `DecimalsUnreadable`.
+  The hook copies at most one word of the answer and checks `returndatasize()` apart (exactly 32 bytes; review Codex
+  A-3, owner 2026-12-21): an oversized successful answer is `DecimalsUnreadable`, never copied whole.
   The hook makes no code check of its own: an address without code answers the read with no data, so a code-less `U`
   ends here, `DecimalsUnreadable`, bubbled by PWR-0005 step 4.
 - `D < d`, or `D − d > 28` (`10^29 > 2^96 − 1`, `RateInvalid` at the leg): empty. So an underlying of 2 decimals has
@@ -900,11 +904,16 @@ built kind 3 creation measures 6,291,858 gas, its reserve 7,865,000), a PQZ call
   No `eth_estimateGas` (it ends at the lowest limit that does not revert, which is one creation), no fallback limit,
   and no gas figure in SDK or node code.
   1. **Direct send** (the SDK or a wallet with a native account; the node's unsigned row): simulate and send at
-     2^24, or at the chain's `tx_gas_cap` or the cap where lower; a caller may name more, up to the block gas limit
-     where the regime allows it. The repeat, and when it stops, are PWR-0005's (a simulated `PublicWrapsComplete`: a
-     place can stay zero for ever, so "while some are missing" is not the test). Unused gas is not charged, but
-     the underlying's code runs at this limit, so a hostile one can consume all of it: a wallet shows the limit
-     before it sends for an underlying it has no record of.
+     2^24, or at the chain's `tx_gas_cap` or the cap where lower; a wallet that builds its own transaction may name
+     more, up to the block gas limit where the regime allows it. The repeat, and when it stops, are PWR-0005's (a
+     simulated `PublicWrapsComplete`: a place can stay zero for ever, so "while some are missing" is not the test).
+     Unused gas is not charged, but the underlying's code runs at this limit, so a hostile one can consume all of it.
+     **The SDK's create call is the caller's word on gas** (owner 2026-12-21, review E-5 = C-5 = Codex C-2 = Codex
+     E-9): `create_public_wraps` takes no gas field and has no prepare step; the SDK chooses each send's limit as
+     above, lowered to what the payer's balance covers at the fee (`min(cap, balance / fee)`), over at most three
+     sends. The earlier sentence "a wallet shows the limit before it sends for an underlying it has no record of"
+     does not apply to this entry: the caller's request to create the wraps accepts that bound, which is the
+     entry's whole exposure (three sends at most, each at most the cap), so no per-send figure is asked for.
   2. **Step-down, for a client's own direct transaction only** (controller call, owner may override). If the
      simulation runs out of gas, or reverts with no data (an empty revert counts as out of gas: a creation started
      at the reserve and could not finish), the client lowers the limit by one `PUBLIC_WRAP_GAS` and simulates again,

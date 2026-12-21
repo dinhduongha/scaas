@@ -24,8 +24,9 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   reservoir). The constant is a literal of the release's source, per set by `PqzSet.NAME`, never a set parameter: an
   ordinary gas pin, old → new, held by one forge test that measures one creation and asserts `PUBLIC_WRAP_GAS ≥
   measured × 1.25`. **The sender chooses the gas; neither the contract nor the node searches for a limit.** A direct
-  send goes out at 2^24, or at the chain's `tx_gas_cap` or the cap where lower, and the caller may name more up to
-  the block gas limit (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
+  send goes out at 2^24, or at the chain's `tx_gas_cap` or the cap where lower, and a sender that builds its own
+  transaction may name more up to the block gas limit (the SDK takes no gas figure from its caller: the create call is
+  the caller's word on gas, owner 2026-12-21, PWR-0013 rule 1) (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
   the lane's `max_gas_per_tx`, and what the sender's balance and choice allow; the regime is the node's per-chain
   reading), with no `eth_estimateGas`; a client's own direct transaction steps down by
   one reserve on an out-of-gas simulation, at most 3 tries (a controller call). A reserve above 2^24 means no
