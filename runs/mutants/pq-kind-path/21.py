@@ -201,3 +201,65 @@ TASKS["21a"] = [
         "Failed Edge_rows_through_the_precompile",
     ),
 ]
+
+# Task 21b: the re-review R1 rows (scratchpad STATUS "Re-review R1": R1-E-7, R1-2, R1-3, R1-A-9, R1-D-11, R1-S-6), one
+# mutant per new check, each killed by its test
+TASKS["21b"] = [
+    (
+        "r1-e7-node-pair-unchecked-in-read",
+        [(_PV, "        if pair is not None and (cid, block0) != (pair[0], pair[1].lower()):\n",
+          "        if False:\n")],
+        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
+        "in run_bound_to_gated_pair",
+    ),
+    (
+        "r1-e7-e2e-pair-dropped",
+        [(f"{S}/pqz/e2e.py", 'dict(os.environ, PQ_VERIFIERS="kinds"), PAIR[RPC])  # the gated pair\n',
+          'dict(os.environ, PQ_VERIFIERS="kinds"))\n')],
+        py("test_entry_gates.py", "e2e_sender_gated_once"),
+        "in e2e_sender_gated_once",
+    ),
+    (
+        "r1-2-send-to-whole-list",
+        [(_PV, '        send(on, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")\n',
+          '        send(nodes, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")\n')],
+        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
+        "in run_bound_to_gated_pair",
+    ),
+    (
+        "r1-3-trailing-flag-read-absent",
+        [(_PV, "        if o in a and a.index(o) + 1 >= len(a):\n", "        if False:\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r1-a9-deploy-sh-step-gates-again",
+        [(_PV, "    run(nodes, key, agree, pair=(int(chain), block0.lower()))\n",
+          "    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r1-a9-deploy-sh-runs-the-cli",
+        [("smartcontracts/scripts/deploy.sh",
+          "python3 -I -c 'import sys; sys.path.insert(0, \"script\"); import pq_verifiers as P; P.deploy_sh(sys.argv[1:])' ",
+          "python3 -I script/pq_verifiers.py ")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r1-d11-genesis-not-required",
+        [("smartcontracts/evm/script/DeployBase.sol",
+          '                vm.keyExistsJson(j, ".genesisHash") && _isHash(bytes(vm.parseJsonString(j, ".genesisHash"))),\n',
+          '                !vm.keyExistsJson(j, ".genesisHash") || bytes(vm.parseJsonString(j, ".genesisHash")).length == 66,\n')],
+        "cd smartcontracts/evm && FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test "
+        "--match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_genesis_in_forge",
+        "[FAIL",
+    ),
+    (
+        "p3-s6-precompiled-any-verifier",
+        [("clients/scaas-sdk/src/line.rs", "            .is_ok_and(|p| p != Address::ZERO)", "            .is_ok()")],
+        "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
+        "test result: FAILED",
+    ),
+]

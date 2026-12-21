@@ -1,0 +1,10 @@
+# 21b mutants at commit ee40c2a7d (name | outcome | test)
+r1-e7-node-pair-unchecked-in-read | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+r1-e7-e2e-pair-dropped | killed | python3 -I script/test_entry_gates.py e2e_sender_gated_once
+r1-2-send-to-whole-list | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+r1-3-trailing-flag-read-absent | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r1-a9-deploy-sh-step-gates-again | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r1-a9-deploy-sh-runs-the-cli | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r1-d11-genesis-not-required | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_genesis_in_forge
+p3-s6-precompiled-any-verifier | killed | ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
