@@ -6,3 +6,6 @@ message-33 | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scr
 second-defect | killed | node gen_pq_edge.mjs --check
 expand-mask-byte | killed | node gen_pq_edge.mjs --check
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 10 mutants at commit 62ff2798e (name | outcome | test)
+message-33 | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/PqPrecompileEdge.t.sol --match-test test_rows_lengths
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
