@@ -1209,10 +1209,11 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     answers `pk ‖ sig ‖ message` with one 32-byte word, 1 or 0, within the probe gas. One with another interface
     fails the probe, and so does one priced above `PqUA.probeGas` of the kind's precompile cap; the profile then
     declares the software path for that kind. `pqPaths` carries no cap of its own.
-  - **A declared address is a precompile, and is checked to be one.** Before the chain step simulates anything, for
-    each kind declared `precompile`, at one pinned block and with zero sends: the account at the declared address
-    holds no code, else `PQ_PRECOMPILE_HAS_CODE <kind>` (a deployed contract could answer the probe and accept more,
-    or change later); and the address gives the expected reading for every row of the kind in
+  - **A declared address is a precompile, and is checked to be one.** Before any send, for each kind declared
+    `precompile`, at one pinned block, in this order (review D-6): the code read, then the probe (the wrapper's
+    creation simulated, or its two probe rows called, below), then, once that passed, the edge rows. The account at
+    the declared address holds no code, else `PQ_PRECOMPILE_HAS_CODE <kind>` (a deployed contract could answer the
+    probe and accept more, or change later); and the address gives the expected reading for every row of the kind in
     `smartcontracts/vectors/ua/pq_precompile_edge.json`, else `PQ_EDGE_FAILED <kind>` naming the row. The rows are
     `pk ‖ sig ‖ 32-byte message` at the kind's lengths, as the wrapper sends them, one group per class in which a lax
     verifier forges or locks out. A row expected valid needs the 32-byte word 1; a row expected invalid needs any
@@ -1222,7 +1223,10 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     EIP-7623's floor to `eth_call`, as Nethermind does; found on the copy, `899527fce`). The expected readings are those of
     `MlDsa.sol` and `FnDsa.sol`, which a forge test runs over the same file; how each class's row is built is the
     [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s KP-22. `DeployBase` requires no code at the address
-    too, before any registry transaction. A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain
+    too, before any registry transaction. The edge rows are the chain step's alone: `DeployBase` accepts a declared
+    kind on the wrapper's code and no code at the declared address, and the wrapper's presence proves its two probe
+    rows only, so a bare `forge script script/Deploy.s.sol --broadcast` outside the chain step's entries installs the
+    kind with no edge row run (review E-3). A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain
     has one). The rows cannot prove two acceptance sets equal: the cost named in
     [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) stands.
   - **Fail closed per kind.** The chain step simulates the creation of each declared wrapper that is still missing,
@@ -1235,7 +1239,10 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     `cache` deploys one wrapper and two cached verifiers.
   - **The declaration is the path, not the fit.** Whether a kind is installed stays the built rule (`_pqKindFits`,
     `_cacheFits`), the same with and without `pqPaths`: a declared kind that does not fit the chain's budget is not
-    installed (owner 2026-12-21), and the deploy JSON says so, `<kind>_path` `not installed` with the cap and the budget. A profile
+    installed (owner 2026-12-21), and the deploy JSON says so, `<kind>_path` `not installed` with the cap and the budget.
+    The chain step reads no cap: it still simulates and sends such a kind's wrapper, and a failing probe there refuses
+    the run, `PQ_PROBE_FAILED`, though `DeployBase` would leave the kind out. Fail closed; the cost is that gas and that
+    refusal (review A-8). A profile
     declares all five kinds also where the chain's `disabledKinds` holds some of them.
   - **Every reader of the rule follows the declaration:** `DeployBase`, the chain step and the standalone PQZ e2e's
     `ml_path` give the same path and the same wrapper address for each kind. The `mldsaalt` group of the on-chain
@@ -1251,7 +1258,7 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
   - **The deploy JSON** also records which rule decided, `pq_path_source` (`profile` or `flags`); on `profile` each
     installed kind's `<kind>_path` equals the declaration, and `mldsa_precompile` and `fndsa_precompile` hold
     `profile`. A reader of those two fields takes `on` or `off` only and refuses another value or a missing field by
-    name.
+    name, `PQ_FLAG_FIELD`.
 - **The standalone PQZ e2e** (`script/pqz/e2e.py`, FP-13) builds its own generation-1 registry outside `DeployBase`: it
   calls the same sender, then applies the rule above through the sender's address function (`ml_path`): a candidate
   listed and active with the flag `on` gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`
@@ -2752,8 +2759,9 @@ commits to keep its own precompile.
 whatever answers there, and a book's `probe_draft_precompiles_owner` is no longer read. The owner-confirmed flag and the
 fuller probe of the text above left the build; their code is kept in `smartcontracts/evm/legacy/fndsa-precompile/`
 (backup; not built, not tested). No chain sets the flag.
-**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, not
-built).** The candidate rule below is the rule of a profile without `pqPaths`. A profile that declares `pqPaths` names
+**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch
+`pq-kind-path`, `81975228d` and `c0d2877e8`, `test_pq_verifiers.py` and `UADeploy.t.sol`'s
+`test_kp_declared_one_wrapper`; UNAUDITED).** The candidate rule below is the rule of a profile without `pqPaths`. A profile that declares `pqPaths` names
 each kind's path itself, and a kind declared `precompile` takes the declared address: the profile states where that
 chain serves the function. An address is still never probed because an EIP names it, and `probe_draft_precompiles` is
 still refused. A declared address may equal a Draft EIP's number (owner 2026-12-21): it is taken as declared, and the

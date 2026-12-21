@@ -82,7 +82,7 @@ layer, and the sections below link it, then state the properties the build must 
 
 ## 1. The chain profile: schema and validation (KP-1, KP-2)
 
-**Status: SPECIFIED.** Normative: [evm.md](../../networks/evm.md#pq-paths).
+**Status: BUILT on branch `pq-kind-path`: the check `f91727968` (`script/test_deploybook.py`), the other readers of the table `87ad291f4`; UNAUDITED (review D-2).** Normative: [evm.md](../../networks/evm.md#pq-paths).
 
 Required properties.
 
@@ -111,7 +111,7 @@ runs its own test over a fixture table that holds a declaring row, never the com
 
 ## 2. The deploy: `DeployBase`, the chain step, the deploy JSON (KP-3 to KP-8, KP-20)
 
-**Status: SPECIFIED.** Normative: [accounts.md](../../contracts/accounts.md#pq-kind-path); runbook:
+**Status: BUILT on branch `pq-kind-path`: the chain step `81975228d` (`script/test_pq_verifiers.py`), `DeployBase` `c0d2877e8` (`test/ua/UADeploy.t.sol`); UNAUDITED (review D-2).** Normative: [accounts.md](../../contracts/accounts.md#pq-kind-path); runbook:
 [evm.md](../../networks/evm.md#registry-line-deploy).
 
 Required properties.
@@ -168,7 +168,7 @@ byte-identical, and the size gate does not move.
 
 ## 3. The registry's verifiers and their probes (KP-9, KP-10, KP-21, KP-22)
 
-**Status: SPECIFIED; no contract change.** Normative: [accounts.md](../../contracts/accounts.md#pq-kind-path) and the
+**Status: BUILT on branch `pq-kind-path`, `0249df34d`; no contract change; UNAUDITED (review D-2).** Normative: [accounts.md](../../contracts/accounts.md#pq-kind-path) and the
 built rule above it.
 
 - **KP-9. The wrapper is unchanged.** `MldsaVerifier` and `FndsaVerifier` already take the candidate as a constructor
@@ -206,7 +206,7 @@ built rule above it.
     whole deploy with neither half replaced, the wrapper installed and one verify through it. A task of the plan,
     run by hand as the other copy runs are and recorded in `smartcontracts/evm/runs/`.
 - **KP-22. The edge rows are run at the declared address, by the deploy.** Two probe rows do not show a lax
-  precompile. `smartcontracts/vectors/ua/pq_precompile_edge.json` (**SPECIFIED**; generated, then checked) holds per
+  precompile. `smartcontracts/vectors/ua/pq_precompile_edge.json` (**BUILT**, `b2a1e0b78`; generated, then checked) holds per
   kind rows in the precompile's own layout, `pk ‖ sig ‖ 32-byte message` at the kind's lengths, which is all the
   wrapper ever sends (`PqUA`'s fixed split). Each row carries its expected reading. A `1` row expects one 32-byte
   word 1. A `0` row expects anything `PqUA.callBool` reads as false: the word 0, a revert, an empty answer or another
@@ -292,7 +292,7 @@ The operator's part is unchanged: a lane's gas cap covers the kind's cap on that
 
 ## 5. The SDK and its gas rows per chain (KP-12 to KP-14)
 
-**Status: SPECIFIED for KP-12 and KP-13 (a change of built code); PLANNED for KP-14 (data, after a declaring chain's
+**Status: BUILT for KP-12 and KP-13 on branch `pq-kind-path`, `b97546413` (UNAUDITED; review D-2); PLANNED for KP-14 (data, after a declaring chain's
 deploy).** Normative: [scaas-sdk.md](../../clients/scaas-sdk.md#pq-kind-path).
 
 - **KP-12. The SDK never takes a path from a profile.** It reads each kind's path from the deployed registry, as
@@ -318,7 +318,7 @@ Falcon kind.
 
 ## 6. The verifier service (KP-15)
 
-**Status: SPECIFIED (a check of built behaviour); the fix, if the check finds one, PLANNED.** Normative:
+**Status: BUILT (a check of built behaviour) on branch `pq-kind-path`, `754ca7e47` (`tests/usable.rs`'s `the_cache_follows_the_key_s_own_kind`): the check found no bug, so no fix; UNAUDITED (review D-2).** Normative:
 [ops.md](../../node/ops.md#pq-kind-path).
 
 - **KP-15. The verdict key follows its own kind's path.** The service's key (`mldsa65` by default, or `mldsa44`)
@@ -332,8 +332,10 @@ reverse): it asks for the cache in the first only; one case with an `mldsa44` ke
 
 ## 7. The live fork gate, and Zether without EIP-2537 (KP-16 to KP-19, KP-23 to KP-25)
 
-**Status: the live fork gate SPECIFIED, nothing built; the contracts' own Zether refusals and the registry's kind
-predicate BUILT (`test/zether/ZetherNoEip2537.t.sol`, `DeployBase`); the name `ZETHER_NO_EIP2537` SPECIFIED.**
+**Status: BUILT on branch `pq-kind-path`: the live fork gate `f287db164`, its senders `bf679b7a3`, `12f609223`,
+`b93320506` (the commits and tests in [evm.md](../../networks/evm.md#fork-live-gate)); the contracts' own Zether refusals
+and the registry's kind predicate as before (`test/zether/ZetherNoEip2537.t.sol`, `DeployBase`); the name
+`ZETHER_NO_EIP2537` `1a14b4d1c`; UNAUDITED (review D-2).**
 Normative: [evm.md, NET-EVM-0006's Change](../../networks/evm.md#fork-live-gate),
 [ARCH-POS-0046](../../decisions/ARCH-POS-0046.md) and [zether.md](../../contracts/zether.md#zether-no-eip2537).
 
