@@ -166,17 +166,43 @@ def edge_file_rows(name):
     return [(r["id"], r["expect"], bytes.fromhex(r["input"][2:])) for r in rows if r["kind"] == name]
 
 
+# The reading's caller: an init code `eth_call`ed with no `to`, the input appended. It STATICCALLs the address under the
+# probe gas, as the wrapper's own call runs it (not the transaction's gas: a top-level call would also pay the
+# input's intrinsic and EIP-7623 floor cost, which a node refuses below its floor, Nethermind among them), reverts when
+# the call fails, else returns 0x00 || the return data (the leading zero: no 0xEF first byte, EIP-3541).
+#   PUSH2 64 CODESIZE SUB DUP1 PUSH2 64 PUSH0 CODECOPY            the input to memory 0
+#   PUSH0 PUSH0 DUP3 PUSH0 PUSH20 <at> PUSH4 <gas> STATICCALL     staticcall(gas, at, 0, len, 0, 0)
+#   PUSH2 49 JUMPI PUSH0 PUSH0 REVERT JUMPDEST                    a failed call reverts
+#   PUSH0 PUSH0 MSTORE8 RETURNDATASIZE PUSH0 PUSH1 1 RETURNDATACOPY RETURNDATASIZE PUSH1 1 ADD PUSH0 RETURN
+READ_STUB_LEN = 64
+READ_GAS = 1 << 24  # the outer call's gas (EIP-7825's cap): the input's floor and the creation's own costs
+
+
+def read_init(at, gas, data):
+    """The init code of one reading (READ_STUB_LEN bytes), then the input."""
+    stub = (
+        bytes.fromhex("6100403803806100405f395f5f825f73")
+        + bytes.fromhex(at[2:])
+        + b"\x63"
+        + gas.to_bytes(4, "big")
+        + bytes.fromhex("fa610031575f5ffd5b5f5f533d5f60013e3d6001015ff3")
+    )
+    assert len(stub) == READ_STUB_LEN, len(stub)
+    return stub + data
+
+
 def reading(call, tag, at, data, gas):
-    """`PqUA.callBool`'s reading of one call: success, exactly 32 bytes, the word 1; anything else (a revert, another
-    length, another word) is 0. A node that fails is no answer (NodeFail upstream)."""
+    """`PqUA.callBool`'s reading of one call of `at` under `gas` (read_init's STATICCALL): success, exactly 32 bytes,
+    the word 1; anything else (a revert, another length, another word) is 0. A node that fails is no answer (NodeFail
+    upstream)."""
     try:
-        r = call("eth_call", [{"to": at, "data": "0x" + data.hex(), "gas": hex(gas)}, tag])
+        r = call("eth_call", [{"data": "0x" + read_init(at, gas, data).hex(), "gas": hex(READ_GAS)}, tag])
     except Rpc as e:
         if is_revert(e.err):
             return 0
         raise
-    r = F.data(r)
-    return int(len(r) == 66 and int(r, 16) == 1)
+    r = F.data(r)[4:]  # past 0x and the leading zero byte
+    return int(len(r) == 64 and int(r, 16) == 1)
 
 
 def flags(env):

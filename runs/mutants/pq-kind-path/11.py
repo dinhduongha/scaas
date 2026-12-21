@@ -87,8 +87,27 @@ TASKS["11"] = [
     ),
     (
         "reading-last-byte",
-        [(_PV, "    return int(len(r) == 66 and int(r, 16) == 1)", '    return int(r[-1:] == "1")')],
+        [(_PV, "    return int(len(r) == 64 and int(r, 16) == 1)", '    return int(r[-1:] == "1")')],
         _t("declared_edge_rows"),
+        "AssertionError",
+    ),
+    # Task 19 (the copy's PQ_READ_FAILED): the reading as a top-level call under the probe gas, and the STATICCALL's gas
+    (
+        "reading-top-level-call",
+        [
+            (
+                _PV,
+                '        r = call("eth_call", [{"data": "0x" + read_init(at, gas, data).hex(), "gas": hex(READ_GAS)}, tag])',
+                '        r = "0x00" + call("eth_call", [{"to": at, "data": "0x" + data.hex(), "gas": hex(gas)}, tag])[2:]',
+            )
+        ],
+        _t("declared_one_wrapper_siblings_untouched"),
+        "AssertionError",
+    ),
+    (
+        "reading-gas-not-probe",
+        [(_PV, '        + gas.to_bytes(4, "big")', '        + (READ_GAS - 1).to_bytes(4, "big")')],
+        _t("declared_one_wrapper_siblings_untouched"),
         "AssertionError",
     ),
     (

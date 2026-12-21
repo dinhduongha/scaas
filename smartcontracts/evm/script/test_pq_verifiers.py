@@ -84,7 +84,20 @@ class Node:
         if method == "eth_getCode":
             return {"result": c.codes.get(params[0].lower(), "0x")}
         if method == "eth_call":
-            to, data = params[0]["to"].lower(), bytes.fromhex(params[0]["data"][2:])
+            data = bytes.fromhex(params[0]["data"][2:])
+            # as Nethermind: a call whose gas is below its input's EIP-7623 floor is refused, not run (the copy's
+            # answer to a top-level call of a precompile under the probe gas, pq-kind-path Task 19)
+            floor = 21_000 + 10 * sum(1 if b == 0 else 4 for b in data)
+            if "gas" in params[0] and int(params[0]["gas"], 16) < floor:
+                return {"error": {"code": -32000, "message": f"err: gas below floor data cost: want {floor}"}}
+            if "to" not in params[0]:  # a reading (read_init): STATICCALL of `at` under its gas, 0x00 || its answer
+                assert data[: P.READ_STUB_LEN] == P.read_init(
+                    "0x" + data[16:36].hex(), int.from_bytes(data[37:41]), b""
+                )
+                at, gas, inp = "0x" + data[16:36].hex(), hex(int.from_bytes(data[37:41])), data[P.READ_STUB_LEN :]
+                a = c.answers[at](inp, gas) if at in c.answers else {"result": "0x" + "00" * 31 + "01"}
+                return {"result": "0x00" + a["result"][2:]} if "result" in a else a
+            to = params[0]["to"].lower()
             if to == E.CREATE2_DEPLOYER:
                 at = E.create2_address(to, data[:32], data[32:])
                 if at in c.revert:
@@ -135,7 +148,9 @@ def go(nodes, e, agree=False):
     except SystemExit as x:
         err = str(x.code)
     sends = [sum(m == "eth_sendRawTransaction" for m, _ in n.calls) for n in nodes]
-    sims = [sum(m == "eth_call" and p[0]["to"].lower() == E.CREATE2_DEPLOYER for m, p in n.calls) for n in nodes]
+    sims = [
+        sum(m == "eth_call" and p[0].get("to", "").lower() == E.CREATE2_DEPLOYER for m, p in n.calls) for n in nodes
+    ]
     return err, sends, sims
 
 
@@ -369,13 +384,21 @@ def daddr(j, a):
     return P.wrapper_address(j, a, P.CAPS[j])
 
 
+def target(p):
+    """An eth_call's address: its `to`, or the address a reading's init code calls (pq_verifiers.read_init)."""
+    return p[0]["to"].lower() if "to" in p[0] else "0x" + p[0]["data"][2 + 32 : 2 + 72]
+
+
+def call_input(p):
+    """An eth_call's input to its target: its data, or what follows a reading's init code."""
+    return bytes.fromhex(p[0]["data"][2:])[0 if "to" in p[0] else P.READ_STUB_LEN :]
+
+
 def touched(n, a):
-    """The calls of node `n` that read or call address `a`."""
+    """The calls of node `n` that read or call address `a` (a reading's STATICCALL counted as a call of `a`)."""
     a = a.lower()
     return [
-        (m, p)
-        for m, p in n.calls
-        if (m == "eth_getCode" and p[0].lower() == a) or (m == "eth_call" and p[0].get("to", "").lower() == a)
+        (m, p) for m, p in n.calls if (m == "eth_getCode" and p[0].lower() == a) or (m == "eth_call" and target(p) == a)
     ]
 
 
@@ -392,10 +415,10 @@ def declared_one_wrapper_siblings_untouched():
         assert not touched(n, P.own(j)), P.KINDS[j][1]
         assert not touched(n, P.wrapper_address(j, P.own(j), P.CAPS[j])), P.KINDS[j][1]
     assert len([c for c in touched(n, DECL) if c[0] == "eth_getCode"]) == 1
-    called = [bytes.fromhex(p[0]["data"][2:]) for m, p in touched(n, DECL) if m == "eth_call"]
+    called = [call_input(p) for m, p in touched(n, DECL) if m == "eth_call"]
     assert called == [inp(r) for r in rows("mldsa65")], len(called)
     assert set(gas) == {hex(P.probe_gas(0x0131, P.CAPS[1]))}, gas
-    sim = [p[0]["data"] for m, p in n.calls if m == "eth_call" and p[0]["to"].lower() == E.CREATE2_DEPLOYER]
+    sim = [p[0]["data"] for m, p in n.calls if m == "eth_call" and p[0].get("to", "").lower() == E.CREATE2_DEPLOYER]
     raw = [bytes.fromhex(p[0][2:]) for m, p in n.calls if m == "eth_sendRawTransaction"]
     assert sim == ["0x" + rlp_list(raw[0])[5].hex()], "sent = simulated"
     assert touched(n, daddr(1, DECL)), "the wrapper at the declared address's CREATE2 address"
