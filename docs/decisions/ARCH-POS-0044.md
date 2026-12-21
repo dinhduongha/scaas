@@ -90,8 +90,9 @@ chains that use it; a price that rose after activation could strand the holders 
 **Source.** Owner 2026-12-08 (items 1 to 7; item 7 (e) the same day, replacing one flag by two), 2026-12-09 (the scope
 of item 5; Part C leaves the round), 2026-12-13 (item 5's raise rule), 2026-12-14 (item 5 holds for `fndsaMulti` as written). Spec: [Falcon precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0, revision 10.
 
-**Change (owner 2026-12-21), a chain profile may declare the path of each PQ verify kind** (owner: yes; SPECIFIED,
-not built; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)). Item 7 gains a second way to decide a kind's
+**Change (owner 2026-12-21), a chain profile may declare the path of each PQ verify kind** (owner: yes; BUILT on
+branch `pq-kind-path`, the tests and commits in [accounts.md](../contracts/accounts.md#pq-kind-path); UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md)). Item 7 gains a second way to decide a kind's
 path; items 1 to 6 and item 7 (b), (c) and (d) stand.
 
 - **The declaration.** A chain profile may declare, for each of the five PQ verify kinds, its verification path:

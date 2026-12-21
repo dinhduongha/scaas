@@ -15,7 +15,8 @@ failing probe. It is derived from the live probe alone, with no list of chains a
 own refusals stay the authority. The names and the places are
 [zether.md](../contracts/zether.md#zether-no-eip2537).
 **Status.** The contracts' refusals BUILT ([CTR-ZTH-0052](CTR-ZTH-0052.md), `test/zether/ZetherNoEip2537.t.sol`);
-the named refusal SPECIFIED ([spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).
+the named refusal BUILT on branch `pq-kind-path`, `1a14b4d1c` (`script/DeployBase.sol`, `test/ua/UADeploy.t.sol`'s
+`test_kp17_zether_no_eip2537_named`; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).
 UNAUDITED.
 **Why.** No Solidity BLS12-381 verifier of a Zether proof exists in the tree and none is measured, and the chains this
 stack targets have EIP-2537: the Glamsterdam fork that every whole set needs carries it

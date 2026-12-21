@@ -1185,8 +1185,13 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
   **SPECIFIED, not published:** the per-chain gas rows of the precompile path
   ([evm.md](../networks/evm.md#registry-line-deploy)).
 - <a id="pq-kind-path"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
-  day; SPECIFIED, not built; UNAUDITED; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a chain profile may
-  declare each kind's path, and a declared path is the kind's path.** The declaration is the profile's `pqPaths`
+  day; BUILT on branch `pq-kind-path`: the profile check `f91727968` (`test_deploybook.py`), the edge rows `b2a1e0b78`
+  (`pq_precompile_edge.json`, `test/ua/PqPrecompileEdge.t.sol`), the chain step `81975228d` and `899527fce`
+  (`test_pq_verifiers.py`), `DeployBase` `c0d2877e8` (`test/ua/UADeploy.t.sol`'s `test_kp*`), the other readers
+  `87ad291f4` and `0249df34d` (`test_pq_paths_readers.py`, `script/onchain/test_mldsa_on.py`); a real positive on a Nethermind copy,
+  `smartcontracts/evm/runs/2026-12-22-pq-kind-path-copy.txt`; UNAUDITED;
+  [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a chain profile may declare each kind's path, and a
+  declared path is the kind's path.** The declaration is the profile's `pqPaths`
   ([evm.md](../networks/evm.md#pq-paths)): for all five kinds, `precompile` with the address that chain serves the
   kind at, or the kind's software path, `cache` for an ML-DSA kind and `solidity` for a Falcon kind.
   - **On a profile that declares `pqPaths`** this replaces "The rule per kind" and "The two flags" above. A kind
@@ -1211,7 +1216,10 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     `smartcontracts/vectors/ua/pq_precompile_edge.json`, else `PQ_EDGE_FAILED <kind>` naming the row. The rows are
     `pk ‖ sig ‖ 32-byte message` at the kind's lengths, as the wrapper sends them, one group per class in which a lax
     verifier forges or locks out. A row expected valid needs the 32-byte word 1; a row expected invalid needs any
-    answer the wrapper reads as false (the word 0, a revert, another length). The expected readings are those of
+    answer the wrapper reads as false (the word 0, a revert, another length). The chain step reads each row as the
+    wrapper calls it: a `STATICCALL` of the declared address under the probe gas, made by an init code that
+    `eth_call` runs with no `to` (a top-level call with the row as its input is refused by a node that applies
+    EIP-7623's floor to `eth_call`, as Nethermind does; found on the copy, `899527fce`). The expected readings are those of
     `MlDsa.sol` and `FnDsa.sol`, which a forge test runs over the same file; how each class's row is built is the
     [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s KP-22. `DeployBase` requires no code at the address
     too, before any registry transaction. A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain

@@ -713,16 +713,24 @@ caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` 
 (G5, [CTR-CHAT-0031](../contracts/pqchat.md#CTR-CHAT-0031)); no key.
 
 <a id="pq-kind-path"></a>**A chain may put its PQ verify kinds on different paths** (owner 2026-12-21,
-[ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, not built;
+[ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch `pq-kind-path`, `b97546413`
+(`op::gas::tests::mldsa_path_per_kind`, `falcon_path_per_kind`,
+`solidity_path_parses_only_as_a_falcon_verifier_path`, `op::tests::pq_verify_path_is_read_per_kind`,
+`tests/evm_chain_profiles.rs`'s `a_declared_path_is_not_read_from_the_profile`); UNAUDITED;
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §5 and §7). The SDK takes no path from a chain profile: it
 reads each kind's path from the deployed registry (`verifierOf(kind)`, then `PRECOMPILE()`: the read of review X-1
 in the quote's paragraph above), and a chain's own gas rows are measured on the paths that chain declares
 ([evm.md](../networks/evm.md#pq-paths)). The read becomes per kind, for all five kinds: on a chain where one ML-DSA
 kind is on the precompile and another on the cache, each signer is quoted from the row of its own kind's path, also
 within one operation; a Falcon kind's verifier is read the same way and a Falcon row carries its path, `precompile`
-or `solidity`. As built, one answer covers every ML-DSA kind of an operation and is the cached path when any of them
-names no precompile; the kind on the precompile then finds no `cache` row and gets the whole estimate, the safe side;
-a Falcon row is taken whatever the registry's verifier names. Zether needs nothing here: no EVM deploy target lacks
+or `solidity` (a row without a path is a `solidity` row). A kind whose read fails, does not decode or has no registry
+is taken on its software path, the safe side. A Falcon kind on a precompile takes its `precompile` row where one
+answers the quote, else its `solidity` row (`gas.rs`'s `verify_row`). That fall-back is safe only while the
+precompile costs no more than the Solidity row, 2,356,000 (`fndsa512`) and 4,825,000 (`fndsa1024`) with margin; a
+precompile may cost up to the kind's cap, 2,500,000 and 5,250,000, and one priced in that band is under-quoted (a
+self-relay runs out of gas: gas lost, nothing else). No listed chain is in that band; a chain that is gets its
+measured `precompile` row (the spec's KP-14). Before this round one
+answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
 EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
 shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).
 

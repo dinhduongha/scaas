@@ -95,13 +95,13 @@ a = "–"
 name = "UA kinds: a declared path per PQ kind"
 specs = ["2026-12-21-pq-kind-path.md"]
 plans = ["2026-12-21-pq-kind-path.md"]
-note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537; NET-EVM-0006's Change: EIP-2537 and EIP-8037 checked on the live chain. Spec written by Fable; one Fable review round (areas A, B) and two re-reviews (R1, R2) fixed, no P0 to P2 left; the owner accepted the spec's four open defaults the same day. Plan written by Opus, not reviewed"
+note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537; NET-EVM-0006's Change: EIP-2537 and EIP-8037 checked on the live chain. Spec written by Fable; one Fable review round (areas A, B) and two re-reviews (R1, R2) fixed, no P0 to P2 left; the owner accepted the spec's four open defaults the same day. Plan written by Opus, not reviewed. Built on branch `pq-kind-path` (plan Tasks 1 to 19, a real positive on a Nethermind copy); the round's code review and CI matrix (Task 21) pending; UNAUDITED"
 
 [[feature.part]]
 name = "Profile, deploy, readers, live fork gate, Zether refusal"
 s = "F◐C–"
 p = "F–C–"
-b = "–"
+b = "branch pq-kind-path"
 a = "–"
 
 [[feature]]

@@ -1062,7 +1062,8 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   expanded key cached; it refuses a `secp256k1` key without its setting. That seed is made
   for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
   <a id="pq-kind-path"></a>**Its key follows its own kind's path** (owner 2026-12-21,
-  [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, a check of built behaviour;
+  [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT, a check of built behaviour that found
+  no bug: `754ca7e47`, `scaas-pqz-verifier/tests/usable.rs`'s `the_cache_follows_the_key_s_own_kind`; UNAUDITED;
   [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §6): a chain may put an ML-DSA kind on its precompile or on
   the registry's cache, each kind for itself ([accounts.md](../contracts/accounts.md#pq-kind-path)). "Where the chain
   needs it" above is read from the registry's verifier of the key's own kind (`mldsa65` by default, or `mldsa44`),

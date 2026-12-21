@@ -1461,8 +1461,10 @@ Hedera env; `DEPLOY_ZETHER` refuses a Hedera deploy; the Hedera registry gets no
 `test/zether/ZetherNoEip2537.t.sol`).
 
 <a id="zether-no-eip2537"></a>**Change (owner 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md); the
-contracts' refusals and the registry's kind predicate BUILT as above, the name `ZETHER_NO_EIP2537` SPECIFIED, not
-built; UNAUDITED; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).** An EVM chain without EIP-2537
+contracts' refusals and the registry's kind predicate BUILT as above; the name `ZETHER_NO_EIP2537` BUILT on branch
+`pq-kind-path`, `1a14b4d1c` (`script/DeployBase.sol`; `test/ua/UADeploy.t.sol`'s
+`test_kp17_zether_no_eip2537_named` and `test_probeFailureDisables`); UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).** An EVM chain without EIP-2537
 refuses classical Zether, and no software BLS12-381 verify is built for it: the owner's confirmation under
 [ARCH-POS-0018](../decisions/ARCH-POS-0018.md), for every such chain alike. It covers the UA kind `zether-bls12381`
 (`0x0141`), every Zether token kind and the Zether pool; the other BLS12-381 kinds keep their own rules, and a
@@ -1475,7 +1477,7 @@ refuses classical Zether, and no software BLS12-381 verify is built for it: the 
 - **Derived from the live probe.** A chain has EIP-2537 for this rule when `UAPrecompileProbe` passes on it. No list
   names chains or kinds, and no deploy code reads the profile's `eip2537`, which stays a record.
 - **At the deploy.** `DEPLOY_ZETHER` where the probe does not pass is refused by name, `ZETHER_NO_EIP2537`, before
-  any registry, factory or Zether transaction of the forge run; it replaces the unnamed message built today. The
+  any registry, factory or Zether transaction of the forge run; it replaced the unnamed message built before. The
   chain step's own creations may already be on chain by then.
 - **The kind follows the same probe (BUILT).** A generation-1 registry holds `zether-bls12381` exactly where the probe
   passes, `_checkGen1Kinds` requires it under the same result, and only the `DEPLOY_ZETHER` step calls

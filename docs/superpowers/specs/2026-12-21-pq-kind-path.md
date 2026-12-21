@@ -1,6 +1,6 @@
 # Spec: a declared path per PQ verify kind, and Zether refused without EIP-2537
 
-2026-12-21. **Status: SPECIFIED, nothing built; UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
+2026-12-21. **Status: BUILT on branch `pq-kind-path` (plan Tasks 1 to 19; the round's review and CI matrix are Task 21); UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 Docs only; plan: [2026-12-21-pq-kind-path](../plans/2026-12-21-pq-kind-path.md). One review round (Fable, areas A and
 B) and its re-review (Fable, R1) are fixed in this text; the second re-review (Fable, R2) left six P3 rows, fixed here
 with no further round. The owner accepted the four applied defaults the same day (§10, now closed). It carries out three

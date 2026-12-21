@@ -26,7 +26,7 @@ Glamsterdam and for a contract deployed under NET-EVM-0018 too; a chain without 
 software path for BLS12-381 is built (ARCH-POS-0018 is met by the requirement). Glamsterdam includes it (Prague). The
 deploy-time probe is PLANNED. Normative: [networks/evm.md](../networks/evm.md#NET-EVM-0006).
 
-**Change (owner 2026-12-21; owner: yes; SPECIFIED, not built).** Every EVM deploy target runs Amsterdam, and the deploy
+**Change (owner 2026-12-21; owner: yes; BUILT on branch `pq-kind-path`, the commits and tests in [networks/evm.md](../networks/evm.md#fork-live-gate); passed on a Nethermind copy; UNAUDITED).** Every EVM deploy target runs Amsterdam, and the deploy
 checks on the live chain that EIP-2537 (BLS12-381 precompiles) and EIP-8037 (state gas) are active; without either
 the deploy is refused. The declared fork is not enough: `forkcheck.py set-gate` reads the profile's `evmFork` only and
 exempts `scaas-testnet` and `local-…-testnet` from a profile file, and a chain can declare Amsterdam and lack one of
