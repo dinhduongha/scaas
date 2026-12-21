@@ -411,3 +411,70 @@ TASKS["21d"] = [
         "in e2e_gate_checks_ctx",
     ),
 ]
+
+# Task 21e: the re-review R4 rows (scratchpad STATUS "Re-review R4": R4-1, R4-2, R4-3), one mutant per new check and the
+# two R3-A-11 checks R4-3 names (onpair before each batch, export CHAIN_UID), each killed by its test. The deploy.sh rows run
+# deploy_sh_batch_switch on local anvils (FORK_GATE_ANVIL=1, foundry on PATH, under capped: local only)
+_DSHX = "smartcontracts/scripts/deploy.sh"
+_SW = f"cd {EVM} && FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_batch_switch"
+_RT = py("test_fork_live_gate.py", "send_retried_with_reidentification")
+LOCAL_ONLY += ("21e",)
+TASKS["21e"] = [
+    (
+        "r4-1-busy-send-not-retried",
+        [(_FG, "            yield _retrying(n, i, chain, block0)\n", "            yield n\n")],
+        _RT,
+        "in send_retried_with_reidentification",
+    ),
+    (
+        "r4-1-retry-not-reidentified",
+        [(_FG, '            F._sleep(F._retry_delay(e.get("retry_after"), attempt))\n            same = _same_chain(n, chain, block0)\n',
+          '            F._sleep(F._retry_delay(e.get("retry_after"), attempt))\n            same = True\n')],
+        _RT,
+        "in send_retried_with_reidentification",
+    ),
+    (
+        "r4-1-unidentified-retried",
+        [(_FG, "            if same is None:\n                break\n            a = n(method, params)\n",
+          "            a = n(method, params)\n")],
+        _RT,
+        "in send_retried_with_reidentification",
+    ),
+    (
+        "r4-1-retry-after-ignored",
+        [(_FG, 'F._retry_delay(e.get("retry_after"), attempt)', "F._retry_delay(None, attempt)")],
+        _RT,
+        "in send_retried_with_reidentification",
+    ),
+    (
+        "r4-1-retries-unbounded",
+        [(_FG, "        for attempt in range(F.RETRIES):\n", "        for attempt in range(F.RETRIES + 1):\n")],
+        _RT,
+        "in send_retried_with_reidentification",
+    ),
+    (
+        "r4-1-busy-unmarked",
+        [(_FC, "                return {\"error\": dict(err, busy=True, retry_after=e.headers.get(\"Retry-After\"))}\n",
+          "                return {\"error\": err}\n")],
+        py("test_forkcheck.py", "rate_limit_retried"),
+        "FAIL rate_limit_retried",
+    ),
+    (
+        "r4-2-read-failure-named-chain",
+        [(_DSHX, '            if [ -z "$c" ] || [ -z "$g" ]; then\n', "            if false; then\n")],
+        _SW,
+        "in deploy_sh_batch_switch",
+    ),
+    (
+        "r4-3-onpair-dropped",
+        [(_DSHX, '            onpair "batch $k/$NB"\n', "            :\n")],
+        _SW,
+        "in deploy_sh_batch_switch",
+    ),
+    (
+        "r4-3-chain-uid-not-exported",
+        [(_DSHX, '        export CHAIN_UID="$UID0"\n', "        :\n")],
+        _SW,
+        "in deploy_sh_batch_switch",
+    ),
+]

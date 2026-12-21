@@ -433,9 +433,9 @@ def deploy_sh_cases():
 
 
 # The stand-in forge of deploy_sh_batch_switch: a build runs the real forge; the simulation writes a plan of two
-# transactions; a DeploySend batch writes its receipts and counts itself (nothing is sent). After the step SWITCH_AT
-# names ("sim" or "batch1"), the URL's backend switches (the file SWITCH_FLAG, holding SWITCH_MODE: "down" fails the
-# block-0 read instead).
+# transactions and records the CHAIN_UID it was given (UID_LOG); a DeploySend batch writes its receipts and counts
+# itself (nothing is sent). After the step SWITCH_AT names ("sim" or "batch1"), the URL's backend switches (the file
+# SWITCH_FLAG, holding SWITCH_MODE: "down" fails the block-0 read instead).
 STANDIN = r"""#!/usr/bin/env python3
 import json, os, sys
 a = sys.argv[1:]
@@ -448,6 +448,7 @@ if s in ("Deploy.s.sol", "DeployUAGen.s.sol"):
     d = f"broadcast/{s}/31337/dry-run"
     os.makedirs(d, exist_ok=True)
     json.dump({"transactions": t}, open(d + "/run-latest.json", "w"))
+    open(os.environ["UID_LOG"], "w").write(os.environ.get("CHAIN_UID", "unset"))
     step = "sim"
 else:
     lo = int(a[a.index("--sig") + 3])
@@ -470,8 +471,8 @@ def deploy_sh_batch_switch():
     its builds (STANDIN): NET switching to the other genesis after the simulation is FORK_GATE_CHAIN before batch one,
     no batch run; after batch one, FORK_GATE_CHAIN before batch two, one batch run; in both arms (gen-1, through the
     chain step, and UA_GEN_BOOK). The control: no switch, both batches run. A failed block-0 read before batch one
-    (review R4-2): FORK_GATE_READ, no batch run. CHAIN_UID is exported (the simulation's word bound), a caller's
-    other value refused before anything is sent."""
+    (review R4-2): FORK_GATE_READ, no batch run. The simulation runs under CHAIN_UID, the gated pair's word (review
+    R4-3), a caller's other value refused before anything is sent."""
     if os.environ.get("FORK_GATE_ANVIL") != "1":
         print("skip deploy_sh_batch_switch: FORK_GATE_ANVIL=1 runs it (local)")
         return
@@ -517,12 +518,20 @@ def deploy_sh_batch_switch():
     with open(fb, "w") as f:
         f.write(STANDIN)
     os.chmod(fb, 0o755)
-    log = os.path.join(t, "sends")
+    log, uids = os.path.join(t, "sends"), os.path.join(t, "uid")
+    word = subprocess.run(
+        [sys.executable, "-I", "script/deploybook.py", "chain-uid", g[0], "31337"],
+        cwd=os.path.join(HERE, ".."),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     base = {
         "PATH": os.path.join(t, "bin") + os.pathsep + os.environ["PATH"],
         "REAL_FORGE": real,
         "SWITCH_FLAG": flag,
         "SEND_LOG": log,
+        "UID_LOG": uids,
         "DEPLOY_NAME": "local-kp4switch-testnet",
         "DEPLOY_BATCH": "1",
         "DEPLOY_LOG": os.path.join(t, "deploy.log"),
@@ -532,7 +541,7 @@ def deploy_sh_batch_switch():
             for at, runs in (("", 2), ("sim", 0), ("batch1", 1)):
                 if at == "" and not arm:
                     continue  # the control once, in the faster arm
-                for x in (flag, log):
+                for x in (flag, log, uids):
                     if os.path.exists(x):
                         os.remove(x)
                 rc, out = _deploy_sh("evm", url, dict(base, SWITCH_AT=at, **arm))
@@ -540,6 +549,7 @@ def deploy_sh_batch_switch():
                 case = (sorted(arm), at, rc, n)
                 print(f"deploy.sh evm switch {case}: {[x for x in out.splitlines() if 'FORK_GATE_CHAIN' in x][:1]}")
                 assert "[fork-gate] ok" in out and n == runs, (case, out[-1500:])
+                assert open(uids).read().lower() == word.lower(), (case, open(uids).read(), word)
                 if at:
                     want = f"FAIL FORK_GATE_CHAIN: before batch {runs + 1}/2 the RPC reads chain 31337 / {g[1]}"
                     assert rc != 0 and want in out, (case, out[-1500:])
@@ -556,10 +566,6 @@ def deploy_sh_batch_switch():
         os.remove(flag)
         rc, out = _deploy_sh("evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, **gen))
         assert rc != 0 and "FAIL CHAIN_UID 0xabab" in out and "fork-gate" not in out, out[-800:]
-        sh = open(DEPLOY_SH).read()
-        assert 'export CHAIN_UID="$UID0"' in sh and sh.index('export CHAIN_UID="$UID0"') < sh.index(
-            'say "simulate start'
-        )
     finally:
         srv.shutdown()
         srv.server_close()
