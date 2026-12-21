@@ -24,6 +24,8 @@ Change (owner: yes, 2026-11-28): one exception to the 14-day line: alloy 2.6.1 (
 
 Change (owner: yes, 2026-12-13): a second exception to the 14-day line, for yanked releases: serde, serde_core and serde_derive 1.0.229 and ecdsa 0.16.9 / 0.17.0 are yanked. Every lock moves to serde 1.0.228 (at least 14 days old) except the four whose dependencies require serde ^1.0.229 (scaas-matrix through matrix-sdk 0.20.0, solana through solana-program-runtime 4.3.2, stark-backup and its wasm build), which take serde 1.0.230 now; ecdsa takes 0.17.1, the only unyanked 0.17 release. The exception ends on each release's 14th day: serde 1.0.230 on 2026-12-22, ecdsa 0.17.1 on 2026-12-23.
 
+Change (controller, owner: no, owner may override, 2026-12-22): a third exception to the 14-day line, for a published security advisory: when `cargo deny`'s advisory check fails on a release and the fix is a patch release younger than 14 days, the lock moves to that patch release at once. First use: matrix-sdk, matrix-sdk-base, matrix-sdk-common, matrix-sdk-crypto, matrix-sdk-sqlite, matrix-sdk-indexeddb and matrix-sdk-store-encryption 0.20.0 to 0.20.1 in `clients/scaas-matrix/Cargo.lock` (RUSTSEC-2026-0699 to RUSTSEC-2026-0704: verification and cross-signing, in-room verification invites, unencrypted send in a new encrypted room). Lock only; `Cargo.toml` stays `0.20.0`.
+
 Change (owner: yes, 2026-11-28): major bumps are not deferred: every Rust major behind the line moves before the pre-freeze
 tag, like the minors; only a written exception (a ruling or an upstream constraint) keeps one behind.
 
