@@ -391,6 +391,19 @@ def pq_paths_checked():
         fails("CHAIN_ROW_PQ_PATHS", with_text, edit, d.rows)
     p = d.loads(json.dumps({"pqPaths": PQ_VALID}).replace('"mldsa44": {', '"mldsa44": {"path": "cache", ', 1))
     fails("CHAIN_ROW_PQ_PATHS", d.pq_paths, p, "run-time profile")  # the same function on a run-time profile
+    # review V-7: pqPaths itself repeated on the row (a second, all-software declaration replaced the first, silently)
+    soft = json.dumps({k: {"path": v} for k, v in d.PQ_SOFTWARE.items()})
+
+    def twice(text):
+        t = json.loads(text)
+        _hoodi(t)["pqPaths"] = PQ_VALID
+        out = json.dumps(t, indent=2)
+        i = out.index('"pqPaths"')
+        return out[:i] + f'"pqPaths": {soft}, ' + out[i:]
+
+    fails("CHAIN_ROW_PQ_PATHS", with_text, twice, d.rows)
+    p = d.loads(f'{{"genesisHash": "0x{"11" * 32}", "pqPaths": {json.dumps(PQ_VALID)}, "pqPaths": {soft}}}')
+    fails("CHAIN_ROW_PQ_PATHS", d.runtime_profile, p)
     d.pq_paths({"pqPaths": PQ_VALID}, "run-time profile")
     d.pq_paths({"key": "x", "keepsOwnPrecompiles": True}, "no pqPaths: untouched")
     assert d.PQ_KINDS == tuple(PQ_VALID) and set(d.PQ_SOFTWARE.values()) == {"cache", "solidity"}

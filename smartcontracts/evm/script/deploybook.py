@@ -183,14 +183,17 @@ def pq_paths(r, where=None):
     malformed declaration is refused CHAIN_ROW_PQ_PATHS, naming the row (`where`, else its key) and the case: not an
     object; a kind missing; a key that is no kind; a path not one of the kind's two; a precompile without a 20-byte
     non-zero address or without its source; a software path with an address; two kinds at one address (case ignored);
-    pqPaths beside keepsOwnPrecompiles or ownPrecompiles; a key repeated at any level of pqPaths (a text read by
-    `loads`). A declared address equal to a Draft EIP's number passes (owner 2026-12-21, the spec's §10 item 3)."""
+    pqPaths beside keepsOwnPrecompiles or ownPrecompiles; a key repeated at any level of pqPaths, pqPaths itself
+    repeated on the row included (a text read by `loads`). A declared address equal to a Draft EIP's number passes (owner 2026-12-21, the spec's §10 item 3)."""
     if "pqPaths" not in r:
         return
     name = where or r.get("key")
 
     def no(case):
         raise BookError(f"CHAIN_ROW_PQ_PATHS: {name}: {case} (spec 2026-12-21-pq-kind-path KP-2)")
+
+    if "pqPaths" in getattr(r, "dups", ()):  # review V-7: a second declaration would replace the first silently
+        no("the row repeats the key pqPaths")
 
     p = r["pqPaths"]
     if not isinstance(p, dict):

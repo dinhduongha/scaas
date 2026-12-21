@@ -339,7 +339,9 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   - **Validation** (`script/deploybook.py`, where `CHAIN_ROW_PRECOMPILES` is checked; refused by name,
     `CHAIN_ROW_PQ_PATHS`): a field that is not an object; a kind missing or a key that is no kind; a `path` that is
     not one of the kind's two; a `precompile` without its address or its `source`; a software path with an address;
-    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`. A declared address that
+    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a key repeated in the
+    text, `pqPaths` itself on the row or any key within it (the JSON reader keeps the last silently, so this case is
+    the Python check's alone: `deploy.sh` runs it before forge, whose reader cannot see it). A declared address that
     equals a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`) is not refused: the profile states where that
     chain serves the kind, and the deploy's checks (no code, the edge rows) hold for it as for any address
     ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21, owner).

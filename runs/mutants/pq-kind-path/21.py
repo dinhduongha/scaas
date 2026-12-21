@@ -3,6 +3,7 @@
 # by its offline test.
 _PV = f"{S}/pq_verifiers.py"
 _FG = f"{S}/fork_live_gate.py"
+_DB = f"{S}/deploybook.py"
 TASKS["21"] = [
     (
         "v1-nodes-not-bound",
@@ -41,5 +42,11 @@ TASKS["21"] = [
         [(_PV, "and answer(call, tag, cand, bad, gas) == 0", "and reading(call, tag, cand, bad, gas) == 0")],
         py("test_pq_verifiers.py", "present_wrapper_probe_exact"),
         "in present_wrapper_probe_exact",
+    ),
+    (
+        "v7-row-repeat-unchecked",
+        [(_DB, '    if "pqPaths" in getattr(r, "dups", ()):', '    if False:')],
+        py("test_deploybook.py"),
+        "FAIL pq_paths_checked",
     ),
 ]
