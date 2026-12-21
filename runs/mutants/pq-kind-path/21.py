@@ -29,4 +29,11 @@ TASKS["21"] = [
         py("test_fork_live_gate.py", "unidentified_node_no_verdict"),
         "in unidentified_node_no_verdict",
     ),
+    (
+        "v3-null-code-is-none",
+        [(_PV, '    return F.data(call("eth_getCode", [at, tag])) != "0x"\n',
+          '    return call("eth_getCode", [at, tag]) not in ("0x", None)\n')],
+        py("test_pq_verifiers.py", "code_read_strict"),
+        "in code_read_strict",
+    ),
 ]

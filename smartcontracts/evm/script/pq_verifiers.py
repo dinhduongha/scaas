@@ -291,6 +291,12 @@ def read(nodes, agree, body):
     )
 
 
+def has_code(call, at, tag):
+    """Review V-3: the code read at the pinned block; only `0x` is no code, null or malformed data a failed read
+    (F.data raises: the node did not complete the read)."""
+    return F.data(call("eth_getCode", [at, tag])) != "0x"
+
+
 def simulate(call, tag, frm, init, at):
     """The creation's `eth_call` at the pinned block: "ok" when the deployer answers the address, REVERT when it reverts
     (or answers another address)."""
@@ -329,7 +335,7 @@ def chain_read(frm, env, fl, pqz_init):
                 continue
             init = wrapper_init(j, c[0], CAPS[j])
             at = E.create2_address(E.CREATE2_DEPLOYER, E.DEPLOY_SALT, init)
-            there = call("eth_getCode", [at, tag]) not in ("0x", None)
+            there = has_code(call, at, tag)
             sim = None if there else simulate(call, tag, frm, init, at)
             kinds.append({"j": j, "address": at, "there": there, "sim": sim})
         pqz = None
@@ -341,7 +347,7 @@ def chain_read(frm, env, fl, pqz_init):
                     raise
                 st = "0x"
             at = E.create2_address(E.CREATE2_DEPLOYER, E.DEPLOY_SALT, pqz_init)
-            pqz = {"selftest": F.data(st), "address": at, "there": call("eth_getCode", [at, tag]) not in ("0x", None)}
+            pqz = {"selftest": F.data(st), "address": at, "there": has_code(call, at, tag)}
         nonce = F.qty(call("eth_getTransactionCount", [frm, tag]))
         return {"chainId": cid, "block0": block0, "kinds": kinds, "pqz": pqz, "nonce": nonce}
 
@@ -357,11 +363,11 @@ def declared_kind(call, tag, frm, j, cand):
     cand = cand.lower()  # a mixed-case spelling is no EIP-55 claim: every node takes the lower-case one
     init = wrapper_init(j, cand, CAPS[j])
     at = E.create2_address(E.CREATE2_DEPLOYER, E.DEPLOY_SALT, init)
-    k = {"j": j, "address": at, "cand": cand, "code": call("eth_getCode", [cand, tag]) not in ("0x", None)}
+    k = {"j": j, "address": at, "cand": cand, "code": has_code(call, cand, tag)}
     if k["code"]:
         return k
     gas = probe_gas(kind, CAPS[j])
-    k["there"] = call("eth_getCode", [at, tag]) not in ("0x", None)
+    k["there"] = has_code(call, at, tag)
     if k["there"]:
         valid, bad = probe_rows(j)
         ok = reading(call, tag, cand, valid, gas) == 1 and reading(call, tag, cand, bad, gas) == 0

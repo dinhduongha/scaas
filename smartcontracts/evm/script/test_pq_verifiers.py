@@ -487,6 +487,39 @@ def declared_has_code():
         assert err and "PQ_PRECOMPILE_HAS_CODE mldsa65" in err and sends == [0] and sims == [0], (a, err, sends, sims)
 
 
+def code_read_strict():
+    """Review V-3 (KP-21, ARCH-POS-0044): only `0x` from eth_getCode is no code; null or malformed data is a failed read
+    (PQ_READ_FAILED, zero sends), at the declared address and at a wrapper's alike (a listing profile). Under --rpc-agree
+    such a node gives no answer: one of three passes with the other two, two of three refuse."""
+
+    class Code(Node):
+        def __init__(self, chain, at, answer):
+            super().__init__(chain)
+            self.at, self.answer = at.lower(), answer
+
+        def __call__(self, method, params):
+            if method == "eth_getCode" and params[0].lower() == self.at:
+                self.calls.append((method, params))
+                return {"result": self.answer}
+            return super().__call__(method, params)
+
+    decl = penv(paths(mldsa65=DECL))
+    for bad in (None, "0xzz", "0x0", 5):
+        for at, e in ((DECL, decl), (daddr(1, DECL), decl), (addr(3), env(own=listing([3])))):
+            err, sends, _ = go([Code(Chain(answers={DECL: standin(1)}), at, bad)], e)
+            assert err and "PQ_READ_FAILED" in err and sends == [0], (bad, at, err, sends)
+
+    def nodes(k):
+        return [Code(Chain(answers={DECL: standin(1)}), DECL, None) for _ in range(k)] + [
+            Node(Chain(answers={DECL: standin(1)})) for _ in range(3 - k)
+        ]
+
+    err, sends, _ = go(nodes(1), decl, agree=True)
+    assert err is None and sends == [1, 1, 1], (err, sends)
+    err, sends, _ = go(nodes(2), decl, agree=True)
+    assert err and "PQ_READ_FAILED" in err and sends == [0, 0, 0], (err, sends)
+
+
 def declared_edge_rows():
     """KP-22: right on both probe rows, wrong on one edge row: PQ_EDGE_FAILED <kind> <row>, zero sends; per kind family,
     every 0 row answered 1 and every 1 row answered 0; a revert on a 0 row passes; the reading (A-11): a 1 row answered
@@ -654,6 +687,7 @@ CASES = (
     declared_one_wrapper_siblings_untouched,
     declared_absent_probe_failed,
     declared_has_code,
+    code_read_strict,
     declared_edge_rows,
     declared_flags_refused,
     declared_wrapper_present,
