@@ -1,4 +1,4 @@
-# 11 mutants at commit 2b8283672 (name | outcome | test)
+# 11 mutants at commit 899527fce (name | outcome | test)
 declaration-ignored | killed | python3 -I script/test_pq_verifiers.py declared_one_wrapper_siblings_untouched
 software-after-failed-probe | killed | python3 -I script/test_pq_verifiers.py declared_absent_probe_failed
 own-address-for-declared | killed | python3 -I script/test_pq_verifiers.py declared_one_wrapper_siblings_untouched
@@ -8,7 +8,9 @@ edge-call-skipped | killed | python3 -I script/test_pq_verifiers.py declared_edg
 present-wrapper-reprobe-skipped | killed | python3 -I script/test_pq_verifiers.py declared_wrapper_present
 edge-skipped-when-present | killed | python3 -I script/test_pq_verifiers.py declared_wrapper_present
 reading-last-byte | killed | python3 -I script/test_pq_verifiers.py declared_edge_rows
+reading-top-level-call | killed | python3 -I script/test_pq_verifiers.py declared_one_wrapper_siblings_untouched
+reading-gas-not-probe | killed | python3 -I script/test_pq_verifiers.py declared_one_wrapper_siblings_untouched
 deploy-sh-check-removed | killed | python3 -I script/test_pq_verifiers.py deploy_sh_profile_checked
 sent-creation-from-own | killed | python3 -I script/test_pq_verifiers.py declared_one_wrapper_siblings_untouched
 profile-check-skipped | killed | python3 -I script/test_pq_verifiers.py profile_checked_before_reads
-12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded

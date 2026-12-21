@@ -1,0 +1,77 @@
+pq-kind-path Task 19 (plan 2026-12-21-pq-kind-path, KP-21 and the live fork gate on Nethermind): one real positive on
+the local PQZ Nethermind copy. Local only, by hand. UNAUDITED. Receipts only, no timing claim, no calibration.
+
+Copy: pqz-core/nethermind/chain/copy.sh (init, genesis0, script/onchain/copygen.py, up; profile for the chain's key),
+image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (id 9c95515d897f; the ML-DSA precompiles 0x...5caa0012/13/14 at
+activation 0), client Nethermind/v2.2.0+1d2aff00-f/linux-x64/dotnet10.0.13, compose memory 1700m per node and 64m for
+the nginx proxy, subnet 10.76.25. Code: the tree at 899527fce (this file's commit adds no code). Full output: git-ignored
+(the work tree's scratchpad/kp19-copy/ and scratchpad/kp19b-copy/). Both copies are down (copy.sh down, no -v).
+
+Run-time profile (PQ_TEST_PROFILE, keyed to the copy's chain id and block-zero hash): pqPaths mldsa65 `precompile` at
+0x000000000000000000000000000000005caa0013 (source: the copy's client, copy.sh profile over engine-pqz.json, mldsa65 at
+activation 0); mldsa44 and mldsa87 `cache`; fndsa512 and fndsa1024 `solidity`. Keys: copygen's test keys 0x...01-03.
+
+copy                            | chain | genesis                                                            | use
+kp19 (project kp19, port 18726)   | 22779 | 0x5b6781f76523d2030db844814c1450df4740454e0e8deaca8faf709f04876652 | the finding below; deploy.sh refused at forge (NET-ALL-22)
+kp19b (project kp19b, port 18727) | 1337  | 0xfa7948c010e3c50afd55dc5bf1469a63abf5425fbf4c099f98399b28c3e6492d | deploy.sh evm whole, pqkinds, mldsa_on.py
+
+1. The live fork gate on Nethermind (KP-23, KP-24), every entry run here
+entry                                   | copy  | gate line
+deploy.sh evm (each run)                | kp19  | [fork-gate] ok EIP-2537 and EIP-8037 at block 111 (1 node(s); E2 - E1: [4627300])
+deploy.sh evm (the run that completed)  | kp19b | [fork-gate] ok EIP-2537 and EIP-8037 at block 1694 (1 node(s); E2 - E1: [4627300])
+chain/e2e.py pqkinds                    | kp19b | [fork-gate] ok EIP-2537 and EIP-8037 at block 2330 (1 node(s); E2 - E1: [4627300])
+script/onchain/mldsa_on.py --groups pqzkeys (mldsa_on_pqz.py's entry) | kp19b | [fork-gate] ok ... at block 2392 (E2 - E1: [4627300])
+script/pqz/e2e.py --proof-path-only     | kp19  | [fork-gate] ok EIP-2537 and EIP-8037 at block 141 (1 node(s); E2 - E1: [4627300])
+E2 - E1 = 4,627,300 is Task 1's Nethermind figure (runs/2026-12-21-eip8037-estimate-probe-nethermind.txt), inside 4,200,000
+to 5,100,000.
+
+2. deploy.sh evm on kp19b under the profile (DEPLOY_NAME local-1337-testnet, TX_GAS_CAP 16777216, RELEASE_GAS_GATE public,
+CHAIN_CODE_LIMIT 131072, DEPLOY_WRAPPED, DEPLOY_REGULATED, DEPLOY_ZETHER): rc 0, 101 transactions sent after the chain step.
+- Chain step (pq_verifiers.py): KP-21 and KP-22 passed with no refusal (no code at 0x...5caa0013; every mldsa65 edge row).
+  mldsa65 wrapper 0x9ddee8dfdbe2345f3a0949cb675a73d63722a10d created: tx
+  0xc11d784508ff3da04ac0c73cb7bd23291d895050da40e59d12b3193825be4552, block 1300, gasUsed 18,380,972 (gate public:
+  runtime 11,416 B, estimate 18,675,069, regular <= 1,208,589); PqzKeyVerifier 0x3e326ce4643c6af58e2c163371b93e144e041a88
+  tx 0x1b4f91f4115eb901d2688d8be3d13ddffd186e53c71f910c976f7ba5ef3eccf4, block 1284, gasUsed 9,774,775. The completing run
+  found the wrapper present (`mldsa65 wrapper ... present`: its two probe rows at the declared address, then the edge rows).
+- The edge rows read again by hand after the deploy through pq_verifiers.reading (block 2317, probe gas 188,000): the
+  seven mldsa65 rows of vectors/ua/pq_precompile_edge.json each equal their expectation (z-valid 1, z-bound 0, z-over 0,
+  hint-valid 1, hint-padding 0, hint-repeat 0, hint-order 0); the two probe rows 1 and 0.
+- The deploy JSON: pq_path_source `profile`; mldsa_precompile and fndsa_precompile `profile`; mldsa65_path `precompile
+  0x...5CAa0013`, mldsa65_verifier = the wrapper; mldsa44_path and mldsa87_path `cache`; fndsa512_path and fndsa1024_path
+  `solidity`; ua_registry 0x2b0b50f67cad88ad11820ac87faf9ff7da97b0ef.
+
+3. One mldsa65 UA verify through the wrapper: pqz-core/nethermind/chain/e2e.py pqkinds --deploy <the JSON> (key 0x...02),
+"pqkinds: all checks passed". mldsa65: KIND() 0x0131, PRECOMPILE() 0x5caa0013 = the deploy's path; registry.verifierOf =
+the wrapper; register (its PoP verified by the wrapper; no cacheExpandedKey sent for the kind) tx
+0x61070ea1452a2c3df91d7c08a48a08811a289344fe9f763f50f220bf1a868ab8, block 2345, status 1, gasUsed 9,676,524;
+requireAuthorized (metatx) by eth_call ok. The four other kinds on their software paths in the same run: mldsa44 cache
+(cacheExpandedKey 40,347,664; register 11,243,589), mldsa87 cache (three parts; register 21,184,546), fndsa512 solidity
+(register 6,227,011), fndsa1024 solidity (register 11,298,262), each requireAuthorized ok.
+
+4. The PQZ entries (Task 5's) beyond their gate line
+- mldsa_on.py (the pqzkeys group, mldsa_on_pqz.py): after the gate, refused PQ_FLAG_FIELD ("set mldsa-on's
+  mldsa_precompile is 'profile': on or off only (KP-20)"), as KP-20 requires on a deploy made on its profile's pqPaths:
+  that group runs on a deploy set (flags), not on this deploy. Its run past the gate on a flags deploy is not part of
+  this record.
+- script/pqz/e2e.py --proof-path-only (needs chain 22779, so on kp19, DEPLOY_NAME local-kp19-testnet, the same profile
+  and DEPLOY_SALT as kp19's deploy): the gate passed; section 1 stopped PQ_READ_FAILED, three runs alike. Cause, found by
+  instrumenting the read: the copy's nginx (10 r/s, burst 20, then HTTP 429) refused an eth_call of the chain step's read
+  after e2e.py's own requests; forkcheck._post, which the chain step reads through, does not retry a 429, so the read
+  fails closed. Open finding (robustness, fail-closed, no unsafe outcome); the same read passed alone on that copy and in
+  deploy.sh on both copies.
+
+5. Findings of this run
+- Fixed, 899527fce: on Nethermind the chain step's readings refused "gas below floor data cost" (EIP-7623's floor on
+  eth_call: an edge row's input as a top-level call needs more than the probe gas); the readings now STATICCALL the
+  declared address under the probe gas from an init code run by eth_call (test_pq_verifiers.py's stub enforces the
+  floor; Task 11's mutants 14/14).
+- Open: deploy.sh evm on a copy at 22779 is refused in forge by DeployBase's NET-ALL-22 check ("chain_uid is not
+  chain-uids.json's derived word for this chain id"): a copy's genesis differs from the listed SCaaS testnet's, so a
+  whole deploy on a copy runs at another chain id (1337 here, as script/onchain/mldsa_on_copy.sh).
+- Open: the chain step's reads do not retry HTTP 429 (item 4).
+- Open (copy tooling): on kp19b the signer took no transaction gossiped by its follower after the first 48 ("Waiting
+  for peers" on the signer); the runs went through by re-sending the follower's pending transactions to the signer
+  (copy.sh signer-rpc eth_sendRawTransaction), the same signed bytes. A send that timed out left forge 1.9's recovery
+  journal under cache/release/DeploySend.s.sol/<chain>/, which deploy.sh's rerun does not clear ("has unfinished
+  operations"); moved aside by hand before the rerun, and the rerun used a fresh DEPLOY_SALT (the first libraries
+  already on chain made forge's CREATE2 collide).
