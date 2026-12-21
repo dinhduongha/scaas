@@ -47,9 +47,11 @@ def load():
 
 
 TASKS = load()
+# a fresh anvil and the real provers (scripts/e2e-public-wraps.sh): CI's sweep names the committed record
+LOCAL_ONLY = {"B6anvil"}
 
 if __name__ == "__main__":
     task = os.environ.get("PW_TASK", "")
     if task not in TASKS:
         raise SystemExit(f"PW_TASK: one of {sorted(TASKS)}")
-    L.main(task, TASKS[task], prefix="2026-12-04-public-wraps")
+    L.main(task, TASKS[task], prefix="2026-12-04-public-wraps", local_only=LOCAL_ONLY)
