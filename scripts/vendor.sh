@@ -13,7 +13,8 @@
 #                                          check reads through a link exactly as through a directory; install never
 #                                          writes through one (SYMLINK_FAILS_CHECK when the linked copy is not the pin)
 # Groups: core (what CI builds: Aerie and Akita (pqz-core/fndsa-multi; aerie-49b6c21 and akita-e023b6a carry patch files, PATCHED below), ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
-# for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params).
+# for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params; LaBRADOR, LaZer b958e24 and SIMDe for
+# pqz-core/research/labrador-spike).
 # The pin of a directory is its git tree id (`git write-tree` over every file under it, ignore rules off): what `git
 # rev-parse <commit>:<dir>` names for a committed tree, so a pin reproduces from the package alone.
 # A git package (kind git) is fetched by its full commit id alone (`git fetch --depth 1`, which checks every object id) and
@@ -35,6 +36,9 @@ core|akita-e023b6a|git|https://github.com/LayerZero-Labs/akita|e023b6a46143f7b23
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
 research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator|53da5982597709ba0fdf94ea37a84d822310fd84|6e44b984b1d0470f73087ed62da650ad12d8f867871cce61feb5aa61fe263fd9|7cb765baf3bb401580c08f678dcee8c6f35e66d1
+research|labrador-c1ae0e6|git|https://github.com/lazer-crypto/labrador|c1ae0e612d5accd9e7d9d1c264951c1afe949c83|26591c5176a5e4b68d37cadef5b02113e8c3a330cb56840a90c16b4cb1dd7ecd|8abd8ecc1dc2f569a954f8d6e432d95019d7ddd8
+research|lazer-b958e24|git|https://github.com/lazer-crypto/lazer|b958e247a2fdb9593b3c25c9603c6c5305c19420|5d7b1036b847256db92ecdaa0677923681cd354a196ef3b44672f98945cd7fee|57d6c9dd8f08d53dac27395a35abbe57b8cdfadc
+research|simde-0.8.2|git|https://github.com/simd-everywhere/simde|71fd833d9666141edcd1d3c109a80e228303d8d7|8b80fffa8c597f5951820dc22866f9df1aae329a70158d0af1dd66e2e656e4e9|21fb1da8cc485846ddb216cc4f74ceac58eae586
 '
 # Git packages with our patch files (spec CTR-PQZ-0049): directory | sha256 | tree id of the pristine commit as fetched.
 # install checks the pristine pins, applies vendor/<directory>.local/*.patch in file order (`git apply`), then requires
