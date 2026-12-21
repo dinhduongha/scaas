@@ -74,7 +74,7 @@ MUTANTS = [
     s("R1-F2-env-registry-unread", PW, ".filter(|b| arg(b, 0) == Some(32))", ".filter(|b| arg(b, 0) == Some(33))", KEY),
     s("R1-E2-regulated-no-pool", PW, "if !(2..=5).contains(&kind) && !(10..=13).contains(&kind) {",
       "if !(2..=5).contains(&kind) {", POOL),
-    s("R1-C8-version0-no-pool", PW, "                        if version == 0 {\n",
+    s("R1-C8-version0-no-pool", PW, "                        if class == 0 {\n",
       "                        if false {\n", POOL),
     s("R1-E8-underlying-invalid-raw", PW, '"UnderlyingConfidential" | "DecimalsUnreadable" | "UnderlyingInvalid" =>',
       '"UnderlyingConfidential" | "DecimalsUnreadable" =>', NAMED),
