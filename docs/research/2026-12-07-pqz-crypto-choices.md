@@ -829,9 +829,19 @@ Why each was not chosen:
        lacks.
     For this repo [inference]: `pqzl` runs at the set's `q`. A LaBRADOR written at that `q` may soften cost 1, at the
     price of a larger LaBRADOR proof. The pool proof stays a separate system either way; ops 1–7 keep `pqzl`.
+  - **Must the moduli match?** Two pairs [inference]:
+    - The ZK round and LaBRADOR: in practice yes. The ZK round's output and its verifier checks become LaBRADOR's
+      constraints over LaBRADOR's ring. A relation mod `q₁` inside a system mod `q₂` needs a quotient witness
+      (`Ax = q₁·k + r`) and a `q₂` large enough not to wrap; this is why `LNP-Lite` was built at LaBRADOR's modulus.
+    - The pool proof and the PQZ ciphertexts (requirement 7): not strictly, but a different modulus needs a lifting
+      gadget. The paper does this for mod 256 and mod 257 inside its larger ring modulus, the easy direction. The pool
+      needs the hard direction: the set's `q` is larger than LaBRADOR's small modulus, so each coefficient splits into
+      limbs, with carry witnesses at every product. Arm B below avoids the gadget by running LaBRADOR at the set's `q`;
+      arm A must count the gadget's cost, not only the Merkle path.
   - **The spike (owner 2026-12-21: one agent, after the matrix-coverage run).** One statement, one pool withdraw
     (depth-32 path, nullifier, note), two arms:
-    - A: `LNP-Lite` as the paper builds it (`lazer-crypto/labrador`);
+    - A: `LNP-Lite` as the paper builds it (`lazer-crypto/labrador`), plus the lifting gadget that ties the proof to
+      ciphertexts mod the set's `q`;
     - B: the `pqzl` fork's LNP22, with quadratic input constraints added, in front of LaBRADOR at the set's `q`.
     Each arm reports a verifier specialised to the statement (native and wasm32), a prover without AVX-512, and the
     proof size. The answer decides both questions: whether the pool moves to LaBRADOR, and with which ZK round.
