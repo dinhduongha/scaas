@@ -105,6 +105,40 @@ def e2e_sender_gated_once():
     assert len(step) == 1 and step[0].rstrip().split("#")[0].rstrip().endswith(", PAIR[RPC])"), step
 
 
+def e2e_run_pair_rechecked():
+    """Review R2-E-9 (KP-20, KP-23, NET-ALL-0022): script/pqz/e2e.py `run` gates on genesis A; its own chain read then
+    sees B (two copies sharing a chain id), the chain step would see A again: FORK_GATE_CHAIN before set_ctx takes B's
+    chain uid, nothing sent. The control: the gated pair itself is accepted."""
+    b = "0x" + "cc" * 32
+    with stubbed(1530) as n:
+        rpc0, seen = E.rpc, []
+
+        def rpc(method, params=()):  # A at the gate, B once after it, A again (A -> B -> A)
+            if E.GATED and method == "eth_getBlockByNumber" and params[0] == "0x0" and not seen:
+                seen.append(method)
+                n.calls.append((method, list(params)))
+                return {"hash": b, "number": "0x0", "timestamp": "0x0"}
+            return rpc0(method, params)
+
+        E.rpc, dn = rpc, os.environ.get("DEPLOY_NAME")
+        os.environ["DEPLOY_NAME"] = "copy-testnet"  # B passes the book's resolution (an unlisted copy, a valid name)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                E.run(1, 2, 3)
+            msg = None
+        except BaseException as e:  # noqa: BLE001  (past the refusal the run stops wherever the stub ends)
+            msg = str(e.code if isinstance(e, SystemExit) else e)
+        finally:
+            if dn is None:
+                os.environ.pop("DEPLOY_NAME")
+            else:
+                os.environ["DEPLOY_NAME"] = dn
+        assert msg and "FORK_GATE_CHAIN" in msg and b in msg and seen, msg
+        assert not [m for m, _ in n.calls if m in SENDS], n.calls
+        assert "eth_getTransactionCount" not in [m for m, _ in n.calls], "a sender built past the refusal"
+        assert E.set_ctx(31337, "0x" + "B0" * 32) == E.CTX[1], "the gated pair refused"
+
+
 def public_wraps_gated():
     """script/pqz/public_wraps_e2e.py: its run refused by the gate's name (its log records it), nothing sent."""
     import public_wraps_e2e as PW  # noqa: PLC0415
@@ -288,6 +322,7 @@ def e2e_sender_on_anvil():
 CASES = (
     e2e_run_gated,
     e2e_sender_gated_once,
+    e2e_run_pair_rechecked,
     public_wraps_gated,
     pq_gated,
     mldsa_on_gated,

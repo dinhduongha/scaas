@@ -500,11 +500,15 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   answers the whole gate, and a gate call it refuses or fails refuses the run under the check's name: the gate does
   not move to the next node. Under `--rpc-agree` a check passes only on a strict majority of "passes" verdicts among
   the listed nodes. An entry that knows its chain passes `--chain` and `--block0`: a node reporting another chain id
-  or block 0 refuses the run, `FORK_GATE_CHAIN`, before either check, and under `--rpc-agree` a node whose identity
-  read fails gives no verdict while the denominator stays the full list. The chain step is bound to the pair
-  `deploy.sh` gated, which gates once per deploy (`pq_verifiers.deploy_sh`, imported, gates no second time; the
-  step's command line run alone always gates): each node's own pair is checked in the read, and a node or a read of
-  another pair refuses the run by the same name, outside failover and the vote, before any send. A missing probe
+  or block 0 refuses the run, `FORK_GATE_CHAIN`, before either check (another chain id at once, whatever its block-0
+  read does), and under `--rpc-agree` a node whose identity read fails gives no verdict while the denominator stays
+  the full list. The chain step is bound to the pair `deploy.sh` gated, which gates once per deploy
+  (`pq_verifiers.deploy_sh`, imported, gates no second time; the step's command line run alone always gates): each
+  node's own pair is checked in the read, and a node or a read of another pair refuses the run by the same name,
+  outside failover and the vote. Right before each send the step identifies every node of the send list again: one
+  on another pair refuses the run, `FORK_GATE_CHAIN`, with no send to any node; one whose identity read fails gets
+  no send (review R2-E-8). `e2e.py` refuses a chain read after its gate that gives another pair, by the same name,
+  before it takes the chain's uid (review R2-E-9). A missing probe
   artifact, or a failed build of it, is `FORK_GATE_PROBE_MISSING`, never a pass (review D-5).
 - **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
   `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe

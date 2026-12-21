@@ -3843,9 +3843,16 @@ CTX = [None, None]  # chainId, chainUid of this run (set by set_ctx only)
 
 def set_ctx(chain, block0):
     """This run's chain: CTX = [chain id, chain_uid], the word derived from the RPC's block 0 hash and the chain id
-    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
+    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word.
+    Once the live fork gate passed on RPC, the pair must be the gated one (review R2-E-9: a read between the gate and the
+    chain step saw another chain): FORK_GATE_CHAIN, nothing sent."""
     if not block0 or int(block0, 16) == 0:
         raise SystemExit(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {chain} ({block0!r})")
+    if RPC in PAIR and PAIR[RPC] != (chain, block0.lower()):
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC now reads chain {chain} / {block0}, not the gated "
+            f"{PAIR[RPC][0]} / {PAIR[RPC][1]}; nothing sent"
+        )
     CTX[:] = [chain, bytes.fromhex(deploybook.chain_uid(block0, chain)[2:])]
     return CTX[1]
 
