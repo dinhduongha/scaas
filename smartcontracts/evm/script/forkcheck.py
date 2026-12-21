@@ -271,7 +271,9 @@ MAX_ANSWER = (
 
 
 # a rate-limited RPC (a proxy's 429, a busy node's 503) is asked again, bounded: Retry-After (seconds) honoured and capped,
-# else a doubling backoff; after RETRIES more tries the transport error as before. The same bytes each time.
+# else a doubling backoff; after RETRIES more tries the transport error as before. The same bytes each time. Never a
+# signed transaction (review R3-E-10, owner ruling 2026-12-22): its one post follows the sender's identity read of the
+# node (fork_live_gate.recipients); a 429 / 503 on it is the transport error at once.
 RETRY_STATUS, RETRIES, RETRY_BASE, RETRY_CAP = (429, 503), 5, 0.5, 8.0
 _sleep = time.sleep
 
@@ -303,7 +305,7 @@ def _post(url, method, params, timeout=30):
                 return a
             return {"error": {"message": "no answer (not a JSON object)", "transport": True}}
         except urllib.error.HTTPError as e:
-            if e.code not in RETRY_STATUS or attempt == RETRIES:
+            if e.code not in RETRY_STATUS or attempt == RETRIES or method == "eth_sendRawTransaction":
                 return {"error": {"message": f"no answer (HTTPError {e.code})", "transport": True}}
             _sleep(_retry_delay(e.headers.get("Retry-After"), attempt))
         except Exception as e:  # never the URL: it may hold a key

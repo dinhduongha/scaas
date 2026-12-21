@@ -414,7 +414,8 @@ def first(nodes, method, params):
 
 def send(nodes, pair, key, nonce, init, what):
     """Signs the creation once for the gated `pair`'s chain and sends the same bytes to every node of `nodes` that
-    reports the pair right before the send (`on_pair`); waits for its receipt."""
+    reports the pair right before its own send (fork_live_gate.recipients, review R3-E-10); waits for its receipt from
+    the nodes sent to (review R3-2). Returns them."""
     data = E.DEPLOY_SALT + init
     tx = {"from": E.address(key), "to": E.CREATE2_DEPLOYER, "data": "0x" + data.hex()}
     head = E.rpc("eth_getBlockByNumber", ["latest", False])
@@ -426,15 +427,24 @@ def send(nodes, pair, key, nonce, init, what):
         ).hex()
     )
     h = "0x" + E.keccak256(bytes.fromhex(raw[2:])).hex()
-    # review R2-E-8, the class: the one way a signed transaction leaves the chain step. Each node of the list is
-    # identified again right here, after every read before it: one on another pair refuses the step (FORK_GATE_CHAIN, no
-    # send anywhere); one whose identity read fails is not sent to (on_pair)
-    took = [n("eth_sendRawTransaction", [raw]) for n in on_pair(nodes, pair)]
+    # review R2-E-8, the class: the one way a signed transaction leaves the chain step. Every node of the list is
+    # identified again here, after every read before it, then each right before its own one attempt (R3-E-10; the
+    # transport never posts it again): one on another pair refuses the step (FORK_GATE_CHAIN, no send anywhere when it
+    # shows before the first); one whose identity read fails is not sent to, said
+    sent, took = [], []
+    try:
+        for n in FG.recipients(nodes, *pair, say=lambda m: say(m.removeprefix("[fork-gate] "))):
+            took.append(n("eth_sendRawTransaction", [raw]))
+            sent.append(n)
+    except FG.Refused as e:
+        raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
+    if not sent:
+        raise SystemExit(f"[deploy] pq-verifiers FAIL PQ_READ_FAILED: no node of {len(nodes)} reports the gated chain")
     if not any(isinstance(a, dict) and str(a.get("result", "")).lower() == h for a in took):
         raise SystemExit(f"[deploy] pq-verifiers FAIL {what}: no node took {h}")
     t0 = time.time()
     while True:
-        r = first(nodes, "eth_getTransactionReceipt", [h])
+        r = first(sent, "eth_getTransactionReceipt", [h])
         if r:
             break
         if time.time() - t0 > 300:
@@ -443,6 +453,7 @@ def send(nodes, pair, key, nonce, init, what):
     if r["status"] != "0x1":
         raise SystemExit(f"[deploy] pq-verifiers FAIL {what}: {h} reverted")
     say(f"{what} sent {h} block {int(r['blockNumber'], 16)} gasUsed {int(r['gasUsed'], 16):,}")
+    return sent
 
 
 def gate(name, init):
@@ -502,6 +513,8 @@ def on_pair(nodes, pair):
             )
         if same:
             on.append(n)
+        else:  # review R3-5: the operator sees each node left out
+            say(f"node {i + 1} left out: its identity read failed")
     if not on:
         raise SystemExit(f"[deploy] pq-verifiers FAIL PQ_READ_FAILED: no node of {len(nodes)} reports the gated chain")
     return on
@@ -581,9 +594,9 @@ def _run(nodes, on, key, agree, env, pair):
         gate(s[0], s[1])
     nonce = r["nonce"]
     for s in sends:
-        send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")
+        sent = send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")
         nonce += 1
-        if first(on, "eth_getCode", [s[2], "latest"]) in ("0x", None):
+        if first(sent, "eth_getCode", [s[2], "latest"]) in ("0x", None):
             raise SystemExit(f"[deploy] pq-verifiers FAIL {s[0]}: no code at {s[2]} after its creation")
         if len(s) == 4:
             say(f"{s[3]} wrapper {s[2]} created")

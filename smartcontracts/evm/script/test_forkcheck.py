@@ -485,10 +485,10 @@ def rate_limit_retried():
     try:
         url = f"http://127.0.0.1:{srv.server_address[1]}"
 
-        def run(codes, after=None):
+        def run(codes, after=None, method="eth_call"):
             plan.update(codes=list(codes), after=after, calls=0)
             slept.clear()
-            return f._post(url, "eth_call", [])
+            return f._post(url, method, [])
 
         a = run([429, 503])
         assert a.get("result") == "0x1" and plan["calls"] == 3, (a, plan)
@@ -505,6 +505,11 @@ def rate_limit_retried():
         assert len(slept) == f.RETRIES and max(slept) <= f.RETRY_CAP, slept
         a = run([500])
         assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (a, plan, slept)
+        # review R3-E-10 (owner ruling 2026-12-22): a signed transaction is never posted again by the transport (the
+        # backend may have switched during the backoff); the sender's next attempt identifies the node first
+        for codes in ([429], [503]):
+            a = run(codes, method="eth_send" + "RawTransaction")  # split: no send site for test_send_sites
+            assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (codes, a, plan, slept)
     finally:
         f._sleep = held
         srv.shutdown()

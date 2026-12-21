@@ -358,7 +358,73 @@ def reidentified_before_every_send():
     src = open(os.path.join(HERE, "pq_verifiers.py")).read()
     method = '"eth_send' + 'RawTransaction"'  # split: no send site of this file for test_send_sites' scan
     assert src.count(method) == 1, "pq_verifiers.py: one send site"
-    assert f"n({method}, [raw]) for n in on_pair(nodes, pair)]" in src, "the send not re-identified"
+    assert f"for n in FG.recipients(nodes, *pair, say=" in src and f"took.append(n({method}, [raw]))" in src, (
+        "the send not re-identified"
+    )
+
+
+class Late(Node):
+    """A node on the gated pair until the chain mined a creation (another node's send), then on block 0 `other`."""
+
+    def __call__(self, method, params):
+        if method == "eth_getBlockByNumber" and params[0] == "0x0" and self.c.mined:
+            self.calls.append((method, params))
+            return {"result": {"hash": "0x" + "cc" * 32, "number": "0x0", "timestamp": "0x0"}}
+        return super().__call__(method, params)
+
+
+class Unread(Turn):
+    """Turn's node whose identity read fails at the send; its receipt reads `status`."""
+
+    def __init__(self, chain, status):
+        super().__init__(chain, {"send": ("err", "ok")})
+        self.status = status
+
+    def __call__(self, method, params):
+        if method == "eth_getTransactionReceipt":
+            self.calls.append((method, params))
+            return {"result": {"status": self.status, "blockNumber": "0x65", "gasUsed": "0x1"}}
+        return super().__call__(method, params)
+
+
+def each_recipient_identified_before_its_send():
+    """Review R3-E-10 (KP-23; owner ruling 2026-12-22): each recipient is identified right before its own send, not once
+    for the list: a node that leaves the pair while an earlier node takes the creation gets no send (FORK_GATE_CHAIN),
+    in failover and under --rpc-agree. Review R3-2: the receipt and code reads after a send ask only the nodes sent to
+    (a node left out answering status 0 does not fail a creation the others mined). Review R3-5: each node left out is
+    said."""
+    for agree, shape in ((False, "NL"), (True, "NNL")):
+        c = Chain()
+        nodes = [Late(c) if k == "L" else Node(c) for k in shape]
+        err, sends, _ = go(nodes, env(), agree, (31337, B0))
+        assert err and "FORK_GATE_CHAIN" in err and "right before its send" in err and sends[-1] == 0, (err, sends)
+        assert sends[0] == 1, sends  # the node before it took the first creation (on the pair when sent)
+    for agree, shape in ((False, "XN"), (True, "XNN")):
+        c = Chain()
+        c.phase = "identity"
+        nodes = [Unread(c, "0x0") if k == "X" else Turn(c) for k in shape]
+        err, sends, _ = go(nodes, env(), agree, (31337, B0))
+        reads = [sum(m == "eth_getTransactionReceipt" for m, _ in n.calls) for n in nodes]
+        assert err is None and sends[0] == 0 and min(sends[1:]) == 5 and reads[0] == 0, (agree, err, sends, reads)
+    c = Chain()
+    nodes = [Unread(c, "0x1"), Node(c)]
+    c.phase = "identity"
+    lines = io.StringIO()
+    held = P.say
+    P.say = lambda m: lines.write(m + "\n")
+    try:
+        go(nodes, env(), False, (31337, B0))
+    finally:
+        P.say = held
+    assert lines.getvalue().count("node 1 left out of the send: its identity read failed") == 5, lines.getvalue()
+    c = Chain()
+    lines = io.StringIO()
+    P.say = lambda m: lines.write(m + "\n")
+    try:
+        go([Node(c, fail=("eth_chainId",)), Node(c)], env(), False, (31337, B0))
+    finally:
+        P.say = held
+    assert "node 1 left out: its identity read failed" in lines.getvalue(), lines.getvalue()
 
 
 def majority_compares_at_one_block_hash():
@@ -950,6 +1016,7 @@ CASES = (
     majority_compares_at_one_block_hash,
     run_bound_to_gated_pair,
     reidentified_before_every_send,
+    each_recipient_identified_before_its_send,
     same_signed_bytes_to_every_node,
     sender_runtime_profile_confined,
     kinds_only_five_no_0142,

@@ -337,6 +337,13 @@
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",
+      "line": "if e.code not in RETRY_STATUS or attempt == RETRIES or method == \"eth_sendRawTransaction\":",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the transport's retry rule (review R3-E-10): a signed transaction posted once, never again; no send of its own"
+    },
+    {
+      "path": "smartcontracts/evm/script/forkcheck.py",
       "line": "a = rpc(\"eth_sendTransaction\", [dict(tx, **{\"from\": frm, \"gas\": hex(gas)})])",
       "count": 1,
       "list": "no deploy target",
@@ -441,10 +448,10 @@
     },
     {
       "path": "smartcontracts/evm/script/pq_verifiers.py",
-      "line": "took = [n(\"eth_sendRawTransaction\", [raw]) for n in on_pair(nodes, pair)]",
+      "line": "took.append(n(\"eth_sendRawTransaction\", [raw]))",
       "count": 1,
       "list": "gated",
-      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate); every node identified again right before the send (review R2-E-8)",
+      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate); every node identified again right before its own send (reviews R2-E-8, R3-E-10)",
       "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
       "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
     },
