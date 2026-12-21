@@ -28217,6 +28217,9 @@ class FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
 /// <param name="RescueTo">
 /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
 /// </param>
+/// <param name="PoolOn">
+/// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+/// </param>
 /// <param name="Deprecated">
 /// `isTokenDeprecated(kind, version)`
 /// </param>
@@ -28253,6 +28256,10 @@ internal record PublicWrapFacts (
     /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
     /// </summary>
     string RescueTo, 
+    /// <summary>
+    /// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+    /// </summary>
+    bool PoolOn, 
     ulong Version, 
     /// <summary>
     /// `isTokenDeprecated(kind, version)`
@@ -28282,6 +28289,7 @@ class FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts> {
             RateNum: FfiConverterString.INSTANCE.Read(stream),
             RateDen: FfiConverterString.INSTANCE.Read(stream),
             RescueTo: FfiConverterString.INSTANCE.Read(stream),
+            PoolOn: FfiConverterBoolean.INSTANCE.Read(stream),
             Version: FfiConverterUInt64.INSTANCE.Read(stream),
             Deprecated: FfiConverterBoolean.INSTANCE.Read(stream),
             Classical: FfiConverterBoolean.INSTANCE.Read(stream),
@@ -28302,6 +28310,7 @@ class FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts> {
             + FfiConverterString.INSTANCE.AllocationSize(value.RateNum)
             + FfiConverterString.INSTANCE.AllocationSize(value.RateDen)
             + FfiConverterString.INSTANCE.AllocationSize(value.RescueTo)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.PoolOn)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Version)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Deprecated)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Classical)
@@ -28320,6 +28329,7 @@ class FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts> {
             FfiConverterString.INSTANCE.Write(value.RateNum, stream);
             FfiConverterString.INSTANCE.Write(value.RateDen, stream);
             FfiConverterString.INSTANCE.Write(value.RescueTo, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.PoolOn, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Deprecated, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Classical, stream);
@@ -28431,14 +28441,16 @@ class FfiConverterTypePublicWraps: FfiConverterRustBuffer<PublicWraps> {
 
 
 /// <summary>
-/// [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+/// [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+/// operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
 /// </summary>
 internal record PublicWrapsCreated (
     WrapKind WrapKind, 
     PublicWrapResult D0, 
     PublicWrapResult D2, 
     PublicWrapResult D6, 
-    string[] Sends
+    string[] Sends, 
+    string[] Ops
 ) {
 }
 
@@ -28451,7 +28463,8 @@ class FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCrea
             D0: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
             D2: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
             D6: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
-            Sends: FfiConverterSequenceString.INSTANCE.Read(stream)
+            Sends: FfiConverterSequenceString.INSTANCE.Read(stream),
+            Ops: FfiConverterSequenceString.INSTANCE.Read(stream)
         );
     }
 
@@ -28461,7 +28474,8 @@ class FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCrea
             + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D0)
             + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D2)
             + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D6)
-            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sends);
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sends)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Ops);
     }
 
     public override void Write(PublicWrapsCreated value, BigEndianStream stream) {
@@ -28470,6 +28484,7 @@ class FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCrea
             FfiConverterTypePublicWrapResult.INSTANCE.Write(value.D2, stream);
             FfiConverterTypePublicWrapResult.INSTANCE.Write(value.D6, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.Sends, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Ops, stream);
     }
 }
 

@@ -15,38 +15,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'wallet.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `NotNow`, `NotPossible`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `wallet`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>
 abstract class AllowOpaqueCall implements RustOpaqueInterface {}
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PublicWrapResult>>
-abstract class PublicWrapResult implements RustOpaqueInterface {}
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PublicWrapsCreated>>
-abstract class PublicWrapsCreated implements RustOpaqueInterface {
-  PublicWrapResult get d0;
-
-  PublicWrapResult get d2;
-
-  PublicWrapResult get d6;
-
-  List<String> get sends;
-
-  WrapKind get wrapKind;
-
-  set d0(PublicWrapResult d0);
-
-  set d2(PublicWrapResult d2);
-
-  set d6(PublicWrapResult d6);
-
-  set sends(List<String> sends);
-
-  set wrapKind(WrapKind wrapKind);
-}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SignedOpBlob>>
 abstract class SignedOpBlob implements RustOpaqueInterface {
@@ -146,9 +119,9 @@ abstract class Wallet implements RustOpaqueInterface {
   });
 
   /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): `None` for a kind with no
-  /// pool (the chain profile's factory's `versionOf`: not 2, 3, 4 or 5), no `poolOn()` call made; else `poolOn()`, read at the
+  /// pool (the chain profile's factory's `versionOf`: not 2–5 or 10–13), no `poolOn()` call made; else `poolOn()`, read at the
   /// final block through the node list. A failed read is its error (`EndpointAllFailed`, `EndpointNoMajority`), never "off".
-  /// `ChainUnknown`, `Argument` (no factory, a bad address).
+  /// `ChainUnknown`, `Argument` (no factory, a bad address, a token the factory did not make: `versionOf` version 0).
   Future<bool?> poolOn({required String chain, required String token});
 
   ///Prepares `AddReserve` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
@@ -887,6 +860,34 @@ class NativeSend {
           txType == other.txType;
 }
 
+@freezed
+sealed class NotNow with _$NotNow {
+  const NotNow._();
+
+  /// a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+  const factory NotNow.relayLimit() = NotNow_RelayLimit;
+  const factory NotNow.notYet({required BigInt publicFrom}) = NotNow_NotYet;
+  const factory NotNow.deprecated() = NotNow_Deprecated;
+  const factory NotNow.kindDisabled() = NotNow_KindDisabled;
+}
+
+@freezed
+sealed class NotPossible with _$NotPossible {
+  const NotPossible._();
+
+  const factory NotPossible.decimals() = NotPossible_Decimals;
+  const factory NotPossible.noRelease() = NotPossible_NoRelease;
+  const factory NotPossible.noHook() = NotPossible_NoHook;
+  const factory NotPossible.noPrecompile() = NotPossible_NoPrecompile;
+  const factory NotPossible.noPool() = NotPossible_NoPool;
+  const factory NotPossible.noKeyKind() = NotPossible_NoKeyKind;
+  const factory NotPossible.notPqzl() = NotPossible_NotPqzl;
+
+  /// a refusal of the underlying by the release, by its error's name
+  const factory NotPossible.underlyingRefused({required String error}) =
+      NotPossible_UnderlyingRefused;
+}
+
 /// One of the account's operations in `sdk.state` (spec §13.4).
 class OpItem {
   final String op;
@@ -1257,6 +1258,9 @@ class PublicWrapFacts {
 
   /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
   final String rescueTo;
+
+  /// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+  final bool poolOn;
   final BigInt version;
 
   /// `isTokenDeprecated(kind, version)`
@@ -1278,6 +1282,7 @@ class PublicWrapFacts {
     required this.rateNum,
     required this.rateDen,
     required this.rescueTo,
+    required this.poolOn,
     required this.version,
     required this.deprecated,
     required this.classical,
@@ -1297,6 +1302,7 @@ class PublicWrapFacts {
       rateNum.hashCode ^
       rateDen.hashCode ^
       rescueTo.hashCode ^
+      poolOn.hashCode ^
       version.hashCode ^
       deprecated.hashCode ^
       classical.hashCode ^
@@ -1318,6 +1324,7 @@ class PublicWrapFacts {
           rateNum == other.rateNum &&
           rateDen == other.rateDen &&
           rescueTo == other.rescueTo &&
+          poolOn == other.poolOn &&
           version == other.version &&
           deprecated == other.deprecated &&
           classical == other.classical &&
@@ -1343,6 +1350,23 @@ class PublicWrapPlaces {
           d0 == other.d0 &&
           d2 == other.d2 &&
           d6 == other.d6;
+}
+
+@freezed
+sealed class PublicWrapResult with _$PublicWrapResult {
+  const PublicWrapResult._();
+
+  /// there before this call, or made meanwhile by another sender
+  const factory PublicWrapResult.exists({required String address}) =
+      PublicWrapResult_Exists;
+
+  /// made by this call: its receipt's `TokenCreated` and the read after it agree
+  const factory PublicWrapResult.created({required String address}) =
+      PublicWrapResult_Created;
+  const factory PublicWrapResult.notPossible({required NotPossible reason}) =
+      PublicWrapResult_NotPossible;
+  const factory PublicWrapResult.notNow({required NotNow reason}) =
+      PublicWrapResult_NotNow;
 }
 
 /// A warning shown before value moves into a wrap; none refuses.
@@ -1403,6 +1427,47 @@ class PublicWraps {
           defaultD == other.defaultD &&
           defaultReason == other.defaultReason &&
           facts == other.facts;
+}
+
+/// [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+/// operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
+class PublicWrapsCreated {
+  final WrapKind wrapKind;
+  final PublicWrapResult d0;
+  final PublicWrapResult d2;
+  final PublicWrapResult d6;
+  final List<String> sends;
+  final List<String> ops;
+
+  const PublicWrapsCreated({
+    required this.wrapKind,
+    required this.d0,
+    required this.d2,
+    required this.d6,
+    required this.sends,
+    required this.ops,
+  });
+
+  @override
+  int get hashCode =>
+      wrapKind.hashCode ^
+      d0.hashCode ^
+      d2.hashCode ^
+      d6.hashCode ^
+      sends.hashCode ^
+      ops.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWrapsCreated &&
+          runtimeType == other.runtimeType &&
+          wrapKind == other.wrapKind &&
+          d0 == other.d0 &&
+          d2 == other.d2 &&
+          d6 == other.d6 &&
+          sends == other.sends &&
+          ops == other.ops;
 }
 
 /// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the

@@ -477,32 +477,37 @@ needs that field's other values, `"default"` and `"off"` fill an omitted one wit
 takes no `pool` (`Argument`). A request with `auditorMode` not 0, the default or omitted pool and kind 2, 3, 4 or 5
 carries the review line `warning` = `AUDITOR_BLIND_TO_POOL` in the prepared operation, decided from the request alone.
 `Wallet::pool_on(chain, token)` reads a token's pool (PWR-0002; owner 2026-12-20): the chain profile's factory's
-`versionOf(token)` gives the kind, then, for kinds 2, 3, 4 and 5, `poolOn()` at the same final block; `None` (no call)
-for a kind with no pool. A failed read is its error, never "off" (`tests/public_wraps.rs`
-`pool_read_always_on_a_pool_kind`).
+`versionOf(token)` gives the kind, then, for kinds 2–5 and the regulated confidential kinds 10–13, `poolOn()` at the
+same final block; `None` (no call) for a kind with no pool; a token of no factory (version 0) is `Argument` (review E-2,
+C-8). A failed read is its error, never "off" (`tests/public_wraps.rs` `pool_read_always_on_a_pool_kind`,
+`pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token`).
 
 **Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
 `public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph
 states, with its SPECIFIED parts; UNAUDITED). `Wallet::public_wraps(chain, underlying)` reads the six places of the
 chain profile's factory by name (Zether `d` = 0, 2, 6, then PQZ), each non-zero one checked against PWR-0004's
 address (`scaas-ua`'s `public_wrap_address`): another answer is that endpoint's refusal and the list fails over. In
-the same read, at one final block, it reads the underlying's `decimals()`, the deciding call
-`createPublicWraps(underlying, pqz)` with one gas limit (2^24, or `tx_gas_cap` or the block gas limit where lower) and
-the zero address as sender, and the facts of each wrap there: the underlying, `admin()` zero, `features()`, the leg's
-rate, `rescueTo()`, the version, whether its release is deprecated, and whether the confidential side is classical.
+the same read, at one final block, it reads the underlying's `decimals()` (one word; the native coin, the zero address,
+is 18 with no call), the deciding call `createPublicWraps(underlying, pqz)` with one gas limit (2^24, or `tx_gas_cap`
+or the read block's own gas limit where lower, read from each endpoint's header inside the read) and the zero address
+as sender, a success taken only as three address words, and the facts of each wrap there: the underlying, `admin()`
+zero, `features()`, the leg's rate, `rescueTo()`, the version, whether its release is deprecated, whether the
+confidential side is classical, and `poolOn()` (reviews C-1, F-1, F-3, Codex F-1, E-4).
 Under `strict_majority` the whole read is one agreed read ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005)); a read with no
 answer of the chain is its error (`EndpointAllFailed`, `EndpointNoMajority`) and names no default. The default `d` is
 6, else 2 or 0 by the underlying's decimals; the default kind is `pqz` where the PQZ wrap of that `d` exists or the
 deciding call ends in a creation, `zether` on every other answer of the chain, with its reason. A wrap is labelled
 "public wrap" only when `infoOf(wrap).creatorId` is the public creator; the warnings are `RELEASE_DEPRECATED` and
 `RATE_MISMATCH` (a leg other than `1 / 10^(D − d)` for today's `decimals()`). `Wallet::create_public_wraps` runs
-PWR-0005's loop with the payer's own transactions (PWR-0013 rules 1 and 2): one logical read on one endpoint pinned to
-one block (the simulation from the payer at the direct-send limit, lowered to what the balance covers, never an
+PWR-0005's loop with the payer's own transactions (PWR-0013 rules 1 and 2), each written ahead as an operation row
+and sent by the native send path, its id in the result's `ops` ([CLI-SDK-0009](#CLI-SDK-0009); review Codex C-3): its
+first read at a final block, or the sticky read where the chain profile does not trust pinned reads (review C-3); each
+round one logical read on one endpoint pinned to one block, never below the last receipt's block (review C-4) (the simulation from the payer at the direct-send limit, lowered to what the balance covers, never an
 `eth_estimateGas` figure; at most three step-downs of the release's `publicWrapGas()` on out of gas or an empty revert;
 the second `publicWraps` read), then the send, its receipt, and again, three sends at most. Each `d` comes back as
 `exists`, `created`, `not_possible` (`decimals`, `no_release`, `no_hook`, `no_precompile` after op 6 at the limit does
-not answer the build's set word, `no_pool`, `no_key_kind` after the registry's own read confirms it, `not_pqzl`,
-`underlying_refused`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
+not answer the build's set word, `no_pool`, `no_key_kind` after the release env's registry confirms it, one word per
+read, review Codex F-2 / F-3, `not_pqzl`, `underlying_refused`, also for `UnderlyingInvalid`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
 The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request,
 as every deposit into a wrap under that record is (the paragraph above).
 `PublicWrapsUnfinished` names a send that reverted with the next simulation not complete, three sends with something

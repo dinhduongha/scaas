@@ -11,6 +11,7 @@ public enum FfiConverterTypePublicWrapsCreated implements FfiConverterRustBuffer
       FfiConverterTypePublicWrapResult.INSTANCE.read(buf),
       FfiConverterTypePublicWrapResult.INSTANCE.read(buf),
       FfiConverterTypePublicWrapResult.INSTANCE.read(buf),
+      FfiConverterSequenceString.INSTANCE.read(buf),
       FfiConverterSequenceString.INSTANCE.read(buf)
     );
   }
@@ -22,7 +23,8 @@ public enum FfiConverterTypePublicWrapsCreated implements FfiConverterRustBuffer
             FfiConverterTypePublicWrapResult.INSTANCE.allocationSize(value.d0()) +
             FfiConverterTypePublicWrapResult.INSTANCE.allocationSize(value.d2()) +
             FfiConverterTypePublicWrapResult.INSTANCE.allocationSize(value.d6()) +
-            FfiConverterSequenceString.INSTANCE.allocationSize(value.sends())
+            FfiConverterSequenceString.INSTANCE.allocationSize(value.sends()) +
+            FfiConverterSequenceString.INSTANCE.allocationSize(value.ops())
       );
   }
 
@@ -33,6 +35,7 @@ public enum FfiConverterTypePublicWrapsCreated implements FfiConverterRustBuffer
       FfiConverterTypePublicWrapResult.INSTANCE.write(value.d2(), buf);
       FfiConverterTypePublicWrapResult.INSTANCE.write(value.d6(), buf);
       FfiConverterSequenceString.INSTANCE.write(value.sends(), buf);
+      FfiConverterSequenceString.INSTANCE.write(value.ops(), buf);
   }
 }
 

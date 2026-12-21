@@ -1205,6 +1205,22 @@ impl EvmPool {
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
     }
+    /// The read's block's gas limit, from the read's endpoint (public wraps PWR-0015, review C-1: the deciding call's gas is
+    /// part of the read, so under `strict_majority` one endpoint's header cannot set every endpoint's limit).
+    pub async fn gas_limit_at(&self, at: &ReadAt<B256>) -> Result<u64, ReadError> {
+        self.at(at.endpoint, at.deadline)
+            .get_block_by_hash(at.hash)
+            .await
+            .map_err(|e| read_error(at.endpoint, &e, self.decode))?
+            .map(|b| b.header.gas_limit)
+            .ok_or_else(|| {
+                ReadError::Failure(EndpointFailure::new(
+                    at.endpoint,
+                    FailureKind::Transport,
+                    "no such block",
+                ))
+            })
+    }
     /// The read's block's timestamp (scaas-sdk spec §13.5: `Expired` against the final block's time).
     pub async fn timestamp_at(&self, at: &ReadAt<B256>) -> Result<u64, ReadError> {
         self.at(at.endpoint, at.deadline)

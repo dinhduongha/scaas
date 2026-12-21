@@ -10989,6 +10989,7 @@ PublicWrapFacts FfiConverterTypePublicWrapFacts::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterBool::read(stream),
@@ -11008,6 +11009,7 @@ void FfiConverterTypePublicWrapFacts::write(RustStream &stream, const PublicWrap
     FfiConverterString::write(stream, val.rate_num);
     FfiConverterString::write(stream, val.rate_den);
     FfiConverterString::write(stream, val.rescue_to);
+    FfiConverterBool::write(stream, val.pool_on);
     FfiConverterUInt64::write(stream, val.version);
     FfiConverterBool::write(stream, val.deprecated);
     FfiConverterBool::write(stream, val.classical);
@@ -11028,6 +11030,7 @@ uint64_t FfiConverterTypePublicWrapFacts::allocation_size(const PublicWrapFacts 
         FfiConverterString::allocation_size(val.rate_num) +
         FfiConverterString::allocation_size(val.rate_den) +
         FfiConverterString::allocation_size(val.rescue_to) +
+        FfiConverterBool::allocation_size(val.pool_on) +
         FfiConverterUInt64::allocation_size(val.version) +
         FfiConverterBool::allocation_size(val.deprecated) +
         FfiConverterBool::allocation_size(val.classical) +
@@ -11159,6 +11162,7 @@ PublicWrapsCreated FfiConverterTypePublicWrapsCreated::read(RustStream &stream) 
         FfiConverterPublicWrapResult::read(stream),
         FfiConverterPublicWrapResult::read(stream),
         FfiConverterPublicWrapResult::read(stream),
+        FfiConverterSequenceString::read(stream),
         FfiConverterSequenceString::read(stream)
     };
 }
@@ -11169,6 +11173,7 @@ void FfiConverterTypePublicWrapsCreated::write(RustStream &stream, const PublicW
     FfiConverterPublicWrapResult::write(stream, val.d2);
     FfiConverterPublicWrapResult::write(stream, val.d6);
     FfiConverterSequenceString::write(stream, val.sends);
+    FfiConverterSequenceString::write(stream, val.ops);
 }
 
 uint64_t FfiConverterTypePublicWrapsCreated::allocation_size(const PublicWrapsCreated &val) {
@@ -11178,7 +11183,8 @@ uint64_t FfiConverterTypePublicWrapsCreated::allocation_size(const PublicWrapsCr
         FfiConverterPublicWrapResult::allocation_size(val.d0) +
         FfiConverterPublicWrapResult::allocation_size(val.d2) +
         FfiConverterPublicWrapResult::allocation_size(val.d6) +
-        FfiConverterSequenceString::allocation_size(val.sends);
+        FfiConverterSequenceString::allocation_size(val.sends) +
+        FfiConverterSequenceString::allocation_size(val.ops);
     
 }
 

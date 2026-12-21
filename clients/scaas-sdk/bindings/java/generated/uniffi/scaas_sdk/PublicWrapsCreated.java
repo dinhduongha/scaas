@@ -1,7 +1,8 @@
 package uniffi.scaas_sdk;
 
 /**
- * [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+ * operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
  */
 public class PublicWrapsCreated {
     private WrapKind wrapKind;
@@ -9,13 +10,15 @@ public class PublicWrapsCreated {
     private PublicWrapResult d2;
     private PublicWrapResult d6;
     private java.util.List<java.lang.String> sends;
+    private java.util.List<java.lang.String> ops;
 
     public PublicWrapsCreated(
         WrapKind wrapKind, 
         PublicWrapResult d0, 
         PublicWrapResult d2, 
         PublicWrapResult d6, 
-        java.util.List<java.lang.String> sends
+        java.util.List<java.lang.String> sends, 
+        java.util.List<java.lang.String> ops
     ) {
         
         this.wrapKind = wrapKind;
@@ -27,6 +30,8 @@ public class PublicWrapsCreated {
         this.d6 = d6;
         
         this.sends = sends;
+        
+        this.ops = ops;
     }
     
     public WrapKind wrapKind() {
@@ -48,6 +53,10 @@ public class PublicWrapsCreated {
     public java.util.List<java.lang.String> sends() {
         return this.sends;
     }
+    
+    public java.util.List<java.lang.String> ops() {
+        return this.ops;
+    }
     public void setWrapKind(WrapKind wrapKind) {
         this.wrapKind = wrapKind;
     }
@@ -62,6 +71,9 @@ public class PublicWrapsCreated {
     }
     public void setSends(java.util.List<java.lang.String> sends) {
         this.sends = sends;
+    }
+    public void setOps(java.util.List<java.lang.String> ops) {
+        this.ops = ops;
     }
 
     
@@ -80,7 +92,9 @@ public class PublicWrapsCreated {
               
               java.util.Objects.equals(d6, t.d6) && 
               
-              java.util.Objects.equals(sends, t.sends)
+              java.util.Objects.equals(sends, t.sends) && 
+              
+              java.util.Objects.equals(ops, t.ops)
               
             );
         };
@@ -94,6 +108,7 @@ public class PublicWrapsCreated {
         result = 31 * result + java.util.Objects.hashCode(d2);
         result = 31 * result + java.util.Objects.hashCode(d6);
         result = 31 * result + java.util.Objects.hashCode(sends);
+        result = 31 * result + java.util.Objects.hashCode(ops);
         return result;
     }
 

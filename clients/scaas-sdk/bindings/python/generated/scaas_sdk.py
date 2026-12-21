@@ -17827,7 +17827,7 @@ class PublicWrapFacts:
     """
     What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
 """
-    def __init__(self, *, wrap:str, wrap_kind:WrapKind, d:int, underlying:str, label:typing.Optional[str], creator_id:str, admin_zero:bool, features:str, rate_num:str, rate_den:str, rescue_to:str, version:int, deprecated:bool, classical:bool, warnings:typing.List[PublicWrapWarning]):
+    def __init__(self, *, wrap:str, wrap_kind:WrapKind, d:int, underlying:str, label:typing.Optional[str], creator_id:str, admin_zero:bool, features:str, rate_num:str, rate_den:str, rescue_to:str, pool_on:bool, version:int, deprecated:bool, classical:bool, warnings:typing.List[PublicWrapWarning]):
         self.wrap = wrap
         self.wrap_kind = wrap_kind
         self.d = d
@@ -17839,6 +17839,7 @@ class PublicWrapFacts:
         self.rate_num = rate_num
         self.rate_den = rate_den
         self.rescue_to = rescue_to
+        self.pool_on = pool_on
         self.version = version
         self.deprecated = deprecated
         self.classical = classical
@@ -17848,7 +17849,7 @@ class PublicWrapFacts:
 
     
     def __str__(self):
-        return "PublicWrapFacts(wrap={}, wrap_kind={}, d={}, underlying={}, label={}, creator_id={}, admin_zero={}, features={}, rate_num={}, rate_den={}, rescue_to={}, version={}, deprecated={}, classical={}, warnings={})".format(self.wrap, self.wrap_kind, self.d, self.underlying, self.label, self.creator_id, self.admin_zero, self.features, self.rate_num, self.rate_den, self.rescue_to, self.version, self.deprecated, self.classical, self.warnings)
+        return "PublicWrapFacts(wrap={}, wrap_kind={}, d={}, underlying={}, label={}, creator_id={}, admin_zero={}, features={}, rate_num={}, rate_den={}, rescue_to={}, pool_on={}, version={}, deprecated={}, classical={}, warnings={})".format(self.wrap, self.wrap_kind, self.d, self.underlying, self.label, self.creator_id, self.admin_zero, self.features, self.rate_num, self.rate_den, self.rescue_to, self.pool_on, self.version, self.deprecated, self.classical, self.warnings)
     def __eq__(self, other):
         if self.wrap != other.wrap:
             return False
@@ -17871,6 +17872,8 @@ class PublicWrapFacts:
         if self.rate_den != other.rate_den:
             return False
         if self.rescue_to != other.rescue_to:
+            return False
+        if self.pool_on != other.pool_on:
             return False
         if self.version != other.version:
             return False
@@ -17897,6 +17900,7 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
             rate_num=_UniffiFfiConverterString.read(buf),
             rate_den=_UniffiFfiConverterString.read(buf),
             rescue_to=_UniffiFfiConverterString.read(buf),
+            pool_on=_UniffiFfiConverterBoolean.read(buf),
             version=_UniffiFfiConverterUInt64.read(buf),
             deprecated=_UniffiFfiConverterBoolean.read(buf),
             classical=_UniffiFfiConverterBoolean.read(buf),
@@ -17916,6 +17920,7 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.rate_num)
         _UniffiFfiConverterString.check_lower(value.rate_den)
         _UniffiFfiConverterString.check_lower(value.rescue_to)
+        _UniffiFfiConverterBoolean.check_lower(value.pool_on)
         _UniffiFfiConverterUInt64.check_lower(value.version)
         _UniffiFfiConverterBoolean.check_lower(value.deprecated)
         _UniffiFfiConverterBoolean.check_lower(value.classical)
@@ -17934,6 +17939,7 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.rate_num, buf)
         _UniffiFfiConverterString.write(value.rate_den, buf)
         _UniffiFfiConverterString.write(value.rescue_to, buf)
+        _UniffiFfiConverterBoolean.write(value.pool_on, buf)
         _UniffiFfiConverterUInt64.write(value.version, buf)
         _UniffiFfiConverterBoolean.write(value.deprecated, buf)
         _UniffiFfiConverterBoolean.write(value.classical, buf)
@@ -18766,20 +18772,22 @@ class _UniffiFfiConverterTypePublicWrapResult(_UniffiConverterRustBuffer):
 @dataclass
 class PublicWrapsCreated:
     """
-    [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+    [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+    operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
 """
-    def __init__(self, *, wrap_kind:WrapKind, d0:PublicWrapResult, d2:PublicWrapResult, d6:PublicWrapResult, sends:typing.List[str]):
+    def __init__(self, *, wrap_kind:WrapKind, d0:PublicWrapResult, d2:PublicWrapResult, d6:PublicWrapResult, sends:typing.List[str], ops:typing.List[str]):
         self.wrap_kind = wrap_kind
         self.d0 = d0
         self.d2 = d2
         self.d6 = d6
         self.sends = sends
+        self.ops = ops
         
         
 
     
     def __str__(self):
-        return "PublicWrapsCreated(wrap_kind={}, d0={}, d2={}, d6={}, sends={})".format(self.wrap_kind, self.d0, self.d2, self.d6, self.sends)
+        return "PublicWrapsCreated(wrap_kind={}, d0={}, d2={}, d6={}, sends={}, ops={})".format(self.wrap_kind, self.d0, self.d2, self.d6, self.sends, self.ops)
     def __eq__(self, other):
         if self.wrap_kind != other.wrap_kind:
             return False
@@ -18790,6 +18798,8 @@ class PublicWrapsCreated:
         if self.d6 != other.d6:
             return False
         if self.sends != other.sends:
+            return False
+        if self.ops != other.ops:
             return False
         return True
 
@@ -18802,6 +18812,7 @@ class _UniffiFfiConverterTypePublicWrapsCreated(_UniffiConverterRustBuffer):
             d2=_UniffiFfiConverterTypePublicWrapResult.read(buf),
             d6=_UniffiFfiConverterTypePublicWrapResult.read(buf),
             sends=_UniffiFfiConverterSequenceString.read(buf),
+            ops=_UniffiFfiConverterSequenceString.read(buf),
         )
 
     @staticmethod
@@ -18811,6 +18822,7 @@ class _UniffiFfiConverterTypePublicWrapsCreated(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypePublicWrapResult.check_lower(value.d2)
         _UniffiFfiConverterTypePublicWrapResult.check_lower(value.d6)
         _UniffiFfiConverterSequenceString.check_lower(value.sends)
+        _UniffiFfiConverterSequenceString.check_lower(value.ops)
 
     @staticmethod
     def write(value, buf):
@@ -18819,6 +18831,7 @@ class _UniffiFfiConverterTypePublicWrapsCreated(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypePublicWrapResult.write(value.d2, buf)
         _UniffiFfiConverterTypePublicWrapResult.write(value.d6, buf)
         _UniffiFfiConverterSequenceString.write(value.sends, buf)
+        _UniffiFfiConverterSequenceString.write(value.ops, buf)
 
 @dataclass
 class RegisterAttrs:

@@ -17493,6 +17493,10 @@ public struct PublicWrapFacts: Equatable, Hashable {
      * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
      */
     public var rescueTo: String
+    /**
+     * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+     */
+    public var poolOn: Bool
     public var version: UInt64
     /**
      * `isTokenDeprecated(kind, version)`
@@ -17524,7 +17528,10 @@ public struct PublicWrapFacts: Equatable, Hashable {
          */rateNum: String, rateDen: String, 
         /**
          * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
-         */rescueTo: String, version: UInt64, 
+         */rescueTo: String, 
+        /**
+         * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+         */poolOn: Bool, version: UInt64, 
         /**
          * `isTokenDeprecated(kind, version)`
          */deprecated: Bool, 
@@ -17542,6 +17549,7 @@ public struct PublicWrapFacts: Equatable, Hashable {
         self.rateNum = rateNum
         self.rateDen = rateDen
         self.rescueTo = rescueTo
+        self.poolOn = poolOn
         self.version = version
         self.deprecated = deprecated
         self.classical = classical
@@ -17575,6 +17583,7 @@ public struct FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer {
                 rateNum: FfiConverterString.read(from: &buf), 
                 rateDen: FfiConverterString.read(from: &buf), 
                 rescueTo: FfiConverterString.read(from: &buf), 
+                poolOn: FfiConverterBool.read(from: &buf), 
                 version: FfiConverterUInt64.read(from: &buf), 
                 deprecated: FfiConverterBool.read(from: &buf), 
                 classical: FfiConverterBool.read(from: &buf), 
@@ -17594,6 +17603,7 @@ public struct FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer {
         FfiConverterString.write(value.rateNum, into: &buf)
         FfiConverterString.write(value.rateDen, into: &buf)
         FfiConverterString.write(value.rescueTo, into: &buf)
+        FfiConverterBool.write(value.poolOn, into: &buf)
         FfiConverterUInt64.write(value.version, into: &buf)
         FfiConverterBool.write(value.deprecated, into: &buf)
         FfiConverterBool.write(value.classical, into: &buf)
@@ -17767,7 +17777,8 @@ public func FfiConverterTypePublicWraps_lower(_ value: PublicWraps) -> RustBuffe
 
 
 /**
- * [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+ * operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
  */
 public struct PublicWrapsCreated: Equatable, Hashable {
     public var wrapKind: WrapKind
@@ -17775,15 +17786,17 @@ public struct PublicWrapsCreated: Equatable, Hashable {
     public var d2: PublicWrapResult
     public var d6: PublicWrapResult
     public var sends: [String]
+    public var ops: [String]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(wrapKind: WrapKind, d0: PublicWrapResult, d2: PublicWrapResult, d6: PublicWrapResult, sends: [String]) {
+    public init(wrapKind: WrapKind, d0: PublicWrapResult, d2: PublicWrapResult, d6: PublicWrapResult, sends: [String], ops: [String]) {
         self.wrapKind = wrapKind
         self.d0 = d0
         self.d2 = d2
         self.d6 = d6
         self.sends = sends
+        self.ops = ops
     }
 
     
@@ -17806,7 +17819,8 @@ public struct FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer {
                 d0: FfiConverterTypePublicWrapResult.read(from: &buf), 
                 d2: FfiConverterTypePublicWrapResult.read(from: &buf), 
                 d6: FfiConverterTypePublicWrapResult.read(from: &buf), 
-                sends: FfiConverterSequenceString.read(from: &buf)
+                sends: FfiConverterSequenceString.read(from: &buf), 
+                ops: FfiConverterSequenceString.read(from: &buf)
         )
     }
 
@@ -17816,6 +17830,7 @@ public struct FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer {
         FfiConverterTypePublicWrapResult.write(value.d2, into: &buf)
         FfiConverterTypePublicWrapResult.write(value.d6, into: &buf)
         FfiConverterSequenceString.write(value.sends, into: &buf)
+        FfiConverterSequenceString.write(value.ops, into: &buf)
     }
 }
 

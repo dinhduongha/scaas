@@ -21723,7 +21723,9 @@ type PublicWrapFacts struct {
 	RateDen string
 	// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
 	RescueTo string
-	Version  uint64
+	// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+	PoolOn  bool
+	Version uint64
 	// `isTokenDeprecated(kind, version)`
 	Deprecated bool
 	// the confidential side is classical (the Zether wrap)
@@ -21743,6 +21745,7 @@ func (r *PublicWrapFacts) Destroy() {
 	FfiDestroyerString{}.Destroy(r.RateNum)
 	FfiDestroyerString{}.Destroy(r.RateDen)
 	FfiDestroyerString{}.Destroy(r.RescueTo)
+	FfiDestroyerBool{}.Destroy(r.PoolOn)
 	FfiDestroyerUint64{}.Destroy(r.Version)
 	FfiDestroyerBool{}.Destroy(r.Deprecated)
 	FfiDestroyerBool{}.Destroy(r.Classical)
@@ -21770,6 +21773,7 @@ func (c FfiConverterPublicWrapFacts) Read(reader io.Reader) PublicWrapFacts {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
@@ -21797,6 +21801,7 @@ func (c FfiConverterPublicWrapFacts) Write(writer io.Writer, value PublicWrapFac
 	FfiConverterStringINSTANCE.Write(writer, value.RateNum)
 	FfiConverterStringINSTANCE.Write(writer, value.RateDen)
 	FfiConverterStringINSTANCE.Write(writer, value.RescueTo)
+	FfiConverterBoolINSTANCE.Write(writer, value.PoolOn)
 	FfiConverterUint64INSTANCE.Write(writer, value.Version)
 	FfiConverterBoolINSTANCE.Write(writer, value.Deprecated)
 	FfiConverterBoolINSTANCE.Write(writer, value.Classical)
@@ -21929,13 +21934,15 @@ func (_ FfiDestroyerPublicWraps) Destroy(value PublicWraps) {
 	value.Destroy()
 }
 
-// [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+// [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+// operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
 type PublicWrapsCreated struct {
 	WrapKind WrapKind
 	D0       PublicWrapResult
 	D2       PublicWrapResult
 	D6       PublicWrapResult
 	Sends    []string
+	Ops      []string
 }
 
 func (r *PublicWrapsCreated) Destroy() {
@@ -21944,6 +21951,7 @@ func (r *PublicWrapsCreated) Destroy() {
 	FfiDestroyerPublicWrapResult{}.Destroy(r.D2)
 	FfiDestroyerPublicWrapResult{}.Destroy(r.D6)
 	FfiDestroyerSequenceString{}.Destroy(r.Sends)
+	FfiDestroyerSequenceString{}.Destroy(r.Ops)
 }
 
 type FfiConverterPublicWrapsCreated struct{}
@@ -21960,6 +21968,7 @@ func (c FfiConverterPublicWrapsCreated) Read(reader io.Reader) PublicWrapsCreate
 		FfiConverterPublicWrapResultINSTANCE.Read(reader),
 		FfiConverterPublicWrapResultINSTANCE.Read(reader),
 		FfiConverterPublicWrapResultINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
 		FfiConverterSequenceStringINSTANCE.Read(reader),
 	}
 }
@@ -21978,6 +21987,7 @@ func (c FfiConverterPublicWrapsCreated) Write(writer io.Writer, value PublicWrap
 	FfiConverterPublicWrapResultINSTANCE.Write(writer, value.D2)
 	FfiConverterPublicWrapResultINSTANCE.Write(writer, value.D6)
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sends)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Ops)
 }
 
 type FfiDestroyerPublicWrapsCreated struct{}

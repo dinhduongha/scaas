@@ -35,6 +35,10 @@ const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
 const IMPL: &str = "0x5ca00000000000000000000000000000000000c5";
 const VERIFIER: &str = "0x5ca00000000000000000000000000000000000d4";
 const VAULT: &str = "0x5ca00000000000000000000000000000000000a9";
+/// A later registry generation an env may name (CTR-UA-0067), beside the chain profile's `REGISTRY`
+const REGISTRY2: &str = "0x5ca00000000000000000000000000000000000e2";
+/// The native coin (PWR-0010: `D` = 18, no `decimals()` call)
+const NATIVE: &str = "0x0000000000000000000000000000000000000000";
 const PQZ: &str = "0x000000000000000000000000000000005caa0f01";
 /// the stub release's `PUBLIC_WRAP_GAS`
 const RESERVE: u64 = 4_000_000;
@@ -59,12 +63,17 @@ fn hex20(a: &[u8; 20]) -> String {
 
 /// PWR-0004's address of `(U, kind, d)`; `kind` 0 Zether, 1 PQZ.
 fn place(kind: u8, d: u8) -> [u8; 20] {
+    place_of(U, kind, d)
+}
+
+/// PWR-0004's address of `(u, kind, d)`.
+fn place_of(u: &str, kind: u8, d: u8) -> [u8; 20] {
     let k = if kind == 0 {
         scaas_ua::factory::WrapKind::Zether
     } else {
         scaas_ua::factory::WrapKind::Pqz
     };
-    scaas_ua::factory::public_wrap_address(&a20(FACTORY), &a20(U), k, d).unwrap()
+    scaas_ua::factory::public_wrap_address(&a20(FACTORY), &a20(u), k, d).unwrap()
 }
 
 /// The index 0..6 of `(kind, d)` in `publicWraps`' answer.
@@ -121,6 +130,8 @@ enum Sim {
     Oog,
     /// a revert with no data
     Empty,
+    /// a success answering these bytes (`0x` + hex), whatever they are
+    Raw(String),
 }
 
 type SimFn = fn(&S, u8, u64, u64) -> Sim;
@@ -135,6 +146,10 @@ struct S {
     decimals: Option<u8>,
     /// the decimals the wraps were made at (their legs' rate)
     leg_decimals: u8,
+    /// the words of the underlying's `decimals()` answer (1: one ABI word)
+    decimals_words: usize,
+    /// the registry the latest release's env names (`tokenEnvOf(...).registry`)
+    env_registry: String,
     /// `infoOf(wrap).creatorId`: the public creator unless set (a look-alike)
     creator: Option<String>,
     deprecated: bool,
@@ -162,6 +177,8 @@ struct S {
     pool_on: Option<bool>,
     /// the `poolOn()` calls made
     pool_on_calls: usize,
+    /// this endpoint refuses every send and fails every receipt read (it never sees the transaction; another endpoint does)
+    deaf: bool,
 }
 
 impl Default for S {
@@ -171,6 +188,8 @@ impl Default for S {
             seen_from: 0,
             decimals: Some(18),
             leg_decimals: 18,
+            decimals_words: 1,
+            env_registry: REGISTRY.into(),
             creator: None,
             deprecated: false,
             sim: default_sim,
@@ -185,6 +204,7 @@ impl Default for S {
             token_version: (3, 1),
             pool_on: Some(true),
             pool_on_calls: 0,
+            deaf: false,
         }
     }
 }
@@ -230,6 +250,9 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
             // a transport failure stays the fake's own
             "eth_call" if c.sim_down => return None,
             "eth_call" => {}
+            "eth_sendRawTransaction" | "eth_getTransactionReceipt" if s.deaf => {
+                return Some(json!({"error": {"code": -32000, "message": "unavailable"}}));
+            }
             "eth_sendRawTransaction" => {
                 let raw =
                     alloy::hex::decode(p[0].as_str().unwrap().trim_start_matches("0x")).unwrap();
@@ -329,6 +352,7 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
                     Sim::Revert(d) => revert(d),
                     Sim::Oog => oog(),
                     Sim::Empty => revert("0x".into()),
+                    Sim::Raw(b) => ok(b),
                 };
             }
             if data.starts_with(&sel("infoOf(address)")) {
@@ -356,6 +380,18 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
                 let (k, v) = s.token_version;
                 return ok(format!("0x{}{}", w(k.into()), w(v.into())));
             }
+            if data.starts_with(&sel("tokenEnvOf(uint8,uint16)")) {
+                // `IFactoryToken.Env` (registry, smartKeyAccountImpl, hedera, four empty arrays), ABI-encoded as one tuple
+                let arrays: String = [0xe0u128, 0x100, 0x120, 0x140].map(w).concat();
+                return ok(format!(
+                    "0x{}{}{}{}{arrays}{}",
+                    w(0x20),
+                    wa(&a20(&s.env_registry)),
+                    w(0),
+                    w(0),
+                    w(0).repeat(4)
+                ));
+            }
             if data.starts_with(&sel("releaseOf(uint8,uint64)")) {
                 return ok(format!(
                     "0x{}{}{}{}{}",
@@ -380,23 +416,28 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
         }
         if to == U && data == sel("decimals()") {
             return match s.decimals {
-                Some(d) => ok(format!("0x{}", w(d.into()))),
+                Some(d) => ok(format!("0x{}", w(d.into()).repeat(s.decimals_words))),
                 None => revert("0x".into()),
             };
+        }
+        // the native coin has no code: a call answers no data
+        if to == NATIVE && data == sel("decimals()") {
+            return ok("0x".into());
         }
         if to == PQZ && data == "0x0600000000" {
             return ok(format!("0x{}", s.selftest));
         }
-        if to == REGISTRY && data.starts_with(&sel("kindHome(uint16)")) {
+        // `homes` overrides the chain profile's registry only; any other registry is its own home for every kind
+        if (to == REGISTRY || to == REGISTRY2) && data.starts_with(&sel("kindHome(uint16)")) {
             let k = u16::from_str_radix(&data[data.len() - 4..], 16).unwrap();
             let home = s
                 .homes
                 .iter()
-                .find(|(x, _)| *x == k)
-                .map_or(REGISTRY.to_string(), |(_, h)| h.clone());
+                .find(|(x, _)| *x == k && to == REGISTRY)
+                .map_or(to.clone(), |(_, h)| h.clone());
             return ok(format!("0x{}", wa(&a20(&home))));
         }
-        if to == REGISTRY && data.starts_with(&sel("verifierOf(uint16)")) {
+        if (to == REGISTRY || to == REGISTRY2) && data.starts_with(&sel("verifierOf(uint16)")) {
             return ok(format!("0x{}", wa(&a20(VERIFIER))));
         }
         if to == VERIFIER && data == sel("PROOF_SYSTEM_ID()") {
@@ -413,6 +454,9 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
         }
         if data == sel("rescueTo()") {
             return ok(format!("0x{}", wa(&a20(VAULT))));
+        }
+        if data == sel("poolOn()") {
+            return ok(format!("0x{}", w(1)));
         }
         if data.starts_with(&sel("legOf(address)")) {
             let den = 10u128.pow(u32::from(s.leg_decimals.saturating_sub(d)));
@@ -814,6 +858,10 @@ async fn release_deprecated_and_rate_mismatch_are_warned() {
         assert_eq!(f.rescue_to, VAULT);
         assert_eq!(f.underlying, U);
         assert_eq!(f.classical, f.wrap_kind == WrapKind::Zether);
+        assert!(
+            f.pool_on,
+            "review C-2 / E-4: `poolOn()` is a fact the wallet shows"
+        );
     }
     st.lock().unwrap().deprecated = true;
     let r = read(&sdk).await.unwrap();
@@ -832,6 +880,72 @@ async fn release_deprecated_and_rate_mismatch_are_warned() {
         .find(|f| f.wrap_kind == WrapKind::Zether)
         .unwrap();
     assert_eq!(z0.warnings, vec![PublicWrapWarning::RateMismatch]);
+}
+
+/// Review F-1 / G-1 (Codex F-4, G-6; PWR-0010): the native coin's `D` is 18 with no `decimals()` call, as the hook takes it, so
+/// its sound public wraps carry no `RATE_MISMATCH`; a wrong leg still warns (the control). Review F-3: an underlying whose
+/// `decimals()` answers two words is unreadable, as `_addLeg` and the hook refuse it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_native_coin_reads_18_decimals_and_one_word_is_required() {
+    let mut s = S::default();
+    for (k, d) in [(0u8, 0u8), (0, 2), (1, 6)] {
+        s.places[at(k, d)] = place_of(NATIVE, k, d);
+    }
+    let (sdk, _, _, st) = one(s).await;
+    let w = sdk.wallet();
+    let native = || w.public_wraps("local".into(), NATIVE.into());
+    let r = native().await.unwrap();
+    assert_eq!(r.decimals, Some(18));
+    assert_eq!(r.facts.len(), 3);
+    for f in &r.facts {
+        assert!(f.warnings.is_empty(), "d {}: {:?}", f.d, f.warnings);
+    }
+    st.lock().unwrap().leg_decimals = 8;
+    let r = native().await.unwrap();
+    assert!(r
+        .facts
+        .iter()
+        .all(|f| f.warnings == vec![PublicWrapWarning::RateMismatch]));
+    let (sdk, _, _, _) = one(S {
+        decimals_words: 2,
+        ..S::default()
+    })
+    .await;
+    assert_eq!(read(&sdk).await.unwrap().decimals, None, "two words");
+    let (sdk, _, _, _) = one(S::default()).await;
+    assert_eq!(
+        read(&sdk).await.unwrap().decimals,
+        Some(18),
+        "control: one word"
+    );
+}
+
+async fn three(a: S, b: S, c: S) -> (Arc<Sdk>, [Fake; 3]) {
+    let (ca, _, ua) = chain(a).await;
+    let (cb, _, ub) = chain(b).await;
+    let (cc, _, uc) = chain(c).await;
+    let (sdk, _) = open_sdk(chain_profile(
+        vec![ua, ub, uc],
+        scaas_rpc::Policy::StrictMajority,
+    ))
+    .await;
+    (sdk, [ca, cb, cc])
+}
+
+/// Review C-1 (Codex G-1; PWR-0015, CLI-RPC-0005): under the majority option the deciding call's gas is part of the agreed
+/// read: an endpoint answering a block gas limit under one reserve turns no default; two honest ones of three agree on `pqz`.
+#[tokio::test(flavor = "multi_thread")]
+async fn under_majority_a_lying_block_gas_limit_does_not_turn_the_default() {
+    let (sdk, [liar, _, _]) = three(S::default(), S::default(), S::default()).await;
+    liar.lock().unwrap().block_gas_limit = 1_000_000;
+    let r = read(&sdk).await.unwrap();
+    assert_eq!(r.default_kind, WrapKind::Pqz, "{}", r.default_reason);
+    // control: all three at that limit agree on the refusal
+    let (sdk, cs) = three(S::default(), S::default(), S::default()).await;
+    for c in &cs {
+        c.lock().unwrap().block_gas_limit = 1_000_000;
+    }
+    assert_eq!(read(&sdk).await.unwrap().default_kind, WrapKind::Zether);
 }
 
 /// The label comes from `infoOf(wrap).creatorId` on the chain profile's factory, never from a name: a look-alike whose creator is
@@ -937,6 +1051,16 @@ async fn three_in_one_send_at_the_direct_send_limit() {
     assert_eq!(tx.len(), 1);
     assert_eq!(r.sends.len(), 1);
     assert_eq!(rlp_uint_at(&tx[0][1..], 4), CAP, "the direct-send limit");
+    // review Codex C-3 (CLI-SDK-0009): each send is an operation written ahead, followed by `Op::state`
+    assert_eq!(r.ops.len(), 1);
+    let st = sdk.op().state(r.ops[0].clone()).await.unwrap();
+    assert!(
+        matches!(
+            st,
+            scaas_sdk::OpState::InFlight { .. } | scaas_sdk::OpState::Landed { .. }
+        ),
+        "{st:?}"
+    );
     assert!(
         !c.lock()
             .unwrap()
@@ -998,6 +1122,74 @@ async fn a_place_another_sender_made_is_exists() {
     let r = go(&sdk, &seed, WrapKind::Zether).await.unwrap();
     assert_eq!(results(&r), [created(0, 0), exists(0, 2), created(0, 6)]);
     assert_eq!(sent(&c).len(), 2);
+}
+
+/// Review Codex F-1 / G-5 (PWR-0015): a successful simulation is taken only when it returns three address words
+/// (`decode_created_public_wraps`): an empty answer, six words or a dirty address word is that endpoint's failure, nothing
+/// signed or sent; the three words are the control.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_malformed_successful_simulation_sends_nothing() {
+    let bad: [SimFn; 3] = [
+        |_, _, _, _| Sim::Raw("0x".into()),
+        |_, _, _, _| Sim::Raw(format!("0x{}", w(0).repeat(6))),
+        |_, _, _, _| Sim::Raw(format!("0x{}{}", "ff".repeat(32), w(0).repeat(2))),
+    ];
+    for f in bad {
+        let (sdk, seed, c, _) = one(S {
+            sim: f,
+            ..S::default()
+        })
+        .await;
+        assert_eq!(
+            code(go(&sdk, &seed, WrapKind::Zether).await),
+            "EndpointAllFailed"
+        );
+        assert!(sent(&c).is_empty(), "nothing sent");
+    }
+    let (sdk, seed, c, _) = one(S::default()).await;
+    go(&sdk, &seed, WrapKind::Zether).await.unwrap();
+    assert_eq!(sent(&c).len(), 1, "control");
+    // review Codex C-4: the deciding call of the read, the same; never `pqz` from an empty success
+    let (sdk, _, _, _) = one(S {
+        sim: |_, _, _, _| Sim::Raw("0x".into()),
+        ..S::default()
+    })
+    .await;
+    assert_eq!(code(read(&sdk).await), "EndpointAllFailed");
+}
+
+/// Review C-4 (Codex C-6; PWR-0005): after a receipt at block N the next round reads no block below N: the failover order's
+/// first endpoint, one block behind and blind to the send, is passed over (`BehindHead`) and the second, which holds the
+/// receipt, answers `PublicWrapsComplete`: one send, the three `created`.
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_receipt_no_round_reads_a_block_below_it() {
+    let (ca, _, ua) = chain(S {
+        deaf: true,
+        ..S::default()
+    })
+    .await;
+    let (cb, _, ub) = chain(S::default()).await;
+    let head = cb.lock().unwrap().head;
+    ca.lock().unwrap().head = head - 1;
+    let (sdk, seed) = open_sdk(chain_profile(vec![ua, ub], scaas_rpc::Policy::Failover)).await;
+    let r = go(&sdk, &seed, WrapKind::Zether).await.unwrap();
+    assert_eq!(results(&r), [created(0, 0), created(0, 2), created(0, 6)]);
+    assert_eq!((sent(&ca).len(), sent(&cb).len()), (0, 1), "one send");
+}
+
+/// Review C-3 (Codex G-4; PWR-0015 "or the sticky read"): on a chain whose pinned reads are not trusted the action runs by
+/// the sticky read and makes the three; the read at the final block there stays `PinnedReadsUntrusted` (the SDK's rule for a
+/// non-latest read on such a chain, `line::read_one`).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_action_runs_by_the_sticky_read_where_pinned_reads_are_not_trusted() {
+    let (c, _, url) = chain(S::default()).await;
+    let mut p = chain_profile(vec![url], scaas_rpc::Policy::Failover);
+    p.pinned_reads = false;
+    let (sdk, seed) = open_sdk(p).await;
+    let r = go(&sdk, &seed, WrapKind::Zether).await.unwrap();
+    assert_eq!(results(&r), [created(0, 0), created(0, 2), created(0, 6)]);
+    assert_eq!(sent(&c).len(), 1);
+    assert_eq!(code(read(&sdk).await), "PinnedReadsUntrusted");
 }
 
 /// The step-down (a client's own direct transaction): an out-of-gas simulation and an empty revert each lower the limit by one
@@ -1065,7 +1257,7 @@ fn not_possible(r: &PublicWrapsCreated) -> NotPossible {
 /// Each named refusal maps to PWR-0015's result for the places still missing (the existing ones stay `exists`).
 #[tokio::test(flavor = "multi_thread")]
 async fn each_named_refusal_maps_to_its_result() {
-    let cases: [(SimFn, NotPossible); 8] = [
+    let cases: [(SimFn, NotPossible); 9] = [
         (
             |_, _, _, _| Sim::Revert(err("VersionUnknown(uint8,uint64)", &[w(5), w(0)])),
             NotPossible::NoRelease,
@@ -1098,6 +1290,14 @@ async fn each_named_refusal_maps_to_its_result() {
             |_, _, _, _| Sim::Revert(err("UnderlyingConfidential(address)", &[wa(&a20(U))])),
             NotPossible::UnderlyingRefused {
                 error: "UnderlyingConfidential".into(),
+            },
+        ),
+        // review G-2 / C-6: `_addLeg`'s refusal in `initialize` (a code-less or delegated EOA past the hook, a registered leg
+        // with FORCE or MODERATE), bubbled through the factory
+        (
+            |_, _, _, _| Sim::Revert(err("UnderlyingInvalid(address)", &[wa(&a20(U))])),
+            NotPossible::UnderlyingRefused {
+                error: "UnderlyingInvalid".into(),
             },
         ),
     ];
@@ -1248,6 +1448,57 @@ async fn no_key_kind_is_confirmed_by_the_registry() {
     );
 }
 
+/// Review Codex F-3 / F-2 (PWR-0011): a verifier answering the set's PQZL id and one more word is refused by the release
+/// (`r.length == 32`), so `no_key_kind` is confirmed; and the confirmation reads the registry the latest release's env names,
+/// not the chain profile's: the profile's registry without the home and the env's later generation with it is a gas error
+/// (returned verbatim), the env's registry without it confirms.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_key_kind_reads_one_word_on_the_release_envs_registry() {
+    let pqz: SimFn = |_, _, _, _| Sim::Revert(err("PublicWrapNeedsKeyKind(uint16)", &[w(0x0142)]));
+    let zether: SimFn =
+        |_, _, _, _| Sim::Revert(err("PublicWrapNeedsKeyKind(uint16)", &[w(0x0141)]));
+    let zero = "0x0000000000000000000000000000000000000000".to_string();
+    let (sdk, seed, _, _) = one(S {
+        sim: pqz,
+        psid: format!("{PQZL_ID}{}", w(0)),
+        ..S::default()
+    })
+    .await;
+    assert_eq!(
+        not_possible(&go(&sdk, &seed, WrapKind::Pqz).await.unwrap()),
+        NotPossible::NoKeyKind,
+        "two words"
+    );
+    for (sim, k, kind) in [
+        (pqz, 0x0142u16, WrapKind::Pqz),
+        (zether, 0x0141, WrapKind::Zether),
+    ] {
+        let (sdk, seed, _, _) = one(S {
+            sim,
+            homes: vec![(k, zero.clone())],
+            env_registry: REGISTRY2.into(),
+            ..S::default()
+        })
+        .await;
+        assert_eq!(
+            code(go(&sdk, &seed, kind).await),
+            "Revert",
+            "{k:#x}: the env's registry has it"
+        );
+        let (sdk, seed, _, _) = one(S {
+            sim,
+            homes: vec![(k, zero.clone())],
+            ..S::default()
+        })
+        .await;
+        assert_eq!(
+            not_possible(&go(&sdk, &seed, kind).await.unwrap()),
+            NotPossible::NoKeyKind,
+            "{k:#x}: control, the env names the profile's registry"
+        );
+    }
+}
+
 /// An underlying the client records as charging a fee on top is refused `UNDERLYING_FEE_ON_TOP` with nothing built or read;
 /// the same underlying without that record proceeds.
 #[tokio::test(flavor = "multi_thread")]
@@ -1394,4 +1645,23 @@ async fn pool_read_always_on_a_pool_kind() {
         (Ok(None), 0),
         "kind 0: no pool, no call"
     );
+}
+
+/// Review E-2 / C-8 (PWR-0001, ARCH-POS-0038): the regulated confidential kinds 10–13 declare `poolOn()` (`CUSTOM` turns the
+/// pool on) and are asked it; a token the chain profile's factory did not make (`versionOf` answers version 0) is `Argument`,
+/// never "no pool".
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token() {
+    for k in [10u8, 11, 12, 13] {
+        let on = S {
+            token_version: (k, 1),
+            ..S::default()
+        };
+        assert_eq!(pool_read(on).await, (Ok(Some(true)), 1), "kind {k}");
+    }
+    let foreign = S {
+        token_version: (0, 0),
+        ..S::default()
+    };
+    assert_eq!(pool_read(foreign).await, (Err("Argument".into()), 0));
 }

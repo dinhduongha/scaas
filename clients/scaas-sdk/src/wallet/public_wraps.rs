@@ -18,15 +18,16 @@ use super::tokens::selector;
 use super::Wallet;
 use crate::op::gas::{Figure, GasFrom, GasSources};
 use crate::op::quote::{payer_address, self_relay};
-use crate::op::submit::sign_tx;
+use crate::op::state::{self, Row};
+use crate::op::submit::{send, sign_tx};
 use crate::op::{addr20, evm, final_block, hex, sim, KeyRef};
 use crate::{ChainProfile, Sdk, SdkError};
 use alloy::network::TransactionBuilder;
 use alloy::primitives::{address, b256, Address, Bytes, B256, U256};
 use alloy::rpc::types::TransactionRequest;
-use scaas_rpc::evm::{BroadcastOutcome, EvmPool};
+use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{BlockChoice, Probe, ReadAt, ReadError};
-use scaas_rpc::{EndpointFailure, FailureKind, Fanout, Purpose, RpcError};
+use scaas_rpc::{EndpointFailure, FailureKind, Purpose, RpcError};
 use scaas_ua::factory as f;
 use std::future::Future;
 
@@ -91,6 +92,8 @@ pub struct PublicWrapFacts {
     pub rate_den: String,
     /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
     pub rescue_to: String,
+    /// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+    pub pool_on: bool,
     pub version: u64,
     /// `isTokenDeprecated(kind, version)`
     pub deprecated: bool,
@@ -119,6 +122,7 @@ pub struct PublicWraps {
 /// Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
 /// underlying's later `decimals()` may cure it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "snake_case")]
 pub enum NotPossible {
@@ -137,6 +141,7 @@ pub enum NotPossible {
 
 /// Why a place has no public wrap yet (PWR-0015's `not_now`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "snake_case")]
 pub enum NotNow {
@@ -151,6 +156,7 @@ pub enum NotNow {
 
 /// One place's result (PWR-0015).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "snake_case")]
 pub enum PublicWrapResult {
@@ -186,8 +192,10 @@ pub struct CreatePublicWraps {
     pub underlying_fee_on_top: bool,
 }
 
-/// [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+/// [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+/// operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PublicWrapsCreated {
@@ -196,6 +204,7 @@ pub struct PublicWrapsCreated {
     pub d2: PublicWrapResult,
     pub d6: PublicWrapResult,
     pub sends: Vec<String>,
+    pub ops: Vec<String>,
 }
 
 /// EIP-7825's per-transaction cap, 2^24: the direct-send limit and the deciding call's gas (PWR-0013 rule 1, PWR-0015), lowered
@@ -253,7 +262,7 @@ fn set_words() -> (B256, B256) {
 }
 
 /// The errors the factory and the release answer `createPublicWraps` with, by signature.
-const ERRORS: [&str; 18] = [
+const ERRORS: [&str; 19] = [
     "PublicWrapsComplete()",
     "VersionUnknown(uint8,uint64)",
     "PublicWrapUnsupported(uint8,uint64)",
@@ -265,6 +274,7 @@ const ERRORS: [&str; 18] = [
     "PqzhValueUnsupported()",
     "UnderlyingConfidential(address)",
     "DecimalsUnreadable(address)",
+    "UnderlyingInvalid(address)",
     "VersionNotYetUsable(uint8,uint64,uint64)",
     "VersionDeprecated(uint8,uint64)",
     "KindDisabled(uint8)",
@@ -323,9 +333,11 @@ fn answer(data: &[u8]) -> Answer {
             None => Answer::Error,
         },
         "PublicWrapNeedsPqzl" | "PqzhValueUnsupported" => p(NotPossible::NotPqzl),
-        "UnderlyingConfidential" | "DecimalsUnreadable" => p(NotPossible::UnderlyingRefused {
-            error: name.to_string(),
-        }),
+        "UnderlyingConfidential" | "DecimalsUnreadable" | "UnderlyingInvalid" => {
+            p(NotPossible::UnderlyingRefused {
+                error: name.to_string(),
+            })
+        }
         "VersionNotYetUsable" => match arg(args, 2) {
             Some(public_from) => Answer::NotNow(NotNow::NotYet { public_from }),
             None => Answer::Error,
@@ -477,10 +489,16 @@ fn named_places(p: &f::PublicWraps, kind: WrapKind) -> PublicWrapPlaces {
     }
 }
 
-/// The deciding call's and the direct send's gas: 2^24, or the chain profile's `tx_gas_cap` or the block gas limit where lower.
+/// 2^24, or the chain profile's `tx_gas_cap` where lower: the deciding call's gas before its block's gas limit (read inside the
+/// read, review C-1).
+fn profile_cap(cp: &ChainProfile) -> u64 {
+    TX_CAP.min(cp.tx_gas_cap.unwrap_or(u64::MAX))
+}
+
+/// The direct send's gas: [`profile_cap`], or the block gas limit where lower.
 async fn tx_cap(cp: &ChainProfile, pool: &EvmPool) -> Result<u64, SdkError> {
     let block = pool.block_gas().await.map_err(sim)?.limit;
-    Ok(TX_CAP.min(cp.tx_gas_cap.unwrap_or(u64::MAX)).min(block))
+    Ok(profile_cap(cp).min(block))
 }
 
 fn factory_of(cp: &ChainProfile) -> Result<[u8; 20], SdkError> {
@@ -513,6 +531,7 @@ struct Raw {
     num: U256,
     den: U256,
     rescue: [u8; 20],
+    pool_on: bool,
     version: u64,
     deprecated: bool,
 }
@@ -541,6 +560,7 @@ async fn raw_facts(
     let features = view(pool, at, wrap.into(), selector("features()")).await?;
     let leg = view(pool, at, wrap.into(), with_address("legOf(address)", &u)).await?;
     let rescue = view(pool, at, wrap.into(), selector("rescueTo()")).await?;
+    let pool_on = view(pool, at, wrap.into(), selector("poolOn()")).await?;
     let dep = view(
         pool,
         at,
@@ -550,6 +570,10 @@ async fn raw_facts(
     .await?;
     let word = |b: &[u8], i| w32(b, i).ok_or_else(|| m("a public wrap view"));
     let rescue = word(&rescue, 0)?;
+    let pool_on = match U256::from_be_bytes(word(&pool_on, 0)?) {
+        x if x <= U256::from(1) => x == U256::from(1),
+        _ => return Err(m("poolOn")),
+    };
     Ok(Raw {
         wrap,
         kind,
@@ -560,6 +584,7 @@ async fn raw_facts(
         num: U256::from_be_bytes(word(&leg, 0)?),
         den: U256::from_be_bytes(word(&leg, 1)?),
         rescue: rescue[12..].try_into().map_err(|_| m("rescueTo"))?,
+        pool_on,
         version,
         deprecated: word(&dep, 0)? != [0; 32],
     })
@@ -588,6 +613,7 @@ fn facts(r: &Raw, factory: &[u8; 20], u: &[u8; 20], decimals: Option<u8>) -> Pub
         rate_num: r.num.to_string(),
         rate_den: r.den.to_string(),
         rescue_to: hex(&r.rescue),
+        pool_on: r.pool_on,
         version: r.version,
         deprecated: r.deprecated,
         classical: r.kind == WrapKind::Zether,
@@ -610,21 +636,32 @@ async fn seen(
     at: ReadAt<B256>,
     factory: [u8; 20],
     u: [u8; 20],
-    gas: u64,
+    cap: u64,
 ) -> Result<Seen, ReadError> {
     let p = places(pool, &at, factory, u).await?;
-    let decimals = match pool
-        .call_at(&at, u.into(), Bytes::from(selector("decimals()")))
-        .await
-    {
-        Ok(b) => w32(&b, 0)
-            .filter(|w| w[..31].iter().all(|x| *x == 0))
-            .map(|w| w[31]),
-        Err(ReadError::Revert { .. }) => None,
-        Err(e) => return Err(e),
+    // PWR-0010 (review F-1, F-3): the native coin is 18 with no call, as the hook takes it; else one word `≤ 255`
+    let decimals = if u == [0; 20] {
+        Some(18)
+    } else {
+        match pool
+            .call_at(&at, u.into(), Bytes::from(selector("decimals()")))
+            .await
+        {
+            Ok(b) => w32(&b, 0)
+                .filter(|w| b.len() == 32 && w[..31].iter().all(|x| *x == 0))
+                .map(|w| w[31]),
+            Err(ReadError::Revert { .. }) => None,
+            Err(e) => return Err(e),
+        }
     };
+    // the deciding call's gas from this endpoint's header of the read's block (review C-1: inside the agreed read)
+    let gas = cap.min(pool.gas_limit_at(&at).await?);
     let data = f::create_public_wraps_calldata(&u, f::WrapKind::Pqz);
     let pqz = match call(pool, &at, factory.into(), &data, Address::ZERO, gas).await? {
+        // review Codex C-4: a success is the three address words, else this endpoint's malformed answer
+        Call::Ok(b) if f::decode_created_public_wraps(&b).is_err() => {
+            return Err(bad(&at, "createPublicWraps: not three addresses"))
+        }
         Call::Ok(_) => Ok(()),
         Call::Revert(d) => Err(d),
         Call::OutOfGas => Err(vec![]),
@@ -795,6 +832,10 @@ async fn round(
         limit -= step;
         c = call(pool, &at, factory.into(), &data, from, limit).await?;
     }
+    // review Codex F-1 / G-5: a success is taken only as the three address words; another answer is this endpoint's
+    if matches!(&c, Call::Ok(b) if f::decode_created_public_wraps(b).is_err()) {
+        return Err(bad(&at, "createPublicWraps: not three addresses"));
+    }
     Ok(Round {
         call: c,
         limit,
@@ -812,35 +853,62 @@ async fn no_precompile(pool: &EvmPool, cap: u64) -> Result<bool, SdkError> {
     Ok(!matches!(c, Call::Ok(b) if b.as_slice() == word.as_slice()))
 }
 
-/// The confirmation of `no_key_kind` (PWR-0015) by the registry at ample gas: `kindHome(kind)` is none; for PQZ's `0x0142`
-/// also its `verifierOf(0x0142)` whose `PROOF_SYSTEM_ID()` is not this build's set's PQZL id. No registry: not confirmed.
+/// The confirmation of `no_key_kind` (PWR-0015) at ample gas, on the registry the release reads: the env of `wrap_kind`'s
+/// latest release (`releaseOf(latest).envVersion`, `tokenEnvOf(...).registry`; review Codex F-2: an env may name a later
+/// generation than the chain profile's registry, CTR-UA-0067): `kindHome(kind)` is none; for PQZ's `0x0142` also its
+/// `verifierOf(0x0142)` whose `PROOF_SYSTEM_ID()` is not this build's set's PQZL id in exactly one word (review Codex F-3,
+/// the release's `r.length == 32`). No env registry: not confirmed.
 async fn no_key_kind(
     pool: &EvmPool,
-    cp: &ChainProfile,
+    factory: [u8; 20],
+    wrap_kind: WrapKind,
     kind: u16,
     cap: u64,
 ) -> Result<bool, SdkError> {
-    let Some(reg) = cp.registry.as_deref() else {
-        return Ok(false);
-    };
-    let reg: Address = addr20(&reg.to_ascii_lowercase())?.into();
     let (pqzl, _) = set_words();
+    let tk = u64::from(wrap_kind.ua().token_kind());
     one_block(pool, |at| async move {
-        let ask = |to: Address, data: Vec<u8>| {
+        let raw = |to: Address, data: Vec<u8>| {
             let at = at.clone();
             async move {
                 Ok::<_, ReadError>(
                     match call(pool, &at, to, &data, Address::ZERO, cap).await? {
-                        Call::Ok(b) => w32(&b, 0),
+                        Call::Ok(b) => Some(b),
                         _ => None,
                     },
                 )
+            }
+        };
+        let ask = |to: Address, data: Vec<u8>| {
+            let r = raw(to, data);
+            async move {
+                Ok::<_, ReadError>(r.await?.filter(|b| b.len() == 32).and_then(|b| w32(&b, 0)))
             }
         };
         let addr = |w: Option<[u8; 32]>| {
             w.filter(|w| w[..12].iter().all(|x| *x == 0))
                 .map(|w| Address::from_slice(&w[12..]))
                 .filter(|a| *a != Address::ZERO)
+        };
+        let fac = Address::from(factory);
+        let Some(v) = raw(fac, with_words("latestVersion(uint8)", &[tk]))
+            .await?
+            .and_then(|b| arg(&b, 0))
+        else {
+            return Ok(false);
+        };
+        let Some(env) = raw(fac, with_words("releaseOf(uint8,uint64)", &[tk, v]))
+            .await?
+            .and_then(|b| arg(&b, 1))
+        else {
+            return Ok(false);
+        };
+        let reg = raw(fac, with_words("tokenEnvOf(uint8,uint16)", &[tk, env]))
+            .await?
+            .filter(|b| arg(b, 0) == Some(32))
+            .and_then(|b| addr(w32(&b, 1)));
+        let Some(reg) = reg else {
+            return Ok(false);
         };
         let Some(home) = addr(ask(reg, with_words("kindHome(uint16)", &[kind.into()])).await?)
         else {
@@ -905,7 +973,7 @@ fn finish(
     kind: WrapKind,
     made: &[[u8; 20]],
     missing: &PublicWrapResult,
-    sends: Vec<String>,
+    (sends, ops): (Vec<String>, Vec<String>),
 ) -> PublicWrapsCreated {
     let [r0, r2, r6] = kind_places(p, kind).map(|(_, a)| {
         if a == [0; 20] {
@@ -922,6 +990,7 @@ fn finish(
         d2: r2,
         d6: r6,
         sends,
+        ops,
     }
 }
 
@@ -942,11 +1011,11 @@ impl Wallet {
                 let (cp, _, pool) = evm(&sdk, &chain)?;
                 let factory = factory_of(&cp)?;
                 let u = addr20(&underlying.to_ascii_lowercase())?;
-                let gas = tx_cap(&cp, &pool).await?;
+                let cap = profile_cap(&cp);
                 let pool = &pool;
                 let s = pool
                     .read_at_block(final_block(&cp), Purpose::Plain, |at| {
-                        seen(pool, at, factory, u, gas)
+                        seen(pool, at, factory, u, cap)
                     })
                     .await?
                     .value;
@@ -970,9 +1039,9 @@ impl Wallet {
     }
 
     /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): `None` for a kind with no
-    /// pool (the chain profile's factory's `versionOf`: not 2, 3, 4 or 5), no `poolOn()` call made; else `poolOn()`, read at the
+    /// pool (the chain profile's factory's `versionOf`: not 2–5 or 10–13), no `poolOn()` call made; else `poolOn()`, read at the
     /// final block through the node list. A failed read is its error (`EndpointAllFailed`, `EndpointNoMajority`), never "off".
-    /// `ChainUnknown`, `Argument` (no factory, a bad address).
+    /// `ChainUnknown`, `Argument` (no factory, a bad address, a token the factory did not make: `versionOf` version 0).
     pub async fn pool_on(&self, chain: String, token: String) -> Result<Option<bool>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -990,21 +1059,26 @@ impl Wallet {
                             with_address("versionOf(address)", &t),
                         )
                         .await?;
-                        let Some(kind) = arg(&v, 0) else {
+                        let (Some(kind), Some(version)) = (arg(&v, 0), arg(&v, 1)) else {
                             return Err(bad(&at, "versionOf"));
                         };
-                        if !(2..=5).contains(&kind) {
+                        // review C-8: version 0 is no token of this factory, never "no pool"
+                        if version == 0 {
                             return Ok(None);
+                        }
+                        // review E-2: the confidential kinds 2–5 and the regulated confidential kinds 10–13 declare `poolOn()`
+                        if !(2..=5).contains(&kind) && !(10..=13).contains(&kind) {
+                            return Ok(Some(None));
                         }
                         let b = view(pool, &at, t.into(), selector("poolOn()")).await?;
                         match w32(&b, 0).map(U256::from_be_bytes) {
-                            Some(x) if x <= U256::from(1) => Ok(Some(x == U256::from(1))),
+                            Some(x) if x <= U256::from(1) => Ok(Some(Some(x == U256::from(1)))),
                             _ => Err(bad(&at, "poolOn")),
                         }
                     })
                     .await?
                     .value;
-                Ok(on)
+                on.ok_or(SdkError::Argument)
             })
             .await
     }
@@ -1031,25 +1105,44 @@ impl Wallet {
                 let kind = req.wrap_kind;
                 let from = payer_address(&sdk, &req.payer)?;
                 let pool = &pool;
-                let first = pool
-                    .read_at_block(final_block(&cp), Purpose::Plain, |at| async move {
+                // review C-3: where pinned reads are not trusted, the sticky read at the latest block (`one_block`)
+                let first = if pool.pinned_reads() {
+                    pool.read_at_block(final_block(&cp), Purpose::Plain, |at| async move {
                         places(pool, &at, factory, u).await
                     })
                     .await?
-                    .value;
+                    .value
+                } else {
+                    one_block(
+                        pool,
+                        |at| async move { places(pool, &at, factory, u).await },
+                    )
+                    .await?
+                };
                 let none = PublicWrapResult::NotPossible {
                     reason: NotPossible::Decimals,
                 };
                 if kind_places(&first, kind).iter().all(|(_, a)| *a != [0; 20]) {
-                    return Ok(finish(&first, kind, &[], &none, vec![]));
+                    return Ok(finish(&first, kind, &[], &none, (vec![], vec![])));
                 }
                 let cap = tx_cap(&cp, pool).await?;
                 let fee = pool.fees(Purpose::Plain).await?.max_fee_per_gas;
                 let data = f::create_public_wraps_calldata(&u, kind.ua());
-                let (mut sends, mut made, mut reverted) = (vec![], vec![], false);
+                let (mut sends, mut ops, mut made, mut reverted) = (vec![], vec![], vec![], false);
+                // review C-4: the last receipt's block; a round on an endpoint below it fails over (`BehindHead`)
+                let mut floor = 0u64;
                 loop {
-                    let r = one_block(pool, |at| round(pool, at, factory, u, kind, from, cap, fee))
-                        .await?;
+                    let r = one_block(pool, |at| async move {
+                        if at.number < floor {
+                            return Err(ReadError::Failure(EndpointFailure::new(
+                                at.endpoint,
+                                FailureKind::BehindHead,
+                                &format!("block {} is below the last receipt's {floor}", at.number),
+                            )));
+                        }
+                        round(pool, at, factory, u, kind, from, cap, fee).await
+                    })
+                    .await?;
                     let missing = match r.call {
                         Call::Ok(_) if reverted || sends.len() >= SENDS => {
                             return Err(SdkError::PublicWrapsUnfinished)
@@ -1071,7 +1164,9 @@ impl Wallet {
                                     reason: NotPossible::NoPrecompile,
                                 }
                             }
-                            Answer::ConfirmKeyKind(k) if no_key_kind(pool, &cp, k, cap).await? => {
+                            Answer::ConfirmKeyKind(k)
+                                if no_key_kind(pool, factory, kind, k, cap).await? =>
+                            {
                                 PublicWrapResult::NotPossible {
                                     reason: NotPossible::NoKeyKind,
                                 }
@@ -1080,7 +1175,7 @@ impl Wallet {
                         }),
                     };
                     if let Some(m) = missing {
-                        return Ok(finish(&r.places, kind, &made, &m, sends));
+                        return Ok(finish(&r.places, kind, &made, &m, (sends, ops)));
                     }
                     let quote = self_relay(
                         &sdk,
@@ -1097,14 +1192,57 @@ impl Wallet {
                     .await?;
                     let (raw, id) =
                         sign_tx(&sdk, chain_id, &quote, factory, U256::ZERO, data.clone())?;
-                    let id: B256 = id.parse().map_err(|_| SdkError::Internal)?;
-                    if let BroadcastOutcome::Rejected { .. } =
-                        pool.broadcast(&raw, Fanout::All).await?
-                    {
+                    let tx: B256 = id.parse().map_err(|_| SdkError::Internal)?;
+                    // review Codex C-3 (CLI-SDK-0009): the operation's row written ahead, then the one send path of a
+                    // native row (broadcast, the outcome on the row); a crash after the write leaves the row to follow
+                    let row = Row {
+                        refusal: None,
+                        op: crate::vault::uuid4()?,
+                        chain: req.chain.clone(),
+                        entry: "createPublicWraps".into(),
+                        name: "EvmTx".into(),
+                        kind: "native".into(),
+                        contract: hex(&factory),
+                        from: String::new(),
+                        batch: String::new(),
+                        nonce: String::new(),
+                        valid_until: u64::MAX,
+                        digest: id.clone(),
+                        op_json: serde_json::Value::Null,
+                        calldata: hex(&data),
+                        raw: Some(hex(&raw)),
+                        tx_id: Some(id),
+                        tx_nonce: Some(quote.tx_nonce),
+                        path: "self".into(),
+                        payer: Some(format!("{from:#x}")),
+                        from_block: 0,
+                        state: "signed".into(),
+                        detail: "Signed".into(),
+                        landed: None,
+                        imported: false,
+                        relayer_bound: false,
+                        extra: serde_json::Value::Null,
+                        gas_limit: Some(quote.gas_limit),
+                        signer_kind: None,
+                        unsigned_len: None,
+                        members: None,
+                        ended_at: None,
+                        fact: None,
+                        verdict: None,
+                        basis: None,
+                        message: serde_json::Value::Null,
+                    };
+                    state::put(&sdk, &row).await?;
+                    let op = row.op.clone();
+                    ops.push(op.clone());
+                    send(&sdk, row).await;
+                    if state::row(&sdk, &op).await?.state != "sent" {
                         return Err(SdkError::PublicWrapsUnfinished);
                     }
+                    let id = tx;
                     sends.push(format!("{id:#x}"));
                     let rc = receipt(&sdk, pool, id).await?;
+                    floor = floor.max(rc.block_number.unwrap_or(0));
                     reverted = !rc.status();
                     made.extend(created_in(&rc, &factory));
                 }
@@ -1139,11 +1277,12 @@ mod tests {
             assert_eq!(word("PQZL_ID"), alloy::hex::encode(pqzl), "{name}");
             assert_eq!(word("SELFTEST"), alloy::hex::encode(selftest), "{name}");
         }
-        assert_eq!(
-            super::set_words().0,
-            super::SETS[1].1,
-            "the default build's set"
-        );
+        // review Codex F-7: the build's own set, under each `pqz-set-*` feature
+        let own = super::SETS
+            .iter()
+            .find(|s| s.0 == super::BUILD_SET)
+            .unwrap();
+        assert_eq!(super::set_words(), (own.1, own.2), "the build's set");
     }
 
     /// Every error signature names itself, and `answer` maps the ones PWR-0015's table names (an unknown one is an error).

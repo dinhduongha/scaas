@@ -33,6 +33,10 @@ public class PublicWrapFacts {
      * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
      */
     private java.lang.String rescueTo;
+    /**
+     * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+     */
+    private boolean poolOn;
     private long version;
     /**
      * `isTokenDeprecated(kind, version)`
@@ -56,6 +60,7 @@ public class PublicWrapFacts {
         java.lang.String rateNum, 
         java.lang.String rateDen, 
         java.lang.String rescueTo, 
+        boolean poolOn, 
         long version, 
         boolean deprecated, 
         boolean classical, 
@@ -83,6 +88,8 @@ public class PublicWrapFacts {
         this.rateDen = rateDen;
         
         this.rescueTo = rescueTo;
+        
+        this.poolOn = poolOn;
         
         this.version = version;
         
@@ -137,6 +144,10 @@ public class PublicWrapFacts {
         return this.rescueTo;
     }
     
+    public boolean poolOn() {
+        return this.poolOn;
+    }
+    
     public long version() {
         return this.version;
     }
@@ -185,6 +196,9 @@ public class PublicWrapFacts {
     public void setRescueTo(java.lang.String rescueTo) {
         this.rescueTo = rescueTo;
     }
+    public void setPoolOn(boolean poolOn) {
+        this.poolOn = poolOn;
+    }
     public void setVersion(long version) {
         this.version = version;
     }
@@ -228,6 +242,8 @@ public class PublicWrapFacts {
               
               java.util.Objects.equals(rescueTo, t.rescueTo) && 
               
+              poolOn == t.poolOn && 
+              
               version == t.version && 
               
               deprecated == t.deprecated && 
@@ -254,6 +270,7 @@ public class PublicWrapFacts {
         result = 31 * result + java.util.Objects.hashCode(rateNum);
         result = 31 * result + java.util.Objects.hashCode(rateDen);
         result = 31 * result + java.util.Objects.hashCode(rescueTo);
+        result = 31 * result + java.lang.Boolean.hashCode(poolOn);
         result = 31 * result + java.lang.Long.hashCode(version);
         result = 31 * result + java.lang.Boolean.hashCode(deprecated);
         result = 31 * result + java.lang.Boolean.hashCode(classical);

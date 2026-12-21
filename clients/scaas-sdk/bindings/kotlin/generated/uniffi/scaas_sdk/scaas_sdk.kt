@@ -22707,6 +22707,11 @@ data class PublicWrapFacts (
      */
     var `rescueTo`: kotlin.String
     , 
+    /**
+     * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+     */
+    var `poolOn`: kotlin.Boolean
+    , 
     var `version`: kotlin.ULong
     , 
     /**
@@ -22747,6 +22752,7 @@ public object FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrap
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -22766,6 +22772,7 @@ public object FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrap
             FfiConverterString.allocationSize(value.`rateNum`) +
             FfiConverterString.allocationSize(value.`rateDen`) +
             FfiConverterString.allocationSize(value.`rescueTo`) +
+            FfiConverterBoolean.allocationSize(value.`poolOn`) +
             FfiConverterULong.allocationSize(value.`version`) +
             FfiConverterBoolean.allocationSize(value.`deprecated`) +
             FfiConverterBoolean.allocationSize(value.`classical`) +
@@ -22784,6 +22791,7 @@ public object FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrap
             FfiConverterString.write(value.`rateNum`, buf)
             FfiConverterString.write(value.`rateDen`, buf)
             FfiConverterString.write(value.`rescueTo`, buf)
+            FfiConverterBoolean.write(value.`poolOn`, buf)
             FfiConverterULong.write(value.`version`, buf)
             FfiConverterBoolean.write(value.`deprecated`, buf)
             FfiConverterBoolean.write(value.`classical`, buf)
@@ -22915,7 +22923,8 @@ public object FfiConverterTypePublicWraps: FfiConverterRustBuffer<PublicWraps> {
 
 
 /**
- * [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+ * operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
  */
 data class PublicWrapsCreated (
     var `wrapKind`: WrapKind
@@ -22927,6 +22936,8 @@ data class PublicWrapsCreated (
     var `d6`: PublicWrapResult
     , 
     var `sends`: List<kotlin.String>
+    , 
+    var `ops`: List<kotlin.String>
     
 ){
     
@@ -22948,6 +22959,7 @@ public object FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicW
             FfiConverterTypePublicWrapResult.read(buf),
             FfiConverterTypePublicWrapResult.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
@@ -22956,7 +22968,8 @@ public object FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicW
             FfiConverterTypePublicWrapResult.allocationSize(value.`d0`) +
             FfiConverterTypePublicWrapResult.allocationSize(value.`d2`) +
             FfiConverterTypePublicWrapResult.allocationSize(value.`d6`) +
-            FfiConverterSequenceString.allocationSize(value.`sends`)
+            FfiConverterSequenceString.allocationSize(value.`sends`) +
+            FfiConverterSequenceString.allocationSize(value.`ops`)
     )
 
     override fun write(value: PublicWrapsCreated, buf: ByteBuffer) {
@@ -22965,6 +22978,7 @@ public object FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicW
             FfiConverterTypePublicWrapResult.write(value.`d2`, buf)
             FfiConverterTypePublicWrapResult.write(value.`d6`, buf)
             FfiConverterSequenceString.write(value.`sends`, buf)
+            FfiConverterSequenceString.write(value.`ops`, buf)
     }
 }
 
