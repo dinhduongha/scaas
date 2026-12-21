@@ -94,6 +94,21 @@ cp -r "$L/src/labrados" "$P"
 # shellcheck disable=SC2086
 (cd "$P" && gcc $BASE -march=native -mtune=native -I"$SIMDE" -include "$A/avx512shim.h" -I. -DLOGQ=38 \
     "$X/replay.c" $LSRC -o "$X/bin/replay38-d366" -lmvec -lm) >"$X/out-replay-d366.log" 2>&1
+say "bin/replay46, bin/replay46-timing: arm B, LaBRADOR at q = 2^46 - 635 (q46.sed, data46.c from data256.py)"
+Q=$D/labrados-q46
+rm -rf "$Q"
+cp -r "$L/src/labrados" "$Q"
+(cd "$Q" && python3 data256.py 256 38 | cmp -s - data38.c && python3 data256.py 256 46 >data46.c &&
+    sed -i -f "$X/q46.sed" data.h data.c && grep -q 'LOGQ == 46' data.h && grep -q data46.c data.c)
+# shellcheck disable=SC2086
+(cd "$Q" && gcc $BASE -march=native -mtune=native -I"$SIMDE" -include "$A/avx512shim.h" -I. -DLOGQ=46 \
+    "$X/replay.c" $LSRC -o "$X/bin/replay46" -lmvec -lm &&
+    gcc $BASE -DTIMING -DTIMING_DEPTH=6 -march=native -mtune=native -I"$SIMDE" -include "$A/avx512shim.h" -I. \
+        -DLOGQ=46 "$X/replay.c" $LSRC -o "$X/bin/replay46-timing" -lmvec -lm) >"$X/out-replay-46.log" 2>&1 || {
+    say "FAIL: replay46 (out-replay-46.log)"
+    grep -m5 error "$X/out-replay-46.log"
+    exit 1
+}
 say "bin/replay38-prof (gprof, no LTO: function-level profile of the AVX2 build)"
 # shellcheck disable=SC2086
 (cd "$L/src/labrados" && gcc -std=gnu2x -w -O2 -pg -fno-omit-frame-pointer -fwrapv -ffast-math -DNDEBUG -march=native \
@@ -107,9 +122,9 @@ n=$(objdump -d "$X/bin/replay38-portable" | grep -cE '%[yz]mm|[[:space:]]aes(enc
 say "python module"
 cd "$L/python"
 [ -z "${LAB_REBUILD:-}" ] && ls _lazer_cffi*.so >/dev/null 2>&1 || {
-rm -f _lazer_cffi*.so _lazer_cffi.c _lazer_cffi.o
-CFLAGS="$INC" LDFLAGS="-L$D/lib" python3 lazer_cffi_build.py .. >"$X/out-cffi.log" 2>&1
-ls _lazer_cffi*.so >/dev/null
+    rm -f _lazer_cffi*.so _lazer_cffi.c _lazer_cffi.o
+    CFLAGS="$INC" LDFLAGS="-L$D/lib" python3 lazer_cffi_build.py .. >"$X/out-cffi.log" 2>&1
+    ls _lazer_cffi*.so >/dev/null
 }
 {
     echo "lazer $(git -C "$L" rev-parse HEAD)"

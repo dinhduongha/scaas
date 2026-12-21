@@ -14,7 +14,10 @@ log=$X/out/$name.log
 if [ ! -s "$log" ]; then
     echo "[run] record $name"
     cmd=""
-    for a in "$@"; do [ "$a" = @ ] && a=$log; cmd="$cmd '$a'"; done
+    for a in "$@"; do
+        [ "$a" = @ ] && a=$log
+        cmd="$cmd '$a'"
+    done
     (cd "$X" && eval "$cmd") >"$X/out/$name.rec.out" 2>&1 || {
         echo "[run] FAIL record $name (out/$name.rec.out)"
         tail -3 "$X/out/$name.rec.out"

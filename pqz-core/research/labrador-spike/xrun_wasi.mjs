@@ -9,11 +9,11 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wasi = new WASI({
-    version: "preview1",
-    args: argv.slice(2),
-    env: {},
-    preopens: { "/out": join(here, "out") },
-    returnOnExit: true,
+  version: "preview1",
+  args: argv.slice(2),
+  env: {},
+  preopens: { "/out": join(here, "out") },
+  returnOnExit: true,
 });
 const mod = await WebAssembly.compile(await readFile(argv[2]));
 const inst = await WebAssembly.instantiate(mod, wasi.getImportObject());
