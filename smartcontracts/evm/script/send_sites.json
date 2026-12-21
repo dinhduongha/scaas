@@ -512,8 +512,15 @@
       "reason": "the counting RPC stub: no chain behind it"
     },
     {
+      "path": "smartcontracts/evm/script/test_deploybook.py",
+      "line": "assert \"--broadcast\" in cmd and \"--start-fresh\" in cmd, cmd",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "reads deploy.sh's text: sends nothing"
+    },
+    {
       "path": "smartcontracts/scripts/deploy.sh",
-      "line": "--rpc-url \"$NET\" --broadcast --timeout \"${DEPLOY_TX_TIMEOUT:-600}\" \"${Z[@]}\" --sender \"$S\" \"$@\" >>\"$DL\" 2>&1 &",
+      "line": "--rpc-url \"$NET\" --broadcast --start-fresh --timeout \"${DEPLOY_TX_TIMEOUT:-600}\" \"${Z[@]}\" --sender \"$S\" \"$@\" >>\"$DL\" 2>&1 &",
       "count": 1,
       "list": "gated",
       "entry": "deploy.sh evm (a first deploy and UA_GEN_BOOK)",

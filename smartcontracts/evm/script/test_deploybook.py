@@ -504,6 +504,47 @@ def test_deployBook_holdsSinkPointer_perChainAndSet():
     fails("BOOK_SET_CHAIN", d.set_merge, on, other, "mldsa-on", "r.json")  # another chain's book is not this one's
 
 
+def runtime_profile_keyed():
+    """deploy.sh evm's `pq-paths` on the run-time profile: a genesisHash that is empty, missing or not 32 bytes of hex is
+    refused PQ_PROFILE_GENESIS before forge (such a profile matches no chain and would be dropped silently, the flags
+    deciding); the 32-byte one passes; a text that is no JSON object stays no profile."""
+    import subprocess  # noqa: PLC0415
+
+    def cli(text):
+        r = subprocess.run(
+            [sys.executable, "-I", os.path.join(HERE, "deploybook.py"), "pq-paths"],
+            input=text,
+            capture_output=True,
+            text=True,
+            cwd=os.path.join(HERE, ".."),
+        )
+        return r.returncode, r.stderr
+
+    ok = {"chainId": 31337, "genesisHash": "0x" + "ab" * 32, "pqPaths": PQ_VALID}
+    assert cli(json.dumps(ok)) == (0, ""), cli(json.dumps(ok))
+    for g in ("", "0x", "0x" + "ab" * 31, "0x" + "ab" * 33, "0x" + "zz" * 32, "ab" * 32, None, 7):
+        bad = dict(ok, genesisHash=g)
+        rc, err = cli(json.dumps(bad))
+        assert rc != 0 and "PQ_PROFILE_GENESIS" in err and "nothing sent" in err, (g, rc, err)
+    rc, err = cli(json.dumps({k: v for k, v in ok.items() if k != "genesisHash"}))
+    assert rc != 0 and "PQ_PROFILE_GENESIS" in err, (rc, err)
+    assert cli("not json")[0] == 0
+
+
+def deploysend_rerun_start_fresh():
+    """deploy.sh evm: every DeploySend batch run passes forge's --start-fresh, so a rerun after a send that timed out or
+    failed archives forge 1.9's unfinished journal (cache/release) instead of refusing "has unfinished operations"; it
+    archives only an unfinished previous broadcast of this script on this chain (forge script --help)."""
+    with open(os.path.join(HERE, "..", "..", "scripts", "deploy.sh")) as f:
+        sh = f.read()
+    sends = [i for i, ln in enumerate(sh.splitlines()) if "script script/DeploySend.s.sol" in ln]
+    assert sends, "deploy.sh runs no DeploySend"
+    lines = sh.splitlines()
+    for i in sends:
+        cmd = lines[i] + lines[i + 1]
+        assert "--broadcast" in cmd and "--start-fresh" in cmd, cmd
+
+
 for t in (
     test_deployBook_holdsSinkPointer_perChainAndSet,
     shared_genesis_rows_resolve,
@@ -517,6 +558,8 @@ for t in (
     row_finds_by_derived_word,
     test_chain_uid_kat,
     test_chain_uid_family,
+    runtime_profile_keyed,
+    deploysend_rerun_start_fresh,
 ):
     try:
         t()

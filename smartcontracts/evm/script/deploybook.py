@@ -168,6 +168,16 @@ def loads(text):
     return json.loads(text, object_pairs_hook=_pairs)
 
 
+def runtime_profile(p):
+    """A run-time profile (PQ_TEST_PROFILE): keyed to one chain by its genesisHash, 32 bytes of 0x-hex, else
+    PQ_PROFILE_GENESIS (a profile with an empty or short one matches no chain and would be dropped silently, the flags
+    deciding); then its pqPaths as a table row's (KP-2)."""
+    g = p.get("genesisHash")
+    if not (isinstance(g, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", g)):
+        raise BookError(f"PQ_PROFILE_GENESIS: the run-time profile's genesisHash is {g!r}, not 32 bytes of 0x-hex")
+    pq_paths(p, "run-time profile")
+
+
 def pq_paths(r, where=None):
     """KP-1, KP-2: a profile row (a table row or a run-time profile) without `pqPaths` passes untouched; with it, each
     malformed declaration is refused CHAIN_ROW_PQ_PATHS, naming the row (`where`, else its key) and the case: not an
@@ -488,7 +498,7 @@ if __name__ == "__main__":
             p = None  # no JSON object: no profile, as its readers take it
         try:
             if isinstance(p, dict):
-                pq_paths(p, "run-time profile")
+                runtime_profile(p)
         except BookError as e:
             sys.exit(f"[deploy] FAIL {e}; nothing sent")
     elif a[:1] == ["pool-sink"] and len(a) in (3, 4):

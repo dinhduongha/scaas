@@ -318,8 +318,11 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
             rm -f "$B"
             N0="$(cast nonce --rpc-url "$NET" "$S")"
             tb=$SECONDS
+            # --start-fresh: a rerun after a send that timed out or failed meets forge 1.9's unfinished journal of this
+            # script on this chain (cache/release/DeploySend.s.sol/<chain>/), which forge archives here instead of
+            # refusing "has unfinished operations"; the batch check below still reads this run's own receipts ($B)
             "${RF[@]}" script script/DeploySend.s.sol --sig 'run(string,uint256,uint256)' "$Q" "$lo" "$hi" \
-                --rpc-url "$NET" --broadcast --timeout "${DEPLOY_TX_TIMEOUT:-600}" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
+                --rpc-url "$NET" --broadcast --start-fresh --timeout "${DEPLOY_TX_TIMEOUT:-600}" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
             rc=0
             follow $! "batch $k/$NB" || rc=$?
             if [ "$rc" != 0 ]; then
