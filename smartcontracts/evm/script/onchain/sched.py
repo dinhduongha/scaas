@@ -37,6 +37,8 @@ ALL = (
     "pqzkeys",
     "pqzwallet",
     "zetherpool",  # zether-pool L2 Task 36 (before views: no group with a mnemonic key set after it moves)
+    "publicwraps",  # public wraps, kind 3 (before views, as zetherpool)
+    "pqzpublicwraps",  # public wraps, kind 5 on the copy: after pqzpool (before views, as zetherpool)
     "views",
     "wraplimits",
     "verify",
@@ -45,6 +47,7 @@ AFTER = {
     "pqzwallet": ("pqzkeys",),  # its factory and holders
     "pqoff": ("pq",),  # both write e2e's own book deployments/<key>-pqz.json
     "pqzpool": ("pq", "pqoff"),  # its own e2e deploys on the copy, after both (one chain, one deployer nonce line)
+    "pqzpublicwraps": ("pq", "pqoff", "pqzpool"),  # its own e2e deploy on the copy, after them (as pqzpool)
     "views": tuple(g for g in ALL if g not in ("views", "wraplimits", "verify")),  # every group's book (wraplimits:
     # its own outputs, after views in the default list)
     "verify": ALL,
@@ -195,6 +198,7 @@ def fund(rpc_url, pairs):
     E.RPC = rpc_url
     key = int(os.environ["FUND_KEY"], 16)
     frm = E.address(key)
+    E.fork_gate(frm)  # KP-23: before the first top-up (e2e.py's gate, once per RPC)
     chain = int(E.rpc("eth_chainId"), 16)
     nonce = int(E.rpc("eth_getTransactionCount", [frm, "pending"]), 16)
     base = int(E.rpc("eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16)

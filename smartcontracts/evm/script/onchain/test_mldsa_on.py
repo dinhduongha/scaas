@@ -85,7 +85,16 @@ def t_sets(se):
         refused(
             lambda: se(dict(flat_off, fndsa_precompile="on"), "mldsa-off"), "DEPLOY_SET_MISMATCH"
         ),  # FP-11: Falcon's flag
-        refused(lambda: se(dict(flat_off, fndsa_precompile=None), "mldsa-off"), "DEPLOY_SET_MISMATCH"),
+        # pq-kind-path KP-20: a field missing, None, `profile` or another value: PQ_FLAG_FIELD, never read as `on`
+        refused(lambda: se(dict(flat_off, fndsa_precompile=None), "mldsa-off"), "PQ_FLAG_FIELD"),
+        refused(
+            lambda: se({k: v for k, v in flat_off.items() if k != "fndsa_precompile"}, "mldsa-off"), "PQ_FLAG_FIELD"
+        ),
+        refused(
+            lambda: se({k: v for k, v in flat_off.items() if k != "mldsa_precompile"}, "mldsa-off"), "PQ_FLAG_FIELD"
+        ),
+        refused(lambda: se(dict(flat_off, mldsa_precompile="profile"), "mldsa-off"), "PQ_FLAG_FIELD"),
+        refused(lambda: se(dict(flat_off, fndsa_precompile="profile"), "mldsa-off"), "PQ_FLAG_FIELD"),
     ]
     return all(rows)
 
@@ -271,11 +280,34 @@ def mldsaalt_flips_both_flags(alt):
         ({"mldsa_precompile": "on", "fndsa_precompile": "on"}, "", ("off", "off")),
         ({"mldsa_precompile": "off", "fndsa_precompile": "off"}, "", ("on", "on")),
         ({"mldsa_precompile": "on", "fndsa_precompile": "off"}, "", ("off", "on")),
-        ({}, "", ("off", "off")),  # a book from before the flags: on
         ({"mldsa_precompile": "off", "fndsa_precompile": "off"}, "mldsa-off", ("off", "off")),
     )
     for dep, ds, (ml, fn) in rows:
         if alt(dep, ds) != {"MLDSA_PRECOMPILE": ml, "FNDSA_PRECOMPILE": fn}:
+            return False
+    return True
+
+
+def mldsaalt_refuses_fields(alt):
+    """pq-kind-path KP-20: the main deploy's fields each `on` or `off`; `profile` (a deploy on its profile's pqPaths) is
+    PQ_FLAG_WITH_PATHS (KP-7: the group does not run there), a missing field or another value PQ_FLAG_FIELD, under either
+    deploy set; never read as `on`."""
+    rows = (
+        ({}, "PQ_FLAG_FIELD"),
+        ({"mldsa_precompile": "on"}, "PQ_FLAG_FIELD"),
+        ({"fndsa_precompile": "on"}, "PQ_FLAG_FIELD"),
+        ({"mldsa_precompile": "on", "fndsa_precompile": "maybe"}, "PQ_FLAG_FIELD"),
+        ({"mldsa_precompile": "profile", "fndsa_precompile": "profile"}, "PQ_FLAG_WITH_PATHS"),
+        ({"mldsa_precompile": "on", "fndsa_precompile": "profile"}, "PQ_FLAG_WITH_PATHS"),
+    )
+    for dep, name in rows:
+        for ds in ("", "mldsa-off"):
+            try:
+                alt(dep, ds)
+            except SystemExit as e:
+                if not str(e.code).startswith(name):
+                    return False
+                continue
             return False
     return True
 
@@ -402,6 +434,7 @@ def kind5_order_ok(log):
 if __name__ == "__main__":
     check(crossed_registry_no_gas_row(G.keyed_row), "crossed_registry_no_gas_row")
     check(mldsaalt_flips_both_flags(A.alt_flags), "mldsaalt_flips_both_flags")
+    check(mldsaalt_refuses_fields(A.alt_flags), "mldsaalt_refuses_fields (pq-kind-path KP-20)")
     check(t_sets(M.set_entries), "set_entries: every row")
     check(not t_sets(mutant_ignores_mode), "mutant: set_entries without the mode check is caught")
     check(not t_sets(mutant_top_level), "mutant: set_entries reading the book's top level is caught")

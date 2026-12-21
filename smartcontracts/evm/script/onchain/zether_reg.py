@@ -73,6 +73,20 @@ MORE_SUBS = [
         '        c.reg.termsHash = keccak256("scaas.onchain.terms");',
         1,
     ),
+    # the wrapped AUDITOR token (setAuditorKey on the wrapped kind): kind 11 in the twin, with the e2e's KYC config
+    (
+        'IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(w), keccak256(abi.encode(salt, "auditor-wrapped"))',
+        'IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED, 1, abi.encode(w), keccak256(abi.encode(salt, "auditor-wrapped"))',
+        1,
+    ),
+    (
+        "w.conf = _conf(); // the wrapped auditor token's conf",
+        "w.conf = _conf(); // the wrapped auditor token's conf\n"
+        '        w.reg.complianceRegistry = dep.readAddress(".compliance_registry"); // kind 11, KYC\n'
+        "        (w.features, w.reg.deniedFlags) = (w.features | 1 << GovernanceBits.KYC, 1); // no account is denied\n"
+        '        w.reg.termsHash = keccak256("scaas.onchain.terms");',
+        1,
+    ),
 ]
 
 

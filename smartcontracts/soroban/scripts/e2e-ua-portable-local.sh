@@ -58,7 +58,8 @@ trap 'exit 130' INT TERM
 "$QS" wait
 echo "== anvil $a, $b"
 for p in "$a" "$b"; do
-    anvil --chain-id "$p" --hardfork amsterdam --gas-limit 200000000 --code-size-limit 65536 --port "$p" --silent >/dev/null 2>&1 &
+    # SCAAS_TEST_HARDFORK (test only): another fork, so the harness's refusal by the live fork gate can run (KP-23)
+    anvil --chain-id "$p" --hardfork "${SCAAS_TEST_HARDFORK:-amsterdam}" --gas-limit 200000000 --code-size-limit 65536 --port "$p" --silent >/dev/null 2>&1 &
     pids+=($!)
     up=
     for _ in $(seq 1 50); do

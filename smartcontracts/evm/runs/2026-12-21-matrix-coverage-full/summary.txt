@@ -1,0 +1,28 @@
+# matrix-coverage, the complete local on-chain run (after public wraps, dev b4a7b17ca; supersedes the counts of
+# ../2026-12-21-matrix-coverage-local/). Contracts UNAUDITED.
+# One anvil (chain 31337, Amsterdam, 200 M gas, 128 KiB code, the Step 5 deploy by matrix.sh, 137 txs) and one local
+# Nethermind PQZ copy (image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096, engine pqz-core/nethermind/chain/
+# engine-pqz.json, COPY_SUBNET 10.76.23) for every group, both alive until views ran; CAPPED_MEM=5G for the whole run
+# (owner 2026-12-21: pqzkeys at 5G). Full output in the git-ignored *.log beside this file.
+# Seed: runs/2026-12-21-matrix-coverage-entries/coverage.json. The note: note-local.txt (coverage.py note --net local over
+# this directory); the table: table-local.txt (coverage.py table --net local, after the merges below).
+# In git: this summary, note-local.txt, table-local.txt, wraplimits/'s summary and tables. The records (records-local-*.jsonl,
+# wraplimits/'s) and this run's coverage.json stay out of git, kept locally in <scratchpad>/matrix-coverage-records-20261222/
+# (2026-12-21-matrix-coverage-full/); coverage.py note and table rerun over that directory.
+
+step | commit | rc | counts
+fix: PqzKeys.s.sol's build | 38783ee88 + work tree | 0 | the release build of src + PqzKeys.s.sol was oom-killed at 3, 4 and 5 GB: importing WrappedPqzToken put the script into the release profile's via-IR job (its compilation restriction); the script now declares the face entries it calls (IWrappedPqzFace): the via-IR job fell from 190 to 107 files and the build passed at 5G
+fix: pqzkeys.sh's book | 38783ee88 + work tree | - | each phase (public, setup, roll) rewrote deployments/onchain-<net>-pqzkeys.json, so the public phase's tokens lost their labels and 138 PQZ public-layer entries (and GovernanceRouter mtxSetAuditorUA) read uncalled; the phases' books are now merged
+fix: views on every node | 38783ee88 + work tree | - | coverage.py views takes the run's other nodes (matrix.sh passes the copy's PQ_RPC) and calls each booked contract on the first node that holds its code
+rows added | 38783ee88 + work tree | - | zether: setAuditorKey on a WRAPPED_ZETHER AUDITOR token (ZetherMore._auditorWrapped; kind 11 in the generated twin); pqchat: the tree mode (a groupMode 1 session, commit staged then addPathList / addPathKeys / addPath, treeLeave, treeRemove, its replay refused), the members' KEM keys made admissible (coefficients below 3,329, pk_X bit 255 clear); pqzkeys: setAuditorUA through the router on AUDITOR tokens of kinds 5, 12, 13
+run A: matrix.sh local, every group, one anvil + the copy | 38783ee88 + work tree | 1 | deploy 137; tokens 536/536 neg 13/13; gov 171/171 neg 28/28; dex 119/119 neg 16/16; liquidity 23/23 neg 6/6; misc 108/108 neg 29/29; zether 217/217 neg 2/2; zetherpool 169/169 neg 67/67; publicwraps 17/17 neg 5/5; pq 288/288 neg 11/11; pqoff 276/276 neg 19/19; pqzpool 600/600 calls 557/557 neg 361/361; pqzpublicwraps 123/123; verifiers calls 83/83 neg 90/90; mldsaalt 40/40 neg 5/5; pqchat FAIL (PqChatKemKey(member, 0): the script's KEM keys failed the tree admission check); rescue 25/25 neg 6/6; pqzkeys 740/740 neg 29/29; pqzwallet 35/35; views 20845/36762 answered; wraplimits 168/168 neg 63/63
+run B: MATRIX_GROUPS="pqchat views", own anvil (the KEM keys fixed) | 38783ee88 + work tree | 0 | pqchat 54/54 neg 12/12 (commit, addPath, addPathKeys, addPathList, treeLeave, treeRemove 1 each); views 1800/4452
+run C: CAPPED_MEM=5G MATRIX_GROUPS="pqzkeys views", own anvil (setAuditorUA rows on kinds 5, 12, 13) | 38783ee88 + work tree | 0 | pqzkeys 749/749 neg 29/29; views 6497/9391
+merge | - | - | records-local-pqchat.jsonl from run B and records-local-pqzkeys.jsonl from run C replace run A's; records-local-views.jsonl = runs A, B, C's rows of the contracts in the current books (each answered on a chain that held it): 21,543 of 37,573 calls answered over 563 contracts
+coverage.py note --net local over this directory | 38783ee88 + work tree | 0 | 0 state-changing entries without a reason
+
+## views
+# A view answers at zero arguments or reverts there (one that needs real arguments); a revert is not counted as reached,
+# so the answered share cannot reach 100 % (earlier rounds about half). Book rows with no views row: contracts without a
+# static view (libraries), wraplimits' book (written after views ran; wraplimits/ holds its own views), and rows that
+# pq.py / pqzpool.py keep from an earlier run's book (their chains are gone; none has a record of this run).

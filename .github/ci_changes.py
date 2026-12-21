@@ -477,6 +477,10 @@ def main():
 
 if __name__ == "__main__":
     assert all(needed(None).values())
+    # spec 2026-12-21-pq-kind-path KP-23: the docs job (which runs test_send_sites.py) sees every path, a send site added
+    # under scaas-node/tests/ or clients/ alone included
+    for p in ("scaas-node/tests/e2e_new.rs", "clients/pqchat-core/tests/x.rs", "smartcontracts/evm/runs/x.sh"):
+        assert needed([p])["docs"], p
     assert needed(["pqz-core/fuzz/run.sh"]) == {j: j in ("pqz", "docs") for j in JOBS}
     # fndsa-precompile FP-15 (the Merkle hash plan, Task 8): the Falcon vectors, falcon-rs's vendoring records and the
     # vendor script start the pqz job; another vendoring record and vendor/README.md only docs
@@ -612,6 +616,14 @@ if __name__ == "__main__":
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
         assert needed([p])["scaas-sdk"], p
     # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
+    # pq-kind-path KP-22: the edge rows' generator --check runs in clientkeys (its noble): the generator, the file and
+    # the Falcon rows it reads select it
+    for f in (
+        "smartcontracts/vectors/ua/gen_pq_edge.mjs",
+        "smartcontracts/vectors/ua/pq_precompile_edge.json",
+        "smartcontracts/vectors/fndsa/verify.json",
+    ):
+        assert needed([f])["clientkeys"], f
     assert needed(["clients/clientkeys/src/ua.js"])["contract-evm"], "clients/clientkeys/src/ua.js"
     assert needed(["clients/clientkeys/package-lock.json"])["contract-evm"], "clients/clientkeys/package-lock.json"
     # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)

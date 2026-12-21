@@ -16,7 +16,9 @@ Falcon key: the other kind's positive is a software positive). Reads take the no
 to the next node. Records: runs/…-step5b/records-<net>-verifiers.jsonl, book deployments/onchain-<net>-verifiers.json.
   python3 -I script/onchain/verifiers.py <net> <rpc>[,<rpc>…]
   python3 -I script/onchain/verifiers.py --self-check      (no chain: the resolution and path checks over fixtures)
-MuSig2 / FROST have no row in these vectors (their keys are aggregates): not asked here.
+MuSig2 / FROST have no row in these vectors (their keys are aggregates): not asked here. `bls12381-multi` (0x0121): the
+deploy's BlsMultiBls12381Verifier over every row of vectors/ua/groups.json `blsMulti` (`verify`, `verifyMinimal`,
+`verifyPop` as each row's column; a false column is a negative).
 zether-pool L2 Task 36: the pool verifier set of the deploy (`zether_pool_verifier_set`, the base book's ZetherPoolVerifier)
 asked `verify` over each release proof row (smartcontracts/vectors/zether-pool/proofs-release.json, circuits 0-18, the
 columns in ZAP-0064's order as test/zether/pool/PoolRelease.t.sol reads them): each must return, and with its proof's last
@@ -24,6 +26,7 @@ byte flipped must revert (a negative). UNAUDITED."""
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -95,6 +98,8 @@ def pq_path(call, name, addr, dep):
     k = word(call(addr, KIND))
     pc = word(call(addr, PRECOMPILE))
     path = str(dep.get(f"{name}_path", ""))
+    if not (path in ("cache", "solidity") or re.fullmatch(r"precompile 0x[0-9a-fA-F]{40}", path)):
+        return None, f"PQ_PATH_MALFORMED {name}: the deploy JSON's {name}_path is {path or 'none'}"
     want = int(path.split()[1], 16) if path.startswith("precompile ") else 0
     if k != PQ5[name]:
         return None, f"PQ_VERIFIER_MISMATCH {name}: KIND() {k} at {addr}, want {PQ5[name]:#06x}"
@@ -203,6 +208,51 @@ def pool_case(urls, net, addr):
     return rec, bad
 
 
+def bls_multi_case(urls, net, addr):
+    """`bls12381-multi` (0x0121, spec 2026-11-19-bls12381-multi): `BlsMultiBls12381Verifier` over every row of
+    vectors/ua/groups.json `blsMulti` (BlsMultiVerifier.t.sol's): `verify` and `verifyMinimal` over each signature row
+    as its `verify` and `minimal` columns, `verifyPop` over each PoP row as its `valid` column; a row whose column is
+    false is a negative (answered false = refused as expected)."""
+    j = json.load(open(os.path.join(VEC, "groups.json")))["blsMulti"]
+    x = lambda h: bytes.fromhex(h[2:])  # noqa: E731
+    cases = [
+        (VERIFY, "verify", r["stored"], r["uaMsg"], r["signature"], r["verify"], r["name"]) for r in j["signatures"]
+    ]
+    cases += [("31be3dcb", "verifyMinimal", r["stored"], r["uaMsg"], r["signature"], r["minimal"], r["name"])
+              for r in j["signatures"]]  # fmt: skip
+    cases += [
+        (VERIFY_POP, "verifyPop", r["keyData"], r["popMessage"], r["pop"], r["valid"], r["name"]) for r in j["pop"]
+    ]
+    rec, bad = [], 0
+    for sel, fn, kd, msg, sig, want, name in cases:
+        try:
+            got = word(
+                rpc(
+                    urls, "eth_call", [{"to": addr, "data": enc(sel, x(kd), x(msg), x(sig)), "gas": hex(CAP)}, "latest"]
+                )
+            )
+        except RuntimeError as e:
+            got = f"reverted {str(e)[:60]}"
+        ok = got == int(want)
+        bad += not ok
+        rec.append(
+            {
+                "net": net,
+                "to": addr.lower(),
+                "label": "BlsMultiBls12381Verifier",
+                "sel": sel,
+                "tx": "",
+                "gas": 0,
+                "status": (1 if want else 2) if ok else 0,
+                "what": f"{'view ' if want else 'negative: '}BlsMultiBls12381Verifier.{fn} {name}",
+                "script": "verifiers",
+                "got": str(got),
+            }
+        )
+        print(f"{'ok ' if ok else 'BAD'} bls12381-multi {fn} {name}: {got} (want {int(want)})")
+    return rec, bad
+
+
 def run(net, q, dep, at, vec, say=print):
     """The cases over `q(method, params)`; returns (records, book, not as expected)."""
 
@@ -217,6 +267,9 @@ def run(net, q, dep, at, vec, say=print):
             continue
         label, i = v if isinstance(v, tuple) else (v, 0)
         if name in PQ5:  # FP-11: by its named deploy field, never by position
+            if dep.get(f"{name}_path") == "not installed":  # pq-kind-path KP-3: the fit rule left the kind out
+                say(f"skip {name}: not installed (cap {dep.get(f'{name}_cap')}, budget {dep.get(f'{name}_budget')})")
+                continue
             if f"{name}_verifier" not in dep:
                 say(f"skip {name}: the deploy JSON names no {name}_verifier")
                 continue
@@ -338,13 +391,18 @@ def self_check():
         ("PRECOMPILE() mismatch", {"fndsa512_path": f"precompile {P}", "fndsa1024_path": "solidity"}, {}, 1, 1),
         ("anvil: both Solidity", {"fndsa512_path": "solidity", "fndsa1024_path": "solidity"}, {}, 0, 2),
         ("one Falcon key", {"fndsa512_path": f"precompile {P}", "fndsa1024_path": "solidity"}, {A: P}, 0, 1),
+        # pq-kind-path KP-3: a kind not installed is a kind with no verifier (a named skip, not BAD); a malformed path is BAD
+        ("not installed", {"fndsa512_path": "not installed", "fndsa1024_path": "solidity"}, {}, 0, 1),
+        ("malformed path", {"fndsa512_path": "precompile", "fndsa1024_path": "solidity"}, {}, 1, 1),
     )
     for what, paths, pcs, want_bad, want_skips in rows:
         dep = dict(paths, fndsa512_verifier=A, fndsa1024_verifier=B)
         lines = []
         _, _, bad = run("self", chain(kinds, pcs), dep, swapped, vec, lines.append)
         skips = sum(ln.startswith("skip fndsa") and "precompile side" in ln for ln in lines)
-        named = want_bad == 0 or any("PQ_VERIFIER_MISMATCH fndsa512" in ln for ln in lines)
+        named = want_bad == 0 or any(
+            "PQ_VERIFIER_MISMATCH fndsa512" in ln or "PQ_PATH_MALFORMED fndsa512" in ln for ln in lines
+        )
         ok = (bool(bad) == bool(want_bad)) and skips == want_skips and named
         fails += not ok
         print(f"{'ok ' if ok else 'BAD'} self-check {what}: {bad} not as expected, {skips} named skips")
@@ -371,6 +429,13 @@ def main():
         bad += pb
     if "ZetherPoolVerifier" not in at:
         print("skip zether-pool: no ZetherPoolVerifier in the deploy")
+    for addr in at.get("BlsMultiBls12381Verifier", [])[:1]:
+        book[addr] = "BlsMultiBls12381Verifier"
+        br, bb = bls_multi_case(urls, net, addr)
+        rec += br
+        bad += bb
+    if "BlsMultiBls12381Verifier" not in at:
+        print("skip bls12381-multi: no BlsMultiBls12381Verifier in the deploy")
     with open(os.path.join(OUTD, f"records-{net}-verifiers.jsonl"), "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rec)
     with open(os.path.join(EVM, f"deployments/onchain-{net}-verifiers.json"), "w") as f:

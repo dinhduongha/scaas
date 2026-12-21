@@ -26,6 +26,25 @@ Glamsterdam and for a contract deployed under NET-EVM-0018 too; a chain without 
 software path for BLS12-381 is built (ARCH-POS-0018 is met by the requirement). Glamsterdam includes it (Prague). The
 deploy-time probe is PLANNED. Normative: [networks/evm.md](../networks/evm.md#NET-EVM-0006).
 
+**Change (owner 2026-12-21; owner: yes; BUILT on branch `pq-kind-path`, the commits and tests in [networks/evm.md](../networks/evm.md#fork-live-gate); passed on a Nethermind copy; UNAUDITED).** Every EVM deploy target runs Amsterdam, and the deploy
+checks on the live chain that EIP-2537 (BLS12-381 precompiles) and EIP-8037 (state gas) are active; without either
+the deploy is refused. The declared fork is not enough: `forkcheck.py set-gate` reads the profile's `evmFork` only and
+exempts `scaas-testnet` and `local-…-testnet` from a profile file, and a chain can declare Amsterdam and lack one of
+its EIPs (the SCaaS testnet runs it without EIP-7954). So two live checks run before any transaction, by zero-send
+calls, one named refusal each, `FORK_NO_EIP2537` and `FORK_NO_EIP8037`, on every EVM chain, the SCaaS testnet and the
+local chains included, and a check that cannot be made refuses. They bind every entry that sends a creation of these
+contracts, not `deploy.sh evm` alone. The EIP-8037 check is a slope of two estimates inside 1,400 to 1,700 gas per
+runtime byte, both ends inclusive (4,200,000 ≤ E2 − E1 ≤ 5,100,000 for 1,000 and 4,000 bytes); the owner accepted
+this window on 2026-12-21, and only the owner widens it. `forkcheck.py`'s check (4), which runs cases on a throwaway
+anvil at an older fork, is no deploy target and the gate does not bind it (owner 2026-12-21). A declared PQ verify
+kind that does not fit the chain's budget is not installed and the deploy JSON records it (owner 2026-12-21;
+[accounts.md](../contracts/accounts.md#pq-kind-path)). [ARCH-POS-0046](ARCH-POS-0046.md) is the
+Zether-specific name of the EIP-2537 half. This is the deploy-time probe the Change of 2026-11-30 left PLANNED.
+The single-contract path of [NET-EVM-0018](NET-EVM-0018.md) was already superseded
+([ARCH-POS-0033](ARCH-POS-0033.md), owner 2026-11-30), so no sender runs on a chain before Amsterdam. Normative:
+[networks/evm.md](../networks/evm.md#fork-live-gate); properties and tests: the
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7 (KP-23 to KP-25). Source: owner 2026-12-21.
+
 **Change (owner 2026-12-05; SPECIFIED).** Hedera has no exception to the rule above: HSCS has no EIP-2537, so Hedera is not a
 deployment target, like every other EVM chain without it, until it gains the precompiles. The Hedera-specific per-kind
 refusals (classical Zether, PQZ, `bls12381-multi`) stay in the code as built and are no longer a separate disablement:

@@ -70,12 +70,13 @@ tgt=${2:?target}
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 export MATRIX_OUT=$OUTD
 mkdir -p "$OUTD"
-# the entry list (coverage.py gen at pqz-pool L2 Task 29 over zether-pool L2 Task 36's: the pool's entries and views of the
+# the entry list (coverage.py gen at the matrix-coverage audit 2026-12-21: public wraps' entries, the contracts groups.json
+# gained then; was pqz-pool L2 Task 29's over zether-pool L2 Task 36's: the pool's entries and views of the
 # four Zether and the four PQZ kinds (group O of entries.json), the Zether pool verifier set, both pools' libraries; was
 # zether-pool L2's, burner-wrap-caps' before it (round 3zb + 3zc)), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-09-pqz-pool-l2-onchain-entries/coverage.json "$OUTD/coverage.json"
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-21-matrix-coverage-entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool pq pqoff pqzpool verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -343,17 +344,17 @@ export PQZ_PROVE
 # (`decrypt`); a local target runs wholly under scripts/capped and builds it here, a remote one in the compile stage below
 # (cargo does nothing when it is current); zether.sh refuses a missing, stale or non-hazmat binary by name
 if [ -z "$SCOPE" ]; then
-    case " $GROUPS " in *" zether "* | *" zetherpool "*)
+    case " $GROUPS " in *" zether "* | *" zetherpool "* | *" publicwraps "*)
         step "/zether" "" "" sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
             fail "cargo build zether-cli"
         ;;
     esac
     # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
-    case " $GROUPS " in *" zetherpool "*)
+    case " $GROUPS " in *" zetherpool "* | *" publicwraps "*)
         step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
         ;;
     esac
-    case " $GROUPS " in *" pqzpool "*)
+    case " $GROUPS " in *" pqzpool "* | *" pqzpublicwraps "*)
         step "/pqzpool" "" "" sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
         # e2e.py's artifacts with the wallet pqzpool grants bit 5 (OnchainWallet; forge does nothing when they are current)
         step "/pqzpool" "" "" env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e script/release.sh \
@@ -432,12 +433,13 @@ if [ -n "$SCOPE" ]; then
                     script/onchain/OnchainWallet.sol || fail "forge build of e2e.py's artifacts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
-            zetherpool) # zetherpool.sh's provers (zether-cli, zether-pool-vectors) and ZetherPool.s.sol (on ZetherE2E)
+            zetherpool | publicwraps) # zetherpool.sh's provers (zether-cli, zether-pool-vectors) and ZetherPool.s.sol (on ZetherE2E)
                 step "/$g" "" "" ../../scripts/capped sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
                     fail "cargo build zether-cli"
                 step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
-                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol || fail "forge build ZetherPool.s.sol"
+                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol script/onchain/PublicWraps.s.sol ||
+                    fail "forge build ZetherPool.s.sol / PublicWraps.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
         esac
@@ -480,6 +482,11 @@ group() {
         zetherpool) # zether-pool L2 Task 36: the pool entries on the four Zether kinds, release-key proofs
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zetherpool.sh || r=1
             ;;
+        # public wraps (CTR-TOK-0032), kind 3 on the deploy's factory (PublicWraps.s.sol on PublicWrapsE2E, zetherpool.sh's
+        # provers and records)
+        publicwraps)
+            step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zetherpool.sh publicwraps || r=1
+            ;;
         pq | pqoff)
             o=
             [ $g = pq ] || o=--offchain
@@ -507,6 +514,17 @@ group() {
                     python3 -I script/onchain/pqzpool.py --net "$tgt" --rpc "$PQ_RPC" $o || r=1
             fi
             ;;
+        # public wraps, kind 5 on the copy (pqzpublicwraps.py on script/pqz/public_wraps_e2e.py: its own e2e deploy)
+        pqzpublicwraps)
+            if [ "$PQZ" != precompile ] || [ -z "$PQ_RPC" ]; then
+                res="not run"
+            else
+                dn=${DEPLOY_NAME:-}
+                [ "$tgt" != local ] || dn=local-pq-testnet
+                step "/$g" "$PQ_RPC" "$PQ_ADDRS" env EVM_OUT="${EVM_OUT:-out/t66b-e2e}" ${dn:+DEPLOY_NAME=$dn} \
+                    python3 -I script/onchain/pqzpublicwraps.py --net "$tgt" --rpc "$PQ_RPC" || r=1
+            fi
+            ;;
         verify)
             verify verify
             echo ok >"$T/res-$g"
@@ -528,7 +546,8 @@ group() {
                 step "/$g" "$RPC" "$ADDRS" env ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" sh script/onchain/rescue.sh "$tgt" || r=1
             fi
             ;;
-        views) step "/$g" "$RPC" "" python3 -I script/onchain/coverage.py views "$tgt" "$RPC" || r=1 ;;
+        # every book on the node that holds it: the target's, then the PQ copy's (its groups' books)
+        views) step "/$g" "$RPC" "" python3 -I script/onchain/coverage.py views "$tgt" "$RPC" $([ "$PQ_RPC" = "$RPC" ] || echo "$PQ_RPC") || r=1 ;;
         # the PQZ three-key model (spec 2026-11-13-pqz-three-keys §15.2): two forge runs, ROLL_AGE + 1 blocks between them (mined
         # on anvil; pqzkeys.sh waits for them on a remote chain). Local only for now: a forge script simulates every call in
         # forge's EVM first, which has no PQZ precompile, so a chain whose registry verifies 0x0142 on its precompile (the SCaaS

@@ -30,6 +30,9 @@ INVENTORY = {
     # the env guard only: the hook check of a kind 3 / 5 release (PWR-0016, `WRAP_HOOKLESS`) is `DeployBase`'s alone; e2e.py
     # publishes on a local chain from this tree's own artifacts, which carry the hooks (review D-5)
     EVM + "script/pqz/e2e.py": GUARD,
+    # public wraps B6's kind 5 leg: runs e2e.py's release loop (its `PG.check` rows) on the local PQZ copy and wraps
+    # e2e.py's sender so the kind 5 deploy's approval is created only after that guard passed; it sends no deploy of its own
+    EVM + "script/pqz/public_wraps_e2e.py": GUARD,
     EVM + "script/onchain/pq.py": SHAPE,
     "docker/e2e.py": SHAPE,
     EVM + "script/onchain/PqzKeys.s.sol": SHAPE,

@@ -46,9 +46,12 @@ struct ChainProfile {
 }
 
 fn chain_profiles() -> Vec<ChainProfile> {
-    let rows: Value =
-        serde_json::from_str(&std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap())
-            .unwrap();
+    chain_profiles_of(&std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap())
+}
+
+/// As [`chain_profiles`], from the text of a table (a fixture's).
+fn chain_profiles_of(table: &str) -> Vec<ChainProfile> {
+    let rows: Value = serde_json::from_str(table).unwrap();
     KEYS.iter()
         .map(|&key| {
             let row = rows["chains"]
@@ -443,4 +446,30 @@ async fn a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head() {
         "strict majority"
     );
     assert!(seen.lock().unwrap().is_empty());
+}
+
+/// Spec 2026-12-21-pq-kind-path KP-2's reader test (plan Task 9): over a fixture table (never the committed one) whose
+/// `ethereum-hoodi` row declares `pqPaths`, every profile reads as over the committed table.
+#[test]
+fn a_declaring_row_reads_as_committed() {
+    let have = std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap();
+    let at = "\"key\": \"ethereum-hoodi\",";
+    assert_eq!(have.matches(at).count(), 1);
+    let pq = r#""pqPaths": {"mldsa44": {"path": "cache"}, "mldsa65": {"path": "precompile", "address": "0x0000000000000000000000000000000000000b0b", "source": "the chain's precompile spec"}, "mldsa87": {"path": "cache"}, "fndsa512": {"path": "solidity"}, "fndsa1024": {"path": "solidity"}},"#;
+    let fixture = have.replacen(at, &format!("{at} {pq}"), 1);
+    let key = |p: &ChainProfile| {
+        (
+            p.key,
+            p.id,
+            p.genesis,
+            p.uid,
+            format!("{:?}", p.finality),
+            p.pinned_reads,
+        )
+    };
+    let (a, b) = (chain_profiles(), chain_profiles_of(&fixture));
+    assert_eq!(
+        a.iter().map(key).collect::<Vec<_>>(),
+        b.iter().map(key).collect::<Vec<_>>()
+    );
 }

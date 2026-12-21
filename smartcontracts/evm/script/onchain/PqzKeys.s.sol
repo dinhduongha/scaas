@@ -14,7 +14,6 @@ import {IPqzToken, IPqzWrappedToken} from "../../src/pqz/IPqzToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
-import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {PqUA} from "../../src/ua/PqUA.sol";
@@ -39,6 +38,29 @@ import {SCaaSDexLiquidityModule} from "../../src/dex/SCaaSDexLiquidityModule.sol
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {MockV2Factory, MockV2LiquidityPair} from "../../test/liquidity/LiquidityMocks.sol";
 import {PublishGuard} from "../pqz/PublishGuard.sol";
+
+/// @dev The kind-5 face's entries this script calls, declared here: importing `WrappedPqzToken` put the script into the release
+///      profile's via-IR job (its compilation restriction), and that build was oom-killed at 3, 4 and 5 GB.
+interface IWrappedPqzFace is IPqzWrappedToken {
+    function unshieldUnwrapStatement(IPqzToken.PqzBurnArgs calldata, IConfidentialWrappedToken.Unwrap calldata, bytes32)
+        external
+        view
+        returns (bytes memory);
+    function mtxWrapShield(MetaTxLib.Envelope calldata, address, uint256, bytes32, bytes calldata)
+        external
+        returns (bytes memory);
+    function wrap(uint256) external payable returns (uint256);
+    function mtxUnshieldUnwrap(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzBurnArgs calldata,
+        IConfidentialWrappedToken.Unwrap calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes memory);
+}
 
 /// @notice Group `pqzkeys` (spec 2026-11-13-pqz-three-keys §15.2, step 7c): the PQZ kinds 4, 5, 12, 13 on the local chain in
 ///         the `OFFCHAIN` verify mode (no PQZ precompile on anvil: the releases on deps `[0]`, a verifier EOA signs each
@@ -265,7 +287,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     function _unshieldUnwrap(address t, bytes32 from, uint256 amount, uint256 seed) internal {
         IPqzToken.PqzBurnArgs memory b = _burnArgs(t, from, seed);
         IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(address(leg), _pad(a3), amount, 0);
-        bytes memory st = WrappedPqzToken(payable(t)).unshieldUnwrapStatement(b, x, 0);
+        bytes memory st = IWrappedPqzFace(payable(t)).unshieldUnwrapStatement(b, x, 0);
         IUARegistry.UASig memory au = _auth(t, from, 2, st);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         vm.broadcast(k2);
@@ -365,7 +387,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         IPqzToken.PqzBurnArgs memory b = _burnArgs(t, from, seed);
         IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(address(leg), _pad(a3), amount, 0);
         MetaTxLib.UAEnvelope memory e = _henv(t, from);
-        bytes memory st = WrappedPqzToken(payable(t)).unshieldUnwrapStatement(b, x, _bindingOf(t, e));
+        bytes memory st = IWrappedPqzFace(payable(t)).unshieldUnwrapStatement(b, x, _bindingOf(t, e));
         IUARegistry.UASig memory pa = _auth(t, from, 2, st);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         IUARegistry.UASig memory au = _envAuth(
@@ -380,7 +402,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
             )
         );
         vm.broadcast(k2);
-        WrappedPqzToken(payable(t)).mtxUnshieldUnwrap(e, b, x, VPROOF, pa, "", au, sv);
+        IWrappedPqzFace(payable(t)).mtxUnshieldUnwrap(e, b, x, VPROOF, pa, "", au, sv);
     }
 
     /// `mtxPrepareAcc` / `mtxRollOver` relayed: test key 1's native id signs the envelope, test key 2 sends.
@@ -581,6 +603,7 @@ contract PqzKeysSetup is PqzKeysKit {
         _burnerPqz(4);
         _burnerPqz(12);
         _auditorPqz();
+        _auditorPqzKinds();
         _registryNegatives();
         _save();
         _writeBook();
@@ -1006,7 +1029,7 @@ contract PqzKeysSetup is PqzKeysKit {
         if (kind == 5 || kind == 13) {
             vm.startBroadcast(k1);
             leg.approve(x, type(uint256).max);
-            WrappedPqzToken(payable(x)).wrap(uint256(1e15));
+            IWrappedPqzFace(payable(x)).wrap(uint256(1e15));
             vm.stopBroadcast();
         }
     }
@@ -1215,6 +1238,36 @@ contract PqzKeysSetup is PqzKeysKit {
         );
     }
 
+    /// `setAuditorUA` on the other three PQZ kinds (5, 12, 13): an AUDITOR token of each as `_auditorPqz`'s (class 2 with the
+    /// opening, OPTIONAL auditor carol, admin test key 1's native id; the wrapped kinds over `leg`), bit 32 to bob, who names
+    /// dave at epoch 1 through the router with dave's consent (`_setAuditorUA`); `auditorUA` answers dave.
+    function _auditorPqzKinds() internal {
+        uint8[3] memory ks = [uint8(5), 12, 13];
+        for (uint256 i; i < 3; ++i) {
+            IFactoryToken.TokenConfig memory c;
+            (c.name, c.symbol, c.decimals, c.admin) = ("Onchain PQZ auditor", "oPQA", 6, _pad(a1));
+            c.features = 1 << GovernanceBits.PAYABLE | uint256(1) << GovernanceBits.AUDITOR;
+            c.conf = _conf(false, true);
+            (c.conf.auditorKey, c.conf.auditorMode) = (abi.encode(carol), 2); // OPTIONAL
+            if (ks[i] == 12) {
+                (c.initialSupply, c.initialHolder) = (1e15, a1);
+            } else {
+                c.legs = new IFactoryToken.Leg[](1);
+                c.legs[0] = IFactoryToken.Leg(address(leg), 1, 1);
+            }
+            if (ks[i] >= 12) c.reg.termsHash = keccak256("onchain pqzkeys terms");
+            address t = _create(ks[i], c, string.concat("pqzkeys-auditor", vm.toString(ks[i])));
+            bytes32 uid = NormalPqzToken(t).chainUid();
+            vm.broadcast(k1);
+            IGovernance(t).grantRole(GovernanceBits.AUDITOR, bob, uid);
+            _setAuditorUA(t, bob, auditor2, 1, uid);
+            require(
+                NormalPqzToken(t).auditorUA() == auditor2,
+                "auditor token: dave applied at once (delay 0), kinds 5, 12, 13"
+            );
+        }
+    }
+
     /// An audited op 1 of bob to uaM (the auditor's ciphertext and opening as filler; OPTIONAL: the sender's choice); its entry ref.
     function _audited1(address t, uint256 seed) internal returns (bytes32 ref) {
         IPqzToken.PqzTransferArgs memory a = _op1(t, bob, uaM, seed);
@@ -1321,11 +1374,11 @@ contract PqzKeysSetup is PqzKeysKit {
     /// `mtxWrapShield` direct and relayed (the leg wrapped and shielded in one call).
     function _wrapShield(address t) internal {
         vm.broadcast(k1);
-        WrappedPqzToken(payable(t)).mtxWrapShield(address(leg), 100_000, carol);
+        IWrappedPqzFace(payable(t)).mtxWrapShield(address(leg), 100_000, carol);
         MetaTxLib.Envelope memory e = _aenv(a1, 14, NormalPqzToken(t).mtxNonce(_pad(a1), 14));
         bytes memory s = _ecdsa(k1, _namedA(t, WRAP_SHIELD, abi.encode(address(leg), uint256(100_000), carol), e));
         vm.broadcast(k2);
-        WrappedPqzToken(payable(t)).mtxWrapShield(e, address(leg), 100_000, carol, s);
+        IWrappedPqzFace(payable(t)).mtxWrapShield(e, address(leg), 100_000, carol, s);
     }
 
     /// Key rotation on a class-3 token: carol's scoped version 1, then her migration to herself from version 0 (op 1, KV-9).
@@ -1443,7 +1496,7 @@ contract PqzKeysSetup is PqzKeysKit {
         if (kind == 13) {
             vm.startBroadcast(k1);
             leg.approve(t, type(uint256).max);
-            WrappedPqzToken(payable(t)).wrap(uint256(1e9));
+            IWrappedPqzFace(payable(t)).wrap(uint256(1e9));
             vm.stopBroadcast();
         }
     }

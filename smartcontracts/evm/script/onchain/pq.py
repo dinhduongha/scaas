@@ -682,7 +682,7 @@ def ml_classical(pq, sr, tok, nm, alice, bob, burn=True):
 def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     """Section 10 (spec 2026-11-06-attested-verify, group 3f; e2e --zero-dep: the PQZ releases on deps = [0x0], every PQZ
     token OFFCHAIN, its verifier a native id whose key signs a `PqzVerdict` per proof after pqz-ffi verified it off chain):
-    a FIXED verifier (kind 4) and TRANSFERABLE ones (e2e's pqUSD and pqW, kinds 4 and 5; kind 4 on a second factory with a
+    a FIXED verifier (kind 4; and one that is an ML-DSA-65 UA, verifier-pq-sign) and TRANSFERABLE ones (e2e's pqUSD and pqW, kinds 4 and 5; kind 4 on a second factory with a
     30 s notice period): the main ops, the verifier change through the GovernanceRouter (propose, the notice, confirm),
     cancel, revoke (every proof refused) and re-assignment, the direct owner entries, setProofStore both ways, and the
     negatives (wrong verdict, missing verdict, a non-verifier's verdict, a revoked verifier, the five-argument disclosure,
@@ -841,6 +841,46 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     )
     E.check_public(CF, "pqOF")
     E.restore(CF, "pqOF")
+
+    # 1b. verifier-pq-sign (plan 2026-12-16-verifier-pq-sign, CTR-PQZ-0028): a FIXED verifier that is an ML-DSA-65 UA (e2e's
+    #     carol), every verdict its ML-DSA-65 signature through the registry; the deployer's ECDSA verdict refused there
+    vq = U["carol"]
+
+    def ml_signed(tok, stmt, proof):
+        c = E.words(E.call(tok, E.cd("pqzVerifyConfig()", [])), 4)
+        v = [
+            tok,
+            E.CTX[0],
+            E.hb(E.call(tok, E.cd("proofSystemId()", []))),
+            E.keccak256(stmt),
+            E.keccak256(proof),
+            int.from_bytes(c[3], "big"),
+            int(time.time()) + E.VERDICT_LIFE,
+        ]
+        return [v, E.ua_sig(pq, vq, E.P_VERDICT, E.verdict_hashes(v, E.CTX[1])[2])]
+
+    cq = conf(1)
+    cq[8] = vq.ua
+    tq = create_cfg(
+        sd, fac, 4, "PQZ offchain ML-DSA verifier", "pqOQ", [], 1 | 2 | 4 | 1 << 24, b"t66b-5b-oq", cq, issuer=sd.addr
+    )
+    D.addr["pqOQ"] = tq
+    E.check(E.words(E.call(tq, E.cd("pqzVerifyConfig()", [])), 2)[1] == vq.ua, "pqOQ verifier = carol's ML-DSA-65 UA")
+    CQ = E.Client(tq, "pqOQ")
+    E.verdict = ml_signed
+    try:
+        life(tq, "pqOQ", CQ)
+    finally:
+        E.verdict = v0
+    neg(
+        sd.addr,
+        tq,
+        calldata_with(signed_by(sd.key, vq.ua), CQ, "ECDSA verdict for an ML-DSA-65 verifier"),
+        sel_hex("PqzVerdictRejected()"),
+        "pqOQ op 1 with an ECDSA verdict for the ML-DSA-65 verifier",
+    )
+    E.check_public(CQ, "pqOQ")
+    E.restore(CQ, "pqOQ")
 
     # 2. TRANSFERABLE on a notice-0 factory: e2e's pqW (kind 5: wrap-shield, op 1, unshield-unwrap) and pqUSD (direct owner
     #    entries: a change applies at once with notice 0, spec §4.2)

@@ -2091,14 +2091,18 @@ async fn a_refusal_is_cut_and_cleaned_on_read() {
     );
 }
 
-/// Reviews R2-B-2, R2-X-3, R2-B-3: the chain's ML-DSA verify path (X-1) read per kind, each at its own verifier, cached when
-/// any one is; without a registry to read, cached (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode,
-/// cached. The controls: every kind on its precompile, and no ML-DSA kind (never cached, nothing read).
+/// Reviews R2-B-2, R2-X-3, R2-B-3 and spec 2026-12-21-pq-kind-path KP-13: each PQ verify kind's path read at its own
+/// verifier, the answer per kind (never one for the operation), the Falcon kinds read as the ML-DSA ones; without a
+/// registry to read, no kind on a precompile (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode, that
+/// kind's software path only. The controls: every kind on its precompile, and no PQ kind (nothing read).
 #[tokio::test(flavor = "multi_thread")]
-async fn mldsa_verify_path_is_read_per_kind() {
+async fn pq_verify_path_is_read_per_kind() {
     const REG: &str = "0x00000000000000000000000000000000000000ab";
+    const V44: &str = "0x00000000000000000000000000000000000000c0";
     const V65: &str = "0x00000000000000000000000000000000000000c1";
     const V87: &str = "0x00000000000000000000000000000000000000c2";
+    const F512: &str = "0x00000000000000000000000000000000000000d1";
+    const F1024: &str = "0x00000000000000000000000000000000000000d2";
     let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
     let (_, _, pool) = evm(&t.sdk, "local").unwrap();
     let set = |to: &str, prefix: String, out: String| {
@@ -2115,42 +2119,130 @@ async fn mldsa_verify_path_is_read_per_kind() {
         )
     };
     let precompile = |v: &str, p: u64| set(v, sel("PRECOMPILE()"), format!("0x{p:064x}"));
-    verifier(0x0131, format!("0x{:0>64}", &V65[2..]));
-    verifier(0x0134, format!("0x{:0>64}", &V87[2..]));
-    precompile(V65, 0x13);
-    precompile(V87, 0x14);
-    let cached = |reg: Option<&'static str>, kinds: &'static [u16]| {
+    for (k, v, p) in [
+        (0x0130, V44, 0x12),
+        (0x0131, V65, 0x13),
+        (0x0134, V87, 0x14),
+        (0x0132, F512, 0x15),
+        (0x0135, F1024, 0x16),
+    ] {
+        verifier(k, format!("0x{:0>64}", &v[2..]));
+        precompile(v, p);
+    }
+    let on = |reg: Option<&'static str>, kinds: &'static [u16]| {
         let pool = pool.clone();
-        async move { crate::line::mldsa_cached(&pool, reg, kinds).await }
+        async move { crate::line::precompiled(&pool, reg, kinds).await }
     };
-    assert!(
-        !cached(Some(REG), &[0x0131, 0x0134]).await,
-        "control: both kinds on their precompiles"
+    let all = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
+    assert_eq!(
+        on(Some(REG), &[0x0135, 0x0131, 0x0134, 0x0132, 0x0130, 0x0131]).await,
+        all,
+        "control: every kind on its precompile"
     );
-    assert!(!cached(None, &[0x0001]).await, "control: no ML-DSA kind");
     assert!(
-        cached(None, &[0x0131]).await,
+        on(Some(REG), &[0x0001, 0x0101]).await.is_empty(),
+        "control: no PQ kind"
+    );
+    assert!(
+        on(None, &[0x0131, 0x0132]).await.is_empty(),
         "R2-B-2 (a): no registry read"
     );
-    precompile(V87, 0);
-    assert!(
-        cached(Some(REG), &[0x0131, 0x0134]).await,
-        "R2-B-2 (b): the second kind on the cached path"
+    // KP-13: mldsa65 on its precompile, mldsa44 on the cache: each its own answer, also asked together
+    precompile(V44, 0);
+    assert_eq!(on(Some(REG), &[0x0131, 0x0130]).await, [0x0131], "per kind");
+    assert_eq!(on(Some(REG), &[0x0130]).await, [0u16; 0], "mldsa44 alone");
+    assert_eq!(on(Some(REG), &[0x0131]).await, [0x0131], "mldsa65 alone");
+    precompile(V44, 0x12);
+    // KP-13: fndsa512 on a precompile, fndsa1024 on Solidity
+    precompile(F1024, 0);
+    assert_eq!(
+        on(Some(REG), &[0x0132, 0x0135]).await,
+        [0x0132],
+        "Falcon per kind"
     );
-    assert!(
-        !cached(Some(REG), &[0x0131]).await,
-        "control: the first kind alone"
-    );
-    precompile(V87, 0x14);
-    // R2-B-3: a read that does not decode is the cached path
+    precompile(F1024, 0x16);
+    // R2-B-3: a read that does not decode is that kind's software path only
     set(V65, sel("PRECOMPILE()"), "0x".into());
-    assert!(
-        cached(Some(REG), &[0x0131]).await,
+    assert_eq!(
+        on(Some(REG), &[0x0131, 0x0130]).await,
+        [0x0130],
         "PRECOMPILE() unreadable"
     );
     precompile(V65, 0x13);
     verifier(0x0131, "0x".into());
-    assert!(cached(Some(REG), &[0x0131]).await, "verifierOf unreadable");
+    assert_eq!(
+        on(Some(REG), &[0x0131, 0x0130]).await,
+        [0x0130],
+        "verifierOf unreadable"
+    );
+    verifier(0x0132, "0x".into());
+    assert_eq!(
+        on(Some(REG), &[0x0132, 0x0135]).await,
+        [0x0135],
+        "a Falcon read failed: Solidity"
+    );
+}
+
+/// Review S-4 (KP-13): `precompiled_for` reads the chain for the signer's kind and the attached signature's: a signer
+/// kind on its precompile is named, the same kind off it is not (the chain read, never every kind assumed); a non-PQ
+/// signer with nothing attached reads nothing; an attached signature of unknown kind reads every PQ verify kind.
+#[tokio::test(flavor = "multi_thread")]
+async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (profile, _, _) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let all = [0x0130u16, 0x0131, 0x0132, 0x0134, 0x0135];
+    for (i, k) in all.iter().enumerate() {
+        let v = format!("0x{:040x}", 0xc0 + i);
+        set(
+            REG,
+            format!("{}{k:064x}", sel("verifierOf(uint16)")),
+            format!("0x{:0>64}", &v[2..]),
+        );
+        set(&v, sel("PRECOMPILE()"), format!("0x{:064x}", 0x12 + i));
+    }
+    let null = Value::Null;
+    let of = |signer: u16, extra: Value| {
+        let (sdk, profile) = (t.sdk.clone(), profile.clone());
+        async move {
+            super::gas::precompiled_for(&sdk, &profile, signer, &extra, &Value::Null)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0x0131],
+        "the signer on its precompile"
+    );
+    // mldsa65's verifier names no precompile: its software path, read from the chain
+    set(
+        "0x00000000000000000000000000000000000000c1",
+        sel("PRECOMPILE()"),
+        format!("0x{:064x}", 0),
+    );
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0u16; 0],
+        "the signer off its precompile"
+    );
+    assert!(
+        of(0x0001, null.clone()).await.is_empty(),
+        "no PQ kind: nothing read"
+    );
+    // an attached signature whose kind is unknown (no owner to derive it from): every PQ verify kind read
+    let unknown = json!({"payerSig": {"keyData": "0x01", "signature": "0x", "members": []}});
+    assert_eq!(
+        of(0x0001, unknown).await,
+        [0x0130, 0x0132, 0x0134, 0x0135],
+        "an attached signature of unknown kind: all five read (mldsa65 off)"
+    );
 }
 
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between

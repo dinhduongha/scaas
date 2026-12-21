@@ -50,12 +50,12 @@ def set_entries(book, label):
         d = dict(book["sets"][label])
     else:
         d = dict(book)
-    # FP-11: the label fixes both flags; an entry from before FNDSA_PRECOMPILE was written has its default, on
-    for name, field, default in (
-        ("MLDSA_PRECOMPILE", "mldsa_precompile", None),
-        ("FNDSA_PRECOMPILE", "fndsa_precompile", "on"),
-    ):
-        mode = d.get(field, default)
+    # FP-11: the label fixes both flags. pq-kind-path KP-20: each field `on` or `off`; `profile` (a deploy on its profile's
+    # pqPaths has no deploy set), another value or a missing field refused PQ_FLAG_FIELD, never read as `on`
+    for name, field in (("MLDSA_PRECOMPILE", "mldsa_precompile"), ("FNDSA_PRECOMPILE", "fndsa_precompile")):
+        mode = d.get(field)
+        if mode not in ("on", "off"):
+            raise Stop(f"PQ_FLAG_FIELD: set {label}'s {field} is {mode!r}: on or off only (KP-20)")
         if mode != SETS[label]:
             raise Stop(f"DEPLOY_SET_MISMATCH: set {label} is {name}={SETS[label]}, the book's entry says {mode!r}")
     return d
@@ -773,6 +773,9 @@ def main():
     if bad:
         raise Stop(f"GROUP_UNKNOWN: {', '.join(bad)} (groups: {', '.join(GROUPS)})")
     E.RPC = a.rpc
+    if not os.environ.get("ONCHAIN_K1"):
+        raise Stop("KEY_MISSING: ONCHAIN_K1 (the environment, as matrix.sh)")
+    E.fork_gate(E.address(int(os.environ["ONCHAIN_K1"], 16)))  # KP-23: before the book's read and the first send
     chain = int(E.rpc("eth_chainId"), 16)
     E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     DEP = load_book(a.set, a.book)

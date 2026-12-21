@@ -321,7 +321,7 @@ impl Op {
                     &[("registerBlsMulti".into(), "account".into())],
                     n as u64,
                     &[],
-                    false,
+                    &[],
                     cd.len(),
                 )?
                 .ok_or(SdkError::GasUnquoted)?;

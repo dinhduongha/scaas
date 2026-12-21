@@ -1,0 +1,327 @@
+# Group 3l T104: group `wraplimits` of the on-chain matrix (spec 2026-11-10-wrap-limits.md §11), target local
+# (chain 31337; this group's own factory; profile full: notice 1 hour, windows 1 hour / 1 day, decay 2 days; the clock set between the runs).
+# Hybrids H1 (kind 1), H5 (kind 5), H13 (kind 13; the PQZ kinds in the OFFCHAIN verify mode). Q = 10^4 raw
+# units of the 6-decimal leg (unitExp 4). Runs: setup p1 p2 p3 p4 p5 p6; pending: none. UNAUDITED.
+
+step | commit | rc | counts
+matrix.sh local (MATRIX_GROUPS=wraplimits, setup p1 p2 p3 p4 p5 p6) | b4a7b17ca | 0 | 168 transactions (168 status 1; 0 forge library deploys), 63 negatives (63 refused as expected), the largest ask 58,136,759 gas
+
+## gas by row type: the receipts' gasUsed min / max; the largest ask (the row measured on the fork, regular + EIP-8037
+## state gas, x 1.05 for a deploy, x 1.30 + 100,000 for a call; anvil's receipt gasUsed shows the regular gas only); rows
+factory: this group's OpenFactory | 53,183,454 / 53,183,454 | 57,540,538 | 1
+router: this group's GovernanceRouter, naming its factory (G-3) | 50,536,556 / 50,536,556 | 54,761,325 | 1
+factory | 37,224 / 6,591,923 | 8,686,308 | 6
+leg | 3,336,737 / 3,336,737 | 3,611,793 | 1
+module | 22,013,540 / 53,623,245 | 58,136,759 | 19
+release | 31,944,488 / 40,033,215 | 43,195,720 | 3
+factory createToken | 2,580,206 / 4,039,671 | 5,365,473 | 9
+fund | 140,499 / 238,431 | 410,839 | 5
+fund approve | 128,586 / 128,598 | 267,809 | 18
+setWrapLimits direct (first, at once) | 304,802 / 306,100 | 500,205 | 3
+wrap (tracked, first use) | 363,169 / 858,583 | 1,219,730 | 6
+mtxWrapLeg relayed (tracked, first use) | 508,009 / 519,792 | 780,392 | 3
+transfer | 144,395 / 150,633 | 296,909 | 6
+unwrap (tracked, no rule) | 149,072 / 155,444 | 305,284 | 3
+router mtxSetGrant | 551,663 / 647,562 | 945,089 | 3
+router mtxSetWrapLimits (unwrap tighter: proposed) | 355,648 / 356,946 | 567,353 | 3
+router mtxSetWrapLimits (unwrap tighter: confirmed) | 173,063 / 174,361 | 391,149 | 3
+wrap (tracked) | 167,773 / 174,522 | 330,479 | 3
+unwrap (tracked, net rule and decay) | 173,478 / 276,452 | 463,070 | 6
+unwrap by the redeemer (past E, its budget) | 305,167 / 311,539 | 509,407 | 3
+router mtxGrantRole | 315,441 / 318,199 | 516,183 | 3
+router mtxSetWrapLimits (wrap tighter: at once) | 145,610 / 146,920 | 294,027 | 3
+router mtxSetWrapMember | 196,180 / 198,328 | 359,897 | 3
+setWrapMember direct | 147,768 / 149,919 | 295,967 | 9
+wrap (tracked, listed) | 170,062 / 176,811 | 333,502 | 6
+router mtxSetWrapLimits (unwrap looser: at once) | 145,593 / 146,891 | 293,988 | 3
+mtxUnwrapLeg relayed (tracked) | 320,283 / 333,418 | 538,302 | 3
+router mtxSetWrapLimits (wrap looser + unwrapper list: proposed) | 356,172 / 357,470 | 568,045 | 3
+router mtxSetWrapLimits (wrap looser + unwrapper list: confirmed) | 163,599 / 164,885 | 378,634 | 3
+unwrap (tracked, listed) | 176,020 / 182,392 | 340,873 | 3
+unwrap (tracked, decay at H/2) | 175,166 / 181,538 | 339,744 | 3
+setMaxWrapSupply direct (at once) | 151,909 / 152,471 | 299,336 | 3
+wrap (counted) | 617,591 / 624,340 | 914,421 | 3
+unwrap (counted) | 125,758 / 132,130 | 274,495 | 3
+mtxWrapLeg relayed (counted) | 371,479 / 383,262 | 602,106 | 3
+wrap (counted, to the cap) | 127,979 / 134,728 | 277,925 | 3
+setMaxSupply direct (at once) | 54,215 / 59,378 | 178,416 | 3
+router mtxRevokeRole | 314,836 / 315,459 | 573,447 | 3
+
+## forge's library deploys (CREATE2, forge's own gas: its estimate x 1.30) (run | library | asked | gasUsed | status | hash)
+
+## read back through the views (each run's script, at its start, on the node's state; then its own rows)
+wl setup factory 0x1FB2afdC723509657D10825314877086259C4653 leg 0x8f8B9aF2B299ADc3002b8D497a0E4bE05e9CeE05 notice 3600 profile full
+wl p1 H1 WrappedToken 0xcD7cF0961e040A75870A06572a3ab9d1178638FA
+wl p1 H5 WrappedPqzToken 0x73e0724Bd3c226ECB0780fBff89644EA72a2dC04
+wl p1 H13 WrappedPqzRegulatedToken 0x3ca8C6120fD45cB04757Ad6D28D25eE37C9bF77e
+wl p1 H1 proposed, eta 1797868314
+wl p1 H5 proposed, eta 1797868314
+wl p1 H13 proposed, eta 1797868314
+wl p2 H1 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H5 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H13 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H1 a4 E 1000000 zero at 1798041480
+wl p2 H5 a4 E 1000000 zero at 1798041480
+wl p2 H13 a4 E 1000000 zero at 1798041480
+wl p3 H1 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H1 a4 E at p3 970000
+wl p3 H5 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H5 a4 E at p3 970000
+wl p3 H13 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H13 a4 E at p3 970000
+wl p4 H1 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p4 H5 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p4 H13 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p5 H1 a4 E at H/2 500000
+wl p5 H5 a4 E at H/2 500000
+wl p5 H13 a4 E at H/2 500000
+wl p6 H1 caps P 0xe8D2cf0becf440Ba6F9032c0301aD1FD0AedE5dE totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H5 caps P 0xfD65160F7E3F94d252b59bF2617064AdeA00B861 totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H13 caps P 0x14a10751175C1Fa1BbDf14a934dE09DeE9Aa6078 totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H1 a4 E at H 0, b 800000
+wl p6 H5 a4 E at H 0, b 800000
+wl p6 H13 a4 E at H 0, b 800000
+
+## negatives (eth_call at the end of their run, nothing sent; ok = refused with the named error: the whole revert
+## data where it is fixed, the selector where it moves with the clock; the records hold both)
+ok  | wraplimits p1 kind 1: a pure-wrap token with bit 25: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 1: a pure-wrap token with bit 26: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 1: a pure-wrap token with bit 27: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 5: a pure-wrap token with bit 25: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 5: a pure-wrap token with bit 26: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 5: a pure-wrap token with bit 27: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 13: a pure-wrap token with bit 25: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 13: a pure-wrap token with bit 26: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 kind 13: a pure-wrap token with bit 27: WrapControlNeedsHybrid | 0x014dd095 and its arguments
+ok  | wraplimits p1 H1: a wrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p1 H1: a wrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p1 H5: a wrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p1 H5: a wrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p1 H13: a wrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p1 H13: a wrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p1 H1: the unwrap tightening confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p1 H5: the unwrap tightening confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p1 H13: the unwrap tightening confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p2 H1: a wrap over the long per-user cap (the short has room): WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H1: an unwrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H1: an unwrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p2 H1: an unwrap of units received by transfer (the net rule): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p2 H1: the redeemer past its budget (15 of 18 Q spent): GrantExhausted | 0x72c37367 and its arguments
+ok  | wraplimits p2 H1: disableFeature(25) with the limits on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p2 H1: disableFeature(27) with a holder: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p2 H5: a wrap over the long per-user cap (the short has room): WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H5: an unwrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H5: an unwrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p2 H5: an unwrap of units received by transfer (the net rule): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p2 H5: the redeemer past its budget (15 of 18 Q spent): GrantExhausted | 0x72c37367 and its arguments
+ok  | wraplimits p2 H5: disableFeature(25) with the limits on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p2 H5: disableFeature(27) with a holder: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p2 H13: a wrap over the long per-user cap (the short has room): WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H13: an unwrap over the short per-user cap: WrapLimitExceeded | 0x2ef7dc55 and its arguments
+ok  | wraplimits p2 H13: an unwrap over the short token-wide cap: WrapCapExceeded | 0x04465bfb and its arguments
+ok  | wraplimits p2 H13: an unwrap of units received by transfer (the net rule): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p2 H13: the redeemer past its budget (15 of 18 Q spent): GrantExhausted | 0x72c37367 and its arguments
+ok  | wraplimits p2 H13: disableFeature(25) with the limits on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p2 H13: disableFeature(27) with a holder: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p3 H1: a wrap by an id not on the wrapper list: WrapperNotListed | 0x8238ebc0 and its arguments
+ok  | wraplimits p3 H1: disableFeature(26) with a list on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p3 H5: a wrap by an id not on the wrapper list: WrapperNotListed | 0x8238ebc0 and its arguments
+ok  | wraplimits p3 H5: disableFeature(26) with a list on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p3 H13: a wrap by an id not on the wrapper list: WrapperNotListed | 0x8238ebc0 and its arguments
+ok  | wraplimits p3 H13: disableFeature(26) with a list on: WrapControlActive | 0xf69140ab and its arguments
+ok  | wraplimits p3 H1: the wrap relaxation confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p3 H5: the wrap relaxation confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p3 H13: the wrap relaxation confirmed before the notice: GrantNotReady | 0x8e434eb4
+ok  | wraplimits p4 H1: an unwrap by an id not on the unwrapper list: UnwrapperNotListed | 0xe7891811 and its arguments
+ok  | wraplimits p4 H5: an unwrap by an id not on the unwrapper list: UnwrapperNotListed | 0xe7891811 and its arguments
+ok  | wraplimits p4 H13: an unwrap by an id not on the unwrapper list: UnwrapperNotListed | 0xe7891811 and its arguments
+ok  | wraplimits p5 H1: an unwrap above E at H/2: UnwrapAboveNetWrapped | 0x12b4f58a
+ok  | wraplimits p5 H5: an unwrap above E at H/2: UnwrapAboveNetWrapped | 0x12b4f58a
+ok  | wraplimits p5 H13: an unwrap above E at H/2: UnwrapAboveNetWrapped | 0x12b4f58a
+ok  | wraplimits p6 H1: a wrap one quantum over maxWrapSupply: MaxWrapSupplyExceeded | 0xaa82c4dc and its arguments
+ok  | wraplimits p6 H5: a wrap one quantum over maxWrapSupply: MaxWrapSupplyExceeded | 0xaa82c4dc and its arguments
+ok  | wraplimits p6 H13: a wrap one quantum over maxWrapSupply: MaxWrapSupplyExceeded | 0xaa82c4dc and its arguments
+ok  | wraplimits p6 H1: an unwrap at H (E = 0): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p6 H1: the revoked redeemer: UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p6 H5: an unwrap at H (E = 0): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p6 H5: the revoked redeemer: UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p6 H13: an unwrap at H (E = 0): UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+ok  | wraplimits p6 H13: the revoked redeemer: UnwrapAboveNetWrapped | 0x12b4f58a and its arguments
+
+## every row (run | status | gasUsed | asked | hash | row)
+setup | 1 | 53,183,454 | 57,540,538 | 0xaa6ffbe07efce490b0d5c5c6b50ef07e1f36daa64417af40b9d5a0d0b74c8ba9 | factory: this group's OpenFactory: 
+setup | 1 | 50,536,556 | 54,761,325 | 0x23578b49a78f8f924ec0c9b8f0ab687cb44fb75ae687dd8b44cf3f6d09a7e104 | router: this group's GovernanceRouter, naming its factory (G-3): 
+setup | 1 | 265,654 | 446,790 | 0x69bf0b999004dee5e52afa534009bdc35554a66bccff0bbb9ebb4393b451be64 | factory: configureChain, noticePeriod 3600 s
+setup | 1 | 3,336,737 | 3,611,793 | 0x38eaa9eaf4330025992fb064565a09aa075876eaed7210e2144b052124a26c32 | leg: MockERC20, 6 decimals
+setup | 1 | 38,800,855 | 42,062,653 | 0x967f627d5ed6facbf8b28f581ca30cf9d22e6f099a5761c11fdc6e0b7a47b74a | module: WrappedTokenP
+setup | 1 | 29,556,515 | 32,049,227 | 0x0cbf48a093e9dd5d7d38bf64d6de8fcf9250470e2f00250cea361f7e24cb7eac | module: WrappedTokenT
+setup | 1 | 34,422,187 | 37,332,625 | 0xd969159b01b530553752edd84949546eb74513881d5f9069bfab4ea1062a7c1b | module: WrappedTokenA
+setup | 1 | 43,162,536 | 46,805,574 | 0x255ba7a0a35fbb272b5349c4aaaed3e5b435b5265647c4c4378cf9b65cad55f4 | module: WrappedTokenW
+setup | 1 | 2,486,635 | 3,339,484 | 0xf568aee4e2ad20ab5972e52ba89ac9ce860d0de2f559433ed89eb9b7fd0c5875 | factory: publishTokenEnv kind 1
+setup | 1 | 31,944,488 | 34,497,771 | 0x4e166cc20f2158aba64a243821c79294e930f43e79d132513ad7f65ffe9e6242 | release: WrappedToken
+setup | 1 | 41,468,234 | 44,951,247 | 0xab9e0129b4290395a007d8c32a57b0624ea387daea39acf317a9a03a795e6620 | module: WrappedPqzTokenP
+setup | 1 | 29,632,668 | 32,132,588 | 0x98c85e81f42b77f6066ddd47f9d150718c9eba483998330a7eeccdd1cee9e0fa | module: WrappedPqzTokenT
+setup | 1 | 27,485,974 | 29,824,746 | 0x2715334d56d085b9c875dcd0bbf82d2867d3d83712289698e2b7a8518d5f4b0d | module: WrappedPqzTokenA
+setup | 1 | 43,275,270 | 46,925,543 | 0x81500f0d1acb62191224888d2232cb98d1464c7160c568ade13bd5acf849f6fe | module: WrappedPqzTokenW
+setup | 1 | 50,450,853 | 54,682,593 | 0x3a117e97946ffaba7b122af89ae374ccd6d7bbcc2fe52f26e69c14b6955b4b72 | module: WrappedPqzTokenQ
+setup | 1 | 34,074,440 | 36,962,119 | 0xb1c0c99a08fbb378dd7450a7bb790ed1d79179765730dbffc06bb7949076cc1c | module: WrappedPqzTokenS
+setup | 1 | 48,944,473 | 53,064,041 | 0x1e885bb1417bcff51313af1a549f06eb3fc9b23a9b22f4b5c7b096c7beb0f915 | module: WrappedPqzTokenO
+setup | 1 | 6,148,070 | 8,108,223 | 0x8147d4579b77fa8f6e1d93f0f85a41c14175527198c5b9106b552f60eef220fb | factory: publishTokenEnv kind 5
+setup | 1 | 36,609,784 | 39,468,160 | 0xd4c529e52936b572b9a283915a0baab4771bef5ee07e4d83c223084993e84e48 | release: WrappedPqzToken
+setup | 1 | 37,224 | 149,158 | 0x696d355c78ae565f8fd90b979012098890027bb2d30a459bce368b21cb33c09a | factory: setTokenKindEnabled kind 5
+setup | 1 | 49,209,614 | 53,344,546 | 0x62ce6373945a470aaea3d5388469db91adce6c7870f2de53f243faff3ebe4125 | module: WrappedPqzRegulatedTokenP
+setup | 1 | 31,944,247 | 34,642,435 | 0x8cd66da933ea2e33da9584a51547c3f25b1d3cbc1e38153f5de48fb1f1698df3 | module: WrappedPqzRegulatedTokenT
+setup | 1 | 30,311,090 | 32,891,094 | 0x111ff3b3dcafee78cb74a90bea2bf75a8a47840809f786efd611ac73c499cde2 | module: WrappedPqzRegulatedTokenA
+setup | 1 | 46,974,178 | 50,938,612 | 0xd1d32d7eda5f294e1d24ae9c2cb8fe934c2ee16171f016009330eb0be61fd85d | module: WrappedPqzRegulatedTokenW
+setup | 1 | 52,220,235 | 56,603,642 | 0x3a8e7dbb1eff6b1d726291de9ec066663dc2a3486f6f420b6e7b5f14f041455f | module: WrappedPqzRegulatedTokenQ
+setup | 1 | 35,520,339 | 38,533,620 | 0xbdd63f84154376523446727818ac7d39bd37e80d4b8f12bd2777ce534481076c | module: WrappedPqzRegulatedTokenS
+setup | 1 | 22,013,540 | 23,895,044 | 0x7aadc994de47d896716cb6a6e3fd357399915ffe7f7d124402c793376dc21de0 | module: WrappedPqzRegulatedTokenR
+setup | 1 | 53,623,245 | 58,136,759 | 0xafc528866f2146939d5898a6e748fa1e072573c6a33d59e2350eae794e3659cb | module: WrappedPqzRegulatedTokenO
+setup | 1 | 6,591,923 | 8,686,308 | 0x64f07cc1f31b6f82ab65e69dc0b197c6967d6b244ef657ef3875553eb5c1e6af | factory: publishTokenEnv kind 13
+setup | 1 | 40,033,215 | 43,195,720 | 0x2dfaefef6701e43be2bee4d63c6e332db62679a8356a3a007da4aba43b3fd507 | release: WrappedPqzRegulatedToken
+setup | 1 | 37,224 | 149,158 | 0x3d8588eb157e3a13c07a80efcf74b93edddd8093dc9f33487249c37c157ed7ef | factory: setTokenKindEnabled kind 13
+p1 | 1 | 3,309,049 | 4,411,322 | 0xd297f34ee5f65d35182ed887d4766de729efebdd881a4cd84739817e61764276 | factory createToken: H1 hybrid, bits 25-27
+p1 | 1 | 3,906,247 | 5,191,288 | 0x509b39d72c66a94cc6dfc40a7b90a016cb5472f520d03bc67101c15d69eea3f9 | factory createToken: H5 hybrid, bits 25-27
+p1 | 1 | 4,039,659 | 5,365,457 | 0xa43cb815c313d1f18f718bae4baa1c0b84fcb6dcc212fb1ab9018b3329b3b841 | factory createToken: H13 hybrid, bits 25-27
+p1 | 1 | 204,600 | 365,980 | 0x84367cd3d0eba2234d029ab661d5481a828d62b99461fe9065ed20234284ee0c | fund: 1 ether to the fourth key
+p1 | 1 | 238,431 | 410,839 | 0xadd3b721534602681c390acdf7085b221ba71cd34f73717c36aabd5034340d6f | fund: the leg minted
+p1 | 1 | 128,598 | 267,809 | 0x21921cafb196f9408ac06dab8cffe5e25132ad45f47d9bed2998d95d338371f5 | fund approve: H1 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p1 | 1 | 128,598 | 267,809 | 0xaf6005466248523712cda33dc359f6ff36c999880ab09516ac70d20e85713d21 | fund approve: H5 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p1 | 1 | 128,598 | 267,809 | 0x21c35593cb3f2c2d7da7e1919898a98bc0ba2b01e389f08a84fefaf7cccf4601 | fund approve: H13 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p1 | 1 | 140,499 | 283,526 | 0xd853abdbed9477fd60901b8f0574ced26e8247afcd9871eb8475f0fb861f45e5 | fund: the leg minted
+p1 | 1 | 128,598 | 267,809 | 0xed5c5ed8f278a9e6c7465301555045ebdb9aa8f9cd516d4cda1259a1ed93775e | fund approve: H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p1 | 1 | 128,598 | 267,809 | 0x08f04f361001ad406f3c1517381cc4ae18cd9f564d8e34692250d689afceccb1 | fund approve: H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p1 | 1 | 128,598 | 267,809 | 0x323d43ef604ac2f80d0e554b53bc96cfb25bfa013c9a76b07b97fb302a82c4c0 | fund approve: H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p1 | 1 | 140,511 | 283,543 | 0x76c0c0ae4ad3b0f1969f7902950621aaa0127361ead40763dbd6553b5c3fe374 | fund: the leg minted
+p1 | 1 | 128,598 | 267,809 | 0xca6987c215c68eeeb9d1037d7a2aead07704914c47dbad7863e5c74b3d43ac23 | fund approve: H1 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p1 | 1 | 128,598 | 267,809 | 0x21514a1f54ee5be3626118096d264359856567820fb3521ec966aa26ffa421ae | fund approve: H5 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p1 | 1 | 128,598 | 267,809 | 0x88cddd5259b22978ba32664913c26c0938d046aa971d4e951a592a2e34c2545b | fund approve: H13 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p1 | 1 | 140,511 | 283,543 | 0xae4464611b3fe19ace637344fcbed840cf2763607e56d663c866dd16a18a3706 | fund: the leg minted
+p1 | 1 | 128,598 | 267,809 | 0x3be86fb5906ef38058d91ca66c003f044d808bd424208ef216e5665c53965cd6 | fund approve: H1 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p1 | 1 | 128,598 | 267,809 | 0xc00824332510c7ff56b695e526de6a7013b90995592010f2afb854009e90c26e | fund approve: H5 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p1 | 1 | 128,598 | 267,809 | 0x9b1d33a6f7a625c451738c07cd44071d62f24079103781df0053f483e65a9032 | fund approve: H13 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p1 | 1 | 304,802 | 498,490 | 0x69eb754e6efe36d382d8ff4c1adfd14c7a5b8da8b10fa33708a55037c4d0c269 | setWrapLimits direct (first, at once): H1 configuration 0
+p1 | 1 | 851,834 | 1,210,817 | 0xffbfa93011a22d8d7aa892998e99eb2b27619d25decf898d08f72d5b8e9eeaec | wrap (tracked, first use): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q
+p1 | 1 | 508,009 | 764,831 | 0x82d79d4c72b1af83dcafb0f7dc756adab0e884aae0391137593a4372e8270232 | mtxWrapLeg relayed (tracked, first use): H1 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 100 Q
+p1 | 1 | 144,611 | 288,957 | 0xf92ef90b03501531062783c303d31baf93c9452c0c8bb78ba04838eff587f364 | transfer: H1 40 Q to the merchant
+p1 | 1 | 144,395 | 288,671 | 0x326b7e16b39b9f9f877509f52342c6fb9ba8b18da0147bdb8824c3271fdd04ea | transfer: H1 10 Q to A5
+p1 | 1 | 149,072 | 296,869 | 0x9f2d93ae73d0daa4da243971c65eb0997bfc187f8b22f97c0a6726b9ba685b0e | unwrap (tracked, no rule): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p1 | 1 | 647,562 | 945,089 | 0x4b9756e2e060c6dfa12d9ce6eb716903b807cbfb79040705916ba32f6951b607 | router mtxSetGrant: H1 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906 budget 18 Q
+p1 | 1 | 305,880 | 499,913 | 0x30fe711df66c030e60d5c5db9a55460e28f3ea1eac37c87584cd616fd82e9995 | setWrapLimits direct (first, at once): H5 configuration 0
+p1 | 1 | 855,358 | 1,215,471 | 0x8a1b8e42e04660267a9b4b11e2ef4480a0b7d4543d6e823bbb56068dbc5be41e | wrap (tracked, first use): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q
+p1 | 1 | 516,041 | 775,439 | 0xa5c5881af00d7233504d9e63cb1ae46d634c9494d041442f57c7df5e95d59876 | mtxWrapLeg relayed (tracked, first use): H5 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 100 Q
+p1 | 1 | 147,224 | 292,407 | 0xcea41086b4b29223dac8f0fa6e1e37642abe4981ff8aa5dc1d3fcf7afc505056 | transfer: H5 40 Q to the merchant
+p1 | 1 | 147,008 | 292,123 | 0x062f12de7b10798d7b327a004a193b8d1f4108b1cf0ba1e464024bd5725934cb | transfer: H5 10 Q to A5
+p1 | 1 | 152,430 | 301,303 | 0xb5a45de86548fdd35dd731ffa68bf04b9ca9bbd7b0c00efa4729f0c456632241 | unwrap (tracked, no rule): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p1 | 1 | 551,663 | 820,462 | 0x95e3348cd72ff831e9434cd0aae0a94b266f5c1ecee06f60f26eaaab7c9061aa | router mtxSetGrant: H5 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906 budget 18 Q
+p1 | 1 | 306,100 | 500,205 | 0x7aa0563747e3a2176bb3d57abf952dc9772c9d564b0ba99cba6b56287008e392 | setWrapLimits direct (first, at once): H13 configuration 0
+p1 | 1 | 858,583 | 1,219,730 | 0x0fe8f16a5fcb79304c828e6f479888b644e445784cf686aa148039fb129ff92d | wrap (tracked, first use): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q
+p1 | 1 | 519,792 | 780,392 | 0x56f9c447bda50dd87f36db8a41fb815f3636abf402fbe9cbe453a73acb539b73 | mtxWrapLeg relayed (tracked, first use): H13 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 100 Q
+p1 | 1 | 150,633 | 296,909 | 0x6b2e7b50efafbcac1953fdaa91ea11ec001e3602600fa4887e1b4995488cb93a | transfer: H13 40 Q to the merchant
+p1 | 1 | 150,417 | 296,625 | 0x88ae38604d8bdfa4b08286534dafb87829b465a75fe764881a372f6d82a3ce08 | transfer: H13 10 Q to A5
+p1 | 1 | 155,444 | 305,284 | 0xd4dc32e28a22c3763ea181788ab0c332a621b273fea8b9815049c199e8b64cd4 | unwrap (tracked, no rule): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p1 | 1 | 551,985 | 820,887 | 0xe4fb7b6bb95a2e9119972ce8723096b6c30cc172a8fd77d40b05a77e4a365af3 | router mtxSetGrant: H13 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906 budget 18 Q
+p1 | 1 | 355,648 | 565,639 | 0x4e7aae57f95acd7ac24eb32eda45e07a0a3a17561b4610f41f2159656878ac47 | router mtxSetWrapLimits (unwrap tighter: proposed): H1 configuration 1
+p1 | 1 | 356,726 | 567,062 | 0x9bf4311660a401117e6c4d8d21552a648a652dbe5b47bbbff0e17afea9eada17 | router mtxSetWrapLimits (unwrap tighter: proposed): H5 configuration 1
+p1 | 1 | 356,946 | 567,353 | 0x571d252aed17b986bf94d47ed4ee51d54829f904ba28795cb6fe36f23cfdaaea | router mtxSetWrapLimits (unwrap tighter: proposed): H13 configuration 1
+p2 | 1 | 173,063 | 389,434 | 0xf8596880a4fdf1fe99562352bdeaa4089a018c2baf01c2fdc5f6ffb5491a822f | router mtxSetWrapLimits (unwrap tighter: confirmed): H1 configuration 1
+p2 | 1 | 174,141 | 390,858 | 0x817d596243bf2f13e67dd436964855971ad526e800675b232b89b612f1b19b0f | router mtxSetWrapLimits (unwrap tighter: confirmed): H5 configuration 1
+p2 | 1 | 174,361 | 391,149 | 0x6bb80f15e3e704494182ac88ffd9c8393d8f4a56b7fea5e3177fec3c3708f3fc | router mtxSetWrapLimits (unwrap tighter: confirmed): H13 configuration 1
+p2 | 1 | 167,773 | 321,566 | 0x683afbeb470014e955be4948dd37392adcd2b22d901b5c545ec52c9db514a5db | wrap (tracked): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 50 Q
+p2 | 1 | 270,080 | 454,655 | 0x07afb6800e51621e62cb82d76d40b9d7c30c896d75cd372dccdc891d73604e3d | unwrap (tracked, net rule and decay): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q
+p2 | 1 | 305,167 | 500,992 | 0xe7c001874dde26a82fa09200fa4108b7aa2e99a20c5ebfc01d0909ad1196f211 | unwrap by the redeemer (past E, its budget): H1 0x90F79bf6EB2c4f870365E785982E1f101E93b906 unwraps 15 Q
+p2 | 1 | 363,169 | 575,572 | 0xa8540fba13ccd1dbd0623436c94e2648a9f55e5c4fd51976d7603a7edc68fb27 | wrap (tracked, first use): H1 0x5aec5f8C42d277eAcfa976779e7492E106af484d wraps 100 Q
+p2 | 1 | 315,441 | 512,540 | 0x2d144681fefdc96889728a02fa23acb5af1524af944058043c2607e08fb7fa66 | router mtxGrantRole: H1 bit 26 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p2 | 1 | 171,297 | 326,220 | 0x942c743e001bf7097793c79a04e80b102c4e1cd7c34fd9def38da1c6d7fa7958 | wrap (tracked): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 50 Q
+p2 | 1 | 273,438 | 459,091 | 0x582755a93f6849c171e329cc6f1eef730561ff0159eb9a287dabef45442b99ef | unwrap (tracked, net rule and decay): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q
+p2 | 1 | 308,525 | 505,427 | 0x8fbf90b28f3082a5a9a780f62efb6da23356c0a0e32104da647d5321ea1f85df | unwrap by the redeemer (past E, its budget): H5 0x90F79bf6EB2c4f870365E785982E1f101E93b906 unwraps 15 Q
+p2 | 1 | 366,693 | 580,225 | 0x342332e2ab3c2b6c8242d66bd2af465686d215f3e4d4673cbdb1594b52e16af0 | wrap (tracked, first use): H5 0x5aec5f8C42d277eAcfa976779e7492E106af484d wraps 100 Q
+p2 | 1 | 317,935 | 515,834 | 0xef794dc0b336dd16ef22844927ce94952f3fc3cb972716bfc7092dd683c7cd6e | router mtxGrantRole: H5 bit 26 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p2 | 1 | 174,522 | 330,479 | 0xae9c4776ae527dbd3db53b5e17e39caa027f3f34e36d9d529d9c9a4a95838172 | wrap (tracked): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 50 Q
+p2 | 1 | 276,452 | 463,070 | 0x8df2fe4a47d0e4962bea957f0e426448feda42be7899479270c959554d4d24aa | unwrap (tracked, net rule and decay): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q
+p2 | 1 | 311,539 | 509,407 | 0x13e8f1fa1cd2d3ba30f25dee82dbd89660093a464962744dc2b98cf81798dd6a | unwrap by the redeemer (past E, its budget): H13 0x90F79bf6EB2c4f870365E785982E1f101E93b906 unwraps 15 Q
+p2 | 1 | 369,918 | 584,485 | 0xb29ddc07a28e973c642675cfe3080dcc6f45adce00014442f2f672d80903f0b9 | wrap (tracked, first use): H13 0x5aec5f8C42d277eAcfa976779e7492E106af484d wraps 100 Q
+p2 | 1 | 318,199 | 516,183 | 0x45a897f72d653cebbe6b9c7b68ffd3ec5cfedef9b1dff018c91810a2a3cbc155 | router mtxGrantRole: H13 bit 26 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p3 | 1 | 145,610 | 292,297 | 0xcf8a2e7c7feb326acc6f293735b0695f6b688908b06fb11ed502ab1ce7256a9d | router mtxSetWrapLimits (wrap tighter: at once): H1 configuration 2
+p3 | 1 | 196,180 | 357,060 | 0xf7584cca9ac6fc0096a48514770aea2ab7ced027c0cb23022256f34a2447604c | router mtxSetWrapMember: H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p3 | 1 | 147,771 | 293,130 | 0xfde7a0a4b8568b5742cef27766e3aca6f144feba657df7cb0d085d559e00f8f1 | setWrapMember direct: H1 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p3 | 1 | 147,768 | 293,126 | 0x8ddb68ebefa6d0ac46ce2668234d25ef58ff6682fa409229c133a105512e213f | setWrapMember direct: H1 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p3 | 1 | 147,768 | 293,126 | 0x63a79c7019637665aa16583adbe17202136e9960a93c480992b952b0066e6459 | setWrapMember direct: H1 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p3 | 1 | 170,062 | 324,589 | 0x04681a83f62a5308ef642602cc22cbecf8cdc6dd2e031c3d9d2d5341495c7530 | wrap (tracked, listed): H1 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 wraps 10 Q
+p3 | 1 | 145,593 | 292,275 | 0x6e04fe2573ca382edf63f4cb96731346c0a2a21ff43141962ea067ca17c20be7 | router mtxSetWrapLimits (unwrap looser: at once): H1 configuration 3
+p3 | 1 | 173,478 | 329,100 | 0x69c367012f88984ea893523a281382aa2bc707591e8a3d697a38ef5ecbc655b3 | unwrap (tracked, net rule and decay): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 50 Q
+p3 | 1 | 320,283 | 520,955 | 0xc1e553d792f18ce675b092eda7572ec52c96bf41f7c999d0c61f9ffe8bbba7ae | mtxUnwrapLeg relayed (tracked): H1 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 10 Q
+p3 | 1 | 146,688 | 293,720 | 0x00ba41895f9aada8c7c17eae351beb3550e66aedd06aac19fa03dcbf32ef6241 | router mtxSetWrapLimits (wrap tighter: at once): H5 configuration 2
+p3 | 1 | 198,086 | 359,577 | 0x838bb7ff537f57905ea5c0297a7d41727688c9bf1304b2abb7c09d59797cd4e8 | router mtxSetWrapMember: H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p3 | 1 | 149,677 | 295,647 | 0x7282b2ee9238e02d41796ed096674b7f262084b3a75a24c837c0cc8c9568a087 | setWrapMember direct: H5 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p3 | 1 | 149,674 | 295,643 | 0xb0c7d1dd32f23ffb6004b0cf5e9c0136e67a23ecb912c3e2bf09d846ec980e9b | setWrapMember direct: H5 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p3 | 1 | 149,674 | 295,643 | 0x24641411fb5c85b74ddcf03e57a0a36cfc4773006339fceacb1b146f5682f02b | setWrapMember direct: H5 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p3 | 1 | 173,586 | 329,243 | 0x5492ef34978f1db299d9d9e381cc36e6459229a1016126cd4e997810c40842f8 | wrap (tracked, listed): H5 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 wraps 10 Q
+p3 | 1 | 146,671 | 293,698 | 0x247fd8d56b5bb977a2c25bc7c9d6d9aacede3b6e8032ce98c24a31d935f173a3 | router mtxSetWrapLimits (unwrap looser: at once): H5 configuration 3
+p3 | 1 | 176,836 | 333,534 | 0x0f5c51c8bdcd1303427eae956805c1c3e3bc0fdcde1986aa64fdbb797f3e2376 | unwrap (tracked, net rule and decay): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 50 Q
+p3 | 1 | 329,784 | 533,503 | 0xb7a0201a053d46a9860e671f33be8440de1f17d91ec3552c48ce9d0ca6a530cb | mtxUnwrapLeg relayed (tracked): H5 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 10 Q
+p3 | 1 | 146,920 | 294,027 | 0x4912733b717430ecce99e9f6caf389b7e0cf616506405a5bc1e91c68db6d1d63 | router mtxSetWrapLimits (wrap tighter: at once): H13 configuration 2
+p3 | 1 | 198,328 | 359,897 | 0x9319a1aa39c9b55647c05c0aa62a4647a3128c2727323b21703ea330a83824ad | router mtxSetWrapMember: H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p3 | 1 | 149,919 | 295,967 | 0x15f27e9c2eebd70b0a5948b312e09b5f17a5580c3b0f472f43a3ac7342485366 | setWrapMember direct: H13 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p3 | 1 | 149,916 | 295,963 | 0x5e18c17c026716142180cc4dc797c5f6122c7a165c58f17f90014fa8bf14348b | setWrapMember direct: H13 0x5aec5f8C42d277eAcfa976779e7492E106af484d
+p3 | 1 | 149,916 | 295,963 | 0x89bc0feea407eb39e2d78b277d97745212296d698b8ac500ee26efb1713702b2 | setWrapMember direct: H13 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p3 | 1 | 176,811 | 333,502 | 0xb71886f65600a0bdf9913687d28b5597a0815ba1ee5436a0aee8fe53c2fd77f5 | wrap (tracked, listed): H13 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 wraps 10 Q
+p3 | 1 | 146,891 | 293,988 | 0x8932d9e7aade18e2cb8e08e6d5f3018036592bba0972c0ce59beb07221612b1b | router mtxSetWrapLimits (unwrap looser: at once): H13 configuration 3
+p3 | 1 | 179,850 | 337,515 | 0xe841e5b33d3c9b5326a5e34d7e46da4b81006d57855c0a47f66c48aa1844eca2 | unwrap (tracked, net rule and decay): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 50 Q
+p3 | 1 | 333,418 | 538,302 | 0xf8a43879637773875ea101d253cf722911576bbf38b68b91fe14797ce32ac116 | mtxUnwrapLeg relayed (tracked): H13 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 10 Q
+p3 | 1 | 356,172 | 566,330 | 0x21bf71ee62e74140267633f1f83ec3df5fdb686fc5902b91ef2806ccd1a43009 | router mtxSetWrapLimits (wrap looser + unwrapper list: proposed): H1 configuration 4
+p3 | 1 | 357,262 | 567,771 | 0x5f98431fd229d5c9196f048d2669dca703723c12d91961ceb6281b62270f1eea | router mtxSetWrapLimits (wrap looser + unwrapper list: proposed): H5 configuration 4
+p3 | 1 | 357,470 | 568,045 | 0xa9204ee8f94e8d51ce1c51f433b98588f680c6fdb86b0cbf597615e1923b9915 | router mtxSetWrapLimits (wrap looser + unwrapper list: proposed): H13 configuration 4
+p4 | 1 | 163,599 | 376,936 | 0x786b2cdc19bef2e69b0ef3aea27b5a0aa1ddf53cd54a075c1d3fd19a92299475 | router mtxSetWrapLimits (wrap looser + unwrapper list: confirmed): H1 configuration 4
+p4 | 1 | 170,062 | 324,589 | 0x91efb3b5c66d1f56d9d5b8bf30a42ed7c666be7e9c38cc62ef53e134045f70ed | wrap (tracked, listed): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 120 Q
+p4 | 1 | 176,020 | 332,456 | 0xe5a5afacf43d041a6fc407eda97a8c31a0ed29e61eb93552dcd11ebe0ac9356c | unwrap (tracked, listed): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p4 | 1 | 164,677 | 378,359 | 0xd03b514774d38d574934b0c414056e50b9e1bfa5f3251b8c2df848fdfccb392a | router mtxSetWrapLimits (wrap looser + unwrapper list: confirmed): H5 configuration 4
+p4 | 1 | 173,586 | 329,243 | 0x75536d81b9639ddf91d6d64a46bb512717ff287ddb1fc9ced83498d4a2001150 | wrap (tracked, listed): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 120 Q
+p4 | 1 | 179,378 | 336,892 | 0x7e87316462bebf72563dd81728d06a33a13d848e351fb5b30968ff837fa144fc | unwrap (tracked, listed): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p4 | 1 | 164,885 | 378,634 | 0x1655a6e371473653978ade86aaf585babd00dbe0fc6852de85981810c4bee43a | router mtxSetWrapLimits (wrap looser + unwrapper list: confirmed): H13 configuration 4
+p4 | 1 | 176,811 | 333,502 | 0xf4befd531d5c6596e4bb72fa7b49ca316fd9cc8b537925232f776d2e6045e24e | wrap (tracked, listed): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 120 Q
+p4 | 1 | 182,392 | 340,873 | 0x7a2f52108d52b4101119ebb9fd4a3cfa487322025551d130cc5342a396cdae9e | unwrap (tracked, listed): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 10 Q
+p5 | 1 | 175,166 | 331,329 | 0xc515d591a3d730510e10d2fe2d3e7b5ebd535996a71ccac42f2475a19f7d32fb | unwrap (tracked, decay at H/2): H1 0x5aec5f8C42d277eAcfa976779e7492E106af484d unwraps 10 Q
+p5 | 1 | 178,524 | 335,764 | 0x3f8dcc12d7a333bc0be006128a85789c125c28624cb3a032eff552dd00d52ef8 | unwrap (tracked, decay at H/2): H5 0x5aec5f8C42d277eAcfa976779e7492E106af484d unwraps 10 Q
+p5 | 1 | 181,538 | 339,744 | 0xbbf29b26c09dfd9a85e4172b2394d403087fc4cb5b2f1d8c854b36627eb70ab9 | unwrap (tracked, decay at H/2): H13 0x5aec5f8C42d277eAcfa976779e7492E106af484d unwraps 10 Q
+p6 | 1 | 2,580,206 | 3,462,931 | 0x1037850a4402491863a9403dd7f2dcfab658902f06fff5e3d902b51a22ac3380 | factory createToken: H1 pure wrap, bit 31
+p6 | 1 | 151,909 | 298,594 | 0xadeccc19acaea51c4d04cf55567b8f0ce33d0d09cd48939a2b4c0ce305332b3b | setMaxWrapSupply direct (at once): H1 pure wrap, 200 Q
+p6 | 1 | 128,598 | 267,809 | 0x6479f4ea8dc34adeaca19349b9712164ce42893ed6688a7e91c909ad3331fd0e | fund approve: H1 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p6 | 1 | 128,598 | 267,809 | 0x32c72f5cfbf36383648ded98f17d798c3413bde3be74f84e740bb6b953e4927e | fund approve: H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p6 | 1 | 617,591 | 905,508 | 0xc2e4d00d45e63bc0d96ae490577cc528f7d4356b1cc204445d893f10edb3abb9 | wrap (counted): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q, pure wrap
+p6 | 1 | 125,758 | 266,080 | 0xcfcc80d32b6c6a38b35cddf1b107c75940c8eea223b3f874755308d8ea53fd2a | unwrap (counted): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q, pure wrap
+p6 | 1 | 371,479 | 586,545 | 0xd2e80cbe520369342cfe1f594c6bad312b47655c0206abed8de139e91da53aa6 | mtxWrapLeg relayed (counted): H1 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 50 Q, pure wrap
+p6 | 1 | 127,979 | 269,013 | 0xf533328d959a0aff24b2367591f3411dae7109d93e741fade7203d05acdb6ac9 | wrap (counted, to the cap): H1 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 80 Q, pure wrap
+p6 | 1 | 2,917,381 | 3,902,154 | 0x061c5744918413876476ff79b9892b6f1adbed32300299aa4029d437612e1539 | factory createToken: H1 hybrid, bit 31
+p6 | 1 | 54,215 | 171,597 | 0xdd5d844a07761b43be298cf6cd5c4c749589102d5d975ee87842ff1dc2de21d7 | setMaxSupply direct (at once): H1 hybrid, 1e30 -> 2e30
+p6 | 1 | 3,569,084 | 4,752,081 | 0xc4bcec584828957eb258ca5d36872f5eab91debfa3d59335cb9f66805f688ca8 | factory createToken: H5 pure wrap, bit 31
+p6 | 1 | 152,361 | 299,192 | 0x867cd4c574c212d2ff4cf29919d1d7743dff34f7283695c3bd58763abf2d7427 | setMaxWrapSupply direct (at once): H5 pure wrap, 200 Q
+p6 | 1 | 128,586 | 267,793 | 0xde9103a153690e5f4bacb9d49282983095fe2c45b2e386447a02491b3cf34f2a | fund approve: H5 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p6 | 1 | 128,586 | 267,793 | 0x730089815aa2dbdc348d21fc1a667537029a28f97810f75f1282cbd9c7984fe0 | fund approve: H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p6 | 1 | 621,115 | 910,162 | 0x58d317bb44d0f3cef2b52359f75e8612ee17a02dc91de674fa450b8b7e99e5f7 | wrap (counted): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q, pure wrap
+p6 | 1 | 129,116 | 270,514 | 0x474665a5a9977b08513f52ffb6c80ff7d82181e8826a1aa491b47c8ec4327e1c | unwrap (counted): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q, pure wrap
+p6 | 1 | 379,511 | 597,153 | 0x34fae161b6651bd82344fa6a2863bc4424b40e81552284d6bdbcad09af2fdbc5 | mtxWrapLeg relayed (counted): H5 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 50 Q, pure wrap
+p6 | 1 | 131,503 | 273,667 | 0xa79d734f11ab93eac49721dd1f25c54a25b40dfb92a607770413e135f1d4e100 | wrap (counted, to the cap): H5 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 80 Q, pure wrap
+p6 | 1 | 3,906,247 | 5,191,288 | 0x9e1f47378145ca6039bfbe32969755144981b43664b18ccd24b6540ec338efef | factory createToken: H5 hybrid, bit 31
+p6 | 1 | 58,872 | 177,747 | 0x74ef2f536430c712fb1a85d168d26daded8e1e0c504ff794938ff0dfa0c0456b | setMaxSupply direct (at once): H5 hybrid, 1e30 -> 2e30
+p6 | 1 | 3,702,496 | 4,926,250 | 0xe62a7b1f9a41ff8d5e7bd54350f8b75614a6171895149432f9182231374e3008 | factory createToken: H13 pure wrap, bit 31
+p6 | 1 | 152,471 | 299,336 | 0x424dd82a0e567cec7295db6af6aadb56c24e6194d39486a639f7e88e5c7a3cf6 | setMaxWrapSupply direct (at once): H13 pure wrap, 200 Q
+p6 | 1 | 128,598 | 267,809 | 0x35bd7b77ffb043eba877bb0a7af487ef3874dcdbd1ff11f37ea418ade0199e2d | fund approve: H13 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+p6 | 1 | 128,598 | 267,809 | 0xb112040caeaa3eecfad77d203c2b894a0ac27c8ecc3ee3cdebd1fd4f606efbf4 | fund approve: H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+p6 | 1 | 624,340 | 914,421 | 0x947d3f513d28d61bf1ad51b7fd06d8f64fa51ec6d8573fd100218e2a1f88c344 | wrap (counted): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 100 Q, pure wrap
+p6 | 1 | 132,130 | 274,495 | 0xd0dbf5941aca041072dc081cf0b15f9c05679c14ff398717f711afd3886c5822 | unwrap (counted): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC unwraps 30 Q, pure wrap
+p6 | 1 | 383,262 | 602,106 | 0xadc1365e2a724daf69aabb955a93fa384431ea8682c24598e74628204d87578c | mtxWrapLeg relayed (counted): H13 signed by 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 50 Q, pure wrap
+p6 | 1 | 134,728 | 277,925 | 0xaec59e48b7864b2eba4a2e946778699eabc49bf711210649c4e18d8098262b70 | wrap (counted, to the cap): H13 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC wraps 80 Q, pure wrap
+p6 | 1 | 4,039,671 | 5,365,473 | 0x3091e5ba18fa30de656d547442524f2abb4c78d2fc62234ca11392be6d0fdea8 | factory createToken: H13 hybrid, bit 31
+p6 | 1 | 59,378 | 178,416 | 0x3fab3f50ae08059636714eb42df3e5db00caaa726265c744e14cbba46b557b4b | setMaxSupply direct (at once): H13 hybrid, 1e30 -> 2e30
+p6 | 1 | 314,836 | 572,624 | 0x2123af0d573773985d5a392c1935f3ce528f53cecd9dae9aa32cbbd6f5e650ec | router mtxRevokeRole: H1 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p6 | 1 | 315,294 | 573,228 | 0xe393fc35fa80adf6dbd023e837d4febe19af62d023f56a7b4c74ffd43945eb29 | router mtxRevokeRole: H5 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+p6 | 1 | 315,459 | 573,447 | 0xd19e1965945094333c4496fc54908e01bacec2abc6ef7a50e08f3b9c208cbcfc | router mtxRevokeRole: H13 bit 27 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+
+## coverage of the contracts touched (coverage.py table: state-changing called / reached / views reached)
+group | contract | entries | state-changing | local: state-changing called / reached / views reached
+tokens | WrappedToken | 129 | 60 | 9 / 13 / 60
+tokens | WrappedPqzToken | 235 | 98 | 9 / 13 / 110
+tokens | WrappedPqzRegulatedToken | 257 | 114 | 9 / 13 / 116
+governance | GovernanceRouter | 83 | 70 | 5 / 5 / 12
+factory | OpenFactory | 82 | 26 | 5 / 5 / 52

@@ -1,0 +1,13 @@
+# 21d mutants at commit c88577aa7 (name | outcome | test)
+r3-e11-store-sends-to-every-node | killed | python3 -I script/test_deploy_pqchatstore.py send_bound_to_the_gated_pair
+r3-e11-no-whole-list-first | killed | python3 -I script/test_deploy_pqchatstore.py send_bound_to_the_gated_pair
+r3-e10-recipient-not-reidentified | killed | python3 -I script/test_pq_verifiers.py each_recipient_identified_before_its_send
+r3-e10-raw-send-retried | killed | python3 -I script/test_forkcheck.py rate_limit_retried
+r3-2-receipt-from-every-node | killed | python3 -I script/test_pq_verifiers.py each_recipient_identified_before_its_send
+r3-2-code-from-every-node | killed | python3 -I script/test_pq_verifiers.py each_recipient_identified_before_its_send
+r3-5-left-out-silent | killed | python3 -I script/test_pq_verifiers.py each_recipient_identified_before_its_send
+r3-5-left-out-of-send-silent | killed | python3 -I script/test_pq_verifiers.py each_recipient_identified_before_its_send
+r3-e12-raw-send-unchecked | killed | python3 -I script/test_entry_gates.py e2e_send_reidentified
+r3-e12-first-attempt-only | killed | python3 -I script/test_entry_gates.py e2e_send_reidentified
+r3-3-ctx-ignored-at-gate | killed | python3 -I script/test_entry_gates.py e2e_gate_checks_ctx
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

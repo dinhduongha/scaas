@@ -29,6 +29,8 @@ B=broadcast/WrapLimits.s.sol/$CHAIN
 R=$OUTD/records-$NET-wraplimits.jsonl
 NEXT=deployments/wraplimits-$NET-next.txt
 SENDER=$(cast wallet address --private-key "$ONCHAIN_K1")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-wraplimits || exit 1
 L=$OUTD/wraplimits-$NET.log
 ALL="setup p1 p2 p3 p4 p5 p6"
 PHASES=${WRAPLIMITS_PHASES:-$ALL}

@@ -1,5 +1,5 @@
 {
-  "_comment": "T66b Step 5b: the deployed contracts by group (coverage.py). A contract: label, artifact (out/<file>/<name>.json, read for its methodIdentifiers) or t66b (a token kind: its entries from script/modules/entries.json), optional needs (an environment this run does not have) and via (a library: its entries run inside these callers). A group is added by name; pqchat: PqChat and its body module PqChatTopics (plan 3c T95, script/onchain/PqChat.s.sol).",
+  "_comment": "T66b Step 5b: the deployed contracts by group (coverage.py). A contract: label, artifact (out/<file>/<name>.json, read for its methodIdentifiers) or t66b (a token kind: its entries from script/modules/entries.json), optional needs (an environment this run does not have) and via (a library: its entries run inside these callers). A group is added by name; pqchat: PqChat and its body module PqChatTopics (plan 3c T95, script/onchain/PqChat.s.sol), PqChatStore (CTR-CHAT-0022).",
   "groups": {
     "tokens": [
       {"label": "NormalToken", "kind": 0, "t66b": "NormalToken"},
@@ -18,7 +18,11 @@
     "dex": [
       {"label": "SCaaSDex", "artifact": "SCaaSDex.sol/SCaaSDex"},
       {"label": "SCaaSDexGovernanceModule", "artifact": "SCaaSDexAdmin.sol/SCaaSDexGovernanceModule", "via": ["SCaaSDex"]},
-      {"label": "SCaaSDexLiquidityModule", "artifact": "SCaaSDexLiquidityModule.sol/SCaaSDexLiquidityModule", "via": ["SCaaSDex"]}
+      {"label": "SCaaSDexLiquidityModule", "artifact": "SCaaSDexLiquidityModule.sol/SCaaSDexLiquidityModule", "via": ["SCaaSDex"]},
+      {"label": "DexPuller", "artifact": "DexPuller.sol/DexPuller"},
+      {"label": "V4PositionReader", "artifact": "V4PositionReader.sol/V4PositionReader"},
+      {"label": "V3PositionReader", "artifact": "V3PositionReader.sol/V3PositionReader", "needs": "a Uniswap v3 position manager (a mainnet fork; no local chain has one)"},
+      {"label": "UniswapExecutor", "artifact": "UniswapExecutor.sol/UniswapExecutor", "needs": "Uniswap v3 / v4 pools (a mainnet fork; no local chain has one): its entries are the pools' callbacks"}
     ],
     "relay": [
       {"label": "RelayFeeRouter", "artifact": "RelayFeeRouter.sol/RelayFeeRouter"},
@@ -32,7 +36,8 @@
       {"label": "UARegistryCoreLib", "artifact": "UARegistryCoreLib.sol/UARegistryCoreLib", "via": ["UARegistry"]},
       {"label": "UARegistryAuxLib", "artifact": "UARegistryAuxLib.sol/UARegistryAuxLib", "via": ["UARegistry"]},
       {"label": "UARegistryRegLib", "artifact": "UARegistryRegLib.sol/UARegistryRegLib", "via": ["UARegistry"]},
-      {"label": "UARegistryPayLib", "artifact": "UARegistryPayLib.sol/UARegistryPayLib", "via": ["UARegistry"]}
+      {"label": "UARegistryPayLib", "artifact": "UARegistryPayLib.sol/UARegistryPayLib", "via": ["UARegistry"]},
+      {"label": "UAMemberKeysLib", "artifact": "UAMemberKeysLib.sol/UAMemberKeysLib", "needs": "a registry that links it (fndsa-multi L1 links it into no contract; L2 adds its entry points, CTR-UA-0077)"}
     ],
     "factory": [
       {"label": "OpenFactory", "artifact": "OpenFactory.sol/OpenFactory"},
@@ -70,7 +75,11 @@
       {"label": "MldsaVerifier", "artifact": "MlDsa.sol/MldsaVerifier"},
       {"label": "FndsaVerifier", "artifact": "FnDsa.sol/FndsaVerifier"},
       {"label": "SlhdsaVerifier", "artifact": "SlhDsa.sol/SlhdsaVerifier"},
-      {"label": "PqzKeyVerifier", "artifact": "PqzKeyVerifier.sol/PqzKeyVerifier"}
+      {"label": "PqzKeyVerifier", "artifact": "PqzKeyVerifier.sol/PqzKeyVerifier"},
+      {"label": "BlsMultiBls12381Verifier", "artifact": "BlsMultiBls12381Verifier.sol/BlsMultiBls12381Verifier"},
+      {"label": "MldsaVerifyOnly44", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly44", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"},
+      {"label": "MldsaVerifyOnly65", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly65", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"},
+      {"label": "MldsaVerifyOnly87", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly87", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"}
     ],
     "zether": [
       {"label": "ZetherStatements", "artifact": "ZetherStatements.sol/ZetherStatements"},
@@ -119,7 +128,8 @@
       {"label": "PqChatTree", "artifact": "PqChatTree.sol/PqChatTree", "via": ["PqChat"]},
       {"label": "PqChatTreeViews", "artifact": "PqChatTreeViews.sol/PqChatTreeViews", "via": ["PqChat"]},
       {"label": "PqChatTreeMembers", "artifact": "PqChatTreeMembers.sol/PqChatTreeMembers", "via": ["PqChat"]},
-      {"label": "PqChatLib", "artifact": "PqChatLib.sol/PqChatLib", "via": ["PqChat"]}
+      {"label": "PqChatLib", "artifact": "PqChatLib.sol/PqChatLib", "via": ["PqChat"]},
+      {"label": "PqChatStore", "artifact": "PqChatStore.sol/PqChatStore"}
     ]
   }
 }

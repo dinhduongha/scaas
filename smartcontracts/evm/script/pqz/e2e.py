@@ -67,6 +67,8 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/nethermind/chain"))
 sys.path.insert(0, os.path.join(ROOT, "smartcontracts/vectors/pqz"))
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
+import fork_live_gate as FG  # noqa: E402
+import forkcheck as FC  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
@@ -674,11 +676,36 @@ def check(ok, what):
     return ok
 
 
+def on_gated_pair():
+    """Review R3-E-12 (KP-23; owner ruling 2026-12-22): right before each attempt of a signed transaction, retries
+    included, RPC reports the pair its gate passed on (PAIR[RPC]): True; None when its identity read failed (no attempt
+    then). Another pair, or none gated: FORK_GATE_CHAIN, nothing sent. Accepted residual (the spec's §7): a backend
+    switch to the same chain id between this read and the write."""
+    pair = PAIR.get(RPC)
+    if pair is None:
+        raise SystemExit("[fork-gate] FAIL FORK_GATE_CHAIN: a send on an RPC no gate passed on; nothing sent")
+    same = FG._same_chain(FC.http_node(RPC), *pair)
+    if same is False:
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC reports another chain than the gated {pair[0]} / {pair[1]} "
+            "right before a send; nothing sent"
+        )
+    return same
+
+
 def rpc(method, params=()):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": list(params)}).encode()
+    raw = method == "eth_sendRawTransaction"
     for attempt in range(
         30
     ):  # a rate-limited RPC (an nginx in front, HTTP 429) or a refused connection (nothing sent): retry
+        if raw and not on_gated_pair():  # R3-E-12: every attempt identifies RPC first; no identity, no attempt
+            if attempt == 29:
+                raise SystemExit(
+                    "[fork-gate] FAIL FORK_GATE_CHAIN: the RPC gave no identity before a send; nothing sent"
+                )
+            time.sleep(0.2 * (attempt + 1))
+            continue
         try:
             r = json.load(
                 urllib.request.urlopen(
@@ -890,10 +917,38 @@ def require_release_gas(name):
 # ------------------------------------------------------------------ transactions
 
 
+GATED = []  # the run's RPC once the live fork gate passed on it
+PAIR = {}  # RPC -> the (chain id, block 0 hash) its gate passed on: the chain step is bound to it (review R1-E-7)
+
+
+def fork_gate(addr):
+    """KP-23 (plan Task 5): once per run and RPC, before the first transaction of this module's senders and of every
+    entry that imports them (public_wraps_e2e.py, onchain/pq.py, mldsa_on.py and mldsa_on_pqz.py, onchain/sched.py):
+    the probe built into this run's out directory (EVM_OUT), then the live fork gate on RPC's chain, from `addr`. A
+    refusal ends the run by name, nothing sent."""
+    if RPC in GATED:
+        return
+    nodes = [FC.http_node(RPC)]
+    try:  # FG.entry's steps, keeping the pair
+        cid, b0 = FG.first_chain(nodes)
+        # review R3-3: a run that took its chain (set_ctx) before its first sender gates on that chain alone
+        if CTX[0] is not None and CTX != [cid, bytes.fromhex(deploybook.chain_uid(b0, cid)[2:])]:
+            raise FG.Refused(
+                f"FORK_GATE_CHAIN: the RPC reads chain {cid} / {b0}, not the run's chain {CTX[0]}; nothing sent"
+            )
+        FG.build_probe(OUT_DIR)
+        log(FG.gate(nodes, addr, False, cid, b0, OUT_DIR))
+    except FG.Refused as e:
+        raise SystemExit(f"[fork-gate] FAIL {e}") from None
+    GATED.append(RPC)
+    PAIR[RPC] = (cid, b0.lower())
+
+
 class Sender:
     def __init__(self, key):
         self.key = key
         self.addr = address(key)
+        fork_gate(self.addr)
         self.nonce = int(rpc("eth_getTransactionCount", [self.addr, "pending"]), 16)
 
     def send(self, to, data, what, gas=None):
@@ -2012,6 +2067,8 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
 def run(kd, kr, ke):
     t0 = time.time()
     pin_release(os.path.join(EVM, OUT_DIR))
+    # KP-23: the live fork gate after the build's pins (local), before the chain's reads, its book and the first send
+    fork_gate(address(kd))
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])
@@ -2050,7 +2107,7 @@ def run(kd, kr, ke):
     # 0x0142 below), then FP-9's per-kind rule through its address function (ml_path): never a fixed address
     import pq_verifiers as PV  # noqa: E402  (here: it imports this module by name)
 
-    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"))
+    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"), PAIR[RPC])  # the gated pair
     sd.nonce = int(rpc("eth_getTransactionCount", [sd.addr, "pending"]), 16)  # the sender's creations went first
     ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
     prof = PV.profile(chain, g["hash"], os.environ)
@@ -3816,9 +3873,16 @@ CTX = [None, None]  # chainId, chainUid of this run (set by set_ctx only)
 
 def set_ctx(chain, block0):
     """This run's chain: CTX = [chain id, chain_uid], the word derived from the RPC's block 0 hash and the chain id
-    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
+    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word.
+    Once the live fork gate passed on RPC, the pair must be the gated one (review R2-E-9: a read between the gate and the
+    chain step saw another chain): FORK_GATE_CHAIN, nothing sent."""
     if not block0 or int(block0, 16) == 0:
         raise SystemExit(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {chain} ({block0!r})")
+    if RPC in PAIR and PAIR[RPC] != (chain, block0.lower()):
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC now reads chain {chain} / {block0}, not the gated "
+            f"{PAIR[RPC][0]} / {PAIR[RPC][1]}; nothing sent"
+        )
     CTX[:] = [chain, bytes.fromhex(deploybook.chain_uid(block0, chain)[2:])]
     return CTX[1]
 
@@ -3835,8 +3899,16 @@ def e2e_profile(PV, chain, block0, env):
 def ml_path(PV, j, prof, flag_on, ts, code):
     """FP-9's per-kind rule for ML-DSA kind `j` (0, 1), through the sender's address function: a candidate listed and
     active (`ts` the head's timestamp) with the flag `on` gives the wrapper at the computed address, code required there
-    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap)."""
-    c = PV.candidate(prof, j) if flag_on else None
+    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap). A profile that
+    declares `pqPaths` (pq-kind-path KP-20): the declared path alone, the flag not read: `precompile` gives the wrapper on the
+    declared address (code required there), never the cache; the software path gives the cache."""
+    dec = PV.declared(prof)
+    # pq-kind-path KP-20: the profile's pqPaths alone (no flag, no activation), as the chain step reads it
+    if dec is not None:
+        e = dec[PV.KINDS[j][1]]
+        c = (e["address"].lower(), 0) if e["path"] == deploybook.PQ_PRECOMPILE else None
+    else:
+        c = PV.candidate(prof, j) if flag_on else None
     if c is not None and ts >= c[1]:
         at = PV.wrapper_address(j, c[0], PV.CAPS[j])
         if code(at) in ("0x", None):
@@ -3888,6 +3960,35 @@ def ml_path_rows():
     check(
         e2e_profile(PV, chain, g1, env) is None and e2e_profile(PV, chain, g0, env) == rt,
         "runtime_profile_other_genesis_unused: a profile keyed to another block-zero hash: chain-uids.json alone",
+    )
+    decl = "0x" + "00" * 17 + "0b0b65"
+    paths = {
+        "mldsa44": {"path": "cache"},
+        "mldsa65": {"path": "precompile", "address": decl.upper().replace("0X", "0x"), "source": "test"},
+        "mldsa87": {"path": "cache"},
+        "fndsa512": {"path": "solidity"},
+        "fndsa1024": {"path": "solidity"},
+    }
+    dprof = {"chainId": chain, "genesisHash": g0, "pqPaths": paths}
+    dw = PV.wrapper_address(1, decl, PV.CAPS[1])
+
+    def missing(f):
+        try:
+            f()
+        except SystemExit as e:
+            return str(e.code).startswith("PQ_WRAPPER_MISSING mldsa65")
+        return False
+
+    check(
+        all(
+            ml_path(PV, 1, dprof, on, 0, lambda a: "0x60" if a == dw else "0x") == (dw, PV.CAPS[1])
+            for on in (True, False)
+        )
+        and missing(lambda: ml_path(PV, 1, dprof, True, 0, none))
+        and all(ml_path(PV, 0, dprof, on, 100, some) == (None, CAP_ML_CACHE[0]) for on in (True, False))
+        and dw != PV.wrapper_address(1, PV.own(1), PV.CAPS[1]),
+        "declared_paths_decide: pqPaths (KP-20): mldsa65 declared precompile, the wrapper on the declared address whatever the "
+        "flag, none there refused, never the cache; mldsa44 declared cache: the cache whatever the flag",
     )
     lc = next(r for r in deploybook.rows() if r["key"] == "scaas-testnet")  # a test chain, listed
     lenv = {"PQ_TEST_PROFILE_JSON": json.dumps(dict(rt, chainId=int(lc["chainId"]), genesisHash=lc["genesisHash"]))}

@@ -301,6 +301,114 @@ def own_precompiles_checked():
     with_table(own(lambda o: o.update(fndsa512={"address": "0x" + "00" * 16 + "5caa0015", "activation": 7})), d.rows)
 
 
+# KP-1, KP-2 (spec 2026-12-21-pq-kind-path): the valid declaring row, the positive control: mldsa65 on its precompile at a
+# chain's own address, the rest software
+PQ_AT = "0x" + "00" * 18 + "0b0b"
+PQ_VALID = {
+    "mldsa44": {"path": "cache"},
+    "mldsa65": {"path": "precompile", "address": PQ_AT, "source": "the chain's precompile spec (a pointer)"},
+    "mldsa87": {"path": "cache"},
+    "fndsa512": {"path": "solidity"},
+    "fndsa1024": {"path": "solidity"},
+}
+
+
+def _hoodi(t):
+    return next(r for r in t["chains"] if r["key"] == "ethereum-hoodi")
+
+
+def with_paths(change):
+    """A table whose ethereum-hoodi row declares PQ_VALID changed by `change(paths, row)`; returns the rows' check."""
+
+    def edit(t):
+        r = _hoodi(t)
+        r["pqPaths"] = json.loads(json.dumps(PQ_VALID))
+        change(r["pqPaths"], r)
+
+    return lambda: with_table(edit, d.rows)
+
+
+def with_text(edit, f):
+    """`f()` against chain-uids.json's text changed by `edit(text)` (a repeated key json.dump cannot write)."""
+    text = open(os.path.join(EVM0, "chain-uids.json")).read()
+    with tempfile.TemporaryDirectory() as tmp:
+        open(os.path.join(tmp, "chain-uids.json"), "w").write(edit(text))
+        d.EVM = tmp
+        try:
+            return f()
+        finally:
+            d.EVM = EVM0
+
+
+def pq_paths_checked():
+    """KP-2: the valid declaring row passes (and a row without pqPaths is untouched: every committed row); one change
+    each is refused CHAIN_ROW_PQ_PATHS naming the row and the case; a Draft-number address passes (owner ruling 1)."""
+    d.rows()  # every committed row passes
+    with_paths(lambda p, r: None)()  # the positive control
+    one = "0x" + "00" * 19
+    cases = {
+        "not an object": lambda p, r: r.update(pqPaths=["mldsa65"]),
+        "mldsa87 missing": lambda p, r: p.pop("mldsa87"),
+        "slhdsa128 is no kind": lambda p, r: p.update(slhdsa128={"path": "cache"}),
+        "mldsa44.path 'solidity'": lambda p, r: p["mldsa44"].update(path="solidity"),
+        "fndsa512.path 'cache'": lambda p, r: p["fndsa512"].update(path="cache"),
+        "mldsa44.path 'Cache'": lambda p, r: p["mldsa44"].update(path="Cache"),
+        "mldsa65: precompile without a 20-byte non-zero address": lambda p, r: p["mldsa65"].pop("address"),
+        "a 19-byte address": lambda p, r: p["mldsa65"].update(address="0x" + "00" * 17 + "0b0b"),
+        "the zero address": lambda p, r: p["mldsa65"].update(address="0x" + "00" * 20),
+        "mldsa65: precompile without its source": lambda p, r: p["mldsa65"].pop("source"),
+        "an empty source": lambda p, r: p["mldsa65"].update(source=""),
+        "mldsa87: the software path cache with an address": lambda p, r: p["mldsa87"].update(address=PQ_AT),
+        "fndsa1024 is not an object": lambda p, r: p.update(fndsa1024="solidity"),
+        # the later kind in PQ_KINDS' order in upper case: a case-sensitive compare would miss it (review focus 2)
+        "at one address": lambda p, r: p.update(
+            mldsa87={"path": "precompile", "address": PQ_AT.upper().replace("0X", "0x"), "source": "s"}
+        ),
+        "beside keepsOwnPrecompiles": lambda p, r: r.update(keepsOwnPrecompiles=False),
+        "beside keepsOwnPrecompiles or ownPrecompiles": lambda p, r: r.update(ownPrecompiles={}),
+    }
+    for case, change in cases.items():
+        try:
+            with_paths(change)()
+        except d.BookError as e:
+            assert str(e).startswith("CHAIN_ROW_PQ_PATHS: ethereum-hoodi: "), (case, str(e))
+            continue
+        raise AssertionError(f"{case}: not refused")
+    for n in ("12", "13", "14"):  # EIP-8355's numbers: no refusal (owner 2026-12-21, the spec's §10 item 3)
+        with_paths(lambda p, r, n=n: p["mldsa65"].update(address=one + n))()
+    for at, twice in (  # a repeated key at each level of pqPaths (json keeps the last and says nothing)
+        ('"pqPaths": {', '"pqPaths": {"mldsa44": {"path": "cache"}, '),
+        ('"mldsa65": {', '"mldsa65": {"path": "cache", '),
+    ):
+
+        def edit(text, at=at, twice=twice):
+            t = json.loads(text)
+            _hoodi(t)["pqPaths"] = PQ_VALID
+            out = json.dumps(t, indent=2)
+            i = out.index('"pqPaths"')  # the repeat inside pqPaths, not in another row's field of that name
+            return out[:i] + out[i:].replace(at, twice, 1)
+
+        fails("CHAIN_ROW_PQ_PATHS", with_text, edit, d.rows)
+    p = d.loads(json.dumps({"pqPaths": PQ_VALID}).replace('"mldsa44": {', '"mldsa44": {"path": "cache", ', 1))
+    fails("CHAIN_ROW_PQ_PATHS", d.pq_paths, p, "run-time profile")  # the same function on a run-time profile
+    # review V-7: pqPaths itself repeated on the row (a second, all-software declaration replaced the first, silently)
+    soft = json.dumps({k: {"path": v} for k, v in d.PQ_SOFTWARE.items()})
+
+    def twice(text):
+        t = json.loads(text)
+        _hoodi(t)["pqPaths"] = PQ_VALID
+        out = json.dumps(t, indent=2)
+        i = out.index('"pqPaths"')
+        return out[:i] + f'"pqPaths": {soft}, ' + out[i:]
+
+    fails("CHAIN_ROW_PQ_PATHS", with_text, twice, d.rows)
+    p = d.loads(f'{{"genesisHash": "0x{"11" * 32}", "pqPaths": {json.dumps(PQ_VALID)}, "pqPaths": {soft}}}')
+    fails("CHAIN_ROW_PQ_PATHS", d.runtime_profile, p)
+    d.pq_paths({"pqPaths": PQ_VALID}, "run-time profile")
+    d.pq_paths({"key": "x", "keepsOwnPrecompiles": True}, "no pqPaths: untouched")
+    assert d.PQ_KINDS == tuple(PQ_VALID) and set(d.PQ_SOFTWARE.values()) == {"cache", "solidity"}
+
+
 def block0_required():
     for g in (None, "", "0x", "0x" + "00" * 32, "0x1234"):
         fails("BLOCK0_MISSING", d.resolve, 22779, g, env={})
@@ -409,6 +517,49 @@ def test_deployBook_holdsSinkPointer_perChainAndSet():
     fails("BOOK_SET_CHAIN", d.set_merge, on, other, "mldsa-on", "r.json")  # another chain's book is not this one's
 
 
+def runtime_profile_keyed():
+    """deploy.sh evm's `pq-paths` on the run-time profile: a genesisHash that is empty, missing or not 32 bytes of hex is
+    refused PQ_PROFILE_GENESIS before forge (such a profile matches no chain and would be dropped silently, the flags
+    deciding); the 32-byte one passes; a text that is no JSON object is PQ_PROFILE_JSON, an empty one no profile."""
+    import subprocess  # noqa: PLC0415
+
+    def cli(text):
+        r = subprocess.run(
+            [sys.executable, "-I", os.path.join(HERE, "deploybook.py"), "pq-paths"],
+            input=text,
+            capture_output=True,
+            text=True,
+            cwd=os.path.join(HERE, ".."),
+        )
+        return r.returncode, r.stderr
+
+    ok = {"chainId": 31337, "genesisHash": "0x" + "ab" * 32, "pqPaths": PQ_VALID}
+    assert cli(json.dumps(ok)) == (0, ""), cli(json.dumps(ok))
+    for g in ("", "0x", "0x" + "ab" * 31, "0x" + "ab" * 33, "0x" + "zz" * 32, "ab" * 32, None, 7):
+        bad = dict(ok, genesisHash=g)
+        rc, err = cli(json.dumps(bad))
+        assert rc != 0 and "PQ_PROFILE_GENESIS" in err and "nothing sent" in err, (g, rc, err)
+    rc, err = cli(json.dumps({k: v for k, v in ok.items() if k != "genesisHash"}))
+    assert rc != 0 and "PQ_PROFILE_GENESIS" in err, (rc, err)
+    rc, err = cli("not json")  # review A-4: refused by name (it was no profile, the flags deciding)
+    assert rc != 0 and "PQ_PROFILE_JSON" in err, (rc, err)
+    assert cli("")[0] == 0  # no text: no profile
+
+
+def deploysend_rerun_start_fresh():
+    """deploy.sh evm: every DeploySend batch run passes forge's --start-fresh, so a rerun after a send that timed out or
+    failed archives forge 1.9's unfinished journal (cache/release) instead of refusing "has unfinished operations"; it
+    archives only an unfinished previous broadcast of this script on this chain (forge script --help)."""
+    with open(os.path.join(HERE, "..", "..", "scripts", "deploy.sh")) as f:
+        sh = f.read()
+    sends = [i for i, ln in enumerate(sh.splitlines()) if "script script/DeploySend.s.sol" in ln]
+    assert sends, "deploy.sh runs no DeploySend"
+    lines = sh.splitlines()
+    for i in sends:
+        cmd = lines[i] + lines[i + 1]
+        assert "--broadcast" in cmd and "--start-fresh" in cmd, cmd
+
+
 for t in (
     test_deployBook_holdsSinkPointer_perChainAndSet,
     shared_genesis_rows_resolve,
@@ -416,11 +567,14 @@ for t in (
     pair_taken_refused,
     private_genesis_refused,
     own_precompiles_checked,
+    pq_paths_checked,
     block0_required,
     kind_check_retired,
     row_finds_by_derived_word,
     test_chain_uid_kat,
     test_chain_uid_family,
+    runtime_profile_keyed,
+    deploysend_rerun_start_fresh,
 ):
     try:
         t()

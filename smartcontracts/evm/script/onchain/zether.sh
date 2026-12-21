@@ -26,6 +26,8 @@ CHAIN=$(cast chain-id --rpc-url "$RPC")
 GENESIS=$(cast block 0 --field hash --rpc-url "$RPC")
 python3 -I script/deploybook.py path "$CHAIN" "$GENESIS" >/dev/null # NET-EVM-0013: DEPLOY_NAME_REQUIRED, BOOK_OLD_NAME first
 SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-zether || exit 1
 rc=0
 PARTS=" ${ZETHER_PARTS:-plain reg more} "
 has() {

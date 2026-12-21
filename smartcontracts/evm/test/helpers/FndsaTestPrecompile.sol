@@ -147,3 +147,35 @@ interface IPqVerifierPrecompile {
     function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
     function verifyPop(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 }
+
+/// pq-kind-path KP-10: a stand-in that answers `VALID`'s bytes with `LEN` bytes whose first word is 1 (32: the word 1,
+/// a precompile's answer) and any other input with the word 0. Test code. UNAUDITED.
+contract LenStandIn {
+    bytes32 internal immutable VALID;
+    uint256 internal immutable LEN;
+
+    constructor(bytes32 validHash, uint256 len) {
+        (VALID, LEN) = (validHash, len);
+    }
+
+    fallback(bytes calldata input) external returns (bytes memory r) {
+        if (keccak256(input) != VALID) return abi.encode(uint256(0));
+        r = new bytes(LEN);
+        r[31] = 0x01;
+    }
+}
+
+/// KP-10: a stand-in of another call form (the key and signature in one call, the message in a second): it reverts on
+/// the one-call input `pk ‖ sig ‖ msg` (`FULL` bytes) and answers the word 1 to anything shorter. Test code. UNAUDITED.
+contract TwoCallStandIn {
+    uint256 internal immutable FULL;
+
+    constructor(uint256 full) {
+        FULL = full;
+    }
+
+    fallback(bytes calldata input) external returns (bytes memory) {
+        require(input.length < FULL);
+        return abi.encode(uint256(1));
+    }
+}

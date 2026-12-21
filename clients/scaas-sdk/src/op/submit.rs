@@ -798,9 +798,10 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     };
     let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
     let c = sdk.chain(&row.chain)?;
-    // review X-1: the chain's verify path of the row's ML-DSA kinds
-    let cached =
-        super::gas::cached_for(sdk, &c.chain_profile, signer, &row.extra, &row.message).await?;
+    // review X-1, KP-13: the chain's verify path of each of the row's PQ kinds
+    let precompiled =
+        super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
+            .await?;
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -811,7 +812,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         None,
         unsigned_len,
         row.members,
-        cached,
+        &precompiled,
     )?;
     // Q5: the gas from the stored signed calldata, before anything is written or sent
     signed_quote(

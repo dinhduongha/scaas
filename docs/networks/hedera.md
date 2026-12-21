@@ -358,7 +358,9 @@ failed or undecodable query ⇒ `HtsQueryFailed`.
 
 **Hedera is not a deployment target while HSCS lacks EIP-2537** (owner 2026-12-05, [NET-EVM-0006](evm.md#NET-EVM-0006)'s Change
 of that day): it is treated as every other EVM chain without the BLS12-381 precompiles. The per-kind refusals below stay
-in the code as built; they follow from that rule and are not a separate disablement.
+in the code as built; they follow from that rule and are not a separate disablement. `deploy.sh hedera` runs the live
+fork gate before anything is sent and is refused there, `FORK_NO_EIP2537`, nothing sent
+([NET-EVM-0006](evm.md#fork-live-gate)'s Change of 2026-12-21; BUILT, `bf679b7a3`, `test_fork_live_gate.py`).
 
 Classical Zether never runs on Hedera: HSCS has the bn254 precompiles (`0x06`–`0x08`) but not BLS12-381 (EIP-2537),
 and classical Zether is BLS12-381 only ([CTR-ZTH-0032](../contracts/zether.md#CTR-ZTH-0032); the bn254 line is legacy,
