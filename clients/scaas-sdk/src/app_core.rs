@@ -2036,8 +2036,8 @@ impl AppCore {
             // an `msig`'s, a group's or a stored key's verify gas is not read here: no row answers it (unquoted)
             _ => u16::MAX,
         };
-        let cached =
-            crate::line::mldsa_cached(pool, chain_profile.registry.as_deref(), &[kind]).await;
+        let precompiled =
+            crate::line::precompiled(pool, chain_profile.registry.as_deref(), &[kind]).await;
         let len = data.len();
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {
@@ -2048,7 +2048,7 @@ impl AppCore {
             attached: None,
             holder: false,
             registry: chain_profile.registry.as_deref(),
-            cached,
+            precompiled: &precompiled,
         };
         let app_kind = app_row_kind(class);
         match crate::op::gas::quoted(

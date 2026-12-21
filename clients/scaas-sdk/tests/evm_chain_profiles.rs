@@ -75,6 +75,15 @@ fn genesis(key: &str) -> String {
 /// The chain profile of `key` on endpoint `rpc`, with the finality its chain-profile.json states (`None` when it states none), its
 /// transaction type and its chain id.
 fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
+    chain_profile_of(
+        key,
+        rpc,
+        json(&format!("{EVM}/src/chains/{key}/chain-profile.json")),
+    )
+}
+
+/// [`chain_profile`] over the chain-profile.json `p`.
+fn chain_profile_of(key: &str, rpc: &str, p: Value) -> (ChainProfile, Finality, u8) {
     let rows = json(&format!("{EVM}/chain-uids.json"));
     let row = rows["chains"]
         .as_array()
@@ -83,7 +92,6 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         .find(|r| r["key"] == key)
         .unwrap()
         .clone();
-    let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
     // a chain profile states its finality: the tag or a depth; none is no chain profile (fail closed)
     let finality = match &p["finality"] {
         Value::String(t) if t == "tag" => Finality::Finalized,
@@ -459,5 +467,29 @@ fn the_op_stack_profiles_are_base_celo_and_op() {
         ("ethereum-mainnet", None),
     ] {
         assert_eq!(chain_profile(k, "http://127.0.0.1:9").0.l1_fee, m, "{k}");
+    }
+}
+
+/// Spec 2026-12-21-pq-kind-path KP-12: the SDK takes no path from a chain profile. A chain-profile.json that declares every PQ
+/// verify kind's path (`pqPaths`, the deploy's field, evm.md `pq-paths`) gives the same chain profile as the one without, so
+/// the same quote: the SDK reads each kind's path from the deployed registry alone (`verifierOf(kind)`, then `PRECOMPILE()`).
+#[test]
+fn a_declared_path_is_not_read_from_the_profile() {
+    let at = "0x000000000000000000000000000000005caa0013";
+    for key in KEYS {
+        let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
+        let mut q = p.clone();
+        q["pqPaths"] = serde_json::json!({
+            "mldsa44": {"path": "cache"},
+            "mldsa65": {"path": "precompile", "address": at},
+            "mldsa87": {"path": "cache"},
+            "fndsa512": {"path": "solidity"},
+            "fndsa1024": {"path": "precompile", "address": at},
+        });
+        let (a, b) = (
+            chain_profile_of(key, "http://127.0.0.1:9", p).0,
+            chain_profile_of(key, "http://127.0.0.1:9", q).0,
+        );
+        assert_eq!(format!("{a:?}"), format!("{b:?}"), "{key}");
     }
 }

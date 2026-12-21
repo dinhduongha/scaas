@@ -386,7 +386,7 @@ pub(crate) struct QuoteInputs {
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
-    cached: bool,
+    precompiled: Vec<u16>,
     /// `getL1Fee` (`OpStack`) or `gasEstimateL1Component` (`InEstimate`) of [`probe`]s of `PROBE` and `2 × PROBE` bytes
     l1: Option<(U256, U256)>,
 }
@@ -419,7 +419,8 @@ pub(crate) async fn quote_inputs(
     let block = pool.block_gas().await.map_err(sim)?;
     let fees = pool.fees(Purpose::Plain).await?;
     let null = serde_json::Value::Null;
-    let cached = super::gas::cached_for(sdk, &chain_profile, signer, &null, &null).await?;
+    let precompiled =
+        super::gas::precompiled_for(sdk, &chain_profile, signer, &null, &null).await?;
     let (a, b) = (probe(PROBE), probe(PROBE.saturating_mul(2)));
     let l1 = match chain_profile.l1_fee {
         Some(crate::L1Fee::OpStack) => Some((
@@ -436,7 +437,7 @@ pub(crate) async fn quote_inputs(
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
-        cached,
+        precompiled,
         l1,
     })
 }
@@ -586,7 +587,7 @@ pub(crate) fn figure(
     app: Option<u64>,
     unsigned: usize,
     members: Option<u64>,
-    cached: bool,
+    precompiled: &[u16],
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
         len: &|input| super::gas::input_len(extra, message, input),
@@ -607,8 +608,8 @@ pub(crate) fn figure(
         holder: super::gas::holder_derived(key.0, message),
         // CTR-UA-0065: the verify rows of the registry the operation's contract binds (the chain profile's)
         registry: chain_profile.registry.as_deref(),
-        // review X-1: an ML-DSA check on the registry's cached path reads the `cache` rows
-        cached,
+        // review X-1, KP-13: each PQ kind's verify row read on its own verifier's path
+        precompiled,
     };
     super::gas::quoted(
         &chain_profile.gas,
@@ -660,7 +661,7 @@ pub(crate) async fn signed_quote(
     };
     let base_regular = base_regular.min(base);
     // review X-1: the signer's row read on the chain's verify path, as the quote read it
-    let cached = super::gas::cached_for(
+    let precompiled = super::gas::precompiled_for(
         sdk,
         &c.chain_profile,
         signer,
@@ -674,7 +675,7 @@ pub(crate) async fn signed_quote(
         &sdk.gas_tables,
         signer,
         c.chain_profile.registry.as_deref(),
-        cached,
+        &precompiled,
         gas_from.as_ref(),
         unsigned,
     );
@@ -777,11 +778,11 @@ impl Op {
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
-                // review X-1: the chain's verify path of the signer's (and an attached signature's) ML-DSA kind
-                let cached = match offline {
-                    Some(o) => o.cached,
+                // review X-1, KP-13: the chain's verify path of the signer's (and an attached signature's) PQ kind
+                let precompiled = match offline {
+                    Some(o) => o.precompiled.clone(),
                     None => {
-                        super::gas::cached_for(
+                        super::gas::precompiled_for(
                             &sdk,
                             &chain.chain_profile,
                             signer,
@@ -801,7 +802,7 @@ impl Op {
                     app,
                     unsigned.calldata.len(),
                     members,
-                    cached,
+                    &precompiled,
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,
@@ -866,7 +867,7 @@ mod quote_inputs_tests {
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),
-            cached: false,
+            precompiled: Vec::new(),
             l1,
         };
         assert_eq!(o(None).l1_of(5000), U256::ZERO);

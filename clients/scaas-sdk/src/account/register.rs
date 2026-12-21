@@ -499,8 +499,8 @@ async fn table_figure(
 ) -> Result<Option<Figure>, SdkError> {
     let c = sdk.chain(chain)?;
     let (_, _, pool) = evm(sdk, chain)?;
-    let cached =
-        crate::line::mldsa_cached(&pool, c.chain_profile.registry.as_deref(), &shape.signers).await;
+    let precompiled =
+        crate::line::precompiled(&pool, c.chain_profile.registry.as_deref(), &shape.signers).await;
     crate::op::gas::registry_gas(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
@@ -508,7 +508,7 @@ async fn table_figure(
         &shape.rows,
         shape.members,
         &shape.signers,
-        cached,
+        &precompiled,
         len,
     )
 }
