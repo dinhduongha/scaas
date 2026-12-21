@@ -1,0 +1,53 @@
+# pqz-pool L3 Task 0: entry record (plan docs/superpowers/plans/2026-12-09-pqz-anonymity-l3.md)
+# branch pqz-pool-l3-build, base dev b4a7b17ca (2026-12-21). UNAUDITED.
+# Outcome: STOPPED at Step 2. One row of "What L3 consumes" is missing: L2 Task 4b (the pool hash of all three
+# sets in every build). The plan stops on a missing row (Task 0 Step 2) and edits no file under pqz-core/
+# (Global Constraints); Task 4b is a core change with its own pqz gate. Steps 3 (inventory) recorded below;
+# Step 4 (baseline) not run: it is taken when the plan resumes, on the base it resumes from.
+
+## Step 1: merges (into dev, by PR)
+L0 + L1 (pqz-anonymity-build)  | 1eacb44f7 | PR #87
+L2 Part S (Tasks 2, 3, 25)     | 12c1797a8 | PR #74
+L2 Task 25d (request-kem-hash) | 6612652bf | PR #100
+L2 (pqz-pool-l2)               | ac0d30873 | PR #119
+L2 Task 4b                     | MISSING   | no commit on dev names it; pqz-core/pqzh/ligero/src/pool/hash.rs still selects
+                               |           | one set's constants by feature (set-*), inside pqzh-ligero only; pqz-core/ffi/src/pool.rs
+                               |           | exports no pool hash (only Wit, CIRCUIT_CACHE_MODE, verify, prove*, max_proof_len)
+
+## Step 2: artefacts (row | file or symbol | present)
+payment KEM record, published request, attrs.paymentKems | ua_portable.rs payment_kem_record_message, check_payment_kem_record; wallet/entries/registry.rs setPaymentKemKey/setPaymentRequest; vectors/ua/{payment_request,portable,nested}.json | yes
+router UAPqzPoolExclude row + builder                     | wallet/eip712.rs, wallet/entries/router.rs, clientkeys src/evm.js | yes
+pool hash per set and matrix through pqz-ffi; hash-{mds,p2}.json | hash-*.json at the 3 pool sets yes; Rust export through pqz-ffi NO (L2 Task 4b fact 2) | NO
+pqz-stmt pool builders; pqz-ffi pool prove (typed Wit), verify | pqz-core/stmt/src/pool.rs; ffi pool::prove, prove_with_host_randomness, prove_seeded, verify | yes
+clientkeys pqz-pool.js, pqz-pool-vectors.mjs (derive, typed, --check STALE_INPUT); derive.json, typed.json | yes
+notes.json, stmts.json, proofs/, step1.json, max-proof-len.json | 3 pool sets | yes
+namespace scaas.pqz.pool                                  | test/v2/layout/namespaces.json | yes
+PqzPoolDelivery ABI; poolDeliveries, poolDeliveryCount    | src/pqz/NormalPqzToken{,Modules}.sol, WrappedPqzTokenModules.sol | yes
+typed pins; UAPqzPoolDepositHidden in typed_ops.json; mtxPoolDepositHidden | yes
+entries-fixture.json, entries.json                        | 3 pool sets | yes
+pool...Statement views                                    | src/pqz/NormalPqzToken{,Modules}.sol | yes
+pool payout stored ciphertext; poolSpends; poolStepA      | src/pqz/NormalPqzToken{,Modules}.sol | yes
+PqzSet.HAS_POOL, POOL_MERGED_WITHDRAW                     | see Step 3 (f) | yes
+request record kemPkHash (25d)                            | UAPaymentRequestRecord in ua_portable.rs, wallet/uasig.rs; clientkeys payment-request.js | yes
+pool hash constants of all three pool sets in every pqz build (4b) | absent | NO
+poolPsid, poolWithdrawForm, poolAssocStep                 | src/pqz/NormalPqzToken{,Modules}.sol | yes
+packed output / link wire form; linkHash                  | entries.json rows | yes
+merkle-op.json; association tree forms                    | 3 pool sets | yes
+auth.json                                                 | 3 pool sets | yes
+
+## Step 3: inventory, no decision
+(a) typed.json `signed` (n2304-kmax4096): UAPqzPoolDepositHidden x2, PqzPoolPublicDeposit, PqzPoolAspRoot; typehashes
+    of 11 structs (PqzPoolRagequit, ...Withdraw*, ...LinkOpen, ...NoteIn, ...RagequitAuth among them) without a
+    signed digest; typed_ops.json holds PqzAuth, PqzPoolDelivery, PqzPoolDigest, PqzPoolExclude,
+    UAPqzPoolDepositHidden, UAPqzPoolExclude. No PqzPoolCustody or PqzVerifyRequest digest anywhere.
+(b) wallet/entries/pqz.rs holds UAPqzPoolDepositHidden: yes.
+(c) scripts/vector_refusals.py: exists.
+(d) Zether signer layer (PR #115) built: ZAP-0054's seed path with the family as input (wallet/kem.rs), the
+    registration's build and sign (wallet/kem.rs registration_build / registration_sign), the published-request
+    check (facade/zether_pool/published.rs published_request_check), request issuance (wallet/pool/issue.rs).
+(e) smartcontracts/vectors/pqz/verify_request.json: absent.
+(f) HAS_POOL / POOL_MERGED_WITHDRAW: n2048-kmax1024 true/true; n2304-kmax4096 true/true;
+    n2560-kmax16384 true/false; n2816-kmax65536 false/false.
+
+## Step 4: baseline
+not run (stopped at Step 2).
