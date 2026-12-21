@@ -21,6 +21,8 @@ import {PqChatTree} from "../../src/pqchat/PqChatTree.sol";
 import {PqChatTreeViews} from "../../src/pqchat/PqChatTreeViews.sol";
 import {PqChatTreeMembers} from "../../src/pqchat/PqChatTreeMembers.sol";
 import {PqChatLib} from "../../src/pqchat/PqChatLib.sol";
+import {PqChatStore} from "../../src/pqchat/PqChatStore.sol";
+import {IPqChatStore} from "../../src/pqchat/IPqChatStore.sol";
 
 /// @dev `PqChatTypes` over calldata, run in the script's own EVM (never broadcast): the typed digests and ids.
 contract PqChatDigests {
@@ -83,6 +85,35 @@ contract PqChatDigests {
     function scopeSession(bytes32 creator) external pure returns (bytes32) {
         return PqChatTypes.scopeSession(creator);
     }
+
+    // the tree mode (CTR-CHAT-0026, CTR-CHAT-0027)
+    function treeId(IPqChat.PqChatSession calldata s) external pure returns (bytes32) {
+        return PqChatTypes.hashSession(s);
+    }
+
+    function commit(IPqChat.PqChatCommit calldata c) external pure returns (bytes32) {
+        return PqChatTypes.typed(PqChatTypes.hashCommit(c));
+    }
+
+    function treeLeave(IPqChat.PqChatTreeLeave calldata l) external pure returns (bytes32) {
+        return PqChatTypes.typed(PqChatTypes.hashTreeLeave(l));
+    }
+
+    function treeRemove(IPqChat.PqChatTreeRemove calldata r) external pure returns (bytes32) {
+        return PqChatTypes.typed(PqChatTypes.hashTreeRemove(r));
+    }
+
+    function pathCt(IPqChat.PathCt calldata c) external pure returns (bytes32) {
+        return PqChatTypes.hashPathCt(c);
+    }
+
+    function pathList(uint32[] calldata t, bytes32[] calldata hs) external pure returns (bytes32) {
+        return PqChatTypes.hashPathPages(t, hs);
+    }
+
+    function pathPage(uint32[] calldata t, bytes32[] calldata hs) external pure returns (bytes32) {
+        return PqChatTypes.hashPathList(t, hs);
+    }
 }
 
 /// @notice Plan 3c T95 (owner 2026-11-10), group `pqchat` of the Step 5b framework: every external entry of `PqChat` on a
@@ -93,7 +124,10 @@ contract PqChatDigests {
 ///         seeds are the run's). The 2-person chat first: a session of A and B whole, one in chunks (`addWraps` relayed
 ///         unsigned through `RelayFeeRouter`, test key 1 paying the fee on a kind-0 token), two plain rekeys, a membership
 ///         change adding C, a leave, the admin's `remove` of C (UA-7 P48), a rekey dropping both, messages, a `storeMessage` (relayed through the router
-///         and direct), then a topic, its writer, a post, a reply, an edit and votes. Every signed write is sent by test key
+///         and direct), then a topic, its writer, a post, a reply, an edit and votes; then the tree mode (`_tree`): a
+///         `groupMode` 1 session of the three, A's commit staged and completed by `addPathList`, `addPathKeys`, `addPath`
+///         (the tree hashes modelled here as test/pqchat/PqChatTreeModel.sol), C's `treeLeave`, A's `treeRemove` of B and
+///         its replay refused. The members' KEM keys pass the tree's admission check. Every signed write is sent by test key
 ///         2 (anyone submits); the state is read back through the views after each step. Negatives by eth_call after the
 ///         broadcast (`_neg`): the P9 removal attack, a second child at home, a nonce reuse, a non-member's message, a vote
 ///         value of 2. Test chains only. UNAUDITED.
@@ -147,7 +181,9 @@ contract PqChatOnchain is OnchainBase {
         _sessions();
         _messages();
         _topics();
+        _tree();
         _rescue();
+        _chatStore();
         _writeBook();
     }
 
@@ -275,7 +311,14 @@ contract PqChatOnchain is OnchainBase {
         for (uint256 i; i < 49; ++i) {
             ek = bytes.concat(ek, keccak256(abi.encode(seed, i))); // 1,568 B (ML-KEM-1024 ek)
         }
-        k = IUARegistry.KemKey(UAKinds.KEM_SCHEME_MLKEM1024_X25519, ek, keccak256(abi.encode(seed, "x25519")));
+        // the tree mode's admission check (PqGroupTree._admissible): every 12-bit coefficient of the first 1,536 B below
+        // 3,329 (here below 2,048), and pk_X canonical (bit 255 clear)
+        for (uint256 i; i < 1536; i += 3) {
+            ek[i + 1] &= 0x77;
+            ek[i + 2] &= 0x7f;
+        }
+        bytes32 x = keccak256(abi.encode(seed, "x25519")) & ~bytes32(uint256(0x80));
+        k = IUARegistry.KemKey(UAKinds.KEM_SCHEME_MLKEM1024_X25519, ek, x);
     }
 
     /// @dev Three ML-DSA-65 UAs, each with its KEM key at version 0 (`UAAttrs.kem`), registered by test key 1.
@@ -325,6 +368,32 @@ contract PqChatOnchain is OnchainBase {
         vm.broadcast(k3);
         IRescuable(address(chat)).rescue(tok);
         require(IERC20(tok).balanceOf(address(chat)) == 0, "PqChat.rescue");
+    }
+
+    /// @dev CTR-CHAT-0022's `PqChatStore` (the store a chain without PqChat's release takes; deploy_pqchatstore.py's
+    ///      contract, here a fresh instance): two envelopes under one hint, read back by `storedCount`, `storedAt` and
+    ///      `storedRange`; a version other than 1 refused (`PqChatShape`).
+    function _chatStore() internal {
+        vm.broadcast(k1);
+        PqChatStore st = new PqChatStore();
+        _book(address(st), "PqChatStore");
+        bytes8 hint = bytes8(keccak256("scaas.onchain.pqchat.store"));
+        (bytes memory e0, bytes memory e1_) =
+            (hex"01020304", bytes(string.concat("onchain envelope ", vm.toString(a1))));
+        vm.broadcast(k1);
+        require(st.storeMessage(1, hint, e0) == 0, "PqChatStore.storeMessage 0");
+        vm.broadcast(k3);
+        require(st.storeMessage(1, hint, e1_) == 1, "PqChatStore.storeMessage 1");
+        require(st.storedCount(hint) == 2, "PqChatStore.storedCount");
+        require(keccak256(st.storedAt(hint, 1)) == keccak256(abi.encode(uint8(1), hint, e1_)), "PqChatStore.storedAt");
+        require(st.storedRange(hint, 0, 16).length == 2, "PqChatStore.storedRange");
+        _neg(
+            a1,
+            address(st),
+            abi.encodeCall(st.storeMessage, (2, hint, e0)),
+            IPqChatStore.PqChatShape.selector,
+            "PqChatStore.storeMessage version 2 (PqChatShape)"
+        );
     }
 
     function _token() internal {
@@ -672,6 +741,118 @@ contract PqChatOnchain is OnchainBase {
     }
 
     // ------------------------------------------------------------------ public topics and votes (the module)
+
+    // ------------------------------------------------------------------ the tree mode (TreeKEM, CTR-CHAT-0025..0027)
+
+    /// @dev A tree session (`groupMode` 1, 512 leaf positions) of the three members, A (`uas[0]`) its creator and only admin.
+    ///      Its tree is modelled here as test/pqchat/PqChatTreeModel.sol does (the leaves and node keys hashed from the array
+    ///      layout, RFC 9420 §7.8 as spec §4 types it), for 4 leaf positions: A's commit from leaf 0 with its path, staged
+    ///      (`commit` with no piece) and completed by `addPathList`, `addPathKeys` and `addPath` (targets 2 and 4, node keys
+    ///      on nodes 1 and 3, stand-in ciphertexts: the contract checks their shape and hashes only); then C's `treeLeave`
+    ///      and A's `treeRemove` of B, both naming that head. The path node key is the vectors' admitted key
+    ///      (tree-secrets fixtures, device H). Every signed write sent by test key 2.
+    function _tree() internal {
+        uint64 n0 = sn + 900;
+        IPqChat.PqChatSession memory s;
+        uint256[] memory all = new uint256[](3);
+        (all[0], all[1], all[2]) = (0, 1, 2);
+        (s.creator, s.nonce, s.homeChain, s.homeChatContract) = (uas[0], n0, uid, address(chat));
+        (s.admins, s.members) = (_uas(_ids(0)), _mk(all));
+        IPqChat.Wrap[] memory w;
+        (w, s.wrapHashes) = _wraps(s.members, keccak256(abi.encode(runSalt, "tree", n0)));
+        (s.sealedInfo, s.groupMode, s.confirmTag, s.treeLeaves) = (hex"5ea1", 1, keccak256("epoch 0's tag"), 512);
+        IUARegistry.UASig memory sg = _sigOf(0, h.session(s));
+        vm.broadcast(k2);
+        bytes32 ts = chat.createSession(s, w, sg);
+        bytes32 eid = _treeCommit(ts, h.treeId(s), n0);
+        IPqChat.PqChatTreeLeave memory l = IPqChat.PqChatTreeLeave(ts, h.treeId(s), eid, uas[2], n0 + 2);
+        sg = _sigOf(2, h.treeLeave(l));
+        vm.broadcast(k2);
+        chat.treeLeave(l, sg);
+        require(chat.leftIn(eid, uas[2]), "tree: C left at the head");
+        IPqChat.PqChatTreeRemove memory r =
+            IPqChat.PqChatTreeRemove(ts, h.treeId(s), eid, 2, _uas(_ids(1)), uas[0], n0 + 3);
+        sg = _sigOf(0, h.treeRemove(r));
+        vm.broadcast(k2);
+        chat.treeRemove(r, sg);
+        require(chat.removedIn(eid, uas[1]), "tree: B removed at the head");
+        _neg(
+            a2,
+            address(chat),
+            abi.encodeCall(IPqChat.treeRemove, (r, sg)),
+            IPqChat.PqChatNotMember.selector,
+            "pqchat: treeRemove replayed (A-4: B already gone, before the nonce)"
+        );
+    }
+
+    /// @dev A's commit (epoch 1, no change) on the genesis head `ts`, staged then completed piece by piece.
+    function _treeCommit(bytes32 ts, bytes32 tid_, uint64 n0) internal returns (bytes32 eid) {
+        bytes memory nk =
+            vm.parseJsonBytes(vm.readFile("../vectors/pqchat/tree-secrets/fixtures.json"), ".devices.H.kemPk");
+        bytes32[7] memory key; // the parents' keyHash (nodes 1, 3, 5), 0 blank
+        IPqChat.PqChatCommit memory c;
+        (c.sessionId, c.author, c.nonce, c.epoch, c.parentEpochId) = (ts, uas[0], n0 + 1, 1, ts);
+        (c.treeId, c.parentTreeHash, c.leaf, c.keyId, c.leaves) = (tid_, _treeRoot(key), 0, 0, 4);
+        c.admins = _uas(_ids(0));
+        // A's filtered path from leaf 0 (node 0): node 1 over sibling 2 (B's leaf), node 3 over sibling 5, whose
+        // resolution is node 4 (C's leaf; node 6 blank): both parents take the key
+        uint32[] memory tg = new uint32[](2);
+        (tg[0], tg[1]) = (2, 4);
+        (key[1], key[3]) = (keccak256(nk), keccak256(nk));
+        c.nodeKeyHashes = new bytes32[](2);
+        (c.nodeKeyHashes[0], c.nodeKeyHashes[1]) = (key[1], key[3]);
+        IPqChat.PathCt[] memory cts = new IPqChat.PathCt[](2);
+        bytes32[] memory ch = new bytes32[](2);
+        for (uint256 i; i < 2; ++i) {
+            cts[i] = IPqChat.PathCt(new bytes(1568), keccak256(abi.encode(c.nonce, i)), new bytes(48));
+            cts[i].mlkemCt[0] = bytes1(uint8(i));
+            ch[i] = h.pathCt(cts[i]);
+        }
+        (c.ctCount, c.ctListHash, c.treeHash) = (2, h.pathList(tg, ch), _treeRoot(key));
+        (c.sealedInfo, c.confirmTag) = (hex"c0de", keccak256(abi.encode("tag", c.nonce)));
+        IUARegistry.UASig memory sg = _sigOf(0, h.commit(c));
+        vm.broadcast(k2);
+        eid = chat.commit(
+            c, new uint32[](0), new bytes32[](0), new bytes[](0), new IPqChat.PathCt[](0), new IPqChat.Wrap[](0), sg
+        );
+        require(eid == h.epochId(ts, uas[0], c.nonce) && !chat.epochComplete(eid), "tree: the commit staged");
+        bytes32[] memory pages = new bytes32[](1);
+        pages[0] = h.pathPage(tg, ch);
+        bytes[] memory nks = new bytes[](2);
+        (nks[0], nks[1]) = (nk, nk);
+        vm.startBroadcast(k2);
+        chat.addPathList(eid, 0, pages, tg, ch);
+        chat.addPathKeys(eid, nks);
+        chat.addPath(eid, 0, cts);
+        vm.stopBroadcast();
+        require(chat.epochComplete(eid), "tree: the commit complete");
+    }
+
+    /// @dev The tree hash of the 4-position tree (nodes 0..6, root 3): the three members' leaves at 0, 2, 4 with KEM version 0,
+    ///      node 6 blank, the parents' keys `key`.
+    function _treeRoot(bytes32[7] memory key) internal view returns (bytes32) {
+        bytes32[7] memory th;
+        for (uint256 i; i < 3; ++i) {
+            (IUARegistry.KemKey memory k,) = reg.kemKeyAt(uas[i], 0);
+            th[2 * i] = keccak256(
+                abi.encode(
+                    PqChatTypes.TREE_LEAF_TYPEHASH,
+                    uint32(i),
+                    uas[i],
+                    uint64(0),
+                    keccak256(abi.encodePacked(k.scheme, k.mlkemEk, k.x25519))
+                )
+            );
+        }
+        th[5] = _parent(key[5], th[4], th[6]);
+        th[1] = _parent(key[1], th[0], th[2]);
+        return _parent(key[3], th[1], th[5]);
+    }
+
+    function _parent(bytes32 k, bytes32 l, bytes32 r) internal pure returns (bytes32) {
+        if (k == 0 && l == 0 && r == 0) return 0;
+        return keccak256(abi.encode(PqChatTypes.TREE_PARENT_TYPEHASH, k, l, r));
+    }
 
     function _topics() internal {
         _topic();

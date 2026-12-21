@@ -1,0 +1,9 @@
+# 21a mutants at commit 62ff2798e (name | outcome | test)
+v8-sdk-harness-ungated | killed | ../../scripts/capped cargo test -j 2 --test e2e fork_gate_refuses_osaka -- --ignored
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21a mutants at commit 62ff2798e (name | outcome | test)
+v8-verifier-harness-ungated | killed | ../scripts/capped cargo test -j 2 --offline --locked --test anvil fork_gate_refuses_osaka -- --ignored
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21a mutants at commit 62ff2798e (name | outcome | test)
+d9-plugin-edge-row-flipped | killed | PQZ_TEST_FILTER=Name~Edge_rows_through_the_precompile scripts/capped pqz-core/nethermind/run-tests.sh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

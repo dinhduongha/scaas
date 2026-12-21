@@ -40,7 +40,8 @@ import {VmSafe} from "forge-std/Vm.sol";
 ///         with its own module D, the generic class kind of `test/v2/mocks/GenericKinds.sol` (`NoteKind`, class 4);
 ///         (3) a MandateWallet on a kind-0 token of the Step 5 factory, every entry direct and relayed; (4) the reference
 ///         service (RefServiceEscrow) on a kind-0 and a regulated kind-8 token of the Step 5 factory: deposit, note,
-///         release. Test key 1 signs and owns, key 2 is the mandate's delegate, key 3 relays. Negatives by eth_call after
+///         release; (5) the secp256k1 UA's payment KEM record and payment request (ZAP-0054), `registerBlsMulti` of
+///         groups.json's `blsMulti` n2t2, `updateMsig` of the msig (CTR-UA-0044). Test key 1 signs and owns, key 2 is the mandate's delegate, key 3 relays. Negatives by eth_call after
 ///         the broadcast (`_neg`). Not here: setKemKey (a KEM key is an ML-DSA / FN-DSA holder's, CTR-UA-0032: no
 ///         signer of those kinds in Solidity; here only its refusal on a secp256k1 UA), setPqzKey / storePqzPop (the PQ
 ///         node's run). UNAUDITED.
@@ -55,6 +56,8 @@ contract Misc is OnchainBase {
     ///      (seen on the local copy: `mtxRevokeMandate` out of gas at 118,611, `eth_estimateGas` 126,858). An explicit call
     ///      gas is the transaction's limit.
     uint256 internal constant REFUND_GAS = 1_000_000;
+    /// @dev `registerBlsMulti`'s limit: the verifier's `POP_GAS` (6.7 M) forwarded with the 1/64 rule and the registry around it.
+    uint256 internal constant BLS_POP_TX_GAS = 9_000_000;
     /// @dev The SCaaSDex release (`deployDexImplementation`): at most 60 M asked (NET-EVM-0011).
     uint256 internal constant DEX_RELEASE_GAS = 59_000_000;
 
@@ -100,7 +103,123 @@ contract Misc is OnchainBase {
         _escrow(t0, "k0");
         t8 = _token8();
         _escrow(t8, "k8");
+        _payment();
+        _blsMulti();
+        _msigUpdate(); // last: the msig's version moves after every row that signs for it
         _writeBook();
+    }
+
+    // ------------------------------------------------------------------ (5) payment records, bls12381-multi, msig update
+
+    /// @dev ZAP-0054 / PQP-0080: the secp256k1 UA publishes payment KEM version 1 of family 1 (any registered UA that signs
+    ///      `uaMessage` may), then request 0 of that family for a token on this chain naming the version's key hash
+    ///      (`token`: any non-zero address, the registry reads no code; here the Step 5 factory). Refusals: the version again
+    ///      (`UAKemVersion`), the request's seq again (`UAPaymentRequestSeq`).
+    function _payment() internal {
+        (IUARegistry.KemKey memory kem, bytes memory pk) = _kem(_salt("pay-kem-1"));
+        IUARegistry.UASig memory ks;
+        ks.signature = _ecdsa(
+            s1,
+            UAKinds.uaMessage(
+                UAKinds.SECP256K1, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest(u1, 1, 1, pk)
+            )
+        );
+        vm.broadcast(k1);
+        reg.setPaymentKemKey(u1, 1, 1, kem, ks);
+        _neg(
+            a1,
+            address(reg),
+            abi.encodeCall(IUARegistry.setPaymentKemKey, (u1, 1, 1, kem, ks)),
+            IUARegistry.UAKemVersion.selector,
+            "registry: setPaymentKemKey of a version already published"
+        );
+        _payRequest(keccak256(pk));
+    }
+
+    /// @dev Request 0 of family 1 naming payment KEM version 1 by its hash `kh` (a function of its own: the stack).
+    function _payRequest(bytes32 kh) internal {
+        bytes32 cu = reg.chainUid();
+        bytes memory aK = new bytes(32); // family 1: 32 B
+        aK[0] = 0xa1;
+        bytes32 d = UAKinds.paymentRequestDigest(u1, 1, cu, address(f5), 0, 1, kh, 7, aK);
+        IUARegistry.UASig memory rs;
+        rs.signature = _ecdsa(s1, UAKinds.uaMessage(UAKinds.SECP256K1, UAKinds.PURPOSE_PAYMENT_KEM, d));
+        vm.broadcast(k1);
+        reg.setPaymentRequest(u1, 1, cu, address(f5), 0, 1, kh, 7, aK, rs);
+        _neg(
+            a1,
+            address(reg),
+            abi.encodeCall(IUARegistry.setPaymentRequest, (u1, 1, cu, address(f5), 0, 1, kh, 7, aK, rs)),
+            IUARegistry.UAPaymentRequestSeq.selector,
+            "registry: setPaymentRequest with a seq already used"
+        );
+    }
+
+    /// @dev `registerBlsMulti` (typed) of vectors/ua/groups.json's `blsMulti.groups[0]` (n2t2; its PoP has no chain context):
+    ///      the packed `keyData` cut into the typed key as the forge suite does (UARegistryBlsMulti.t.sol `_typed`). Skipped
+    ///      and logged when the kind is off or the UA is already registered; the second call refused (`UAAlreadyRegistered`).
+    function _blsMulti() internal {
+        string memory j = vm.readFile("../vectors/ua/groups.json");
+        bytes memory d = vm.parseJsonBytes(j, ".blsMulti.groups[0].keyData");
+        bytes32 ua = vm.parseJsonBytes32(j, ".blsMulti.groups[0].ua");
+        bytes memory pop = vm.parseJsonBytes(j, ".blsMulti.groups[0].pop");
+        if (!reg.kindEnabled(UAKinds.BLS12381_MULTI) || reg.kindOf(ua) != 0) {
+            console2.log("bls12381-multi n2t2 skipped (kind off or registered)");
+            return;
+        }
+        IUARegistry.BlsMultiKey memory key;
+        uint256 n = uint16(bytes2(_cut(d, 258, 2)));
+        key.aggKey = _cut(d, 0, 256);
+        key.threshold = uint16(bytes2(_cut(d, 256, 2)));
+        key.members = new IUARegistry.BlsMultiMember[](n);
+        for (uint256 i; i < n; ++i) {
+            key.members[i] =
+                IUARegistry.BlsMultiMember(_cut(d, 260 + 258 * i, 256), uint16(bytes2(_cut(d, 516 + 258 * i, 2))));
+        }
+        IUARegistry.UAAttrs memory none;
+        // the PoP check asks the verifier for POP_GAS (6.7 M) whatever it uses: forge's limit from the simulation's gas used
+        // (3.69 M, seen on anvil) leaves the registry short, so the call names its limit (below the 2^24 cap)
+        vm.broadcast(k1);
+        require(reg.registerBlsMulti{gas: BLS_POP_TX_GAS}(key, none, pop, "") == ua, "bls12381-multi UA id");
+        _neg(
+            a1,
+            address(reg),
+            abi.encodeCall(IUARegistry.registerBlsMulti, (key, none, pop, bytes(""))),
+            IUARegistry.UAAlreadyRegistered.selector,
+            "registry: registerBlsMulti of an id already registered"
+        );
+    }
+
+    function _cut(bytes memory b, uint256 o, uint256 n) internal pure returns (bytes memory r) {
+        r = new bytes(n);
+        for (uint256 i; i < n; ++i) {
+            r[i] = b[o + i];
+        }
+    }
+
+    /// @dev CTR-UA-0044: `updateMsig` of `_msig`'s msig to its next version, structure and enabled bits unchanged (threshold 1),
+    ///      signed by slot 1, the derived secp256k1 member (`memberDigest` under `member`, purpose `PURPOSE_MSIG_UPDATE`);
+    ///      key 3 submits. The replay refused (`UAMsigVersion`).
+    function _msigUpdate() internal {
+        (uint64 v, uint256 en,) = reg.msigStateOf(um);
+        IUARegistry.MsigStructure memory st = reg.msigOf(um);
+        bytes32 cu = reg.chainUid();
+        uint64 until = uint64(block.number + 1000);
+        bytes32 typed = UAKinds.msigUpdateDigest(um, cu, address(reg), v + 1, st, en, until);
+        bytes32 md = UAKinds.memberDigest(um, UAKinds.uaMessage(UAKinds.MSIG, UAKinds.PURPOSE_MSIG_UPDATE, typed));
+        IUARegistry.MemberSig[] memory sg = new IUARegistry.MemberSig[](1);
+        (sg[0].index, sg[0].sig) = (1, _ecdsa(s1, UAKinds.uaMessage(UAKinds.SECP256K1, UAKinds.PURPOSE_MEMBER, md)));
+        vm.broadcast(k3);
+        reg.updateMsig(um, v + 1, st, en, until, sg, cu);
+        (uint64 v2,,) = reg.msigStateOf(um);
+        require(v2 == v + 1, "msig version");
+        _neg(
+            a3,
+            address(reg),
+            abi.encodeCall(IUARegistry.updateMsig, (um, v + 1, st, en, until, sg, cu)),
+            IUARegistry.UAMsigVersion.selector,
+            "registry: updateMsig replayed (the version already applied)"
+        );
     }
 
     // ------------------------------------------------------------------ (1) the registry

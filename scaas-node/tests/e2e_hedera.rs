@@ -63,30 +63,42 @@ fn now() -> u64 {
         .as_secs()
 }
 
+mod fork_gate;
+
 fn sc() -> &'static str {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/evm")
 }
 
+/// The hardfork: [`fork_gate::hardfork`]; once it answers, the live fork gate (KP-23), before any broadcast.
 async fn start_anvil() -> (Anvil, String) {
+    start_anvil_on(PORT, &fork_gate::hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start_anvil`] on `port` at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil
+/// stopped.
+async fn start_anvil_on(port: u16, fork: &str) -> Result<(Anvil, String), String> {
     let child = Command::new("anvil")
         .args([
             "--chain-id",
             &CHAIN_ID.to_string(),
             "--hardfork",
-            "amsterdam",
+            fork,
             "--gas-limit",
             "200000000",
             "--code-size-limit",
             "65536",
             "--port",
-            &PORT.to_string(),
+            &port.to_string(),
             "--silent",
         ])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .expect("anvil in PATH");
-    let rpc = format!("http://127.0.0.1:{PORT}");
+    let anvil = Anvil(child);
+    let rpc = format!("http://127.0.0.1:{port}");
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
@@ -98,7 +110,23 @@ async fn start_anvil() -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;
+    Ok((anvil, rpc))
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, plan Task 6): the harness refuses an anvil at osaka by the live fork gate's
+/// name, before any broadcast (the deploy key's nonce 0, read before the anvil stops).
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_anvil_on(PORT + 5, "osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
 }
 
 fn deploy(rpc: &str) -> Value {

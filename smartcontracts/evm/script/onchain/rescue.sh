@@ -35,6 +35,10 @@ esac
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 mkdir -p "$OUTD"
 L=$OUTD/rescue-deploy-$net.log
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its
+# out; run.sh gates its group again
+SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-rescue || exit 1
 echo "[$net/rescue] DeployRescueVault.s.sol …"
 forge script script/DeployRescueVault.s.sol --rpc-url "$RPC" --broadcast --slow --private-key "$PRIVATE_KEY" \
     --out out/onchain-rescue --cache-path cache/onchain-rescue >"$L" 2>&1 ||

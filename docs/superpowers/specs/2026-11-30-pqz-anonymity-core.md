@@ -27,7 +27,11 @@ Solidity output `smartcontracts/evm/src/pqz/PqzPoolPermMds.sol` and `PqzPoolPerm
 `test/pqz/pool/PqzPoolHash.t.sol`), and the JS hash in `clients/clientkeys/src/pqz-pool.js`. The modes and uses of
 PQP-0011 that a relation computes: the tree node, the sponge, the tagged compression, the key chain's hashes and both
 nullifier forms (`pool/hash.rs`, `pool/gadgets.rs`; tests `pool_gadgets.rs`), pinned by the hash and `derive` rows
-of the vectors. **Specified:** what PQP-0011 says of the tiers as handles, the API's refusals and the witness's sources
+of the vectors. The pool hash of all three pool sets in every build (PQP-0126's core side, the PQZ L2 plan's Task 4b):
+`pqz-core/ffi/src/pool_hash.rs` (`pqz_ffi::pool::hash`: the generator's constants of `n2304-kmax4096`,
+`n2560-kmax16384` and `n2048-kmax1024`, both matrices, in every build of `pqz-ffi`, the `n2816-kmax65536` build
+without Ligero included; the hash of the set the caller names; no C ABI symbol), tests `ffi/tests/pool_hash.rs`;
+UNAUDITED. **Specified:** what PQP-0011 says of the tiers as handles, the API's refusals and the witness's sources
 (PQP-0090, PQP-0126: L3 and above). PQP-0012 is PLANNED.
 
 <a id="PQP-0010"></a>**PQP-0010 — The permutation per set**, as built and measured in the spike (hash note §3–§5; generator

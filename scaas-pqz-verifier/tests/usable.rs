@@ -23,6 +23,8 @@ const VERIFIER: Address = Address::repeat_byte(0x77);
 /// review CX-3: an older generation holding the record, and its verifier of the kind
 const HOLDER: Address = Address::repeat_byte(0x4b);
 const HOLDER_VERIFIER: Address = Address::repeat_byte(0x78);
+/// spec 2026-12-21-pq-kind-path KP-15: `REGISTRY`'s `mldsa44` verifier where the view names one apart
+const VERIFIER44: Address = Address::repeat_byte(0x79);
 
 /// What one node's registry and the kind's verifiers answer.
 #[derive(Clone)]
@@ -42,6 +44,9 @@ struct View {
     /// the node does not answer at all, or not `PRECOMPILE()`
     dead: bool,
     precompile_dead: bool,
+    /// KP-15: `REGISTRY`'s `mldsa44` verifier apart (`VERIFIER44`) and its `PRECOMPILE()`; `None`: one verifier for every
+    /// kind (`VERIFIER`)
+    precompile44: Option<Address>,
 }
 
 /// The chain's nodes, one view each.
@@ -70,6 +75,7 @@ impl View {
             key_form: 0,
             dead: false,
             precompile_dead: false,
+            precompile44: None,
         }
     }
 }
@@ -144,7 +150,12 @@ impl Chain for Stub {
             IUARegistry::verifyOnlyCall::abi_encode_returns(&v.verify_only)
         } else if to == REGISTRY && sel == IUARegistry::verifierOfCall::SELECTOR {
             asked.push("verifierOf");
-            IUARegistry::verifierOfCall::abi_encode_returns(&VERIFIER)
+            let kind = IUARegistry::verifierOfCall::abi_decode(&data).unwrap().kind;
+            let v = match v.precompile44 {
+                Some(_) if kind == MLDSA44 => VERIFIER44,
+                _ => VERIFIER,
+            };
+            IUARegistry::verifierOfCall::abi_encode_returns(&v)
         } else if to == HOLDER && sel == IUARegistry::verifierOfCall::SELECTOR {
             asked.push("holder verifierOf");
             IUARegistry::verifierOfCall::abi_encode_returns(&HOLDER_VERIFIER)
@@ -157,6 +168,12 @@ impl Chain for Stub {
         } else if to == VERIFIER && sel == IUAVerifyOnlyVerifier::KEY_FORMCall::SELECTOR {
             asked.push("KEY_FORM");
             IUAVerifyOnlyVerifier::KEY_FORMCall::abi_encode_returns(&v.key_form)
+        } else if sel == IUAVerifyOnlyVerifier::PRECOMPILECall::SELECTOR
+            && to == VERIFIER44
+            && v.precompile44.is_some()
+        {
+            asked.push("PRECOMPILE");
+            IUAVerifyOnlyVerifier::PRECOMPILECall::abi_encode_returns(&v.precompile44.unwrap())
         } else if sel == IUAVerifyOnlyVerifier::PRECOMPILECall::SELECTOR
             && (to == VERIFIER || to == HOLDER_VERIFIER)
         {
@@ -284,6 +301,38 @@ async fn precompile_asks_no_cache() {
     });
     check(&s, &k, RpcPolicy::Failover).await.unwrap();
     assert!(!s.asked.lock().unwrap().contains(&"expandedKeyOf"));
+}
+
+/// Spec 2026-12-21-pq-kind-path KP-15 (a check of built behaviour): the cached expanded key is asked exactly where the
+/// registry's verifier of the key's own kind names no precompile, whatever the other ML-DSA kind's path. Stand-in A
+/// (`mldsa65` cached, `mldsa44` on a precompile) with an `mldsa65` key: asked; stand-in B (the reverse) with an `mldsa65`
+/// key: not asked; B with an `mldsa44` key: asked. No part is cached, so an ask is also a refusal.
+#[tokio::test]
+async fn the_cache_follows_the_key_s_own_kind() {
+    let on = Address::repeat_byte(0x0a);
+    let stand_in = |k: &PqVerdictKey, p65: Address, p44: Address| {
+        Stub::from(View {
+            precompile: p65,
+            precompile44: Some(p44),
+            parts: [Address::ZERO; 3],
+            ..View::registered(k)
+        })
+    };
+    let asked = |s: &Stub| s.asked.lock().unwrap().contains(&"expandedKeyOf");
+    let (k65, k44) = (key(MLDSA65), key(MLDSA44));
+    let a = stand_in(&k65, Address::ZERO, on);
+    assert!(check(&a, &k65, RpcPolicy::Failover).await.is_err());
+    assert!(asked(&a), "A, mldsa65: the cache asked");
+    let b = stand_in(&k65, on, Address::ZERO);
+    check(&b, &k65, RpcPolicy::Failover).await.unwrap();
+    assert!(!asked(&b), "B, mldsa65: no cache asked");
+    let b44 = stand_in(&k44, on, Address::ZERO);
+    assert!(check(&b44, &k44, RpcPolicy::Failover).await.is_err());
+    assert!(asked(&b44), "B, mldsa44: the cache asked");
+    // control: A with an mldsa44 key, on its precompile: no cache asked
+    let a44 = stand_in(&k44, Address::ZERO, on);
+    check(&a44, &k44, RpcPolicy::Failover).await.unwrap();
+    assert!(!asked(&a44), "A, mldsa44: no cache asked");
 }
 
 /// The `secp256k1` control reads no record.

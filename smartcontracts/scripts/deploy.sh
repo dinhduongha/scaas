@@ -137,6 +137,19 @@ shift 2
 case "$FAMILY" in
     evm)
         cd "$SC/evm"
+        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
+        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
+        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths). Spec
+        # 2026-12-21-pq-kind-path KP-2: its pqPaths through deploybook's check before any forge run, in both arms of
+        # UA_GEN_BOOK, whether loaded here or exported by a caller (forge's JSON reader cannot see a repeated key)
+        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || {
+                echo "[deploy] FAIL chain-profile: PQ_TEST_PROFILE unreadable, nothing sent"
+                exit 1
+            }
+            export PQ_TEST_PROFILE_JSON
+        fi
+        [ -z "${PQ_TEST_PROFILE_JSON:-}" ] || printf '%s' "$PQ_TEST_PROFILE_JSON" | python3 -I script/deploybook.py pq-paths || exit 1
         # controller call 21 (owner 2026-12-13): every forge run below is the release build (script/release.sh), and
         # pq_verifiers.py reads its artefacts (FOUNDRY_OUT)
         export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
@@ -162,11 +175,35 @@ case "$FAMILY" in
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
         UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-0022), the books' chainUid
+        # review R3-A-11 (owner ruling 2026-12-22): the simulation derives the chain's word from NET's block 0 at its own
+        # time; CHAIN_UID binds it to the pair gated below (DeployBook._chainUid refuses another). A caller's other value
+        # is refused here, nothing sent
+        [ -z "${CHAIN_UID:-}" ] || [ "${CHAIN_UID,,}" = "${UID0,,}" ] || {
+            echo "[deploy] FAIL CHAIN_UID $CHAIN_UID is not $UID0, the word of the chain's block 0 and chain id (NET-ALL-22); nothing sent"
+            exit 1
+        }
+        export CHAIN_UID="$UID0"
         # NET-EVM-0006 / NET-EVM-0018: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)
         python3 -I script/forkcheck.py set-gate "$K" || exit 1
+        # NET-EVM-0006's Change of 2026-12-21 (spec 2026-12-21-pq-kind-path KP-23 to KP-25): the live fork gate, once per run,
+        # after set-gate and before anything else of the run (both arms of UA_GEN_BOOK): EIP-2537 and EIP-8037 on the chain
+        # itself, over the chain step's node list, on the chain NET names, the probe built into FOUNDRY_OUT by this run's
+        # release build first; no key exempt. A refusal (FORK_NO_EIP2537, FORK_NO_EIP8037) stops here: nothing sent, the
+        # book untouched. The chain step below runs under this gate, bound to its pair (review V-1: it reads and sends only
+        # through the nodes on this pair), and does not gate again (review R1-A-9: once here per deploy); run alone, its
+        # command line always gates (review V-6: no argument skips it)
+        PRB="$(mktemp)"
+        "${RF[@]}" build script/UAPrecompileProbe.sol >"$PRB" 2>&1 || {
+            tail -n 5 "$PRB"
+            rm -f "$PRB"
+            echo "[deploy] FAIL FORK_GATE_PROBE_MISSING: the probe's build failed, nothing sent"
+            exit 1
+        }
+        rm -f "$PRB"
+        python3 -I script/fork_live_gate.py "${TX_CAP_NODES:-$NET}" --from "$S" ${RPC_AGREE:+--rpc-agree} --chain "$C" --block0 "$G0" || exit 1
         # deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET names this deploy's set
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
@@ -236,14 +273,20 @@ case "$FAMILY" in
                     exit 1
                 }
         }
+        # review R3-A-11 (owner ruling 2026-12-22): right before each forge batch, NET still reports the gated pair (chain
+        # id and block 0), else FORK_GATE_CHAIN and nothing more sent; the window between this read and forge's own send
+        # is accepted (the spec's §7)
+        onpair() {
+            local c g
+            c="$(cast chain-id --rpc-url "$NET" 2>/dev/null)" || c=
+            g="$(cast block 0 --field hash --rpc-url "$NET" 2>/dev/null)" || g=
+            [ "$c" != "$C" ] || [ "$g" != "$G0" ] || return 0
+            say "FAIL FORK_GATE_CHAIN: before $1 the RPC reads chain ${c:-?} / ${g:-?}, not the gated $C / $G0; nothing more sent"
+            [ -f "$J.prev" ] && mv "$J.prev" "$J" || rm -f "$J"
+            exit 1
+        }
         T0=$SECONDS
-        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
-        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
-        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
-        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
-            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail chain-profile 1
-            export PQ_TEST_PROFILE_JSON
-        fi
+        # the test chain profile: loaded and checked at the arm's start (above)
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
         # PQ verify kinds' wrappers), on the real chain before the simulation (forge's EVM has no such precompile), by CREATE2
         # with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); PQZ_KEY_VERIFIER reaches Deploy.s.sol by env, the
@@ -257,7 +300,9 @@ case "$FAMILY" in
             feegate pq-verifiers
             say "pq-verifiers start"
             "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} 2>>"$DL")" || {
+            # review R1-A-9: one gate per deploy, the one above; the step (pq_verifiers.deploy_sh, by import, as e2e.py's run)
+            # is bound to the pair gated there (V-1), over the same node list; its command line alone always gates
+            PV="$(python3 -I -c 'import sys; sys.path.insert(0, "script"); import pq_verifiers as P; P.deploy_sh(sys.argv[1:])' "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} --chain "$C" --block0 "$G0" 2>>"$DL")" || {
                 printf '%s\n' "$PV" | grep '^\[deploy\]' || true
                 tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
                 fail pq-verifiers 1
@@ -296,9 +341,13 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
             feegate "batch $k/$NB"
             rm -f "$B"
             N0="$(cast nonce --rpc-url "$NET" "$S")"
+            onpair "batch $k/$NB"
             tb=$SECONDS
+            # --start-fresh: a rerun after a send that timed out or failed meets forge 1.9's unfinished journal of this
+            # script on this chain (cache/release/DeploySend.s.sol/<chain>/), which forge archives here instead of
+            # refusing "has unfinished operations"; the batch check below still reads this run's own receipts ($B)
             "${RF[@]}" script script/DeploySend.s.sol --sig 'run(string,uint256,uint256)' "$Q" "$lo" "$hi" \
-                --rpc-url "$NET" --broadcast --timeout "${DEPLOY_TX_TIMEOUT:-600}" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
+                --rpc-url "$NET" --broadcast --start-fresh --timeout "${DEPLOY_TX_TIMEOUT:-600}" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
             rc=0
             follow $! "batch $k/$NB" || rc=$?
             if [ "$rc" != 0 ]; then
@@ -344,8 +393,23 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         ;;
     hedera)
         : "${TX_GAS_CAP:?TX_GAS_CAP: the per-transaction gas cap of the chain, from the deploy book (owner X1)}"
-        cd "$SC/evm" && exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
-            --sender "$(cast wallet address --private-key "$PRIVATE_KEY")" "$@"
+        cd "$SC/evm"
+        export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
+        S="$(cast wallet address --private-key "$PRIVATE_KEY")"
+        # the live fork gate (KP-23) before the forge run: HSCS has no EIP-2537, so a Hedera network is refused
+        # FORK_NO_EIP2537 (NET-EVM-0006: Hedera is no deploy target), nothing sent
+        PRB="$(mktemp)"
+        script/release.sh forge build script/UAPrecompileProbe.sol >"$PRB" 2>&1 || {
+            tail -n 5 "$PRB"
+            rm -f "$PRB"
+            echo "[deploy] FAIL FORK_GATE_PROBE_MISSING: the probe's build failed, nothing sent"
+            exit 1
+        }
+        rm -f "$PRB"
+        python3 -I script/fork_live_gate.py "$NET" --from "$S" --chain "$(cast chain-id --rpc-url "$NET")" \
+            --block0 "$(cast block 0 --field hash --rpc-url "$NET")" || exit 1
+        exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
+            --sender "$S" "$@"
         ;;
     aptos) exec aptos move deploy-object --package-dir "$SC/move/aptos" --address-name scaas --profile "$NET" "$@" ;;
     sui)

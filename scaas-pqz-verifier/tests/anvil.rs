@@ -35,6 +35,9 @@ use scaas_pqz_verifier::{
     chain::Rpc, check_pins, http, pqz_key_hash, Config, Pqz, Service, PROBE_STATEMENT, VALID,
 };
 
+#[path = "../../scaas-node/tests/fork_gate/mod.rs"]
+mod fork_gate;
+
 const CHAIN_ID: u64 = 31961;
 /// anvil's first test account (its well-known key): the deployer, owner and the transfer's sender.
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
@@ -160,14 +163,24 @@ fn now() -> u64 {
         .as_secs()
 }
 
+/// The anvil on `CHAIN_ID`'s port, at [`fork_gate::hardfork`]; then the live fork gate, before any broadcast.
 async fn start_anvil() -> (Anvil, String) {
+    start_anvil_on(&fork_gate::hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start_anvil`] at `fork`: the live fork gate (spec 2026-12-21-pq-kind-path KP-23, review V-8; the node's shared
+/// helper) once the anvil answers and before the harness's first broadcast; a refusal is Err(its line and the deploy
+/// key's nonce), the anvil stopped.
+async fn start_anvil_on(fork: &str) -> Result<(Anvil, String), String> {
     let guard = ON_CHAIN_ID.lock().await;
     let child = Command::new("anvil")
         .args([
             "--chain-id",
             &CHAIN_ID.to_string(),
             "--hardfork",
-            "amsterdam",
+            fork,
             "--gas-limit",
             "200000000",
             "--code-size-limit",
@@ -192,7 +205,28 @@ async fn start_anvil() -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child, Some(guard)), rpc)
+    let a = Anvil(child, Some(guard));
+    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;
+    Ok((a, rpc))
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, review V-8): the harness refuses an anvil at osaka by the live fork gate's name,
+/// before any broadcast (the deploy key's nonce 0, read before the anvil stops); at amsterdam it passes.
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_anvil_on("osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
+    // the positive control: the same harness at amsterdam passes the gate
+    start_anvil_on("amsterdam")
+        .await
+        .unwrap_or_else(|e| panic!("amsterdam refused: {e}"));
 }
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {

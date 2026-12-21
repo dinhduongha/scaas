@@ -225,9 +225,10 @@ def _static_words(sig):
 
 
 def views(a):
-    """Every view / pure entry with static parameters of every booked contract of <net>, by eth_call on the node with
-    zero arguments (the deployed state answers): records-<net>-views.jsonl, status 1 = answered, 0 = reverted (a view
-    that needs real arguments; not counted as reached)."""
+    """Every view / pure entry with static parameters of every booked contract of <net>, by eth_call with zero arguments
+    (the deployed state answers) on the first of the run's nodes (`rpc`, then the others: a local run's PQ copy) that holds
+    the contract's code: records-<net>-views.jsonl, status 1 = answered, 0 = reverted (a view that needs real arguments;
+    not counted as reached)."""
     cov = json.load(open(os.path.join(a.out, "coverage.json")))
     lab = {lb: c for cs in cov["groups"].values() for lb, c in cs.items()}
     book = {}
@@ -237,15 +238,23 @@ def views(a):
     n = ok = 0
     with open(os.path.join(a.out, f"records-{a.net}-views.jsonl"), "w") as f:
         for addr, lb in sorted(book.items()):
-            if lb not in lab or _rpc(a.rpc, "eth_getCode", [addr, "latest"]) in ("0x", None):
-                continue  # not a contract on this node (a group's local fork is gone after its run)
+            node = next(
+                (
+                    u
+                    for u in [a.rpc] + a.more
+                    if lb in lab and _rpc(u, "eth_getCode", [addr, "latest"]) not in ("0x", None)
+                ),
+                None,
+            )
+            if node is None:
+                continue  # not a contract on these nodes (a group's local fork is gone after its run)
             for e in lab.get(lb, {}).get("entries", []):
                 w = _static_words(e["sig"]) if e["mut"] in ("view", "pure") else None
                 if w is None:
                     continue
                 n += 1
                 try:
-                    _rpc(a.rpc, "eth_call", [{"to": addr, "data": "0x" + e["sel"] + "00" * 32 * w}, "latest"])
+                    _rpc(node, "eth_call", [{"to": addr, "data": "0x" + e["sel"] + "00" * 32 * w}, "latest"])
                     st = 1
                 except RuntimeError:
                     st = 0
@@ -451,6 +460,7 @@ def main():
     p = sp.add_parser("views")
     p.add_argument("net")
     p.add_argument("rpc")
+    p.add_argument("more", nargs="*")  # the run's other nodes (a local run's PQ copy)
     p = sp.add_parser("table")
     p.add_argument("--net", action="append", default=[])
     p.add_argument(

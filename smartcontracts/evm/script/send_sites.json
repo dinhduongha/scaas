@@ -1,0 +1,581 @@
+{
+  "description": "The send sites of the repository and the live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 2): every place outside legacy/ that broadcasts a forge script or sends a raw or signed transaction to an EVM chain, keyed by its path and the stripped text of the matched line (count: how often that text occurs in the file). The scan's patterns and its scope are in script/test_send_sites.py. Each site is on exactly one list: `gated` (names the entry whose gate it passes before it sends), `calls only` (sends to contracts already deployed and creates none) or `no deploy target` (no chain takes a deploy behind it). A `dirs` row puts every site under that directory (a path from the repository root, review A-7) on its list. UNAUDITED.",
+  "dirs": [
+    {
+      "dir": "runs",
+      "list": "no deploy target",
+      "reason": "a run record's own harness: its throwaway chain or a past one-off run (the spec's harnesses under runs/, the osaka regimes of the EIP-8037 probe among them)"
+    },
+    {
+      "dir": "smartcontracts/evm/runs",
+      "list": "no deploy target",
+      "reason": "a run record's own harness: the past testnet resets' one-off scripts and the EIP-8037 probe's throwaway chains"
+    },
+    {
+      "dir": "clients/scaas-sdk/runs",
+      "list": "no deploy target",
+      "reason": "a run record's own harness: the SDK's past M20 run on a throwaway Nethermind copy"
+    }
+  ],
+  "sites": [
+    {
+      "path": "clients/pqchat-core/tests/common/chain.rs",
+      "line": "\"--broadcast\",",
+      "count": 1,
+      "list": "gated",
+      "entry": "the pqchat-core anvil harness (tests/common/chain.rs)",
+      "test": "clients/pqchat-core/tests/chain_chainstore.rs::fork_gate_refuses_osaka",
+      "positive": "the chain tests' own runs at amsterdam (gate pqc-chain; local, plan Task 21)"
+    },
+    {
+      "path": "clients/pqvault-core/tests/e2e.rs",
+      "line": "\"--broadcast\",",
+      "count": 2,
+      "list": "gated",
+      "entry": "the pqvault-core anvil harness (tests/e2e.rs)",
+      "test": "clients/pqvault-core/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam (local, plan Task 21)"
+    },
+    {
+      "path": "clients/scaas-rpc/src/evm.rs",
+      "line": "\"eth_sendRawTransaction\",",
+      "count": 1,
+      "list": "calls only",
+      "reason": "the network crate's production sender: signed operations to deployed contracts, no creation"
+    },
+    {
+      "path": "clients/scaas-rpc/tests/anvil.rs",
+      "line": "\"eth_sendRawTransaction\",",
+      "count": 2,
+      "list": "calls only",
+      "reason": "transfers on its own anvil, no creation"
+    },
+    {
+      "path": "clients/scaas-rpc/tests/evm_fakes.rs",
+      "line": "Some(\"eth_sendRawTransaction\") => answer.clone(),",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/scaas-rpc/tests/evm_fakes.rs",
+      "line": "Some(\"eth_sendRawTransaction\") => json!({\"result\": format!(\"{:#x}\", alloy::primitives::keccak256(",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/scaas-rpc/tests/evm_fakes.rs",
+      "line": "Some(\"eth_sendRawTransaction\") => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/scaas-sdk/tests/common/anvil.rs",
+      "line": "\"--broadcast\",",
+      "count": 1,
+      "list": "gated",
+      "entry": "the scaas-sdk anvil harness (tests/common/anvil.rs)",
+      "test": "clients/scaas-sdk/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "the SDK's and the CLI's e2e runs at amsterdam (gates sdk-e2e, cli-e2e; local)"
+    },
+    {
+      "path": "clients/scaas-sdk/tests/common/fake_chain.rs",
+      "line": "\"eth_sendRawTransaction\" => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/scaas-sdk/tests/public_wraps.rs",
+      "line": "\"eth_sendRawTransaction\" => {",
+      "count": 2,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/scaas-sdk/tests/public_wraps.rs",
+      "line": "\"eth_sendRawTransaction\" | \"eth_getTransactionReceipt\" if s.deaf => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "clients/ua-rs/tests/pqz_read.rs",
+      "line": "\"eth_sendTransaction\",",
+      "count": 1,
+      "list": "calls only",
+      "reason": "a call to a token on its own anvil, whose code it sets by anvil_setCode; no creation"
+    },
+    {
+      "path": "docker/e2e.py",
+      "line": "*hfs, hd = [E.rpc(\"eth_sendRawTransaction\", [r]) for r in raws]",
+      "count": 1,
+      "list": "calls only",
+      "reason": "its own raw sends to the contracts deploy.sh evm deployed (its deploy is deploy.sh evm's site)"
+    },
+    {
+      "path": "docker/e2e.py",
+      "line": "return E.rpc(\"eth_sendRawTransaction\", [raw_tx(E, sender, to, data, gas)])",
+      "count": 1,
+      "list": "calls only",
+      "reason": "its own raw sends to the contracts deploy.sh evm deployed (its deploy is deploy.sh evm's site)"
+    },
+    {
+      "path": "pqz-core/nethermind/chain/e2e.py",
+      "line": "h = rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
+      "count": 1,
+      "list": "gated",
+      "entry": "pqz-core/nethermind/chain/e2e.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::copy_e2e_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
+    },
+    {
+      "path": "pqz-core/pqzl/params/p16k/xcheck/xcheck7622.py",
+      "line": "h = rpc(\"eth_sendRawTransaction\", \"0x\" + raw.hex())",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a parameter record's one-off measurement harness (plan 5h Task 7b), a run record like those under runs/: it deploys its gas harness, never a release"
+    },
+    {
+      "path": "pqz-core/research/code-review-2026-11-15/watchdog_drill.sh",
+      "line": "cast send --async --private-key \"$PK\" --rpc-url http://127.0.0.1:18545 --gas-limit 300000 \\",
+      "count": 1,
+      "list": "calls only",
+      "reason": "a research drill's call to a precompile address on a local copy; no creation"
+    },
+    {
+      "path": "scaas-node/src/adapters/hedera.rs",
+      "line": "\"eth_sendRawTransaction\" => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the test module's stub relay: no chain behind it"
+    },
+    {
+      "path": "scaas-node/src/chain.rs",
+      "line": "let _pending = self.primary().send_raw_transaction(raw).await?;",
+      "count": 1,
+      "list": "calls only",
+      "reason": "the node's production sender: signed jobs to deployed contracts, no creation"
+    },
+    {
+      "path": "scaas-node/src/submit.rs",
+      "line": "\"eth_sendRawTransaction\" => {",
+      "count": 1,
+      "list": "calls only",
+      "reason": "the node's submit lanes (here their test stub): jobs to deployed contracts, no creation"
+    },
+    {
+      "path": "scaas-node/src/submit.rs",
+      "line": "\"eth_sendRawTransaction\" if e.send_down => Err(err(-32000, \"upstream timeout\", None)),",
+      "count": 1,
+      "list": "calls only",
+      "reason": "the node's submit lanes (here their test stub): jobs to deployed contracts, no creation"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": "\"--broadcast\",",
+      "count": 3,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": ".send_transaction(",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": ".send_transaction(TransactionRequest::default().to(to).input(data.into()))",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": ".send_transaction(TransactionRequest::default().with_deploy_code(code))",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": ".send_transaction(tx)",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": "async move { peer.send_transaction(tx).await.unwrap() }",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e.rs",
+      "line": "p.send_transaction(tx)",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
+    },
+    {
+      "path": "scaas-node/tests/e2e_hedera.rs",
+      "line": "\"--broadcast\",",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)",
+      "test": "scaas-node/tests/e2e_hedera.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (local, plan Task 21)"
+    },
+    {
+      "path": "scaas-node/tests/e2e_hedera.rs",
+      "line": "p.send_transaction(TransactionRequest::default().to(to).input(input.into()))",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)",
+      "test": "scaas-node/tests/e2e_hedera.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (local, plan Task 21)"
+    },
+    {
+      "path": "scaas-node/tests/e2e_ua_portable_soroban.rs",
+      "line": "\"--broadcast\",",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)",
+      "test": "scaas-node/tests/e2e_ua_portable_soroban.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (smartcontracts/soroban/scripts/e2e-ua-portable-local.sh; local, plan Task 21)"
+    },
+    {
+      "path": "scaas-node/tests/e2e_ua_portable_soroban.rs",
+      "line": ".send_transaction(",
+      "count": 1,
+      "list": "gated",
+      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)",
+      "test": "scaas-node/tests/e2e_ua_portable_soroban.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (smartcontracts/soroban/scripts/e2e-ua-portable-local.sh; local, plan Task 21)"
+    },
+    {
+      "path": "scaas-pqz-verifier/tests/anvil.rs",
+      "line": "\"--broadcast\",",
+      "count": 1,
+      "list": "gated",
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
+    },
+    {
+      "path": "scaas-pqz-verifier/tests/anvil.rs",
+      "line": ".send_transaction(TransactionRequest::default().to(to).input(data.into()))",
+      "count": 1,
+      "list": "gated",
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
+    },
+    {
+      "path": "scaas-pqz-verifier/tests/anvil.rs",
+      "line": ".send_transaction(TransactionRequest::default().with_deploy_code(code))",
+      "count": 1,
+      "list": "gated",
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
+    },
+    {
+      "path": "scripts/e2e-public-wraps.sh",
+      "line": "forge_logs --sig 'wraps()' --broadcast --slow --sender \"$SENDER\"",
+      "count": 1,
+      "list": "gated",
+      "entry": "deploy.sh evm (the script runs it first on the same chain)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam)"
+    },
+    {
+      "path": "scripts/e2e-zether.sh",
+      "line": "forge_logs --broadcast --slow --sender \"$SENDER\"",
+      "count": 1,
+      "list": "gated",
+      "entry": "deploy.sh evm (the script runs it first on the same chain)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam)"
+    },
+    {
+      "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
+      "line": "answers = [n(\"eth_sendRawTransaction\", [raw]) for n in G.recipients(nodes, *pair, say=say)]",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
+      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
+    },
+    {
+      "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
+      "line": "raise StoreError(\"CHATSTORE_SEND: a node answered eth_sendRawTransaction with no hash\") from None",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
+      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
+    },
+    {
+      "path": "smartcontracts/evm/script/forkcheck.py",
+      "line": "if e.code not in RETRY_STATUS or attempt == RETRIES or method == \"eth_sendRawTransaction\":",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the transport's retry rule (review R3-E-10): a signed transaction posted once, never again; no send of its own"
+    },
+    {
+      "path": "smartcontracts/evm/script/forkcheck.py",
+      "line": "a = rpc(\"eth_sendTransaction\", [dict(tx, **{\"from\": frm, \"gas\": hex(gas)})])",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "check (4): the backup's own throwaway anvil at an older fork, no deploy runs it (owner ruling 3, 2026-12-21)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/mldsa_on_pqz.py",
+      "line": "argv + [\"--rpc-url\", E.RPC, \"--broadcast\", \"--slow\", \"--skip-simulation\", \"--sender\", sd.addr],",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/mldsa_on_pqz.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::mldsa_on_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/pq.py",
+      "line": "if method == \"eth_sendRawTransaction\":",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/pq.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::pq_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/pqzkeys.sh",
+      "line": "script/release.sh forge script script/onchain/$SCR.s.sol --tc \"$tc\" --sig \"$sig\" --rpc-url \"$RPC\" --broadcast $SLOW \\",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/pqzkeys.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/rescue.sh",
+      "line": "forge script script/DeployRescueVault.s.sol --rpc-url \"$RPC\" --broadcast --slow --private-key \"$PRIVATE_KEY\" \\",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/rescue.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/run.sh",
+      "line": "ONCHAIN_NET=$net forge script \"script/onchain/$g.s.sol\" --rpc-url \"$RPC\" --broadcast $SLOW \\",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/run.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/sched.py",
+      "line": "hs.append((g, a, v, E.rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])))",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/sched.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::sched_fund_gated",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_sender_on_anvil (its sender's gate at amsterdam; local)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/test_mldsa_on.py",
+      "line": "i = argv.index(\"--broadcast\")",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a test reading a command line it was handed: no chain"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/wraplimits.sh",
+      "line": "--rpc-url \"$RPC\" --broadcast $SLOW --sender \"$SENDER\" --disable-code-size-limit >\"$T/$p.log\" 2>&1 || rc=$?",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/wraplimits.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/zether.sh",
+      "line": "fs \"$f\" \"$l\" --tc \"$b\" --sig 'more()' --broadcast $SLOW --sender \"$SENDER\" || rc=1",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/zether.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/zether.sh",
+      "line": "{ fs script/onchain/build/ZetherRegE2E.s.sol \"$OUTD/zether-reg-$NET.log\" --broadcast $SLOW --sender \"$SENDER\" &&",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/zether.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/onchain/zetherpool.sh",
+      "line": "--sig \"$SIG\" --rpc-url \"$RPC\" --ffi --disable-code-size-limit --broadcast $SLOW --sender \"$SENDER\" >>\"$L\" 2>&1 || rc=1",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/onchain/zetherpool.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
+    },
+    {
+      "path": "smartcontracts/evm/script/pq_verifiers.py",
+      "line": "took.append(n(\"eth_sendRawTransaction\", [raw]))",
+      "count": 1,
+      "list": "gated",
+      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate); every node identified again right before its own send (reviews R2-E-8, R3-E-10)",
+      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
+      "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
+    },
+    {
+      "path": "smartcontracts/evm/script/pqz/e2e.py",
+      "line": "raw = method == \"eth_sendRawTransaction\"",
+      "count": 1,
+      "list": "gated",
+      "entry": "e2e.py's transport: every raw send of its Sender and of the funding calls (sched.py, public_wraps_e2e.py)",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::e2e_send_reidentified",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_send_reidentified (the control)"
+    },
+    {
+      "path": "smartcontracts/evm/script/pqz/e2e.py",
+      "line": "h = rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/pqz/e2e.py and the entries that import its sender",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::e2e_run_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
+    },
+    {
+      "path": "smartcontracts/evm/script/pqz/public_wraps_e2e.py",
+      "line": "hx = E.rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
+      "count": 1,
+      "list": "gated",
+      "entry": "script/pqz/public_wraps_e2e.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::public_wraps_gated",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_sender_on_anvil (its sender's gate at amsterdam; local)"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
+      "line": "if method == \"eth_sendRawTransaction\":  # the same bytes again: the same hash, applied once",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
+      "line": "sends = [n.calls.count(\"eth_sendRawTransaction\") for n in nodes]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's count of sends: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
+      "line": "num = liar(ch, eth_sendRawTransaction=5)",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_fork_live_gate.py",
+      "line": "SENDS = (\"eth_sendRawTransaction\", \"eth_sendTransaction\")",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the gate's tests over the counting RPC stub: the names of the send methods it asserts no node saw"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_forkcheck.py",
+      "line": "if method == \"eth_sendTransaction\":",
+      "count": 2,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "sent = len([m for m, _ in n.calls if m == \"eth_sendRawTransaction\"])",
+      "count": 2,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "if method == \"eth_sendRawTransaction\":",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "raws = [[p[0] for m, p in n.calls if m == \"eth_sendRawTransaction\"] for n in nodes]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "sends = [sum(m == \"eth_sendRawTransaction\" for m, _ in n.calls) for n in nodes]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "raw = [bytes.fromhex(p[0][2:]) for m, p in n.calls if m == \"eth_sendRawTransaction\"]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_deploybook.py",
+      "line": "assert \"--broadcast\" in cmd and \"--start-fresh\" in cmd, cmd",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "reads deploy.sh's text: sends nothing"
+    },
+    {
+      "path": "smartcontracts/scripts/deploy.sh",
+      "line": "--rpc-url \"$NET\" --broadcast --start-fresh --timeout \"${DEPLOY_TX_TIMEOUT:-600}\" \"${Z[@]}\" --sender \"$S\" \"$@\" >>\"$DL\" 2>&1 &",
+      "count": 1,
+      "list": "gated",
+      "entry": "deploy.sh evm (a first deploy and UA_GEN_BOOK)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam); test_fork_live_gate.py::deploy_sh_cases (local)"
+    },
+    {
+      "path": "smartcontracts/scripts/deploy.sh",
+      "line": "exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url \"$NET\" --broadcast --slow --disable-code-size-limit \\",
+      "count": 1,
+      "list": "gated",
+      "entry": "deploy.sh hedera",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam); test_fork_live_gate.py::deploy_sh_cases (local)"
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Group `mldsaalt` (round 3zh, owner 2026-11-15, MD-8): script/onchain/MldsaAlt.s.sol, a throwaway gen-1 UA registry built by
-# DeployBase in the OPPOSITE `MLDSA_PRECOMPILE` mode of the target's main deploy (its deploy JSON's `mldsa_precompile`; a book
-# from before 3zh: `on`), with its own DEPLOY_SALT per run (F-10), and the same ML-DSA cases (cache parts, register, verify, the
+# DeployBase in the OPPOSITE `MLDSA_PRECOMPILE` mode of the target's main deploy (its deploy JSON's `mldsa_precompile`, on or
+# off; pq-kind-path KP-20: a deploy on its profile's pqPaths, or a field missing, refused by name), with its own DEPLOY_SALT
+# per run (F-10), and the same ML-DSA cases (cache parts, register, verify, the
 # UAKeyNotCached refusals; on a precompile the cache's UAKeyCache refusal) and, FP-11, both flags flipped: the five PQ verify
 # kinds (script/onchain/mldsaalt.py). For `on`, script/pq_verifiers.py (PQ_VERIFIERS=kinds) sends the wrappers first with that
 # salt (FP-9: those the chain profile lists as active), a skip printed per kind without one; where it lists none (anvil)
@@ -13,7 +14,12 @@ set -eu
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 mkdir -p "$OUTD"
 L=$OUTD/mldsaalt-$NET.log
-main=$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print(d.get("mldsa_precompile", "on"), d.get("fndsa_precompile", "on"))' "$DEPLOY_JSON")
+# pq-kind-path KP-20: each field on or off; a deploy on its profile's pqPaths (profile) is refused PQ_FLAG_WITH_PATHS, a
+# missing field PQ_FLAG_FIELD, before anything is sent
+main=$(python3 -I script/onchain/mldsaalt.py --main "$DEPLOY_JSON") || {
+    echo "[$NET/mldsaalt] FAIL: the main deploy's flag fields refused (above); nothing sent"
+    exit 1
+}
 # both flags flipped (fndsa-precompile FP-11), script/onchain/mldsaalt.py; deploy sets (owner 2026-11-16: option 2, one chain,
 # two deploy sets): on a chain with both sets the on side is the set mldsa-on itself, checked by real transactions (a forge
 # script is refused against it in its simulation: no PQ precompile in forge's EVM); the forge matrix's set mldsa-off runs

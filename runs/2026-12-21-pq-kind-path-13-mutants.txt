@@ -1,0 +1,5 @@
+# 13 mutants at commit 1a14b4d1c (name | outcome | test)
+probe-ignored | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/UADeploy.t.sol --match-test test_kp17_zether_no_eip2537_named
+zether-kind-whatever-probe | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/UADeploy.t.sol --match-test test_kp17_zether_no_eip2537_named
+refusal-after-factory | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/UADeploy.t.sol --match-test test_kp17_zether_no_eip2537_named
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

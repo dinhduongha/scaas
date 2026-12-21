@@ -19,7 +19,9 @@
 # pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay; at a set with a pool its rows: pqz-pool-vectors
 # --check, pqz_kat.py --check --pool, the offchain and wasm32 pool rows, op 13's merkle-op.json among them; at every set
 # the Falcon vector file: fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py), the pqz-ffi job (tests, symbol scans, native =
-# wasm32 digests), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
+# wasm32 digests), ct-pool (the pool hash's constant-time check, ffi/runs/ct-pool-hash.sh: memcheck over the export's six
+# instances, 0 secret-dependent reports, every verdict as expected; at every set, n2816-kmax65536 included: every build
+# carries the three pool sets; PQZ L2 Task 4b re-review R1-1), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
 # STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (one per pool op, op 13 included, and
 # the Falcon export's and the fndsa512-multi verifier's; build, then
 # <fuzz-seconds> per target, default 60), and the Rust PQZL core pqzl/rust (step rust: its tests with the C oracle and
@@ -266,6 +268,8 @@ else
     step vectors ffi/vectors/run.sh "gate-$L"
     step ffi ffi/run.sh "gate-$L"
 fi
+# not under cth's PQZH condition: the pool hash is in every build (Task 4b); a core_only set builds no pqz-ffi
+if [ "$CORE_ONLY" = True ]; then skip ct-pool core_only; else step ct-pool ffi/runs/ct-pool-hash.sh "gate-$L" "$PQZ_SET"; fi
 step rust rust
 if [ "$CORE_ONLY" = True ]; then skip cargo core_only; else step cargo cargo_tests; fi
 if [ "$PQZH" = True ]; then step xcheck xcheck; else skip xcheck "$NOPQZH"; fi

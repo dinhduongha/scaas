@@ -4,7 +4,7 @@
 #                  once, in the n2304-kmax4096 cell (the committed set, so its at-set run is the default-set `forge test`):
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
-#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  FORK_GATE_ANVIL=1 python3 script/test_*.py (their anvil cases too); forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; python3 -I script/zether/gen_poseidon_sol.py --check;
 #                  python3 -I test/zether/pool/harness/gen_test_keys.py --check;
 #                  (clients/ua-rs) cargo build --locked --release --example zether_pool_history --features zether,vectors,signers, then
@@ -63,7 +63,7 @@
 #                  provisional-rows.py, check-provisional-ids.py, copy-genesis.py --check (fndsa-precompile FP-4) and
 #                  smartcontracts/evm/script/onchain/copygen.py --check (the fndsaMulti placeholder refusal, spec §9 item 21);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); ffi --test pool_hash at n2816-kmax65536 (--no-default-features --features pqzl-rust,set-n2816-kmax65536: the pool hash in the build without PQZH, PQP-0126); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
 #                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
@@ -83,7 +83,8 @@
 #                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
-#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py;
+#                  python3 -I smartcontracts/evm/script/test_send_sites.py (the send sites, KP-23); python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_vector_refusals.py; python3 scripts/vector_refusals.py --check (RFP-0008);
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 docker/test_bundle.py static (the node + verifier bundle's static tests, ARCH-POS-0045: docker compose config only, no build);
@@ -97,7 +98,8 @@
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
-#   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
+#   clients/clientkeys:    npm ci --ignore-scripts; npm test; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
+#                          KP-22, the precompile edge rows over this job's noble); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
 #   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
@@ -514,12 +516,14 @@ jobs:
       - name: forge build (scaas-testnet profile)
         if: matrix.set == 'n2304-kmax4096'
         run: FOUNDRY_PROFILE=scaas-testnet forge build
-      # the deploy tooling's own tests (script/test_*.py, offline) and NET-EVM-0018's anvil runs: the fixtures at cancun with
-      # the CLZ control red, the control green at osaka and void there, PqChatStore's deploy path at cancun (review P3-7)
+      # the deploy tooling's own tests (script/test_*.py, offline; with FORK_GATE_ANVIL=1 their opt-in anvil cases too,
+      # the live fork gate's refusal tests of deploy.sh and script/onchain/'s entries, pq-kind-path review A-2) and
+      # NET-EVM-0018's anvil runs: the fixtures at cancun with the CLZ control red, the control green at osaka and void
+      # there, PqChatStore's deploy path at amsterdam under the gate (review P3-7, D-10)
       - name: script tests and the NET-EVM-0018 anvil runs
         if: matrix.set == 'n2304-kmax4096'
         run: |
-          for t in script/test_*.py; do echo "## $t"; python3 "$t" || exit 1; done
+          for t in script/test_*.py; do echo "## $t"; FORK_GATE_ANVIL=1 python3 "$t" || exit 1; done
           # the chain step's address function and test-chain list against DeployBase's (fndsa-precompile FP-9), through ffi
           forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'
           # the matrix's self-check, the deploy sets, the opposite-mode flags and the keyed gas row (fndsa-precompile FP-11)
@@ -974,6 +978,10 @@ jobs:
           scripts/vendor.sh check core
       - name: shared mutant runner self-test (review CX56 X-3)
         run: python3 -I runs/test_mutants_lib.py
+      # spec 2026-12-21-pq-kind-path KP-23: every send site on one list (a static scan); here, since a site may be added under
+      # any path (scaas-node/tests/, clients/), not only in contract-evm's script tests
+      - name: the send sites and the live fork gate (test_send_sites.py)
+        run: python3 -I smartcontracts/evm/script/test_send_sites.py
       - name: register, links, lint, diagrams (C1-C11)
         run: python3 scripts/docs_check.py check
       - name: fact ledger
@@ -1119,6 +1127,10 @@ jobs:
       # The vendored-bundle tests skip here: the bundle lives in the client repo that embeds scaas.
       - name: unit tests and vectors
         run: npm test
+      # pq-kind-path KP-22: the precompile edge rows (smartcontracts/vectors/ua/pq_precompile_edge.json) regenerated in memory
+      # with this job's pinned noble and compared byte for byte; the Falcon rows are read from vectors/fndsa/verify.json
+      - name: PQ precompile edge rows (gen_pq_edge.mjs --check)
+        run: node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check
       # As zether-prover's ZetherProverCross: the forge test signs through ffi with this job's node_modules (@noble/post-quantum),
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: ./.github/actions/foundry
@@ -1231,6 +1243,9 @@ jobs:
           # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
           # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
           (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
+          # PQP-0126 "every build computes all six": the pool hash at the build without PQZH (n2816-kmax65536, no pqzh-ligero in
+          # its tree), so a hash compiled only under feature pqzh fails a blocking check (PQZ L2 Task 4b review A-2)
+          (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)

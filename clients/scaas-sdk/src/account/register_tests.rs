@@ -848,7 +848,7 @@ fn reference_rows_cover_every_registry_write() {
             &rows,
             members,
             signers,
-            false,
+            &crate::line::PQ_VERIFY,
             0,
         )
         .map(|f| f.map(|f| (f.gas, f.regular, f.from)))
@@ -1145,9 +1145,18 @@ fn registry_margin_on_the_data_dependent_parts_only() {
             .iter()
             .map(|(e, k)| (e.to_string(), k.to_string()))
             .collect();
-        let f = crate::op::gas::registry_gas(&chain, &[], &[], &rows, 2, signers, false, 100)
-            .unwrap()
-            .unwrap();
+        let f = crate::op::gas::registry_gas(
+            &chain,
+            &[],
+            &[],
+            &rows,
+            2,
+            signers,
+            &crate::line::PQ_VERIFY,
+            100,
+        )
+        .unwrap()
+        .unwrap();
         (f.gas, f.regular)
     };
     let plain = |g: u64| g + 21_000 + 64 * 100;
@@ -1213,7 +1222,7 @@ fn registry_quote_never_below_the_m20_receipts() {
             &s.rows,
             s.members,
             &s.signers,
-            false,
+            &crate::line::PQ_VERIFY,
             cd.len(),
         )
         .unwrap()

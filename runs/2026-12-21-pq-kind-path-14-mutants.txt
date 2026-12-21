@@ -1,0 +1,7 @@
+# 14 mutants at commit 0249df34d (name | outcome | test)
+ml-path-flag-restored | killed | python3 -I script/pqz/e2e.py --self-test
+mldsaalt-missing-read-on | killed | python3 -I script/onchain/test_mldsa_on.py
+mldsa-on-missing-read-on | killed | python3 -I script/onchain/test_mldsa_on.py
+mldsaalt-refusal-removed | killed | python3 -I script/onchain/test_mldsa_on.py
+verifiers-not-installed-bad | killed | python3 -I script/onchain/verifiers.py --self-check
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

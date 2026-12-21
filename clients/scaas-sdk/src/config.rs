@@ -546,7 +546,13 @@ pub struct GasLine {
 }
 
 /// A verify row's paths.
-const GAS_VERIFY_PATHS: [&str; 3] = ["cache", "precompile", "fallback"];
+const GAS_VERIFY_PATHS: [&str; 4] = ["cache", "precompile", "fallback", GAS_SOLIDITY_PATH];
+/// The Falcon kinds, fndsa512 and fndsa1024: their verifier (`FndsaVerifier`) names a precompile or none (Solidity).
+pub(crate) const FNDSA: [u16; 2] = [0x0132, 0x0135];
+/// A Falcon verify row's verifier path without a precompile (spec 2026-12-21-pq-kind-path KP-13, A-6): at depth 0 only, never
+/// a write row's (`GasTable::parse`); a Falcon row's `path` at depth 0 is its verifier's, `precompile` or `solidity` (a row
+/// without one is a `solidity` row), deeper the line's (`op::gas::verify_row`).
+const GAS_SOLIDITY_PATH: &str = "solidity";
 /// The deepest line: `MAX_GENERATION` (16) less one.
 const GAS_DEPTH_MAX: u64 = 15;
 
@@ -865,6 +871,12 @@ impl GasTable {
             };
             // no regular part on a verify row: its gas is regular whole
             if row.per_item.as_ref().is_some_and(|p| p.regular.is_some()) {
+                return None;
+            }
+            // KP-13: `solidity` is a Falcon verifier's path, never a line's (depth > 0) nor a write's
+            if row.line.path.as_deref() == Some(GAS_SOLIDITY_PATH)
+                && !(FNDSA.contains(&row.signer) && row.line.depth == 0 && !row.line.write)
+            {
                 return None;
             }
             if rows

@@ -1,0 +1,18 @@
+# 4 mutants at commit bf679b7a3 (name | outcome | test)
+deploy-sh-evm-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-evm-gate-after-chain-step | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-gate-off-in-ua-gen-book | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-hedera-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-gate-before-set-gate | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-local-exemption | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+deploy-sh-probe-build-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_cases
+pq-verifiers-cli-gate-removed | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+gate-passed-flag-elsewhere | killed | python3 -I script/test_send_sites.py gate_passed_only_by_deploy_sh
+chatstore-local-cancun | killed | python3 -I script/test_deploy_pqchatstore.py local_runs_amsterdam
+chatstore-fork-refusal-removed | killed | python3 -I script/test_deploy_pqchatstore.py fork_gates_run_before_the_send
+chatstore-local-exemption | killed | python3 -I script/test_deploy_pqchatstore.py fork_gate_on_the_stub
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 4 mutants at commit 62ff2798e (name | outcome | test)
+pq-verifiers-cli-gate-removed | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+gate-passed-flag-elsewhere | killed | python3 -I script/test_send_sites.py no_gate_skip_argument
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

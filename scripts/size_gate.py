@@ -36,7 +36,8 @@ import sys
 
 TOKENS = {"NormalToken", "WrappedToken", "NormalZetherToken", "WrappedZetherToken", "NormalPqzToken", "WrappedPqzToken"}
 TOKEN_LIMIT, EIP170, EIP3860 = 20_480, 24_576, 49_152
-CEILING, INIT_CEILING, EIP7954 = 131_072, 262_144, 65_536
+EIP7954 = 65_536
+CEILING, INIT_CEILING = EIP7954, 2 * EIP7954  # CTR-GOV-0019 Change 2026-12-21: EIP-7954 runtime and init limits
 LIBRARY_HEAD = "0x73" + "00" * 20 + "3014"  # PUSH20 <self, filled in at deployment> ADDRESS EQ
 LINES = {
     "release": (35_386, 33_594),
@@ -276,11 +277,12 @@ if __name__ == "__main__":
         assert check({"L": s(9_000)}, {"L": 9_000}, {"L"}) == ([], [])
         assert check({"L": s(9_001)}, {"L": 9_000}, {"L"})[0]
         assert check({"L": s(9_000)}, {"L": 9_000})[1]
-        # CTR-GOV-0019: the ceiling binds with a baseline row too, runtime and init
-        assert check({"X": s(131_072)}, {"X": 131_072}) == ([], [])
-        assert check({"X": s(131_073)}, {"X": 131_073})[0]
-        assert check({"A": s(1, 262_144)}, {"A.init": 262_144}) == ([], [])
-        assert check({"A": s(1, 262_145)}, {"A.init": 262_145})[0]
+        # CTR-GOV-0019 (Change 2026-12-21): the ceiling is EIP-7954's, 65,536 B runtime and 131,072 B init,
+        # and binds with a baseline row too
+        assert check({"X": s(65_536)}, {"X": 65_536}) == ([], [])
+        assert check({"X": s(65_537)}, {"X": 65_537})[0]
+        assert check({"A": s(1, 131_072)}, {"A.init": 131_072}) == ([], [])
+        assert check({"A": s(1, 131_073)}, {"A.init": 131_073})[0]
         # T66b: the form's T-1 line is an error, its T-2 line a notice; a formed row stays a ratchet when it fits
         assert check({"M": s(35_570)}, {"M": 35_570}, (), {"M": "module"})[0] == []
         assert check({"M": s(35_571)}, {"M": 35_571}, (), {"M": "module"})[0]

@@ -80,10 +80,12 @@ contract ZetherMore is ZetherE2E {
         _wrapShieldNamed(pk, payer);
         address tb = _burner(pk, payer);
         address ta = _auditor(pk, payer);
+        address taw = _auditorWrapped(pk);
 
         string memory k = "more";
         vm.serializeAddress(k, "burner_zether_token", tb);
         vm.serializeAddress(k, "auditor_zether_token", ta);
+        vm.serializeAddress(k, "auditor_wrapped_zether_token", taw);
         vm.serializeAddress(k, "normal_zether_token", tn);
         vm.serializeAddress(k, "wrapped_zether_token", wt);
         string memory j = vm.serializeAddress(k, "underlying_erc20", und);
@@ -250,6 +252,49 @@ contract ZetherMore is ZetherE2E {
     }
 
     /// @dev The new key's proof of possession over the token's `AuditorConsent` at `epoch` (`zether-cli auditorPop`, BLS12-381).
+    /// @dev The wrapped kind's `setAuditorKey` (CTR-ZTH-0095): a WRAPPED_ZETHER token of its own on `und` (OPTIONAL auditor
+    ///      A0, bit 32, admin the sender, grantDelay 0), bit 32 granted to the sender's native id, then A1 proposed with A1's
+    ///      proof of possession: applied at once where the delay `max(noticePeriod, 0)` is 0 (locally), else checked waiting.
+    function _auditorWrapped(uint256 pk) internal returns (address tw) {
+        bytes memory y0 = _cli(
+                "keygen", string.concat('{"curve":"bls12381","key":{', _q("x", vm.toString(bytes32(XA0))), "}}")
+            )
+            .readBytes(".Y");
+        bytes memory y1 = _cli(
+                "keygen", string.concat('{"curve":"bls12381","key":{', _q("x", vm.toString(bytes32(XA1))), "}}")
+            )
+            .readBytes(".Y");
+        bytes32 uid = dep.readBytes32(".chain_uid");
+        IFactoryToken.TokenConfig memory w;
+        (w.name, w.symbol, w.decimals) = ("Zether wrapped auditor", "zwAUD", 6);
+        w.features = 1 << GovernanceBits.PAYABLE | uint256(1) << GovernanceBits.AUDITOR;
+        w.admin = bytes32(uint256(uint160(me)));
+        w.conf = _conf(); // the wrapped auditor token's conf
+        (w.conf.auditorKey, w.conf.auditorMode) = (y0, uint8(ZetherTypes.AuditorMode.OPTIONAL));
+        w.legs = new IFactoryToken.Leg[](1);
+        w.legs[0] = IFactoryToken.Leg(und, 1, 1);
+        vm.startBroadcast(pk);
+        tw = fac.createToken(
+            IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(w), keccak256(abi.encode(salt, "auditor-wrapped"))
+        );
+        IGovernance(tw).grantRole(GovernanceBits.AUDITOR, bytes32(uint256(uint160(me))), uid);
+        vm.stopBroadcast();
+        console.log(string.concat("      AUDITOR wrapped Zether token at ", vm.toString(tw)));
+        bytes memory pop = _auditorPop(XA1, tw, uid, 1);
+        vm.broadcast(pk);
+        WrappedZetherToken(payable(tw)).setAuditorKey(y1, 1, pop, uid);
+        (uint32 epoch,,,, uint8 st) = NormalZetherToken(tw).auditorState();
+        require(
+            (epoch == 1 && keccak256(NormalZetherToken(tw).auditorKey()) == keccak256(y1)) || (epoch == 0 && st == 1),
+            "AUDITOR wrapped token: setAuditorKey applied or waiting"
+        );
+        console.log(
+            epoch == 1
+                ? "ok    AUDITOR wrapped token: setAuditorKey(A1, epoch 1) applied at once (delay 0)"
+                : "ok    AUDITOR wrapped token: setAuditorKey proposed, waiting (the factory's notice period)"
+        );
+    }
+
     function _auditorPop(uint256 x, address ta, bytes32 uid, uint32 epoch) internal returns (bytes memory) {
         return _cli(
                 "auditorPop",
