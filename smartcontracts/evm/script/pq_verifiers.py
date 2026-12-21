@@ -25,9 +25,10 @@ answer, the block hash included. A read no node completes, or one without agreem
 With UA_GEN_BOOK deploy.sh does not run this step (FP-9: a later generation sends no wrapper).
   PRIVATE_KEY=<deployer> [DEPLOY_SALT=…] [FOUNDRY_OUT=out] python3 -I script/pq_verifiers.py <rpc>[,<rpc>…] [--rpc-agree]
       [--chain <id> --block0 <hash>]: an entry (KP-23): the live fork gate (fork_live_gate.py) first, always; alone on
-      the chain its first node names (the probe built into FOUNDRY_OUT), with --chain / --block0 (deploy.sh evm) on that
-      pair; the run is then bound to the gated pair: read and sent only through the nodes reporting it, another pair
-      refused FORK_GATE_CHAIN, nothing sent (review V-1, V-6)
+      the chain its first node names (the probe built into FOUNDRY_OUT), with --chain / --block0 on that pair; the run is
+      then bound to the gated pair: read and sent only through the nodes reporting it, each node's own pair checked in
+      the read too, another pair refused FORK_GATE_CHAIN, nothing sent (review V-1, V-6, R1-E-7). deploy.sh evm gates
+      the pair itself and imports `deploy_sh`, the same step bound to it without a second gate (review R1-A-9)
   PQ_VERIFIERS=kinds: the five kinds' wrappers only, no 0x0142 verifier (mldsaalt.sh, FP-11)
   python3 -I script/pq_verifiers.py address <j> <candidate> <cap>    the wrapper address of kind j (0-4) (UADeploy.t.sol)
   python3 -I script/pq_verifiers.py is-test-chain <id>...           y / n per id (UADeploy.t.sol)
@@ -147,7 +148,7 @@ def declared(p):
 
 
 def check_runtime_profile(env):
-    """KP-2 for the sender: the run-time profile through deploybook's check before any read (review A-4, D-4:
+    """KP-2 for the sender: the run-time profile through deploybook's check before any chain-step read (review A-4, D-4:
     `runtime_profile_text`, deploy.sh's own): a text that is no JSON object is PQ_PROFILE_JSON, a genesisHash that is
     not 32 bytes PQ_PROFILE_GENESIS, a malformed declaration (a repeated key included) CHAIN_ROW_PQ_PATHS."""
     try:
@@ -310,12 +311,19 @@ def simulate(call, tag, frm, init, at):
     return "ok" if F.data(r)[-40:] == at[2:].lower() and len(r) == 42 else REVERT
 
 
-def chain_read(frm, env, fl, pqz_init):
-    """The read's body: what is listed, what is there, what each creation would do; one complete JSON answer."""
+def chain_read(frm, env, fl, pqz_init, pair=None):
+    """The read's body: what is listed, what is there, what each creation would do; one complete JSON answer. Bound to
+    the gated `pair`, each node's own (chain id, block 0) in the read: another is FORK_GATE_CHAIN, a SystemExit that
+    neither failover nor the vote catches (review V-1, R1-E-7: an outvoted node stayed a send target)."""
 
     def body(call, tag, head):
         cid = F.qty(call("eth_chainId", []))
         block0 = F.data(call("eth_getBlockByNumber", ["0x0", False])["hash"])
+        if pair is not None and (cid, block0) != (pair[0], pair[1].lower()):
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: a node reads chain {cid} / {block0}, not the gated "
+                f"{pair[0]} / {pair[1]}; nothing sent"
+            )
         p = profile(cid, block0, env)
         dec = declared(p)
         if dec is not None and any(env.get(n) for n in PATH_FLAGS):
@@ -500,17 +508,12 @@ def run(nodes, key, agree=False, env=os.environ, pair=None):
 
 def _run(nodes, on, key, agree, env, pair):
     """`nodes`: the read's (under --rpc-agree the whole list, its denominator); `on`: the sends' and the later reads'."""
-    check_runtime_profile(env)  # KP-2: before any read
+    check_runtime_profile(env)  # KP-2: before any chain-step read (the gate and on_pair read first, send nothing)
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
     k142 = None if kinds_only else pqz_init()
-    r = read(nodes, agree, chain_read(E.SENDER, env, fl, k142))
-    if pair is not None and (r["chainId"], r["block0"]) != (pair[0], pair[1].lower()):
-        raise SystemExit(
-            f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: the read is of chain {r['chainId']} / {r['block0']}, not the "
-            f"gated {pair[0]} / {pair[1]}; nothing sent"
-        )
+    r = read(nodes, agree, chain_read(E.SENDER, env, fl, k142, pair))
     E.set_ctx(r["chainId"], r["block0"])
     sends = []
     want = json.load(open(os.path.join(E.K.VEC_DIR, "selftest.json")))["hash"]
@@ -594,15 +597,36 @@ def main(argv):
     if argv[:1] == ["is-test-chain"]:
         print("".join("y" if is_test_chain(int(c)) else "n" for c in argv[1:]))
         return
+    nodes, key, agree, chain, block0 = args(argv)
+    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))
+
+
+def args(argv):
+    """The command line: (nodes, key, agree, chain, block0); `--chain` or `--block0` without its value is refused, never
+    read as absent (review R1-3)."""
     if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
-    urls = [u for u in argv[0].split(",") if u]
-    nodes, key, agree = [F.http_node(u) for u in urls], int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in argv[1:]
     a = argv[1:]
-    chain, block0 = (a[a.index(o) + 1] if o in a[:-1] else None for o in ("--chain", "--block0"))
+    for o in ("--chain", "--block0"):
+        if o in a and a.index(o) + 1 >= len(a):
+            sys.exit(f"{o} needs a value")
+    chain, block0 = (a[a.index(o) + 1] if o in a else None for o in ("--chain", "--block0"))
     if (chain is None) != (block0 is None):
         sys.exit("--chain and --block0 go together")
-    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))
+    nodes = [F.http_node(u) for u in argv[0].split(",") if u]
+    return nodes, int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in a, chain, block0
+
+
+def deploy_sh(argv):
+    """deploy.sh evm's chain step (review R1-A-9: one gate per deploy): deploy.sh gated `--chain` / `--block0` itself,
+    over the same node list, earlier in the same run, so the step does not gate again; it is bound to that pair (V-1).
+    Reached only by an import (deploy.sh's `python3 -c`), as e2e.py's `run` after its own gate: no command-line argument
+    skips `main`'s gate."""
+    E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
+    nodes, key, agree, chain, block0 = args(argv)
+    if chain is None:
+        sys.exit("deploy.sh's chain step needs the gated --chain and --block0")
+    run(nodes, key, agree, pair=(int(chain), block0.lower()))
 
 
 def fork_gate(nodes, key, agree, chain=None, block0=None):

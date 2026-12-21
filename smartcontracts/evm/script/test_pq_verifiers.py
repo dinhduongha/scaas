@@ -237,6 +237,38 @@ def run_bound_to_gated_pair():
     err, sends, _ = go([Turn(Chain())], env(), False, (31337, B0))
     assert err and "FORK_GATE_CHAIN" in err and sends == [0], (err, sends)
 
+    class Fork(Node):
+        """On the pair when identified; another block 0 in the read (review R1-E-7)."""
+
+        def __call__(self, method, params):
+            if (
+                method == "eth_getBlockByNumber"
+                and params[0] == "0x0"
+                and any(m == "eth_blockNumber" for m, _ in self.calls)
+            ):
+                self.calls.append((method, params))
+                return {"result": {"hash": "0x" + "cc" * 32, "number": "0x0", "timestamp": "0x0"}}
+            return super().__call__(method, params)
+
+    # review R1-E-7: under --rpc-agree a minority node whose block 0 changes in the pinned read refuses the run by name,
+    # outside the vote, zero sends (it was outvoted and still got the signed creation)
+    c = Chain()
+    err, sends, _ = go([Node(c), Node(c), Fork(c)], env(), True, (31337, B0))
+    assert err and "FORK_GATE_CHAIN" in err and sends == [0, 0, 0], (err, sends)
+
+    class Flaky(Node):
+        """Fails its first chain id read only: unidentified, it is not on the pair."""
+
+        def __call__(self, method, params):
+            if method == "eth_chainId" and not self.calls:
+                self.calls.append((method, params))
+                return TRANSPORT
+            return super().__call__(method, params)
+
+    # review R1-2: under --rpc-agree the sends go to the nodes on the pair only, never the whole list
+    err, sends, _ = go([Node(c), Node(c), Flaky(c)], env(), True, (31337, B0))
+    assert err is None and sends == [5, 5, 0], (err, sends)
+
 
 def majority_compares_at_one_block_hash():
     """--rpc-agree: every node reads at the block number a strict majority reaches, and the complete answers, the block
@@ -365,6 +397,50 @@ def cli_alone_gated():
                 assert err is None and sent == 5, (extra, err, sent)
             assert bool(gate_calls(n)) == (want != "FORK_GATE_CHAIN"), (extra, gate_calls(n))
             assert built == [TG.OUT] * build, (extra, built)
+        # review R1-3: a trailing --chain or --block0 without its value is refused, no call (it read as absent and the
+        # run gated on the first node's chain)
+        for extra in (["--chain"], pair[:3]):
+            n = Sender()
+            P.F.http_node = lambda url, n=n: n
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    P.main(["http://stub"] + extra)
+                err = None
+            except SystemExit as x:
+                err = str(x.code)
+            assert err and "needs a value" in err and n.calls == [], (extra, err)
+        # review R1-A-9: one gate per deploy. The command line on the pair: one probe and two estimates; deploy.sh's
+        # chain step (`deploy_sh`, after deploy.sh's own gate on that pair): none, bound to the pair (another refused)
+        probes = lambda n: (  # noqa: E731
+            len([m for m, p in n.calls if m == "eth_call" and "to" not in p[0]]),
+            len([m for m, p in n.calls if m == "eth_estimateGas" and "to" not in p[0]]),
+        )
+        for run, extra, want, gate in (
+            (P.main, pair, None, (1, 2)),
+            (P.deploy_sh, pair, None, (0, 0)),
+            (P.deploy_sh, ["--chain", "1", "--block0", B0], "FORK_GATE_CHAIN", (0, 0)),
+            (P.deploy_sh, [], "needs the gated", (0, 0)),
+        ):
+            n = Sender()
+            P.F.http_node = lambda url, n=n: n
+            E.FAILS.clear()
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    run(["http://stub"] + extra)
+                err = None
+            except SystemExit as x:
+                err = str(x.code)
+            sent = len([m for m, _ in n.calls if m == "eth_sendRawTransaction"])
+            assert (err is None) == (want is None) and (want or "") in (err or ""), (run.__name__, extra, err)
+            assert sent == (5 if want is None else 0) and probes(n) == gate, (run.__name__, extra, sent, probes(n))
+        # deploy.sh evm: its gate on the pair once, then the chain step through `deploy_sh` on the same pair, never the
+        # command line (which would gate a second time)
+        sh = open(os.path.join(HERE, "..", "..", "scripts", "deploy.sh")).read()
+        evm = 'script/fork_live_gate.py "${TX_CAP_NODES:-$NET}"'  # the evm arm's (the hedera arm gates its own)
+        gate_at, step_at = sh.index(evm), sh.index('P.deploy_sh(sys.argv[1:])\' "${TX_CAP_NODES:-$NET}"')
+        assert sh.count(evm) == 1 and gate_at < step_at, "deploy.sh: one gate, before the step"
+        assert 'script/pq_verifiers.py "' not in sh, "deploy.sh runs the chain step's command line (a second gate)"
+        assert '--chain "$C" --block0 "$G0" 2>>"$DL"' in sh[step_at:], "deploy.sh: the step not on the gated pair"
     finally:
         P.F.http_node, P.FG.build_probe, E.OUT_DIR = held[0], held[1], held[-1]
         for k, v in zip(keys, held[2:-1]):

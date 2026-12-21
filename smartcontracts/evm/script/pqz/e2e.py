@@ -893,6 +893,7 @@ def require_release_gas(name):
 
 
 GATED = []  # the run's RPC once the live fork gate passed on it
+PAIR = {}  # RPC -> the (chain id, block 0 hash) its gate passed on: the chain step is bound to it (review R1-E-7)
 
 
 def fork_gate(addr):
@@ -902,11 +903,15 @@ def fork_gate(addr):
     refusal ends the run by name, nothing sent."""
     if RPC in GATED:
         return
-    try:
-        log(FG.entry([FC.http_node(RPC)], addr, OUT_DIR))
+    nodes = [FC.http_node(RPC)]
+    try:  # FG.entry's steps, keeping the pair
+        cid, b0 = FG.first_chain(nodes)
+        FG.build_probe(OUT_DIR)
+        log(FG.gate(nodes, addr, False, cid, b0, OUT_DIR))
     except FG.Refused as e:
         raise SystemExit(f"[fork-gate] FAIL {e}") from None
     GATED.append(RPC)
+    PAIR[RPC] = (cid, b0.lower())
 
 
 class Sender:
@@ -2072,7 +2077,7 @@ def run(kd, kr, ke):
     # 0x0142 below), then FP-9's per-kind rule through its address function (ml_path): never a fixed address
     import pq_verifiers as PV  # noqa: E402  (here: it imports this module by name)
 
-    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"))
+    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"), PAIR[RPC])  # the gated pair
     sd.nonce = int(rpc("eth_getTransactionCount", [sd.addr, "pending"]), 16)  # the sender's creations went first
     ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
     prof = PV.profile(chain, g["hash"], os.environ)

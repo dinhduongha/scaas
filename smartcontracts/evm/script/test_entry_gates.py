@@ -56,11 +56,14 @@ def stubbed(per_byte):
     F.http_node, G.build_probe = (lambda url: n), (lambda out: None)
     E.rpc, E.OUT_DIR, E.RPC, E.pin_release = rpc, TG.OUT, STUB, (lambda *a: None)
     E.GATED.clear()
+    pairs = dict(E.PAIR)
     try:
         yield n
     finally:
         F.http_node, G.build_probe, E.rpc, E.OUT_DIR, E.RPC, E.pin_release = held[:6]
         E.GATED[:] = held[6]
+        E.PAIR.clear()
+        E.PAIR.update(pairs)
 
 
 def refused(fn, n):
@@ -95,6 +98,11 @@ def e2e_sender_gated_once():
         with contextlib.redirect_stdout(io.StringIO()):
             E.Sender(1), E.Sender(2)
         assert len([m for m in gate_calls(n) if m == "eth_estimateGas"]) == 2, gate_calls(n)
+        # review R1-E-7: the gated pair kept, and e2e.py's chain step (run's `PV.run`) bound to it
+        assert E.PAIR[STUB] == (31337, "0x" + "b0" * 32), E.PAIR
+    src = open(os.path.join(HERE, "pqz", "e2e.py")).read()
+    step = [x for x in src.splitlines() if "PV.run(" in x]
+    assert len(step) == 1 and step[0].rstrip().split("#")[0].rstrip().endswith(", PAIR[RPC])"), step
 
 
 def public_wraps_gated():

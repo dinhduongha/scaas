@@ -184,8 +184,9 @@ case "$FAMILY" in
         # after set-gate and before anything else of the run (both arms of UA_GEN_BOOK): EIP-2537 and EIP-8037 on the chain
         # itself, over the chain step's node list, on the chain NET names, the probe built into FOUNDRY_OUT by this run's
         # release build first; no key exempt. A refusal (FORK_NO_EIP2537, FORK_NO_EIP8037) stops here: nothing sent, the
-        # book untouched. The chain step below, an entry of its own, gates again on the same pair (review V-6: no argument
-        # skips its gate) and is bound to it (review V-1: it reads and sends only through the nodes on this pair)
+        # book untouched. The chain step below runs under this gate, bound to its pair (review V-1: it reads and sends only
+        # through the nodes on this pair), and does not gate again (review R1-A-9: once here per deploy); run alone, its
+        # command line always gates (review V-6: no argument skips it)
         PRB="$(mktemp)"
         "${RF[@]}" build script/UAPrecompileProbe.sol >"$PRB" 2>&1 || {
             tail -n 5 "$PRB"
@@ -279,7 +280,9 @@ case "$FAMILY" in
             feegate pq-verifiers
             say "pq-verifiers start"
             "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} --chain "$C" --block0 "$G0" 2>>"$DL")" || {
+            # review R1-A-9: one gate per deploy, the one above; the step (pq_verifiers.deploy_sh, by import, as e2e.py's run)
+            # is bound to the pair gated there (V-1), over the same node list; its command line alone always gates
+            PV="$(python3 -I -c 'import sys; sys.path.insert(0, "script"); import pq_verifiers as P; P.deploy_sh(sys.argv[1:])' "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} --chain "$C" --block0 "$G0" 2>>"$DL")" || {
                 printf '%s\n' "$PV" | grep '^\[deploy\]' || true
                 tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
                 fail pq-verifiers 1

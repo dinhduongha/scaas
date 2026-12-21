@@ -502,8 +502,10 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   the listed nodes. An entry that knows its chain passes `--chain` and `--block0`: a node reporting another chain id
   or block 0 refuses the run, `FORK_GATE_CHAIN`, before either check, and under `--rpc-agree` a node whose identity
   read fails gives no verdict while the denominator stays the full list. The chain step is bound to the pair
-  `deploy.sh` gated: it gates again on it and refuses a read or a node of another pair by the same name before any
-  send. A missing probe artifact, or a failed build of it, is `FORK_GATE_PROBE_MISSING`, never a pass (review D-5).
+  `deploy.sh` gated, which gates once per deploy (`pq_verifiers.deploy_sh`, imported, gates no second time; the
+  step's command line run alone always gates): each node's own pair is checked in the read, and a node or a read of
+  another pair refuses the run by the same name, outside failover and the vote, before any send. A missing probe
+  artifact, or a failed build of it, is `FORK_GATE_PROBE_MISSING`, never a pass (review D-5).
 - **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
   `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe
   ([zether.md](../contracts/zether.md#zether-no-eip2537)). The Change of 2026-11-30 above is unchanged, and this is

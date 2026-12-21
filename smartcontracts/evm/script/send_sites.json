@@ -444,7 +444,7 @@
       "line": "took = [n(\"eth_sendRawTransaction\", [raw]) for n in nodes]",
       "count": 1,
       "list": "gated",
-      "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone",
+      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate)",
       "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
       "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
     },
@@ -497,7 +497,7 @@
     {
       "path": "smartcontracts/evm/script/test_pq_verifiers.py",
       "line": "sent = len([m for m, _ in n.calls if m == \"eth_sendRawTransaction\"])",
-      "count": 1,
+      "count": 2,
       "list": "no deploy target",
       "reason": "the counting RPC stub: no chain behind it"
     },
