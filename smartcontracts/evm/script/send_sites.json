@@ -478,7 +478,7 @@
     },
     {
       "path": "smartcontracts/evm/script/test_pq_verifiers.py",
-      "line": "assert not [m for m, _ in n.calls if m == \"eth_sendRawTransaction\"]",
+      "line": "sent = len([m for m, _ in n.calls if m == \"eth_sendRawTransaction\"])",
       "count": 1,
       "list": "no deploy target",
       "reason": "the counting RPC stub: no chain behind it"

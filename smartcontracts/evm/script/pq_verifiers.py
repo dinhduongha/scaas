@@ -24,8 +24,10 @@ answer, the block hash included. A read no node completes, or one without agreem
 `PQ_PROBE_FAILED` names only a revert a read returned. A creation is signed once and the same bytes go to every node.
 With UA_GEN_BOOK deploy.sh does not run this step (FP-9: a later generation sends no wrapper).
   PRIVATE_KEY=<deployer> [DEPLOY_SALT=…] [FOUNDRY_OUT=out] python3 -I script/pq_verifiers.py <rpc>[,<rpc>…] [--rpc-agree]
-      run alone it is an entry (KP-23): the live fork gate (fork_live_gate.py) first, the probe built into FOUNDRY_OUT;
-      `--fork-gate-passed`, deploy.sh evm's alone, says the run passed it there
+      [--chain <id> --block0 <hash>]: an entry (KP-23): the live fork gate (fork_live_gate.py) first, always; alone on
+      the chain its first node names (the probe built into FOUNDRY_OUT), with --chain / --block0 (deploy.sh evm) on that
+      pair; the run is then bound to the gated pair: read and sent only through the nodes reporting it, another pair
+      refused FORK_GATE_CHAIN, nothing sent (review V-1, V-6)
   PQ_VERIFIERS=kinds: the five kinds' wrappers only, no 0x0142 verifier (mldsaalt.sh, FP-11)
   python3 -I script/pq_verifiers.py address <j> <candidate> <cap>    the wrapper address of kind j (0-4) (UADeploy.t.sol)
   python3 -I script/pq_verifiers.py is-test-chain <id>...           y / n per id (UADeploy.t.sol)
@@ -454,24 +456,52 @@ def pqz_init():
     return creation("PqzKeyVerifier") + args
 
 
-def run(nodes, key, agree=False, env=os.environ):
-    """The chain step over `nodes`. E.rpc is the caller's again when it ends, however it ends: an importer's own wrapper
-    (pq.py's and pqzpool.py's records) keeps reading what follows."""
+def on_pair(nodes, pair):
+    """Review V-1 (KP-23, ARCH-POS-0015): the nodes that report the gated (chain id, block 0); a node reporting another
+    chain refuses the run (FORK_GATE_CHAIN, as the gate), one whose identity read fails is left out. No pair: every node."""
+    if pair is None:
+        return nodes
+    on = []
+    for i, n in enumerate(nodes):
+        same = FG._same_chain(n, *pair)
+        if same is False:
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: node {i + 1} reports another chain than the gated "
+                f"{pair[0]} / {pair[1]}; nothing sent"
+            )
+        if same:
+            on.append(n)
+    if not on:
+        raise SystemExit(f"[deploy] pq-verifiers FAIL PQ_READ_FAILED: no node of {len(nodes)} reports the gated chain")
+    return on
+
+
+def run(nodes, key, agree=False, env=os.environ, pair=None):
+    """The chain step over `nodes`, bound to the gated `pair` (chain id, block 0 hash) when given: read (failover) and
+    sent only through the nodes on it. E.rpc is the caller's again when it ends, however it ends: an importer's own
+    wrapper (pq.py's and pqzpool.py's records) keeps reading what follows."""
     held = E.rpc
-    E.rpc = lambda method, params=(): first(nodes, method, params)
     try:
-        _run(nodes, key, agree, env)
+        on = on_pair(nodes, pair)
+        E.rpc = lambda method, params=(): first(on, method, params)
+        _run(nodes if agree else on, on, key, agree, env, pair)
     finally:
         E.rpc = held
 
 
-def _run(nodes, key, agree, env):
+def _run(nodes, on, key, agree, env, pair):
+    """`nodes`: the read's (under --rpc-agree the whole list, its denominator); `on`: the sends' and the later reads'."""
     check_runtime_profile(env)  # KP-2: before any read
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
     k142 = None if kinds_only else pqz_init()
     r = read(nodes, agree, chain_read(E.SENDER, env, fl, k142))
+    if pair is not None and (r["chainId"], r["block0"]) != (pair[0], pair[1].lower()):
+        raise SystemExit(
+            f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: the read is of chain {r['chainId']} / {r['block0']}, not the "
+            f"gated {pair[0]} / {pair[1]}; nothing sent"
+        )
     E.set_ctx(r["chainId"], r["block0"])
     sends = []
     want = json.load(open(os.path.join(E.K.VEC_DIR, "selftest.json")))["hash"]
@@ -525,9 +555,9 @@ def _run(nodes, key, agree, env):
         gate(s[0], s[1])
     nonce = r["nonce"]
     for s in sends:
-        send(nodes, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")
+        send(on, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")
         nonce += 1
-        if first(nodes, "eth_getCode", [s[2], "latest"]) in ("0x", None):
+        if first(on, "eth_getCode", [s[2], "latest"]) in ("0x", None):
             raise SystemExit(f"[deploy] pq-verifiers FAIL {s[0]}: no code at {s[2]} after its creation")
         if len(s) == 4:
             say(f"{s[3]} wrapper {s[2]} created")
@@ -559,19 +589,27 @@ def main(argv):
         sys.exit(__doc__)
     urls = [u for u in argv[0].split(",") if u]
     nodes, key, agree = [F.http_node(u) for u in urls], int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in argv[1:]
-    if "--fork-gate-passed" not in argv[1:]:
-        fork_gate(nodes, key, agree)
-    run(nodes, key, agree)
+    a = argv[1:]
+    chain, block0 = (a[a.index(o) + 1] if o in a[:-1] else None for o in ("--chain", "--block0"))
+    if (chain is None) != (block0 is None):
+        sys.exit("--chain and --block0 go together")
+    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))
 
 
-def fork_gate(nodes, key, agree):
-    """Run alone (mldsaalt.sh), the chain step is an entry (KP-23): the live fork gate over its node list, before its first
-    read that may lead to a send, on the chain its first node names, the probe built into its FOUNDRY_OUT first.
-    `--fork-gate-passed` is deploy.sh's alone (it gated the run; test_send_sites.py checks no other caller passes it)."""
+def fork_gate(nodes, key, agree, chain=None, block0=None):
+    """KP-23, review V-6: the chain step is an entry: the live fork gate over its node list before its first read that may
+    lead to a send, always (no argument skips it). With `--chain` / `--block0` (deploy.sh evm, which built the probe into
+    FOUNDRY_OUT) on that pair; alone (mldsaalt.sh) on the chain its first node names, the probe built into FOUNDRY_OUT
+    first. Returns the gated (chain id, block 0 hash): the run is bound to it (review V-1)."""
+    out = os.environ.get("FOUNDRY_OUT", "out")
     try:
-        say(FG.entry(nodes, E.address(key), os.environ.get("FOUNDRY_OUT", "out"), agree))
-    except FG.Refused as e:
+        if chain is None:
+            chain, block0 = FG.first_chain(nodes)
+            FG.build_probe(out)
+        say(FG.gate(nodes, E.address(key), agree, int(chain), block0, out))
+    except (FG.Refused, ValueError) as e:
         raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
+    return int(chain), block0.lower()
 
 
 if __name__ == "__main__":

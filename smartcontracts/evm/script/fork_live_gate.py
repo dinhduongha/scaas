@@ -196,9 +196,8 @@ def gate(nodes, sender, agree=False, chain=None, block0=None, out=None):
     return f"[fork-gate] ok EIP-2537 and EIP-8037 at block {number} ({len(asked)} node(s); E2 - E1: {deltas})"
 
 
-def entry(nodes, sender, out, agree=False):
-    """An entry's gate (plan Task 5): the chain id and block 0 hash read from the first node (a failed read refuses by both
-    names), the probe built into `out`, then `gate` on that chain. Returns the pass line; raises Refused."""
+def first_chain(nodes):
+    """(chain id, block 0 hash) read from the first node; a failed read refuses by both names."""
     try:
         cid = F.qty(_call(nodes[0], "eth_chainId", [])) if nodes else None
         b0 = F.data((_call(nodes[0], "eth_getBlockByNumber", ["0x0", False]) or {})["hash"]) if nodes else None
@@ -206,6 +205,13 @@ def entry(nodes, sender, out, agree=False):
         cid = None
     if cid is None:
         raise Refused(f"{NO_2537} {NO_8037}: the first node gave no chain (chain id, block 0); nothing sent")
+    return cid, b0
+
+
+def entry(nodes, sender, out, agree=False):
+    """An entry's gate (plan Task 5): the chain id and block 0 hash read from the first node (`first_chain`), the probe
+    built into `out`, then `gate` on that chain. Returns the pass line; raises Refused."""
+    cid, b0 = first_chain(nodes)
     build_probe(out)
     return gate(nodes, sender, agree, cid, b0, out)
 

@@ -260,18 +260,17 @@ def ci_runs_it_on_any_path():
     assert "python3 -I smartcontracts/evm/script/test_send_sites.py" in m.group(1), "the docs job does not run it"
 
 
-# the argument by which deploy.sh evm tells the chain step it gated the run (plan Task 4): no other caller passes it
+# review V-6: the chain step's gate is never skipped; the argument by which deploy.sh evm once told it the run was gated
+# is gone, and no file passes it (the chain step ignores it: test_pq_verifiers.py cli_alone_gated)
 GATE_PASSED = "--fork-gate-passed"
 GATE_PASSED_OK = {
-    "smartcontracts/scripts/deploy.sh",  # its one caller
-    "smartcontracts/evm/script/pq_verifiers.py",  # where it is read
-    "smartcontracts/evm/script/test_pq_verifiers.py",  # the case that shows it skips the gate
+    "smartcontracts/evm/script/test_pq_verifiers.py",  # the case that shows it skips nothing
+    "smartcontracts/evm/script/test_send_sites.py",  # this check
 }
 
 
-def gate_passed_only_by_deploy_sh():
-    """`--fork-gate-passed` appears in no file but deploy.sh (its caller), pq_verifiers.py (its reader) and the chain
-    step's test: no other entry can skip the gate with it."""
+def no_gate_skip_argument():
+    """`--fork-gate-passed` appears in no file but the two tests that name it: no entry passes a gate-skip argument."""
     users = {
         p
         for p in tracked()
@@ -280,13 +279,12 @@ def gate_passed_only_by_deploy_sh():
         and GATE_PASSED in open(os.path.join(ROOT, p), encoding="utf-8").read()
     }
     assert users <= GATE_PASSED_OK, sorted(users - GATE_PASSED_OK)
-    assert "smartcontracts/scripts/deploy.sh" in users
 
 
 CASES = (
     tree_matches_list,
     gated_sites_name_a_test,
-    gate_passed_only_by_deploy_sh,
+    no_gate_skip_argument,
     refusals_each_way,
     spec_sites_gated,
     ci_runs_it_on_any_path,

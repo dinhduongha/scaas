@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Task 21 (the review's fixes, scratchpad STATUS rows V-1 to V-8 and the P3 rows): one mutant per new check, each killed
+# by its offline test.
+_PV = f"{S}/pq_verifiers.py"
+TASKS["21"] = [
+    (
+        "v1-nodes-not-bound",
+        [(_PV, "    if pair is None:\n        return nodes\n    on = []\n", "    if True:\n        return nodes\n    on = []\n")],
+        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
+        "in run_bound_to_gated_pair",
+    ),
+    (
+        "v1-read-pair-unchecked",
+        [(_PV, "    if pair is not None and (r[", "    if False and (r[")],
+        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
+        "in run_bound_to_gated_pair",
+    ),
+    (
+        "v6-skip-argument-back",
+        [(_PV, "    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))",
+          '    run(nodes, key, agree, pair=None if "--fork-gate-passed" in a else fork_gate(nodes, key, agree, chain, block0))')],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+]

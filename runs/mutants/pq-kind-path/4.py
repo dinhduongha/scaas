@@ -44,13 +44,12 @@ TASKS["4"] = [
         (_D, _BUILD, '''        PRB="$(mktemp)"
         true >"$PRB" 2>&1 || {'''),
     ], _DSH, "in deploy_sh_cases"),
-    ("pq-verifiers-cli-gate-removed", [(_PV, '''    if "--fork-gate-passed" not in argv[1:]:
-        fork_gate(nodes, key, agree)''', '''    if False:
-        fork_gate(nodes, key, agree)''')], py("test_pq_verifiers.py", "cli_alone_gated"), "in cli_alone_gated"),
+    ("pq-verifiers-cli-gate-removed", [(_PV, "    run(nodes, key, agree, pair=fork_gate(nodes, key, agree, chain, block0))",
+        "    run(nodes, key, agree)")], py("test_pq_verifiers.py", "cli_alone_gated"), "in cli_alone_gated"),
     ("gate-passed-flag-elsewhere", [(f"{S}/onchain/mldsaalt.sh",
         'PQ_VERIFIERS=kinds python3 -I script/pq_verifiers.py "$RPC" 2>>"$L")',
         'PQ_VERIFIERS=kinds python3 -I script/pq_verifiers.py "$RPC" --fork-gate-passed 2>>"$L")')],
-     py("test_send_sites.py", "gate_passed_only_by_deploy_sh"), "in gate_passed_only_by_deploy_sh"),
+     py("test_send_sites.py", "no_gate_skip_argument"), "in no_gate_skip_argument"),
     ("chatstore-local-cancun", [(_CS, 'LOCAL_FORK = "amsterdam"', 'LOCAL_FORK = "cancun"')],
      py("test_deploy_pqchatstore.py", "local_runs_amsterdam"), "FAIL local_runs_amsterdam"),
     ("chatstore-fork-refusal-removed", [(_CS, "        f.set_gate(key, chain_profiles or EVM)", "        pass")],

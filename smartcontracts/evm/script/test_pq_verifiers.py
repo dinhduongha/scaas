@@ -138,12 +138,12 @@ def env(chain_id=31337, genesis=B0, own=None, **kw):
     return dict({"PQ_TEST_PROFILE_JSON": json.dumps(p)}, **kw)
 
 
-def go(nodes, e, agree=False):
+def go(nodes, e, agree=False, pair=None):
     """(refusal text or None, sends per node, simulations per node)."""
     E.FAILS.clear()
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            P.run(nodes, KEY, agree, e)
+            P.run(nodes, KEY, agree, e, pair)
         err = None
     except SystemExit as x:
         err = str(x.code)
@@ -205,6 +205,37 @@ def failover_mid_read_restarts():
     tags = [p[-1] for m, p in n2.calls[:end] if m in ("eth_getCode", "eth_call", "eth_getTransactionCount")]
     assert tags and all(t == {"blockHash": HASH} for t in tags), tags
     assert n1.calls[0] == ("eth_getBlockByNumber", ["latest", False]), n1.calls[0]
+
+
+def run_bound_to_gated_pair():
+    """Review V-1 (KP-23, ARCH-POS-0015): bound to the gated (chain id, block 0), the step reads and sends on that pair
+    only. Node 1 on the pair failing mid-read, node 2 on another test chain: FORK_GATE_CHAIN before any read past the
+    identity, zero sends on either (unbound, the read restarted on node 2 and sent there); under --rpc-agree one node of
+    three on another chain refuses alike. A node whose identity read fails is never sent to; the read and the sends go to
+    the nodes on the pair (positive control)."""
+    other = Chain(chain_id=1337, block0="0x" + "cc" * 32)
+    for agree, nodes in (
+        (False, [Node(Chain(), fail_after=1), Node(other)]),
+        (True, [Node(Chain()), Node(Chain()), Node(other)]),
+    ):
+        err, sends, sims = go(nodes, env(chain_id=1337, genesis=other.block0), agree, (31337, B0))
+        assert err and "FORK_GATE_CHAIN" in err and sends == [0] * len(nodes) and sims == [0] * len(nodes), (err, sends)
+    c = Chain()
+    nodes = [Node(c, fail=["eth_chainId"]), Node(c)]
+    err, sends, sims = go(nodes, env(), False, (31337, B0))
+    assert err is None and sends == [0, 5] and sims == [0, 5], (err, sends, sims)
+
+    class Turn(Node):
+        """On the pair when identified, another chain id in the read: the read's own pair is checked too."""
+
+        def __call__(self, method, params):
+            if method == "eth_chainId":
+                self.calls.append((method, params))
+                return {"result": hex(31337 if len(self.calls) == 1 else 1337)}
+            return super().__call__(method, params)
+
+    err, sends, _ = go([Turn(Chain())], env(), False, (31337, B0))
+    assert err and "FORK_GATE_CHAIN" in err and sends == [0], (err, sends)
 
 
 def majority_compares_at_one_block_hash():
@@ -279,50 +310,64 @@ def no_probe_of_its_own():
 
 
 def cli_alone_gated():
-    """KP-23: run alone (mldsaalt.sh), the command line passes the live fork gate before its first read that may lead to a
-    send, on the chain its first node names: a slope of 200 is refused FORK_NO_EIP8037 with zero sends and no chain-step
-    read; `--fork-gate-passed` (deploy.sh's alone) asks no gate call; a passing chain goes on to the chain step."""
+    """KP-23, review V-6: the command line always passes the live fork gate before its first read that may lead to a
+    send; no argument skips it (`--fork-gate-passed`, once deploy.sh's, is gone: a slope of 200 with it is refused).
+    Five wrappers pending (a listing profile): a slope of 200 is refused FORK_NO_EIP8037 with zero sends and no
+    chain-step read. Alone, the chain from its first node, the probe built into FOUNDRY_OUT; with `--chain` / `--block0`
+    (deploy.sh, review V-1) the gate on that pair, nothing built, and another pair is FORK_GATE_CHAIN. A passing chain
+    goes on to the chain step and sends the five."""
     import test_fork_live_gate as TG  # noqa: PLC0415  (its stub; it imports this module)
 
-    held = (
-        P.F.http_node,
-        P.FG.build_probe,
-        *(os.environ.get(k) for k in ("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS")),
-        E.OUT_DIR,  # main() moves it to FOUNDRY_OUT: the later cases read out/ again
-    )
+    class Sender(TG.GateNode):
+        """The gate's stub, whose estimates of a transaction (a `to`: the chain step's sends) the counting stub answers."""
+
+        def __call__(self, method, params):
+            if method == "eth_estimateGas" and "to" in params[0]:
+                return Node.__call__(self, method, params)
+            return super().__call__(method, params)
+
+    keys = ("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS", "PQ_TEST_PROFILE_JSON")
+    held = (P.F.http_node, P.FG.build_probe, *(os.environ.get(k) for k in keys), E.OUT_DIR)  # main() moves OUT_DIR
     built = []
     P.FG.build_probe = built.append
-    # kinds only: the stub's chain lists no kind, so the step reads and sends nothing past the gate
-    os.environ["FOUNDRY_OUT"], os.environ["PRIVATE_KEY"], os.environ["PQ_VERIFIERS"] = TG.OUT, "0x01", "kinds"
+    for src in ("MlDsa.sol", "FnDsa.sol"):  # the wrappers' artifacts beside the stand-in probe (FOUNDRY_OUT is both)
+        if not os.path.exists(os.path.join(TG.OUT, src)):
+            os.symlink(os.path.abspath(os.path.join(E.EVM, E.OUT_DIR, src)), os.path.join(TG.OUT, src))
+    os.environ.update(FOUNDRY_OUT=TG.OUT, PRIVATE_KEY="0x01", PQ_VERIFIERS="kinds", **env())
     gate_calls = lambda n: [m for m, p in n.calls if m == "eth_estimateGas" or (m == "eth_call" and "to" not in p[0])]  # noqa: E731
+    pair = ["--chain", "31337", "--block0", B0]
     try:
-        for per_byte, extra, want in (
-            (200, [], "FORK_NO_EIP8037"),
-            (1530, [], None),
-            (200, ["--fork-gate-passed"], None),
+        for per_byte, extra, want, build in (
+            (200, [], "FORK_NO_EIP8037", 1),
+            (200, ["--fork-gate-passed"], "FORK_NO_EIP8037", 1),
+            (200, pair, "FORK_NO_EIP8037", 0),
+            (1530, ["--chain", "1", "--block0", B0], "FORK_GATE_CHAIN", 0),
+            (1530, [], None, 1),
+            (1530, pair, None, 0),
         ):
-            n = TG.GateNode(per_byte=per_byte)
+            n = Sender(per_byte=per_byte)
             P.F.http_node = lambda url, n=n: n
             E.FAILS.clear()
+            built.clear()
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     P.main(["http://stub"] + extra)
                 err = None
             except SystemExit as x:
                 err = str(x.code)
-            assert not [m for m, _ in n.calls if m == "eth_sendRawTransaction"]
+            sent = len([m for m, _ in n.calls if m == "eth_sendRawTransaction"])
             if want:
-                assert err and want in err and "pq-verifiers FAIL" in err, err
+                assert err and want in err and "pq-verifiers FAIL" in err and sent == 0, (extra, err, sent)
                 assert not [m for m, _ in n.calls if m == "eth_getTransactionCount"], (
                     "a chain-step read before the gate"
                 )
             else:
-                assert err is None, err
-            assert bool(gate_calls(n)) == (extra == []), (extra, gate_calls(n))
-        assert built == [TG.OUT, TG.OUT], built
+                assert err is None and sent == 5, (extra, err, sent)
+            assert bool(gate_calls(n)) == (want != "FORK_GATE_CHAIN"), (extra, gate_calls(n))
+            assert built == [TG.OUT] * build, (extra, built)
     finally:
-        P.F.http_node, P.FG.build_probe, E.OUT_DIR = held[0], held[1], held[5]
-        for k, v in zip(("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS"), held[2:5]):
+        P.F.http_node, P.FG.build_probe, E.OUT_DIR = held[0], held[1], held[-1]
+        for k, v in zip(keys, held[2:-1]):
             if v is None:
                 os.environ.pop(k, None)
             else:
@@ -599,6 +644,7 @@ CASES = (
     read_failure_not_probe_failed,
     failover_mid_read_restarts,
     majority_compares_at_one_block_hash,
+    run_bound_to_gated_pair,
     same_signed_bytes_to_every_node,
     sender_runtime_profile_confined,
     kinds_only_five_no_0142,
