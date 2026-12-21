@@ -809,8 +809,15 @@ Why each was not chosen:
       mod 256, not the pool's Poseidon2-type hash over `F_q`: the pool's hash, notes and ciphertext link would all
       change.
     - The gain is ≈ 60–70 KB of proof (≈ 120 KB against 186,264 B).
-  - Conclusion: not a replacement for `pqzh` in the pool. It stays the later block-level aggregation path, where one
-    slow verify covers many transactions.
+  - The verify times are LaZer's generic frontend (Python wrapper, `Dachshundv2`, generic dot-product constraints).
+    The precedent is 3-b: LaZer's generic LNP22 verifier took 6.6 s, and the specialised `pqzl` verifier ≈ 9 ms. A
+    verifier specialised to the pool statement may close most of the gap; nothing here measures it [unknown].
+    Requirements 6 (an AVX-512-free prover) and 7 (the modulus and the hash) are design changes, not speed.
+    Requirement 7 cuts both ways: the Ajtai/SIS hash, rejected for `pqzh` as 4-e because it is costly inside Ligero, is
+    native to LaBRADOR, but costs ≈ 14 M gas per node in Solidity, so the software path would need a native op.
+  - Conclusion on the published figures: not a replacement for `pqzh` in the pool now. It stays the later block-level
+    aggregation path. A spike would settle it: a verifier specialised to one pool withdraw (depth-32 path, nullifier,
+    note) measured native and in wasm32, the prover without AVX-512, and the proof size at the set's parameters.
 - **4-k SMILE / MatRiCT / MatRiCT+.** Built for a UTXO ring model with a bounded ring, not a depth-32 tree pool. No
   implementation here.
 - **4-l MPC- and VOLE-in-the-head.** MB-class proofs for circuits of this size (requirement 5, proof size).
