@@ -465,21 +465,24 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   - EIP-2537 (BLS12-381): the BLS12-381 rows of `script/UAPrecompileProbe.sol`, by an `eth_call` with no `to`; not
     passed is `FORK_NO_EIP2537`.
   - EIP-8037 (state gas): two `eth_estimateGas` calls of one fixture creation, at 1,000 and at 4,000 runtime bytes,
-    with one calldata cost. The slope between them, in gas per runtime byte, must be inside 1,400 to 1,700; outside,
-    on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
+    with one calldata cost. Each call names `from` and `data` only. The slope between them, in gas
+    per runtime byte, must be inside 1,400 to 1,700, both ends inclusive (4,200,000 ≤ the difference ≤ 5,100,000,
+    in integers); outside, on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
     byte, and its estimate holds it; a chain before it charges 200. What a chain adds to every estimate cancels in
     the slope. Both creations total far below 2^24 gas, so EIP-7825 plays no part. Measured on anvil 1.9.0: 1,530.29
     at `amsterdam`, 200.10 at `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`); the same
-    probe on Nethermind is a task of the plan.
+    probe on Nethermind is the plan's first task, before any code of the gate.
 - **Every sender.** The gate is not `deploy.sh evm`'s alone: it binds every entry that sends a transaction creating
   one of these contracts on an EVM chain, the chain step run alone, the scripts of `script/pqz/` and
-  `script/onchain/`, `deploy_pqchatstore.py` and the test harnesses that broadcast on an anvil of their own included
+  `script/onchain/`, `deploy_pqchatstore.py`, `deploy.sh hedera` and the test harnesses that broadcast on an anvil of their own included
   (the list and its completeness test: the spec's KP-23). No sender runs on a chain before Amsterdam
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), which superseded [NET-EVM-0018](#NET-EVM-0018)):
   `deploy_pqchatstore.py`'s own local gate moves from `cancun` to `amsterdam`.
 - **One rule on every EVM chain.** The SCaaS testnet and the local chains get both checks; no key is exempt.
-- **Fail closed.** A call a node refuses refuses the run under the check's name. Nodes are compared by each node's
-  verdict, never by an estimate's number, and verdicts that differ refuse the run.
+- **Fail closed.** Nodes are compared by each node's verdict, never by an estimate's number. Under failover one node
+  answers the whole gate, and a gate call it refuses or fails refuses the run under the check's name: the gate does
+  not move to the next node. Under `--rpc-agree` a check passes only on a strict majority of "passes" verdicts among
+  the listed nodes.
 - **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
   `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe
   ([zether.md](../contracts/zether.md#zether-no-eip2537)). The Change of 2026-11-30 above is unchanged, and this is
