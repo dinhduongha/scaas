@@ -268,6 +268,11 @@ fi
 # a test/v2 job; plain forge args or a mutants command naming test/v2, or naming no test path at all).
 reach_v2() {
     if [ -n "$MODULES" ]; then return 1; fi
+    # `run <command ...>` (e.g. rest-release.sh --in-lane) reaches test/v2 only where the command names it
+    if [ "${1:-}" = run ]; then
+        case " $* " in *test/v2*) return 0 ;; esac
+        return 1
+    fi
     if [ -n "$JOBS" ]; then
         echo "$JOBS" | grep -q '^v2 '
         return

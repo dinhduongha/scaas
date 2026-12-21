@@ -1502,7 +1502,7 @@ async fn no_key_kind_is_confirmed_by_the_registry() {
 
 /// Review Codex F-3 / F-2 (PWR-0011): a verifier answering the set's PQZL id and one more word is refused by the release
 /// (`r.length == 32`), so `no_key_kind` is confirmed; and the confirmation reads the registry the latest release's env names,
-/// not the chain profile's: the profile's registry without the home and the env's later generation with it is a gas error
+/// not the chain profile's: the chain profile's registry without the home and the env's later generation with it is a gas error
 /// (returned verbatim), the env's registry without it confirms.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_key_kind_reads_one_word_on_the_release_envs_registry() {
@@ -1546,7 +1546,7 @@ async fn no_key_kind_reads_one_word_on_the_release_envs_registry() {
         assert_eq!(
             not_possible(&go(&sdk, &seed, kind).await.unwrap()),
             NotPossible::NoKeyKind,
-            "{k:#x}: control, the env names the profile's registry"
+            "{k:#x}: control, the env names the chain profile's registry"
         );
     }
 }
