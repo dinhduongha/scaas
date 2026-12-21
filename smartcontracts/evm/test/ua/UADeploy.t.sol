@@ -1137,6 +1137,24 @@ contract UADeployTest is Test {
         }
     }
 
+    /// pq-kind-path KP-23 (plan Task 3): the live fork gate's EIP-2537 check sends `UAPrecompileProbe`'s creation code
+    /// as `DeployBase._precompiles` does, read from this build's out directory (script/fork_live_gate.py probe-code).
+    function test_sender_gate_probe_equals_deploybase() public {
+        string[] memory c = new string[](3);
+        (c[0], c[1], c[2]) = ("sh", "-c", "python3 -I script/fork_live_gate.py probe-code");
+        try this.ffiRun(c) returns (bytes memory o) {
+            assertEq(keccak256(o), keccak256(type(UAPrecompileProbe).creationCode), "the gate's probe code");
+        } catch (bytes memory e) {
+            if (vm.contains(string(e), "FFI is disabled")) {
+                vm.skip(true, "the gate's comparison needs forge test --ffi");
+                return;
+            }
+            assembly {
+                revert(add(e, 32), mload(e))
+            }
+        }
+    }
+
     /// FP-9 "Test profiles" (R2-1): the sender's test-chain list equals `_isTestChain` over every listed id and each
     /// range's edges and their neighbours.
     function test_sender_test_chain_list_equals_deploybase() public {

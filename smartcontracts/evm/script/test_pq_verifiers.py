@@ -258,7 +258,7 @@ def no_probe_of_its_own():
         assert not hasattr(P, name), name
 
 
-for t in (
+CASES = (
     revert_refused_zero_sends,
     no_send_when_code_present_before_activation_unlisted_or_off,
     read_failure_not_probe_failed,
@@ -269,9 +269,12 @@ for t in (
     kinds_only_five_no_0142,
     importer_keeps_its_rpc,
     no_probe_of_its_own,
-):
-    if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)
-        continue
-    t()
-    print("ok", t.__name__)
-print("test_pq_verifiers: ok")
+)
+
+if __name__ == "__main__":  # imported by test_fork_live_gate.py for its counting stub
+    for t in CASES:
+        if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)
+            continue
+        t()
+        print("ok", t.__name__)
+    print("test_pq_verifiers: ok")

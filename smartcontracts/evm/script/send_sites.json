@@ -401,6 +401,13 @@
       "reason": "a stub server's answer: no chain behind it"
     },
     {
+      "path": "smartcontracts/evm/script/test_fork_live_gate.py",
+      "line": "SENDS = (\"eth_sendRawTransaction\", \"eth_sendTransaction\")",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the gate's tests over the counting RPC stub: the names of the send methods it asserts no node saw"
+    },
+    {
       "path": "smartcontracts/evm/script/test_forkcheck.py",
       "line": "if method == \"eth_sendTransaction\":",
       "count": 2,

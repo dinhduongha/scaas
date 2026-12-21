@@ -140,8 +140,16 @@ def refusals_each_way():
     assert any("creates a contract" in b for b in problems(f, {"sites": [one, calls]}))
     runs = {"dirs": [{"dir": "runs", "list": "no deploy target", "reason": "r"}], "sites": [one]}
     assert problems({("a/runs/q.sh", "cast send x"): 1, **{k: 1 for k in [("a/x.py", one["line"])]}}, runs) == []
-    assert any(b.startswith("on 2 lists") for b in problems({("a/runs/q.sh", "cast send x"): 1}, dict(runs, sites=[
-        {"path": "a/runs/q.sh", "line": "cast send x", "count": 1, "list": "calls only", "reason": "r"}])))
+    assert any(
+        b.startswith("on 2 lists")
+        for b in problems(
+            {("a/runs/q.sh", "cast send x"): 1},
+            dict(
+                runs,
+                sites=[{"path": "a/runs/q.sh", "line": "cast send x", "count": 1, "list": "calls only", "reason": "r"}],
+            ),
+        )
+    )
 
 
 def spec_sites_gated():
@@ -175,7 +183,12 @@ def spec_sites_gated():
         "scaas-pqz-verifier/tests/anvil.rs",
     ):
         assert lists[p] == {"gated"}, (p, lists[p])
-    for p in ("clients/scaas-rpc/tests/anvil.rs", "docker/e2e.py", "scaas-node/src/submit.rs", "clients/scaas-rpc/src/evm.rs"):
+    for p in (
+        "clients/scaas-rpc/tests/anvil.rs",
+        "docker/e2e.py",
+        "scaas-node/src/submit.rs",
+        "clients/scaas-rpc/src/evm.rs",
+    ):
         assert lists[p] == {"calls only"}, (p, lists[p])
     for p in (
         "clients/scaas-sdk/tests/public_wraps.rs",
