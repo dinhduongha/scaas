@@ -147,6 +147,13 @@ TASKS["21"] = [
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --lib",
         "test result: FAILED",
     ),
+    (
+        "p3-s2-profile-takes-the-row-path",
+        [("clients/scaas-sdk/tests/evm_chain_profiles.rs", "        registry: None,\n",
+          '        registry: row["pqPaths"]["mldsa65"]["address"].as_str().map(Into::into),\n')],
+        "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
+        "test result: FAILED",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's

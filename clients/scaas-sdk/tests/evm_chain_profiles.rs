@@ -79,12 +79,12 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         key,
         rpc,
         json(&format!("{EVM}/src/chains/{key}/chain-profile.json")),
+        &json(&format!("{EVM}/chain-uids.json")),
     )
 }
 
-/// [`chain_profile`] over the chain-profile.json `p`.
-fn chain_profile_of(key: &str, rpc: &str, p: Value) -> (ChainProfile, Finality, u8) {
-    let rows = json(&format!("{EVM}/chain-uids.json"));
+/// [`chain_profile`] over the chain-profile.json `p` and the chain-uids.json table `rows`.
+fn chain_profile_of(key: &str, rpc: &str, p: Value, rows: &Value) -> (ChainProfile, Finality, u8) {
     let row = rows["chains"]
         .as_array()
         .unwrap()
@@ -470,26 +470,47 @@ fn the_op_stack_profiles_are_base_celo_and_op() {
     }
 }
 
-/// Spec 2026-12-21-pq-kind-path KP-12: the SDK takes no path from a chain profile. A chain-profile.json that declares every PQ
-/// verify kind's path (`pqPaths`, the deploy's field, evm.md `pq-paths`) gives the same chain profile as the one without, so
-/// the same quote: the SDK reads each kind's path from the deployed registry alone (`verifierOf(kind)`, then `PRECOMPILE()`).
+/// Spec 2026-12-21-pq-kind-path KP-12: the SDK takes no path from a chain profile. A KP-2-valid declaration of every PQ
+/// verify kind's path (`pqPaths`, five kinds, a `source` on each `precompile`, distinct addresses) in a fixture copy of
+/// chain-uids.json, the field's own place (evm.md `pq-paths`; review S-2 = D-8, as scaas-node's reader test does), gives
+/// the same chain profile as the table without it, and no declared address reaches it: `ChainProfile` carries no path,
+/// and the SDK reads each kind's path from the deployed registry alone (`op::tests` `pq_verify_path_is_read_per_kind`).
 #[test]
 fn a_declared_path_is_not_read_from_the_profile() {
-    let at = "0x000000000000000000000000000000005caa0013";
+    let table = json(&format!("{EVM}/chain-uids.json"));
+    let at = |n: u8| format!("0x00000000000000000000000000000000005caa{n:02x}");
+    let src = "a pointer for the reviewer (test fixture)";
     for key in KEYS {
         let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
-        let mut q = p.clone();
-        q["pqPaths"] = serde_json::json!({
-            "mldsa44": {"path": "cache"},
-            "mldsa65": {"path": "precompile", "address": at},
-            "mldsa87": {"path": "cache"},
-            "fndsa512": {"path": "solidity"},
-            "fndsa1024": {"path": "precompile", "address": at},
-        });
-        let (a, b) = (
-            chain_profile_of(key, "http://127.0.0.1:9", p).0,
-            chain_profile_of(key, "http://127.0.0.1:9", q).0,
+        let mut declared = table.clone();
+        let row = declared["chains"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|r| r["key"] == key)
+            .unwrap();
+        let row = row.as_object_mut().unwrap();
+        row.remove("keepsOwnPrecompiles");
+        row.remove("ownPrecompiles");
+        row.insert(
+            "pqPaths".into(),
+            serde_json::json!({
+                "mldsa44": {"path": "cache"},
+                "mldsa65": {"path": "precompile", "address": at(0xe1), "source": src},
+                "mldsa87": {"path": "cache"},
+                "fndsa512": {"path": "solidity"},
+                "fndsa1024": {"path": "precompile", "address": at(0xe2), "source": src},
+            }),
         );
-        assert_eq!(format!("{a:?}"), format!("{b:?}"), "{key}");
+        let (a, b) = (
+            chain_profile_of(key, "http://127.0.0.1:9", p.clone(), &table).0,
+            chain_profile_of(key, "http://127.0.0.1:9", p, &declared).0,
+        );
+        let (a, b) = (format!("{a:?}"), format!("{b:?}"));
+        assert_eq!(a, b, "{key}");
+        assert!(
+            !b.contains("5caae1") && !b.contains("5caae2"),
+            "{key}: a declared address reached the profile"
+        );
     }
 }
