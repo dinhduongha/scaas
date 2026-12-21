@@ -270,7 +270,7 @@ def cli_alone_gated():
         *(os.environ.get(k) for k in ("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS")),
     )
     built = []
-    P.FG.build_probe = lambda out, release=False: built.append((out, release))
+    P.FG.build_probe = built.append
     # kinds only: the stub's chain lists no kind, so the step reads and sends nothing past the gate
     os.environ["FOUNDRY_OUT"], os.environ["PRIVATE_KEY"], os.environ["PQ_VERIFIERS"] = TG.OUT, "0x01", "kinds"
     gate_calls = lambda n: [m for m, p in n.calls if m == "eth_estimateGas" or (m == "eth_call" and "to" not in p[0])]  # noqa: E731
@@ -298,7 +298,7 @@ def cli_alone_gated():
             else:
                 assert err is None, err
             assert bool(gate_calls(n)) == (extra == []), (extra, gate_calls(n))
-        assert built == [(TG.OUT, False), (TG.OUT, False)], built
+        assert built == [TG.OUT, TG.OUT], built
     finally:
         P.F.http_node, P.FG.build_probe = held[0], held[1]
         for k, v in zip(("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS"), held[2:]):

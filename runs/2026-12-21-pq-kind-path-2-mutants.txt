@@ -4,3 +4,6 @@ fabricated-site | killed | python3 -I script/test_send_sites.py tree_matches_lis
 creation-on-calls-only | killed | python3 -I script/test_send_sites.py tree_matches_list
 pattern-removed | killed | python3 -I script/test_send_sites.py tree_matches_list
 4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 2 mutants at commit bf679b7a3 (name | outcome | test)
+gated-site-deleted | killed | python3 -I script/test_send_sites.py tree_matches_list
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

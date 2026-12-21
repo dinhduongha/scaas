@@ -111,7 +111,9 @@
       "line": "h = rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
       "count": 1,
       "list": "gated",
-      "entry": "pqz-core/nethermind/chain/e2e.py"
+      "entry": "pqz-core/nethermind/chain/e2e.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::copy_e2e_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
     },
     {
       "path": "pqz-core/pqzl/params/p16k/xcheck/xcheck7622.py",
@@ -258,14 +260,18 @@
       "line": "forge_logs --sig 'wraps()' --broadcast --slow --sender \"$SENDER\"",
       "count": 1,
       "list": "gated",
-      "entry": "deploy.sh evm (the script runs it first on the same chain)"
+      "entry": "deploy.sh evm (the script runs it first on the same chain)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam)"
     },
     {
       "path": "scripts/e2e-zether.sh",
       "line": "forge_logs --broadcast --slow --sender \"$SENDER\"",
       "count": 1,
       "list": "gated",
-      "entry": "deploy.sh evm (the script runs it first on the same chain)"
+      "entry": "deploy.sh evm (the script runs it first on the same chain)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam)"
     },
     {
       "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
@@ -273,7 +279,8 @@
       "count": 1,
       "list": "gated",
       "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
-      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send"
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
+      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
     },
     {
       "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
@@ -281,7 +288,8 @@
       "count": 1,
       "list": "gated",
       "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
-      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send"
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
+      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",
@@ -295,42 +303,54 @@
       "line": "argv + [\"--rpc-url\", E.RPC, \"--broadcast\", \"--slow\", \"--skip-simulation\", \"--sender\", sd.addr],",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/mldsa_on_pqz.py"
+      "entry": "script/onchain/mldsa_on_pqz.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::mldsa_on_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/pq.py",
       "line": "if method == \"eth_sendRawTransaction\":",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/pq.py"
+      "entry": "script/onchain/pq.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::pq_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/pqzkeys.sh",
       "line": "script/release.sh forge script script/onchain/$SCR.s.sol --tc \"$tc\" --sig \"$sig\" --rpc-url \"$RPC\" --broadcast $SLOW \\",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/pqzkeys.sh"
+      "entry": "script/onchain/pqzkeys.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/rescue.sh",
       "line": "forge script script/DeployRescueVault.s.sol --rpc-url \"$RPC\" --broadcast --slow --private-key \"$PRIVATE_KEY\" \\",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/rescue.sh"
+      "entry": "script/onchain/rescue.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/run.sh",
       "line": "ONCHAIN_NET=$net forge script \"script/onchain/$g.s.sol\" --rpc-url \"$RPC\" --broadcast $SLOW \\",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/run.sh"
+      "entry": "script/onchain/run.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/sched.py",
       "line": "hs.append((g, a, v, E.rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])))",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/sched.py"
+      "entry": "script/onchain/sched.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::sched_fund_gated",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_sender_on_anvil (its sender's gate at amsterdam; local)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/test_mldsa_on.py",
@@ -344,28 +364,36 @@
       "line": "--rpc-url \"$RPC\" --broadcast $SLOW --sender \"$SENDER\" --disable-code-size-limit >\"$T/$p.log\" 2>&1 || rc=$?",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/wraplimits.sh"
+      "entry": "script/onchain/wraplimits.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/zether.sh",
       "line": "fs \"$f\" \"$l\" --tc \"$b\" --sig 'more()' --broadcast $SLOW --sender \"$SENDER\" || rc=1",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/zether.sh"
+      "entry": "script/onchain/zether.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/zether.sh",
       "line": "{ fs script/onchain/build/ZetherRegE2E.s.sol \"$OUTD/zether-reg-$NET.log\" --broadcast $SLOW --sender \"$SENDER\" &&",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/zether.sh"
+      "entry": "script/onchain/zether.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/onchain/zetherpool.sh",
       "line": "--sig 'pool()' --rpc-url \"$RPC\" --ffi --disable-code-size-limit --broadcast $SLOW --sender \"$SENDER\" >>\"$L\" 2>&1 || rc=1",
       "count": 1,
       "list": "gated",
-      "entry": "script/onchain/zetherpool.sh"
+      "entry": "script/onchain/zetherpool.sh",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::shell_entries_on_anvil (amsterdam; local, FORK_GATE_ANVIL=1)"
     },
     {
       "path": "smartcontracts/evm/script/pq_verifiers.py",
@@ -373,21 +401,26 @@
       "count": 1,
       "list": "gated",
       "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone",
-      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated"
+      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
+      "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
     },
     {
       "path": "smartcontracts/evm/script/pqz/e2e.py",
       "line": "h = rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
       "count": 1,
       "list": "gated",
-      "entry": "script/pqz/e2e.py and the entries that import its sender"
+      "entry": "script/pqz/e2e.py and the entries that import its sender",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::e2e_run_gated",
+      "positive": "the copy run (plan Task 19: the PQZ precompiles)"
     },
     {
       "path": "smartcontracts/evm/script/pqz/public_wraps_e2e.py",
       "line": "hx = E.rpc(\"eth_sendRawTransaction\", [\"0x\" + raw.hex()])",
       "count": 1,
       "list": "gated",
-      "entry": "script/pqz/public_wraps_e2e.py"
+      "entry": "script/pqz/public_wraps_e2e.py",
+      "test": "smartcontracts/evm/script/test_entry_gates.py::public_wraps_gated",
+      "positive": "smartcontracts/evm/script/test_entry_gates.py::e2e_sender_on_anvil (its sender's gate at amsterdam; local)"
     },
     {
       "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
@@ -451,7 +484,8 @@
       "count": 1,
       "list": "gated",
       "entry": "deploy.sh evm (a first deploy and UA_GEN_BOOK)",
-      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases"
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam); test_fork_live_gate.py::deploy_sh_cases (local)"
     },
     {
       "path": "smartcontracts/scripts/deploy.sh",
@@ -459,7 +493,8 @@
       "count": 1,
       "list": "gated",
       "entry": "deploy.sh hedera",
-      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases"
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases",
+      "positive": "CI's contract-evm-release (deploy.sh evm at amsterdam); test_fork_live_gate.py::deploy_sh_cases (local)"
     }
   ]
 }

@@ -12,7 +12,8 @@ TASKS["2"] = [
       "count": 1,
       "list": "gated",
       "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone",
-      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated"
+      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
+      "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
     },
     {
 ''', "")],

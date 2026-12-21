@@ -20,6 +20,8 @@ CHAIN=$(cast chain-id --rpc-url "$RPC")
 GENESIS=$(cast block 0 --field hash --rpc-url "$RPC")
 python3 -I script/deploybook.py path "$CHAIN" "$GENESIS" >/dev/null
 SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-zether || exit 1
 ZP=../../clients/zether-prover
 # the sources cargo compiled into binary $1 (the first line of its dep-info `$1.d`), else the directories given: a file of
 # another binary of the crate (a mutant run rewrites it) never marks this one stale

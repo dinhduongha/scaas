@@ -51,6 +51,10 @@ else
     exit 1
 fi
 CHAIN=$(cast chain-id --rpc-url "$RPC")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into the group's out; the
+# groups' sender, test key 1 (OnchainBase: ONCHAIN_K1, default 1)
+SENDER=$(cast wallet address --private-key "$(cast to-uint256 "${ONCHAIN_K1:-1}")")
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out "out/onchain-$lg" || exit 1
 B=broadcast/$g.s.sol/$CHAIN/run-latest.json
 L=$OUTD/$lg-$net.log
 rm -f "$B"

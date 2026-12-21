@@ -773,6 +773,9 @@ def main():
     if bad:
         raise Stop(f"GROUP_UNKNOWN: {', '.join(bad)} (groups: {', '.join(GROUPS)})")
     E.RPC = a.rpc
+    if not os.environ.get("ONCHAIN_K1"):
+        raise Stop("KEY_MISSING: ONCHAIN_K1 (the environment, as matrix.sh)")
+    E.fork_gate(E.address(int(os.environ["ONCHAIN_K1"], 16)))  # KP-23: before the book's read and the first send
     chain = int(E.rpc("eth_chainId"), 16)
     E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     DEP = load_book(a.set, a.book)

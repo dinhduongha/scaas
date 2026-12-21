@@ -67,6 +67,8 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/nethermind/chain"))
 sys.path.insert(0, os.path.join(ROOT, "smartcontracts/vectors/pqz"))
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
+import fork_live_gate as FG  # noqa: E402
+import forkcheck as FC  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
@@ -890,10 +892,28 @@ def require_release_gas(name):
 # ------------------------------------------------------------------ transactions
 
 
+GATED = []  # the run's RPC once the live fork gate passed on it
+
+
+def fork_gate(addr):
+    """KP-23 (plan Task 5): once per run and RPC, before the first transaction of this module's senders and of every
+    entry that imports them (public_wraps_e2e.py, onchain/pq.py, mldsa_on.py and mldsa_on_pqz.py, onchain/sched.py):
+    the probe built into this run's out directory (EVM_OUT), then the live fork gate on RPC's chain, from `addr`. A
+    refusal ends the run by name, nothing sent."""
+    if RPC in GATED:
+        return
+    try:
+        log(FG.entry([FC.http_node(RPC)], addr, OUT_DIR))
+    except FG.Refused as e:
+        raise SystemExit(f"[fork-gate] FAIL {e}") from None
+    GATED.append(RPC)
+
+
 class Sender:
     def __init__(self, key):
         self.key = key
         self.addr = address(key)
+        fork_gate(self.addr)
         self.nonce = int(rpc("eth_getTransactionCount", [self.addr, "pending"]), 16)
 
     def send(self, to, data, what, gas=None):
@@ -2012,6 +2032,8 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
 def run(kd, kr, ke):
     t0 = time.time()
     pin_release(os.path.join(EVM, OUT_DIR))
+    # KP-23: the live fork gate after the build's pins (local), before the chain's reads, its book and the first send
+    fork_gate(address(kd))
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])

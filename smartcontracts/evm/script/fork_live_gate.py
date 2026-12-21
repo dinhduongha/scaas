@@ -16,8 +16,11 @@ estimate's number. With `--chain` and `--block0`, a node reporting another chain
 check. No exemption: every chain key is gated alike (the module takes no key). It sends nothing.
 The probe's creation code is read from the forge artifact of script/UAPrecompileProbe.sol in the caller's out directory
 (FOUNDRY_OUT, default out; deploy.sh exports out/release); a missing artifact is FORK_GATE_PROBE_MISSING. It builds
-nothing: each entry builds the probe into that directory first (`build_probe`).
+nothing: each entry builds the probe into that directory first (`build_probe`), or calls `entry`, which does it.
   python3 -I script/fork_live_gate.py <rpc>[,<rpc>…] --from <address> [--rpc-agree] [--chain <id> --block0 <hash>]
+  python3 -I script/fork_live_gate.py <rpc>[,<rpc>…] --from <address> [--rpc-agree] --out <forge out>
+      an entry that knows no chain of its own (plan Task 5): the probe built into <forge out>, the chain id and block 0
+      hash read from the first node, then the gate on that chain
   python3 -I script/fork_live_gate.py probe-code     the probe's creation code the gate sends (UADeploy.t.sol, --ffi)
 exit 0 with one line naming both checks passed, else 1 with the refusal names. UNAUDITED tooling."""
 
@@ -61,16 +64,16 @@ def probe_code(out=None):
         ) from None
 
 
-def build_probe(out, release=False):
-    """An entry's build of script/UAPrecompileProbe.sol into its own forge out directory `out`, before the gate: through
-    script/release.sh where the entry's out is a release build, else the default profile. Runs in the caller's scope
-    (never a capped of its own)."""
-    cmd = (["script/release.sh"] if release else []) + ["forge", "build", "script/UAPrecompileProbe.sol"]
-    env = dict(os.environ, FOUNDRY_OUT=out)
-    if not release and out not in ("out", "./out") and not os.environ.get("FOUNDRY_CACHE_PATH"):
-        # forge keeps one cache per out directory: another out on the default cache would void the default build's
-        env["FOUNDRY_CACHE_PATH"] = os.path.join(out, ".probe-cache")
-    p = subprocess.run(cmd, cwd=EVM, env=env, capture_output=True, text=True)
+def build_probe(out):
+    """An entry's build of script/UAPrecompileProbe.sol into its own forge out directory `out`, before the gate, on the
+    default profile with a cache of its own (`<out>/.probe-cache`): a build of one file on the entry's cache drops the
+    entry's script sources from it, so its next forge run would compile again (a remote run refuses that), and a release
+    pair's cache is release.sh's stamp. Runs in the caller's scope (never a capped of its own)."""
+    env = dict(os.environ, FOUNDRY_OUT=out, FOUNDRY_CACHE_PATH=os.path.join(out, ".probe-cache"))
+    env.pop("FOUNDRY_PROFILE", None)
+    p = subprocess.run(
+        ["forge", "build", "script/UAPrecompileProbe.sol"], cwd=EVM, env=env, capture_output=True, text=True
+    )
     if p.returncode != 0:
         raise Refused(f"FORK_GATE_PROBE_MISSING: the probe's build into {out} failed: {(p.stdout + p.stderr)[-300:]}")
 
@@ -193,6 +196,20 @@ def gate(nodes, sender, agree=False, chain=None, block0=None, out=None):
     return f"[fork-gate] ok EIP-2537 and EIP-8037 at block {number} ({len(asked)} node(s); E2 - E1: {deltas})"
 
 
+def entry(nodes, sender, out, agree=False):
+    """An entry's gate (plan Task 5): the chain id and block 0 hash read from the first node (a failed read refuses by both
+    names), the probe built into `out`, then `gate` on that chain. Returns the pass line; raises Refused."""
+    try:
+        cid = F.qty(_call(nodes[0], "eth_chainId", [])) if nodes else None
+        b0 = F.data((_call(nodes[0], "eth_getBlockByNumber", ["0x0", False]) or {})["hash"]) if nodes else None
+    except (*F.BAD_ANSWER,):
+        cid = None
+    if cid is None:
+        raise Refused(f"{NO_2537} {NO_8037}: the first node gave no chain (chain id, block 0); nothing sent")
+    build_probe(out)
+    return gate(nodes, sender, agree, cid, b0, out)
+
+
 def main(argv):
     if argv == ["probe-code"]:  # the creation code the gate sends (UADeploy.t.sol compares it, --ffi)
         try:
@@ -216,8 +233,14 @@ def main(argv):
     if (chain is None) != (block0 is None):
         sys.exit("--chain and --block0 go together")
     nodes = [F.http_node(u) for u in argv[0].split(",") if u]
+    out = opt("--out")
+    if out is not None and chain is not None:
+        sys.exit("--out reads the chain from the first node: no --chain / --block0 with it")
     try:
-        print(gate(nodes, opt("--from"), "--rpc-agree" in a, chain, block0), flush=True)
+        if out is not None:
+            print(entry(nodes, opt("--from"), out, "--rpc-agree" in a), flush=True)
+        else:
+            print(gate(nodes, opt("--from"), "--rpc-agree" in a, chain, block0), flush=True)
     except Refused as e:
         print(f"[fork-gate] FAIL {e}", flush=True)
         sys.exit(1)

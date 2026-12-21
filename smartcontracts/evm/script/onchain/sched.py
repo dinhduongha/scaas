@@ -195,6 +195,7 @@ def fund(rpc_url, pairs):
     E.RPC = rpc_url
     key = int(os.environ["FUND_KEY"], 16)
     frm = E.address(key)
+    E.fork_gate(frm)  # KP-23: before the first top-up (e2e.py's gate, once per RPC)
     chain = int(E.rpc("eth_chainId"), 16)
     nonce = int(E.rpc("eth_getTransactionCount", [frm, "pending"]), 16)
     base = int(E.rpc("eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16)

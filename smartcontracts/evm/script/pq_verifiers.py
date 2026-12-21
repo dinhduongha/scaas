@@ -441,17 +441,7 @@ def fork_gate(nodes, key, agree):
     read that may lead to a send, on the chain its first node names, the probe built into its FOUNDRY_OUT first.
     `--fork-gate-passed` is deploy.sh's alone (it gated the run; test_send_sites.py checks no other caller passes it)."""
     try:
-        n0 = nodes[0]
-        cid = F.qty(n0("eth_chainId", [])["result"])
-        block0 = F.data(n0("eth_getBlockByNumber", ["0x0", False])["result"]["hash"])
-    except (*F.BAD_ANSWER,):
-        raise SystemExit(
-            "[deploy] pq-verifiers FAIL FORK_NO_EIP2537 FORK_NO_EIP8037: the first node gave no chain"
-        ) from None
-    out = os.environ.get("FOUNDRY_OUT", "out")
-    try:
-        FG.build_probe(out, release=out.rstrip("/") == "out/release" or out.startswith("out/release/"))
-        say(FG.gate(nodes, E.address(key), agree, cid, block0, out))
+        say(FG.entry(nodes, E.address(key), os.environ.get("FOUNDRY_OUT", "out"), agree))
     except FG.Refused as e:
         raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
 

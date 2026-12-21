@@ -62,6 +62,7 @@ CHAIN_ID = 22779
 PK44, SIG44, PK65, SIG65 = 1312, 2420, 1952, 3309
 FAILS = []
 RPC = "http://127.0.0.1:18545"
+OUT = "out"  # smartcontracts/evm's forge out directory (artifact(); the live fork gate's probe)
 _last = [0.0]
 _lock = threading.Lock()
 
@@ -421,12 +422,32 @@ def cmd_stock(a):
     check(st != "0x" + SELFTEST, "stock image: OP_SELFTEST does NOT return the hash (probe failure recorded)")
 
 
+GATED = []  # the RPCs the live fork gate passed on in this run
+
+
+def fork_gate(addr):
+    """KP-23 (spec 2026-12-21-pq-kind-path, plan Task 5): once per RPC, before the first transaction: the probe built into
+    smartcontracts/evm/out (this module's artifacts), then the live fork gate (smartcontracts/evm/script/fork_live_gate.py)
+    on RPC's chain, from `addr`. A refusal ends the run by name, nothing sent."""
+    if RPC in GATED:
+        return
+    sys.path.insert(0, os.path.join(ROOT, "smartcontracts/evm/script"))
+    import fork_live_gate as FG  # noqa: PLC0415  (the gate's one implementation)
+
+    try:
+        log(FG.entry([FG.F.http_node(RPC)], addr, OUT))
+    except FG.Refused as e:
+        raise SystemExit(f"[fork-gate] FAIL {e}") from None
+    GATED.append(RPC)
+
+
 class Sender:
     """Legacy EIP-155 transactions signed here (eth.py): calldata of 300+ KB cannot pass through cast's argv."""
 
     def __init__(self, key):
         self.key = int(key.removeprefix("0x"), 16)
         self.addr = address(self.key)
+        fork_gate(self.addr)
         self.nonce = int(rpc("eth_getTransactionCount", [self.addr, "pending"]), 16)
 
     def send(self, to, data_hex, gas):
