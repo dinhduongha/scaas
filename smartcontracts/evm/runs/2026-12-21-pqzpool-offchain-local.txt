@@ -1,0 +1,50 @@
+# The on-chain run's group `pqzpool` with ONCHAIN_PQZ=offchain (matrix.sh passes --offchain-only to pqzpool.py: the
+# precompile phase only, its O tokens only: kinds 4, 5, 12, 13 OFFCHAIN, ragequitMode 1, the auditor link, the pool
+# denominations; spends WITHDRAW-COMMIT, WITHDRAW, RAGEQUIT-PUB). The first run of this mode. Contracts and driver UNAUDITED.
+# Tree: ac0d30873 (dev, PR #119 merged; no source change against the pqz-pool L2 tree d4418c630). No contract compiled.
+# Target local: a fresh anvil (chain 31337) for deploy.sh; the group on a fresh local Nethermind copy, chain 22779, that
+#   matrix.sh initialised and downed: COPY=<repo>/scratchpad/onchain-copy-offchain, COPY_PROJECT=pqzoffrun,
+#   COPY_PORT=18547, COPY_SUBNET=10.76.25, COPY_ENGINE=pqz-core/nethermind/chain/engine-pqz.json,
+#   COPY_IMAGE=scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (the plugin: the PQZ precompile ops 1-15 and the ML-DSA
+#   precompiles PRESENT), PQZ_SET=n2304-kmax4096, RPC_SCAAS_TESTNET=http://127.0.0.1:9, CAPPED_SLOT=2.
+# Command (from smartcontracts/evm): env <the above> ONCHAIN_PQZ=offchain MATRIX_GROUPS=pqzpool sh script/onchain/matrix.sh local
+#
+# Why a precompile chain, not a chain without the plugin (ARCH-POS-0018): the mode is not supported by the scripts there.
+#   pqzpool.py --offchain-only still runs e2e.run's deploy (script/pqz/e2e.py sections 1-3) with NO_PQZ and ZERO_DEP unset:
+#   it reads OP_SELFTEST, deploys PqzKeyVerifier (its constructor probe calls the PQZ precompile), puts the 0x0142 kind in
+#   the registry and registers every holder with its R_REG proof (pqz-mlwe key); the releases' deps name PqzKeyVerifier.
+#   e2e.py states it (the comment above `pqv`): on a chain without the precompile the holders' keys stay unproven, "a
+#   registration form this script does not build". pqzpool.py also sets PQ_TEST_PROFILE_JSON to the SCaaS testnet's
+#   ownPrecompiles (the ML-DSA wrappers). Scripts not edited. So on this run the precompile was PRESENT and USED by the
+#   deploy and the registrations; the O tokens' own pool entries take a PqzVerdict and, by the contract code
+#   (PqzPoolInitLib: no op 15 probe on OFFCHAIN; PqzPoolLayer / PqzPoolTree: the tree hash in software when OFFCHAIN),
+#   call no PQZ precompile. That last point is from the source, not from a trace of this run.
+#   A chain without the plugin needs the unproven-key registration form in e2e.py (or NO_PQZ + ZERO_DEP as
+#   ragequitfit_chain.py --config offchain sets them) wired into pqzpool.py's offchain mode: an open item, not done here.
+
+step | commit | rc | counts
+matrix.sh local ONCHAIN_PQZ=offchain MATRIX_GROUPS=pqzpool | ac0d30873 | 0 | deploy ok 137 txs (238 s); pqzpool ok txs 188/188, calls 128/128, negatives 93/93 (2,180 s); summary exit 0
+
+## per record file (records-local-pqzpool-precompile.jsonl: 409 records, status 1: 316, status 2 (refused as expected): 93, status 0: 0)
+records | txs | status 1 | calls ok | negatives
+pqzpool-precompile (offchain-only) | 188 | 188 | 128 / 128 | 93 / 93
+# of these, the O tokens' rows: 52 txs (13 stage rows per token: O-k4, O-k5, O-k12, O-k13), 89 negatives; the rest is the
+# e2e deploy (verifiers, registry, factory, releases, registrations) and the token creations.
+# FAIL rows: none (pqzpool-precompile-local.log: "result: 0 failure(s)"). No other group ran (cache phase not in this mode).
+
+## the coverage rows of the four PQZ kinds (local: state-changing called / reached / views reached)
+tokens | NormalPqzToken | 187 | 72 | 11 / 11 / 32
+tokens | WrappedPqzToken | 233 | 98 | 10 / 10 / 32
+tokens | NormalPqzRegulatedToken | 211 | 88 | 11 / 11 / 32
+tokens | WrappedPqzRegulatedToken | 257 | 114 | 10 / 10 / 32
+# the GovernanceRouter 0 / 0 / 0: the exclusions through it are the L tokens', not in this mode.
+
+## the heaviest O-token entries (receipt gasUsed on the copy, each alone in its block)
+26,295,945 | O-k5 row 8 NOTE-OUT (the stage's proof 204,008 B, a PqzVerdict)
+26,277,412 | O-k4 row 8 NOTE-OUT (203,176 B)
+26,264,356 | O-k13 row 8 NOTE-OUT (202,184 B)
+26,260,411 | O-k12 row 8 NOTE-OUT (202,120 B)
+# heaviest of the run: the deploy's register alice (0x0131 + pqz-mlwe key + KEM v0, R_REG 30,378 B) 92,491,541.
+
+# Teardown: matrix.sh ran `copy.sh down` and stopped its anvil ("anvil down", "copy down"); no pqzoffrun container left.
+# Full output: the git-ignored runs/2026-12-21-matrix/matrix-local.log and pqzpool-precompile-local.log.
