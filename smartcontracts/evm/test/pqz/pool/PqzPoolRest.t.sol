@@ -28,7 +28,7 @@ import {POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
-import {Catalogue, regArgs} from "../../helpers/Catalogue.sol";
+import {Catalogue, pinned, regArgs, withModules} from "../../helpers/Catalogue.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
@@ -103,6 +103,10 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     string internal constant FORGE = "pqz_pool_forge_rest_standard";
     string internal faces_;
     uint8 internal released;
+    /// the release build's libraries deployed by `_relLib`, by `<source>:<Name>`, and those the face being released
+    /// links (recursively)
+    mapping(string => address) internal relLib;
+    address[] internal faceLibs;
     uint256 internal maxFloor;
     /// the regulated namespace (`RegulatedLib`) and the governance one (`GovernanceLib`)
     uint256 internal constant R_REG = 0xb2c09f76d73c73fd19cb676c5bc2ea2b05d0674d12ed1b6dc6508457a3913d00;
@@ -583,19 +587,71 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         ver = factory.latestVersion(tk);
         if (released != kind) {
             (released, ver) = (kind, ver + 1);
+            delete faceLibs;
+            bytes memory code = _relCode(n);
+            // the env pins every library the face links (its code hash), beside the kind's closure and modules
             Catalogue.release(
-                factory,
-                tk,
-                ver,
-                _penv(),
-                vm.parseJsonBytes(vm.readFile(string.concat(faces_, "/", n, ".sol/", n, ".json")), ".bytecode.object"),
-                kind == 13 ? regArgs() : bytes("")
+                factory, tk, ver, withModules(pinned(_penv(), tk), faceLibs), code, kind == 13 ? regArgs() : bytes("")
             );
         }
         c.features = (1 << GovernanceBits.PAYABLE) | (kind == 13 ? c.features & ~uint256(0x1F) : 0);
         (c.lockedFeatures, c.roles.minter) = (0, 0);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
+    }
+
+    /// The release build's init code of `n` (its artifact under `faces_`) linked as a deploy links a release (`e2e.py`
+    /// `link_names`, forge's own linking under `script/release.sh`): each library it links is the same build's artifact,
+    /// itself linked the same way (recursively), deployed once per library; the libraries the face reaches are `faceLibs`.
+    function _relCode(string memory n) internal returns (bytes memory) {
+        return _relCode(n, n);
+    }
+
+    /// The same for the contract `n` of the source file `file` (its artifact `<file>.sol/<n>.json`).
+    function _relCode(string memory file, string memory n) internal returns (bytes memory) {
+        string memory j = vm.readFile(string.concat(faces_, "/", file, ".sol/", n, ".json"));
+        string memory code = vm.parseJsonString(j, ".bytecode.object");
+        string[] memory files = vm.parseJsonKeys(j, ".bytecode.linkReferences");
+        for (uint256 f; f < files.length; ++f) {
+            string[] memory libs = vm.parseJsonKeys(j, string.concat(".bytecode.linkReferences['", files[f], "']"));
+            for (uint256 l; l < libs.length; ++l) {
+                // solc's placeholder: `__$` ‖ the first 17 bytes of keccak256("<file>:<Name>") ‖ `$__`
+                string memory fq = string.concat(files[f], ":", libs[l]);
+                string memory ph = string.concat("__$", _cut(vm.toString(keccak256(bytes(fq))), 34), "$__");
+                code = vm.replace(code, ph, _cut(vm.toString(_relLib(files[f], libs[l])), 40));
+            }
+        }
+        require(vm.indexOf(code, "__$") == type(uint256).max, string.concat(n, ": a library left unlinked"));
+        return vm.parseBytes(code);
+    }
+
+    /// The `len` characters of `s` after its `0x`.
+    function _cut(string memory s, uint256 len) internal pure returns (string memory r) {
+        bytes memory b = new bytes(len);
+        for (uint256 i; i < len; ++i) {
+            b[i] = bytes(s)[2 + i];
+        }
+        r = string(b);
+    }
+
+    /// The release build's library `name` of `src` (its source path), deployed once (`_relCode`), and named in `faceLibs`
+    /// for the current face.
+    function _relLib(string memory src, string memory name) internal returns (address a) {
+        string memory fq = string.concat(src, ":", name);
+        a = relLib[fq];
+        if (a == address(0)) {
+            string[] memory path = vm.split(src, "/");
+            bytes memory init = _relCode(vm.replace(path[path.length - 1], ".sol", ""), name);
+            assembly ("memory-safe") {
+                a := create(0, add(init, 32), mload(init))
+            }
+            require(a != address(0), string.concat("the release build's ", name, " did not deploy"));
+            relLib[fq] = a;
+        }
+        for (uint256 i; i < faceLibs.length; ++i) {
+            if (faceLibs[i] == a) return a;
+        }
+        faceLibs.push(a);
     }
 
     /// Public units of a wrapped kind: wrapped from its leg, not minted.
