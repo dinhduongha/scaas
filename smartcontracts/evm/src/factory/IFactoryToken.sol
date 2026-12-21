@@ -14,6 +14,9 @@ uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
 uint256 constant ENV_ZETHER_POOL = 4;
 uint256 constant ENV_PQZ_VERIFIER = 0;
+// the PQZ pool's sink key pointer (PQP-0005): an SSTORE2 pointer of `pk_pool`, one per chain and set; absent (one dep) or 0
+// on a release whose tokens get no pool
+uint256 constant ENV_PQZ_POOL_SINK = 1;
 
 /// @title What `OpenFactory` needs from every token implementation (CTR-TOK-0025, CTR-TOK-0029; plan 5g-Z2, chain-neutral spec
 ///        §2): chain-neutral code (`constructor(address factory_, bytes implArgs)`: the same bytes and address on every
@@ -230,20 +233,6 @@ function zetherPoolFirstSet(IFactoryToken.ZetherPoolConfig memory z) pure return
     if (z.aspUA != 0) return 6;
     if (z.depositProofSystem != 0) return 7;
     return 0;
-}
-
-/// @dev PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool: the other design's field must be
-///      empty (every field zero, `mode` too; `OFF` there is a set field), `ConfigFieldForOtherKind(4)`; the kind's own field:
-///      `mode > 2` `PoolConfigInvalid(1)`, `CUSTOM` `ConfigFieldForOtherKind(4)`, `DEFAULT` and `OFF` with any other field
-///      set `PoolConfigInvalid(<its position>)`, else accepted and off. `pqz`: the caller is a PQZ kind, else a Zether kind.
-function requirePoolsUnbuilt(IFactoryToken.ConfidentialConfig memory c, bool pqz) pure {
-    (uint8 ownMode, uint8 ownSet, uint8 otherMode, uint8 otherSet) = pqz
-        ? (c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool), c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool))
-        : (c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool), c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool));
-    if (otherMode != 0 || otherSet != 0) revert IFactoryToken.ConfigFieldForOtherKind(4);
-    if (ownMode > 2) revert IFactoryToken.PoolConfigInvalid(1);
-    if (ownMode == 1) revert IFactoryToken.ConfigFieldForOtherKind(4);
-    if (ownSet != 0) revert IFactoryToken.PoolConfigInvalid(ownSet);
 }
 
 /// @dev A kind with no pool design (0, 1, 8, 9): both pool fields empty, `ConfigFieldForOtherKind(4)`.

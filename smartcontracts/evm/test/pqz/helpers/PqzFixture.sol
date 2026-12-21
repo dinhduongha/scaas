@@ -79,16 +79,20 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     /// gas harness (`test/gas/SdkGasDeploy.sol`, G4) names the one a real deploy names.
     function _fixtureSka() internal view virtual returns (address) {}
 
-    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`).
+    /// The pool's sink key pointer the stack's PQZ releases name (`deps[ENV_PQZ_POOL_SINK]`; 0 unless a pool fixture
+    /// stores the key before `_stack()`: such an env's pool tokens revert `PoolSinkKeyMismatch`, pool-off ones read nothing).
+    address internal poolSink;
+
+    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`, the pool's sink key pointer).
     function _penv() internal view returns (IFactoryToken.Env memory e) {
-        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv));
+        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv), poolSink);
         e.smartKeyAccountImpl = _fixtureSka();
     }
 
     function _stack() internal virtual {
         _registryStack();
         ct = new PqzCtHarness();
-        factory = EnvKit.factory(registrar, PQZ_UID, notice);
+        factory = _newFactory();
         // plan 5g-Z2: the PQZL release, its verifier the env's (CTR-ZTH-0020)
         normalImpl = NormalPqzToken(
             Catalogue.release(factory, IOpenFactory.TokenKind.NORMAL_PQZ, 1, _penv(), type(NormalPqzToken).creationCode)
@@ -106,6 +110,11 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         bob = _pqzUA(_slice(txStmt, 640 + PqzCt.PK, PqzCt.PK), 2);
         aud = _pqzUA(_slice(txStmt, 640 + 2 * PqzCt.PK, PqzCt.PK), 3);
         carol = _pqzUA(_pk(7), 4);
+    }
+
+    /// The stack's factory; a test whose tokens take a `GovernanceRouter` makes the router first and passes it.
+    function _newFactory() internal virtual returns (OpenFactory) {
+        return EnvKit.factory(registrar, PQZ_UID, notice);
     }
 
     function _cfg(uint256 maxShielded) internal view virtual returns (IFactoryToken.TokenConfig memory c) {
@@ -315,7 +324,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         return ct.sumMixed(base, cs, am);
     }
 
-    function _public(NormalPqzToken t, address to, uint256 units) internal {
+    function _public(NormalPqzToken t, address to, uint256 units) internal virtual {
         NormalPqzToken(address(t)).mint(to, units, EnvKit.codeUidOf(address(t)));
         minted += units;
     }

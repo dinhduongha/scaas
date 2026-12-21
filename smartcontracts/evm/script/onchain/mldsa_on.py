@@ -133,7 +133,7 @@ def neg(frm, to, data, want, what):
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    ok = want.lower() in got.lower()
+    ok = E.refused_with(got, want)
     NEGS[0] += 1
     NEGS[1] += ok
     E.check(ok, f"negative {what}: refused {want[:10]}" + ("" if ok else f" (got {got[:160]})"))

@@ -687,7 +687,8 @@ fn entries_pqz() {
     table_both_ways("pqz");
     assert_eq!(
         vector_pairs("pqz"),
-        26,
+        // pqz-pool L2 Task 10 (PQP-0020): 26 -> 27, `UAPqzPoolDepositHidden`
+        27,
         "every pqz pair of typed_ops.json with an entry (PqzAuth has none)"
     );
     canon_unbound("pqz");

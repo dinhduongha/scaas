@@ -16,6 +16,7 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 
 /// @title Kind `WRAPPED_PQZ_REGULATED` (13, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2): `WrappedPqzToken` with
 ///        the regulated layer; the tight one under the 64,512 B stop line (owner 2026-11-06).
@@ -73,6 +74,31 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
     ///      read (U4), so a frozen envelope `from` may submit another's proof at fee `NONE`.
     function _regPre(bytes32 from, bytes4 sel, uint32 mode) internal view override(RegulatedBase, UAMetaTxBaseCore) {
         if (mode & MetaTxLib.MODE_FEE_MASK != MetaTxLib.MODE_FEE_NONE) RegulatedBase._regPre(from, sel, mode);
+    }
+
+    /// @dev §6, PQP-0070, ruling 16: the receiver check as a decision (`RegulatedBase._regReceives`).
+    function _regReceives(bytes32 a, bool frozenReceives)
+        internal
+        view
+        override(PqzPoolLayer, RegulatedBase)
+        returns (bool)
+    {
+        return super._regReceives(a, frozenReceives);
+    }
+
+    /// @dev §6's deferred fee: the fee-recipient hook as a decision (`RegulatedBase._feeToDecision`).
+    function _feeToDecision(bytes32 feeTo, uint256 fee)
+        internal
+        view
+        override(PqzPoolLayer, RegulatedBase)
+        returns (bool, bool)
+    {
+        return super._feeToDecision(feeTo, fee);
+    }
+
+    /// @dev §6 (PQP-0026): `PAUSE` refuses the pool's withdraws (`TokenPaused`).
+    function _poolPaused() internal view override {
+        _notPaused();
     }
 
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both

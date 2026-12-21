@@ -1,0 +1,7 @@
+# 19b mutants at commit 6825f85c3 (name | outcome | test)
+asp-creation-holder-restored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_ownKeyToken_namedAsp_created
+asp-post-scope-check-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_post_aspWithoutScopedKey_refused
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 19b mutants at commit fc6b7ef0c (name | outcome | test)
+asp-post-scope-check-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAsp.t.sol --match-test test_post_aspWithoutScopedKey_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

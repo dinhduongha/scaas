@@ -132,6 +132,29 @@ const NESTED: &[(&str, &str)] = &[
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
     // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden` (pqz-pool L2 Task 10)
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // PQP-0021: the hidden deposit's step 2, unsigned (a proof over the step-1 credit; pqz-pool L2 Task 11)
+    ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
+    // PQP-0024: the public deposit's struct, signed by the depositor in the call's own arguments (`poolAuth`; pqz-pool L2 Task 12)
+    ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    // PQP-0026: the public withdraw's struct, unsigned (`ctx` binds it; pqz-pool L2 Task 13)
+    ("PqzPoolWithdraw", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    // PQP-0027: the merged hidden withdraw's struct, unsigned (`ctx` binds it), and its output ciphertext in the stored form
+    // (pqz-pool L2 Task 14)
+    ("PqzPoolWithdrawHidden", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock"),
+    ("PqzPoolOutput", "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
+    // PQP-0028: the two-step hidden withdraw's structs, unsigned (`ctx` binds each; pqz-pool L2 Task 15)
+    ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // PQP-0029: the link's open struct, unsigned (`ctx` binds it), and its ciphertext in the stored form (pqz-pool L2 Task 16)
+    ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolLink", "bytes u,bytes v"),
+    // PQP-0030: the ragequit's struct, signed by the depositor in the call's own arguments (`poolAuth` over
+    // `PqzPoolRagequitAuth(r, proofHash)`; pqz-pool L2 Task 17)
+    ("PqzPoolRagequit", "bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock"),
+    // PQP-0038: the ASP's root post, signed by the pool's `aspUA` in the call's own arguments (`auth`; pqz-pool L2 Task 19)
+    ("PqzPoolAspRoot", "bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -251,6 +274,8 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("Execute", "mtxExecute", A, "address from,address target,uint256 value,bytes data,E", ""),
     ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
+    // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` with the commitment and the delivery
+    ("UAPqzPoolDepositHidden", "mtxPoolDepositHidden", P, "bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,E", "E args commitment delivery proof pqzAuth:UASig accHint @ verdict"),
     ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzUnshield", "mtxUnshield", P, "bytes32 from,PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint,E", PQZ_BURN_PLAN),
@@ -440,6 +465,35 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     ("mtxPoolWithdraw", Z, "ZetherPoolWithdraw w,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     // ZAP-0062, ZAP-0084 (zether-pool T22): the hidden-amount withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`
     ("mtxPoolWithdrawHidden", Z, "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // PQP-0021, PQP-0124 (pqz-pool L2 Task 11): the hidden deposit's step 2, unsigned and PERMISSIONLESS (a proof over the
+    // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
+    // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositComplete", P, "PqzPoolNoteIn n,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0024, PQP-0124 (pqz-pool L2 Task 12): the public deposit, SIGNED by `poolAuth` in its arguments (the struct carries
+    // `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositPublic", P, "PqzPoolPublicDeposit d,UASig poolAuth"),
+    // PQP-0026, PQP-0124 (pqz-pool L2 Task 13): the public withdraw, unsigned and PERMISSIONLESS (the proof of the spend secret
+    // is the authority); anyone sends it unless `w.relayer` names its one sender; the job kind and the relayer's checks are the
+    // node's round
+    ("mtxPoolWithdraw", P, "PqzPoolWithdraw w,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0027, PQP-0124 (pqz-pool L2 Task 14): the merged hidden withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`;
+    // the job kind and the relayer's checks are the node's round
+    ("mtxPoolWithdrawHidden", P, "PqzPoolWithdrawHidden w,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0028, PQP-0124 (pqz-pool L2 Task 15): the two-step hidden withdraw's steps, both unsigned and PERMISSIONLESS (step B
+    // by anyone unless `b.relayer` names its one sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolWithdrawStepA", P, "PqzPoolWithdrawStepA w,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolWithdrawStepB", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0029, PQP-0124 (pqz-pool L2 Task 16): the link, unsigned and PERMISSIONLESS (anyone unless `l.relayer` names its one
+    // sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolLink", P, "PqzPoolLinkOpen l,PqzPoolLink link,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0030, PQP-0124 (pqz-pool L2 Task 17): the ragequit, SIGNED by the depositor's `poolAuth` in its arguments (over the
+    // struct and the proof's hash), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's
+    // round
+    ("mtxPoolRagequit", P, "PqzPoolRagequit r,PqzPoolOutput out,bytes proof,UASig poolAuth,PqzSignedVerdict pqzVerdict"),
+    // PQP-0038, PQP-0124 (pqz-pool L2 Task 19): the ASP's root post (`NAMED_ASP`), SIGNED by the pool's `aspUA` (`auth` in its
+    // arguments; the struct carries `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks
+    // are the node's round
+    ("mtxPoolPostAspRoot", P, "PqzPoolAspRoot a,UASig auth"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -2953,15 +3007,12 @@ pub mod testkit {
         "UARevokeApproval",
     ];
 
-    /// Group 3f: the six PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3).
-    pub const PQZ_DEBITS: [&str; 6] = [
-        "UAPqzTransferSingle",
-        "UAPqzTransferSingleCompact",
-        "UAPqzTransfer",
-        "UAPqzTransferCompact",
-        "UAPqzUnshield",
-        "UAPqzUnshieldUnwrap",
-    ];
+    /// Group 3f: the PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3): read off the table, so a new
+    /// debit row enters every walk over them (`pqz::tests::views_are_the_contracts` pins the list).
+    pub fn pqz_debits() -> Vec<&'static str> {
+        let l = rows().iter().filter(|r| verdict_slot(r).is_some());
+        l.map(|r| r.name).collect()
+    }
 
     /// ZAP-0084: the hidden deposit's signed words the call does not carry (the token reads `chainUid`, derives `depositor` and
     /// `label`, hashes the delivery, the two proofs and the Σ link); `a.b` is member `b` of `args.a`.
@@ -3384,9 +3435,10 @@ mod tests {
         // zether-pool T17 (ZAP-0084): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
         // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`; T20: -> (114, 149, 146), `ZetherPoolRagequit`
         // zether-pool T23 (ZAP-0084): -> (115, 150, 147), `ZetherPoolAspRoot`
+        // pqz-pool L2 T10 (PQP-0020): -> (116, 151, 148), `UAPqzPoolDepositHidden`
         assert_eq!(
             (structs, domains, calldata),
-            (115, 150, 147),
+            (116, 151, 148),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3402,11 +3454,11 @@ mod tests {
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
         // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
         // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`; T20: -> 119,
-        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`
+        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): -> 121, `UAPqzPoolDepositHidden`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            120,
-            "115 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            121,
+            "116 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -3416,10 +3468,17 @@ mod tests {
         // chains-arweave T9: -> 46, `PqChatStore`'s `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027):
         // 46 -> 52, `PqChat`'s six tree writes; ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
         // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`; zether-pool T19 (ZAP-0084): 54 -> 55, the
-        // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS)
+        // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
+        // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments); T13 (PQP-0026): 58 -> 59, the PQZ kinds'
+        // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS); T16
+        // (PQP-0029): 62 -> 63, the PQZ kinds' `mtxPoolLink` (PERMISSIONLESS); T17 (PQP-0030): 63 -> 64, the PQZ kinds'
+        // `mtxPoolRagequit` (SIGNED in its arguments); T19 (PQP-0038): 64 -> 65, the PQZ kinds' `mtxPoolPostAspRoot` (SIGNED
+        // in its arguments)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            56,
+            65,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }
@@ -3670,7 +3729,7 @@ mod tests {
     #[test]
     fn pqz_fee_named() {
         let v = vectors();
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let plain = Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
             assert_eq!(
@@ -3731,7 +3790,7 @@ mod tests {
         let auth =
             json!({"keyData": "0x", "signature": format!("0x{}", "7e".repeat(65)), "members": []});
         let sub = json!({"pqzVerifierEpoch": 7, "validUntil": "1800000000", "auth": auth.clone()});
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let row = row_of(name, "pqz");
             assert_eq!(
@@ -5106,6 +5165,38 @@ mod tests {
             "a hostile depth stops at the type's"
         );
         std::mem::forget(t); // serde_json's drop recurses over the 100,000 levels
+    }
+
+    /// Review C-5: the pool entries both confidential families now name, accepted before without `contract` as the Zether
+    /// rows they were alone: without it `ENTRY_AMBIGUOUS`, with either kind named that kind's row. The list is the table's.
+    #[test]
+    fn a_shared_pool_entry_names_its_contract() {
+        let kinds_of = |e: &str| -> BTreeSet<&str> {
+            let l = rows().iter().filter(|r| r.entry == e);
+            l.flat_map(|r| r.contracts.iter().copied()).collect()
+        };
+        let mut shared: Vec<&str> = rows().iter().map(|r| r.entry).collect();
+        shared.retain(|e| e.starts_with("mtxPool") && kinds_of(e).len() == 2);
+        shared.sort();
+        shared.dedup();
+        assert_eq!(
+            shared,
+            [
+                "mtxPoolDepositHidden",
+                "mtxPoolDepositPublic",
+                "mtxPoolRagequit",
+                "mtxPoolWithdraw",
+                "mtxPoolWithdrawHidden",
+            ]
+        );
+        for e in shared {
+            let err = find(e, None, None).err().unwrap().to_string();
+            assert!(err.starts_with("ENTRY_AMBIGUOUS"), "{e}: {err}");
+            for k in ["zether", "pqz"] {
+                let (r, kind) = find(e, Some(k), None).unwrap();
+                assert_eq!((r.entry, kind, r.contracts), (e, k, &[k][..]), "{e}");
+            }
+        }
     }
 
     /// One change from a passing op, one named error each.

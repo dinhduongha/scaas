@@ -100,7 +100,15 @@
       {"label": "PqzViewLib", "artifact": "PqzViewLib.sol/PqzViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzWrappedLib", "artifact": "PqzWrappedLib.sol/PqzWrappedLib", "via": ["WrappedPqzToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzBurnLib", "artifact": "PqzBurnLib.sol/PqzBurnLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
-      {"label": "PqzTransferLib", "artifact": "PqzTransferLib.sol/PqzTransferLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]}
+      {"label": "PqzTransferLib", "artifact": "PqzTransferLib.sol/PqzTransferLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolDepositLib", "artifact": "PqzPoolDepositLib.sol/PqzPoolDepositLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolExitLib", "artifact": "PqzPoolExitLib.sol/PqzPoolExitLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolInitLib", "artifact": "PqzPoolInitLib.sol/PqzPoolInitLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolStmtLib", "artifact": "PqzPoolStmtLib.sol/PqzPoolStmtLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolViewLib", "artifact": "PqzPoolViewLib.sol/PqzPoolViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolWithdrawLib", "artifact": "PqzPoolWithdrawLib.sol/PqzPoolWithdrawLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolHashMds", "artifact": "PqzPoolHashMds.sol/PqzPoolHashMds", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolHashP2", "artifact": "PqzPoolHashP2.sol/PqzPoolHashP2", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]}
     ],
     "rescue": [
       {"label": "RescueVault", "artifact": "RescueVault.sol/RescueVault"}

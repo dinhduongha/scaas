@@ -443,7 +443,7 @@ contract UARegistryNestedGasTest is UARegistryBase {
         w = (16 + n) * (200_000 + MEMBER) + (2_500_000 + MEMBER) + 2 * (MEMBER + ACCEPTED) + ACCEPTED
             + (2_500_000 - SMART) / 63;
         uint256 auth = (192 + 672) + 2 * 192 + (16 + n) * (128 + 3_328);
-        total = w + w / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * auth;
+        total = w + w / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * auth;
     }
 
     /// The review's `{fndsa512, [16, 12]}` was admitted, 17.44 M against 2^24. The largest shape of this family that registers now fits: the least
@@ -460,6 +460,8 @@ contract UARegistryNestedGasTest is UARegistryBase {
         bytes memory p = abi.encode(pop);
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, UAKinds.uaOf(UAKinds.MSIG, d)));
         UACall.register(r, UAKinds.MSIG, d, a, p, "");
+        // n2816-kmax65536 since the retention term (owner 2026-12-19): no inner of this family fits, and an inner of 0 slots is no msig.
+        if (n == 0) return;
 
         (r, d, pop, a) = _bigHolder(n);
         bytes32 ua = UACall.register(r, UAKinds.MSIG, d, a, abi.encode(pop), "");
@@ -492,7 +494,11 @@ contract UARegistryNestedGasTest is UARegistryBase {
         bytes memory d = _msigKey(2, m);
         uint256 auth = 2 * 192 + 24 * (128 + 7_872);
         uint256 w = 24 * (20_000 + MEMBER) + 2 * (MEMBER + ACCEPTED) + ACCEPTED;
-        assertLe(w + w / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * auth, 1 << 24, "the regular term alone admits it");
+        assertLe(
+            w + w / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * auth,
+            1 << 24,
+            "the regular term alone admits it"
+        );
         assertGt(PqzSet.PQZ_DEBIT_MIN_GAS + 64 * auth, 1 << 24);
         bytes memory key = new bytes(PqzSet.PK);
         key[0] = 0x01;

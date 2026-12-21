@@ -8,3 +8,6 @@ dp-profile-any-genesis | killed | smartcontracts/evm/script/pqz/at-set.sh mutant
 dp-profile-overrides-listed | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_runtime_profile_listed_chain_unused
 dp-profile-on-mainnet | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_runtime_profile_production_chain_unused
 8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# U2 mutants at commit fc6b7ef0c (name | outcome | test)
+dr-after-registry | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_draft_flag_refused_no_registry_tx
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -39,6 +39,51 @@ contract GasBurner {
     }
 }
 
+/// pqz-pool L2 Task 26 (controller call T24c-3): etched over the registry, a signer's check at a verifier kind's cost.
+/// `requireAuthorized` for `UA1` / `UA2` burns `W1` / `W2` and accepts (any signature bytes: the kind's length in the
+/// calldata); every other call runs the registry's own code (`IMPL`, a copy, by `DELEGATECALL`: its storage is the
+/// registry's). A row with it is an upper bound measured by forge: `W` the kind's deployed cap plus the registry's native
+/// lookup the caller adds to it, never the kind's real verification.
+contract RegistryKindBurner {
+    address internal immutable IMPL;
+    bytes32 internal immutable UA1;
+    uint256 internal immutable W1;
+    bytes32 internal immutable UA2;
+    uint256 internal immutable W2;
+
+    constructor(address impl, bytes32 ua1, uint256 w1, bytes32 ua2, uint256 w2) {
+        (IMPL, UA1, W1, UA2, W2) = (impl, ua1, w1, ua2, w2);
+    }
+
+    fallback() external payable {
+        if (msg.sig == IUARegistry.requireAuthorized.selector) {
+            bytes32 ua = bytes32(msg.data[4:36]);
+            uint256 w = ua == UA1 ? W1 : ua == UA2 ? W2 : 0;
+            if (w != 0) {
+                uint256 g0 = gasleft();
+                while (g0 - gasleft() < w) {}
+                return;
+            }
+        }
+        address i = IMPL;
+        assembly ("memory-safe") {
+            calldatacopy(0, 0, calldatasize())
+            let ok := delegatecall(gas(), i, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if iszero(ok) { revert(0, returndatasize()) }
+            return(0, returndatasize())
+        }
+    }
+}
+
+/// The verifier kinds of controller call T24c-3's rows: name, the deployed cap (`script/DeployBase.sol`'s `CAP_*`), the
+/// largest signature in bytes.
+function kindRows() pure returns (string[6] memory n, uint256[6] memory w, uint256[6] memory a) {
+    n = ["fndsa512", "fndsa1024", "slhdsa128s", "mldsa44 cache", "mldsa65 cache", "mldsa87 cache"];
+    w = [uint256(2_500_000), 5_250_000, 1_400_000, 4_250_000, 5_950_000, 8_850_000];
+    a = [uint256(666), 1_280, 7_856, 2_420, 3_309, 4_627];
+}
+
 /// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-0011), less
 /// 2,900 (this stand-in is a cold account, 3,000 gas; a precompile is warm, 100): answers 1.
 contract RowBurner {

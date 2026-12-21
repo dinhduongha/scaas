@@ -11,6 +11,7 @@ import "../../src/factory/IFactoryToken.sol";
 import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/MetaTokenBase.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/pool/PqzPoolTypes.sol";
 import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
 import "../../src/ua/IUARegistry.sol";

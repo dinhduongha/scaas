@@ -13,7 +13,6 @@ import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "./ITransferDisclosure.sol";

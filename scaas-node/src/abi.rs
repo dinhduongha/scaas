@@ -515,6 +515,8 @@ sol! {
         error PqzVerifyConfigInvalid();
         error PqzVerifierUnregistered(bytes32 ua);
         error PqzVerifierKind(uint16 kind);
+        // Task 24c (CTR-PQZ-0028's Change of 2026-12-16): a verifier whose check cannot fit a transaction with the costliest entry
+        error PqzVerifierGas();
         error PqzVerifierFixed();
         error PqzVerifierSame();
         error PqzVerifierChanged();
@@ -926,10 +928,11 @@ pub fn pqz_verdict_refusal(reason: &str) -> Option<(&'static str, bool)> {
         "VerifierFeeNotReady",
         "VerifierFeePending",
     ];
-    const FINAL: [&str; 8] = [
+    const FINAL: [&str; 9] = [
         "PqzVerifierFixed",
         "PqzVerifierSame",
         "PqzVerifierKind",
+        "PqzVerifierGas",
         "PqzVerdictRequired",
         "PqzVerifyModeInvalid",
         "PqzVerifyConfigInvalid",
@@ -981,6 +984,22 @@ sol! {
         function pathKeys(bytes32 epochId) external view returns (bytes[] memory);
         function pathCtAt(bytes32 epochId, uint256 i) external view returns (PathCt memory);
         function wrapAt(bytes32 epochId, uint256 i) external view returns (Wrap memory);
+    }
+
+    /// `IPqzPool`'s errors and `PqzPoolTypes.sol`'s two free ones (copied from `smartcontracts/evm/src/pqz/pool/`), so a pool
+    /// entry's refusal reads by name (the Fable review's C-2). None is in [`regulated_refusal`]'s liftable class:
+    /// `PoolNotAdmitted(ua)` stays `dead` by name, as no NODE-JOB rule names it liftable (controller call, C-2).
+    #[derive(Debug, PartialEq, Eq)]
+    interface IPqzPool {
+        error PoolUnsupportedOnThisChain(); error PoolSinkKeyMismatch(); error PoolDisabled(); error PoolTokenMismatch();
+        error PoolExpired(); error PoolSinkRequired(); error PoolSinkReserved(); error TreeFull(); error PoolDepositsFull();
+        error DeliveryMalformed(); error PoolNotAdmitted(bytes32 ua); error PoolCreditUnknown(uint64 depositNo);
+        error PoolCreditConsumed(uint64 depositNo); error PoolDenomination(uint64 denomination); error PoolFieldForMode();
+        error PoolNotRelayer(); error PoolFeeTooHigh(); error PoolFeeRecipient(); error PoolAmountRange(); error UnknownRoot();
+        error UnknownAspRoot(); error NullifierSpent(); error PoolWithdrawForm(uint8 form); error PoolStepAUnknown();
+        error PoolStepAConsumed(); error PoolRecipientRefused(bytes32 ua); error PoolLinkUnknown(); error PoolLinkDone();
+        error PoolLinkPending(); error PoolPayoutKind(); error PoolNotDepositor(); error PoolLeafUnknown();
+        error PoolAlreadyExcluded(); error PoolPathMismatch(); error PoolNotCanonical(); error PoolUnsupportedSet();
     }
 
     /// `IPqChat`'s and `IPqVault`'s errors (copied), so a refusal reads by name (D2-5: an exit that may clear later waits).
@@ -1053,6 +1072,9 @@ pub fn decode_revert(data: &[u8]) -> String {
         return format!("{e:?}");
     }
     if let Ok(e) = IPqChatErrors::IPqChatErrorsErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
+    if let Ok(e) = IPqzPool::IPqzPoolErrors::abi_decode(data) {
         return format!("{e:?}");
     }
     format!("revert 0x{}", alloy::hex::encode(data))
@@ -1306,8 +1328,13 @@ mod tests {
                 false,
             ),
             (
-                IPqzToken::PqzVerifierKind { kind: 0x0132 }.abi_encode(),
+                IPqzToken::PqzVerifierKind { kind: 0x0121 }.abi_encode(),
                 "PqzVerifierKind",
+                false,
+            ),
+            (
+                IPqzToken::PqzVerifierGas {}.abi_encode(),
+                "PqzVerifierGas",
                 false,
             ),
             (
@@ -1404,6 +1431,36 @@ mod tests {
             assert_eq!(wrap_limit_refusal(&r), None, "{name}: named, not liftable");
         }
         assert_eq!(wrap_limit_refusal("WrapLimitExceededX(..)"), None);
+    }
+
+    /// The Fable review's C-2: step 1's simulation refusals decode by name, each from its signature as the token reverts it;
+    /// `PoolNotAdmitted(ua)` names its UA and is not liftable (controller call: no NODE-JOB rule names it so).
+    #[test]
+    fn pool_refusals_decode_by_name() {
+        use alloy::primitives::{keccak256, B256};
+        let ua = B256::repeat_byte(0xa7);
+        for (sig, arg, name) in [
+            ("PoolDisabled()", None, "PoolDisabled"),
+            ("PoolSinkRequired()", None, "PoolSinkRequired"),
+            ("PoolNotCanonical()", None, "PoolNotCanonical"),
+            ("PoolDepositsFull()", None, "PoolDepositsFull"),
+            ("TreeFull()", None, "TreeFull"),
+            ("DeliveryMalformed()", None, "DeliveryMalformed"),
+            ("PoolNotAdmitted(bytes32)", Some(ua), "PoolNotAdmitted"),
+            ("PoolPathMismatch()", None, "PoolPathMismatch"),
+            ("PoolUnsupportedSet()", None, "PoolUnsupportedSet"),
+        ] {
+            let mut d = keccak256(sig)[..4].to_vec();
+            if let Some(a) = arg {
+                d.extend_from_slice(a.as_slice());
+            }
+            let r = decode_revert(&d);
+            assert!(r.starts_with(name), "{sig}: {r}");
+            assert_eq!(regulated_refusal(&r), None, "{sig}: named, not liftable");
+            if arg.is_some() {
+                assert!(r.contains(&format!("{ua:#x}")), "{sig}: its UA, {r}");
+            }
+        }
     }
 
     /// Regulated-kinds spec §7: every §3.1 error and `NotProposer` decoded by name; the six a later block may lift are the

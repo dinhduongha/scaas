@@ -12,6 +12,16 @@ library PqzPoolPermMds {
     /// a set without the pool hash (review X-9)
     error PoolUnsupportedSet();
 
+    /// the sponge's capacity IV (PQP-0011): IV<i> + dom[i] is capacity word 10 + i
+    uint256 internal constant IV0 = 0x0;
+    uint256 internal constant IV1 = 0x0;
+    uint256 internal constant IV2 = 0x0;
+    uint256 internal constant IV3 = 0x0;
+    uint256 internal constant IV4 = 0x0;
+    uint256 internal constant IV5 = 0x0;
+    /// the empty subtrees z_0 .. z_32 (PQP-0007): 33 digests, each 8 be8 words
+    bytes internal constant Z = hex"";
+
     function permute(uint256[16] memory) internal pure {
         revert PoolUnsupportedSet();
     }

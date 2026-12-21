@@ -14,6 +14,7 @@ Run: python3 -I runs/test_mutants_lib.py"""
 
 import contextlib
 import importlib.util
+import io
 import os
 import re
 import signal
@@ -600,6 +601,44 @@ class LocalOnly(unittest.TestCase):
         p = self.runner({})
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)  # the edit-less mutant survives
         self.assertIn("m | survived", self.record.read_text())
+
+
+class LanesControls(unittest.TestCase):
+    """A control row ("survives") is scored by the serial run alone: the parallel lanes refuse one by name, and `main`
+    sends a selection that holds one to the serial run."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+
+    def test_run_lanes_refuses_a_control(self):
+        muts = [("kill", [], "true"), ("ctl", [], "true", "", "survives")]
+        lanes = mock.Mock()
+        lanes.prepare.side_effect = AssertionError("a lane was prepared")
+        out = io.StringIO()
+        with mock.patch.object(self.lib.G, "refuse_dirty"), contextlib.redirect_stdout(out):
+            rc = self.lib.run_lanes("t", muts, None, "p", lanes, 1)
+        self.assertEqual(rc, 2)
+        self.assertIn("[mutants] t: FAIL LANES_CONTROL", out.getvalue())
+        self.assertEqual(self.record.read_text(), "the previous record\n")
+
+    def route(self, muts, names=()):
+        lanes = mock.Mock()
+        lanes.fits.return_value = True
+        with (
+            mock.patch.object(self.lib, "run", return_value=0) as serial,
+            mock.patch.object(self.lib, "run_lanes", return_value=0) as par,
+            mock.patch.object(sys, "argv", ["r", "run", *names]),
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            self.lib.main("t", muts, "p", lanes=lanes)
+        return serial.called, par.called
+
+    def test_main_sends_a_control_to_the_serial_run(self):
+        muts = [("kill", [], "true"), ("ctl", [], "true", "", "survives")]
+        self.assertEqual(self.route(muts), (True, False))
+        # controls of the route: no control row, or a named subset that leaves it out, goes to the lanes
+        self.assertEqual(self.route(muts[:1]), (False, True))
+        self.assertEqual(self.route(muts, ["kill"]), (False, True))
 
 
 if __name__ == "__main__":

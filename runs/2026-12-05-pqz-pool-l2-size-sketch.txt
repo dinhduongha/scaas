@@ -1,0 +1,129 @@
+# PQZ pool L2 Task 1: the size sketch, and the stop (plan docs/superpowers/plans/2026-12-05-pqz-anonymity-l2.md, Part A)
+# tree: d403a8460 (pqz-pool-l2, Task 0) + the sketch, committed on the throwaway branch pqz-pool-l2-sketch (c117c6ce3,
+# never merged). Default set n2304-kmax4096; forge build src --sizes --json (scripts/capped); scripts/size_gate.py.
+# UNAUDITED. Lines (scripts/size_gate.py): release 35,386 / 33,594, module 35,570 / 33,780, library 35,694 / 33,903
+# (T-1, the 60 M deploy line / T-2, 57 M).
+
+## Step 1: the sketch (one grouping, controller call 9)
+Every entry of §6 (step 1 and its UAEnvelope twin, step 2, the public deposit, the public / merged hidden withdraw,
+step A, step B, the link, the ragequit, mtxPoolPostAspRoot) and poolExclude (kinds 12, 13 only), PQP-0042's 24 views
+(poolDepositCount twice, by overload) and PQP-0061's 8 statement views: 43 rows on kinds 4, 5 and 44 on 12, 13, each a
+row of entries.json in group O (id 13, "the anonymity pool", as the Zether lane's gen_faces.py). The face holds a
+declared forwarder per row (_forward(_MO) for the entries, _forwardView(_MO) for the views), <Kind>O the onlyDelegated
+entry, its body PqzPoolLayer's internal function (PqzPoolLayer between PqzLayer and the two cores), which calls one
+library function that touches one storage word of the scaas.pqz.pool namespace. Typed params as the spec states them
+(P/PqzPoolTypes.sol structs of §6 and PQP-0009's records). Libraries: PqzPoolDepositLib (4 functions),
+PqzPoolWithdrawLib (5), PqzPoolExitLib (3), PqzPoolViewLib (24), PqzPoolStmtLib (8); PqzPoolInitLib and the two hash
+libraries are not in the sketch (no entry calls them; their sizes come with Tasks 4 and 6).
+size gate on the sketch: 5 errors (4 baseline ratchet rows, the faces, and WrappedPqzRegulatedToken over its T-1 line).
+
+## Step 2: every row measured (runtime and init bytes)
+contract | form | today | sketch | delta | to T-1 | to T-2 | init today | init sketch
+NormalPqzToken | release | 20248 | 26681 | 6433 | 8705 | 6913 | 23481 | 30085
+NormalPqzTokenA | module | 29109 | 29109 | 0 | 6461 | 4671 | 30882 | 30882
+NormalPqzTokenO | module | new | 21189 | 21189 | 14381 | 12591 | new | 22978
+NormalPqzTokenP | module | 25653 | 25653 | 0 | 9917 | 8127 | 27273 | 27273
+NormalPqzTokenQ | module | 34895 | 34895 | 0 | 675 | -1115 | 36774 | 36774
+NormalPqzTokenT | module | 17557 | 17557 | 0 | 18013 | 16223 | 19121 | 19121
+WrappedPqzToken | release | 27437 | 34791 | 7354 | 595 | -1197 | 30928 | 38453
+WrappedPqzTokenA | module | 17536 | 17536 | 0 | 18034 | 16244 | 19254 | 19254
+WrappedPqzTokenO | module | new | 21210 | 21210 | 14360 | 12570 | new | 22999
+WrappedPqzTokenP | module | 26244 | 26244 | 0 | 9326 | 7536 | 27864 | 27864
+WrappedPqzTokenQ | module | 29931 | 29931 | 0 | 5639 | 3849 | 31607 | 31607
+WrappedPqzTokenS | module | 21807 | 21807 | 0 | 13763 | 11973 | 23567 | 23567
+WrappedPqzTokenT | module | 18931 | 18931 | 0 | 16639 | 14849 | 20502 | 20502
+WrappedPqzTokenW | module | 27728 | 27728 | 0 | 7842 | 6052 | 29516 | 29516
+NormalPqzRegulatedToken | release | 24339 | 31219 | 6880 | 4167 | 2375 | 28037 | 35091
+NormalPqzRegulatedTokenA | module | 30669 | 30669 | 0 | 4901 | 3111 | 32548 | 32548
+NormalPqzRegulatedTokenO | module | new | 22966 | 22966 | 12604 | 10814 | new | 24868
+NormalPqzRegulatedTokenP | module | 30642 | 30642 | 0 | 4928 | 3138 | 32417 | 32417
+NormalPqzRegulatedTokenQ | module | 24965 | 24965 | 0 | 10605 | 8815 | 26698 | 26698
+NormalPqzRegulatedTokenR | module | 13743 | 13743 | 0 | 21827 | 20037 | 15463 | 15463
+NormalPqzRegulatedTokenS | module | 22182 | 22182 | 0 | 13388 | 11598 | 24034 | 24034
+NormalPqzRegulatedTokenT | module | 18946 | 18946 | 0 | 16624 | 14834 | 20616 | 20616
+WrappedPqzRegulatedToken | release | 31882 | 39077 | 7195 | -3691 | -5483 | 35789 | 43158
+WrappedPqzRegulatedTokenA | module | 19361 | 19361 | 0 | 16209 | 14419 | 21192 | 21192
+WrappedPqzRegulatedTokenO | module | new | 22980 | 22980 | 12590 | 10800 | new | 24882
+WrappedPqzRegulatedTokenP | module | 31248 | 31248 | 0 | 4322 | 2532 | 33023 | 33023
+WrappedPqzRegulatedTokenQ | module | 31082 | 31082 | 0 | 4488 | 2698 | 32850 | 32850
+WrappedPqzRegulatedTokenR | module | 14005 | 14005 | 0 | 21565 | 19775 | 15725 | 15725
+WrappedPqzRegulatedTokenS | module | 22740 | 22740 | 0 | 12830 | 11040 | 24599 | 24599
+WrappedPqzRegulatedTokenT | module | 20424 | 20424 | 0 | 15146 | 13356 | 22101 | 22101
+WrappedPqzRegulatedTokenW | module | 30118 | 30118 | 0 | 5452 | 3662 | 32026 | 32026
+PqzPoolDepositLib | library | new | 631 | 631 | 35063 | 33272 | new | 683
+PqzPoolWithdrawLib | library | new | 745 | 745 | 34949 | 33158 | new | 797
+PqzPoolExitLib | library | new | 544 | 544 | 35150 | 33359 | new | 596
+PqzPoolViewLib | library | new | 2685 | 2685 | 33009 | 31218 | new | 2737
+PqzPoolStmtLib | library | new | 1024 | 1024 | 34670 | 32879 | new | 1076
+Moved runtime sizes: the four PQZ faces only; every existing body module of the four kinds unchanged; every other
+contract unchanged (the non-PQZ faces gain an import line only). The library sizes are floors, not figures.
+Per row on the face: +150 B (kind 4) to +164 B (kind 13) on average.
+
+### The entries and the views apart (a second build, entries.json with the 12 entry rows only; measurement only)
+contract | today | entries only | delta | to T-1 | to T-2
+NormalPqzToken | 20248 | 22649 | 2401 | 12737 | 10945
+WrappedPqzToken | 27437 | 30081 | 2644 | 5305 | 3513
+NormalPqzRegulatedToken | 24339 | 26887 | 2548 | 8499 | 6707
+WrappedPqzRegulatedToken | 31882 | 34697 | 2815 | 689 | -1103
+(<Kind>O with the entries only: 9,721 / 9,742 / 11,513 / 11,527.) The entries cost about 220-235 B per row on the face,
+the 32 views about 137 B per row (kind 13: 7,195 - 2,815 = 4,380 B for 32 views).
+
+### The optimizer's runs on the two wrapped faces (the full sketch; measurement only, levers doc lever 4)
+contract | runs 200 | runs 50 | runs 1
+WrappedPqzRegulatedToken | 39077 | 38260 | 37515
+WrappedPqzToken | 34791 | 33817 | 33372
+
+### Via-IR on the four faces only (the full sketch; measurement only, levers doc lever 5)
+contract | legacy (sketch) | via-IR (sketch) | to T-1 | to T-2 | init via-IR
+NormalPqzToken | 26681 | 18574 | 16812 | 15020 | 23457
+WrappedPqzToken | 34791 | 22103 | 13283 | 11491 | 28102
+NormalPqzRegulatedToken | 31219 | 21501 | 13885 | 12093 | 28171
+WrappedPqzRegulatedToken | 39077 | 24869 | 10517 | 8725 | 32250
+(each face file compiled alone with --via-ir, its own out and cache; the modules and libraries stay legacy; no suite
+run on it, no gas figure: a measure of size only.)
+
+### The gas the forwarding adds (forge, isolate, vm.lastCallGas().gasTotalUsed; a comparison of two forge figures)
+NormalPqzToken (fixture token, pool off) through its face and NormalPqzTokenO, against a harness that decodes the same
+entry in place, with a guard as _forward's, and calls the same library function (test/pqz/pool/PoolForwardGas.t.sol on
+the sketch branch):
+call | via face + O | decoded in place | added
+poolOn() (a view) | 13030 | 6146 | 6884 (one cold DELEGATECALL to the module, the calldata and return copies)
+mtxPoolWithdraw, 1,984-byte proof | 240536 | 240536 | 0 (both at the EIP-7976 calldata floor)
+mtxPoolWithdraw, empty proof | 113560 | 113560 | 0 (both at the calldata floor)
+With real bodies execution passes the floor; the forwarding then adds about the view's figure per entry.
+
+## Step 3: the rule over every row: it does not pass. STOP.
+- WrappedPqzRegulatedToken (kind 13) face: 39,077 B, 3,691 B over the release T-1 line (35,386).
+- WrappedPqzToken (kind 5) face: 34,791 B, under T-1 by 595 B: below the 1 KB the rule asks of a face.
+- NormalPqzToken 8,705 B and NormalPqzRegulatedToken 4,167 B to T-1: pass. The four <Kind>O modules 21.2-23.0 KB
+  (12.6-14.4 KB to T-1): pass. Every existing body module unchanged; every sketch library far under its line.
+- With the 12 entries alone on the face (the views elsewhere), kind 13 is 34,697 B, 689 B to T-1: it fails the 1 KB
+  rule too. So no grouping of the pool rows alone fits kind 13 with the margin: its face has 3,504 B today and the
+  entries take 2,815 B.
+- optimizer_runs 1 leaves kind 13 at 37,515 B, still over.
+Per controller call 9 and the plan's size table: no other grouping and no lever applied on the plan's branch; the
+tables go to the owner (the controller, 2026-12-13, decides in the owner's absence). Tasks 4 to 9 do not start.
+
+## Lever B (controller, 2026-12-13): move cold kept rows off the face. It does not fit. STOP.
+The face's kept (K) rows, kinds 5 and 13 (entries.json): FACTORY, IS_HEDERA, RATE_WINDOW, SMART_KEY_ACCOUNT_IMPL,
+allowance, approve, balanceOf, balanceOfUA, chainUid, decimals, factory, implementation, kind, name, registry, symbol,
+totalSupply, transfer, transferFrom, transferToUA; kind 13 also COMPLIANCE_REGISTRY_CODEHASH.
+Excluded (hot path or read on chain by another contract): transfer, transferFrom, approve, transferToUA, allowance,
+balanceOf, balanceOfUA, totalSupply, name, symbol, decimals (ERC-20), registry (SCaaSDex, ZetherStatements), kind (pure,
+the factory's check). The cold rows, each removed alone from the sketch face (sketch branch, forge build of the two
+faces, runtime bytes saved; nothing else changed):
+row | kind 5 | kind 13
+FACTORY | 62 | 62
+SMART_KEY_ACCOUNT_IMPL | 58 | 58
+chainUid (also read by ZetherStatements) | 55 | 55
+factory | 61 | 61
+implementation | 61 | 61
+IS_HEDERA | 76 | 76
+RATE_WINDOW | 33 | 33
+COMPLIANCE_REGISTRY_CODEHASH | - | 62
+all together | 401 | 468
+A moved row keeps a declared `_forwardView` stub on the face: about 137 B per view row (the sketch's entries-only
+variant). Net per row: about -60 to -104 B, so moving them makes each face larger (kind 5 about +560 B, kind 13 about
++630 B). Even the gross upper bound (no stub) leaves kind 13 at 38,609 B, 3,223 B over T-1, and kind 5 at 34,390 B,
+996 B to T-1 (under the 1 KB rule). A moved row would also pay the forwarding (about +6,884 gas per call, poolOn's
+figure). Lever B not applied; no module, test or pin moved. via-IR on the faces stays the controller's next call.

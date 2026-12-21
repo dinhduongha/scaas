@@ -1413,6 +1413,23 @@ node).
   drops its pool rows later creates `DEFAULT` tokens without a pool; a chain is assumed to keep an activated
   schedule. **The off-chain guard stays, as an extra layer:** it refuses before a send, with the operator's
   remedy in its line, and holds (b) and (c); its two refused rows and its schedule row now also revert on-chain.
+  **Change (owner 2026-12-16, T24b-7; owner: yes; status: BUILT on branch `pqz-pool-l2`, UNAUDITED): op 6 is dropped
+  from `validateEnv`; the release reads the env's `PqzKeyVerifier` instead.** The entered check makes one call to
+  `deps[ENV_PQZ_VERIFIER]`, `PRECOMPILE()`, and requires its success and one 32-byte word equal to `PqzSafety.PQZ`
+  (zero above the address's 20 bytes), else it reverts `PublishEnvVerifierNoPrecompile()`; op 15 is not asked then.
+  Op 15 stays as before: its word `PqzSet.POOL_SELFTEST` or `PublishPoolScheduleNotInForce()`, a failed call
+  `PublishPrecompileUnread()`. No call `06 00000000` is made at publication. Why: a `PqzKeyVerifier` with code on
+  this chain ran, in its constructor, `PqzSafety.requirePqz` (this set's self-test on the precompile) and the
+  pinned `R_REG` probe at `PqzSafety.PQZ`, on this chain; a second op 6 at publication adds nothing that read does
+  not, and costs `selftestGas` (2,232,000 on the SCaaS testnet schedule) per deploy. Old: op 6 then op 15, the
+  table above, `PublishPrecompileUnread()` also for a failed op 6. New, the table's rows: "this set's precompile"
+  reads the verifier bound to `PqzSafety.PQZ`; "no precompile, or another set's" is an env verifier not bound to
+  it (its read failing, short, dirty, or another address), since no `PqzKeyVerifier` deploys on such a chain; "could
+  not be read" is op 15 failing. The off-chain guard's op 6 row is unchanged. Gas: the deploy pays op 15's price and
+  one `PRECOMPILE()` read. Measured again after the relocation pass before Task 26 (`test_publishOnChain_gasNote`,
+  default set, op 15 at the SCaaS testnet's `poolSelftestGas` 2,439,000 added by arithmetic): kind 4 regular
+  4,432,624, regular + state 46,302,604 (was 48,534,604 with op 6); kind 5 regular 4,971,248, regular + state
+  59,319,908 (was 61,551,908), now within the ethereum-mainnet (59,941,408) and moonbeam (60,000,000) blocks.
   **Nothing deployed is upgraded** ([CTR-TOK-0003](../../decisions/CTR-TOK-0003.md): the catalogue is append-only):
   the check ships in the code of the pool release of kinds 4 / 5, a new version in each factory's catalogue, and
   `OpenFactory`'s code is unchanged by it. **Gas:** a guarded deploy pays the two calls' prices once (on the

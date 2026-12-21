@@ -1,0 +1,11 @@
+# 26 mutants at commit c42c74099 (name | outcome | test)
+gas-pin-reads-other-variant | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_withdraw_A1
+gas-row-state-folded-into-regular | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_rows_regularAndStateApart
+gas-exclude-row-keeps-stub | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_mtxPqzPoolExclude_realToken
+standin-op13-length-term | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_standIn_op13_fixedPrice
+step2-assoc-path-called-when-excluded | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_treeWrites_callsPerEntry
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 26 mutants at commit ea8c28c57 (name | outcome | test)
+gas-pin-reads-other-variant | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_withdraw_A1
+gas-row-state-folded-into-regular | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_rows_regularAndStateApart
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

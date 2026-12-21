@@ -63,9 +63,28 @@ contract ModulesTest is Test {
         this.create(_impl(k, ms, _core(k)));
     }
 
+    /// One external frame per kind: the frame's memory (every module's init code, every implementation) starts empty
+    /// for each kind (merge of dev into pqz-pool-l2: both pools' O modules in one frame went past the EVM's memory
+    /// limit, MemoryOOG). The PQZ kinds run in their own test (pqz-pool L2 Task 21: with PQP-0042's views in their O
+    /// modules the twelve kinds went past the test's gas limit, 2^33, at kind 13's last module; one transaction each).
     function test_m_constructorChecksEveryModule() public {
         for (uint256 x; x < kinds.length; ++x) {
-            uint8 k = kinds[x];
+            if (!_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
+        }
+    }
+
+    function test_m_constructorChecksEveryModule_pqz() public {
+        for (uint256 x; x < kinds.length; ++x) {
+            if (_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
+        }
+    }
+
+    function _pqz(uint8 k) internal pure returns (bool) {
+        return k == 4 || k == 5 || k == 12 || k == 13;
+    }
+
+    function constructorChecksKind(uint8 k) external {
+        {
             (address[] memory ms,) = deployKindModules(k, F, _core(k));
             uint256 n = ms.length;
             // control: the kind's own modules, in order
@@ -126,33 +145,40 @@ contract ModulesTest is Test {
         uint256 rows;
         for (uint256 x; x < kinds.length; ++x) {
             uint8 k = kinds[x];
-            string memory face = _art(string.concat(faces[k], ".sol"), faces[k]);
             string[] memory names = kindModuleNames(k);
             for (uint256 i; i < names.length; ++i) {
-                string[] memory p = vm.split(names[i], ":");
-                string memory m = _art(p[0], p[1]);
-                uint256 n;
-                for (;; ++n) {
-                    string memory e = string.concat(".storageLayout.storage[", vm.toString(n), "]");
-                    if (!vm.keyExistsJson(face, e)) break;
-                    string[4] memory f = ["label", "slot", "offset", "type"];
-                    for (uint256 j; j < 4; ++j) {
-                        string memory q = string.concat(e, ".", f[j]);
-                        assertEq(vm.parseJsonString(m, q), vm.parseJsonString(face, q), string.concat(p[1], q));
-                    }
-                }
-                assertGt(n, 0, faces[k]);
-                assertFalse(
-                    vm.keyExistsJson(m, string.concat(".storageLayout.storage[", vm.toString(n), "]")),
-                    string.concat(p[1], ": a variable past its kind's layout")
-                );
-                ++rows;
+                rows += this.layoutRows(faces[k], names[i]);
             }
         }
         // owner 2026-11-10 (group 3p): 55 -> 58, kinds 9, 11, 13 split W into W (wrap) and R (regulated)
         // owner 2026-11-13 (three-key round): 58 -> 59, kind 12 splits Q into Q and S like kind 13
         // zether-pool L2 Task 14 (CTR-TOK-0030's Change of 2026-12-06): 59 -> 63, module O on kinds 2, 3, 10, 11
-        assertEq(rows, 63, "every module of the twelve kinds");
+        // pqz-pool L2 Task 6 (controller call 9): 63 -> 67, module O of kinds 4, 5, 12, 13
+        assertEq(rows, 67, "every module of the twelve kinds");
+    }
+
+    /// @dev `test_m_layoutEqualsTheKind`'s check of one module `name` against its kind's face `faceName`, in a frame of its
+    ///      own (memory freed per module; pqz-pool L2 Task 10: the artifacts outgrew one frame's memory): 1 row.
+    function layoutRows(string memory faceName, string memory name) external view returns (uint256) {
+        string memory face = _art(string.concat(faceName, ".sol"), faceName);
+        string[] memory p = vm.split(name, ":");
+        string memory m = _art(p[0], p[1]);
+        uint256 n;
+        for (;; ++n) {
+            string memory e = string.concat(".storageLayout.storage[", vm.toString(n), "]");
+            if (!vm.keyExistsJson(face, e)) break;
+            string[4] memory f = ["label", "slot", "offset", "type"];
+            for (uint256 j; j < 4; ++j) {
+                string memory q = string.concat(e, ".", f[j]);
+                assertEq(vm.parseJsonString(m, q), vm.parseJsonString(face, q), string.concat(p[1], q));
+            }
+        }
+        assertGt(n, 0, faceName);
+        assertFalse(
+            vm.keyExistsJson(m, string.concat(".storageLayout.storage[", vm.toString(n), "]")),
+            string.concat(p[1], ": a variable past its kind's layout")
+        );
+        return 1;
     }
 
     /// @dev `m`'s runtime with its set identity changed, at a new address: a module answering another PQZ set and nothing

@@ -502,9 +502,12 @@ library UARegistryRegLib {
         if (!_debitFits(w, a, _txGasCap())) revert IUARegistry.UAPqzHolder(ua);
     }
 
+    /// Line 1 adds `PQZ_DEBIT_RETENTION_GAS` (owner 2026-12-19, CTR-UA-0016's Change "debit-retention"): the measured gap
+    /// between the one 1/63 hold counted here and the holder's check nested in the relayed debit's frames on a chain.
     function _debitFits(uint256 w, uint256 a, uint256 cap) internal pure returns (bool) {
         uint256 debit = PqzSet.PQZ_DEBIT_MIN_GAS;
-        return w + w / 63 + SigCheck.GAS_MARGIN + debit + 16 * a <= cap && debit + 64 * a <= cap;
+        return w + w / 63 + SigCheck.GAS_MARGIN + debit + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * a <= cap
+            && debit + 64 * a <= cap;
     }
 
     /// M10 (d) (owner P16): the registry constructor's check of a verify-only kind's single-key fallback against `_msigDebit`'s

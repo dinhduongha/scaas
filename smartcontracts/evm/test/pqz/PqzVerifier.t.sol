@@ -85,6 +85,11 @@ contract PqzVerifierTest is PqzOffchainBase {
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (id)), abi.encode(kind));
     }
 
+    /// The slots of the `msig` `id` that can sign at the registry `r`: `msigStateOf`, every slot enabled (mocked).
+    function _signs(address r, bytes32 id, uint256 bits) internal {
+        vm.mockCall(r, abi.encodeCall(IUARegistry.msigStateOf, (id)), abi.encode(uint64(0), type(uint256).max, bits));
+    }
+
     /// An `msig` of `members` (kind, id), each weight 1, threshold `k`, the given slots accepted (mocked).
     function _asMsig(bytes32 id, uint16 k, uint16[] memory kinds, bytes32[] memory ids, bool[] memory accepted)
         internal
@@ -93,11 +98,13 @@ contract PqzVerifierTest is PqzOffchainBase {
         IUARegistry.MsigStructure memory m;
         m.threshold = k;
         m.members = new IUARegistry.MsigMember[](kinds.length);
+        uint256 bits;
         for (uint256 i; i < kinds.length; ++i) {
             m.members[i] = IUARegistry.MsigMember(kinds[i], ids[i], 1);
-            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (id, i)), abi.encode(accepted[i]));
+            if (accepted[i]) bits |= 1 << i;
         }
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.msigOf, (id)), abi.encode(m));
+        _signs(address(reg), id, bits);
     }
 
     function _three(uint16 a, uint16 b, uint16 c) internal pure returns (uint16[] memory k) {
@@ -143,8 +150,9 @@ contract PqzVerifierTest is PqzOffchainBase {
     }
 
     function test_verifierKind_refused() public {
-        uint16[4] memory k = [UAKinds.MLDSA87, UAKinds.ZETHER_BLS12381, UAKinds.BLS12381_MINSIG, UAKinds.SCHNORR_BN254];
-        for (uint256 i; i < 4; ++i) {
+        // `mldsa87` left this list on 2026-12-16 (CTR-PQZ-0028's Change; its rows: PqzVerifierKinds.t.sol)
+        uint16[3] memory k = [UAKinds.ZETHER_BLS12381, UAKinds.BLS12381_MINSIG, UAKinds.SCHNORR_BN254];
+        for (uint256 i; i < 3; ++i) {
             bytes32 id = keccak256(abi.encode("refused", i));
             _asKind(id, k[i]);
             vm.expectRevert(_kindErr(k[i]));
@@ -153,15 +161,15 @@ contract PqzVerifierTest is PqzOffchainBase {
         vm.etch(address(0xC0DE), hex"00"); // a native id with code (ERC-1271)
         vm.expectRevert(_kindErr(UAKinds.EVM_CONTRACT));
         _tryCreateStrict(nid(address(0xC0DE)));
-        bytes32 ms = keccak256("msig with mldsa87");
+        bytes32 ms = keccak256("msig with bls12381-minsig");
         _asMsig(
             ms,
             2,
-            _three(UAKinds.MLDSA65, UAKinds.MLDSA87, UAKinds.SECP256K1),
+            _three(UAKinds.MLDSA65, UAKinds.BLS12381_MINSIG, UAKinds.SECP256K1),
             _ids(keccak256("a"), keccak256("b"), keccak256("c")),
             _acc(true, true, true)
         );
-        vm.expectRevert(_kindErr(UAKinds.MLDSA87));
+        vm.expectRevert(_kindErr(UAKinds.BLS12381_MINSIG));
         _tryCreateStrict(ms);
         bytes32 nested = keccak256("nested msig");
         _asMsig(
@@ -209,8 +217,8 @@ contract PqzVerifierTest is PqzOffchainBase {
         NormalPqzToken t = _tok(fN, vA, false);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerifierUnregistered.selector, id));
         t.pqzSetVerifier(id, EnvKit.codeUidOf(address(t)));
-        _asKind(id, UAKinds.MLDSA87);
-        vm.expectRevert(_kindErr(UAKinds.MLDSA87));
+        _asKind(id, UAKinds.ZETHER_BLS12381); // was `mldsa87`, accepted since 2026-12-16 (CTR-PQZ-0028's Change)
+        vm.expectRevert(_kindErr(UAKinds.ZETHER_BLS12381));
         t.pqzSetVerifier(id, EnvKit.codeUidOf(address(t))); // the kind check at the proposal
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerifierUnregistered.selector, bytes32(0)));
         t.pqzSetVerifier(0, EnvKit.codeUidOf(address(t))); // the zero id: no transfer to "revoked"
@@ -258,7 +266,7 @@ contract PqzVerifierTest is PqzOffchainBase {
     function test_pqzVerdict_shapeChanged_slotAccepted() public {
         (bytes32 ms, NormalPqzToken t) = _msigVerifier();
         (IPqzToken.PqzTransferArgs memory a, IPqzToken.PqzSignedVerdict memory sv) = _msigOp(t);
-        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (ms, uint256(2))), abi.encode(true));
+        _signs(address(reg), ms, 7);
         vm.expectRevert(IPqzToken.PqzVerifierChanged.selector);
         t.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv);
     }

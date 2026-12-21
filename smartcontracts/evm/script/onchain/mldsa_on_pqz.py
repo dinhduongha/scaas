@@ -560,11 +560,11 @@ def lab(t):
 # ------------------------------------------------------------------ group pqzkeys, run 1 (PqzKeysSetup.setup)
 
 
-def kinds_ok():
+def kinds_ok(kinds=PQZ_KINDS):
     fac = M.DEP["token_factory"]
     miss = [
         k
-        for k in PQZ_KINDS
+        for k in kinds
         if not (
             u(E.call(fac, E.cd("tokenKindEnabled(uint8)", ["w"], k)))
             and u(E.call(fac, E.cd("implementationOf(uint8,uint64)", ["w", "w"], k, 1)))
@@ -572,6 +572,29 @@ def kinds_ok():
     ]
     if miss:
         raise M.Stop(f"PQZ_KINDS_MISSING: kinds {miss} not released on the set's factory (deploy with DEPLOY_PQZ=1)")
+
+
+def continuation(sd):
+    """The deployment's continuation run (PWR-0016, pqz-pool L2 Task 27): `Deploy.s.sol` `continuePqz()` by the factory's
+    admin (test key 1) on the set's factory, which publishes kind 5 once a proven PQZ key is on the registry line. The key
+    reaches forge by the environment, never a command line."""
+    env = dict(os.environ, PRIVATE_KEY=hex(sd.key), TOKEN_FACTORY=M.DEP["token_factory"])
+    if "TX_GAS_CAP" not in env and M.DEP.get("tx_gas_cap"):
+        env["TX_GAS_CAP"] = str(M.DEP["tx_gas_cap"])
+    argv = ["script/release.sh", "forge", "script", "script/Deploy.s.sol", "--sig", "continuePqz()"]
+    # Deploy.s.sol: forge's replay before a broadcast has no PQZ precompile and no stub, so the broadcast skips it (G-1)
+    r = subprocess.run(
+        argv + ["--rpc-url", E.RPC, "--broadcast", "--slow", "--skip-simulation", "--sender", sd.addr],
+        cwd=E.EVM,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    for line in (r.stdout + r.stderr).splitlines():
+        if line.strip().startswith("PUBLISH_"):
+            M.say(f"continuation: {line.strip()}")
+    if r.returncode:
+        raise M.Stop(f"PQZ_CONTINUATION_FAILED: forge script continuePqz() exit {r.returncode}")
 
 
 def v_init(k1):
@@ -588,7 +611,10 @@ def init(sd):
 def g_pqzkeys(pq, sd, sr, s3):
     """PqzKeysSetup.setup() but `_pqOn` (the `tokens` group's), then after ROLL_AGE + 1 blocks PqzKeysRoll.roll()."""
     _bind()
-    kinds_ok()
+    # PWR-0016 (pqz-pool L2 Task 27): a fresh deployment leaves kind 5 unpublished until one PQZ key is proven on the
+    # registry line; the group asks for 4, 12, 13 now, and for kind 5 after carol's registry PQZ key (0x0142, stored and
+    # proven; the holders' ML-DSA registration puts nothing in a 0x0142 list) and the deployment's continuation run
+    kinds_ok((4, 12, 13))
     init(sd)
     D = E.Deployer(sd)
     S["leg"] = D.deploy(
@@ -597,6 +623,9 @@ def g_pqzkeys(pq, sd, sr, s3):
     sd.send(S["leg"], E.cd("mint(address,uint256)", ["w", "w"], sd.addr, 10**18), "leg mint 1e18")
     S.update(holders(pq, sd, b"holder"))
     S["mu"] = msig(pq, sd, S["bob"], S["carol"])
+    registry_pqz_key(pq, sd)
+    continuation(sd)
+    kinds_ok((5,))
     confidential(pq, sd, sr)
     registry_keys(pq, sd)
     for k in (4, 12):
@@ -767,11 +796,11 @@ def opening_kinds(pq, sd, sr):
         prepare(sd, t, uaM)
 
 
-def registry_keys(pq, sd):
-    """forge `_registryKeys` with a REAL key: carol's registry PQZ key at version 0 (`setPqzKey` over `pqzKeyRecordDigest`, then
-    the real R_REG over `uaMessage(0x0142, PURPOSE_PQZ_KEY, pqzKeyDigest(ua, h))` by `storePqzPop`, `proven` checked), bob's
-    KEM key at version 1 (`setKemKey` over `kemRecordDigest`)."""
-    reg, carol, bob = E.REG[0], S["carol"], S["bob"]
+def registry_pqz_key(pq, sd):
+    """forge `_registryKeys`' first half with a REAL key: carol's registry PQZ key at version 0 (`setPqzKey` over
+    `pqzKeyRecordDigest`, then the real R_REG over `uaMessage(0x0142, PURPOSE_PQZ_KEY, pqzKeyDigest(ua, h))` by
+    `storePqzPop`, `proven` checked): the line's first proven key, before the continuation (PWR-0016)."""
+    reg, carol = E.REG[0], S["carol"]
     pk, s_, e_, _ = K.keygen(E.kc(PRE, P.RUN, b"registry-key", carol.ua))
     kh = E.words(view(reg, sigs().key_hash, E.PQZ_MLWE, pk))[0]
     m = E.words(
@@ -801,6 +830,12 @@ def registry_keys(pq, sd):
         w[2] == ph and int.from_bytes(w[3], "big") == int(rreg_on()),
         f"pqzKeyOf(carol): v0, proof hash, proven {int(rreg_on())}",
     )
+
+
+def registry_keys(pq, sd):
+    """forge `_registryKeys`' second half: bob's KEM key at version 1 (`setKemKey` over `kemRecordDigest`); carol's registry
+    PQZ key is `registry_pqz_key`'s, sent before the continuation."""
+    reg, bob = E.REG[0], S["bob"]
     k = [1, blob(0x4B45, 1568), E.kc("bob kem v1")]
     rd = E.words(view(reg, "kemRecordDigest(bytes32,uint64,(uint8,bytes,bytes32))", bob.ua, 1, k))[0]
     sd.send(

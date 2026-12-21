@@ -96,7 +96,11 @@ contract PoolViewsTest is PoolExcludeBase, PoolSurface {
 
     /// The selectors of `face`'s ABI whose name starts `pool` or `mtxPool`, by name.
     function _poolNames(string memory face) internal view returns (string[] memory out) {
-        string memory j = vm.readFile(string.concat(vm.projectRoot(), "/out/", face, ".sol/", face, ".json"));
+        string memory j = vm.readFile(
+            string.concat(
+                vm.projectRoot(), "/", vm.envOr("FOUNDRY_OUT", string("out")), "/", face, ".sol/", face, ".json"
+            )
+        );
         string[] memory sigs = vm.parseJsonKeys(j, ".methodIdentifiers");
         uint256 n;
         out = new string[](sigs.length);
@@ -213,7 +217,11 @@ contract PoolViewsTest is PoolExcludeBase, PoolSurface {
     }
 
     function _selectorsOf(string memory face, string[] memory names) internal view returns (bytes4[] memory out) {
-        string memory j = vm.readFile(string.concat(vm.projectRoot(), "/out/", face, ".sol/", face, ".json"));
+        string memory j = vm.readFile(
+            string.concat(
+                vm.projectRoot(), "/", vm.envOr("FOUNDRY_OUT", string("out")), "/", face, ".sol/", face, ".json"
+            )
+        );
         string[] memory sigs = vm.parseJsonKeys(j, ".methodIdentifiers");
         out = new bytes4[](names.length);
         for (uint256 i; i < names.length; ++i) {

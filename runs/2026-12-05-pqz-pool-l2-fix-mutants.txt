@@ -1,0 +1,100 @@
+# fix mutants at commit 00de7c1b4 (name | outcome | test)
+r3-2-holders-are-verifier-kinds | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py --self-test
+r3-2-band-edge-off-by-one | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py --self-test
+r3-4-receipt-over-offer | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-no-row-binding | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-msig-w-unread | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-duplicate-tx-allowed | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-6-control-unordered | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-6-estimate-unchecked | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-7-any-out-of-gas-text | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-resume-trusts-the-landing | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit_chain.py self-test
+r3-5-rows-of-any-deploy | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit_chain.py self-test
+g-1-broadcast-simulates | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
+g-3-schedule-selects-docs-only | killed | python3 .github/ci_changes.py
+g-3-router-row-selects-sdk-only | killed | python3 .github/ci_changes.py
+g-4-prover-of-any-set | killed | python3 -I smartcontracts/evm/script/onchain/pqzpool.py self-test
+d-1-two-leg-work-under-the-pin | killed | python3 -m unittest test_pool_ceilings
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 00de7c1b4 (name | outcome | test)
+f-1-right-input-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_hashInput_laneQ_reverts
+r3-1-margin-and-rest-lower | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test test_offchainRest_holdsTheChainGap
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 00de7c1b4 (name | outcome | test)
+a-1-stale-path-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_exclude_depositAheadMismatches
+a-1-deposit-under-pause | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_exclude_underPause_depositRefused
+a-2-view-count-not-the-window | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_assocRootsView_afterExclusion
+a-3-expiry-another-name | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolWithdrawHidden.t.sol --match-test test_view_repeatsNoEntryCheck
+e-1-stepA-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+e-1-withdraw-own-kind-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+e-1-ragequit-own-kind-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+d-2-schedule-check-off | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_scheduledRows_missRefused
+d-2-op9-row-unchecked | survived | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_k4_precompile_mds_all_A0C0L0U0
+d-4-assoc-before-note | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAssoc.t.sol --match-test test_op13Order_isTheRows
+g-2-env-republished | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_continuation_envLandedReleaseNot
+g-2-env-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_continuation_envLandedReleaseNot
+b-1-member-gas-copy | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_registryTerms_areTheRegistrys
+b-1-sig-table-copy | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sigSize_isTheRegistrysTable
+14 mutants, 13 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 0e610b642 (name | outcome | test)
+d-2-op9-row-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_k4_precompile_mds_all_A0C1L0U1
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 0e610b642 (name | outcome | test)
+c-1-pool-row-fetched | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::pool_entry_verdict_is_the_jobs_own --exact
+c-2-pool-errors-undecoded | killed | "$CAPPED" cargo test -j 2 --lib -- abi::tests::pool_refusals_decode_by_name --exact
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# fix mutants at commit 6971721cc (name | outcome | test)
+b-2-comparator-wrong | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+b-2-heap-index-off-by-one | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+b-2-sift-skipped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sort_isTheInsertionSort
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# withdrawn (the re-review's F1-2, controller call): b-2-comparator-wrong, b-2-heap-index-off-by-one, b-2-sift-skipped.
+# The heapsort they mutated is reverted to the insertion sort of daa79b26f: B-2's out-of-gas was unreachable (the registry
+# enables at most 16 slots of an msig), so the differential test and these three mutants are gone (task fix 34 then; 37 with F1-1, F1-4, F1-5).
+# fix mutants at commit c42514dcc (name | outcome | test)
+r3-5-no-row-binding | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+f1-4-p2-right-input-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_hashInput_laneQ_reverts
+f1-1-pool-refusal-503 | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::pqz_fee_mismatch_is_422 --exact
+f1-5-target-unchecked | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# fix mutants at commit e0a3cd765 (name | outcome | test)
+r3-2-holders-are-verifier-kinds | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py --self-test
+r3-2-band-edge-off-by-one | killed | python3 -I smartcontracts/evm/script/pqz/verifier_admission.py --self-test
+r3-4-receipt-over-offer | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-no-row-binding | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-msig-w-unread | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-duplicate-tx-allowed | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-6-control-unordered | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-6-estimate-unchecked | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-7-any-out-of-gas-text | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+r3-5-resume-trusts-the-landing | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit_chain.py self-test
+r3-5-rows-of-any-deploy | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit_chain.py self-test
+g-1-broadcast-simulates | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
+g-3-schedule-selects-docs-only | killed | python3 .github/ci_changes.py
+g-3-router-row-selects-sdk-only | killed | python3 .github/ci_changes.py
+g-4-prover-of-any-set | killed | python3 -I smartcontracts/evm/script/onchain/pqzpool.py self-test
+f-1-right-input-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_hashInput_laneQ_reverts
+r3-1-margin-and-rest-lower | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test test_offchainRest_holdsTheChainGap
+c-1-pool-row-fetched | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::pool_entry_verdict_is_the_jobs_own --exact
+c-2-pool-errors-undecoded | killed | "$CAPPED" cargo test -j 2 --lib -- abi::tests::pool_refusals_decode_by_name --exact
+a-1-stale-path-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_exclude_depositAheadMismatches
+a-1-deposit-under-pause | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_exclude_underPause_depositRefused
+a-2-view-count-not-the-window | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolExclude.t.sol --match-test test_assocRootsView_afterExclusion
+a-3-expiry-another-name | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolWithdrawHidden.t.sol --match-test test_view_repeatsNoEntryCheck
+e-1-stepA-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+e-1-withdraw-own-kind-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+e-1-ragequit-own-kind-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolTwoStep.t.sol --match-test test_stepA_nullifierSpent_everyOrder
+d-2-schedule-check-off | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_scheduledRows_missRefused
+d-2-op9-row-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test test_gas_k4_precompile_mds_all_A0C1L0U1
+d-4-assoc-before-note | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolAssoc.t.sol --match-test test_op13Order_isTheRows
+d-1-two-leg-work-under-the-pin | killed | python3 -m unittest test_pool_ceilings
+g-2-env-republished | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_continuation_envLandedReleaseNot
+g-2-env-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_continuation_envLandedReleaseNot
+b-1-member-gas-copy | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_registryTerms_areTheRegistrys
+b-1-sig-table-copy | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzVerifierBoundCopies.t.sol --match-test test_sigSize_isTheRegistrysTable
+f1-4-p2-right-input-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_hashInput_laneQ_reverts
+f1-1-pool-refusal-503 | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::pqz_fee_mismatch_is_422 --exact
+f1-5-target-unchecked | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
+37 mutants, 37 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# local rerun after the CI sweep 50658959466 (baseline red on CI: a build input missing, now the runner's PREPARE)

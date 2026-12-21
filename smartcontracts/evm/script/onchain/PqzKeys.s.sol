@@ -5,6 +5,7 @@ import {console2} from "forge-std/console2.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Tokens} from "./Tokens.s.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
+import {pqzLibs, withRegulatedLib} from "../PqzClosure.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
@@ -20,15 +21,6 @@ import {PqUA} from "../../src/ua/PqUA.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
-import {HederaLib} from "../../src/hedera/HederaLib.sol";
-import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
-import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
-import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
-import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
-import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
-import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
-import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
-import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {PqzArgs} from "../../test/pqz/helpers/PqzArgs.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
@@ -46,6 +38,7 @@ import {SCaaSDexGovernanceModule} from "../../src/dex/SCaaSDexAdmin.sol";
 import {SCaaSDexLiquidityModule} from "../../src/dex/SCaaSDexLiquidityModule.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {MockV2Factory, MockV2LiquidityPair} from "../../test/liquidity/LiquidityMocks.sol";
+import {PublishGuard} from "../pqz/PublishGuard.sol";
 
 /// @notice Group `pqzkeys` (spec 2026-11-13-pqz-three-keys §15.2, step 7c): the PQZ kinds 4, 5, 12, 13 on the local chain in
 ///         the `OFFCHAIN` verify mode (no PQZ precompile on anvil: the releases on deps `[0]`, a verifier EOA signs each
@@ -668,19 +661,11 @@ contract PqzKeysSetup is PqzKeysKit {
         _book(address(leg), "MockERC20");
     }
 
-    function _libs(uint8 k_) internal pure returns (address[] memory l) {
-        l = new address[](k_ >= 12 ? 10 : 9);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
-        (l[4], l[5], l[6], l[7], l[8]) =
-        (
-            address(PqzStateLib),
-            address(PqzTransferLib),
-            address(PqzBurnLib),
-            address(PqzViewLib),
-            address(PqzWrappedLib)
-        );
-        if (k_ >= 12) l[9] = address(RegulatedLib);
+    /// @dev Kind `k_`'s link closure, the release's own (`pqzLibs`: the eight pool libraries with it, module O links them
+    ///      whether the token has a pool or not); referenced here, so forge links and deploys them.
+    function _libs(uint8 k_) internal pure returns (address[] memory) {
+        address[] memory l = pqzLibs(k_ == 5 || k_ == 13);
+        return k_ >= 12 ? withRegulatedLib(l) : l;
     }
 
     function _release(uint8 k_, IFactoryToken.Env memory e) internal {
@@ -688,8 +673,10 @@ contract PqzKeysSetup is PqzKeysKit {
         address[] memory ms = _modules(k_, core);
         IOpenFactory.TokenKind kind = IOpenFactory.TokenKind(k_);
         bytes32 uid = fp.chainUid();
+        IFactoryToken.Env memory env = _envOf(k_, e, ms);
+        PublishGuard.harnessEnv(env.deps); // PWR-0016: this group's releases hold no pool (one dependency, zero)
         vm.broadcast(k1);
-        fp.publishTokenEnv(kind, 1, uid, _envOf(k_, e, ms));
+        fp.publishTokenEnv(kind, 1, uid, env);
         _implement(k_, kindImplArgs(k_, ms, core), uid);
     }
 

@@ -23,6 +23,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {AuditorRules} from "../confidential/AuditorRules.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
 
 /// @dev The token's `disclosureStatement` entry, for the self-call of `PqzLayer` (T66b: the entry is the face's).
 interface IPqzDisclosureStatement {
@@ -89,9 +90,9 @@ abstract contract PqzLayer is MetaTokenBase {
         return ChainEnvCode.dep(ENV_PQZ_VERIFIER);
     }
 
-    /// @dev `env.deps = [PqzKeyVerifier]`, never on Hedera, a registry: `PqzStateLib.validateEnv`.
+    /// @dev `env.deps = [PqzKeyVerifier]`, never on Hedera, a registry, kinds 4 / 5 the publish order: `PqzStateLib.validateEnv`.
     function _validateEnv(IFactoryToken.ChainEnv calldata env) internal view virtual override {
-        PqzStateLib.validateEnv(env.deps, env.hedera, env.registry);
+        PqzStateLib.validateEnv(env.deps, env.hedera, env.registry, kind());
     }
 
     /// @notice CTR-PQZ-0015: the token signs under `"SCaaS PqzToken"`.
@@ -637,7 +638,7 @@ abstract contract PqzLayer is MetaTokenBase {
     }
 
     /// @dev The entry reference the self-call returned.
-    function _ref(bytes memory ret) private pure returns (bytes32) {
+    function _ref(bytes memory ret) internal pure returns (bytes32) {
         return abi.decode(ret, (bytes32));
     }
 
@@ -655,6 +656,7 @@ abstract contract PqzLayer is MetaTokenBase {
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
+        PqzCore._notSink(recipient);
         if (amount != 0) _regReceiver(recipient);
         if (!UAKinds.inNativeSpace(recipient)) _requireDerivedReceiver(recipient);
         _burn(_envBurn(amount, recipient), b, proof, pqzAuth, accHint, pqzVerdict);
@@ -711,7 +713,7 @@ abstract contract PqzLayer is MetaTokenBase {
 
     /// @dev `txFee` (`units` of the word) to the beneficiary, then the verifier fee to the verifier (round 3t, spec §6.1
     ///      steps 4, 5); a zero leg moves nothing.
-    function _payFees(PqzCore.Paid memory f, uint256 units) private {
+    function _payFees(PqzCore.Paid memory f, uint256 units) internal {
         _fromPool(f.ben, units);
         _fromPool(f.verifier, f.verifierFee);
     }
@@ -876,17 +878,32 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @dev The PQZ ops of both kinds (CTR-PQZ-0021): allowlisted `ABSOLUTE` on both paths, never batched; includes the
     ///      permissionless `mtxRollOver` / `mtxPrepareAcc` (relayed, owner 2026-10-20; the fee may be 0) and the holder's
     ///      `mtxRollOverSigned` (CTR-PQZ-0041, any fee, 0 included).
+    /// @dev `mtxPoolDepositHidden(UAEnvelope, PqzTransferArgs, PqzPoolDigest, PqzPoolDelivery, bytes, UASig, bytes, UASig,
+    ///      PqzSignedVerdict)`'s selector, step 1's signed twin (PQP-0109; `PqzPoolRelay.t.sol` reads it from each face's ABI).
+    bytes4 internal constant POOL_STEP1_TWIN = 0x5bec8e40;
+
     function _isPqzOp(bytes4 sel) internal pure virtual returns (bool) {
         return sel == IConfidentialToken.mtxShield.selector || sel == IPqzToken.mtxConfidentialTransfer.selector
             || sel == IPqzToken.mtxConfidentialTransferCompact.selector
             || sel == IPqzToken.mtxConfidentialTransferSingle.selector
             || sel == IPqzToken.mtxConfidentialTransferSingleCompact.selector || sel == IPqzToken.mtxUnshield.selector
             || sel == IPqzToken.mtxRollOver.selector || sel == IPqzToken.mtxPrepareAcc.selector
-            || sel == IPqzToken.mtxRollOverSigned.selector;
+            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector;
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
-        return !_isPqzOp(sel);
+        return !_isPqzOp(sel) && !_isPoolEntry(sel);
+    }
+
+    /// @dev PQP-0124: no pool entry is batchable. Step 1's direct overload is `_isPqzOp`'s; its signed twin, declared on the
+    ///      face only, by its selector (`POOL_STEP1_TWIN`).
+    function _isPoolEntry(bytes4 sel) internal pure returns (bool) {
+        return sel == IPqzPool.mtxPoolDepositComplete.selector || sel == IPqzPool.mtxPoolWithdraw.selector
+            || sel == IPqzPool.mtxPoolWithdrawHidden.selector || sel == IPqzPool.mtxPoolWithdrawStepA.selector
+            || sel == IPqzPool.mtxPoolWithdrawStepB.selector || sel == IPqzPool.mtxPoolLink.selector
+            || sel == IPqzPool.mtxPoolRagequit.selector || sel == IPqzPool.mtxPoolDepositPublic.selector
+            || sel == IPqzPool.mtxPoolPostAspRoot.selector || sel == IPqzPool.poolExclude.selector
+            || sel == POOL_STEP1_TWIN;
     }
 
     /// @dev Static shapes: `mtxShield` 68 bytes, `mtxRollOver` / `mtxPrepareAcc` 100 (group 3g: `keyVersion`); the others

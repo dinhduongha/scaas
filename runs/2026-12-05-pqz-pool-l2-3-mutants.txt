@@ -15,3 +15,22 @@ cfg-fields-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants en
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
 
 Task 3: 9 of 9 killed (8 at f11ab507a; cfg-fields-swapped at 6cc61a6be, the literals by member name, same code under test)
+
+# 3 mutants at commit 328e5d4a9 (name | outcome | test)
+cfg-fields-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_fieldOrder
+cfg-other-kind-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts
+cfg-zether-field-read-on-pqz | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_zetherPool_mode2_onPqzKind_reverts
+cfg-pqz-field-read-on-zether | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_pqzPool_mode2_onZetherKind_reverts
+cfg-custom-accepted-off-zether | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_custom_refusedBeforePoolRelease
+cfg-mode-bound-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_mode3_reverts
+cfg-mode-bound-dropped-zether | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_mode3_reverts
+cfg-first-nonzero-skips-last-field | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_defaultOrOff_nonZeroField_reverts
+node-mode-defaults-to-zero | killed | "$CAPPED" cargo test -j 2 --lib -- typed::tests::token_config_without_mode_is_refused --exact
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# re-anchored (CI sweep run 50658959466 at 81c1718e1: 5 survived): requirePoolsUnbuilt (IFactoryToken.sol), which
+# cfg-zether-field-read-on-pqz, cfg-pqz-field-read-on-zether, cfg-custom-accepted-off-*, cfg-mode-bound-dropped mutated, has no
+# caller since the pools are built (zether-pool L2 T14 bacf66124, pqz-pool L2 T6 0f68ffadd); each row now mutates the check
+# that replaced it (PqzStateLib.init, ZetherPoolLib.init, PqzPoolInitLib.resolve), same test; the mode bound one row per
+# design (cfg-mode-bound-dropped-zether added).
+# withdrawn: cfg-custom-accepted-off-pqz. A PQZ kind's CUSTOM is built since pqz-pool L2 T6 (PqzPoolInitLib._custom, its
+# vectors in test/pqz/pool/PqzPoolCreate.t.sol): no refusal is left to drop.

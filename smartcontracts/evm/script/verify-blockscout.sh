@@ -6,7 +6,9 @@
 #   broadcast/ZetherE2E.s.sol/22779/run-latest.json)
 #   env BLOCKSCOUT_API (default http://127.0.0.1:8548/api: the SCaaS testnet's Blockscout API, host port 8548 since owner 2026-11-20), RPC (default http://127.0.0.1:8545; loopback: the host's LAN
 #   address is not fixed),
-#   FOUNDRY_PROFILE (default scaas-testnet)
+#   FOUNDRY_PROFILE (default release), FOUNDRY_OUT (default out/release), FOUNDRY_CACHE_PATH (default cache/release): the
+#   release build deploy.sh sends (controller call 21, owner 2026-12-13; script/release.sh builds it); each contract is
+#   verified under the compilation profile its artefact names (via-ir for a face of kinds 5 and 13, default for the rest)
 # Run after every SCaaS testnet reset or deploy. Broadcast: the CREATE / CREATE2 rows and the contracts they create
 # (additionalContracts: RelayFeeExecutor, the SmartKeyAccount implementation, the token / DEX implementations); the
 # constructor arguments are the tail of each init code after the artifact's creation bytecode. A child forge cannot
@@ -17,8 +19,8 @@
 # chain, whose addresses now hold other code). Per log line "      <Name> at 0x…": a direct CREATE from the deployer,
 # constructor arguments = the input of the log's last "tx …: 0x…" line before it (the creation) after the artifact's
 # bytecode; "<Name> release at 0x…": an
-# OpenFactory release, arguments abi.encode(envVersion, env, implArgs) as OpenFactory._deploy appends them (implArgs
-# empty, as e2e.py passes); "<sym> at 0x…" with no artifact (pqUSD, pqW): an EIP-1167 clone of a release: not verified
+# OpenFactory release, arguments abi.encode(factory, implArgs) as OpenFactory._deploy appends them, read from the release's
+# own call (script/release_tail.py); "<sym> at 0x…" with no artifact (pqUSD, pqW): an EIP-1167 clone of a release: not verified
 # itself, the row checks that Blockscout links it to its (verified) implementation (proxy_type eip1167).
 # No --libraries by default: forge links the deployed bytecode after compiling, so its metadata has no libraries; the
 # verifier matches the unlinked placeholders as library transformations. Except the names in VERIFY_LIBRARIES (default
@@ -54,10 +56,14 @@ for B in "${bs[@]}"; do [ -f "$B" ] || {
 B="${bs[0]}"
 API="${BLOCKSCOUT_API:-http://127.0.0.1:8548/api}"
 RPC="${RPC:-http://127.0.0.1:8545}"
-export FOUNDRY_PROFILE="${FOUNDRY_PROFILE:-scaas-testnet}"
+export FOUNDRY_PROFILE="${FOUNDRY_PROFILE:-release}"
+export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
+O=$FOUNDRY_OUT
+REL="${RELEASES_JSON:-releases.json}" # DeployBase's release list: a module's name by its address
+# cprof <artefact>: the compilation profile that built it (forge refuses a contract both profiles compiled, unnamed)
+cprof() { [ "$(jq -r '.metadata.settings.viaIR // false' "$1")" = true ] && echo via-ir || echo default; }
 CAPPED="$(git rev-parse --show-toplevel)/scripts/capped"
 CHAIN="$(jq -r .chain "$B")"
-ENV_T='(address,bytes32,address,address,bool,address[],address[],bytes32[])'
 fails=0
 skips=0
 table=()
@@ -90,7 +96,7 @@ libs_of() {
 # verify <name> <address> <constructor args hex without 0x> [label]
 verify() {
     local name=$1 addr=$2 args=$3 label=${4:-$1} arts art src out opt=()
-    arts=(out/*/"$name".json)
+    arts=("$O"/*/"$name".json)
     if [ ${#arts[@]} -ne 1 ] || [ ! -f "${arts[0]}" ]; then
         table+=("fail  $label  $addr  artifact: ${arts[*]}")
         fails=$((fails + 1))
@@ -107,7 +113,7 @@ verify() {
     [ -n "$args" ] && opt=(--constructor-args "0x$args")
     case " ${VERIFY_LIBRARIES:-PqChat} " in *" $name "*) while read -r l; do opt+=(--libraries "$l"); done < <(libs_of "$art") ;; esac
     out="$("$CAPPED" timeout "${VERIFY_TIMEOUT:-600}" forge verify-contract "$addr" "$src:$name" --verifier blockscout --verifier-url "$API/" \
-        --chain-id "$CHAIN" "${opt[@]}" --watch --delay 10 --skip-is-verified-check 2>&1)"
+        --chain-id "$CHAIN" --compilation-profile "$(cprof "$art")" "${opt[@]}" --watch --delay 10 --skip-is-verified-check 2>&1)"
     if [ "$(addr_field "$addr" is_verified)" = true ]; then
         table+=("ok    $label  $addr")
     else
@@ -141,10 +147,11 @@ clone() {
         # implementation's source, makes it fetch the code; the request itself fails (a 45-byte proxy), as expected
         local in art
         in="$(api "smart-contracts/$impl" | jq -r '.name // empty')"
-        art="$(ls out/*/"$in".json 2>/dev/null | head -1)"
+        art="$(ls "$O"/*/"$in".json 2>/dev/null | head -1)"
         if [ -n "$in" ] && [ -n "$art" ]; then
             "$CAPPED" timeout "${VERIFY_TIMEOUT:-600}" forge verify-contract "$addr" "$(jq -r '.metadata.settings.compilationTarget | keys[0]' "$art"):$in" \
-                --verifier blockscout --verifier-url "$API/" --chain-id "$CHAIN" --skip-is-verified-check >/dev/null 2>&1
+                --verifier blockscout --verifier-url "$API/" --chain-id "$CHAIN" --compilation-profile "$(cprof "$art")" \
+                --skip-is-verified-check >/dev/null 2>&1
             known "$addr"
         fi
     fi
@@ -163,7 +170,7 @@ clone() {
 # init code minus the artifact's creation bytecode (linked library addresses have the placeholders' length)
 ctor_tail() {
     local code
-    code="$(jq -r .bytecode.object out/*/"$1".json)"
+    code="$(jq -r .bytecode.object "$O"/*/"$1".json)"
     echo "${2:${#code}}"
 }
 
@@ -171,6 +178,12 @@ for B in "${bs[@]}"; do
     while IFS=$'\t' read -r name addr init; do
         [[ "$seen" == *" ${addr,,} "* ]] && continue
         seen+="${addr,,} "
+        # a contract `DeployBase._module` sends through the deterministic deployer (a body module, module O of the PQZ
+        # kinds included; pqz-pool L2 Task 27) has no name in the broadcast: its name from the release list's row
+        if [ "$name" = - ] && [ -f "$REL" ]; then
+            name="$(jq -r --arg a "${addr,,}" 'to_entries[] | select((.value | type) == "object" and ((.value.address // "") | ascii_downcase) == $a) | .key' "$REL" | head -1)"
+            [ -n "$name" ] && ls "$O"/*/"$name".json >/dev/null 2>&1 || name=-
+        fi
         if [ "$name" = - ]; then
             clone "child of $(jq -r --arg a "${addr,,}" '.transactions[] | select([.additionalContracts[]?.address | ascii_downcase] | index($a)) | .function // .contractName' "$B" | head -1)" "$addr"
         else verify "$name" "$addr" "$(ctor_tail "$name" "$init")"; fi
@@ -195,26 +208,26 @@ for log in "${logs[@]}"; do
         [ "$name" = OpenFactory ] && fac="$addr"
         [[ "$seen" == *" $addr "* ]] && continue
         seen+="$addr "
-        if [ "$rel" = release ]; then # an OpenFactory release: find its (kind, version), rebuild the appended arguments
-            kind="$(cast call -r "$RPC" "$addr" 'kind()(uint8)')"
-            v=0
-            ev=""
-            for ((i = $(cast call -r "$RPC" "$fac" 'latestVersion(uint8)(uint64)' "$kind"); i > 0; i--)); do
-                [ "$(cast call -r "$RPC" "$fac" 'implementationOf(uint8,uint64)(address)' "$kind" "$i" | tr A-F a-f)" = "$addr" ] && v=$i && break
-            done
-            [ "$v" -gt 0 ] && ev="$(cast call -r "$RPC" "$fac" 'releaseOf(uint8,uint64)((address,uint16,bytes32,uint64,bool))' "$kind" "$v" |
-                sed -E 's/^\([^,]+, ([0-9]+),.*/\1/')"
-            if [ -z "$ev" ]; then
-                table+=("fail  $name  $addr  not a release of factory $fac")
+        if [ "$rel" = release ]; then # an OpenFactory release
+            # its constructor arguments, abi.encode(factory, implArgs), are in the release's own call (the log's last tx)
+            if ! rt="$(cast tx -r "$RPC" "$tx" input | python3 -I script/release_tail.py "$fac")"; then
+                table+=("fail  $name  $addr  its deploy transaction $tx is not a release call")
                 fails=$((fails + 1))
                 continue
             fi
-            env="$(cast call -r "$RPC" "$fac" "tokenEnvOf(uint8,uint16)($ENV_T)" "$kind" "$ev")"
-            args="$(cast abi-encode "f(uint16,$ENV_T,bytes)" "$ev" "$env" 0x)"
-            verify "$name" "$addr" "${args#0x}" "$name (release kind $kind v$v)"
+            read -r kind v args <<<"$rt"
+            if [ "$(cast call -r "$RPC" "$fac" 'implementationOf(uint8,uint64)(address)' "$kind" "$v" | tr A-F a-f)" != "$addr" ]; then
+                table+=("fail  $name  $addr  not release kind $kind v$v of factory $fac")
+                fails=$((fails + 1))
+                continue
+            fi
+            verify "$name" "$addr" "$args" "$name (release kind $kind v$v)"
             progress
-        elif ls out/*/"$name".json >/dev/null 2>&1; then # a direct CREATE from the e2e deployer
-            verify "$name" "$addr" "$(ctor_tail "$name" "$(cast tx -r "$RPC" "$tx" input)")"
+        elif ls "$O"/*/"$name".json >/dev/null 2>&1; then # a direct CREATE, or a CREATE2 through the deterministic deployer
+            in="$(cast tx -r "$RPC" "$tx" input)"
+            # e2e.py's deploy2 (body modules, module O included; pqz-pool L2 Task 27): the input is salt ‖ init code
+            [ "$(cast tx -r "$RPC" "$tx" to | tr A-F a-f)" = 0x4e59b44847b379578588920ca78fbf26c0b4956c ] && in="0x${in:66}"
+            verify "$name" "$addr" "$(ctor_tail "$name" "$in")"
             progress
         else # a token: EIP-1167 clone of a release
             clone "$name" "$addr"

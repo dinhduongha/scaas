@@ -4,16 +4,22 @@
 #                  once, in the n2304-kmax4096 cell (the committed set, so its at-set run is the default-set `forge test`):
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
-#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; python3 -I script/zether/gen_poseidon_sol.py --check;
 #                  python3 -I test/zether/pool/harness/gen_test_keys.py --check;
 #                  (clients/ua-rs) cargo build --locked --release --example zether_pool_history --features zether,vectors,signers, then
 #                  POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY=<it> forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol;
 #                  git diff --exit-code -- ../vectors/zether-pool/state.json; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
-#                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
+#   contract-evm-release (controller call 21): script/release.sh --self-test; script/release.sh forge build src --sizes --json > "$T"/sizes.json;
+#                  FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline;
+#                  python3 -I script/pqz/test_rest_release.py; script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
+#                  (REST over the via-IR faces); anvil, deploy.sh evm on it
+#                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
 #                  SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_';
+#                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_';
+#                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock;
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned)
 #                  in clients/clientkeys npm ci --ignore-scripts (Node 26.13.1), forge build src test/helpers, then python3 script/pqz/e2e.py --self-test (offline)
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
@@ -415,6 +421,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # legacy_artifacts.py exports the pre-split src (d142b57c) with git archive
+      # One solc run over src, test and script (902 files at pqz-pool L2) passes the runner's 16 GB: the runner was killed
+      # mid-compile (exit 143, runs 50622447485 and 50628858543). Room for a 16 GB swapfile first: toolchains this job never
+      # uses (owner 2026-12-20: raise the memory). 16 GB let the compile finish (run 50635854453) but the runner of n2304 and
+      # n2816 was lost about 40 minutes into the tests (16 GB RAM + 16 GB swap, four test threads): 32 GB (90 GB free),
+      # and the forge test step below on three threads, one core left to the runner.
+      - name: free disk, 32 GB swap
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo swapoff -a
+          sudo rm -f /swapfile /mnt/swapfile
+          sudo fallocate -l 32G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+          df -h /
       - uses: ./.github/actions/foundry
         with:
           version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
@@ -440,18 +463,13 @@ jobs:
         env:
           CAPPED_SCOPE: 1
         run: |
-          if [ "${{ matrix.set }}" = n2304-kmax4096 ]; then script/pqz/at-set.sh ${{ matrix.set }} test
-          else script/pqz/at-set.sh ${{ matrix.set }} test --no-match-path 'test/modules/*'; fi
+          if [ "${{ matrix.set }}" = n2304-kmax4096 ]; then script/pqz/at-set.sh ${{ matrix.set }} test --threads 3
+          else script/pqz/at-set.sh ${{ matrix.set }} test --no-match-path 'test/modules/*' --threads 3; fi
       # the registry's gas bounds (msig at verifyBudget, stored-member bound, T-GAS) hold cold: every call its own tx
       - name: forge test --isolate (UAGas, UARegistryGroups)
         if: matrix.set == 'n2304-kmax4096'
         run: forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'
-      - name: size gate (CTR-TOK-0024, ratchet)
-        if: matrix.set == 'n2304-kmax4096'
-        run: |
-          python3 ../../scripts/size_gate.py --self-test
-          forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || true
-          python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
+      # the size gate (CTR-TOK-0024) reads the release build: job contract-evm-release (controller call 21)
       # follow-up FC-3: e2e.py's offline self-test (no chain: messages, registry arguments and calldata against
       # portable.json, the release rows over src/ and test/helpers/ (its mocks), the size baseline read through
       # size_gate's loader); it builds its messages through clients/clientkeys, so that package's dependencies first
@@ -475,6 +493,10 @@ jobs:
           SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}'
           # zether-pool L2 Task 32: the pool's rows, pinned by the pool tests' own scenarios (their test_sdkGas_ functions)
           SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_'
+          # pqz-pool L2 Task 26: the PQZ pool's rows and the relayed exclusion on the real token (one replay per token)
+          SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_'
+          # pqz-pool L2 review G-1: the pool tokens' creation rows (pqz_pool_createToken_fresh_k4/5/12/13)
+          SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock
           python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log
       # zether-pool L3 Task 20 (U-20, R2-9): the pool's state rows are what their writer writes; its prover is ua-rs's
       # test-only example, called by the writer through ffi once per proof (fixed draws, the same bytes)
@@ -506,6 +528,9 @@ jobs:
           # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py
+          # CTR-PQZ-0028 R5: the verifiers a move of REST turns away, as the generator writes them
+          python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check runs/2026-12-20-pqz-verifier-admission.txt
+          python3 -I script/pqz/verifier_admission.py --self-test  # R3-2: a holder member outside the verifier kinds
           python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
           python3 -I ../vectors/chainuid/gen_chain_uid.py --check
           python3 -I script/zether/gen_poseidon_sol.py --check  # PoseidonBls.sol equals its generator (ZAP-0027)
@@ -515,6 +540,64 @@ jobs:
           python3 -I script/forkcheck.py exec cancun test/forkcheck/cases.json --out "$T"/out
           python3 -I script/forkcheck.py control cancun --out "$T"/out
           python3 -I script/deploy_pqchatstore.py local --out "$T"/out
+
+  # Controller call 21 (owner ruling 2026-12-13): the release build every deploy sends (script/release.sh, foundry.toml's
+  # [profile.release]: the faces of kinds 5 and 13 on via-IR, every other contract legacy as in the default build). The
+  # forge suites (contract-evm) run the default build of the same source; this job checks the release bytecode: its
+  # build of src and the size gate on it, then the deploy on anvil from it (deploy.sh evm, every kind it deploys there)
+  # and wraplimits' setup run, which deploys the releases of kinds 1, 5 and 13 (OFFCHAIN: anvil has no PQZ precompile)
+  # and creates their tokens. No forge suite compiles under via-IR here (memory: one src build, about 1.5 GB): the REST
+  # check compiles the two faces alone that way and reads their artifacts from a test of the default build.
+  contract-evm-release:
+    needs: changes
+    if: needs.changes.outputs.contract_evm == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smartcontracts/evm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/foundry
+        with:
+          version: v1.9.0
+      - name: Libraries at pinned commits
+        run: |
+          ../../scripts/vendor.sh install
+          ../../scripts/vendor.sh check
+      - name: release build of src and the size gate (CTR-TOK-0024, ratchet)
+        run: |
+          python3 ../../scripts/size_gate.py --self-test
+          sh script/release.sh --self-test
+          script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json
+          FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
+      # CTR-PQZ-0028: REST holds the via-IR faces of kinds 5 and 13, which the forge suites' build does not have
+      - name: REST over the release build's via-IR faces, per set with a pool
+        env:
+          CAPPED_SCOPE: 1
+        run: |
+          python3 -I script/pqz/test_rest_release.py
+          script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
+      - name: deploy on anvil from the release build (deploy.sh evm, wraplimits setup)
+        run: |
+          anvil --chain-id 31337 --hardfork amsterdam --gas-limit 200000000 --code-size-limit 131072 --port 18620 \
+            >"$RUNNER_TEMP"/anvil.log 2>&1 &
+          for _ in $(seq 60); do cast chain-id --rpc-url http://127.0.0.1:18620 >/dev/null 2>&1 && break; sleep 1; done
+          # anvil's well-known dev keys (public, local only), as matrix.sh local; anvil applies no EIP-7825 cap, so the
+          # registry's cap is the owner-set value (TX_GAS_CAP)
+          export PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+          export ONCHAIN_K1=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
+          export ONCHAIN_K2=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a
+          export ONCHAIN_K3=0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6
+          export DEPLOY_NAME=local-31337-testnet TX_GAS_CAP=16777216 MATRIX_OUT="$RUNNER_TEMP"/matrix
+          RELEASE_GAS_GATE=public CHAIN_CODE_LIMIT=131072 RELEASES_WRITE=true DEPLOY_WRAPPED=1 DEPLOY_REGULATED=1 \
+            DEPLOY_ZETHER=1 NOTICE_PERIOD=0 DEMO_SUPPLY=1000000000000 VERIFY_TARGET=local \
+            DEPLOY_SALT="$(cast keccak scaas.deploy.onchain.local)" \
+            COMPLIANCE_ADMIN=0x0000000000000000000000004e59b44847b379578588920ca78fbf26c0b4956c \
+            DEPLOY_LOG="$RUNNER_TEMP"/deploy.log ../scripts/deploy.sh evm http://127.0.0.1:18620 ||
+            { tail -n 40 "$RUNNER_TEMP"/deploy.log; exit 1; }
+          NET=local RPC=http://127.0.0.1:18620 DEPLOY_JSON=deployments/local-31337-testnet.json WRAPLIMITS_PHASES=setup \
+            sh script/onchain/wraplimits.sh || { tail -n 60 "$RUNNER_TEMP"/matrix/wraplimits/wraplimits-local.log; exit 1; }
+          cat "$RUNNER_TEMP"/matrix/wraplimits/summary.txt
 
   contract-soroban:
     needs: changes

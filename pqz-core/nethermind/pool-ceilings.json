@@ -1,6 +1,6 @@
 {
  "generator": "pqz-core/nethermind/pool_ceilings.py",
- "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the overhead counted 0 at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
+ "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
  "sets": {
   "n2048-kmax1024": {
    "rows": [
@@ -579,12 +579,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -592,10 +592,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 12082771,
+       "figure": 11562099,
        "status": "resolved"
       },
       {
@@ -608,12 +608,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -621,7 +621,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH mds",
@@ -629,14 +629,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 152019
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 10871617,
+       "figure": 10046399,
        "status": "resolved"
       },
       {
@@ -649,12 +653,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -662,10 +666,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 12082771,
+       "figure": 11562099,
        "status": "resolved"
       },
       {
@@ -678,12 +682,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -691,7 +695,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH mds",
@@ -699,14 +703,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 152019
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 10871617,
+       "figure": 10046399,
        "status": "resolved"
       }
      ]
@@ -726,12 +734,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -739,10 +747,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 12130428,
+       "figure": 11609746,
        "status": "resolved"
       },
       {
@@ -755,12 +763,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -768,7 +776,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH p2",
@@ -776,14 +784,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 103372
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 10953931,
+       "figure": 10177340,
        "status": "resolved"
       },
       {
@@ -796,12 +808,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -809,10 +821,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 12130428,
+       "figure": 11609746,
        "status": "resolved"
       },
       {
@@ -825,12 +837,12 @@
        "lengthCharge": 21255,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -838,7 +850,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH p2",
@@ -846,14 +858,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 103372
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 10953931,
+       "figure": 10177340,
        "status": "resolved"
       }
      ]
@@ -873,19 +889,19 @@
        "lengthCharge": 16605,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12480142,
+       "figure": 12068232,
        "status": "resolved"
       }
      ]
@@ -905,19 +921,19 @@
        "lengthCharge": 16608,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12480139,
+       "figure": 12068229,
        "status": "resolved"
       },
       {
@@ -930,19 +946,19 @@
        "lengthCharge": 16608,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12450443,
+       "figure": 12038533,
        "status": "resolved"
       }
      ]
@@ -962,19 +978,19 @@
        "lengthCharge": 18450,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12164441,
+       "figure": 11752531,
        "status": "resolved"
       },
       {
@@ -987,19 +1003,19 @@
        "lengthCharge": 16611,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12478600,
+       "figure": 12006690,
        "status": "resolved"
       }
      ]
@@ -1019,19 +1035,19 @@
        "lengthCharge": 16614,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12480133,
+       "figure": 12068223,
        "status": "resolved"
       }
      ]
@@ -1051,19 +1067,19 @@
        "lengthCharge": 18453,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12164438,
+       "figure": 11752528,
        "status": "resolved"
       },
       {
@@ -1076,19 +1092,19 @@
        "lengthCharge": 18453,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12134742,
+       "figure": 11722832,
        "status": "resolved"
       },
       {
@@ -1101,19 +1117,19 @@
        "lengthCharge": 16818,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12443577,
+       "figure": 11971667,
        "status": "resolved"
       },
       {
@@ -1126,19 +1142,19 @@
        "lengthCharge": 16818,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12413881,
+       "figure": 11941971,
        "status": "resolved"
       }
      ]
@@ -1158,19 +1174,19 @@
        "lengthCharge": 16821,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12445110,
+       "figure": 12033200,
        "status": "resolved"
       },
       {
@@ -1183,19 +1199,19 @@
        "lengthCharge": 16821,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12415414,
+       "figure": 12003504,
        "status": "resolved"
       }
      ]
@@ -1215,19 +1231,19 @@
        "lengthCharge": 18456,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12162899,
+       "figure": 11690989,
        "status": "resolved"
       }
      ]
@@ -1247,19 +1263,19 @@
        "lengthCharge": 18456,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12164435,
+       "figure": 11752525,
        "status": "resolved"
       },
       {
@@ -1272,19 +1288,19 @@
        "lengthCharge": 16824,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12443571,
+       "figure": 11971661,
        "status": "resolved"
       }
      ]
@@ -1304,19 +1320,19 @@
        "lengthCharge": 18663,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12127876,
+       "figure": 11655966,
        "status": "resolved"
       },
       {
@@ -1329,19 +1345,19 @@
        "lengthCharge": 18663,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12098180,
+       "figure": 11626270,
        "status": "resolved"
       }
      ]
@@ -1361,19 +1377,19 @@
        "lengthCharge": 18663,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12129412,
+       "figure": 11717502,
        "status": "resolved"
       },
       {
@@ -1386,19 +1402,19 @@
        "lengthCharge": 18663,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12099716,
+       "figure": 11687806,
        "status": "resolved"
       },
       {
@@ -1411,19 +1427,19 @@
        "lengthCharge": 16827,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12443568,
+       "figure": 11971658,
        "status": "resolved"
       },
       {
@@ -1436,19 +1452,19 @@
        "lengthCharge": 16827,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12413872,
+       "figure": 11941962,
        "status": "resolved"
       }
      ]
@@ -1468,19 +1484,19 @@
        "lengthCharge": 18735,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12116028,
+       "figure": 11644118,
        "status": "resolved"
       }
      ]
@@ -1500,19 +1516,19 @@
        "lengthCharge": 18738,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12116025,
+       "figure": 11644115,
        "status": "resolved"
       },
       {
@@ -1525,19 +1541,19 @@
        "lengthCharge": 18738,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 63000
         }
        ],
-       "figure": 12086329,
+       "figure": 11614419,
        "status": "resolved"
       }
      ]
@@ -1557,19 +1573,19 @@
        "lengthCharge": 17424,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12339059,
+       "figure": 11927149,
        "status": "resolved"
       }
      ]
@@ -1589,19 +1605,19 @@
        "lengthCharge": 17427,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12339056,
+       "figure": 11927146,
        "status": "resolved"
       },
       {
@@ -1614,19 +1630,19 @@
        "lengthCharge": 17427,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12309360,
+       "figure": 11897450,
        "status": "resolved"
       }
      ]
@@ -1646,19 +1662,19 @@
        "lengthCharge": 19878,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11918301,
+       "figure": 11506391,
        "status": "resolved"
       },
       {
@@ -1671,19 +1687,19 @@
        "lengthCharge": 17430,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12337517,
+       "figure": 11865607,
        "status": "resolved"
       }
      ]
@@ -1703,19 +1719,19 @@
        "lengthCharge": 17430,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12339053,
+       "figure": 11927143,
        "status": "resolved"
       }
      ]
@@ -1735,19 +1751,19 @@
        "lengthCharge": 20085,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11883278,
+       "figure": 11471368,
        "status": "resolved"
       },
       {
@@ -1760,19 +1776,19 @@
        "lengthCharge": 20085,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11853582,
+       "figure": 11441672,
        "status": "resolved"
       },
       {
@@ -1785,19 +1801,19 @@
        "lengthCharge": 17637,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12301982,
+       "figure": 11830072,
        "status": "resolved"
       },
       {
@@ -1810,19 +1826,19 @@
        "lengthCharge": 17637,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12272286,
+       "figure": 11800376,
        "status": "resolved"
       }
      ]
@@ -1842,19 +1858,19 @@
        "lengthCharge": 17637,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12303518,
+       "figure": 11891608,
        "status": "resolved"
       },
       {
@@ -1867,19 +1883,19 @@
        "lengthCharge": 17637,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12273822,
+       "figure": 11861912,
        "status": "resolved"
       }
      ]
@@ -1899,19 +1915,19 @@
        "lengthCharge": 20088,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11881739,
+       "figure": 11409829,
        "status": "resolved"
       }
      ]
@@ -1931,19 +1947,19 @@
        "lengthCharge": 20091,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11883272,
+       "figure": 11471362,
        "status": "resolved"
       },
       {
@@ -1956,19 +1972,19 @@
        "lengthCharge": 17640,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12301979,
+       "figure": 11830069,
        "status": "resolved"
       }
      ]
@@ -1988,19 +2004,19 @@
        "lengthCharge": 20091,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11881736,
+       "figure": 11409826,
        "status": "resolved"
       },
       {
@@ -2013,19 +2029,19 @@
        "lengthCharge": 20091,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11852040,
+       "figure": 11380130,
        "status": "resolved"
       }
      ]
@@ -2045,19 +2061,19 @@
        "lengthCharge": 20094,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11883269,
+       "figure": 11471359,
        "status": "resolved"
       },
       {
@@ -2070,19 +2086,19 @@
        "lengthCharge": 20094,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11853573,
+       "figure": 11441663,
        "status": "resolved"
       },
       {
@@ -2095,19 +2111,19 @@
        "lengthCharge": 17847,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12266956,
+       "figure": 11795046,
        "status": "resolved"
       },
       {
@@ -2120,19 +2136,19 @@
        "lengthCharge": 17847,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 12237260,
+       "figure": 11765350,
        "status": "resolved"
       }
      ]
@@ -2152,19 +2168,19 @@
        "lengthCharge": 20163,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11869888,
+       "figure": 11397978,
        "status": "resolved"
       }
      ]
@@ -2184,19 +2200,19 @@
        "lengthCharge": 20370,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11834865,
+       "figure": 11362955,
        "status": "resolved"
       },
       {
@@ -2209,19 +2225,19 @@
        "lengthCharge": 20370,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 64000
         }
        ],
-       "figure": 11805169,
+       "figure": 11333259,
        "status": "resolved"
       }
      ]
@@ -2241,12 +2257,12 @@
        "lengthCharge": 23706,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2254,10 +2270,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11289693,
+       "figure": 10673799,
        "status": "resolved"
       }
      ]
@@ -2277,12 +2293,12 @@
        "lengthCharge": 23709,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2290,10 +2306,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11289690,
+       "figure": 10673796,
        "status": "resolved"
       },
       {
@@ -2306,12 +2322,12 @@
        "lengthCharge": 23709,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2319,10 +2335,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11259994,
+       "figure": 10644100,
        "status": "resolved"
       }
      ]
@@ -2342,12 +2358,12 @@
        "lengthCharge": 25254,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2355,10 +2371,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11283810,
+       "figure": 10472100,
        "status": "resolved"
       }
      ]
@@ -2378,12 +2394,12 @@
        "lengthCharge": 25257,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2391,10 +2407,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11283807,
+       "figure": 10472097,
        "status": "resolved"
       },
       {
@@ -2407,12 +2423,12 @@
        "lengthCharge": 25257,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -2420,10 +2436,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11254111,
+       "figure": 10442401,
        "status": "resolved"
       }
      ]
@@ -2443,12 +2459,12 @@
        "lengthCharge": 24522,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2456,10 +2472,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11148613,
+       "figure": 10532719,
        "status": "resolved"
       }
      ]
@@ -2479,12 +2495,12 @@
        "lengthCharge": 24525,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2492,10 +2508,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11148610,
+       "figure": 10532716,
        "status": "resolved"
       },
       {
@@ -2508,12 +2524,12 @@
        "lengthCharge": 24525,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2521,10 +2537,10 @@
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11118914,
+       "figure": 10503020,
        "status": "resolved"
       }
      ]
@@ -2544,12 +2560,12 @@
        "lengthCharge": 26070,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2557,10 +2573,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11142730,
+       "figure": 10331020,
        "status": "resolved"
       }
      ]
@@ -2580,12 +2596,12 @@
        "lengthCharge": 26073,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2593,10 +2609,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11142727,
+       "figure": 10331017,
        "status": "resolved"
       },
       {
@@ -2609,12 +2625,12 @@
        "lengthCharge": 26073,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -2622,10 +2638,10 @@
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11113031,
+       "figure": 10301321,
        "status": "resolved"
       }
      ]
@@ -2645,15 +2661,15 @@
        "lengthCharge": 21039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11968773,
+       "figure": 11209789,
        "status": "resolved"
       }
      ]
@@ -2673,15 +2689,15 @@
        "lengthCharge": 22587,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11962890,
+       "figure": 11198090,
        "status": "resolved"
       }
      ]
@@ -2701,15 +2717,15 @@
        "lengthCharge": 21039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11968773,
+       "figure": 11209789,
        "status": "resolved"
       }
      ]
@@ -2729,15 +2745,15 @@
        "lengthCharge": 22587,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
-       "figure": 11962890,
+       "figure": 11198090,
        "status": "resolved"
       }
      ]
@@ -2757,15 +2773,15 @@
        "lengthCharge": 14364,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 4112843,
+       "figure": 3592081,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -2773,85 +2789,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 12798171
+         "figure": 12277409
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 12783835
+         "figure": 12263073
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 12712843
+         "figure": 12192081
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 8748171
+         "figure": 8227409
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 7033835
+         "figure": 6513073
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 4112843
+         "figure": 3592081
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 155204,
-         "figure": 10526331
+         "figure": 10005569
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 155812,
-         "figure": 7766603
+         "figure": 7245841
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12983835,
-        "registrableW": 9091586
+        "figureBeforeAuth": 12485073,
+        "registrableW": 8170211
        }
       },
       {
@@ -2864,15 +2880,15 @@
        "lengthCharge": 14160,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         }
        ],
-       "figure": 4148375,
+       "figure": 3627613,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -2880,85 +2896,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 12833703
+         "figure": 12312941
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 12819367
+         "figure": 12298605
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 12748375
+         "figure": 12227613
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 8783703
+         "figure": 8262941
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 7069367
+         "figure": 6548605
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 4148375
+         "figure": 3627613
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 152996,
-         "figure": 10561863
+         "figure": 10041101
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 153604,
-         "figure": 7802135
+         "figure": 7281373
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13019367,
-        "registrableW": 9091586
+        "figureBeforeAuth": 12520605,
+        "registrableW": 8170211
        }
       }
      ]
@@ -2978,16 +2994,16 @@
        "lengthCharge": 21462,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
        "figure": null,
@@ -2998,85 +3014,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 11515917
+         "figure": 10871171
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 11501581
+         "figure": 10856835
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 11430589
+         "figure": 10785843
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 7465917
+         "figure": 6821171
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 5751581
+         "figure": 5106835
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 2830589
+         "figure": 2185843
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208868,
-         "figure": 9244077
+         "figure": 8599331
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209476,
-         "figure": 6484349
+         "figure": 5839603
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11701581,
-        "registrableW": 9091586
+        "figureBeforeAuth": 11078835,
+        "registrableW": 8170211
        }
       },
       {
@@ -3089,16 +3105,16 @@
        "lengthCharge": 21258,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
        "figure": null,
@@ -3109,85 +3125,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 11550937
+         "figure": 10906191
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 11536601
+         "figure": 10891855
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 11465609
+         "figure": 10820863
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 7500937
+         "figure": 6856191
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 5786601
+         "figure": 5141855
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 2865609
+         "figure": 2220863
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206692,
-         "figure": 9279097
+         "figure": 8634351
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207300,
-         "figure": 6519369
+         "figure": 5874623
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11736601,
-        "registrableW": 9091586
+        "figureBeforeAuth": 11113855,
+        "registrableW": 8170211
        }
       }
      ]
@@ -3207,16 +3223,16 @@
        "lengthCharge": 23010,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
        "figure": null,
@@ -3227,85 +3243,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 11510034
+         "figure": 10674472
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 11495698
+         "figure": 10660136
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 11424706
+         "figure": 10589144
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 7460034
+         "figure": 6624472
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 5745698
+         "figure": 4910136
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 2824706
+         "figure": 1989144
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208964,
-         "figure": 9238194
+         "figure": 8402632
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209572,
-         "figure": 6478466
+         "figure": 5642904
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11695698,
-        "registrableW": 9091586
+        "figureBeforeAuth": 10882136,
+        "registrableW": 8170211
        }
       },
       {
@@ -3318,16 +3334,16 @@
        "lengthCharge": 22806,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138257
+         "gas": 152019
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
        "figure": null,
@@ -3338,85 +3354,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 11545054
+         "figure": 10709492
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 11530718
+         "figure": 10695156
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 11459726
+         "figure": 10624164
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 7495054
+         "figure": 6659492
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 5780718
+         "figure": 4945156
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 2859726
+         "figure": 2024164
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206788,
-         "figure": 9273214
+         "figure": 8437652
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207396,
-         "figure": 6513486
+         "figure": 5677924
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11730718,
-        "registrableW": 9091586
+        "figureBeforeAuth": 10917156,
+        "registrableW": 8170211
        }
       }
      ]
@@ -3436,15 +3452,15 @@
        "lengthCharge": 14364,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 4161500,
+       "figure": 3640728,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -3452,85 +3468,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 12846828
+         "figure": 12326056
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 12832492
+         "figure": 12311720
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 12761500
+         "figure": 12240728
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 156964,
-         "figure": 8796828
+         "figure": 8276056
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 157860,
-         "figure": 7082492
+         "figure": 6561720
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 159172,
-         "figure": 4161500
+         "figure": 3640728
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 155204,
-         "figure": 10574988
+         "figure": 10054216
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 155812,
-         "figure": 7815260
+         "figure": 7294488
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13032492,
-        "registrableW": 9091586
+        "figureBeforeAuth": 12533720,
+        "registrableW": 8170211
        }
       },
       {
@@ -3543,15 +3559,15 @@
        "lengthCharge": 14160,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         }
        ],
-       "figure": 4197032,
+       "figure": 3676260,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -3559,85 +3575,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 12882360
+         "figure": 12361588
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 12868024
+         "figure": 12347252
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 12797032
+         "figure": 12276260
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 154756,
-         "figure": 8832360
+         "figure": 8311588
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 155652,
-         "figure": 7118024
+         "figure": 6597252
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 156964,
-         "figure": 4197032
+         "figure": 3676260
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 152996,
-         "figure": 10610520
+         "figure": 10089748
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 153604,
-         "figure": 7850792
+         "figure": 7330020
         }
        ],
        "msig": {
-        "figureBeforeAuth": 13068024,
-        "registrableW": 9091586
+        "figureBeforeAuth": 12569252,
+        "registrableW": 8170211
        }
       }
      ]
@@ -3657,16 +3673,16 @@
        "lengthCharge": 21462,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
        "figure": null,
@@ -3677,85 +3693,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 11564574
+         "figure": 10919818
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 11550238
+         "figure": 10905482
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 11479246
+         "figure": 10834490
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210628,
-         "figure": 7514574
+         "figure": 6869818
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211524,
-         "figure": 5800238
+         "figure": 5155482
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212836,
-         "figure": 2879246
+         "figure": 2234490
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208868,
-         "figure": 9292734
+         "figure": 8647978
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209476,
-         "figure": 6533006
+         "figure": 5888250
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11750238,
-        "registrableW": 9091586
+        "figureBeforeAuth": 11127482,
+        "registrableW": 8170211
        }
       },
       {
@@ -3768,16 +3784,16 @@
        "lengthCharge": 21258,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
        "figure": null,
@@ -3788,85 +3804,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 11599594
+         "figure": 10954838
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 11585258
+         "figure": 10940502
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 11514266
+         "figure": 10869510
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208452,
-         "figure": 7549594
+         "figure": 6904838
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209348,
-         "figure": 5835258
+         "figure": 5190502
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210660,
-         "figure": 2914266
+         "figure": 2269510
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206692,
-         "figure": 9327754
+         "figure": 8682998
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207300,
-         "figure": 6568026
+         "figure": 5923270
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11785258,
-        "registrableW": 9091586
+        "figureBeforeAuth": 11162502,
+        "registrableW": 8170211
        }
       }
      ]
@@ -3886,16 +3902,16 @@
        "lengthCharge": 23010,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
        "figure": null,
@@ -3906,85 +3922,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 11558691
+         "figure": 10723119
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 11544355
+         "figure": 10708783
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 11473363
+         "figure": 10637791
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 210724,
-         "figure": 7508691
+         "figure": 6673119
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 211620,
-         "figure": 5794355
+         "figure": 4958783
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 212932,
-         "figure": 2873363
+         "figure": 2037791
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 208964,
-         "figure": 9286851
+         "figure": 8451279
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 209572,
-         "figure": 6527123
+         "figure": 5691551
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11744355,
-        "registrableW": 9091586
+        "figureBeforeAuth": 10930783,
+        "registrableW": 8170211
        }
       },
       {
@@ -3997,16 +4013,16 @@
        "lengthCharge": 22806,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89600
+         "gas": 103372
         },
         {
          "item": "codec",
-         "gas": 319331
+         "gas": 174131
         }
        ],
        "figure": null,
@@ -4017,85 +4033,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 11593711
+         "figure": 10758139
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 11579375
+         "figure": 10743803
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 11508383
+         "figure": 10672811
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 208548,
-         "figure": 7543711
+         "figure": 6708139
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 209444,
-         "figure": 5829375
+         "figure": 4993803
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 210756,
-         "figure": 2908383
+         "figure": 2072811
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 206788,
-         "figure": 9321871
+         "figure": 8486299
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 207396,
-         "figure": 6562143
+         "figure": 5726571
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11779375,
-        "registrableW": 9091586
+        "figureBeforeAuth": 10965803,
+        "registrableW": 8170211
        }
       }
      ]
@@ -4115,15 +4131,15 @@
        "lengthCharge": 21039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 835000
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11976453,
+       "figure": 11492469,
        "status": "resolved"
       }
      ]
@@ -4143,15 +4159,15 @@
        "lengthCharge": 21039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 835000
         },
         {
          "item": "codec",
-         "gas": 316532
+         "gas": 165516
         }
        ],
-       "figure": 11976453,
+       "figure": 11492469,
        "status": "resolved"
       }
      ]
@@ -4735,12 +4751,12 @@
        "lengthCharge": 23049,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -4748,10 +4764,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 11858622,
+       "figure": 11337940,
        "status": "resolved"
       },
       {
@@ -4764,12 +4780,12 @@
        "lengthCharge": 23049,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -4777,7 +4793,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH p2",
@@ -4785,14 +4801,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 106744
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 10655753,
+       "figure": 9875790,
        "status": "resolved"
       },
       {
@@ -4805,12 +4825,12 @@
        "lengthCharge": 23049,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -4818,10 +4838,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 11858622,
+       "figure": 11337940,
        "status": "resolved"
       },
       {
@@ -4834,12 +4854,12 @@
        "lengthCharge": 23049,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -4847,7 +4867,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH p2",
@@ -4855,14 +4875,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 106744
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 10655753,
+       "figure": 9875790,
        "status": "resolved"
       }
      ]
@@ -4882,12 +4906,12 @@
        "lengthCharge": 22845,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -4895,10 +4919,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 11856473,
+       "figure": 11335801,
        "status": "resolved"
       },
       {
@@ -4911,12 +4935,12 @@
        "lengthCharge": 22845,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -4924,7 +4948,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH mds",
@@ -4932,14 +4956,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 155391
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 10620947,
+       "figure": 9792357,
        "status": "resolved"
       },
       {
@@ -4952,12 +4980,12 @@
        "lengthCharge": 22845,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -4965,10 +4993,10 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 11856473,
+       "figure": 11335801,
        "status": "resolved"
       },
       {
@@ -4981,12 +5009,12 @@
        "lengthCharge": 22845,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 615000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -4994,7 +5022,7 @@
         },
         {
          "item": "PATH EVM side",
-         "gas": 1022897
+         "gas": 1161662
         },
         {
          "item": "op 13 PATH mds",
@@ -5002,14 +5030,18 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 155391
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 10620947,
+       "figure": 9792357,
        "status": "resolved"
       }
      ]
@@ -5029,19 +5061,19 @@
        "lengthCharge": 18435,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12138992,
+       "figure": 11727082,
        "status": "resolved"
       }
      ]
@@ -5061,19 +5093,19 @@
        "lengthCharge": 18639,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12104484,
+       "figure": 11692574,
        "status": "resolved"
       },
       {
@@ -5086,19 +5118,19 @@
        "lengthCharge": 18639,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12074788,
+       "figure": 11662878,
        "status": "resolved"
       }
      ]
@@ -5118,19 +5150,19 @@
        "lengthCharge": 20466,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11791361,
+       "figure": 11379451,
        "status": "resolved"
       },
       {
@@ -5143,19 +5175,19 @@
        "lengthCharge": 18642,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12102945,
+       "figure": 11631035,
        "status": "resolved"
       }
      ]
@@ -5175,19 +5207,19 @@
        "lengthCharge": 18645,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12104478,
+       "figure": 11692568,
        "status": "resolved"
       }
      ]
@@ -5207,19 +5239,19 @@
        "lengthCharge": 20670,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11756853,
+       "figure": 11344943,
        "status": "resolved"
       },
       {
@@ -5232,19 +5264,19 @@
        "lengthCharge": 20670,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11727157,
+       "figure": 11315247,
        "status": "resolved"
       },
       {
@@ -5257,19 +5289,19 @@
        "lengthCharge": 18645,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12102942,
+       "figure": 11631032,
        "status": "resolved"
       },
       {
@@ -5282,19 +5314,19 @@
        "lengthCharge": 18645,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12073246,
+       "figure": 11601336,
        "status": "resolved"
       }
      ]
@@ -5314,19 +5346,19 @@
        "lengthCharge": 18648,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12104475,
+       "figure": 11692565,
        "status": "resolved"
       },
       {
@@ -5339,19 +5371,19 @@
        "lengthCharge": 18648,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12074779,
+       "figure": 11662869,
        "status": "resolved"
       }
      ]
@@ -5371,19 +5403,19 @@
        "lengthCharge": 20673,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11755314,
+       "figure": 11283404,
        "status": "resolved"
       }
      ]
@@ -5403,19 +5435,19 @@
        "lengthCharge": 20676,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11756847,
+       "figure": 11344937,
        "status": "resolved"
       },
       {
@@ -5428,19 +5460,19 @@
        "lengthCharge": 18651,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12102936,
+       "figure": 11631026,
        "status": "resolved"
       }
      ]
@@ -5460,19 +5492,19 @@
        "lengthCharge": 20880,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11720291,
+       "figure": 11248381,
        "status": "resolved"
       },
       {
@@ -5485,19 +5517,19 @@
        "lengthCharge": 20880,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11690595,
+       "figure": 11218685,
        "status": "resolved"
       }
      ]
@@ -5517,19 +5549,19 @@
        "lengthCharge": 20880,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11721827,
+       "figure": 11309917,
        "status": "resolved"
       },
       {
@@ -5542,19 +5574,19 @@
        "lengthCharge": 20880,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11692131,
+       "figure": 11280221,
        "status": "resolved"
       },
       {
@@ -5567,19 +5599,19 @@
        "lengthCharge": 18855,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12067916,
+       "figure": 11596006,
        "status": "resolved"
       },
       {
@@ -5592,19 +5624,19 @@
        "lengthCharge": 18855,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 12038220,
+       "figure": 11566310,
        "status": "resolved"
       }
      ]
@@ -5624,19 +5656,19 @@
        "lengthCharge": 20883,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11720288,
+       "figure": 11248378,
        "status": "resolved"
       }
      ]
@@ -5656,19 +5688,19 @@
        "lengthCharge": 20886,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11720285,
+       "figure": 11248375,
        "status": "resolved"
       },
       {
@@ -5681,19 +5713,19 @@
        "lengthCharge": 20886,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
          "gas": 90000
         }
        ],
-       "figure": 11690589,
+       "figure": 11218679,
        "status": "resolved"
       }
      ]
@@ -5713,19 +5745,19 @@
        "lengthCharge": 17826,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12255537,
+       "figure": 11843627,
        "status": "resolved"
       }
      ]
@@ -5745,19 +5777,19 @@
        "lengthCharge": 17829,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12255534,
+       "figure": 11843624,
        "status": "resolved"
       },
       {
@@ -5770,19 +5802,19 @@
        "lengthCharge": 17829,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12225838,
+       "figure": 11813928,
        "status": "resolved"
       }
      ]
@@ -5802,19 +5834,19 @@
        "lengthCharge": 19452,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11977431,
+       "figure": 11565521,
        "status": "resolved"
       },
       {
@@ -5827,19 +5859,19 @@
        "lengthCharge": 17832,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12253995,
+       "figure": 11782085,
        "status": "resolved"
       }
      ]
@@ -5859,19 +5891,19 @@
        "lengthCharge": 17835,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12255528,
+       "figure": 11843618,
        "status": "resolved"
       }
      ]
@@ -5891,19 +5923,19 @@
        "lengthCharge": 19455,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11977428,
+       "figure": 11565518,
        "status": "resolved"
       },
       {
@@ -5916,19 +5948,19 @@
        "lengthCharge": 19455,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11947732,
+       "figure": 11535822,
        "status": "resolved"
       },
       {
@@ -5941,19 +5973,19 @@
        "lengthCharge": 18039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12218972,
+       "figure": 11747062,
        "status": "resolved"
       },
       {
@@ -5966,19 +5998,19 @@
        "lengthCharge": 18039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12189276,
+       "figure": 11717366,
        "status": "resolved"
       }
      ]
@@ -5998,19 +6030,19 @@
        "lengthCharge": 18039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12220508,
+       "figure": 11808598,
        "status": "resolved"
       },
       {
@@ -6023,19 +6055,19 @@
        "lengthCharge": 18039,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12190812,
+       "figure": 11778902,
        "status": "resolved"
       }
      ]
@@ -6055,19 +6087,19 @@
        "lengthCharge": 19458,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11975889,
+       "figure": 11503979,
        "status": "resolved"
       }
      ]
@@ -6087,19 +6119,19 @@
        "lengthCharge": 19461,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11977422,
+       "figure": 11565512,
        "status": "resolved"
       },
       {
@@ -6112,19 +6144,19 @@
        "lengthCharge": 18042,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12218969,
+       "figure": 11747059,
        "status": "resolved"
       }
      ]
@@ -6144,19 +6176,19 @@
        "lengthCharge": 19665,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11940866,
+       "figure": 11468956,
        "status": "resolved"
       },
       {
@@ -6169,19 +6201,19 @@
        "lengthCharge": 19665,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11911170,
+       "figure": 11439260,
        "status": "resolved"
       }
      ]
@@ -6201,19 +6233,19 @@
        "lengthCharge": 19665,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11942402,
+       "figure": 11530492,
        "status": "resolved"
       },
       {
@@ -6226,19 +6258,19 @@
        "lengthCharge": 19665,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 520000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11912706,
+       "figure": 11500796,
        "status": "resolved"
       },
       {
@@ -6251,19 +6283,19 @@
        "lengthCharge": 18045,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12218966,
+       "figure": 11747056,
        "status": "resolved"
       },
       {
@@ -6276,19 +6308,19 @@
        "lengthCharge": 18045,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 12189270,
+       "figure": 11717360,
        "status": "resolved"
       }
      ]
@@ -6308,19 +6340,19 @@
        "lengthCharge": 19668,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11940863,
+       "figure": 11468953,
        "status": "resolved"
       }
      ]
@@ -6340,19 +6372,19 @@
        "lengthCharge": 19671,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11940860,
+       "figure": 11468950,
        "status": "resolved"
       },
       {
@@ -6365,19 +6397,19 @@
        "lengthCharge": 19671,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 580000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
          "gas": 78000
         }
        ],
-       "figure": 11911164,
+       "figure": 11439254,
        "status": "resolved"
       }
      ]
@@ -6397,12 +6429,12 @@
        "lengthCharge": 25683,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6410,10 +6442,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11267578,
+       "figure": 10670300,
        "status": "resolved"
       }
      ]
@@ -6433,12 +6465,12 @@
        "lengthCharge": 25887,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6446,10 +6478,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11370286,
+       "figure": 10773008,
        "status": "resolved"
       },
       {
@@ -6462,12 +6494,12 @@
        "lengthCharge": 25887,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6475,10 +6507,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11459374,
+       "figure": 10862096,
        "status": "resolved"
       }
      ]
@@ -6498,12 +6530,12 @@
        "lengthCharge": 27489,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6511,10 +6543,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11301372,
+       "figure": 10507200,
        "status": "resolved"
       }
      ]
@@ -6534,12 +6566,12 @@
        "lengthCharge": 27696,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6547,10 +6579,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11405613,
+       "figure": 10611441,
        "status": "resolved"
       },
       {
@@ -6563,12 +6595,12 @@
        "lengthCharge": 27696,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND p2",
@@ -6576,10 +6608,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11494701,
+       "figure": 10700529,
        "status": "resolved"
       }
      ]
@@ -6599,12 +6631,12 @@
        "lengthCharge": 25074,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6612,10 +6644,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11026275,
+       "figure": 10428997,
        "status": "resolved"
       }
      ]
@@ -6635,12 +6667,12 @@
        "lengthCharge": 25077,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6648,10 +6680,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11026272,
+       "figure": 10428994,
        "status": "resolved"
       },
       {
@@ -6664,12 +6696,12 @@
        "lengthCharge": 25077,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 875000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6677,10 +6709,10 @@
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11057464,
+       "figure": 10460186,
        "status": "resolved"
       }
      ]
@@ -6700,12 +6732,12 @@
        "lengthCharge": 26883,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6713,10 +6745,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11008354,
+       "figure": 10214182,
        "status": "resolved"
       }
      ]
@@ -6736,12 +6768,12 @@
        "lengthCharge": 26886,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6749,10 +6781,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11008351,
+       "figure": 10214179,
        "status": "resolved"
       },
       {
@@ -6765,12 +6797,12 @@
        "lengthCharge": 26886,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1065000
         },
         {
          "item": "APPEND EVM side",
-         "gas": 251077
+         "gas": 242987
         },
         {
          "item": "op 13 APPEND mds",
@@ -6778,10 +6810,10 @@
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11092791,
+       "figure": 10298619,
        "status": "resolved"
       }
      ]
@@ -6801,15 +6833,15 @@
        "lengthCharge": 22833,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11646713,
+       "figure": 10906345,
        "status": "resolved"
       }
      ]
@@ -6829,15 +6861,15 @@
        "lengthCharge": 24573,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11640637,
+       "figure": 10893375,
        "status": "resolved"
       }
      ]
@@ -6857,15 +6889,15 @@
        "lengthCharge": 22833,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11646713,
+       "figure": 10906345,
        "status": "resolved"
       }
      ]
@@ -6885,15 +6917,15 @@
        "lengthCharge": 24573,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 1110000
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
-       "figure": 11640637,
+       "figure": 10893375,
        "status": "resolved"
       }
      ]
@@ -6913,15 +6945,15 @@
        "lengthCharge": 16008,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 3875908,
+       "figure": 3355136,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -6929,85 +6961,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 174500,
-         "figure": 12561236
+         "figure": 12040464
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 175396,
-         "figure": 12546900
+         "figure": 12026128
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 176708,
-         "figure": 12475908
+         "figure": 11955136
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 174500,
-         "figure": 8511236
+         "figure": 7990464
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 175396,
-         "figure": 6796900
+         "figure": 6276128
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 176708,
-         "figure": 3875908
+         "figure": 3355136
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 172740,
-         "figure": 10289396
+         "figure": 9768624
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 173348,
-         "figure": 7529668
+         "figure": 7008896
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12746900,
-        "registrableW": 10195070
+        "figureBeforeAuth": 12248128,
+        "registrableW": 9274679
        }
       },
       {
@@ -7020,15 +7052,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         }
        ],
-       "figure": 3910928,
+       "figure": 3390156,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7036,85 +7068,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12596256
+         "figure": 12075484
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12581920
+         "figure": 12061148
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12510928
+         "figure": 11990156
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8546256
+         "figure": 8025484
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6831920
+         "figure": 6311148
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3910928
+         "figure": 3390156
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10324416
+         "figure": 9803644
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7564688
+         "figure": 7043916
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12781920,
-        "registrableW": 10195070
+        "figureBeforeAuth": 12283148,
+        "registrableW": 9274679
        }
       }
      ]
@@ -7134,16 +7166,16 @@
        "lengthCharge": 23256,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
        "figure": null,
@@ -7154,85 +7186,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228164,
-         "figure": 11239654
+         "figure": 10613514
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229060,
-         "figure": 11225318
+         "figure": 10599178
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230372,
-         "figure": 11154326
+         "figure": 10528186
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228164,
-         "figure": 7189654
+         "figure": 6563514
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229060,
-         "figure": 5475318
+         "figure": 4849178
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230372,
-         "figure": 2554326
+         "figure": 1928186
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 226404,
-         "figure": 8967814
+         "figure": 8341674
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 227012,
-         "figure": 6208086
+         "figure": 5581946
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11425318,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10821178,
+        "registrableW": 9274679
        }
       },
       {
@@ -7245,16 +7277,16 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
        "figure": null,
@@ -7265,85 +7297,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11274674
+         "figure": 10648534
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11260338
+         "figure": 10634198
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11189346
+         "figure": 10563206
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7224674
+         "figure": 6598534
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5510338
+         "figure": 4884198
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2589346
+         "figure": 1963206
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 9002834
+         "figure": 8376694
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6243106
+         "figure": 5616966
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11460338,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10856198,
+        "registrableW": 9274679
        }
       }
      ]
@@ -7363,16 +7395,16 @@
        "lengthCharge": 24996,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
        "figure": null,
@@ -7383,85 +7415,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228260,
-         "figure": 11233578
+         "figure": 10415544
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229156,
-         "figure": 11219242
+         "figure": 10401208
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230468,
-         "figure": 11148250
+         "figure": 10330216
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 228260,
-         "figure": 7183578
+         "figure": 6365544
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 229156,
-         "figure": 5469242
+         "figure": 4651208
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 230468,
-         "figure": 2548250
+         "figure": 1730216
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 226500,
-         "figure": 8961738
+         "figure": 8143704
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 227108,
-         "figure": 6202010
+         "figure": 5383976
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11419242,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10623208,
+        "registrableW": 9274679
        }
       },
       {
@@ -7474,16 +7506,16 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92972
+         "gas": 106744
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
        "figure": null,
@@ -7494,85 +7526,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11268598
+         "figure": 10450564
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11254262
+         "figure": 10436228
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11183270
+         "figure": 10365236
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7218598
+         "figure": 6400564
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5504262
+         "figure": 4686228
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2583270
+         "figure": 1765236
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 8996758
+         "figure": 8178724
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6237030
+         "figure": 5418996
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11454262,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10658228,
+        "registrableW": 9274679
        }
       }
      ]
@@ -7592,15 +7624,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 3862271,
+       "figure": 3341509,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7608,85 +7640,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12547599
+         "figure": 12026837
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12533263
+         "figure": 12012501
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12462271
+         "figure": 11941509
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8497599
+         "figure": 7976837
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6783263
+         "figure": 6262501
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3862271
+         "figure": 3341509
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10275759
+         "figure": 9754997
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7516031
+         "figure": 6995269
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12733263,
-        "registrableW": 10195070
+        "figureBeforeAuth": 12234501,
+        "registrableW": 9274679
        }
       },
       {
@@ -7699,15 +7731,15 @@
        "lengthCharge": 15804,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 100000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 585000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         }
        ],
-       "figure": 3862271,
+       "figure": 3341509,
        "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
        "depositorKinds": [
         {
@@ -7715,85 +7747,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 12547599
+         "figure": 12026837
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 12533263
+         "figure": 12012501
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 12462271
+         "figure": 11941509
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 172324,
-         "figure": 8497599
+         "figure": 7976837
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 173220,
-         "figure": 6783263
+         "figure": 6262501
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 174532,
-         "figure": 3862271
+         "figure": 3341509
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 170564,
-         "figure": 10275759
+         "figure": 9754997
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 171172,
-         "figure": 7516031
+         "figure": 6995269
         }
        ],
        "msig": {
-        "figureBeforeAuth": 12733263,
-        "registrableW": 10195070
+        "figureBeforeAuth": 12234501,
+        "registrableW": 9274679
        }
       }
      ]
@@ -7813,16 +7845,16 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
        "figure": null,
@@ -7833,85 +7865,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11226017
+         "figure": 10599887
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11211681
+         "figure": 10585551
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11140689
+         "figure": 10514559
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7176017
+         "figure": 6549887
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5461681
+         "figure": 4835551
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2540689
+         "figure": 1914559
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 8954177
+         "figure": 8328047
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6194449
+         "figure": 5568319
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11411681,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10807551,
+        "registrableW": 9274679
        }
       },
       {
@@ -7924,16 +7956,16 @@
        "lengthCharge": 23052,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 960000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
        "figure": null,
@@ -7944,85 +7976,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 11226017
+         "figure": 10599887
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 11211681
+         "figure": 10585551
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 11140689
+         "figure": 10514559
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 225988,
-         "figure": 7176017
+         "figure": 6549887
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226884,
-         "figure": 5461681
+         "figure": 4835551
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228196,
-         "figure": 2540689
+         "figure": 1914559
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224228,
-         "figure": 8954177
+         "figure": 8328047
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224836,
-         "figure": 6194449
+         "figure": 5568319
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11411681,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10807551,
+        "registrableW": 9274679
        }
       }
      ]
@@ -8042,16 +8074,16 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
        "figure": null,
@@ -8062,85 +8094,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11219941
+         "figure": 10401917
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11205605
+         "figure": 10387581
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11134613
+         "figure": 10316589
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7169941
+         "figure": 6351917
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5455605
+         "figure": 4637581
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2534613
+         "figure": 1716589
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 8948101
+         "figure": 8130077
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6188373
+         "figure": 5370349
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11405605,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10609581,
+        "registrableW": 9274679
        }
       },
       {
@@ -8153,16 +8185,16 @@
        "lengthCharge": 24792,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on landed ragequits)",
+         "gas": 1145000
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141629
+         "gas": 155391
         },
         {
          "item": "codec",
-         "gas": 358510
+         "gas": 195772
         }
        ],
        "figure": null,
@@ -8173,85 +8205,85 @@
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 11219941
+         "figure": 10401917
         },
         {
          "kind": "mldsa65",
          "path": "precompile",
          "verify": 200000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 11205605
+         "figure": 10387581
         },
         {
          "kind": "mldsa87",
          "path": "precompile",
          "verify": 250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 11134613
+         "figure": 10316589
         },
         {
          "kind": "mldsa44",
          "path": "cache",
          "verify": 4250000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA44",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 2432,
          "calldata": 226084,
-         "figure": 7169941
+         "figure": 6351917
         },
         {
          "kind": "mldsa65",
          "path": "cache",
          "verify": 5950000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA65",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 3328,
          "calldata": 226980,
-         "figure": 5455605
+         "figure": 4637581
         },
         {
          "kind": "mldsa87",
          "path": "cache",
          "verify": 8850000,
          "verifySource": "script/DeployBase.sol CAP_MLDSA87",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 4640,
          "calldata": 228292,
-         "figure": 2534613
+         "figure": 1716589
         },
         {
          "kind": "fndsa512",
          "path": "solidity",
          "verify": 2500000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA512",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 672,
          "calldata": 224324,
-         "figure": 8948101
+         "figure": 8130077
         },
         {
          "kind": "fndsa1024",
          "path": "solidity",
          "verify": 5250000,
          "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
-         "overhead": 0,
+         "overhead": 22000,
          "sigBytes": 1280,
          "calldata": 224932,
-         "figure": 6188373
+         "figure": 5370349
         }
        ],
        "msig": {
-        "figureBeforeAuth": 11405605,
-        "registrableW": 10195070
+        "figureBeforeAuth": 10609581,
+        "registrableW": 9274679
        }
       }
      ]
@@ -8271,15 +8303,15 @@
        "lengthCharge": 22833,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 835000
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11654393,
+       "figure": 11189025,
        "status": "resolved"
       }
      ]
@@ -8299,15 +8331,15 @@
        "lengthCharge": 22833,
        "execution": [
         {
-         "item": "entry work (the spike's allowance)",
-         "gas": 200000
+         "item": "entry work (measured on the forge pins)",
+         "gas": 835000
         },
         {
          "item": "codec",
-         "gas": 355710
+         "gas": 186078
         }
        ],
-       "figure": 11654393,
+       "figure": 11189025,
        "status": "resolved"
       }
      ]

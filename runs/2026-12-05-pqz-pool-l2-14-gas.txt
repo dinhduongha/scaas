@@ -1,0 +1,15 @@
+pqz-pool L2 Task 14: test_blob_writeAsReceived_gas (review of 2026-12-13, L-8). UNAUDITED.
+
+The pin of smartcontracts/evm/test/pqz/pool/PqzPoolWithdrawHidden.t.sol (GAS_PIN, GAS_MARGIN), the design set
+n2304-kmax4096, forge 1.9.0, Amsterdam, isolate = true. A figure is the gasleft() difference around the one call in
+the test (forge counts the SSTORE2 deploy's state gas in it, EIP-8037). The pin moves old -> new only with a reason.
+
+figure | value | how
+entry | 23,492,425 | mtxPoolWithdrawHidden at the fixture's call: U0, C0 token V(4, PRECOMPILE, MDS, ALL), _wh(t, 760), _outH(770, false); op 10 and op 13 by the stand-in
+of which SSTORE2 write | 20,694,103 | the blob's deploy, 13,521 B (op 1's layout; forge trace)
+pack of u | 91,164 | PqzCt.packMem of the same u's be8 words (N = 2304) in the test
+GAS_PIN | 23,492,425 | the entry figure
+GAS_MARGIN | 45,000 | below one pack of u (asserted in the test: GAS_MARGIN < pack)
+
+A blob written from the expanded words packed again (mutant hid-blob-repacked) costs the expansion, the check and
+one pack of u above the pin, so the test refuses it; test_blob_holdsFieldsAsReceived stays the correctness check.

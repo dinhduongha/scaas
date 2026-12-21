@@ -385,7 +385,32 @@ def test_chain_uid_family():
     assert out.returncode != 0 and "CHAIN_UID_IDENTITY_WIDTH" in out.stderr, out
 
 
+def test_deployBook_holdsSinkPointer_perChainAndSet():
+    """pqz-pool L2 Task 27: the sink pointer DeployBase writes (`pqz_pool_sink_<PQZ set>`) is read per chain (its book) and
+    per set (the PQZ parameter set, and the deploy set by its label); a set or label without one: POOL_SINK_MISSING."""
+    hdr = {"key": "scaas-testnet", "name": "SCaaS testnet", "chainId": 22779, "network": "testnet"}
+    hdr["chainUid"] = d.chain_uid(SCAAS[1], SCAAS[0])
+    a, b = "0x" + "a1" * 20, "0x" + "b2" * 20
+    off = dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": a})
+    on = dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": b, "pqz_pool_sink_n2048-kmax1024": a})
+    book = d.set_merge(on, d.set_merge(off, None, "mldsa-off", "r-off.json"), "mldsa-on", "r-on.json")
+    assert d.pool_sink(book, "n2304-kmax4096") == a, "the top level: the default set's"
+    assert d.pool_sink(book, "n2304-kmax4096", "mldsa-off") == a
+    assert d.pool_sink(book, "n2304-kmax4096", "mldsa-on") == b, "per deploy set"
+    assert d.pool_sink(book, "n2048-kmax1024", "mldsa-on") == a, "per PQZ set"
+    fails("POOL_SINK_MISSING", d.pool_sink, book, "n2048-kmax1024", "mldsa-off")
+    fails(
+        "POOL_SINK_MISSING",
+        d.pool_sink,
+        dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": "0x" + "00" * 20}),
+        "n2304-kmax4096",
+    )
+    other = dict(book, key="ethereum-hoodi", chainId=HOODI[0], chainUid=d.chain_uid(HOODI[1], HOODI[0]))
+    fails("BOOK_SET_CHAIN", d.set_merge, on, other, "mldsa-on", "r.json")  # another chain's book is not this one's
+
+
 for t in (
+    test_deployBook_holdsSinkPointer_perChainAndSet,
     shared_genesis_rows_resolve,
     derivation_checked,
     pair_taken_refused,

@@ -89,7 +89,7 @@ abstract contract PqzRegistryBase is PqzMock {
         v = new PqzKeyVerifier(PQZ, psid, _slice(regStmt, 96, PqzSet.PK), bytes32(_slice(regStmt, 64, 32)), regProof);
     }
 
-    function _registryStack() internal {
+    function _registryStack() internal virtual {
         (bytes memory valid, bytes memory invalid) = _mockMlDsa();
         mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid, PqUA.probeGas(UAKinds.MLDSA65, 200_000));
         pqv = _newPqzVerifier(PQZL_ID);

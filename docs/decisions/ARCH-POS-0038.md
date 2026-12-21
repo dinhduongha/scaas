@@ -34,7 +34,14 @@ The exact checks are PQP-0001 / PQP-0002 of
 [the PQZ pool's contract layer](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001) and ZAP-0001 / ZAP-0002 of
 [the Zether pool's](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0001), changed with this entry;
 [the public-wraps spec](../superpowers/specs/2026-12-04-public-wraps.md) §3 lists the change by layer.
-**Status.** SPECIFIED; nothing built (the pools themselves are SPECIFIED, [ARCH-POS-0031](ARCH-POS-0031.md)).
+**Status.** PQZ: BUILT on EVM, **UNAUDITED** (branch `pqz-pool-l2`, plan 2026-12-05-pqz-anonymity-l2, Tasks 3, 6,
+24b and 27): the three-state field and `DEFAULT`'s resolution with `ProbeGasLow` (`test/pqz/pool/PqzPoolCreate.t.sol`,
+`PqzPoolInit.t.sol`); the publish order of the Changes of 2026-12-14 on-chain, the release's `validateEnv`
+(`test/pqz/pool/PqzPoolPublishOrder.t.sol`), and in the repository's harnesses, `script/pqz/PublishGuard.sol` and
+`script/pqz/publish_guard.py` with the kind 5 key rule on the registry line and the fresh deployment's continuation
+(`test/pqz/pool/PqzPoolRelease.t.sol`, `test/governance/GovDeploy.t.sol`, `script/test_publishers.py`;
+[pq-zero-knowledge.md §9.9](../contracts/pq-zero-knowledge.md#pqz-pool)). Zether: with its own round (branch
+`zether-pool-l2`, [ARCH-POS-0031](ARCH-POS-0031.md)).
 **Why.** A pool nobody turns on hides nobody: the anonymity set of a token is the tokens' users, and a creator who
 leaves the field alone should get the protection, not lose it. One rule on every chain: the same all-zero config is
 valid everywhere and gives the pool wherever the chain can run it.

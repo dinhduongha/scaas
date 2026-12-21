@@ -226,7 +226,7 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
     }
 
     function _debit(uint256 fb, uint256 a) internal pure returns (uint256) {
-        return fb + fb / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * a;
+        return fb + fb / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * a;
     }
 
     function _max(uint256 x, uint256 y) internal pure returns (uint256) {
@@ -381,14 +381,20 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
         r.setPqzKey(ua, 0, a.pqzKey, a.pqzPopHash, s);
     }
 
-    /// M2's other row: `{mldsa44 ×2} t=2` holds a PQZ key where the compiled set's debit fits (`n2304-kmax4096`, the default: it
-    /// must); else `UAPqzHolder`. Spec §4 estimated it fits at `n2048-kmax1024` too; at the built figures it needs
-    /// `PQZ_DEBIT_MIN_GAS` ≤ 2^24 less the fallback worst (≈ 9.5 M): only the default set's is (checked by name).
+    /// M2's other row: `{mldsa44 ×2} t=2` holds a PQZ key where the compiled set's debit fits; else `UAPqzHolder`. Spec §4
+    /// estimated it fits at `n2048-kmax1024` too; at the built figures only the default set's debit did. Since the debit's
+    /// retention term (owner 2026-12-19, CTR-UA-0016's Change "debit-retention") it fits at no set: at `n2304-kmax4096` the
+    /// bound is over 2^24 by less than that term, a flip that Change lists (checked by name).
     function test_mldsa44x2_pqzKey_fitsAtDefaultSet() public {
         (,, uint256 fb) = _model(ML44, HC44, 200_000, 2, 2, true);
         bool fits = _debit(fb, 2 * (192 + 2_432)) <= 1 << 24;
         emit log_named_uint("mldsa44 x2 debit bound", _debit(fb, 2 * (192 + 2_432)));
-        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) assertTrue(fits, "fits at the default set");
+        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) {
+            assertFalse(fits, "over 2^24 at the default set since the retention term");
+            assertLe(
+                _debit(fb, 2 * (192 + 2_432)) - PqzSet.PQZ_DEBIT_RETENTION_GAS, 1 << 24, "the retention term alone"
+            );
+        }
         UARegistry r = _g2(ML44, 200_000, 1 << 24, true);
         bytes memory d = _d(ML44, 2, 2);
         IUARegistry.UAAttrs memory a;

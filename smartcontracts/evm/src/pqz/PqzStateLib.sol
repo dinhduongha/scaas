@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IFactoryToken, ENV_PQZ_VERIFIER, requirePoolsUnbuilt} from "../factory/IFactoryToken.sol";
+import {IFactoryToken, ENV_PQZ_VERIFIER, zetherPoolFirstSet} from "../factory/IFactoryToken.sol";
+import {PqzPoolInitLib} from "./pool/PqzPoolInitLib.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
+import {POOL_SINK} from "./pool/PqzPoolTypes.sol";
+import {TokenStore} from "../metatx/TokenStore.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
@@ -27,16 +31,60 @@ import {AuditorRules} from "../confidential/AuditorRules.sol";
 /// @notice **UNAUDITED.** `address(this)` is the token.
 library PqzStateLib {
     /// @notice The PQZ kinds' checks of an instance env (CTR-ZTH-0020 / CTR-PQZ-0010; the constructors' before chain-neutral
-    ///         releases, now `validateEnv`, which the factory calls once per release and chain): exactly one dep, the
+    ///         releases, now `validateEnv`, which the factory calls once per release and chain): one dep or two, the
     ///         release's `PqzKeyVerifier` (`ENV_PQZ_VERIFIER`) with code or 0 (group 3f, spec §3, C6: the zero-dep release of
-    ///         a chain where it cannot be deployed; only an `OFFCHAIN` token initialises on it), never Hedera, a registry
-    ///         with code. The mode is never inferred from a missing dependency.
-    function validateEnv(address[] calldata d, bool hedera, address registry) public view {
+    ///         a chain where it cannot be deployed; only an `OFFCHAIN` token initialises on it), then the pool's sink key
+    ///         pointer (`ENV_PQZ_POOL_SINK`, PQP-0005: not read here; a pool token's `initialize` checks it, so a missing or
+    ///         wrong one refuses only pool tokens), never Hedera, a registry with code. The mode is never inferred from a
+    ///         missing dependency.
+    ///         PWR-0016, the publish order on-chain: a kind 4 / 5 release under an env with a verifier, in a build with a
+    ///         pool, publishes only where the env's verifier is bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; its
+    ///         constructor ran the set's self-test and the `R_REG` probe on this chain, so op 6 is not asked: PWR-0016's
+    ///         Change, owner 2026-12-16) and the precompile answers op 15 with the set's `POOL_SELFTEST`; each call's
+    ///         success and data read apart (`_publishOrder`). Kinds 12 and 13 share this function and never enter it.
+    function validateEnv(address[] calldata d, bool hedera, address registry, uint8 kind) public view {
         if (
-            d.length != 1 || hedera || (d[ENV_PQZ_VERIFIER] != address(0) && !SigCheck.isContract(d[ENV_PQZ_VERIFIER]))
+            d.length == 0 || d.length > 2 || hedera
+                || (d[ENV_PQZ_VERIFIER] != address(0) && !SigCheck.isContract(d[ENV_PQZ_VERIFIER]))
                 || !SigCheck.isContract(registry)
         ) {
             revert IPqzToken.BadInit();
+        }
+        if (
+            PqzSet.HAS_POOL && d[ENV_PQZ_VERIFIER] != address(0)
+                && (kind == TokenStore.KIND_NORMAL_PQZ || kind == TokenStore.KIND_WRAPPED_PQZ)
+        ) {
+            _publishOrder(d[ENV_PQZ_VERIFIER]);
+        }
+    }
+
+    /// @dev The verifier's binding, then op 15 (PWR-0016's rows and Change of 2026-12-16): `verifier.PRECOMPILE()`
+    ///      failing or answering anything but one word `PqzSafety.PQZ` `PublishEnvVerifierNoPrecompile`, op 15 not asked;
+    ///      op 15 failing `PublishPrecompileUnread` (a starved call too: never an acceptance), answering anything but one
+    ///      `POOL_SELFTEST` word `PublishPoolScheduleNotInForce`.
+    function _publishOrder(address verifier) private view {
+        address pqz = PqzSafety.PQZ;
+        bool bound;
+        assembly ("memory-safe") {
+            mstore(0, shl(224, 0x0709d0b1)) // PqzKeyVerifier.PRECOMPILE()
+            bound := staticcall(gas(), verifier, 0, 4, 0, 0x20)
+            bound := and(bound, and(eq(returndatasize(), 0x20), eq(mload(0), pqz)))
+        }
+        if (!bound) revert IPqzToken.PublishEnvVerifierNoPrecompile();
+        (bool ok, bytes32 w) = _ask(15);
+        if (!ok) revert IPqzToken.PublishPrecompileUnread();
+        if (w != PqzSet.POOL_SELFTEST) revert IPqzToken.PublishPoolScheduleNotInForce();
+    }
+
+    /// @dev `op 00000000` at `PqzSafety.PQZ`: the call's success, and its word (zero unless exactly 32 bytes came back).
+    function _ask(uint8 op) private view returns (bool ok, bytes32 w) {
+        address pqz = PqzSafety.PQZ;
+        assembly ("memory-safe") {
+            let m := mload(0x40)
+            mstore(m, shl(248, op))
+            mstore(0, 0)
+            ok := staticcall(gas(), pqz, m, 5, 0, 0x20)
+            if eq(returndatasize(), 0x20) { w := mload(0) }
         }
     }
 
@@ -46,7 +94,7 @@ library PqzStateLib {
     ///         `≤ 2^62`, `confidentialFee + 8 · minDecoyFee` `< 2^64` and `< cap` (no chain-level floor, owner 2026-10-20).
     ///         Group 3f (spec §3, §4): the mode, written here only (I1). `PRECOMPILE`: no verifier field set, a release
     ///         verifier 0 refused `SelfTestFailed(address(0))` before any call, then the reads and the self-test as before.
-    ///         `OFFCHAIN`: a verifier UA of spec §4.1 (`verifierShape` strict), its shape, fixed or transferable, the
+    ///         `OFFCHAIN`: a verifier UA of spec §4.1 (`verifierStrict`: the kinds and the gas bound, `PqzVerifierGas`), its shape, fixed or transferable, the
     ///         factory's `noticePeriod()` stored (nothing later shortens it); `psid` the build's PQZL id; nothing read
     ///         from the release verifier, the precompile never called. The auditor's key passes the mode's check.
     ///         Round 3t (CTR-PQZ-0036, verifier fee spec §3.3), in this order: the range row with the cap,
@@ -56,8 +104,11 @@ library PqzStateLib {
     function init(IFactoryToken.ConfidentialConfig memory c, address registry, address verifier, address factory)
         public
     {
-        // PQP-0001, ZAP-0001: the Zether design's pool field empty, the PQZ design's own field off (no pool is built yet)
-        requirePoolsUnbuilt(c, true);
+        // PQP-0001, ZAP-0001: the Zether design's pool field empty (`OFF` there is a set field); the PQZ field is resolved
+        // last, after the token's own self-test (PQP-0002, `PqzPoolInitLib.resolve`)
+        if (c.zetherPool.mode != 0 || zetherPoolFirstSet(c.zetherPool) != 0) {
+            revert IFactoryToken.ConfigFieldForOtherKind(4);
+        }
         bytes memory aud = c.auditorKey;
         if (
             c.shieldScale == 0 || c.maxShielded == 0 || c.maxShielded > PqzCore.MAX_TOTAL_SHIELDED
@@ -114,7 +165,7 @@ library PqzStateLib {
         if (off) {
             s.psid = c.pqzOpening ? PqzSet.PQZL_SPLIT_ID : PqzSet.PQZL_ID; // CTR-PQZ-0038
             s.pqzVerifierUA = c.pqzVerifierUA;
-            s.pqzVerifierShape = PqzCore.verifierShape(registry, c.pqzVerifierUA, true);
+            s.pqzVerifierShape = PqzCore.verifierStrict(registry, c.pqzVerifierUA);
             s.pqzVerifierFixed = c.pqzVerifierFixed;
             s.noticePeriod = IOpenFactory(factory).noticePeriod();
             (s.verifierFee, s.verifierFeeMax) = (c.verifierFee, c.verifierFeeMax);
@@ -136,12 +187,13 @@ library PqzStateLib {
         s.confidentialFee = c.confidentialFee;
         s.minDecoyFee = c.minDecoyFee;
         s.auditorUA = a;
+        PqzPoolInitLib.resolve(c.pqzPool, TokenStore.$().kind, c, registry);
     }
 
     // ------------------------------------------------------------------ the verifier UA (group 3f, spec §4.2, §4.3)
 
     /// @notice The admin's transfer of a transferable `OFFCHAIN` verifier (spec §4.2, AV-4; no bit, C4): a first call
-    ///         proposes `next` (admin; not the current, `PqzVerifierSame`; spec §4.1's kinds, `verifierShape` strict; none
+    ///         proposes `next` (admin; not the current, `PqzVerifierSame`; spec §4.1's kinds, `verifierStrict` with its gas bound; none
     ///         live, else `PqzVerifierPending`) with `eta = now + noticePeriod`; the second, with the same `next`, by the
     ///         same proposer, still the admin, in the same admin generation and in `[eta, eta + noticePeriod]`, confirms
     ///         (before `eta`: `PqzVerifierNotReady`): the verifier, its shape and `pqzVerifierEpoch + 1` written. An admin
@@ -163,7 +215,7 @@ library PqzStateLib {
         }
         if (live) revert IPqzToken.PqzVerifierPending(s.pqzPendingVerifier);
         if (next == s.pqzVerifierUA) revert IPqzToken.PqzVerifierSame();
-        PqzCore.verifierShape(registry, next, true);
+        PqzCore.verifierStrict(registry, next);
         uint64 eta = uint64(block.timestamp) + s.noticePeriod;
         emit IPqzToken.PqzVerifierProposed(s.pqzVerifierUA, next, eta);
         if (s.noticePeriod == 0) {
@@ -411,7 +463,7 @@ library PqzStateLib {
     function _assign(PqzCore.PqzStorage storage s, bytes32 next, address registry) private {
         bytes32 previous = s.pqzVerifierUA;
         s.pqzVerifierUA = next;
-        s.pqzVerifierShape = PqzCore.verifierShape(registry, next, true);
+        s.pqzVerifierShape = PqzCore.verifierStrict(registry, next);
         uint32 e = s.pqzVerifierEpoch + 1;
         s.pqzVerifierEpoch = e;
         _dropPending(s);
@@ -427,6 +479,7 @@ library PqzStateLib {
     ///         any PQZ holder, free (owner 2026-10-20). The token moves the public units of `from` (`mtxShield`) or mints
     ///         a leg's underlying (`mtxWrapShield`) into `SHIELD_POOL` (D19).
     function shield(bytes32 ua, uint256 amount, address from, address registry) public {
+        if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
         PqzCore.PqzStorage storage s = PqzCore.$();
         // C2-4: the key is checked as every debit does; C0-2: a PQZH holder's kind; KV-7: its current version, one read
         (, uint64 v) = PqzCore._creditKey(registry, ua);

@@ -13,7 +13,9 @@
 # loopback. A target without one fails VERIFY_NOT_CONFIGURED; VERIFY=none (with VERIFY_REASON) skips the step.
 # Each rev (default HEAD, or VERIFY_REVS) is a source snapshot, cache/verify-src/<hash of its .sol and foundry.toml
 # blobs>: git archive of that commit plus the pinned lib/, compiled ONCE under scripts/capped (CAPPED_SLOTS=3, owner 2026-11-10) with the deploy's profile
-# (FOUNDRY_PROFILE, default scaas-testnet); a snapshot already built is reused. vcheck.py then runs each forge
+# (FOUNDRY_PROFILE; unset: release where the snapshot's foundry.toml has [profile.release], the release build deploy.sh
+# sends, controller call 21, owner 2026-12-13; else scaas-testnet); a snapshot already built is reused. vcheck.py names
+# each contract's compiler settings (via-ir for a face of kinds 5 and 13, default for the rest). vcheck.py then runs each forge
 # verify-contract in its snapshot outside capped, in a memory scope with no slot (VERIFY_MEM, default 1G), one at a
 # time, bounded by VERIFY_TIMEOUT (600 s), and aborts if forge compiles. A contract deployed from other sources (an
 # older commit's harness) needs that commit as a further rev. VERIFY_MODE=check: read-only, nothing sent.
@@ -31,7 +33,16 @@ fi
 # chain's book) or one label (vcheck.py reads that set's entries); an unknown label stops by name (DEPLOY_SET_UNKNOWN)
 [ "${DEPLOY_SET:-all}" = all ] || python3 -I script/deploybook.py set-check "$DEPLOY_SET" >/dev/null || exit 1
 python3 -I script/onchain/vcheck.py "$tgt" --config # VERIFY_NOT_CONFIGURED: exit 1
-export FOUNDRY_PROFILE=${FOUNDRY_PROFILE:-scaas-testnet}
+# prof <snapshot>: the Foundry profile of its build (vcheck.py's forge_env reads it the same way)
+prof() {
+    if [ -n "${FOUNDRY_PROFILE:-}" ]; then
+        echo "$FOUNDRY_PROFILE"
+    elif sed 's/[[:space:]]*$//' "$1/foundry.toml" | grep -qxF '[profile.release]'; then
+        echo release
+    else
+        echo scaas-testnet
+    fi
+}
 CAPPED=$(git rev-parse --show-toplevel)/scripts/capped
 bash ../../scripts/evm_libs.sh check >/dev/null
 # the SCaaS testnet's contracts by the commit whose sources built them: 6df89135, the T66b Step 5 deploy, PqChat and the
@@ -50,7 +61,7 @@ for r in ${*:-${VERIFY_REVS:-$revs}}; do
         git -C ../.. archive "$(git rev-parse "$r^{commit}"):smartcontracts/evm" foundry.toml src script test | tar -x -C "$d"
         cp -aL lib "$d/lib" # lib/<name> links into vendor/ (scripts/vendor.sh): the snapshot takes the files
         # shellcheck disable=SC2046
-        (cd "$d" && CAPPED_SLOTS=3 "$CAPPED" forge build $(find src script -name '*.sol') test/helpers/Mocks.sol test/p6f/PqzPrecompileProbe.sol \
+        (cd "$d" && FOUNDRY_PROFILE=$(prof "$d") CAPPED_SLOTS=3 "$CAPPED" forge build $(find src script -name '*.sol') test/helpers/Mocks.sol test/p6f/PqzPrecompileProbe.sol \
             >build.log 2>&1) || {
             echo "[$tgt/verify] FAIL snapshot $r: forge build ($d/build.log)"
             exit 1
