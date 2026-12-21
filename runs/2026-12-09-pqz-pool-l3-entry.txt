@@ -51,3 +51,12 @@ auth.json                                                 | 3 pool sets | yes
 
 ## Step 4: baseline
 not run (stopped at Step 2).
+
+## Rerun of Steps 1-2 (2026-12-22) on the merge 504784d0e of dev a6003c00e
+L2 Task 4b                     | 7d7ae5850 | PR #124 (pqz-l2-4b): pqz_ffi::pool::hash (pqz-core/ffi/src/pool_hash.rs), a Rust-only
+                               |           | export: PoolSet {n2304-kmax4096, n2560-kmax16384, n2048-kmax1024}, PoolMatrix {Mds, P2},
+                               |           | compress, tcompress, sponge; in every pqz-ffi build, n2816-kmax65536 (no pqzh) included
+pool hash per set and matrix through pqz-ffi | pqz_ffi::pool::hash | yes
+pool hash constants of all three pool sets in every pqz build (4b) | pqz_ffi::pool::hash | yes
+Every row of Step 2 present. Outcome: the entry gate passes; Task 1 starts.
+Post-merge cheap checks: ua-rs cargo build --locked --tests (default cell) ok; pqz-pool-vectors --check ok at the 3 pool sets.
