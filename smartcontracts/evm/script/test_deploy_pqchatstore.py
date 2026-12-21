@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import traceback
@@ -310,13 +311,86 @@ def fork_gate_on_the_stub():
     try:
         for per_byte, ok in ((200, False), (1530, True)):
             n = TG.GateNode(per_byte=per_byte)
-            hdr = {"chainId": 31337}
             try:
-                line = d.gates([n], sign, TG.OUT, "local-testnet", hdr, None, lambda s: None)
+                line = d.gates([n], sign, TG.OUT, "local-testnet", (31337, TG.T.B0), None, lambda s: None)
                 assert ok, line
             except d.StoreError as e:
                 assert not ok and str(e).startswith("CHATSTORE_FORKCHECK: FORK_NO_EIP8037"), str(e)
             assert not [m for m, _ in n.calls if m in TG.SENDS]
+    finally:
+        G.build_probe = held
+
+
+class Gated:
+    """A node of the fake chain answering the live gate's two calls (a probe of 1, a slope of 1,530); its block-0 read
+    per `b0(chain)`: None the chain's own, "err" no answer, else that hash (another genesis, one chain id)."""
+
+    def __init__(self, chain, b0=lambda c: None):
+        self.c, self.b0, self.calls = chain, b0, []
+
+    def __call__(self, method, params):
+        self.calls.append(method)
+        if method == "eth_getBlockByNumber" and params[0] == "0x0" and self.b0(self.c) is not None:
+            w = self.b0(self.c)
+            return {"error": {"message": "no answer", "transport": True}} if w == "err" else {"result": {"hash": w}}
+        if method == "eth_call" and "to" not in params[0]:
+            return {"result": "0x" + "00" * 31 + "01" + "00" * 32}
+        if method == "eth_estimateGas" and set(params[0]) == {"from", "data"}:
+            return {"result": hex(50_000 + 1530 * int(params[0]["data"][4:8], 16))}
+        return self.c(method, params)
+
+
+def send_bound_to_the_gated_pair():
+    """Review R3-E-11 (KP-23, ARCH-POS-0015; owner ruling 2026-12-22), with the real live gate (--rpc-agree) over three
+    nodes of one chain id: a node whose block-0 read fails at the gate gives no verdict (the list stays the denominator)
+    and gets no send, wherever it stands; a node reporting another block 0 only once the fees are read, or right after
+    the first node's send, refuses FORK_GATE_CHAIN with no send to it (the gated pair carried from the gate to the send,
+    each node identified right before its own send)."""
+    other = "0x" + "cc" * 32
+    a = artifact()
+    held = G.build_probe
+    G.build_probe = lambda *x, **k: None
+    import test_fork_live_gate as TG  # noqa: PLC0415  (its stand-in probe artifact)
+
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            o = dict(setup(t, a), say=lambda s: None)
+            o.pop("live")
+            shutil.copytree(
+                os.path.join(TG.OUT, "UAPrecompileProbe.sol"), os.path.join(o["out"], "UAPrecompileProbe.sol")
+            )
+            err = lambda c: "err"  # noqa: E731
+            at_send = lambda c: other if getattr(c, "fees", False) else None  # noqa: E731
+            after_first = lambda c: other if c.sent else None  # noqa: E731
+            for x, plan, want in (
+                (2, err, [1, 1, 0]),
+                (0, err, [0, 1, 1]),
+                (2, at_send, "FORK_GATE_CHAIN"),
+                (1, after_first, "FORK_GATE_CHAIN"),
+            ):
+                ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
+                ch0 = ch.__call__
+
+                def fees(method, params, ch=ch, ch0=ch0):
+                    ch.fees = ch.fees or method == "eth_gasPrice"
+                    return ch0(method, params)
+
+                ch.fees, ch.__class__ = False, type("C", (Chain,), {"__call__": lambda self, m, p: fees(m, p)})
+                nodes = [Gated(ch, plan if i == x else (lambda c: None)) for i in range(3)]
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        d.deploy(nodes, sign, **o)
+                    e = None
+                except d.StoreError as z:
+                    e = str(z)
+                sends = [n.calls.count("eth_sendRawTransaction") for n in nodes]
+                case = (x, want, e, sends)
+                assert sends[x] == 0, case
+                if isinstance(want, list):
+                    assert e is None and sends == want, case
+                else:
+                    assert e and e.startswith("CHATSTORE_FORKCHECK:") and want in e, case
+                    assert sends == ([1, 0, 0] if plan is after_first else [0, 0, 0]), case
     finally:
         G.build_probe = held
 
@@ -384,13 +458,15 @@ def liar(ch, **over):
 def the_transaction_from_the_majority():
     """The signed transaction's chain id, nonce and fees come from the strict majority, never the first node: a first node
     that lies about them is outvoted; a split nonce, or a priority fee above the cap, is refused before signing (review
-    P2-1)."""
+    P2-1). A node that reports another chain id refuses the send by name, nothing sent (review R3-E-11: it was outvoted,
+    then sent to)."""
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
         o = setup(t, a)
         ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
-        lie = liar(ch, eth_chainId=hex(1), eth_gasPrice=hex(10**15), eth_maxPriorityFeePerGas=hex(10**14),
-                   eth_getTransactionCount=hex(9))  # fmt: skip
+        e = refused("CHATSTORE_FORKCHECK", d.deploy, [liar(ch, eth_chainId=hex(1)), ch, ch], sign, **o)
+        assert "FORK_GATE_CHAIN: node 1" in e and not ch.sent, e
+        lie = liar(ch, eth_gasPrice=hex(10**15), eth_maxPriorityFeePerGas=hex(10**14), eth_getTransactionCount=hex(9))
         d.deploy([lie, ch, ch], sign, **o)
         tx = ch.sent[0]
         assert (tx["chainId"], tx["nonce"], tx["maxFeePerGas"], tx["maxPriorityFeePerGas"]) == (
@@ -574,6 +650,7 @@ TESTS = [
     fork_gates_run_before_the_send,
     fuji_dry_run_needs_a_profile,
     fork_gate_on_the_stub,
+    send_bound_to_the_gated_pair,
     local_runs_amsterdam,
     three_honest_nodes_agree,
     the_transaction_from_the_majority,

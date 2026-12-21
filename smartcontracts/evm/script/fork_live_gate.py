@@ -144,6 +144,29 @@ def _same_chain(node, chain, block0):
     return b0 == block0.lower()
 
 
+def recipients(nodes, chain, block0, say=print):
+    """The senders' recipients of one signed transaction (KP-23, ARCH-POS-0015; owner ruling 2026-12-22, reviews
+    R3-E-10, R3-E-11): every node identified first (a node on another pair refuses before any send), then each yielded
+    only right after its own identity read, so the caller's one attempt follows it (forkcheck._post never retries
+    a raw send). Another pair: Refused FORK_GATE_CHAIN; a failed identity read: the node left out, said.
+    Accepted residual (spec §7): a backend switch to the same chain id between this read and the write."""
+    ids = [_same_chain(n, chain, block0) for n in nodes]
+    if False in ids:
+        raise Refused(
+            f"FORK_GATE_CHAIN: node {ids.index(False) + 1} reports another chain than {chain} / {block0}; nothing sent"
+        )
+    for i, n in enumerate(nodes):
+        same = _same_chain(n, chain, block0) if ids[i] else None
+        if same is False:
+            raise Refused(
+                f"FORK_GATE_CHAIN: node {i + 1} reports another chain than {chain} / {block0} right before its send"
+            )
+        if same:
+            yield n
+        else:
+            say(f"[fork-gate] node {i + 1} left out of the send: its identity read failed")
+
+
 def _unidentified(method, params):
     """A node whose chain read failed, under --rpc-agree: it answers nothing (no block number, no verdict)."""
     return {"error": {"message": "the node's chain read failed: no verdict", "transport": True}}

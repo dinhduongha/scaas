@@ -319,7 +319,7 @@
     },
     {
       "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
-      "line": "answers = [n(\"eth_sendRawTransaction\", [raw]) for n in nodes]",
+      "line": "answers = [n(\"eth_sendRawTransaction\", [raw]) for n in G.recipients(nodes, *pair, say=say)]",
       "count": 1,
       "list": "gated",
       "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
@@ -472,6 +472,13 @@
       "count": 1,
       "list": "no deploy target",
       "reason": "a stub server's answer: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
+      "line": "sends = [n.calls.count(\"eth_sendRawTransaction\") for n in nodes]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's count of sends: no chain behind it"
     },
     {
       "path": "smartcontracts/evm/script/test_deploy_pqchatstore.py",
