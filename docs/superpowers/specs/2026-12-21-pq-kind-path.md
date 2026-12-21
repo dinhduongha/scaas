@@ -446,7 +446,7 @@ operator trusts. It is no further check in the tooling.
 - **The gate identifies the chain once**: the pair (chain id, block 0) an entry passes, else the pair its first node
   names.
 - **The tooling reads the pair again before a send where that is cheap**, and refuses `FORK_GATE_CHAIN` on another
-  pair: the chain step (every node of the send list, then each node before its own one attempt), the shared sender
+  pair: the chain step (every node of the send list, then each node before each of its attempts), the shared sender
   `fork_live_gate.recipients` (`deploy_pqchatstore.py` sends through it), `script/pqz/e2e.py` before every attempt of
   a signed transaction, and `deploy.sh evm` on its RPC before each forge batch. The other senders of KP-23 pass the
   gate and read the pair no second time; nothing requires them to.

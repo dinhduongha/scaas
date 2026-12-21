@@ -213,6 +213,72 @@ def probe_artifact_missing():
         shutil.rmtree(d)
 
 
+def send_retried_with_reidentification():
+    """Review R4-1: a busy answer to a signed transaction (forkcheck._post's 429 / 503, `busy`) is asked again by the
+    recipient `recipients` yields, at most F.RETRIES more times, Retry-After honoured, the node identified against the
+    gated pair right before each attempt; another pair then: FORK_GATE_CHAIN, no further send; a failed identity read
+    then: no further attempt, the busy answer stands; still busy after the last try: the busy answer (fail closed). A
+    plain transport error and every other method are not asked again."""
+    raw_send = "eth_send" + "RawTransaction"  # split: no send site for test_send_sites
+    b0 = "0x" + "b0" * 32
+
+    def busy(after=None):
+        return {
+            "error": {"message": "no answer (HTTPError 429)", "transport": True, "busy": True, "retry_after": after}
+        }
+
+    class N:
+        def __init__(self, sends, ids=()):
+            self.sends, self.ids, self.calls = list(sends), list(ids), []
+
+        def __call__(self, method, params):
+            self.calls.append(method)
+            if method == raw_send:
+                return self.sends.pop(0)
+            idn = self.ids.pop(0) if method == "eth_chainId" and self.ids else "same"
+            if idn == "fail":
+                return T.TRANSPORT
+            if method == "eth_chainId":
+                return {"result": hex(31338 if idn == "other" else 31337)}
+            return {"result": {"hash": b0}}
+
+    def go(n, method=raw_send):
+        slept, held = [], F._sleep
+        F._sleep = slept.append
+        try:
+            return [r(method, ["0x01"]) for r in G.recipients([n], 31337, b0, say=lambda m: None)], slept
+        finally:
+            F._sleep = held
+
+    ok = {"result": "0x" + "11" * 32}
+    n = N([busy("3"), busy(), ok])
+    a, slept = go(n)
+    assert a == [ok] and slept == [3.0, 2 * F.RETRY_BASE], (a, slept)
+    sends = [i for i, m in enumerate(n.calls) if m == raw_send]
+    assert len(sends) == 3 and all(n.calls[i - 2 : i] == ["eth_chainId", "eth_getBlockByNumber"] for i in sends), (
+        n.calls
+    )
+    n = N([busy()] * (F.RETRIES + 1))
+    a, slept = go(n)
+    assert a[0]["error"].get("busy") and n.calls.count(raw_send) == F.RETRIES + 1 and len(slept) == F.RETRIES, a
+    n = N([busy(), ok], ids=["same", "same", "other"])
+    try:
+        go(n)
+        raise AssertionError("another pair at a retry passed")
+    except G.Refused as e:
+        assert "FORK_GATE_CHAIN" in str(e) and n.calls.count(raw_send) == 1, (e, n.calls)
+    n = N([busy(), ok], ids=["same", "same", "fail"])
+    a, _ = go(n)
+    assert a[0]["error"].get("busy") and n.calls.count(raw_send) == 1, (a, n.calls)
+    n = N([T.TRANSPORT, ok])
+    a, slept = go(n)
+    assert a == [T.TRANSPORT] and n.calls.count(raw_send) == 1 and not slept, (a, n.calls)
+    n = N([], ids=["same", "same"])
+    n.sends = None  # a read is passed through as is, never retried
+    a, slept = go(n, "eth_getTransactionReceipt")
+    assert a == [{"result": {"hash": b0}}] and not slept, a
+
+
 def _anvil(fork, extra=()):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -498,6 +564,7 @@ CASES = (
     another_chain_refused,
     unidentified_node_no_verdict,
     probe_artifact_missing,
+    send_retried_with_reidentification,
     anvil_cases,
     deploy_sh_cases,
     deploy_sh_batch_switch,

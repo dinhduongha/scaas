@@ -361,7 +361,8 @@ TASKS["21d"] = [
     ),
     (
         "r3-e10-raw-send-retried",
-        [(_FC, ' or attempt == RETRIES or method == "eth_sendRawTransaction":\n', " or attempt == RETRIES:\n")],
+        [(_FC, '            if e.code in RETRY_STATUS and method == "eth_sendRawTransaction":\n',
+          "            if False:\n")],  # moved by R4-1
         py("test_forkcheck.py", "rate_limit_retried"),
         "FAIL rate_limit_retried",
     ),
