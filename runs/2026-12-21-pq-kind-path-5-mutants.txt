@@ -1,0 +1,15 @@
+# 5 mutants at commit 12f609223 (name | outcome | test)
+e2e-run-gate-removed | killed | python3 -I script/test_entry_gates.py e2e_run_gated
+e2e-sender-gate-removed | killed | python3 -I script/test_entry_gates.py e2e_sender_gated_once
+e2e-gate-per-sender | killed | python3 -I script/test_entry_gates.py e2e_sender_gated_once
+mldsa-on-gate-removed | killed | python3 -I script/test_entry_gates.py mldsa_on_gated
+copy-e2e-gate-removed | killed | python3 -I script/test_entry_gates.py copy_e2e_gated
+sched-moved-ungated | killed | python3 -I script/test_entry_gates.py sched_fund_gated
+run-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+zether-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+zetherpool-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+pqzkeys-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+wraplimits-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+rescue-gate-removed | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+zether-gate-other-node | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_entry_gates.py shell_entries_on_anvil
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

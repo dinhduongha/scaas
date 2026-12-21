@@ -13,14 +13,18 @@
       "line": "\"--broadcast\",",
       "count": 1,
       "list": "gated",
-      "entry": "the pqchat-core anvil harness (tests/common/chain.rs)"
+      "entry": "the pqchat-core anvil harness (tests/common/chain.rs)",
+      "test": "clients/pqchat-core/tests/chain_chainstore.rs::fork_gate_refuses_osaka",
+      "positive": "the chain tests' own runs at amsterdam (gate pqc-chain; local, plan Task 21)"
     },
     {
       "path": "clients/pqvault-core/tests/e2e.rs",
       "line": "\"--broadcast\",",
       "count": 2,
       "list": "gated",
-      "entry": "the pqvault-core anvil harness (tests/e2e.rs)"
+      "entry": "the pqvault-core anvil harness (tests/e2e.rs)",
+      "test": "clients/pqvault-core/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam (local, plan Task 21)"
     },
     {
       "path": "clients/scaas-rpc/src/evm.rs",
@@ -162,77 +166,99 @@
       "line": "\"--broadcast\",",
       "count": 3,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": ".send_transaction(",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": ".send_transaction(TransactionRequest::default().to(to).input(data.into()))",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": ".send_transaction(TransactionRequest::default().with_deploy_code(code))",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": ".send_transaction(tx)",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": "async move { peer.send_transaction(tx).await.unwrap() }",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e.rs",
       "line": "p.send_transaction(tx)",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)"
+      "entry": "scaas-node's e2e anvil harness (tests/e2e.rs)",
+      "test": "scaas-node/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "its own runs at amsterdam: CI's node e2e (cargo test --test e2e -- --ignored)"
     },
     {
       "path": "scaas-node/tests/e2e_hedera.rs",
       "line": "\"--broadcast\",",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)"
+      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)",
+      "test": "scaas-node/tests/e2e_hedera.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (local, plan Task 21)"
     },
     {
       "path": "scaas-node/tests/e2e_hedera.rs",
       "line": "p.send_transaction(TransactionRequest::default().to(to).input(input.into()))",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)"
+      "entry": "scaas-node's Hedera anvil harness (tests/e2e_hedera.rs)",
+      "test": "scaas-node/tests/e2e_hedera.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (local, plan Task 21)"
     },
     {
       "path": "scaas-node/tests/e2e_ua_portable_soroban.rs",
       "line": "\"--broadcast\",",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)"
+      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)",
+      "test": "scaas-node/tests/e2e_ua_portable_soroban.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (smartcontracts/soroban/scripts/e2e-ua-portable-local.sh; local, plan Task 21)"
     },
     {
       "path": "scaas-node/tests/e2e_ua_portable_soroban.rs",
       "line": ".send_transaction(",
       "count": 1,
       "list": "gated",
-      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)"
+      "entry": "scaas-node's portable UA harness (tests/e2e_ua_portable_soroban.rs)",
+      "test": "scaas-node/tests/e2e_ua_portable_soroban.rs::fork_gate_refuses_osaka",
+      "positive": "its own run at amsterdam (smartcontracts/soroban/scripts/e2e-ua-portable-local.sh; local, plan Task 21)"
     },
     {
       "path": "scaas-pqz-verifier/tests/anvil.rs",

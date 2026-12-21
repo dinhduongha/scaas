@@ -119,6 +119,51 @@ def problems(found, book):
     return bad
 
 
+# gated sites whose refusal test is another branch's to write (the pq-kind-path round's brief: the SDK and the verifier
+# service are Group C's, on its own branch): named here, never silently; each needs its test before the round merges
+ELSEWHERE = {
+    "clients/scaas-sdk/tests/common/anvil.rs": "Group C (the SDK's harness)",
+    "scaas-pqz-verifier/tests/anvil.rs": "Group C (the verifier service's harness)",
+}
+
+
+def untested(book, root=ROOT, elsewhere=ELSEWHERE):
+    """Every gated site names its refusal test as `<path>::<name>`, a file that exists and defines that name (a Rust `fn`
+    or a Python `def`); the refusals, one line each."""
+    bad = []
+    for e in book["sites"]:
+        if e.get("list") != "gated" or e["path"] in elsewhere:
+            continue
+        t = e.get("test", "")
+        path, _, name = t.partition("::")
+        if not path or not name:
+            bad.append(f"{e['path']}: {e['line']}: gated without a refusal test (<path>::<name>)")
+            continue
+        try:
+            text = open(os.path.join(root, path), encoding="utf-8").read()
+        except OSError:
+            bad.append(f"{e['path']}: {e['line']}: its test file {path} is missing")
+            continue
+        if not re.search(rf"\b(fn|def) {re.escape(name)}\b", text):
+            bad.append(f"{e['path']}: {e['line']}: {path} defines no {name}")
+    return bad
+
+
+def gated_sites_name_a_test():
+    """KP-23 (plan Task 6): every gated site of the list names a refusal test that exists; the checker refuses a site
+    with none, a missing file, a name the file does not define, and passes one that is."""
+    bad = untested(load())
+    assert not bad, "\n".join(bad)
+    site = {"path": "a/x.py", "line": "l", "list": "gated", "entry": "x"}
+    me = f"{SELF}::gated_sites_name_a_test"
+    assert untested({"sites": [dict(site, test=me)]}) == []
+    assert "without a refusal test" in untested({"sites": [site]})[0]
+    assert "is missing" in untested({"sites": [dict(site, test="no/such.py::t")]})[0]
+    assert "defines no" in untested({"sites": [dict(site, test=f"{SELF}::no_such_case")]})[0]
+    assert untested({"sites": [site]}, elsewhere={"a/x.py": "r"}) == []
+    assert all(any(e["path"] == p for e in load()["sites"]) for p in ELSEWHERE), "an ELSEWHERE path left the list"
+
+
 def tree_matches_list():
     """Each site of the tree on exactly one list, every listed site present (both ways)."""
     bad = problems(scan(), load())
@@ -240,6 +285,7 @@ def gate_passed_only_by_deploy_sh():
 
 CASES = (
     tree_matches_list,
+    gated_sites_name_a_test,
     gate_passed_only_by_deploy_sh,
     refusals_each_way,
     spec_sites_gated,
