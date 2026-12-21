@@ -15,6 +15,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {MockERC20, FeeOnTransferERC20} from "../../test/helpers/Mocks.sol";
+import {DexPuller} from "../../src/dex/DexPuller.sol";
 
 /// @notice `SCaaSDex.settleOne`, the self-call entry `ISCaaSDex` does not declare (for its negative).
 interface ISettleOne {
@@ -107,6 +108,7 @@ contract Dex is OnchainBase {
         _kinds();
         _gov();
         _chainWords();
+        _pullerRescue();
         _negatives();
         _writeBook();
     }
@@ -158,6 +160,28 @@ contract Dex is OnchainBase {
         vm.broadcast(k1);
         (bool ok,) = CREATE2_FACTORY.call{gas: 2 * G + 2_000_000}(abi.encodePacked(s, init)); // MockERC20: 3.4 M
         require(ok && a.code.length != 0, what);
+    }
+
+    /// @dev The DEX's `DexPuller` (made by `SCaaSDex`, its `pull` reached inside every settlement, by the trace): booked, a
+    ///      stranger's `rescue` of an outside token sent to it (open, to the immutable `rescueTo`), and `pull` by a caller
+    ///      that is not the DEX refused (`NotDex`).
+    function _pullerRescue() internal {
+        address pl = _puller();
+        _book(pl, "DexPuller");
+        address to = DexPuller(pl).rescueTo();
+        uint256 b0 = usdc.balanceOf(to);
+        vm.broadcast(k1);
+        usdc.mint(pl, 7);
+        vm.broadcast(k3);
+        DexPuller(pl).rescue(address(usdc));
+        require(usdc.balanceOf(pl) == 0 && usdc.balanceOf(to) == b0 + 7, "DexPuller.rescue");
+        _negData(
+            a3,
+            pl,
+            abi.encodeCall(DexPuller.pull, (address(usdc), a1, 1)),
+            abi.encodeWithSelector(DexPuller.NotDex.selector, a3),
+            "DexPuller.pull by a non-DEX (NotDex)"
+        );
     }
 
     function _puller() internal view returns (address) {
