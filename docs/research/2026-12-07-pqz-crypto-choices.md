@@ -845,6 +845,10 @@ Why each was not chosen:
     - B: the `pqzl` fork's LNP22, with quadratic input constraints added, in front of LaBRADOR at the set's `q`.
     Each arm reports a verifier specialised to the statement (native and wasm32), a prover without AVX-512, and the
     proof size. The answer decides both questions: whether the pool moves to LaBRADOR, and with which ZK round.
+    Result (2026-12-22, [2026-12-22-labrador-spike.md](2026-12-22-labrador-spike.md), UNAUDITED research code):
+    arm A measured a 123 KB proof and a 9.6 s verify (AVX2; 221 s wasm32); ≥ 99.8 % of that is LaBRADOR's own
+    recursion, not the statement. Arm B stopped at LaBRADOR's fixed modulus: a 46-bit port's honest proofs are
+    rejected. The pool stays on `pqzh`; `LNP-Lite` (arm A) is the ZK round to keep for later block-level aggregation.
 - **4-k SMILE / MatRiCT / MatRiCT+.** Built for a UTXO ring model with a bounded ring, not a depth-32 tree pool. No
   implementation here.
 - **4-l MPC- and VOLE-in-the-head.** MB-class proofs for circuits of this size (requirement 5, proof size).

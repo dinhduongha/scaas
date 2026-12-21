@@ -21,7 +21,8 @@ scripts/vendor.sh check kat research       # (CI: the pqz job fetches and checks
 links `smartcontracts/evm/lib/openzeppelin-contracts` and `lib/forge-std` to them (relative links inside the tree, so
 forge's remappings and every source unit name stay `lib/...`; `check` requires the links; a real directory there, the old
 `scripts/evm_libs.sh` copy, is refused with `LINK_IS_A_DIRECTORY`). `kat`: upstream LaZer for the pqz-core KAT and
-cross-check scripts. `research`: the lattice estimators of `pqz-core/pqzl/params` and `params/sets/make.sh`. Since TODO
+cross-check scripts. `research`: the lattice estimators of `pqz-core/pqzl/params` and `params/sets/make.sh`; LaBRADOR, LaZer `b958e24` and
+SIMDe for `pqz-core/research/labrador-spike`. Since TODO
 8b-9 (4b) (2026-11-27) every third-party source the repository builds or runs is here; npm / cargo / Python packages and CI
 tool binaries stay with their own lockfiles and pins.
 
@@ -56,6 +57,9 @@ is `git write-tree` over every file of the directory, so a committed copy and an
 | `lazer-3330e48/` ([VENDORED](lazer-3330e48.VENDORED.md)) | upstream LaZer at `3330e48` (MIT), git, no submodules | commit, sha256 `d84efa27…`, tree `930143bf…` | `pqzl/kat/build-lazer-dump.sh`, `artifact/reproduce.sh --upstream`, `research/upstream/`, `params/sets/make.sh` (group `kat`) |
 | `leaky-LWE-Estimator-0a9caf8/` ([VENDORED](leaky-LWE-Estimator-0a9caf8.VENDORED.md)) | DDGR20's estimator at `0a9caf8`, git | commit, sha256 `200aa5fd…`, tree `ff8f143c…` | the hint scripts of `pqz-core/pqzl/params`, `make.sh` `e_s1` (group `research`) |
 | `lattice-estimator-53da598/` ([VENDORED](lattice-estimator-53da598.VENDORED.md)) | lattice-estimator at `53da598` (LGPL-3.0+), git | commit, sha256 `6e44b984…`, tree `7cb765ba…` | every estimate of `pqz-core/pqzl/params`, `make.sh` `e_s1` (group `research`) |
+| `labrador-c1ae0e6/` ([VENDORED](labrador-c1ae0e6.VENDORED.md)) | LaBRADOR at `c1ae0e6` (Apache-2.0), git | commit, sha256 `26591c51…`, tree `8abd8ecc…` | `pqz-core/research/labrador-spike` (group `research`) |
+| `lazer-b958e24/` ([VENDORED](lazer-b958e24.VENDORED.md)) | LaZer at `b958e24` (MIT), git, its LaBRADOR submodule not fetched | commit, sha256 `5d7b1036…`, tree `57d6c9dd…` | `pqz-core/research/labrador-spike` (group `research`) |
+| `simde-0.8.2/` ([VENDORED](simde-0.8.2.VENDORED.md)) | SIMDe v0.8.2 at `71fd833` (MIT), git | commit, sha256 `8b80fffa…`, tree `21fb1da8…` | `pqz-core/research/labrador-spike`: LaBRADOR without AVX-512 (group `research`) |
 
 Rules: a new version is a new directory and a new pin row from the published package, never an edit in place; a script
 that builds a git package clones it and builds in the clone. Code here

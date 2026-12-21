@@ -1,0 +1,7 @@
+/lazer/
+/deps/
+/portable-lib/
+*.log
+/bin/
+/out/
+__pycache__/

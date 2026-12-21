@@ -111,8 +111,9 @@ ffi_native() {
         nm -D --defined-only "$SO" | grep ' T '
         # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows; the Merkle
         # hash plan's Task 3 pqz_precompile_bytes; its Task 7b the Falcon export pqz_fndsa_verify; plan
-        # 2026-12-13-fndsa-multi-l01 Task 11 pqz_fndsa_multi and pqz_fndsa_multi_max_input)
-        CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" && $3 ~ /^pqz_/ {print $3}' | sort | tr '\n' ' ')
+        # 2026-12-13-fndsa-multi-l01 Task 11 pqz_fndsa_multi and pqz_fndsa_multi_max_input); every exported function, any
+        # name, not only pqz_* (PQZ L2 Task 4b review E-4)
+        CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" {print $3}' | sort | tr '\n' ' ')
         echo "C ABI exports: $CABI"
         [ "$CABI" = "pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes " ] || {
             echo "C ABI exports are not pqz_ffi.h's (pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes) [rc=1]"

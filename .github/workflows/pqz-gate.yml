@@ -7,7 +7,7 @@
 #   Actions tab > pqz-gate > Run workflow (input sets: all or one set), or `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`
 #   (workflow_dispatch works once this file is on the default branch).
 # Per set, two jobs (a set's whole gate does not fit the 6 h of a hosted runner; the estimate is in the README): part a runs
-# kat tbox sv ct cth ub diff, part b runs fnv vectors ffi rust cargo xcheck fuzz fndsa-multi (set-independent, CTR-PQZ-0055:
+# kat tbox sv ct cth ub diff, part b runs fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi (set-independent, CTR-PQZ-0055:
 # once per set, not in both parts). The selection is gate.sh's own resume: before gate.sh, the job writes the other part's
 # steps into runs/gate/<set>-state at the tree gate.sh will compute (resume.sh gate_tree), so gate.sh reports them
 # "resumed" and runs only its own; a step in neither list runs in both parts. gate.sh
@@ -55,8 +55,16 @@ jobs:
       matrix:
         set: ${{ fromJSON((!inputs.sets || inputs.sets == 'all') && '["n2048-kmax1024","n2304-kmax4096","n2560-kmax16384","n2816-kmax65536"]' || format('["{0}"]', inputs.sets)) }}
         part:
-          - { id: a, run: "kat tbox sv ct cth ub diff", seed: "fnv vectors ffi rust cargo xcheck fuzz fndsa-multi" }
-          - { id: b, run: "fnv vectors ffi rust cargo xcheck fuzz fndsa-multi", seed: "kat tbox sv ct cth ub diff" }
+          - {
+              id: a,
+              run: "kat tbox sv ct cth ub diff",
+              seed: "fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
+            }
+          - {
+              id: b,
+              run: "fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
+              seed: "kat tbox sv ct cth ub diff",
+            }
     env:
       PQZ_SET: ${{ matrix.set }}
       SEED: ${{ matrix.part.seed }}
@@ -80,7 +88,7 @@ jobs:
       # clang 18 as `clang` (Ubuntu 24.04's default clang, the C core's compiler of record; 26.04's image carries clang 20 to
       # 22, so LLVM 18's bin goes first on PATH: cc stays gcc), clang-18 of ub_test.sh / fuzz/build.sh, libFuzzer,
       # wasm-ld-18 (the C core's wasm32 build, fnv/cwasm), llvm-nm-18 (check_symbols.sh reads the wasm32 objects; GNU nm
-      # cannot, and 26.04's image has no LLVM 18 of its own), valgrind (ct.sh), /usr/bin/time (ffi/run.sh)
+      # cannot, and 26.04's image has no LLVM 18 of its own), valgrind (ct.sh, ffi/runs/ct-pool-hash.sh), /usr/bin/time (ffi/run.sh)
       - name: valgrind, clang 18, lld 18, llvm 18, libFuzzer
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind clang-18 lld-18 llvm-18 libclang-rt-18-dev time
