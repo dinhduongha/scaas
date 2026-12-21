@@ -184,11 +184,41 @@ contract UADeployTest is Test {
         bool[5] memory on = _kinds(reg, [uint16(0x0105), 0x0106, 0x0107, 0x0140, 0x0141]);
         assertTrue(!on[0] && !on[1] && !on[2] && !on[3] && !on[4], "none of these");
         _pq(reg, true); // the PQ kinds need no precompile
-        // `DEPLOY_ZETHER` on a chain without EIP-2537 stops before deploying anything (CTR-ZTH-0052)
+        // `DEPLOY_ZETHER` on a chain without EIP-2537 stops before deploying anything (CTR-ZTH-0052): ZETHER_NO_EIP2537
         h = new DeployHarness();
         h.force(false, true);
-        vm.expectRevert("DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
+        vm.expectRevert(bytes(ZETHER_NO_EIP2537));
         h.deploy(UID, true, ska, false);
+    }
+
+    /// pq-kind-path KP-17's message (CTR-ZTH-0052, owner 2026-12-21).
+    string internal constant ZETHER_NO_EIP2537 =
+        "ZETHER_NO_EIP2537: DEPLOY_ZETHER where the probe does not pass EIP-2537 (BLS12-381 precompiles; CTR-ZTH-0052)";
+
+    /// KP-17: `DEPLOY_ZETHER` where the probe fails EIP-2537 is refused `ZETHER_NO_EIP2537` before any creation of the run
+    /// (the harness's creations counted); the passing probe deploys the Zether stack (the control). KP-18: without
+    /// `DEPLOY_ZETHER` the failing probe is not refused by that name: the registry lacks `zether-bls12381` and the gen-1
+    /// kind check passes (it ran in the deploy).
+    function test_kp17_zether_no_eip2537_named() public {
+        vm.chainId(31337);
+        DeployHarness h = new DeployHarness();
+        h.force(false, true);
+        vm.startStateDiffRecording();
+        (bool ok, bytes memory ret) =
+            address(h).call(abi.encodeWithSignature("deploy(bytes32,bool,address,bool)", UID, true, ska, false));
+        uint256 c = _creates(vm.stopAndReturnStateDiff(), address(h));
+        assertFalse(ok, "refused");
+        assertEq(ret, abi.encodeWithSignature("Error(string)", ZETHER_NO_EIP2537), "by name");
+        assertEq(c, 0, "no creation of the run before it");
+        h = new DeployHarness();
+        h.force(false, true);
+        (, string memory json) = h.deploy(UID, false, ska, false);
+        assertFalse(IUARegistry(vm.parseJsonAddress(json, ".ua_registry")).kindEnabled(0x0141), "no zether-bls12381");
+        h = new DeployHarness();
+        (, json) = h.deploy(UID, true, ska, false);
+        assertTrue(
+            IUARegistry(vm.parseJsonAddress(json, ".ua_registry")).kindEnabled(0x0141), "control: the probe passes"
+        );
     }
 
     /// `bls12381-multi` without EIP-2537 (spec 2026-11-19-bls12381-multi §7, ARCH-POS-0018; Q-SW1): on a chain other than Hedera the

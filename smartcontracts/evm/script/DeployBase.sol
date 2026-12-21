@@ -866,7 +866,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (deployZether) {
             require(!isHedera, "DEPLOY_ZETHER: not on Hedera (ZetherLayer refuses a Hedera env)");
             (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-0052: the only chain requirement)
-            require(bls, "DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
+            require( // pq-kind-path KP-17: by name, before any creation of the run
+                bls,
+                "ZETHER_NO_EIP2537: DEPLOY_ZETHER where the probe does not pass EIP-2537 (BLS12-381 precompiles; CTR-ZTH-0052)"
+            );
         }
         // round 3r (spec §6, §13.10) and G1 (CTR-GOV-0033): the factory first (the registrar's native id is its only constructor
         // argument, its first admin, and its address depends on nothing else), then the relay pair under RELAY_SALT (reused
