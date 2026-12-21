@@ -177,4 +177,18 @@ TASKS["21a"] = [
         _VER,
         "an anvil at osaka passed the gate",
     ),
+    # review D-9: the plugin's ML-DSA precompiles over the edge rows, in the pinned SDK image (docker; needs ref/ and
+    # pqz-core/ffi/target/release/libpqz_ffi.so, run-tests.sh's own prerequisites)
+    (
+        "d9-plugin-edge-row-flipped",
+        [
+            (
+                "smartcontracts/vectors/ua/pq_precompile_edge.json",
+                '   "id": "mldsa87-z-over-neg",\n   "kind": "mldsa87",\n   "class": "z-over-neg",\n   "expect": 0,',
+                '   "id": "mldsa87-z-over-neg",\n   "kind": "mldsa87",\n   "class": "z-over-neg",\n   "expect": 1,',
+            )
+        ],
+        "PQZ_TEST_FILTER=Name~Edge_rows_through_the_precompile scripts/capped pqz-core/nethermind/run-tests.sh",
+        "Failed Edge_rows_through_the_precompile",
+    ),
 ]
