@@ -1460,6 +1460,26 @@ refuse a point outside the subgroup ([§9.1](#merged-check)). Never on Hedera (`
 Hedera env; `DEPLOY_ZETHER` refuses a Hedera deploy; the Hedera registry gets no `zether-bls12381`; regression test
 `test/zether/ZetherNoEip2537.t.sol`).
 
+<a id="zether-no-eip2537"></a>**Change (owner 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md); the
+contracts' refusals BUILT as above, the named refusal from the chain profile SPECIFIED, not built; UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).** A chain without EIP-2537 refuses classical Zether, and
+no software BLS12-381 verify is built for it: the owner's confirmation under
+[ARCH-POS-0018](../decisions/ARCH-POS-0018.md), for every such chain alike. It covers the UA kind `zether-bls12381`
+(`0x0141`), every Zether token kind and the Zether pool; the other BLS12-381 kinds keep their own rules.
+
+- **Derived from the chain profile.** A chain has EIP-2537 for this rule when its
+  `smartcontracts/evm/src/chains/<key>/chain-profile.json` says `eip2537: true` and the live probe
+  (`UAPrecompileProbe`) passes. `false`, or no declaration, is "without". A key that
+  [NET-EVM-0018](../networks/evm.md#NET-EVM-0018) lets run without the file (the SCaaS testnet, a local anvil) is an
+  `amsterdam` chain, whose fork carries EIP-2537, and is judged by the probe. No second list names chains or kinds.
+- **At the deploy.** `DEPLOY_ZETHER` on a chain without it is refused by name, `ZETHER_NO_EIP2537`, saying whether the
+  profile or the probe refused, before anything is sent; it replaces the unnamed message built today.
+- **At the kind gate.** No deploy step calls `setTokenKindEnabled` for a Zether token kind or installs
+  `zether-bls12381` in a registry on such a chain; a step asked to is refused with the same name.
+- **The contracts stay the authority.** The profile is an extra guard. On a chain without the precompiles the
+  verifier's constructor reverts and a token's `initialize` reverts `VerifierUnsupportedOnThisChain`, whatever a
+  profile says and whoever enabled the kind (`test/zether/ZetherNoEip2537.t.sol`).
+
 - `OpenFactory.tokenKindEnabled(NORMAL_ZETHER / WRAPPED_ZETHER)` starts `false`; `setTokenKindEnabled` (registrar) is the
   generic gate of every kind (plan 5g-Z2): enabling the Zether kinds is an admin act per chain; creating a `*_ZETHER`
   token reverts when the kind is off (`KindDisabled`).

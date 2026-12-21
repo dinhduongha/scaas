@@ -1184,6 +1184,39 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
   margin policy of the ML-DSA caps; a lowered cap is another wrapper, and a registry deployed before it keeps its cap.
   **SPECIFIED, not published:** the per-chain gas rows of the precompile path
   ([evm.md](../networks/evm.md#registry-line-deploy)).
+- <a id="pq-kind-path"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
+  day; SPECIFIED, not built; UNAUDITED; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a chain profile may
+  declare each kind's path, and a declared path is the kind's path.** The declaration is the profile's `pqPaths`
+  ([evm.md](../networks/evm.md#pq-paths)): for all five kinds, `precompile` with the address that chain serves the
+  kind at, or the kind's software path, `cache` for an ML-DSA kind and `solidity` for a Falcon kind.
+  - **On a profile that declares `pqPaths`** this replaces "The rule per kind" and "The two flags" above. A kind
+    declared on its software path gets the Solidity verifier as built (ML-DSA on the expanded-key cache at the cached
+    caps), and no precompile address is called for it. A kind declared `precompile` gets the wrapper at the CREATE2
+    address computed from `DEPLOY_SALT`, the kind, the declared address, the kind's probe rows and `PqUA.probeGas` of
+    the precompile cap; no code there refuses `PQ_WRAPPER_MISSING <kind>`. No activation is read: a chain whose
+    precompile is not active yet declares the software path until it is. Neither flag is read, and a deploy whose
+    environment sets `MLDSA_PRECOMPILE` or `FNDSA_PRECOMPILE` on such a profile is refused by name,
+    `PQ_FLAG_WITH_PATHS`, before anything is sent, so a deploy-set label is refused there too.
+  - **The address is the declared one.** Nothing derives it from an EIP or from the `0x…5caa` range
+    ([CTR-UA-0069](#CTR-UA-0069)'s Change of the same day). The precompile must have the verifier's interface: it
+    answers `pk ‖ sig ‖ message` with one 32-byte word, 1 or 0, within the probe gas. One with another interface
+    fails the probe, and the profile declares the software path for that kind.
+  - **Fail closed per kind.** The chain step simulates the creation of each declared wrapper that is still missing; a
+    revert refuses the run, `PQ_PROBE_FAILED <kind>`, with nothing sent. The deploy never moves that kind to its
+    software path, never tries another address and never installs a registry without the kind
+    ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The remedy is a change of the profile, a reviewed commit. Kinds
+    are independent: a profile with `mldsa65` on `precompile` and `mldsa44` and `mldsa87` on `cache` deploys one
+    wrapper and two cached verifiers.
+  - **On a profile without `pqPaths`** everything above this Change holds unchanged: the listing, the activation, the
+    two flags and the deploy sets.
+  - **What does not change.** The verifiers, `PqUA.probe`, the probe rows and the caps; whether a kind is installed
+    (`_pqKindFits`, `_cacheFits`); no fallback at call time; the refusal of Draft probing. No file under `src/` is
+    edited. The software paths are `cache` and `solidity` only: the ML-DSA verify on the uncached FIPS 204 key
+    (measured 11.4 M for `mldsa44` and 18.9 M for `mldsa65`, the second above 2^24) is not a path a profile can
+    declare, and a chain where a kind's cache does not fit goes to the owner with numbers
+    ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - **The deploy JSON** also records which rule decided, `pq_path_source` (`profile` or `flags`); on `profile` each
+    `<kind>_path` equals the declaration.
 - **The standalone PQZ e2e** (`script/pqz/e2e.py`, FP-13) builds its own generation-1 registry outside `DeployBase`: it
   calls the same sender, then applies the rule above through the sender's address function (`ml_path`): a candidate
   listed and active with the flag `on` gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`
@@ -2684,6 +2717,11 @@ commits to keep its own precompile.
 whatever answers there, and a book's `probe_draft_precompiles_owner` is no longer read. The owner-confirmed flag and the
 fuller probe of the text above left the build; their code is kept in `smartcontracts/evm/legacy/fndsa-precompile/`
 (backup; not built, not tested). No chain sets the flag.
+**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, not
+built).** The candidate rule below is the rule of a profile without `pqPaths`. A profile that declares `pqPaths` names
+each kind's path itself, and a kind declared `precompile` takes the declared address, whatever its number: the profile
+states where that chain serves the function. An address is still never probed because an EIP names it, and
+`probe_draft_precompiles` is still refused. The rule is [the deploy rule's Change](#pq-kind-path).
 **The candidates of the five PQ verify kinds come from the chain profile alone** (FP-9; `DeployBase._pqCandidate`). A
 kind's candidate is its listing under `ownPrecompiles.<kind>` (`address`, `activation`) in a profile with
 `keepsOwnPrecompiles: true`, at the kind's own address ([NET-EVM-0015](../networks/evm.md#NET-EVM-0015): `0x…5caa0012` /

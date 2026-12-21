@@ -1061,6 +1061,13 @@ bundle of two images: the node's and the PQZ verifier service's. They are two co
   its password. The verifier starts only when its UA is registered with this key and, where the chain needs it, its
   expanded key cached; it refuses a `secp256k1` key without its setting. That seed is made
   for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
+  <a id="pq-kind-path"></a>**Its key follows its own kind's path** (owner 2026-12-21,
+  [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, a check of built behaviour;
+  [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §6): a chain may put `mldsa65` on its precompile or on the
+  registry's cache, each kind for itself ([accounts.md](../contracts/accounts.md#pq-kind-path)). "Where the chain
+  needs it" above is read from the registry's `mldsa65` verifier, never from another ML-DSA kind's path or from a
+  chain profile: on the cache the key must be cached and a verdict's check runs under the cached cap (5,950,000); on
+  the precompile no cache is needed.
 - **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
   into the verifier container only; the verifier's environment names the password file and never holds the
   password; the node's lane keystore and its

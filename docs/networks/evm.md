@@ -322,6 +322,41 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `test/ua/UADeploy.t.sol` `test_profile_matches_testnet_chainspec` compares the testnet row's addresses and activations
   with `pqz-core/nethermind/chain/scaas-testnet/genesis.json`, an absent key included; `test_flag_value_refused`,
   `test_one_flag_off_is_solidity_for_its_kinds`.
+  <a id="pq-paths"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
+  day; SPECIFIED, not built; [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a row may declare the path of
+  each PQ verify kind, `pqPaths`.** Some chains serve only some PQ precompiles, each at an address of that chain's
+  own. A row of `smartcontracts/evm/chain-uids.json` may hold `pqPaths`, an object with exactly the five kinds as
+  keys (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`). A kind's value is an object: `path` `precompile`
+  with `address` (20 bytes, not zero: where this chain serves the kind) and `source` (where the chain states it and
+  the run that probed it); or the kind's software path with no address, `path` `cache` for an ML-DSA kind (the
+  registry's check over the cached expanded key) and `solidity` for a Falcon kind. What a declared path leads to is
+  the deploy rule of [accounts.md](../contracts/accounts.md#pq-kind-path).
+  - **Complete or absent.** A row without `pqPaths` keeps the fields and the two flags above. A row with it declares
+    all five kinds and holds neither `keepsOwnPrecompiles` nor `ownPrecompiles`, so a kind never has two sources.
+  - **Validation** (`script/deploybook.py`, where `CHAIN_ROW_PRECOMPILES` is checked; refused by name,
+    `CHAIN_ROW_PQ_PATHS`): a field that is not an object; a kind missing or a key that is no kind; a `path` that is
+    not one of the kind's two; a `precompile` without its address or its `source`; a software path with an address;
+    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`.
+  - **A run-time test profile** takes the same field under the confinement of
+    [CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069).
+  - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
+    round (the spec's §9); until then the `PQZ` self-test, the P-256 probe and `eip2537` decide as built.
+  - **What each listed chain declares today** (BUILT data, read at `b4a7b17ca`; `eip2537` and `disabledKinds` are in
+    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`, and no row lists a Falcon precompile.
+
+    | Chains | PQ verify kinds: the row | Path of each kind today | `eip2537` |
+    |---|---|---|---|
+    | `scaas-testnet` | `keepsOwnPrecompiles`; `ownPrecompiles`: `mldsa44`, `mldsa65` (activation 0), `mldsa87` (1794801450) at `0x…5caa0012` / `13` / `14` | ML-DSA: the precompile under `MLDSA_PRECOMPILE=on` (set `mldsa-on`), the cache under `off` (set `mldsa-off`); Falcon: Solidity | no file (`amsterdam` by [NET-EVM-0018](#NET-EVM-0018)'s exception, which carries it) |
+    | `ethereum-mainnet`, `ethereum-testnet`, `ethereum-hoodi`, `base-testnet`, `linea-*`, `moonbeam-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `true` |
+    | `base-mainnet`, `celo-*`, `op-*`, `arbitrum-*` | nothing listed | Falcon: Solidity; `mldsa44`, `mldsa65`, `mldsa87` in `disabledKinds` (owner 2026-11-22) | `true` |
+    | `avalanche-mainnet`, `polkadot-hub-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `false` |
+    | `avalanche-testnet` | nothing listed | Falcon: Solidity; the three ML-DSA kinds in `disabledKinds` | `false` |
+    | `bsc-*`, `gnosis-*`, `polygon-*`, `opbnb-*`, `etc-*`, `hedera-*` | nothing listed | no `chain-profile.json` | not declared |
+
+    The SCaaS testnet's row stays as it is: one chain carries two deploy sets there, which a declared path per kind
+    would fix to one. A `pqPaths` row for a chain that serves one ML-DSA precompile (the owner's example is BNB Smart
+    Chain with ML-DSA-65) waits for that chain to serve it and for a probe run against it; `bsc-mainnet`'s README
+    records no precompile today.
 - **P-256** (RIP-7212 / EIP-7951 at `0x100`): present on the SCaaS testnet; probed per chain (`has_p256_precompile`); without it
   OpenZeppelin's Solidity verifier costs ~200–330 k gas ([passkeys](README.md#webauthn)).
 
@@ -414,6 +449,9 @@ precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a con
 too; a chain without it is not a deployment target, so no EVM software path for BLS12-381 is built (classical Zether, its
 pool, BLS multi-signatures). Glamsterdam includes it (EIP-2537 shipped in Prague). The deploy check that probes the
 precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
+**Change (owner 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md); SPECIFIED):** for classical Zether the
+owner confirmed it by name: a chain without EIP-2537 refuses it, `ZETHER_NO_EIP2537`, from the chain profile's
+`eip2537` and the live probe ([zether.md](../contracts/zether.md#zether-no-eip2537)). The sentence above is unchanged.
 **Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
 target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
 **Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md); the plugin BUILT; the deploy side BUILT on
@@ -773,6 +811,9 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   `mldsa-off` and the precompile path's registrations run by real transactions on `mldsa-on`. Test
   `script/test_deploybook.py` `set_label_either_flag_other_refused`. Tests
   `script/test_deploybook.py`, `script/onchain/test_vcheck.py`, `runs/2026-11-16-scaas-testnet-reset5/prepa-anvil.sh sets`.
+  Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, not
+  built): the deploy sets are unchanged and are the rule of a row without `pqPaths`; a row that declares `pqPaths`
+  carries no set, and a set label there is refused ([NET-EVM-0015](#pq-paths)).
 - **The relayer's gas share.** A relayed op crosses more call frames (a PQZ op: clone, implementation, P, the self-call,
   clone, implementation, Q, its library, the precompile: 7 frames against 5), and each frame keeps 1/64 of the gas it passes
   on, about 10.4 % of the gas sent against 7.6 % before. A relayer that sets its limit from `eth_estimateGas` changes nothing;
@@ -797,6 +838,12 @@ rule of [CTR-UA-0023](../contracts/accounts.md#fndsa-precompile-path)'s Change; 
   NET-EVM-0015 keeps the `0x…5caa` addresses when a Final address is added). A verifier deployed against a chain-own
   address relies on that commitment; where a precompile is removed anyway, a verify-only kind falls back to its holder
   ([CTR-UA-0068](../contracts/accounts.md#CTR-UA-0068)).
+- **A declared path per kind** (owner 2026-12-21; SPECIFIED, not built). A row that declares `pqPaths`
+  ([NET-EVM-0015](#pq-paths)) fixes each kind's path: the sender simulates and sends only the wrappers of the kinds
+  declared `precompile`, at the declared addresses, and a reverted simulation refuses `PQ_PROBE_FAILED <kind>` with
+  nothing sent; the remedy is to declare that kind's software path in the row. On such a row the two flags and a
+  deploy-set label are refused, `PQ_FLAG_WITH_PATHS`
+  ([accounts.md](../contracts/accounts.md#pq-kind-path)).
 - **Draft addresses: refused.** A chain row in `smartcontracts/evm/chain-uids.json` that sets `probe_draft_precompiles`
   stops the deploy by name, `DRAFT_PROBE_UNAVAILABLE`, where `DeployBase` reads the chain profile and before any registry
   transaction; the remedy is to remove the flag. On `deploy.sh evm` the sender has run by then and may have sent a

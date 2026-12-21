@@ -7,3 +7,5 @@
 **Source.** Owner ruling 2026-10-31 (controller brief, branch `zether-ungate`).
 
 Change (2026-10-31): status — **built on the SCaaS testnet** (branch `zether-testnet`): the Zether stack (BLS12-381 verifiers, `ZetherStatements`, `ZetherDisclosure`, the `NORMAL_ZETHER` / `WRAPPED_ZETHER` releases, both kinds enabled, the UA kind `zether-bls12381`) deployed with `DEPLOY_ZETHER=1` as a second full stack (salt v2, controller decision): the phase C registry of the same day had no `zether-bls12381`, its kinds are constructor immutables and a generation 2 refuses 0x0141 (`schnorr-bls12381` 0x0105 in gen 1 shares the keyHash group `bls12381-g1`; TODO). The on-chain e2e (`scripts/e2e-zether.sh`: shield, single and multi-recipient transfers with decoys, roll-over, unshield, the disclosure view, a wrapped token) passed; addresses in the RUNBOOK.
+
+Change (owner 2026-12-21, [ARCH-POS-0046](ARCH-POS-0046.md); SPECIFIED): a chain without EIP-2537 refuses classical Zether by name, `ZETHER_NO_EIP2537`, derived from the chain profile, at the deploy and at the kind gate; no software BLS12-381 verify is built. Normative: [zether.md](../contracts/zether.md#zether-no-eip2537).

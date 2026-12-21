@@ -92,6 +92,19 @@ b = "dev"
 a = "–"
 
 [[feature]]
+name = "UA kinds: a declared path per PQ kind"
+specs = ["2026-12-21-pq-kind-path.md"]
+plans = []
+note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537. Spec written by Fable; no review round and no plan yet"
+
+[[feature.part]]
+name = "Profile, deploy, readers, Zether refusal"
+s = "F–C–"
+p = "–"
+b = "–"
+a = "–"
+
+[[feature]]
 name = "UA kinds: `fndsa1024`"
 specs = ["2026-11-04-fndsa1024.md"]
 plans = ["2026-11-04-fndsa1024.md"]

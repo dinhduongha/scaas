@@ -47,7 +47,7 @@ Status: SPECIFIED.
 | `deferred` | deferred by the owner (Polkadot Hub's Substrate sends, 2026-11-22) |
 | `PRECOMPILE`, `OFFCHAIN` | column "PQZ + anonymity mode": which PQZ verification mode a PQZ token, and the PQZ pool on it, uses on the chain (§4, the note on that column) |
 | `after the freeze (owner 2026-11-22)` | moved by the owner to after the freeze: this round's T41 is `evm`, `soroban` and `arweave` only; neither BUILT nor failed (decisions CLI-SDK-0032) |
-| `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22) |
+| `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22; classical Zether on a chain without EIP-2537, 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md)) |
 | `T<n>` | task T<n> of the SDK plan (`docs/superpowers/plans/2026-11-17-scaas-sdk.md`); `rpc T24.<x>` its `scaas-rpc` tasks |
 | `CA-T<n>` | task T<n> of the chains-arweave plan (`docs/superpowers/plans/2026-11-21-avax-polkadot-arweave.md`) |
 | `ARCH-POS-0018` | a software path to measure, or a disablement for the owner to confirm ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)) |
@@ -78,8 +78,8 @@ Status: SPECIFIED.
 | 10 | *Arbitrum One* (42161; *Arbitrum Sepolia* 421614; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
 | 11 | Linea (59144; Linea Sepolia 59141; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
 | 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | M ARCH-POS-0018 | M ARCH-POS-0018 | n/a (PQZ refused in both modes, CTR-PQZ-0027) | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
-| 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | `OFFCHAIN` (C-Chain; disabled on Fuji) | B T41.evm | B |
-| 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | M ARCH-POS-0018 (no EIP-2537, CA-T12) | P CA-T13 | P CA-T14 | `OFFCHAIN` (P CA-T14) | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
+| 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | disabled (no EIP-2537, ARCH-POS-0046) | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | `OFFCHAIN` (C-Chain; disabled on Fuji) | B T41.evm | B |
+| 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | disabled (no EIP-2537, CA-T12; ARCH-POS-0046) | P CA-T13 | P CA-T14 | `OFFCHAIN` (P CA-T14) | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
 | 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the chain profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | `OFFCHAIN` | B T41.evm (pinned reads refused, plain reads) | B |
 | 16 | NEAR (SCaaS family) | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-near` | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
 | 17 | Algorand | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-algorand` | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
@@ -118,7 +118,7 @@ registry line, so it adds no cell and moves none; on the other families it waits
 
 ## 4. Notes on the cells
 
-- **PQZ + anonymity mode** (owner 2026-12-16; SPECIFIED). `PRECOMPILE`: the chain runs the `PQZ` precompile, so a PQZ token may verify on chain and its release carries a `PqzKeyVerifier`; today only the SCaaS testnet. `OFFCHAIN`: no `PQZ` precompile, so the PQZ release takes `env.deps = [0]` and only `OFFCHAIN` tokens initialize, a verifier UA's verdict standing in for the on-chain check ([pqz-offchain-releases](evm.md#pqz-offchain-releases), [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The PQZ pool (anonymity) follows its token's mode: a `PRECOMPILE` token takes it where the precompile's pool self-test (op 15) passes, an `OFFCHAIN` token under the `CUSTOM` association mode only ([PQP-0060](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0060)); the pool's contracts are built on the `pqz-pool-l2` branch, not yet in `dev`. `disabled`: the chain profile's `disabledKinds` holds `pqz` (the PQZ cell's reason). The Zether pool is not in this column: it needs EIP-2537 or its software path, as the Zether cell says.
+- **PQZ + anonymity mode** (owner 2026-12-16; SPECIFIED). `PRECOMPILE`: the chain runs the `PQZ` precompile, so a PQZ token may verify on chain and its release carries a `PqzKeyVerifier`; today only the SCaaS testnet. `OFFCHAIN`: no `PQZ` precompile, so the PQZ release takes `env.deps = [0]` and only `OFFCHAIN` tokens initialize, a verifier UA's verdict standing in for the on-chain check ([pqz-offchain-releases](evm.md#pqz-offchain-releases), [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The PQZ pool (anonymity) follows its token's mode: a `PRECOMPILE` token takes it where the precompile's pool self-test (op 15) passes, an `OFFCHAIN` token under the `CUSTOM` association mode only ([PQP-0060](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0060)); the pool's contracts are built on the `pqz-pool-l2` branch, not yet in `dev`. `disabled`: the chain profile's `disabledKinds` holds `pqz` (the PQZ cell's reason). The Zether pool is not in this column: it needs EIP-2537 and has no software path ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)), as the Zether cell says.
 
 Status: SPECIFIED.
 
@@ -159,7 +159,8 @@ Status: SPECIFIED.
   mainnet and Paseo, so each endpoint needs a checkpoint); Moonbeam's pinned reads are not trusted (H2: a made-up block hash
   answered), so `scaas-rpc` refuses them there; Westend Hub is dropped; Moonbeam mainnet needs an independent second source
   before any deploy; Fuji disables `mldsa44`, `mldsa65`, `mldsa87` and PQZ (above its 32 M block), C-Chain keeps every kind.
-  Avalanche and Hub have no EIP-2537: Zether needs the software BLS12-381 path (ARCH-POS-0018). Hub's gas is no Ethereum gas:
+  Avalanche and Hub have no EIP-2537: classical Zether is refused there, with no software BLS12-381 path (owner
+  2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md)). Hub's gas is no Ethereum gas:
   its relay cap, PQ and PQZ cells wait for the Paseo measurement (T13, a deploy, on the owner's word) and T14.
 - **SCaaS families (rows 16–23).** The node relays and indexes all eight (the job API's pull path); the public gateway door
   (`POST /v1/ops`, SDK plan T28) takes Soroban only, keyed on the digest the node rebuilds; the other seven are
