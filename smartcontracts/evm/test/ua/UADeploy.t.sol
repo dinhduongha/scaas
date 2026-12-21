@@ -1271,15 +1271,16 @@ contract UADeployTest is Test {
         string memory ok = _kpProfile(31337, G_COPY, soft, "");
         (bool done,, uint256 acc) = _regWithProfile(31337, G_COPY, ok);
         assertTrue(done && acc > 0, "positive control: the 32-byte genesisHash deploys");
-        string[2] memory bad = ["", "0x1234"];
-        for (uint256 i; i < bad.length; ++i) {
+        // review R1-D-11: a 66-character value that is not hex, and no genesisHash at all, are refused alike
+        string[3] memory bad = ["", "0x1234", "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"];
+        for (uint256 i; i <= bad.length; ++i) {
             string memory prof = vm.replace(
                 ok,
                 string.concat('"genesisHash":"', vm.toString(G_COPY), '"'),
-                string.concat('"genesisHash":"', bad[i], '"')
+                i < bad.length ? string.concat('"genesisHash":"', bad[i], '"') : '"noGenesisHash":""'
             );
             (bool r, bytes memory ret, uint256 c) = _regWithProfile(31337, G_COPY, prof);
-            _kpRefused(r, ret, c, "PQ_PROFILE_GENESIS", string.concat("genesisHash ", bad[i]));
+            _kpRefused(r, ret, c, "PQ_PROFILE_GENESIS", i < bad.length ? string.concat("genesisHash ", bad[i]) : "none");
         }
     }
 

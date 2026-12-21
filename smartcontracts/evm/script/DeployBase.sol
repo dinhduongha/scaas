@@ -548,11 +548,12 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
         if (!_isTestChain(block.chainid)) return ("", "", false);
         j = _runtimeProfile();
-        // review D-4 (KP-2): a profile's genesisHash is 32 bytes of 0x-hex, else refused by name as deploy.sh and the chain
-        // step refuse it (a short one matched no chain and the profile was dropped silently, the flags deciding)
-        if (bytes(j).length != 0 && vm.keyExistsJson(j, ".genesisHash")) {
+        // review D-4, R1-D-11 (KP-2): a supplied profile's genesisHash is required, `0x` and 64 hex digits, else refused by
+        // name as deploy.sh and the chain step refuse it (deploybook.runtime_profile): a missing, short or non-hex one
+        // matched no chain and the profile was dropped silently, the flags deciding
+        if (bytes(j).length != 0) {
             require(
-                bytes(vm.parseJsonString(j, ".genesisHash")).length == 66,
+                vm.keyExistsJson(j, ".genesisHash") && _isHash(bytes(vm.parseJsonString(j, ".genesisHash"))),
                 "PQ_PROFILE_GENESIS: the run-time profile's genesisHash is not 32 bytes of 0x-hex"
             );
         }
@@ -562,6 +563,16 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 || ChainUid.derive(vm.parseJsonBytes32(j, ".genesisHash"), block.chainid) != uid
         ) return ("", "", false);
         return (j, "", true);
+    }
+
+    /// @notice `0x` and 64 hex digits (either case), as deploybook.runtime_profile's `0x[0-9a-fA-F]{64}`.
+    function _isHash(bytes memory g) private pure returns (bool) {
+        if (g.length != 66 || g[0] != "0" || g[1] != "x") return false;
+        for (uint256 i = 2; i < 66; ++i) {
+            bytes1 c = g[i];
+            if (!((c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F"))) return false;
+        }
+        return true;
     }
 
     /// @notice The run-time test profile: the content of the file `PQ_TEST_PROFILE` names (a JSON object, one profile row),
