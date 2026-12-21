@@ -216,8 +216,11 @@ built rule above it.
   - **ML-DSA, the `‖z‖∞` bound** (`mldsa44`, `mldsa65`, `mldsa87`). A real key pair of the generator, and a signing
     loop that differs from the standard one in the `z` rejection alone: it keeps the first attempt whose `‖z‖∞` is
     the wanted value and which passes every other rejection check. Such a row satisfies the verify equation and
-    breaks only that bound. Three rows per kind from a fixed seed: `γ1 − β − 1` (the valid twin, the largest value
-    accepted), `γ1 − β` and a value above it (both refused). The loop is the generator's own and is in no client.
+    breaks only that bound. Five rows per kind from a fixed seed: `γ1 − β − 1` (the valid twin, the largest value
+    accepted), and `γ1 − β` and a value above it (refused) once per side, a coefficient equal to `+‖z‖∞` and one equal
+    to `−‖z‖∞` (`z-bound-pos`, `z-bound-neg`, `z-over-pos`, `z-over-neg`: the encoding's range is asymmetric,
+    `−γ1 + 1` to `γ1`, so a verifier that bounds one side only or is off by one on the other passes a row of one side;
+    review F-2 of 2026-12-22). The loop is the generator's own and is in no client.
     The exact values are rare per attempt (an estimate, not measured: thousands of attempts a row); a row the
     generator cannot produce goes to the owner with its attempt count and is never dropped silently.
   - **ML-DSA, the hint encoding.** Byte changes of a valid signature under the real key, as
@@ -226,8 +229,11 @@ built rule above it.
     generator takes a signature that has a polynomial with two hints). Each keeps the hint masks, so the row
     verifies exactly where the check is missing. The valid twin is the signature unchanged. A count byte above ω
     is not a row: a verifier without the count check reads the count bytes as indices, the masks change and it
-    refuses too, so the row would show nothing, and no row on a real key can show that check missing. The file's
-    note names the class as left out for that reason; `test_malformed_mldsa` and `test_malformed_hintCount` keep it
+    refuses too, so the row would show nothing, and no row on a real key can show that check missing. The same
+    check's other half, a decreasing count, is not covered by that argument: on a signature whose last non-empty
+    polynomial holds one hint, at index 0, lowering the trailing counts keeps every mask, so a verifier without it
+    accepts a second encoding; such a signature is too rare to generate, so no row is asked for (review F-4 of
+    2026-12-22). The file's note names both as left out for those reasons; `test_malformed_mldsa` and `test_malformed_hintCount` keep it
     as a test of the software path.
   - **ML-DSA, the degenerate-key tests are not rows.** `test_malformed_zBound` and `test_malformed_hintCount` run
     `verifyExpanded` over an expanded key with `Â = 0`, which no public key gives, so nothing of them can be sent to
@@ -240,8 +246,9 @@ built rule above it.
     accepted at the bound, and `norm-over`); the norm kept in 32 bits, which the reference code saturates against
     (`norm-wrap-i32` at 2^31, read negative by a signed accumulator, and `norm-wrap-u32` at 2^32 + ⌊β²⌋, read as the
     bound by an unsigned one; both on synthetic keys, both refused; review V-5 of 2026-12-22); a non-canonical compressed signature (`minus-zero`, `dec-minus-zero`,
-    `dec-2047`, `dec-2048`, `unused-bit`, `padding`, `sig-header-unpadded`); a public-key coefficient at `q`
-    (`pk-coeff-q`); a wrong header byte (`pk-header-other`, `pk-header-high`, `sig-header-other`); a changed salt or
+    `dec-2047`, `dec-2048`, `unused-bit`, `padding`, `sig-header-unpadded`); a public-key coefficient at or above `q`
+    (`pk-coeff-q`, `h_i + q`; `pk-coeff-q-exact`, a coefficient 0 written as exactly `q`, on a key of its own whose
+    signature `m32q-valid` is its twin; review F-2 of 2026-12-22); a wrong header byte (`pk-header-other`, `pk-header-high`, `sig-header-other`); a changed salt or
     message. A class that file holds at a 32-byte message is taken as it is; one it holds at another message length
     is generated again at 32 bytes by the same generator (`pqz-core/ffi/src/bin/fndsa-vectors.rs`), with its valid
     twin. No changed signer is needed. Its `frame-*` rows (other lengths) and its message-length rows are not edge

@@ -138,6 +138,8 @@ def check_row(r, sec):
     salt, comp, msg = x[pkl + 1 : pkl + 41], x[pkl + 41 : pkl + sigl], x[pkl + sigl :]
     if cls == "pk-coeff-q":
         return None if max(h) >= Q and want == 0 else "no coefficient >= q"
+    if cls == "pk-coeff-q-exact":  # review F-2 (codex): exactly q, once, every other coefficient canonical
+        return None if h.count(Q) == 1 and max(h) == Q and want == 0 else "not one coefficient equal to q"
     if cls.startswith("timed-"):
         if want != (cls == "timed-valid"):  # the class's word: 1 for a valid signature, 0 for a late refusal
             return f"expect {want}, the class {cls} answers {int(cls == 'timed-valid')}"

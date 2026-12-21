@@ -46,7 +46,13 @@ TASKS["10"] = [
     ),
     (
         "message-33",
-        [(_J, '   "zInf": 130995,\n   "input": "0x', '   "zInf": 130995,\n   "input": "0x00')],
+        [
+            (
+                _J,
+                '   "class": "z-over-pos",\n   "expect": 0,\n   "twin": "mldsa44-z-valid",\n   "zInf": 130995,\n   "input": "0x',
+                '   "class": "z-over-pos",\n   "expect": 0,\n   "twin": "mldsa44-z-valid",\n   "zInf": 130995,\n   "input": "0x00',
+            )
+        ],
         _f("test_rows_lengths"),
         "[FAIL",
     ),

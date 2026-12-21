@@ -7,6 +7,7 @@
 //! - `wire` (`input` = raw `pk ‖ sig ‖ msg`): the NIST round-3 KAT rows of `ua/pq_external.json` (`kat`), the empty and a
 //!   4 KiB message (`empty-msg`, `long-msg`), the raw framing (`frame-*`: `L = 0`, `L = PK + SIG − 1`, one byte off at
 //!   each split), the negatives one change from a positive (`pk-header-*`, `sig-header-*`, `pk-coeff-q` = `h_i + q`,
+//!   `pk-coeff-q-exact` = a 0 coefficient written as q, from its own key's `m32q-valid`,
 //!   `minus-zero`, `unused-bit`, `padding`, `salt`, `msg`), the decoder bounds and the norm bound end to end on synthetic
 //!   keys (`dec-2047` accepted, `dec-2048` and `dec-minus-zero` refused at the decoder, `norm-eq` at `⌊β²⌋` accepted,
 //!   `norm-over` at `⌊β²⌋ + 1` refused, `norm-wrap-i32` at 2^31 and `norm-wrap-u32` at 2^32 + `⌊β²⌋` refused (a norm
@@ -694,6 +695,35 @@ fn kind_rows(rows: &mut Rows, k: Kind, ext: &str, rs: &str) -> Result<(), String
             pkl + 41 + end / 8,
             f32[pkl + 41 + end / 8] | (0x80 >> (end % 8)),
         ),
+    )?;
+    // review F-2 (codex): a coefficient of h at exactly q (h_i = 0 written as q), with its valid twin: the first key of the
+    // label `<kind> q-key <i>` whose h holds a 0, its signature of the same 32-byte message (`m32q-valid`), then that
+    // coefficient set to q (`pk-coeff-q-exact`); a decoder that refuses only above q accepts it
+    let (qpk, qsk, qi) = (0..512)
+        .find_map(|i| {
+            let (pk, sk) = keypair(k, &format!("{name} q-key {i}"));
+            let pkx = [&pk[..], &[0u8; 2][..]].concat(); // coeff reads 3 bytes: the last coefficient's run past pk
+            (0..n).find(|&j| coeff(&pkx, j) == 0).map(|j| (pk, sk, j))
+        })
+        .ok_or("no key with h_i = 0 within 512 labels")?;
+    let fq = frame(
+        &qpk,
+        &sign(k, &qsk, &m32, &format!("{name} m32q sig")),
+        &m32,
+    );
+    rows.wire(k, &format!("{name}-m32q-valid"), "m32q-valid", 1, "", &fq)?;
+    let (p, mut b) = (8 + 14 * qi, fq.clone());
+    let w = u32::from_be_bytes([0, b[p / 8], b[p / 8 + 1], b[p / 8 + 2]]);
+    let sh = 24 - 14 - p % 8;
+    let w = (w & !(0x3fff << sh)) | (Q << sh);
+    b[p / 8..p / 8 + 3].copy_from_slice(&w.to_be_bytes()[1..]);
+    rows.wire(
+        k,
+        &format!("{name}-m32-pk-coeff-q-exact"),
+        "pk-coeff-q-exact",
+        0,
+        "",
+        &b,
     )?;
     // the ua rows: ua-rs's signatures; the first is the probe positive, then its twin
     let uas = ua_rows(rs, k)?;

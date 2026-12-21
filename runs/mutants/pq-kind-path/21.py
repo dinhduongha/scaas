@@ -89,6 +89,21 @@ TASKS["21"] = [
         "fndsa-vectors -- --check",
         "differs at row fndsa512-norm-wrap-i32",
     ),
+    (
+        "p3-f2-exact-q-written-above",
+        [("pqz-core/ffi/src/bin/fndsa-vectors.rs", "    let w = (w & !(0x3fff << sh)) | (Q << sh);\n",
+          "    let w = (w & !(0x3fff << sh)) | ((Q + 1) << sh);\n")],
+        "cd pqz-core/ffi && ../../scripts/capped cargo run -j 2 --locked --release --features prove,hazmat --bin "
+        "fndsa-vectors -- --check",
+        "differs at row fndsa512-m32-pk-coeff-q-exact",
+    ),
+    (
+        "p3-f2-z-side-ignored",
+        [("smartcontracts/vectors/ua/gen_pq_edge.mjs", "s !== null && (side === 0 || m.zHolds(s, side * v))",
+          "s !== null && (side === 0 || true)")],
+        "cd smartcontracts/vectors/ua && node gen_pq_edge.mjs --check",
+        "is not the generator's output",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's

@@ -63,7 +63,17 @@ for (const [name, p] of Object.entries(ML))
     if (p[a] !== pq.PARAMS[p.set][b]) throw new Error(`${name}: ${a} is not noble's ${b}`);
 const FN = { fndsa512: { pk: 897, sig: 666 }, fndsa1024: { pk: 1793, sig: 1280 } };
 /** The classes per family, each row's class; the file's class list must equal these per kind, both ways. */
-const ML_CLASSES = ["z-valid", "z-bound", "z-over", "hint-valid", "hint-padding", "hint-repeat", "hint-order"];
+const ML_CLASSES = [
+  "z-valid",
+  "z-bound-pos",
+  "z-bound-neg",
+  "z-over-pos",
+  "z-over-neg",
+  "hint-valid",
+  "hint-padding",
+  "hint-repeat",
+  "hint-order",
+];
 const FN_CLASSES = [
   "m32-valid",
   "norm-eq",
@@ -78,13 +88,17 @@ const FN_CLASSES = [
   "padding",
   "sig-header-unpadded",
   "pk-coeff-q",
+  "m32q-valid",
+  "pk-coeff-q-exact",
   "pk-header-other",
   "pk-header-high",
   "sig-header-other",
   "salt",
   "msg",
 ];
-/** Falcon: the valid twin of each class (verify.json's rows are one change from it). */
+/** Falcon: the accepted counterpart of each class. The one-change classes are one change from theirs (`m32-valid`,
+ *  `m32q-valid`); norm-over, norm-wrap-* and dec-minus-zero name norm-eq, and dec-2048 names dec-2047: a synthetic key
+ *  and signature of the same construction, another key, not one change (review F-5). */
 const FN_TWIN = {
   "norm-over": "norm-eq",
   "norm-wrap-i32": "norm-eq",
@@ -92,12 +106,16 @@ const FN_TWIN = {
   "dec-2048": "dec-2047",
   "dec-minus-zero": "norm-eq",
   "norm-eq": "norm-eq",
+  "pk-coeff-q-exact": "m32q-valid",
+  "m32q-valid": "m32q-valid",
 };
 FN_TWIN["dec-2047"] = "dec-2047";
 /** ML-DSA: each refused class's switch in the verify below (the check that alone refuses it), and its twin. */
 const ML_SWITCH = {
-  "z-bound": "z",
-  "z-over": "z",
+  "z-bound-pos": "z",
+  "z-bound-neg": "z",
+  "z-over-pos": "z",
+  "z-over-neg": "z",
   "hint-padding": "pad",
   "hint-repeat": "order",
   "hint-order": "order",
@@ -340,7 +358,9 @@ function mlKind(name) {
     const c2 = shake256.create({ dkLen: CT }).update(mu).update(encVec(w1, W1C)).digest();
     return Buffer.from(c2).equals(Buffer.from(cT));
   }
-  return { K, L, G1, BETA, OMEGA, PK, SIG, sign, verify };
+  /** Whether the signature's z holds the coefficient `v` (signed): the side of a z row (review F-2). */
+  const zHolds = (sig, v) => vec(split(sig, CT, L * ZC.bytesLen)[1], ZC, L).some((p) => p.some((x) => smod(x) === v));
+  return { K, L, G1, BETA, OMEGA, PK, SIG, sign, verify, zHolds };
 }
 
 // ------------------------------------------------------------------ the rows
@@ -365,16 +385,26 @@ function mldsaRows(name, log) {
   const nob = alg.sign(msg0, sk, { extraEntropy: false });
   if (!mine || hex(mine) !== hex(nob)) throw new Error(`${name}: the rebuilt signing loop differs from noble's sign`);
   const rows = [];
-  // the z rows: the first attempt per wanted ‖z‖∞ (messages in order, κ in order), every other check passed
-  const wants = { "z-valid": m.G1 - m.BETA - 1, "z-bound": m.G1 - m.BETA, "z-over": m.G1 - m.BETA + 1 };
+  // the z rows: the first attempt per wanted ‖z‖∞ (messages in order, κ in order), every other check passed; the
+  // refused values once per side (review F-2: a verifier that bounds one side only, or is off by one on the negative
+  // side of the encoding's asymmetric range, passes a row of the other side), the side a coefficient equal to ±‖z‖∞
+  const [vb, vo] = [m.G1 - m.BETA, m.G1 - m.BETA + 1];
+  const wants = {
+    "z-valid": [m.G1 - m.BETA - 1, 0],
+    "z-bound-pos": [vb, 1],
+    "z-bound-neg": [vb, -1],
+    "z-over-pos": [vo, 1],
+    "z-over-neg": [vo, -1],
+  };
   const found = {};
   let attempts = 0;
-  for (let i = 0; i < Z_MESSAGES && Object.keys(found).length < 3; i++) {
+  for (let i = 0; i < Z_MESSAGES && Object.keys(found).length < Object.keys(wants).length; i++) {
     const msg = seed(name, "z", String(i));
-    for (const [cls, v] of Object.entries(wants)) {
+    for (const [cls, [v, side]] of Object.entries(wants)) {
       if (found[cls]) continue;
       let at = 0x10000 / m.L;
-      const sig = m.sign(sk, msg, v, (idx, s) => s !== null && ((at = idx), true));
+      const hit = (idx, s) => s !== null && (side === 0 || m.zHolds(s, side * v)) && ((at = idx), true);
+      const sig = m.sign(sk, msg, v, hit);
       attempts += Math.floor(at);
       if (sig) found[cls] = { msg, sig, v };
     }
@@ -382,10 +412,12 @@ function mldsaRows(name, log) {
   for (const cls of Object.keys(wants))
     if (!found[cls])
       throw new Error(
-        `${name}: no ${cls} row (‖z‖∞ = ${wants[cls]}) within ${Z_MESSAGES} messages, ${attempts} attempts: to the owner`,
+        `${name}: no ${cls} row (‖z‖∞ = ${wants[cls][0]}) within ${Z_MESSAGES} messages, ${attempts} attempts: to the owner`,
       );
-  for (const [cls, f] of Object.entries(found))
+  for (const cls of Object.keys(wants)) {
+    const f = found[cls];
     rows.push(row(name, cls, cls === "z-valid" ? 1 : 0, "z-valid", cat(pk, f.sig, f.msg), { zInf: f.v }));
+  }
   log.push(`${name}: z rows after ${attempts} attempts`);
   // the hint rows: a signature with padding, a hint in its last polynomial and a polynomial with two hints
   let base = null;
@@ -478,8 +510,10 @@ function generate() {
       "||z||inf), hint-* rows as test_malformed_hints makes them; every 0 row is refused by its class's check alone. " +
       "Left out: a hint count above omega (a verifier without the count check reads the count bytes as indices, the " +
       "masks change and it refuses too, so no row on a real key shows that check missing; test_malformed_mldsa and " +
-      "test_malformed_hintCount keep it on the software path); the degenerate-key tests (A = 0, which no public key " +
-      "gives). external: the EIP-8355 cases and the rejected ACVP rows, none in the pure form of a 32-byte message " +
+      "test_malformed_hintCount keep it on the software path); a decreasing hint count, the same check's other half " +
+      "(a signature whose last non-empty polynomial holds one hint, at index 0, keeps every mask with its trailing " +
+      "counts lowered, so a verifier without the check accepts a second encoding; such a signature is too rare to " +
+      "generate, so no row); the degenerate-key tests (A = 0, which no public key gives). external: the EIP-8355 cases and the rejected ACVP rows, none in the pure form of a 32-byte message " +
       "(each source absent). Falcon: verify.json's wire rows at a 32-byte message (from), the m32-* ones its 32-byte " +
       "twins. UNAUDITED.",
     noble: pkg.version,
