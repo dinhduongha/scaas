@@ -14,6 +14,7 @@ test_sender_gate_probe_equals_deploybase (forge test --ffi). UNAUDITED."""
 import atexit
 import contextlib
 import io
+import json
 import os
 import shutil
 import socket
@@ -433,7 +434,8 @@ def deploy_sh_cases():
 
 # The stand-in forge of deploy_sh_batch_switch: a build runs the real forge; the simulation writes a plan of two
 # transactions; a DeploySend batch writes its receipts and counts itself (nothing is sent). After the step SWITCH_AT
-# names ("sim" or "batch1"), the URL's backend switches (the file SWITCH_FLAG).
+# names ("sim" or "batch1"), the URL's backend switches (the file SWITCH_FLAG, holding SWITCH_MODE: "down" fails the
+# block-0 read instead).
 STANDIN = r"""#!/usr/bin/env python3
 import json, os, sys
 a = sys.argv[1:]
@@ -458,7 +460,7 @@ else:
     open(os.environ["SEND_LOG"], "a").write(f"batch {lo}\n")
     step = f"batch{lo + 1}"
 if step == at:
-    open(os.environ["SWITCH_FLAG"], "w").close()
+    open(os.environ["SWITCH_FLAG"], "w").write(os.environ.get("SWITCH_MODE", ""))
 """
 
 
@@ -467,8 +469,9 @@ def deploy_sh_batch_switch():
     on one URL in front of two anvils of one chain id and two genesis blocks (a switching proxy), forge stood in past
     its builds (STANDIN): NET switching to the other genesis after the simulation is FORK_GATE_CHAIN before batch one,
     no batch run; after batch one, FORK_GATE_CHAIN before batch two, one batch run; in both arms (gen-1, through the
-    chain step, and UA_GEN_BOOK). The control: no switch, both batches run. CHAIN_UID is exported (the simulation's
-    word bound), a caller's other value refused before anything is sent."""
+    chain step, and UA_GEN_BOOK). The control: no switch, both batches run. A failed block-0 read before batch one
+    (review R4-2): FORK_GATE_READ, no batch run. CHAIN_UID is exported (the simulation's word bound), a caller's
+    other value refused before anything is sent."""
     if os.environ.get("FORK_GATE_ANVIL") != "1":
         print("skip deploy_sh_batch_switch: FORK_GATE_ANVIL=1 runs it (local)")
         return
@@ -488,7 +491,13 @@ def deploy_sh_batch_switch():
     class Proxy(http.server.BaseHTTPRequestHandler):
         def do_POST(self):  # noqa: N802
             body = self.rfile.read(int(self.headers["Content-Length"]))
-            to = ub if os.path.exists(flag) else ua
+            mode = open(flag).read() if os.path.exists(flag) else None
+            if mode == "down" and json.loads(body).get("params", [None])[:1] == ["0x0"]:
+                self.send_response(503)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            to = ub if mode == "" else ua
             req = urllib.request.Request(to, body, {"content-type": "application/json"})
             out = urllib.request.urlopen(req, timeout=60).read()
             self.send_response(200)
@@ -536,9 +545,16 @@ def deploy_sh_batch_switch():
                     assert rc != 0 and want in out, (case, out[-1500:])
                 else:
                     assert "FORK_GATE_CHAIN" not in out and "batch 2/2 ok" in out, (case, out[-1500:])
-        rc, out = _deploy_sh(
-            "evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, UA_GEN_BOOK="deployments/none-kp4.json")
-        )
+        for x in (flag, log):
+            if os.path.exists(x):
+                os.remove(x)
+        gen = {"UA_GEN_BOOK": "deployments/none-kp4.json"}
+        rc, out = _deploy_sh("evm", url, dict(base, SWITCH_AT="sim", SWITCH_MODE="down", **gen))
+        n = len(open(log).read().splitlines()) if os.path.exists(log) else 0
+        want = "FAIL FORK_GATE_READ: before batch 1/2 the RPC's chain id or block 0 read failed"
+        assert rc != 0 and want in out and "FORK_GATE_CHAIN" not in out and n == 0, (rc, n, out[-1500:])
+        os.remove(flag)
+        rc, out = _deploy_sh("evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, **gen))
         assert rc != 0 and "FAIL CHAIN_UID 0xabab" in out and "fork-gate" not in out, out[-800:]
         sh = open(DEPLOY_SH).read()
         assert 'export CHAIN_UID="$UID0"' in sh and sh.index('export CHAIN_UID="$UID0"') < sh.index(

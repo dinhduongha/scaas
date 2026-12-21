@@ -514,7 +514,7 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   the same name, before it takes the chain's uid (review E-9), and identifies its RPC against the gated pair before
   every attempt of a signed transaction, retries included (review E-12). `deploy.sh evm` exports `CHAIN_UID` (the
   gated pair's word, which the simulation then requires) and reads the chain id and block 0 again before each forge
-  batch, `FORK_GATE_CHAIN` on another pair (review A-11). These reads
+  batch, `FORK_GATE_CHAIN` on another pair, `FORK_GATE_READ` when either read fails (reviews A-11, R4-2). These reads
   do not close the window between a check and the send after it: an RPC that changes chain inside it is an untrusted
   RPC, under the rule of the spec's
   [§7](../superpowers/specs/2026-12-21-pq-kind-path.md#rpc-identity-window) (owner 2026-12-22). A missing probe
