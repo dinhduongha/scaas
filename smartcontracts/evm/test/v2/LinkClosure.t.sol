@@ -6,6 +6,7 @@ import {PqzPoolPermP2} from "../../src/pqz/pool/PqzPoolPermP2.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
@@ -519,6 +520,16 @@ contract LinkClosureTest is Test {
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
+    }
+
+    /// PWR-0018 obligation 2: `OpenFactoryLib` (the factory's own library, in no release's closure) creates, writes the
+    /// factory's index and emits since the creation engine moved into it, and still holds no SELFDESTRUCT, no CALLCODE
+    /// and no DELEGATECALL of its own (the same scan as above, on its deployed code).
+    function test_openFactoryLibOpcodes() public view {
+        (uint256 delegates, bool destruct, bool callcode) = _walk(address(OpenFactoryLib).code);
+        assertFalse(destruct, "OpenFactoryLib: SELFDESTRUCT");
+        assertFalse(callcode, "OpenFactoryLib: CALLCODE");
+        assertEq(delegates, 0, "OpenFactoryLib: DELEGATECALL count");
     }
 
     /// T66b §4.5 (M5), the opcode scan of every body module of every kind and of the DEX's D, on the deployed code

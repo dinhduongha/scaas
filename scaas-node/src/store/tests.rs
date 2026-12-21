@@ -525,6 +525,168 @@ async fn only_cancel_reaches_cancelled() {
     );
 }
 
+/// A send row of the lane (PWR-0014 step 4) for store job `parent`: namespace `~node`, tied by [`sends_ref`].
+fn send_row(parent: i64, nonce: i64) -> NewJob {
+    NewJob {
+        namespace: crate::submit::OWN_NAMESPACE.into(),
+        origin: Origin {
+            scope: "node".into(),
+            producer: LANE.into(),
+            key: format!("{nonce}:0x{nonce:064x}"),
+            generation: 0,
+        },
+        client_ref: Some(sends_ref(parent)),
+        chain_key: CHAIN.into(),
+        kind: "call".into(),
+        digest: None,
+        payload: b"{}".to_vec(),
+        payload_hash: [9; 32],
+        valid_until: 4_000_000_000,
+        lane_hint: Some(LANE.into()),
+        bus_scope: "restricted".into(),
+        private_window_secs: 0,
+    }
+}
+
+/// PWR-0014 step 4 (public wraps plan A7): a send row is journaled `queued -> leased -> signed` in one transaction only while
+/// its job is `leased` in it, so a cancel racing a send's journal ends either `cancelled` with zero sends or the row journaled
+/// and the cancel `TooLate` (the job unchanged); once every send row is settled the same cancel is accepted. A put-back marked
+/// `uncounted` writes `attempt_count - 1` (six of them leave a job `queued` at 0 attempts; control: a counted one is 1), and
+/// only `leased -> queued` takes the mark. The send count is the rows of the tie, read from the store.
+#[tokio::test]
+async fn public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt() {
+    let t = tmp();
+    let s = open_seeded(&t.url).await;
+    // the cancel first: cancelled, then no row is journaled
+    let first = leased_job(&s, "pw-a", 0x31).await;
+    assert!(matches!(
+        s.cancel(first.uid, 12).await.unwrap(),
+        Cancel::Cancelled(_)
+    ));
+    assert_eq!(
+        s.journal_send(
+            &send_row(first.uid, 0),
+            Some(first.uid),
+            LANE,
+            0,
+            "0xa0",
+            13
+        )
+        .await
+        .unwrap(),
+        None,
+        "a cancelled job journals no send"
+    );
+    assert!(s
+        .sends(CHAIN, &sends_ref(first.uid))
+        .await
+        .unwrap()
+        .is_empty());
+    // the journal first: the cancel is TOO_LATE, the job unchanged
+    let j = leased_job(&s, "pw-b", 0x32).await;
+    let row = s
+        .journal_send(&send_row(j.uid, 1), Some(j.uid), LANE, 1, "0xa1", 13)
+        .await
+        .unwrap()
+        .expect("journaled while leased");
+    let sent = s.job(row).await.unwrap().unwrap();
+    assert_eq!(
+        (sent.state, sent.outer_nonce, sent.tx_hash.as_deref()),
+        (Signed, Some(1), Some("0xa1"))
+    );
+    assert_eq!(s.journal_max(CHAIN, LANE).await.unwrap(), Some(1));
+    let states: Vec<String> = s
+        .job_events(0, 1000)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.job_uid == row)
+        .map(|e| e.state)
+        .collect();
+    assert_eq!(
+        states,
+        ["queued", "leased", "signed"],
+        "each an edge of the table"
+    );
+    assert!(matches!(
+        s.cancel(j.uid, 14).await.unwrap(),
+        Cancel::TooLate {
+            state: Leased,
+            published: false
+        }
+    ));
+    assert_eq!(
+        s.job(j.uid).await.unwrap().unwrap().state,
+        Leased,
+        "unchanged"
+    );
+    assert_eq!(s.sends(CHAIN, &sends_ref(j.uid)).await.unwrap().len(), 1);
+    // put back between sends, the send still broadcast: still TOO_LATE from `queued`
+    let back = Fields {
+        uncounted: true,
+        ..Default::default()
+    };
+    s.transition(row, Signed, Broadcast, &Fields::default(), 15)
+        .await
+        .unwrap();
+    assert!(matches!(
+        s.transition(j.uid, Leased, Queued, &back, 15)
+            .await
+            .unwrap(),
+        Transition::Ok { .. }
+    ));
+    assert!(matches!(
+        s.cancel(j.uid, 16).await.unwrap(),
+        Cancel::TooLate { state: Queued, .. }
+    ));
+    // settled: the cancel is accepted
+    s.transition(row, Broadcast, Mined, &Fields::default(), 17)
+        .await
+        .unwrap();
+    assert!(matches!(
+        s.cancel(j.uid, 18).await.unwrap(),
+        Cancel::Cancelled(_)
+    ));
+    // six put-backs that count no attempt; control: a counted one
+    let k = leased_job(&s, "pw-c", 0x33).await;
+    for n in 0..6 {
+        if n > 0 {
+            s.transition(k.uid, Queued, Leased, &lease(LANE), 20 + n)
+                .await
+                .unwrap();
+        }
+        s.transition(k.uid, Leased, Queued, &back, 20 + n)
+            .await
+            .unwrap();
+    }
+    let k = s.job(k.uid).await.unwrap().unwrap();
+    assert_eq!((k.state, k.attempt_count), (Queued, 0));
+    s.transition(k.uid, Queued, Leased, &lease(LANE), 30)
+        .await
+        .unwrap();
+    s.transition(k.uid, Leased, Queued, &Fields::default(), 31)
+        .await
+        .unwrap();
+    assert_eq!(
+        s.job(k.uid).await.unwrap().unwrap().attempt_count,
+        1,
+        "control"
+    );
+    s.transition(k.uid, Queued, Leased, &lease(LANE), 32)
+        .await
+        .unwrap();
+    assert!(matches!(
+        s.transition(k.uid, Leased, Dead, &back, 33).await,
+        Err(StoreError::Invalid(_))
+    ));
+    // a lane the store does not know: nothing journaled
+    assert!(s
+        .journal_send(&send_row(k.uid, 2), Some(k.uid), "0xee", 2, "0xa2", 34)
+        .await
+        .is_err());
+    assert_eq!(s.sends(CHAIN, &sends_ref(k.uid)).await.unwrap().len(), 0);
+}
+
 #[tokio::test]
 async fn journal_fields_only_on_their_transitions() {
     let t = tmp();

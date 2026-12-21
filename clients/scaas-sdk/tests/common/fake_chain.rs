@@ -129,7 +129,13 @@ pub struct Chain {
     pub gateway_gets: usize,
     /// what `eth_getTransactionCount` answers for every account (0 by default)
     pub tx_count: u64,
+    /// a test's own answer to a JSON-RPC request, asked first: `Some` answers it (`{"result": …}` or `{"error": …}`), `None`
+    /// leaves it to the fake (public wraps plan A8: answers that depend on a call's gas, sender and block)
+    pub on_rpc: Option<RpcHook>,
 }
+
+/// [`Chain::on_rpc`]: the chain and the whole request.
+pub type RpcHook = Arc<dyn Fn(&mut Chain, &Value) -> Option<Value> + Send + Sync>;
 
 impl Default for Chain {
     fn default() -> Self {
@@ -186,6 +192,7 @@ impl Default for Chain {
             storage_reads: HashMap::new(),
             gateway_gets: 0,
             tx_count: 0,
+            on_rpc: None,
         }
     }
 }
@@ -240,7 +247,7 @@ fn genesis_or(c: &Chain, h: &str) -> Option<u64> {
     }
 }
 
-fn number_of_hash(h: &str) -> Option<u64> {
+pub fn number_of_hash(h: &str) -> Option<u64> {
     if h == hash_of(0) {
         return Some(0);
     }
@@ -366,6 +373,13 @@ pub fn eip712_domain(name: &str, contract: &str, salt: &str) -> String {
 }
 
 fn rpc(c: &mut Chain, r: &Value) -> Value {
+    if let Some(h) = c.on_rpc.clone() {
+        if let Some(mut v) = h(c, r) {
+            v["jsonrpc"] = json!("2.0");
+            v["id"] = r["id"].clone();
+            return v;
+        }
+    }
     let p = &r["params"];
     let ok = |v: Value| json!({"jsonrpc": "2.0", "id": r["id"], "result": v});
     let err =

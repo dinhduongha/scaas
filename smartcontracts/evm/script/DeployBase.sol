@@ -512,6 +512,29 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _checkMeasuredGas(name, regular, state, _blockGasLimit());
     }
 
+    /// @notice Public wraps plan B6 (review E-4, Codex E-7): before a kind 3 / 5 release is sent, the release run once in a
+    ///         snapshot of this simulation (as `_measuredGas`, the broadcast paused, nothing of it sent) and its
+    ///         implementation asked both hooks (`PublishGuard.wrapHooks`): a release without them on a factory with the entry
+    ///         reverts `PUBLISH_WRAP_HOOKLESS` with its remedy, nothing sent. **UNAUDITED.**
+    function _requireWrapHooks(OpenFactory f, IOpenFactory.TokenKind kind, bytes memory code, bytes memory implArgs)
+        internal
+    {
+        if (uint8(kind) != 3 && uint8(kind) != 5) return;
+        (VmSafe.CallerMode mode, address sender,) = vm.readCallers();
+        bool broadcasting = mode == VmSafe.CallerMode.RecurrentBroadcast;
+        if (broadcasting) vm.stopBroadcast();
+        else sender = address(this);
+        // read before the prank: an argument's external call would take the prank, the deploy then the script's
+        bytes32 uid = f.chainUid();
+        uint256 snap = vm.snapshotState();
+        vm.prank(sender);
+        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, uid);
+        string memory refusal = PublishGuard.wrapHooks(address(f), uint8(kind), impl);
+        vm.revertToStateAndDelete(snap);
+        if (broadcasting) vm.startBroadcast(sender);
+        require(bytes(refusal).length == 0, string.concat(refusal, ": ", PublishGuard.remedy(refusal)));
+    }
+
     /// @notice The measured figures of each release the public gate passed: `[regular, state]`.
     mapping(string => uint256[2]) internal releaseGas;
 
@@ -658,6 +681,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         return false;
     }
 
+    /// @notice PWR-0016's self-check: a fresh factory's `publicWraps` answers six zeros (the native coin's, `address(0)`,
+    ///         as for any underlying); nothing is created.
+    function _publicWrapsNone(OpenFactory f) internal view {
+        address[6] memory w = f.publicWraps(address(0));
+        for (uint256 i; i < 6; ++i) {
+            require(w[i] == address(0), "PWR-0016: a fresh factory's publicWraps answers six zeros");
+        }
+    }
+
     /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib`) by CREATE2; when the deployer
     ///         is the registrar (plan 5g-Z2: only the factory deploys releases), env version 1 of `NORMAL` and of the DEX
     ///         (`_env`: the factory, `chain_uid`, the registry, the `SmartKeyAccount` implementation, Hedera, the linked
@@ -694,6 +726,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (register && !configureOnly) _writeDirectory(f, reg);
         vm.serializeAddress("deploy", "token_factory", address(f));
         vm.serializeAddress("deploy", "open_factory_lib", address(OpenFactoryLib)); // linked: in the factory's init code
+        // public wraps spec PWR-0016: the self-check of a fresh factory; no script creates a public wrap (the community does)
+        _publicWrapsNone(f);
         if (register && !configureOnly) {
             // the link closure of NormalToken's release (task 6; T66b §4.5: its body modules' link references): MtxPipelineLib,
             // which links HederaLib, and GovernanceLib (TradeLib's code is compiled into the module T)
@@ -1098,6 +1132,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _requireReleaseGas(
             name, address(f), abi.encodeCall(f.deployTokenImplementation, (kind, 1, 1, code, implArgs, f.chainUid()))
         );
+        _requireWrapHooks(f, kind, code, implArgs);
         address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
         _releaseRow(
             name,

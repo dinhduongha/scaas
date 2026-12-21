@@ -542,6 +542,7 @@ async fn wrap_order_amount_rounded_down_to_used() {
         batch: s(&m["batch"]),
         nonce: Some(s(&m["nonce"])),
         valid_until: s(&m["validUntil"]).parse().unwrap(),
+        underlying_fee_on_top: false,
     };
     let p = t.sdk.dex().prepare_wrap_order(req("1500")).await.unwrap();
     assert_eq!(
@@ -640,7 +641,24 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             batch: s(&m["batch"]),
             nonce: Some(s(&m["nonce"])),
             valid_until: s(&m["validUntil"]).parse().unwrap(),
+            underlying_fee_on_top: false,
         };
+        // PWR-0015: the client's fee-on-top record refuses the deposit with no request made; the control below prepares
+        let before = t.chain.lock().unwrap().requests.len();
+        let fee = WrapOrder {
+            underlying_fee_on_top: true,
+            ..req.clone()
+        };
+        assert_eq!(
+            code(dex.prepare_wrap_order(fee).await),
+            "UnderlyingFeeOnTop",
+            "{k}"
+        );
+        assert_eq!(
+            t.chain.lock().unwrap().requests.len(),
+            before,
+            "{k}: no request made"
+        );
         let p = dex.prepare_wrap_order(req.clone()).await.unwrap();
         assert_eq!(
             (p.id(), p.entry()),

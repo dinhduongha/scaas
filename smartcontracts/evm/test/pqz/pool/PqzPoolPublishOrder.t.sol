@@ -34,8 +34,12 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
     bytes internal constant BOUND = hex"0709d0b1"; // PqzKeyVerifier.PRECOMPILE()
     /// `OpenFactory`'s init and runtime code (the artifact's hex strings, library placeholders included) at the task's
     /// parent commit: the check is the release's, the factory does not move.
-    bytes32 internal constant FACTORY_INIT = 0x1c52e6aa821121805b13035155b96b1fc943aa8e3f318108a2bbe282a2f28760;
-    bytes32 internal constant FACTORY_RUNTIME = 0x8b3a5dee8b5e5ad9c551b734035693c40d5beab225a567dae0cb90bbbde1ed8f;
+    /// merged into public-wraps-build (2026-12-20): the factory of public wraps Part A (`createPublicWraps`), init 0x1c52e6aa…
+    /// -> 0x06644851…, runtime 0x8b3a5dee… -> 0xb7a8d017…; the pool task still moves no factory byte
+    /// public wraps review A-1 (01f5530ea, owner 2026-12-21: the implementation read before `gasleft()`): init 0x06644851…
+    /// -> 0x2cc347a7…, runtime 0xb7a8d017… -> 0xe97c9034…
+    bytes32 internal constant FACTORY_INIT = 0x2cc347a7e22d05a76c35d0133ace01d383416c5e15602598741ffb385f4b6d6d;
+    bytes32 internal constant FACTORY_RUNTIME = 0xe97c90340e83317ae6d05f5d92db649a9ffb54791e801f68898633e67ae3bf91;
 
     PqzPoolPrecompile internal pq;
     OpenFactory internal f;

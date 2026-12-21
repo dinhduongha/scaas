@@ -90,7 +90,7 @@ class ScaasSdk
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 733217679;
+  int get rustContentHash => -523540303;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -1620,6 +1620,11 @@ abstract class ScaasSdkApi extends BaseApi {
     required String chain,
   });
 
+  Future<PublicWrapsCreated> scaasSdkWalletWalletCreatePublicWraps({
+    required Wallet that,
+    required CreatePublicWraps req,
+  });
+
   Future<HistoryPage> scaasSdkWalletWalletHistory({
     required Wallet that,
     required String account,
@@ -1632,6 +1637,12 @@ abstract class ScaasSdkApi extends BaseApi {
     required Wallet that,
     required NativeKeyRef key,
     int? ss58Prefix,
+  });
+
+  Future<bool?> scaasSdkWalletWalletPoolOn({
+    required Wallet that,
+    required String chain,
+    required String token,
   });
 
   Future<ArcPrepared> scaasSdkWalletWalletPrepareAddReserve({
@@ -1737,6 +1748,12 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<ArcPrepared> scaasSdkWalletWalletPrepareWrapToUa({
     required Wallet that,
     required WrapToUa req,
+  });
+
+  Future<PublicWraps> scaasSdkWalletWalletPublicWraps({
+    required Wallet that,
+    required String chain,
+    required String underlying,
   });
 
   Future<String> scaasSdkWalletWalletSubmitNativeSend({
@@ -14085,6 +14102,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<PublicWrapsCreated> scaasSdkWalletWalletCreatePublicWraps({
+    required Wallet that,
+    required CreatePublicWraps req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWallet(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_create_public_wraps(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 299,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_public_wraps_created,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkWalletWalletCreatePublicWrapsConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkWalletWalletCreatePublicWrapsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Wallet_create_public_wraps",
+        argNames: ["that", "req"],
+      );
+
+  @override
   Future<HistoryPage> scaasSdkWalletWalletHistory({
     required Wallet that,
     required String account,
@@ -14107,7 +14163,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 299,
+            funcId: 300,
             port: port_,
           );
         },
@@ -14148,7 +14204,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 300,
+            funcId: 301,
             port: port_,
           );
         },
@@ -14171,6 +14227,46 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<bool?> scaasSdkWalletWalletPoolOn({
+    required Wallet that,
+    required String chain,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWallet(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 302,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_bool,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkWalletWalletPoolOnConstMeta,
+        argValues: [that, chain, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkWalletWalletPoolOnConstMeta => const TaskConstMeta(
+    debugName: "Wallet_pool_on",
+    argNames: ["that", "chain", "token"],
+  );
+
+  @override
   Future<ArcPrepared> scaasSdkWalletWalletPrepareAddReserve({
     required Wallet that,
     required AddReserve req,
@@ -14187,7 +14283,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 301,
+            funcId: 303,
             port: port_,
           );
         },
@@ -14227,7 +14323,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 302,
+            funcId: 304,
             port: port_,
           );
         },
@@ -14267,7 +14363,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 303,
+            funcId: 305,
             port: port_,
           );
         },
@@ -14307,7 +14403,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 304,
+            funcId: 306,
             port: port_,
           );
         },
@@ -14347,7 +14443,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 305,
+            funcId: 307,
             port: port_,
           );
         },
@@ -14387,7 +14483,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 306,
+            funcId: 308,
             port: port_,
           );
         },
@@ -14426,7 +14522,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 307,
+            funcId: 309,
             port: port_,
           );
         },
@@ -14466,7 +14562,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 308,
+            funcId: 310,
             port: port_,
           );
         },
@@ -14506,7 +14602,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 309,
+            funcId: 311,
             port: port_,
           );
         },
@@ -14546,7 +14642,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 310,
+            funcId: 312,
             port: port_,
           );
         },
@@ -14586,7 +14682,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 311,
+            funcId: 313,
             port: port_,
           );
         },
@@ -14626,7 +14722,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 312,
+            funcId: 314,
             port: port_,
           );
         },
@@ -14666,7 +14762,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 313,
+            funcId: 315,
             port: port_,
           );
         },
@@ -14706,7 +14802,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 314,
+            funcId: 316,
             port: port_,
           );
         },
@@ -14746,7 +14842,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 315,
+            funcId: 317,
             port: port_,
           );
         },
@@ -14786,7 +14882,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 316,
+            funcId: 318,
             port: port_,
           );
         },
@@ -14826,7 +14922,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 317,
+            funcId: 319,
             port: port_,
           );
         },
@@ -14866,7 +14962,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 318,
+            funcId: 320,
             port: port_,
           );
         },
@@ -14906,7 +15002,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 319,
+            funcId: 321,
             port: port_,
           );
         },
@@ -14946,7 +15042,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 320,
+            funcId: 322,
             port: port_,
           );
         },
@@ -14986,7 +15082,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 321,
+            funcId: 323,
             port: port_,
           );
         },
@@ -15010,6 +15106,47 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<PublicWraps> scaasSdkWalletWalletPublicWraps({
+    required Wallet that,
+    required String chain,
+    required String underlying,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWallet(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(underlying, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 324,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_public_wraps,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkWalletWalletPublicWrapsConstMeta,
+        argValues: [that, chain, underlying],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkWalletWalletPublicWrapsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Wallet_public_wraps",
+        argNames: ["that", "chain", "underlying"],
+      );
+
+  @override
   Future<String> scaasSdkWalletWalletSubmitNativeSend({
     required Wallet that,
     required NativeQuote q,
@@ -15026,7 +15163,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 322,
+            funcId: 325,
             port: port_,
           );
         },
@@ -15067,7 +15204,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 323,
+            funcId: 326,
             port: port_,
           );
         },
@@ -15100,7 +15237,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 324,
+            funcId: 327,
             port: port_,
           );
         },
@@ -15127,7 +15264,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 325,
+            funcId: 328,
           )!;
         },
         codec: SseCodec(
@@ -15157,7 +15294,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 326,
+            funcId: 329,
           )!;
         },
         codec: SseCodec(
@@ -15188,7 +15325,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 327,
+            funcId: 330,
           )!;
         },
         codec: SseCodec(
@@ -15227,7 +15364,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 328,
+            funcId: 331,
           )!;
         },
         codec: SseCodec(
@@ -15257,7 +15394,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 329,
+            funcId: 332,
           )!;
         },
         codec: SseCodec(
@@ -15291,7 +15428,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 330,
+            funcId: 333,
           )!;
         },
         codec: SseCodec(
@@ -15321,7 +15458,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 331,
+            funcId: 334,
           )!;
         },
         codec: SseCodec(
@@ -15354,7 +15491,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 332,
+            funcId: 335,
           )!;
         },
         codec: SseCodec(
@@ -15388,7 +15525,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 333,
+            funcId: 336,
             port: port_,
           );
         },
@@ -15417,7 +15554,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 334,
+            funcId: 337,
           )!;
         },
         codec: SseCodec(
@@ -15443,7 +15580,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 335,
+            funcId: 338,
             port: port_,
           );
         },
@@ -15470,7 +15607,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 336,
+            funcId: 339,
             port: port_,
           );
         },
@@ -15498,7 +15635,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 337,
+            funcId: 340,
             port: port_,
           );
         },
@@ -15532,7 +15669,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 338,
+            funcId: 341,
           )!;
         },
         codec: SseCodec(
@@ -15562,7 +15699,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 339,
+            funcId: 342,
           )!;
         },
         codec: SseCodec(
@@ -15592,7 +15729,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 340,
+            funcId: 343,
           )!;
         },
         codec: SseCodec(
@@ -15624,7 +15761,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 341,
+            funcId: 344,
           )!;
         },
         codec: SseCodec(
@@ -15651,7 +15788,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 342,
+            funcId: 345,
             port: port_,
           );
         },
@@ -15679,7 +15816,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 343,
+            funcId: 346,
           )!;
         },
         codec: SseCodec(
@@ -15707,7 +15844,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 344,
+            funcId: 347,
           )!;
         },
         codec: SseCodec(
@@ -15734,7 +15871,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 345,
+            funcId: 348,
             port: port_,
           );
         },
@@ -15761,7 +15898,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 346,
+            funcId: 349,
             port: port_,
           );
         },
@@ -15788,7 +15925,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 347,
+            funcId: 350,
           )!;
         },
         codec: SseCodec(
@@ -15819,7 +15956,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 348,
+            funcId: 351,
             port: port_,
           );
         },
@@ -15850,7 +15987,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 349,
+            funcId: 352,
             port: port_,
           );
         },
@@ -15883,7 +16020,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 350,
+            funcId: 353,
             port: port_,
           );
         },
@@ -15915,7 +16052,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 351,
+            funcId: 354,
             port: port_,
           );
         },
@@ -15943,7 +16080,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 352,
+            funcId: 355,
             port: port_,
           );
         },
@@ -15984,7 +16121,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 353,
+            funcId: 356,
           )!;
         },
         codec: SseCodec(
@@ -16017,7 +16154,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 354,
+            funcId: 357,
           )!;
         },
         codec: SseCodec(
@@ -16047,7 +16184,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 355,
+            funcId: 358,
           )!;
         },
         codec: SseCodec(
@@ -16073,7 +16210,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 356,
+            funcId: 359,
             port: port_,
           );
         },
@@ -16103,7 +16240,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 357,
+            funcId: 360,
           )!;
         },
         codec: SseCodec(
@@ -16138,7 +16275,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 358,
+            funcId: 361,
           )!;
         },
         codec: SseCodec(
@@ -16228,7 +16365,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 359,
+            funcId: 362,
             port: port_,
           );
         },
@@ -16290,7 +16427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 360,
+            funcId: 363,
             port: port_,
           );
         },
@@ -16320,7 +16457,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 361,
+            funcId: 364,
             port: port_,
           );
         },
@@ -16354,7 +16491,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 362,
+            funcId: 365,
             port: port_,
           );
         },
@@ -16385,7 +16522,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 363,
+            funcId: 366,
             port: port_,
           );
         },
@@ -16419,7 +16556,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 364,
+            funcId: 367,
           )!;
         },
         codec: SseCodec(
@@ -16446,7 +16583,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 365,
+            funcId: 368,
             port: port_,
           );
         },
@@ -16552,7 +16689,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 366,
+            funcId: 369,
             port: port_,
           );
         },
@@ -16621,7 +16758,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 367,
+            funcId: 370,
           )!;
         },
         codec: SseCodec(
@@ -16651,7 +16788,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 368,
+            funcId: 371,
           )!;
         },
         codec: SseCodec(
@@ -16678,7 +16815,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 369,
+            funcId: 372,
           )!;
         },
         codec: SseCodec(
@@ -16715,7 +16852,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 370,
+            funcId: 373,
             port: port_,
           );
         },
@@ -16746,7 +16883,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 371,
+            funcId: 374,
             port: port_,
           );
         },
@@ -16776,7 +16913,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 372,
+            funcId: 375,
             port: port_,
           );
         },
@@ -16808,7 +16945,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 373,
+            funcId: 376,
             port: port_,
           );
         },
@@ -16836,7 +16973,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 374,
+            funcId: 377,
             port: port_,
           );
         },
@@ -18436,8 +18573,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   AddReserve dco_decode_add_reserve(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return AddReserve(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -18445,7 +18582,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[3]),
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
-      envelope: dco_decode_envelope(arr[6]),
+      underlyingFeeOnTop: dco_decode_bool(arr[6]),
+      envelope: dco_decode_envelope(arr[7]),
     );
   }
 
@@ -18688,6 +18826,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
   Burn dco_decode_box_autoadd_burn(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_burn(raw);
@@ -18799,6 +18943,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   CreatePasskeyKey dco_decode_box_autoadd_create_passkey_key(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_create_passkey_key(raw);
+  }
+
+  @protected
+  CreatePublicWraps dco_decode_box_autoadd_create_public_wraps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_create_public_wraps(raw);
   }
 
   @protected
@@ -18991,6 +19141,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   NativeSend dco_decode_box_autoadd_native_send(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_native_send(raw);
+  }
+
+  @protected
+  NotNow dco_decode_box_autoadd_not_now(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_not_now(raw);
+  }
+
+  @protected
+  NotPossible dco_decode_box_autoadd_not_possible(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_not_possible(raw);
   }
 
   @protected
@@ -20032,6 +20194,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  CreatePublicWraps dco_decode_create_public_wraps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return CreatePublicWraps(
+      chain: dco_decode_String(arr[0]),
+      underlying: dco_decode_String(arr[1]),
+      wrapKind: dco_decode_wrap_kind(arr[2]),
+      payer: dco_decode_key_ref(arr[3]),
+      underlyingFeeOnTop: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
   CreateSeKey dco_decode_create_se_key(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -21009,6 +21186,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<PublicWrapFacts> dco_decode_list_public_wrap_facts(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_public_wrap_facts).toList();
+  }
+
+  @protected
+  List<PublicWrapWarning> dco_decode_list_public_wrap_warning(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_public_wrap_warning).toList();
+  }
+
+  @protected
   List<ReviewField> dco_decode_list_review_field(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_review_field).toList();
@@ -21324,6 +21513,48 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  NotNow dco_decode_not_now(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return NotNow_RelayLimit();
+      case 1:
+        return NotNow_NotYet(publicFrom: dco_decode_u_64(raw[1]));
+      case 2:
+        return NotNow_Deprecated();
+      case 3:
+        return NotNow_KindDisabled();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  NotPossible dco_decode_not_possible(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return NotPossible_Decimals();
+      case 1:
+        return NotPossible_NoRelease();
+      case 2:
+        return NotPossible_NoHook();
+      case 3:
+        return NotPossible_NoPrecompile();
+      case 4:
+        return NotPossible_NoPool();
+      case 5:
+        return NotPossible_NoKeyKind();
+      case 6:
+        return NotPossible_NotPqzl();
+      case 7:
+        return NotPossible_UnderlyingRefused(error: dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
   OpItem dco_decode_op_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -21430,6 +21661,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   AuthError? dco_decode_opt_box_autoadd_auth_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_auth_error(raw);
+  }
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
   }
 
   @protected
@@ -22011,8 +22248,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzWrapShield dco_decode_pqz_wrap_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return PqzWrapShield(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -22021,7 +22258,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amountIn: dco_decode_String(arr[5]),
       toUa: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -22083,6 +22321,106 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  PublicWrapFacts dco_decode_public_wrap_facts(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    return PublicWrapFacts(
+      wrap: dco_decode_String(arr[0]),
+      wrapKind: dco_decode_wrap_kind(arr[1]),
+      d: dco_decode_u_8(arr[2]),
+      underlying: dco_decode_String(arr[3]),
+      label: dco_decode_opt_String(arr[4]),
+      creatorId: dco_decode_String(arr[5]),
+      adminZero: dco_decode_bool(arr[6]),
+      features: dco_decode_String(arr[7]),
+      rateNum: dco_decode_String(arr[8]),
+      rateDen: dco_decode_String(arr[9]),
+      rescueTo: dco_decode_String(arr[10]),
+      poolOn: dco_decode_bool(arr[11]),
+      version: dco_decode_u_64(arr[12]),
+      deprecated: dco_decode_bool(arr[13]),
+      classical: dco_decode_bool(arr[14]),
+      warnings: dco_decode_list_public_wrap_warning(arr[15]),
+    );
+  }
+
+  @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PublicWrapPlaces(
+      d0: dco_decode_opt_String(arr[0]),
+      d2: dco_decode_opt_String(arr[1]),
+      d6: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  PublicWrapResult dco_decode_public_wrap_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PublicWrapResult_Exists(address: dco_decode_String(raw[1]));
+      case 1:
+        return PublicWrapResult_Created(address: dco_decode_String(raw[1]));
+      case 2:
+        return PublicWrapResult_NotPossible(
+          reason: dco_decode_box_autoadd_not_possible(raw[1]),
+        );
+      case 3:
+        return PublicWrapResult_NotNow(
+          reason: dco_decode_box_autoadd_not_now(raw[1]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PublicWrapWarning dco_decode_public_wrap_warning(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PublicWrapWarning.values[raw as int];
+  }
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return PublicWraps(
+      underlying: dco_decode_String(arr[0]),
+      zether: dco_decode_public_wrap_places(arr[1]),
+      pqz: dco_decode_public_wrap_places(arr[2]),
+      decimals: dco_decode_opt_box_autoadd_u_8(arr[3]),
+      defaultKind: dco_decode_wrap_kind(arr[4]),
+      defaultD: dco_decode_u_8(arr[5]),
+      defaultReason: dco_decode_String(arr[6]),
+      facts: dco_decode_list_public_wrap_facts(arr[7]),
+    );
+  }
+
+  @protected
+  PublicWrapsCreated dco_decode_public_wraps_created(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PublicWrapsCreated(
+      wrapKind: dco_decode_wrap_kind(arr[0]),
+      d0: dco_decode_public_wrap_result(arr[1]),
+      d2: dco_decode_public_wrap_result(arr[2]),
+      d6: dco_decode_public_wrap_result(arr[3]),
+      sends: dco_decode_list_String(arr[4]),
+      ops: dco_decode_list_String(arr[5]),
+    );
   }
 
   @protected
@@ -22949,8 +23287,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   UaCreateToken dco_decode_ua_create_token(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return UaCreateToken(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -22960,8 +23298,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       version: dco_decode_String(arr[5]),
       salt: dco_decode_String(arr[6]),
       config: dco_decode_String(arr[7]),
-      chainUid: dco_decode_opt_String(arr[8]),
-      envelope: dco_decode_envelope(arr[9]),
+      pool: dco_decode_opt_String(arr[8]),
+      chainUid: dco_decode_opt_String(arr[9]),
+      envelope: dco_decode_envelope(arr[10]),
     );
   }
 
@@ -24051,24 +24390,31 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Wrap dco_decode_wrap(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return Wrap(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
       contract: dco_decode_String(arr[2]),
       batch: dco_decode_String(arr[3]),
       amount: dco_decode_String(arr[4]),
-      envelope: dco_decode_envelope(arr[5]),
+      underlyingFeeOnTop: dco_decode_bool(arr[5]),
+      envelope: dco_decode_envelope(arr[6]),
     );
+  }
+
+  @protected
+  WrapKind dco_decode_wrap_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WrapKind.values[raw as int];
   }
 
   @protected
   WrapLeg dco_decode_wrap_leg(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return WrapLeg(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24076,7 +24422,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[3]),
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
-      envelope: dco_decode_envelope(arr[6]),
+      underlyingFeeOnTop: dco_decode_bool(arr[6]),
+      envelope: dco_decode_envelope(arr[7]),
     );
   }
 
@@ -24084,8 +24431,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WrapOrder dco_decode_wrap_order(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return WrapOrder(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24101,6 +24448,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: dco_decode_String(arr[11]),
       nonce: dco_decode_opt_String(arr[12]),
       validUntil: dco_decode_u_64(arr[13]),
+      underlyingFeeOnTop: dco_decode_bool(arr[14]),
     );
   }
 
@@ -24130,8 +24478,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WrapToUa dco_decode_wrap_to_ua(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return WrapToUa(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24140,7 +24488,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
       to: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -24379,8 +24728,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ZetherWrapShield dco_decode_zether_wrap_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return ZetherWrapShield(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24389,7 +24738,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: dco_decode_String(arr[4]),
       amountIn: dco_decode_String(arr[5]),
       toUa: dco_decode_String(arr[6]),
-      envelope: dco_decode_envelope(arr[7]),
+      underlyingFeeOnTop: dco_decode_bool(arr[7]),
+      envelope: dco_decode_envelope(arr[8]),
     );
   }
 
@@ -25506,6 +25856,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return AddReserve(
       signer: var_signer,
@@ -25514,6 +25865,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       underlying: var_underlying,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -25756,6 +26108,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
+  }
+
+  @protected
   Burn sse_decode_box_autoadd_burn(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_burn(deserializer));
@@ -25875,6 +26233,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_create_passkey_key(deserializer));
+  }
+
+  @protected
+  CreatePublicWraps sse_decode_box_autoadd_create_public_wraps(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_create_public_wraps(deserializer));
   }
 
   @protected
@@ -26099,6 +26465,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   NativeSend sse_decode_box_autoadd_native_send(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_native_send(deserializer));
+  }
+
+  @protected
+  NotNow sse_decode_box_autoadd_not_now(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_not_now(deserializer));
+  }
+
+  @protected
+  NotPossible sse_decode_box_autoadd_not_possible(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_not_possible(deserializer));
   }
 
   @protected
@@ -27298,6 +27678,25 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_seed = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     return CreatePasskeyKey(seed: var_seed, name: var_name);
+  }
+
+  @protected
+  CreatePublicWraps sse_decode_create_public_wraps(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chain = sse_decode_String(deserializer);
+    var var_underlying = sse_decode_String(deserializer);
+    var var_wrapKind = sse_decode_wrap_kind(deserializer);
+    var var_payer = sse_decode_key_ref(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
+    return CreatePublicWraps(
+      chain: var_chain,
+      underlying: var_underlying,
+      wrapKind: var_wrapKind,
+      payer: var_payer,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
+    );
   }
 
   @protected
@@ -28527,6 +28926,34 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<PublicWrapFacts> sse_decode_list_public_wrap_facts(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PublicWrapFacts>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_public_wrap_facts(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PublicWrapWarning> sse_decode_list_public_wrap_warning(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PublicWrapWarning>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_public_wrap_warning(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<ReviewField> sse_decode_list_review_field(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -28889,6 +29316,54 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  NotNow sse_decode_not_now(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return NotNow_RelayLimit();
+      case 1:
+        var var_publicFrom = sse_decode_u_64(deserializer);
+        return NotNow_NotYet(publicFrom: var_publicFrom);
+      case 2:
+        return NotNow_Deprecated();
+      case 3:
+        return NotNow_KindDisabled();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  NotPossible sse_decode_not_possible(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return NotPossible_Decimals();
+      case 1:
+        return NotPossible_NoRelease();
+      case 2:
+        return NotPossible_NoHook();
+      case 3:
+        return NotPossible_NoPrecompile();
+      case 4:
+        return NotPossible_NoPool();
+      case 5:
+        return NotPossible_NoKeyKind();
+      case 6:
+        return NotPossible_NotPqzl();
+      case 7:
+        var var_error = sse_decode_String(deserializer);
+        return NotPossible_UnderlyingRefused(error: var_error);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   OpItem sse_decode_op_item(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_op = sse_decode_String(deserializer);
@@ -29027,6 +29502,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_auth_error(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
     } else {
       return null;
     }
@@ -29842,6 +30328,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amountIn = sse_decode_String(deserializer);
     var var_toUa = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return PqzWrapShield(
       signer: var_signer,
@@ -29851,6 +30338,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amountIn: var_amountIn,
       toUa: var_toUa,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -29924,6 +30412,130 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  PublicWrapFacts sse_decode_public_wrap_facts(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_wrap = sse_decode_String(deserializer);
+    var var_wrapKind = sse_decode_wrap_kind(deserializer);
+    var var_d = sse_decode_u_8(deserializer);
+    var var_underlying = sse_decode_String(deserializer);
+    var var_label = sse_decode_opt_String(deserializer);
+    var var_creatorId = sse_decode_String(deserializer);
+    var var_adminZero = sse_decode_bool(deserializer);
+    var var_features = sse_decode_String(deserializer);
+    var var_rateNum = sse_decode_String(deserializer);
+    var var_rateDen = sse_decode_String(deserializer);
+    var var_rescueTo = sse_decode_String(deserializer);
+    var var_poolOn = sse_decode_bool(deserializer);
+    var var_version = sse_decode_u_64(deserializer);
+    var var_deprecated = sse_decode_bool(deserializer);
+    var var_classical = sse_decode_bool(deserializer);
+    var var_warnings = sse_decode_list_public_wrap_warning(deserializer);
+    return PublicWrapFacts(
+      wrap: var_wrap,
+      wrapKind: var_wrapKind,
+      d: var_d,
+      underlying: var_underlying,
+      label: var_label,
+      creatorId: var_creatorId,
+      adminZero: var_adminZero,
+      features: var_features,
+      rateNum: var_rateNum,
+      rateDen: var_rateDen,
+      rescueTo: var_rescueTo,
+      poolOn: var_poolOn,
+      version: var_version,
+      deprecated: var_deprecated,
+      classical: var_classical,
+      warnings: var_warnings,
+    );
+  }
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_d0 = sse_decode_opt_String(deserializer);
+    var var_d2 = sse_decode_opt_String(deserializer);
+    var var_d6 = sse_decode_opt_String(deserializer);
+    return PublicWrapPlaces(d0: var_d0, d2: var_d2, d6: var_d6);
+  }
+
+  @protected
+  PublicWrapResult sse_decode_public_wrap_result(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_address = sse_decode_String(deserializer);
+        return PublicWrapResult_Exists(address: var_address);
+      case 1:
+        var var_address = sse_decode_String(deserializer);
+        return PublicWrapResult_Created(address: var_address);
+      case 2:
+        var var_reason = sse_decode_box_autoadd_not_possible(deserializer);
+        return PublicWrapResult_NotPossible(reason: var_reason);
+      case 3:
+        var var_reason = sse_decode_box_autoadd_not_now(deserializer);
+        return PublicWrapResult_NotNow(reason: var_reason);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PublicWrapWarning sse_decode_public_wrap_warning(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PublicWrapWarning.values[inner];
+  }
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_underlying = sse_decode_String(deserializer);
+    var var_zether = sse_decode_public_wrap_places(deserializer);
+    var var_pqz = sse_decode_public_wrap_places(deserializer);
+    var var_decimals = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_defaultKind = sse_decode_wrap_kind(deserializer);
+    var var_defaultD = sse_decode_u_8(deserializer);
+    var var_defaultReason = sse_decode_String(deserializer);
+    var var_facts = sse_decode_list_public_wrap_facts(deserializer);
+    return PublicWraps(
+      underlying: var_underlying,
+      zether: var_zether,
+      pqz: var_pqz,
+      decimals: var_decimals,
+      defaultKind: var_defaultKind,
+      defaultD: var_defaultD,
+      defaultReason: var_defaultReason,
+      facts: var_facts,
+    );
+  }
+
+  @protected
+  PublicWrapsCreated sse_decode_public_wraps_created(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_wrapKind = sse_decode_wrap_kind(deserializer);
+    var var_d0 = sse_decode_public_wrap_result(deserializer);
+    var var_d2 = sse_decode_public_wrap_result(deserializer);
+    var var_d6 = sse_decode_public_wrap_result(deserializer);
+    var var_sends = sse_decode_list_String(deserializer);
+    var var_ops = sse_decode_list_String(deserializer);
+    return PublicWrapsCreated(
+      wrapKind: var_wrapKind,
+      d0: var_d0,
+      d2: var_d2,
+      d6: var_d6,
+      sends: var_sends,
+      ops: var_ops,
+    );
   }
 
   @protected
@@ -30937,6 +31549,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_version = sse_decode_String(deserializer);
     var var_salt = sse_decode_String(deserializer);
     var var_config = sse_decode_String(deserializer);
+    var var_pool = sse_decode_opt_String(deserializer);
     var var_chainUid = sse_decode_opt_String(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return UaCreateToken(
@@ -30948,6 +31561,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       version: var_version,
       salt: var_salt,
       config: var_config,
+      pool: var_pool,
       chainUid: var_chainUid,
       envelope: var_envelope,
     );
@@ -32350,6 +32964,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_contract = sse_decode_String(deserializer);
     var var_batch = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return Wrap(
       signer: var_signer,
@@ -32357,8 +32972,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       contract: var_contract,
       batch: var_batch,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
+  }
+
+  @protected
+  WrapKind sse_decode_wrap_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return WrapKind.values[inner];
   }
 
   @protected
@@ -32370,6 +32993,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return WrapLeg(
       signer: var_signer,
@@ -32378,6 +33002,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       underlying: var_underlying,
       amount: var_amount,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -32399,6 +33024,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_batch = sse_decode_String(deserializer);
     var var_nonce = sse_decode_opt_String(deserializer);
     var var_validUntil = sse_decode_u_64(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     return WrapOrder(
       signer: var_signer,
       chain: var_chain,
@@ -32414,6 +33040,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       batch: var_batch,
       nonce: var_nonce,
       validUntil: var_validUntil,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
     );
   }
 
@@ -32458,6 +33085,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amount = sse_decode_String(deserializer);
     var var_to = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return WrapToUa(
       signer: var_signer,
@@ -32467,6 +33095,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amount: var_amount,
       to: var_to,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -32781,6 +33410,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_underlying = sse_decode_String(deserializer);
     var var_amountIn = sse_decode_String(deserializer);
     var var_toUa = sse_decode_String(deserializer);
+    var var_underlyingFeeOnTop = sse_decode_bool(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
     return ZetherWrapShield(
       signer: var_signer,
@@ -32790,6 +33420,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       underlying: var_underlying,
       amountIn: var_amountIn,
       toUa: var_toUa,
+      underlyingFeeOnTop: var_underlyingFeeOnTop,
       envelope: var_envelope,
     );
   }
@@ -34137,6 +34768,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -34375,6 +35007,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_burn(Burn self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_burn(self, serializer);
@@ -34510,6 +35148,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_create_passkey_key(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_create_public_wraps(
+    CreatePublicWraps self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_create_public_wraps(self, serializer);
   }
 
   @protected
@@ -34780,6 +35427,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_native_send(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_not_now(NotNow self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_not_now(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_not_possible(
+    NotPossible self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_not_possible(self, serializer);
   }
 
   @protected
@@ -36074,6 +36736,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_create_public_wraps(
+    CreatePublicWraps self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.underlying, serializer);
+    sse_encode_wrap_kind(self.wrapKind, serializer);
+    sse_encode_key_ref(self.payer, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
+  }
+
+  @protected
   void sse_encode_create_se_key(CreateSeKey self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.seed, serializer);
@@ -37105,6 +37780,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_list_public_wrap_facts(
+    List<PublicWrapFacts> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_public_wrap_facts(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_public_wrap_warning(
+    List<PublicWrapWarning> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_public_wrap_warning(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_review_field(
     List<ReviewField> self,
     SseSerializer serializer,
@@ -37390,6 +38089,46 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_not_now(NotNow self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case NotNow_RelayLimit():
+        sse_encode_i_32(0, serializer);
+      case NotNow_NotYet(publicFrom: final publicFrom):
+        sse_encode_i_32(1, serializer);
+        sse_encode_u_64(publicFrom, serializer);
+      case NotNow_Deprecated():
+        sse_encode_i_32(2, serializer);
+      case NotNow_KindDisabled():
+        sse_encode_i_32(3, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_not_possible(NotPossible self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case NotPossible_Decimals():
+        sse_encode_i_32(0, serializer);
+      case NotPossible_NoRelease():
+        sse_encode_i_32(1, serializer);
+      case NotPossible_NoHook():
+        sse_encode_i_32(2, serializer);
+      case NotPossible_NoPrecompile():
+        sse_encode_i_32(3, serializer);
+      case NotPossible_NoPool():
+        sse_encode_i_32(4, serializer);
+      case NotPossible_NoKeyKind():
+        sse_encode_i_32(5, serializer);
+      case NotPossible_NotPqzl():
+        sse_encode_i_32(6, serializer);
+      case NotPossible_UnderlyingRefused(error: final error):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(error, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_op_item(OpItem self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.op, serializer);
@@ -37523,6 +38262,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_auth_error(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
     }
   }
 
@@ -38202,6 +38951,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amountIn, serializer);
     sse_encode_String(self.toUa, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -38254,6 +39004,99 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       case ProfileUnlock_Platform():
         sse_encode_i_32(1, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_public_wrap_facts(
+    PublicWrapFacts self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.wrap, serializer);
+    sse_encode_wrap_kind(self.wrapKind, serializer);
+    sse_encode_u_8(self.d, serializer);
+    sse_encode_String(self.underlying, serializer);
+    sse_encode_opt_String(self.label, serializer);
+    sse_encode_String(self.creatorId, serializer);
+    sse_encode_bool(self.adminZero, serializer);
+    sse_encode_String(self.features, serializer);
+    sse_encode_String(self.rateNum, serializer);
+    sse_encode_String(self.rateDen, serializer);
+    sse_encode_String(self.rescueTo, serializer);
+    sse_encode_bool(self.poolOn, serializer);
+    sse_encode_u_64(self.version, serializer);
+    sse_encode_bool(self.deprecated, serializer);
+    sse_encode_bool(self.classical, serializer);
+    sse_encode_list_public_wrap_warning(self.warnings, serializer);
+  }
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.d0, serializer);
+    sse_encode_opt_String(self.d2, serializer);
+    sse_encode_opt_String(self.d6, serializer);
+  }
+
+  @protected
+  void sse_encode_public_wrap_result(
+    PublicWrapResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PublicWrapResult_Exists(address: final address):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(address, serializer);
+      case PublicWrapResult_Created(address: final address):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(address, serializer);
+      case PublicWrapResult_NotPossible(reason: final reason):
+        sse_encode_i_32(2, serializer);
+        sse_encode_box_autoadd_not_possible(reason, serializer);
+      case PublicWrapResult_NotNow(reason: final reason):
+        sse_encode_i_32(3, serializer);
+        sse_encode_box_autoadd_not_now(reason, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_public_wrap_warning(
+    PublicWrapWarning self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.underlying, serializer);
+    sse_encode_public_wrap_places(self.zether, serializer);
+    sse_encode_public_wrap_places(self.pqz, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.decimals, serializer);
+    sse_encode_wrap_kind(self.defaultKind, serializer);
+    sse_encode_u_8(self.defaultD, serializer);
+    sse_encode_String(self.defaultReason, serializer);
+    sse_encode_list_public_wrap_facts(self.facts, serializer);
+  }
+
+  @protected
+  void sse_encode_public_wraps_created(
+    PublicWrapsCreated self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_wrap_kind(self.wrapKind, serializer);
+    sse_encode_public_wrap_result(self.d0, serializer);
+    sse_encode_public_wrap_result(self.d2, serializer);
+    sse_encode_public_wrap_result(self.d6, serializer);
+    sse_encode_list_String(self.sends, serializer);
+    sse_encode_list_String(self.ops, serializer);
   }
 
   @protected
@@ -38960,6 +39803,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.version, serializer);
     sse_encode_String(self.salt, serializer);
     sse_encode_String(self.config, serializer);
+    sse_encode_opt_String(self.pool, serializer);
     sse_encode_opt_String(self.chainUid, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
@@ -39876,7 +40720,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.contract, serializer);
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
+  }
+
+  @protected
+  void sse_encode_wrap_kind(WrapKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -39888,6 +40739,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -39908,6 +40760,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.batch, serializer);
     sse_encode_opt_String(self.nonce, serializer);
     sse_encode_u_64(self.validUntil, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
   }
 
   @protected
@@ -39940,6 +40793,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amount, serializer);
     sse_encode_String(self.to, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 
@@ -40155,6 +41009,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.underlying, serializer);
     sse_encode_String(self.amountIn, serializer);
     sse_encode_String(self.toUa, serializer);
+    sse_encode_bool(self.underlyingFeeOnTop, serializer);
     sse_encode_envelope(self.envelope, serializer);
   }
 }
@@ -42982,6 +43837,19 @@ class WalletImpl extends RustOpaque implements Wallet {
         chain: chain,
       );
 
+  /// Makes the public wraps of `underlying` of `wrap_kind` that can be made (PWR-0005's loop, PWR-0013's direct send): read;
+  /// simulate at the direct-send limit from the payer (its step-down on out of gas or an empty revert); on a simulated
+  /// `PublicWrapsComplete` the places of the read made with that simulation; else send, wait for the receipt, again, three sends
+  /// at most. `UnderlyingFeeOnTop` (the request's record, nothing built); a named revert as PWR-0015's result, or verbatim
+  /// (`Revert`); `PublicWrapsUnfinished` when a send reverted and the next simulation is not complete, three sends were made
+  /// and something is still to make, or a receipt did not come.
+  Future<PublicWrapsCreated> createPublicWraps({
+    required CreatePublicWraps req,
+  }) => ScaasSdk.instance.api.scaasSdkWalletWalletCreatePublicWraps(
+    that: this,
+    req: req,
+  );
+
   /// The history of `account` (a `0x` 20-byte address or a `0x` 32-byte UA) on `chain`: one span window per call, at or
   /// below the chain profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
   /// cursor: a hidden set's account may be read). `ChainUnknown`, `ChainProfileMismatch`, `Argument` (`limit` 0, a bad id).
@@ -43008,6 +43876,18 @@ class WalletImpl extends RustOpaque implements Wallet {
     key: key,
     ss58Prefix: ss58Prefix,
   );
+
+  /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): the chain profile's factory's
+  /// `infoOf(token)` record; `None` for a record of another class or a kind with no pool (not 2–5 or 10–13), no `poolOn()`
+  /// call made; else `poolOn()`, read at the same final block through the node list. A failed read is its error
+  /// (`EndpointAllFailed`, `EndpointNoMajority`), never "off". `ChainUnknown`, `Argument` (no factory, a bad address, an
+  /// address the factory has no record of: `contractClass` 0).
+  Future<bool?> poolOn({required String chain, required String token}) =>
+      ScaasSdk.instance.api.scaasSdkWalletWalletPoolOn(
+        that: this,
+        chain: chain,
+        token: token,
+      );
 
   ///Prepares `AddReserve` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareAddReserve({required AddReserve req}) => ScaasSdk
@@ -43138,6 +44018,20 @@ class WalletImpl extends RustOpaque implements Wallet {
       .instance
       .api
       .scaasSdkWalletWalletPrepareWrapToUa(that: this, req: req);
+
+  /// The public wraps of `underlying` on `chain` (PWR-0015): the six places by name, each checked against PWR-0004's address;
+  /// the pair `(wrap_kind, d)` the SDK names with its reason; the facts and warnings of each wrap there. Through the chain's
+  /// node list (the chain profile's policy; under `strict_majority` one agreed read at one block). `ChainUnknown`, `Argument`
+  /// (no factory, a bad address); a read with no answer of the chain is its error (`EndpointAllFailed`,
+  /// `EndpointNoMajority`), with no default kind.
+  Future<PublicWraps> publicWraps({
+    required String chain,
+    required String underlying,
+  }) => ScaasSdk.instance.api.scaasSdkWalletWalletPublicWraps(
+    that: this,
+    chain: chain,
+    underlying: underlying,
+  );
 
   /// Signs exactly `q`, writes the operation's row, returns its id; the send runs on and reports as `Event::OpState`, the
   /// state follows `tx_state` (`Op::state`).

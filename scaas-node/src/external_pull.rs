@@ -96,6 +96,11 @@ impl OwnQueue {
                 .clone()
                 .filter(|_| matches!(to, State::Signed | State::Broadcast)),
             error: r.error.as_deref().map(crate::chain::redact_urls),
+            // PWR-0014 step 4: a public-wraps job put back between its sends counts no attempt
+            uncounted: to == State::Queued
+                && r.error
+                    .as_deref()
+                    .is_some_and(|e| e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)),
             ..Fields::default()
         };
         match self
@@ -604,6 +609,50 @@ pub(crate) mod tests {
         assert!(
             q.inflight("n#0").await.unwrap().is_empty(),
             "a mined row is no longer the lane's"
+        );
+    }
+
+    /// PWR-0014 step 4 (public wraps plan A7): a store job put back under `PUBLIC_WRAPS_PENDING` six times is `queued` with no
+    /// attempt counted (the lease counts one, the put-back writes `attempt_count - 1`), never `ATTEMPTS_EXHAUSTED`; control: a
+    /// put-back under another reason counts its lease.
+    #[tokio::test]
+    async fn a_public_wraps_put_back_counts_no_attempt() {
+        use crate::store::State;
+        let st = own_store("cosmos:t", "cosmos", "pk:aa").await;
+        let uid = own_job(&st, "cosmos:t", 8, json!({"valid_until": 4_000_000_000u64})).await;
+        let q = OwnQueue {
+            store: st.clone(),
+            chain_key: "cosmos:t".into(),
+            labels: [("n#0".to_string(), "pk:aa".to_string())].into(),
+        };
+        let back = |why: &str| Report {
+            job_id: -uid,
+            chain_state: "queued".into(),
+            error: Some(why.into()),
+            ..Default::default()
+        };
+        for _ in 0..6 {
+            assert!(q.claim(uid, "n#0").await.unwrap());
+            q.report(
+                uid,
+                &back(&format!(
+                    "{}: sends made [0x01]",
+                    crate::submit::PUBLIC_WRAPS_PENDING
+                )),
+            )
+            .await
+            .unwrap();
+        }
+        let row = st.job(uid).await.unwrap().unwrap();
+        assert_eq!((row.state, row.attempt_count), (State::Queued, 0));
+        assert!(q.claim(uid, "n#0").await.unwrap());
+        q.report(uid, &back("simulate: upstream timeout"))
+            .await
+            .unwrap();
+        assert_eq!(
+            st.job(uid).await.unwrap().unwrap().attempt_count,
+            1,
+            "control"
         );
     }
 

@@ -1,0 +1,3 @@
+# B6 mutants at commit e51a80197 (name | outcome | test)
+PW-B6-2-hook-check-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz FOUNDRY_OUT=out/t-pqz FOUNDRY_CACHE_PATH=cache/t-pqz "$CAPPED" forge test --match-path test/pqz/pool/PublicWrapsKind5.t.sol --match-test test_publish_refusesHooklessWrapRelease
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

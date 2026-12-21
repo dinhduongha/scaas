@@ -288,6 +288,69 @@ impl Chain {
         C::abi_decode_returns(&out.value).map_err(|e| anyhow!("decode: {e}"))
     }
 
+    /// PWR-0014 step 2, one logical read: on one endpoint at one block (its `latest`, pinned by hash, EIP-1898), `data` called to
+    /// `to` from the lane at exactly `gas` (a contract revert is the answer, decoded); when `then` takes that revert, `view` called
+    /// to `to` on the same endpoint at the same block. A transport error, a revert of `view` or a block that moved is that
+    /// endpoint's failure, failed over as a plain read ([`Chain::read`]); none left: `SimError::Transport`.
+    pub async fn call_then_view(
+        &self,
+        to: Address,
+        data: Bytes,
+        gas: u64,
+        view: Bytes,
+        then: fn(&str) -> bool,
+    ) -> std::result::Result<(std::result::Result<Bytes, String>, Option<Bytes>), SimError> {
+        use scaas_rpc::pool::ReadError;
+        use scaas_rpc::{EndpointFailure, FailureKind};
+        let (pool, from) = (&self.pool, self.address);
+        let a = pool
+            .read_at_block(
+                scaas_rpc::pool::BlockChoice::Latest,
+                scaas_rpc::Purpose::Plain,
+                |at| {
+                    let (data, view) = (data.clone(), view.clone());
+                    async move {
+                        let (p, block) = (
+                            pool.endpoint(at.endpoint, at.deadline),
+                            scaas_rpc::evm::pinned(&at),
+                        );
+                        let failed = |why: String| {
+                            ReadError::Failure(EndpointFailure::new(
+                                at.endpoint,
+                                FailureKind::Transport,
+                                &why,
+                            ))
+                        };
+                        let tx = TransactionRequest::default()
+                            .with_from(from)
+                            .with_to(to)
+                            .with_input(data)
+                            .with_gas_limit(gas);
+                        let sim = match p.call(tx).block(block).await {
+                            Ok(b) => Ok(b),
+                            Err(e) => match classify(&e) {
+                                SimError::Revert(r) => Err(r),
+                                SimError::Transport(t) => return Err(failed(t)),
+                            },
+                        };
+                        let second = match &sim {
+                            Err(r) if then(r) => Some(
+                                p.call(TransactionRequest::default().with_to(to).with_input(view))
+                                    .block(block)
+                                    .await
+                                    .map_err(|e| failed(format!("{e}")))?,
+                            ),
+                            _ => None,
+                        };
+                        Ok((sim, second))
+                    }
+                },
+            )
+            .await
+            .map_err(|e| SimError::Transport(e.to_string()))?;
+        Ok(a.value)
+    }
+
     /// `eth_call` of calldata built by ABI type (group 3f: a PQZ token's statement views, `crate::pqz`).
     pub async fn call_raw(&self, to: Address, data: Bytes) -> std::result::Result<Bytes, SimError> {
         self.call_tx(TransactionRequest::default().with_to(to).with_input(data))

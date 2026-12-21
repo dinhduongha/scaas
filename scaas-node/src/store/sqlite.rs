@@ -234,7 +234,7 @@ impl SqliteStore {
                outer_nonce = CASE WHEN ?1 = 'queued' THEN NULL ELSE COALESCE(?5, outer_nonce) END,
                tx_hash     = CASE WHEN ?1 = 'queued' THEN NULL ELSE COALESCE(?6, tx_hash) END,
                last_error  = COALESCE(?7, last_error),
-               attempt_count = attempt_count + (CASE WHEN ?1 = 'leased' THEN 1 ELSE 0 END)
+               attempt_count = attempt_count + (CASE WHEN ?1 = 'leased' THEN 1 ELSE 0 END) - ?10
              WHERE uid = ?8 AND state = ?9",
         )
         .bind(to.as_str())
@@ -246,6 +246,7 @@ impl SqliteStore {
         .bind(&f.error)
         .bind(uid)
         .bind(from.as_str())
+        .bind(i64::from(f.uncounted))
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -356,8 +357,20 @@ impl SqliteStore {
         else {
             return Ok(Cancel::NotFound);
         };
+        // PWR-0014 step 4: a send of the job may still land: no cancel, the job unchanged
+        let unsettled: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT count(*) FROM job WHERE namespace = ? AND client_ref = ? AND state IN {LIVE_SQL}"
+        )))
+        .bind(crate::submit::OWN_NAMESPACE)
+        .bind(super::sends_ref(uid))
+        .fetch_one(&mut **tx)
+        .await?;
         Ok(match (row.state, row.published_at) {
             (Cancelled, _) => Cancel::Cancelled(row),
+            (state, published) if unsettled > 0 => Cancel::TooLate {
+                state,
+                published: published.is_some(),
+            },
             (Queued | Leased, None) => {
                 sqlx::query("UPDATE job SET state = 'cancelled', last_error = 'cancelled', updated_at = ? WHERE uid = ?")
                     .bind(now).bind(uid).execute(&mut **tx).await?;
@@ -615,6 +628,72 @@ impl Backend for SqliteStore {
         Ok(sqlx::query_as("SELECT * FROM job WHERE namespace = ? AND origin_scope = ? AND origin_producer = ? AND origin_key = ? \
                            ORDER BY generation DESC LIMIT 1")
             .bind(namespace).bind(&o.scope).bind(&o.producer).bind(&o.key).fetch_optional(&self.pool).await?)
+    }
+
+    async fn journal_send(
+        &self,
+        j: &NewJob,
+        parent: Option<i64>,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        now: i64,
+    ) -> Result<Option<i64>> {
+        let mut tx = self.begin().await?;
+        if let Some(p) = parent {
+            let s: Option<String> = sqlx::query_scalar("SELECT state FROM job WHERE uid = ?")
+                .bind(p)
+                .fetch_optional(&mut *tx)
+                .await?;
+            if s.as_deref() != Some(Leased.as_str()) {
+                return Ok(None);
+            }
+        }
+        let known: Option<i64> =
+            sqlx::query_scalar("SELECT 1 FROM lane WHERE chain_key = ? AND label = ?")
+                .bind(&j.chain_key)
+                .bind(lane)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if known.is_none() {
+            return Err(StoreError::Invalid(format!(
+                "lane {}/{lane} is not in the store",
+                j.chain_key
+            )));
+        }
+        let uid = next(&mut tx, "job").await?;
+        sqlx::query("INSERT INTO job (uid, namespace, origin_scope, origin_producer, origin_key, generation, client_ref, chain_key, \
+               kind, digest, payload, payload_hash, valid_until, lane_hint, bus_scope, private_window_secs, state, \
+               created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)")
+            .bind(uid).bind(&j.namespace).bind(&j.origin.scope).bind(&j.origin.producer).bind(&j.origin.key)
+            .bind(j.origin.generation).bind(&j.client_ref).bind(&j.chain_key).bind(&j.kind)
+            .bind(j.digest.map(|d| d.to_vec())).bind(&j.payload).bind(&j.payload_hash[..]).bind(j.valid_until)
+            .bind(&j.lane_hint).bind(&j.bus_scope).bind(j.private_window_secs).bind(now).bind(now)
+            .execute(&mut *tx).await?;
+        event(&mut tx, uid, None, now).await?;
+        // the row's own `queued -> leased -> signed`, each an edge of the table with its event
+        sqlx::query("UPDATE job SET state = 'leased', lane_label = ?, attempt_count = attempt_count + 1, updated_at = ? WHERE uid = ?")
+            .bind(lane).bind(now).bind(uid).execute(&mut *tx).await?;
+        event(&mut tx, uid, None, now).await?;
+        sqlx::query("UPDATE job SET state = 'signed', outer_nonce = ?, tx_hash = ?, updated_at = ? WHERE uid = ?")
+            .bind(nonce).bind(hash).bind(now).bind(uid).execute(&mut *tx).await?;
+        event(&mut tx, uid, None, now).await?;
+        sqlx::query("UPDATE lane SET journal_max = MAX(COALESCE(journal_max, ?1), ?1) WHERE chain_key = ?2 AND label = ?3")
+            .bind(nonce).bind(&j.chain_key).bind(lane).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(Some(uid))
+    }
+
+    async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>> {
+        Ok(sqlx::query_as(
+            "SELECT * FROM job WHERE chain_key = ? AND namespace = ? AND client_ref = ? ORDER BY uid",
+        )
+        .bind(chain_key)
+        .bind(crate::submit::OWN_NAMESPACE)
+        .bind(client_ref)
+        .fetch_all(&self.pool)
+        .await?)
     }
 
     async fn bump_journal_max(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<()> {

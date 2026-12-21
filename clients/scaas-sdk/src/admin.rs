@@ -9,7 +9,7 @@
 //! encodes. Also: the router's `UACancelNonce` and its keyed `UACancelNonceFor` (CTR-GOV-0033: a lane in the map the router checks
 //! for an op on `target`, read as `mtxNonceFor`), the CREATE3 preview ([`Admin::create3_address`]), the rescue vault
 //! ([`Admin::sign_rescue_vault`]) and the set-auditor consent ([`Admin::sign_auditor_consent`]). Off by default. UNAUDITED.
-use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared};
+use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{draft, from_of, id32, ids, kind_of, put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use scaas_ua::wallet::entries::{entry, entry_rows};
@@ -17,6 +17,7 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
 pub mod delay;
+pub mod pool;
 
 /// The admin module.
 #[derive(Clone)]
@@ -73,7 +74,8 @@ fn small(s: &str) -> Result<Value, SdkError> {
 }
 
 /// The field types of the request structs: `s` a scalar as its text (hex, or decimal for a uint), `n` a uint of at most 32
-/// bits, `b` a bool, `v` a list of scalars, `j` / `xj` a struct as named-field JSON text, `x` an unsigned scalar.
+/// bits, `b` a bool, `v` a list of scalars, `j` / `xj` a struct as named-field JSON text, `x` an unsigned scalar, `po` the
+/// create-token request's pool ([`pool`]: `"default"`, `"custom"`, `"off"`; `None` is `"default"`).
 macro_rules! ty {
     (s) => { String };
     (n) => { String };
@@ -82,6 +84,7 @@ macro_rules! ty {
     (j) => { String };
     (x) => { String };
     (xj) => { String };
+    (po) => { Option<String> };
 }
 
 /// A field into the signed message (`fields`) or the entry's unsigned arguments (`extra`).
@@ -106,6 +109,11 @@ macro_rules! put {
     };
     (xj, $k:expr, $v:expr, $f:ident, $x:ident) => {
         $x.insert($k.into(), nested(&$v)?);
+    };
+    (po, $k:expr, $v:expr, $f:ident, $x:ident) => {
+        if let Some(p) = $v {
+            $x.insert($k.into(), json!(p));
+        }
     };
 }
 
@@ -135,6 +143,9 @@ macro_rules! take {
     };
     (xj, $k:expr, $m:ident, $x:ident) => {
         $x[$k].to_string()
+    };
+    (po, $k:expr, $m:ident, $x:ident) => {
+        $x.get($k).map(text)
     };
 }
 
@@ -243,7 +254,7 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaSetClassKindEnabled, admin_ua_set_class_kind_enabled, "UASetClassKindEnabled" { target: s => "target", contract_class: n => "contractClass", kind: n => "kind", on: b => "on" }
     UaSetKycProvider, admin_ua_set_kyc_provider, "UASetKycProvider" { target: s => "target", provider: s => "provider", enabled: b => "enabled" }
     UaSetCompliance, admin_ua_set_compliance, "UASetCompliance" { target: s => "target", accounts: v => "accounts", flags: v => "flags", until: v => "until" }
-    UaCreateToken, admin_ua_create_token, "UACreateToken" { target: s => "target", kind: n => "kind", version: s => "version", salt: s => "salt", config: xj => "config" }
+    UaCreateToken, admin_ua_create_token, "UACreateToken" { target: s => "target", kind: n => "kind", version: s => "version", salt: s => "salt", config: xj => "config", pool: po => "pool" }
     UaCreateDex, admin_ua_create_dex, "UACreateDex" { target: s => "target", version: s => "version", salt: s => "salt", config: xj => "config" }
     UaCreateInstance, admin_ua_create_instance, "UACreateInstance" { target: s => "target", contract_class: n => "contractClass", kind: n => "kind", version: s => "version", salt: s => "salt", init_call: x => "init_call" }
     UaSetChainEntries, admin_ua_set_chain_entries, "UASetChainEntries" { target: s => "target", entries: j => "entries" }
@@ -316,9 +327,22 @@ impl Admin {
         &self,
         r: Row,
         fields: Map<String, Value>,
-        extra: Map<String, Value>,
+        mut extra: Map<String, Value>,
         env: Envelope,
     ) -> Result<Arc<Prepared>, SdkError> {
+        // public-wraps spec §3: the pool's `mode` written and `AUDITOR_BLIND_TO_POOL` decided from the request alone,
+        // before any read
+        let blind = if r.name == "UACreateToken" {
+            let p = extra.remove("pool");
+            let kind = fields
+                .get("kind")
+                .and_then(Value::as_u64)
+                .ok_or(SdkError::Argument)?;
+            let config = extra.get_mut("config").ok_or(SdkError::Argument)?;
+            pool::apply(kind, p.as_ref().and_then(Value::as_str), config)?
+        } else {
+            false
+        };
         let Row {
             name,
             signer,
@@ -380,7 +404,16 @@ impl Admin {
                 }
                 let mut d = draft(chain, name, kind, router, m, signer);
                 d.extra = extra;
-                Op::prepare(&sdk, d).await
+                let p = Op::prepare(&sdk, d).await?;
+                if blind {
+                    p.add_review(ReviewField {
+                        name: "warning".into(),
+                        value: pool::AUDITOR_BLIND_TO_POOL.into(),
+                        display: pool::AUDITOR_BLIND_TO_POOL_TEXT.into(),
+                        source: Source::Derived,
+                    });
+                }
+                Ok(p)
             })
             .await
     }

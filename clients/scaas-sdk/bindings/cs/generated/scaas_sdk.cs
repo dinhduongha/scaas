@@ -1596,6 +1596,12 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -4375,6 +4381,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_wallet_history(ulong @ptr,RustBuffer @account,RustBuffer @chain,RustBuffer @before,uint @limit
     );
 
@@ -4387,6 +4404,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_wallet_native_address(ulong @ptr,RustBuffer @key,RustBuffer @ss58Prefix
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_wallet_pool_on(ulong @ptr,RustBuffer @chain,RustBuffer @token
     );
 
     #if NET8_0_OR_GREATER
@@ -4618,6 +4646,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_wallet_public_wraps(ulong @ptr,RustBuffer @chain,RustBuffer @underlying
     );
 
     #if NET8_0_OR_GREATER
@@ -9017,6 +9056,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_wallet_history(
     );
 
@@ -9029,6 +9079,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_wallet_native_address(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_wallet_pool_on(
     );
 
     #if NET8_0_OR_GREATER
@@ -9260,6 +9321,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_wallet_public_wraps(
     );
 
     #if NET8_0_OR_GREATER
@@ -11372,6 +11444,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps();
+            if (checksum != 20774) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps` checksum `20774`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_history();
             if (checksum != 49308) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_history` checksum `49308`, library returned `{checksum}`");
@@ -11381,6 +11459,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_native_address();
             if (checksum != 63834) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_native_address` checksum `63834`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_pool_on();
+            if (checksum != 33283) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_pool_on` checksum `33283`, library returned `{checksum}`");
             }
         }
         {
@@ -11507,6 +11591,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua();
             if (checksum != 61311) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua` checksum `61311`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_public_wraps();
+            if (checksum != 64812) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_public_wraps` checksum `64812`, library returned `{checksum}`");
             }
         }
         {
@@ -21525,9 +21615,13 @@ internal interface IWallet {
     /// <exception cref="SdkException"></exception>
     Task<Balances> Balances(string @id, string @chain);
     /// <exception cref="SdkException"></exception>
+    Task<PublicWrapsCreated> CreatePublicWraps(CreatePublicWraps @req);
+    /// <exception cref="SdkException"></exception>
     Task<HistoryPage> History(string @account, string @chain, Cursor? @before, uint @limit);
     /// <exception cref="SdkException"></exception>
     Task<NativeAddress> NativeAddress(NativeKeyRef @key, ushort? @ss58Prefix);
+    /// <exception cref="SdkException"></exception>
+    Task<bool?> PoolOn(string @chain, string @token);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> PrepareAddReserve(AddReserve @req);
     /// <exception cref="SdkException"></exception>
@@ -21570,6 +21664,8 @@ internal interface IWallet {
     Task<Prepared> PrepareWrapLeg(WrapLeg @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> PrepareWrapToUa(WrapToUa @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PublicWraps> PublicWraps(string @chain, string @underlying);
     /// <exception cref="SdkException"></exception>
     Task<string> SubmitNativeSend(NativeQuote @q);
     /// <exception cref="SdkException"></exception>
@@ -21690,6 +21786,28 @@ internal class Wallet : IWallet, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<PublicWrapsCreated> CreatePublicWraps(CreatePublicWraps @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(thisPtr, FfiConverterTypeCreatePublicWraps.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePublicWrapsCreated.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<HistoryPage> History(string @account, string @chain, Cursor? @before, uint @limit) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -21728,6 +21846,28 @@ internal class Wallet : IWallet, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeNativeAddress.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<bool?> PoolOn(string @chain, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_wallet_pool_on(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalBoolean.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -22196,6 +22336,28 @@ internal class Wallet : IWallet, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<PublicWraps> PublicWraps(string @chain, string @underlying) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_wallet_public_wraps(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@underlying));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePublicWraps.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<string> SubmitNativeSend(NativeQuote @q) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -22458,6 +22620,10 @@ class FfiConverterTypeAddNative: FfiConverterRustBuffer<AddNative> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record AddReserve (
     KeyRef Signer, 
     string Chain, 
@@ -22471,6 +22637,11 @@ internal record AddReserve (
     string Batch, 
     string Underlying, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -22486,6 +22657,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -22498,6 +22670,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -22508,6 +22681,7 @@ class FfiConverterTypeAddReserve: FfiConverterRustBuffer<AddReserve> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -23731,6 +23905,71 @@ class FfiConverterTypeCreatePasskeyKey: FfiConverterRustBuffer<CreatePasskeyKey>
     public override void Write(CreatePasskeyKey value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Seed, stream);
             FfiConverterString.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+/// <summary>
+/// [`Wallet::create_public_wraps`]'s request.
+/// </summary>
+/// <param name="Underlying">
+/// `0x` + 40 hex
+/// </param>
+/// <param name="Payer">
+/// the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+/// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+/// `UnderlyingFeeOnTop`, nothing built
+/// </param>
+internal record CreatePublicWraps (
+    string Chain, 
+    /// <summary>
+    /// `0x` + 40 hex
+    /// </summary>
+    string Underlying, 
+    WrapKind WrapKind, 
+    /// <summary>
+    /// the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+    /// </summary>
+    KeyRef Payer, 
+    /// <summary>
+    /// the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+    /// `UnderlyingFeeOnTop`, nothing built
+    /// </summary>
+    bool UnderlyingFeeOnTop
+) {
+}
+
+class FfiConverterTypeCreatePublicWraps: FfiConverterRustBuffer<CreatePublicWraps> {
+    public static FfiConverterTypeCreatePublicWraps INSTANCE = new FfiConverterTypeCreatePublicWraps();
+
+    public override CreatePublicWraps Read(BigEndianStream stream) {
+        return new CreatePublicWraps(
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Underlying: FfiConverterString.INSTANCE.Read(stream),
+            WrapKind: FfiConverterTypeWrapKind.INSTANCE.Read(stream),
+            Payer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(CreatePublicWraps value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
+            + FfiConverterTypeWrapKind.INSTANCE.AllocationSize(value.WrapKind)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop);
+    }
+
+    public override void Write(CreatePublicWraps value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Underlying, stream);
+            FfiConverterTypeWrapKind.INSTANCE.Write(value.WrapKind, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Payer, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
     }
 }
 
@@ -27744,6 +27983,10 @@ class FfiConverterTypePqzVerdictRequest: FfiConverterRustBuffer<PqzVerdictReques
 /// <summary>
 /// `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 /// </summary>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record PqzWrapShield (
     KeyRef Signer, 
     string Chain, 
@@ -27752,6 +27995,11 @@ internal record PqzWrapShield (
     string Underlying, 
     string AmountIn, 
     string ToUa, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -27768,6 +28016,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             AmountIn: FfiConverterString.INSTANCE.Read(stream),
             ToUa: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -27781,6 +28030,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.AmountIn)
             + FfiConverterString.INSTANCE.AllocationSize(value.ToUa)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -27792,6 +28042,7 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.AmountIn, stream);
             FfiConverterString.INSTANCE.Write(value.ToUa, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -27940,6 +28191,300 @@ class FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
             FfiConverterString.INSTANCE.Write(value.Root, stream);
             FfiConverterTypeLimits.INSTANCE.Write(value.Limits, stream);
             FfiConverterUInt32.INSTANCE.Write(value.KdfMaxKib, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+/// </summary>
+/// <param name="Underlying">
+/// always shown, never only its symbol
+/// </param>
+/// <param name="Label">
+/// "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+/// </param>
+/// <param name="CreatorId">
+/// `infoOf(wrap).creatorId`, `0x` + 64 hex
+/// </param>
+/// <param name="Features">
+/// `features()`, `0x` hex
+/// </param>
+/// <param name="RateNum">
+/// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+/// </param>
+/// <param name="RescueTo">
+/// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+/// </param>
+/// <param name="PoolOn">
+/// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+/// </param>
+/// <param name="Deprecated">
+/// `isTokenDeprecated(kind, version)`
+/// </param>
+/// <param name="Classical">
+/// the confidential side is classical (the Zether wrap)
+/// </param>
+internal record PublicWrapFacts (
+    string Wrap, 
+    WrapKind WrapKind, 
+    byte D, 
+    /// <summary>
+    /// always shown, never only its symbol
+    /// </summary>
+    string Underlying, 
+    /// <summary>
+    /// "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+    /// </summary>
+    string? Label, 
+    /// <summary>
+    /// `infoOf(wrap).creatorId`, `0x` + 64 hex
+    /// </summary>
+    string CreatorId, 
+    bool AdminZero, 
+    /// <summary>
+    /// `features()`, `0x` hex
+    /// </summary>
+    string Features, 
+    /// <summary>
+    /// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+    /// </summary>
+    string RateNum, 
+    string RateDen, 
+    /// <summary>
+    /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+    /// </summary>
+    string RescueTo, 
+    /// <summary>
+    /// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+    /// </summary>
+    bool PoolOn, 
+    ulong Version, 
+    /// <summary>
+    /// `isTokenDeprecated(kind, version)`
+    /// </summary>
+    bool Deprecated, 
+    /// <summary>
+    /// the confidential side is classical (the Zether wrap)
+    /// </summary>
+    bool Classical, 
+    PublicWrapWarning[] Warnings
+) {
+}
+
+class FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts> {
+    public static FfiConverterTypePublicWrapFacts INSTANCE = new FfiConverterTypePublicWrapFacts();
+
+    public override PublicWrapFacts Read(BigEndianStream stream) {
+        return new PublicWrapFacts(
+            Wrap: FfiConverterString.INSTANCE.Read(stream),
+            WrapKind: FfiConverterTypeWrapKind.INSTANCE.Read(stream),
+            D: FfiConverterUInt8.INSTANCE.Read(stream),
+            Underlying: FfiConverterString.INSTANCE.Read(stream),
+            Label: FfiConverterOptionalString.INSTANCE.Read(stream),
+            CreatorId: FfiConverterString.INSTANCE.Read(stream),
+            AdminZero: FfiConverterBoolean.INSTANCE.Read(stream),
+            Features: FfiConverterString.INSTANCE.Read(stream),
+            RateNum: FfiConverterString.INSTANCE.Read(stream),
+            RateDen: FfiConverterString.INSTANCE.Read(stream),
+            RescueTo: FfiConverterString.INSTANCE.Read(stream),
+            PoolOn: FfiConverterBoolean.INSTANCE.Read(stream),
+            Version: FfiConverterUInt64.INSTANCE.Read(stream),
+            Deprecated: FfiConverterBoolean.INSTANCE.Read(stream),
+            Classical: FfiConverterBoolean.INSTANCE.Read(stream),
+            Warnings: FfiConverterSequenceTypePublicWrapWarning.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PublicWrapFacts value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Wrap)
+            + FfiConverterTypeWrapKind.INSTANCE.AllocationSize(value.WrapKind)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.D)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.CreatorId)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AdminZero)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Features)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RateNum)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RateDen)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RescueTo)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.PoolOn)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Version)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Deprecated)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Classical)
+            + FfiConverterSequenceTypePublicWrapWarning.INSTANCE.AllocationSize(value.Warnings);
+    }
+
+    public override void Write(PublicWrapFacts value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Wrap, stream);
+            FfiConverterTypeWrapKind.INSTANCE.Write(value.WrapKind, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.D, stream);
+            FfiConverterString.INSTANCE.Write(value.Underlying, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.CreatorId, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.AdminZero, stream);
+            FfiConverterString.INSTANCE.Write(value.Features, stream);
+            FfiConverterString.INSTANCE.Write(value.RateNum, stream);
+            FfiConverterString.INSTANCE.Write(value.RateDen, stream);
+            FfiConverterString.INSTANCE.Write(value.RescueTo, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.PoolOn, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Deprecated, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Classical, stream);
+            FfiConverterSequenceTypePublicWrapWarning.INSTANCE.Write(value.Warnings, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+/// </summary>
+internal record PublicWrapPlaces (
+    string? D0, 
+    string? D2, 
+    string? D6
+) {
+}
+
+class FfiConverterTypePublicWrapPlaces: FfiConverterRustBuffer<PublicWrapPlaces> {
+    public static FfiConverterTypePublicWrapPlaces INSTANCE = new FfiConverterTypePublicWrapPlaces();
+
+    public override PublicWrapPlaces Read(BigEndianStream stream) {
+        return new PublicWrapPlaces(
+            D0: FfiConverterOptionalString.INSTANCE.Read(stream),
+            D2: FfiConverterOptionalString.INSTANCE.Read(stream),
+            D6: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PublicWrapPlaces value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.D0)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.D2)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.D6);
+    }
+
+    public override void Write(PublicWrapPlaces value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.D0, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.D2, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.D6, stream);
+    }
+}
+
+
+
+/// <summary>
+/// [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+/// reason, and the facts of each wrap there.
+/// </summary>
+/// <param name="Decimals">
+/// `decimals()` of the underlying at the read's block; none: unreadable
+/// </param>
+internal record PublicWraps (
+    string Underlying, 
+    PublicWrapPlaces Zether, 
+    PublicWrapPlaces Pqz, 
+    /// <summary>
+    /// `decimals()` of the underlying at the read's block; none: unreadable
+    /// </summary>
+    byte? Decimals, 
+    WrapKind DefaultKind, 
+    byte DefaultD, 
+    string DefaultReason, 
+    PublicWrapFacts[] Facts
+) {
+}
+
+class FfiConverterTypePublicWraps: FfiConverterRustBuffer<PublicWraps> {
+    public static FfiConverterTypePublicWraps INSTANCE = new FfiConverterTypePublicWraps();
+
+    public override PublicWraps Read(BigEndianStream stream) {
+        return new PublicWraps(
+            Underlying: FfiConverterString.INSTANCE.Read(stream),
+            Zether: FfiConverterTypePublicWrapPlaces.INSTANCE.Read(stream),
+            Pqz: FfiConverterTypePublicWrapPlaces.INSTANCE.Read(stream),
+            Decimals: FfiConverterOptionalUInt8.INSTANCE.Read(stream),
+            DefaultKind: FfiConverterTypeWrapKind.INSTANCE.Read(stream),
+            DefaultD: FfiConverterUInt8.INSTANCE.Read(stream),
+            DefaultReason: FfiConverterString.INSTANCE.Read(stream),
+            Facts: FfiConverterSequenceTypePublicWrapFacts.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PublicWraps value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
+            + FfiConverterTypePublicWrapPlaces.INSTANCE.AllocationSize(value.Zether)
+            + FfiConverterTypePublicWrapPlaces.INSTANCE.AllocationSize(value.Pqz)
+            + FfiConverterOptionalUInt8.INSTANCE.AllocationSize(value.Decimals)
+            + FfiConverterTypeWrapKind.INSTANCE.AllocationSize(value.DefaultKind)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.DefaultD)
+            + FfiConverterString.INSTANCE.AllocationSize(value.DefaultReason)
+            + FfiConverterSequenceTypePublicWrapFacts.INSTANCE.AllocationSize(value.Facts);
+    }
+
+    public override void Write(PublicWraps value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Underlying, stream);
+            FfiConverterTypePublicWrapPlaces.INSTANCE.Write(value.Zether, stream);
+            FfiConverterTypePublicWrapPlaces.INSTANCE.Write(value.Pqz, stream);
+            FfiConverterOptionalUInt8.INSTANCE.Write(value.Decimals, stream);
+            FfiConverterTypeWrapKind.INSTANCE.Write(value.DefaultKind, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.DefaultD, stream);
+            FfiConverterString.INSTANCE.Write(value.DefaultReason, stream);
+            FfiConverterSequenceTypePublicWrapFacts.INSTANCE.Write(value.Facts, stream);
+    }
+}
+
+
+
+/// <summary>
+/// [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+/// operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
+/// </summary>
+internal record PublicWrapsCreated (
+    WrapKind WrapKind, 
+    PublicWrapResult D0, 
+    PublicWrapResult D2, 
+    PublicWrapResult D6, 
+    string[] Sends, 
+    string[] Ops
+) {
+}
+
+class FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCreated> {
+    public static FfiConverterTypePublicWrapsCreated INSTANCE = new FfiConverterTypePublicWrapsCreated();
+
+    public override PublicWrapsCreated Read(BigEndianStream stream) {
+        return new PublicWrapsCreated(
+            WrapKind: FfiConverterTypeWrapKind.INSTANCE.Read(stream),
+            D0: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
+            D2: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
+            D6: FfiConverterTypePublicWrapResult.INSTANCE.Read(stream),
+            Sends: FfiConverterSequenceString.INSTANCE.Read(stream),
+            Ops: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PublicWrapsCreated value) {
+        return 0
+            + FfiConverterTypeWrapKind.INSTANCE.AllocationSize(value.WrapKind)
+            + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D0)
+            + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D2)
+            + FfiConverterTypePublicWrapResult.INSTANCE.AllocationSize(value.D6)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sends)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Ops);
+    }
+
+    public override void Write(PublicWrapsCreated value, BigEndianStream stream) {
+            FfiConverterTypeWrapKind.INSTANCE.Write(value.WrapKind, stream);
+            FfiConverterTypePublicWrapResult.INSTANCE.Write(value.D0, stream);
+            FfiConverterTypePublicWrapResult.INSTANCE.Write(value.D2, stream);
+            FfiConverterTypePublicWrapResult.INSTANCE.Write(value.D6, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Sends, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Ops, stream);
     }
 }
 
@@ -30555,6 +31100,7 @@ internal record UaCreateToken (
     string Version, 
     string Salt, 
     string Config, 
+    string? Pool, 
     /// <summary>
     /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
@@ -30576,6 +31122,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             Version: FfiConverterString.INSTANCE.Read(stream),
             Salt: FfiConverterString.INSTANCE.Read(stream),
             Config: FfiConverterString.INSTANCE.Read(stream),
+            Pool: FfiConverterOptionalString.INSTANCE.Read(stream),
             ChainUid: FfiConverterOptionalString.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
@@ -30591,6 +31138,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Version)
             + FfiConverterString.INSTANCE.AllocationSize(value.Salt)
             + FfiConverterString.INSTANCE.AllocationSize(value.Config)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Pool)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.ChainUid)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
@@ -30604,6 +31152,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
             FfiConverterString.INSTANCE.Write(value.Version, stream);
             FfiConverterString.INSTANCE.Write(value.Salt, stream);
             FfiConverterString.INSTANCE.Write(value.Config, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Pool, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.ChainUid, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
@@ -34658,6 +35207,10 @@ class FfiConverterTypeWebAuthnArgs: FfiConverterRustBuffer<WebAuthnArgs> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record Wrap (
     KeyRef Signer, 
     string Chain, 
@@ -34670,6 +35223,11 @@ internal record Wrap (
     /// </summary>
     string Batch, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -34684,6 +35242,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             Contract: FfiConverterString.INSTANCE.Read(stream),
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -34695,6 +35254,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Contract)
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -34704,6 +35264,7 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
             FfiConverterString.INSTANCE.Write(value.Contract, stream);
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -34715,6 +35276,10 @@ class FfiConverterTypeWrap: FfiConverterRustBuffer<Wrap> {
 /// </param>
 /// <param name="Batch">
 /// the lane, decimal
+/// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
 /// </param>
 internal record WrapLeg (
     KeyRef Signer, 
@@ -34729,6 +35294,11 @@ internal record WrapLeg (
     string Batch, 
     string Underlying, 
     string Amount, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -34744,6 +35314,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -34756,6 +35327,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -34766,6 +35338,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -34784,6 +35357,10 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
 /// </param>
 /// <param name="Nonce">
 /// `None`: the lane's floor on the underlying
+/// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
 /// </param>
 internal record WrapOrder (
     KeyRef Signer, 
@@ -34808,7 +35385,12 @@ internal record WrapOrder (
     /// `None`: the lane's floor on the underlying
     /// </summary>
     string? Nonce, 
-    ulong ValidUntil
+    ulong ValidUntil, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop
 ) {
 }
 
@@ -34830,7 +35412,8 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             Flags: FfiConverterUInt8.INSTANCE.Read(stream),
             Batch: FfiConverterString.INSTANCE.Read(stream),
             Nonce: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidUntil: FfiConverterUInt64.INSTANCE.Read(stream)
+            ValidUntil: FfiConverterUInt64.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream)
         );
     }
 
@@ -34849,7 +35432,8 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.Flags)
             + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Nonce)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntil);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntil)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop);
     }
 
     public override void Write(WrapOrder value, BigEndianStream stream) {
@@ -34867,6 +35451,7 @@ class FfiConverterTypeWrapOrder: FfiConverterRustBuffer<WrapOrder> {
             FfiConverterString.INSTANCE.Write(value.Batch, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Nonce, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntil, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
     }
 }
 
@@ -34951,6 +35536,10 @@ class FfiConverterTypeWrapOrderTerms: FfiConverterRustBuffer<WrapOrderTerms> {
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+/// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record WrapToUa (
     KeyRef Signer, 
     string Chain, 
@@ -34965,6 +35554,11 @@ internal record WrapToUa (
     string Underlying, 
     string Amount, 
     string To, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -34981,6 +35575,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
             To: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -34994,6 +35589,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterString.INSTANCE.AllocationSize(value.To)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -35005,6 +35601,7 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
             FfiConverterString.INSTANCE.Write(value.To, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -35795,6 +36392,10 @@ class FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<ZetherUnshiel
 /// <summary>
 /// `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
 /// </summary>
+/// <param name="UnderlyingFeeOnTop">
+/// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+/// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+/// </param>
 internal record ZetherWrapShield (
     KeyRef Signer, 
     string Chain, 
@@ -35803,6 +36404,11 @@ internal record ZetherWrapShield (
     string Underlying, 
     string AmountIn, 
     string ToUa, 
+    /// <summary>
+    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+    /// refused `UnderlyingFeeOnTop` before anything is read, built or signed
+    /// </summary>
+    bool UnderlyingFeeOnTop, 
     Envelope Envelope
 ) {
 }
@@ -35819,6 +36425,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             Underlying: FfiConverterString.INSTANCE.Read(stream),
             AmountIn: FfiConverterString.INSTANCE.Read(stream),
             ToUa: FfiConverterString.INSTANCE.Read(stream),
+            UnderlyingFeeOnTop: FfiConverterBoolean.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
@@ -35832,6 +36439,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             + FfiConverterString.INSTANCE.AllocationSize(value.Underlying)
             + FfiConverterString.INSTANCE.AllocationSize(value.AmountIn)
             + FfiConverterString.INSTANCE.AllocationSize(value.ToUa)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnderlyingFeeOnTop)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
@@ -35843,6 +36451,7 @@ class FfiConverterTypeZetherWrapShield: FfiConverterRustBuffer<ZetherWrapShield>
             FfiConverterString.INSTANCE.Write(value.Underlying, stream);
             FfiConverterString.INSTANCE.Write(value.AmountIn, stream);
             FfiConverterString.INSTANCE.Write(value.ToUa, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnderlyingFeeOnTop, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
     }
 }
@@ -38114,6 +38723,235 @@ class FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotValue>{
 
 
 /// <summary>
+/// Why a place has no public wrap yet (PWR-0015's `not_now`).
+/// </summary>
+internal record NotNow {
+    
+    /// <summary>
+    /// a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+    /// </summary>
+    public record RelayLimit: NotNow {}
+    
+    
+    public record NotYet (
+        ulong PublicFrom
+    ) : NotNow {}
+    
+    public record Deprecated: NotNow {}
+    
+    
+    public record KindDisabled: NotNow {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeNotNow : FfiConverterRustBuffer<NotNow>{
+    public static FfiConverterRustBuffer<NotNow> INSTANCE = new FfiConverterTypeNotNow();
+
+    public override NotNow Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new NotNow.RelayLimit(
+                );
+            case 2:
+                return new NotNow.NotYet(
+                    FfiConverterUInt64.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new NotNow.Deprecated(
+                );
+            case 4:
+                return new NotNow.KindDisabled(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotNow.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(NotNow value) {
+        switch (value) {
+            case NotNow.RelayLimit variant_value:
+                return 4;
+            case NotNow.NotYet variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.PublicFrom);
+            case NotNow.Deprecated variant_value:
+                return 4;
+            case NotNow.KindDisabled variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotNow.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(NotNow value, BigEndianStream stream) {
+        switch (value) {
+            case NotNow.RelayLimit variant_value:
+                stream.WriteInt(1);
+                break;
+            case NotNow.NotYet variant_value:
+                stream.WriteInt(2);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.PublicFrom, stream);
+                break;
+            case NotNow.Deprecated variant_value:
+                stream.WriteInt(3);
+                break;
+            case NotNow.KindDisabled variant_value:
+                stream.WriteInt(4);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotNow.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+/// underlying's later `decimals()` may cure it.
+/// </summary>
+internal record NotPossible {
+    
+    public record Decimals: NotPossible {}
+    
+    
+    public record NoRelease: NotPossible {}
+    
+    
+    public record NoHook: NotPossible {}
+    
+    
+    public record NoPrecompile: NotPossible {}
+    
+    
+    public record NoPool: NotPossible {}
+    
+    
+    public record NoKeyKind: NotPossible {}
+    
+    
+    public record NotPqzl: NotPossible {}
+    
+    
+    /// <summary>
+    /// a refusal of the underlying by the release, by its error's name
+    /// </summary>
+    public record UnderlyingRefused (
+        string Error
+    ) : NotPossible {}
+    
+
+    
+}
+
+class FfiConverterTypeNotPossible : FfiConverterRustBuffer<NotPossible>{
+    public static FfiConverterRustBuffer<NotPossible> INSTANCE = new FfiConverterTypeNotPossible();
+
+    public override NotPossible Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new NotPossible.Decimals(
+                );
+            case 2:
+                return new NotPossible.NoRelease(
+                );
+            case 3:
+                return new NotPossible.NoHook(
+                );
+            case 4:
+                return new NotPossible.NoPrecompile(
+                );
+            case 5:
+                return new NotPossible.NoPool(
+                );
+            case 6:
+                return new NotPossible.NoKeyKind(
+                );
+            case 7:
+                return new NotPossible.NotPqzl(
+                );
+            case 8:
+                return new NotPossible.UnderlyingRefused(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotPossible.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(NotPossible value) {
+        switch (value) {
+            case NotPossible.Decimals variant_value:
+                return 4;
+            case NotPossible.NoRelease variant_value:
+                return 4;
+            case NotPossible.NoHook variant_value:
+                return 4;
+            case NotPossible.NoPrecompile variant_value:
+                return 4;
+            case NotPossible.NoPool variant_value:
+                return 4;
+            case NotPossible.NoKeyKind variant_value:
+                return 4;
+            case NotPossible.NotPqzl variant_value:
+                return 4;
+            case NotPossible.UnderlyingRefused variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Error);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotPossible.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(NotPossible value, BigEndianStream stream) {
+        switch (value) {
+            case NotPossible.Decimals variant_value:
+                stream.WriteInt(1);
+                break;
+            case NotPossible.NoRelease variant_value:
+                stream.WriteInt(2);
+                break;
+            case NotPossible.NoHook variant_value:
+                stream.WriteInt(3);
+                break;
+            case NotPossible.NoPrecompile variant_value:
+                stream.WriteInt(4);
+                break;
+            case NotPossible.NoPool variant_value:
+                stream.WriteInt(5);
+                break;
+            case NotPossible.NoKeyKind variant_value:
+                stream.WriteInt(6);
+                break;
+            case NotPossible.NotPqzl variant_value:
+                stream.WriteInt(7);
+                break;
+            case NotPossible.UnderlyingRefused variant_value:
+                stream.WriteInt(8);
+                FfiConverterString.INSTANCE.Write(variant_value.Error, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeNotPossible.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 /// </summary>
@@ -38562,6 +39400,158 @@ class FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlock>{
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// One place's result (PWR-0015).
+/// </summary>
+internal record PublicWrapResult {
+    
+    /// <summary>
+    /// there before this call, or made meanwhile by another sender
+    /// </summary>
+    public record Exists (
+        string Address
+    ) : PublicWrapResult {}
+    
+    /// <summary>
+    /// made by this call: its receipt's `TokenCreated` and the read after it agree
+    /// </summary>
+    public record Created (
+        string Address
+    ) : PublicWrapResult {}
+    
+    public record NotPossible (
+        uniffi.scaas_sdk.NotPossible Reason
+    ) : PublicWrapResult {}
+    
+    public record NotNow (
+        uniffi.scaas_sdk.NotNow Reason
+    ) : PublicWrapResult {}
+    
+
+    
+}
+
+class FfiConverterTypePublicWrapResult : FfiConverterRustBuffer<PublicWrapResult>{
+    public static FfiConverterRustBuffer<PublicWrapResult> INSTANCE = new FfiConverterTypePublicWrapResult();
+
+    public override PublicWrapResult Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PublicWrapResult.Exists(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PublicWrapResult.Created(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new PublicWrapResult.NotPossible(
+                    FfiConverterTypeNotPossible.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new PublicWrapResult.NotNow(
+                    FfiConverterTypeNotNow.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePublicWrapResult.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PublicWrapResult value) {
+        switch (value) {
+            case PublicWrapResult.Exists variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Address);
+            case PublicWrapResult.Created variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Address);
+            case PublicWrapResult.NotPossible variant_value:
+                return 4
+                    + FfiConverterTypeNotPossible.INSTANCE.AllocationSize(variant_value.Reason);
+            case PublicWrapResult.NotNow variant_value:
+                return 4
+                    + FfiConverterTypeNotNow.INSTANCE.AllocationSize(variant_value.Reason);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePublicWrapResult.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PublicWrapResult value, BigEndianStream stream) {
+        switch (value) {
+            case PublicWrapResult.Exists variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Address, stream);
+                break;
+            case PublicWrapResult.Created variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Address, stream);
+                break;
+            case PublicWrapResult.NotPossible variant_value:
+                stream.WriteInt(3);
+                FfiConverterTypeNotPossible.INSTANCE.Write(variant_value.Reason, stream);
+                break;
+            case PublicWrapResult.NotNow variant_value:
+                stream.WriteInt(4);
+                FfiConverterTypeNotNow.INSTANCE.Write(variant_value.Reason, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePublicWrapResult.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A warning shown before value moves into a wrap; none refuses.
+/// </summary>
+internal enum PublicWrapWarning: int {
+    /// <summary>
+    /// the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+    /// </summary>
+    ReleaseDeprecated,
+    /// <summary>
+    /// the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+    /// </summary>
+    RateMismatch
+}
+
+class FfiConverterTypePublicWrapWarning: FfiConverterRustBuffer<PublicWrapWarning> {
+    public static FfiConverterTypePublicWrapWarning INSTANCE = new FfiConverterTypePublicWrapWarning();
+
+    public override PublicWrapWarning Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PublicWrapWarning.ReleaseDeprecated;
+            case 2: return PublicWrapWarning.RateMismatch;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePublicWrapWarning.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PublicWrapWarning value) {
+        return 4;
+    }
+
+    public override void Write(PublicWrapWarning value, BigEndianStream stream) {
+        switch (value) {
+            case PublicWrapWarning.ReleaseDeprecated: stream.WriteInt(1); break;
+            case PublicWrapWarning.RateMismatch: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePublicWrapWarning.Write()", value));
         }
     }
 }
@@ -39253,6 +40243,22 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+    /// is built
+    /// </summary>
+    public class UnderlyingFeeOnTop: SdkException {
+        public UnderlyingFeeOnTop(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+    /// receipt did not come; the next call reads what landed
+    /// </summary>
+    public class PublicWrapsUnfinished: SdkException {
+        public PublicWrapsUnfinished(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -39382,8 +40388,10 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 106: return new SdkException.ProfileHiddenAmbiguous(FfiConverterString.INSTANCE.Read(stream));
             case 107: return new SdkException.CredentialMissing(FfiConverterString.INSTANCE.Read(stream));
             case 108: return new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.Read(stream));
-            case 109: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 110: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 109: return new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.Read(stream));
+            case 110: return new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.Read(stream));
+            case 111: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 112: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -39719,11 +40727,17 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.CredentialFileReadable:
                 stream.WriteInt(108);
                 break;
-            case SdkException.Ua:
+            case SdkException.UnderlyingFeeOnTop:
                 stream.WriteInt(109);
                 break;
-            case SdkException.Rpc:
+            case SdkException.PublicWrapsUnfinished:
                 stream.WriteInt(110);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(111);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(112);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -40649,6 +41663,45 @@ class FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
 
 
 /// <summary>
+/// The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+/// </summary>
+internal enum WrapKind: int {
+    Zether,
+    Pqz
+}
+
+class FfiConverterTypeWrapKind: FfiConverterRustBuffer<WrapKind> {
+    public static FfiConverterTypeWrapKind INSTANCE = new FfiConverterTypeWrapKind();
+
+    public override WrapKind Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return WrapKind.Zether;
+            case 2: return WrapKind.Pqz;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWrapKind.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(WrapKind value) {
+        return 4;
+    }
+
+    public override void Write(WrapKind value, BigEndianStream stream) {
+        switch (value) {
+            case WrapKind.Zether: stream.WriteInt(1); break;
+            case WrapKind.Pqz: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWrapKind.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
 /// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
 /// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
@@ -40806,6 +41859,37 @@ class FfiConverterOptionalUInt64: FfiConverterRustBuffer<ulong?> {
         } else {
             stream.WriteByte(1);
             FfiConverterUInt64.INSTANCE.Write((ulong)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalBoolean: FfiConverterRustBuffer<bool?> {
+    public static FfiConverterOptionalBoolean INSTANCE = new FfiConverterOptionalBoolean();
+
+    public override bool? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterBoolean.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(bool? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterBoolean.INSTANCE.AllocationSize((bool)value);
+        }
+    }
+
+    public override void Write(bool? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterBoolean.INSTANCE.Write((bool)value, stream);
         }
     }
 }
@@ -42985,6 +44069,52 @@ class FfiConverterSequenceTypePqzLeg: FfiConverterRustBuffer<PqzLeg[]> {
 
 
 
+class FfiConverterSequenceTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts[]> {
+    public static FfiConverterSequenceTypePublicWrapFacts INSTANCE = new FfiConverterSequenceTypePublicWrapFacts();
+
+    public override PublicWrapFacts[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PublicWrapFacts[length];
+        var readFn = FfiConverterTypePublicWrapFacts.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PublicWrapFacts[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePublicWrapFacts.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PublicWrapFacts[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePublicWrapFacts.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<ReviewField[]> {
     public static FfiConverterSequenceTypeReviewField INSTANCE = new FfiConverterSequenceTypeReviewField();
 
@@ -43484,6 +44614,52 @@ class FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<Event[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeEvent.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypePublicWrapWarning: FfiConverterRustBuffer<PublicWrapWarning[]> {
+    public static FfiConverterSequenceTypePublicWrapWarning INSTANCE = new FfiConverterSequenceTypePublicWrapWarning();
+
+    public override PublicWrapWarning[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PublicWrapWarning[length];
+        var readFn = FfiConverterTypePublicWrapWarning.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PublicWrapWarning[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePublicWrapWarning.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PublicWrapWarning[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePublicWrapWarning.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }

@@ -802,6 +802,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   BlsMultiPart dco_decode_box_autoadd_bls_multi_part(dynamic raw);
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
   Burn dco_decode_box_autoadd_burn(dynamic raw);
 
   @protected
@@ -864,6 +867,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey dco_decode_box_autoadd_create_passkey_key(dynamic raw);
+
+  @protected
+  CreatePublicWraps dco_decode_box_autoadd_create_public_wraps(dynamic raw);
 
   @protected
   CreateSeKey dco_decode_box_autoadd_create_se_key(dynamic raw);
@@ -960,6 +966,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   NativeSend dco_decode_box_autoadd_native_send(dynamic raw);
+
+  @protected
+  NotNow dco_decode_box_autoadd_not_now(dynamic raw);
+
+  @protected
+  NotPossible dco_decode_box_autoadd_not_possible(dynamic raw);
 
   @protected
   OpState dco_decode_box_autoadd_op_state(dynamic raw);
@@ -1422,6 +1434,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CreatePasskeyKey dco_decode_create_passkey_key(dynamic raw);
 
   @protected
+  CreatePublicWraps dco_decode_create_public_wraps(dynamic raw);
+
+  @protected
   CreateSeKey dco_decode_create_se_key(dynamic raw);
 
   @protected
@@ -1665,6 +1680,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<PublicWrapFacts> dco_decode_list_public_wrap_facts(dynamic raw);
+
+  @protected
+  List<PublicWrapWarning> dco_decode_list_public_wrap_warning(dynamic raw);
+
+  @protected
   List<ReviewField> dco_decode_list_review_field(dynamic raw);
 
   @protected
@@ -1743,6 +1764,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NewSeed dco_decode_new_seed(dynamic raw);
 
   @protected
+  NotNow dco_decode_not_now(dynamic raw);
+
+  @protected
+  NotPossible dco_decode_not_possible(dynamic raw);
+
+  @protected
   OpItem dco_decode_op_item(dynamic raw);
 
   @protected
@@ -1780,6 +1807,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AuthError? dco_decode_opt_box_autoadd_auth_error(dynamic raw);
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
   ConfirmDeleteUnbacked? dco_decode_opt_box_autoadd_confirm_delete_unbacked(
@@ -1965,6 +1995,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock dco_decode_profile_unlock(dynamic raw);
+
+  @protected
+  PublicWrapFacts dco_decode_public_wrap_facts(dynamic raw);
+
+  @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw);
+
+  @protected
+  PublicWrapResult dco_decode_public_wrap_result(dynamic raw);
+
+  @protected
+  PublicWrapWarning dco_decode_public_wrap_warning(dynamic raw);
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw);
+
+  @protected
+  PublicWrapsCreated dco_decode_public_wraps_created(dynamic raw);
 
   @protected
   (int, int) dco_decode_record_u_32_u_32(dynamic raw);
@@ -2322,6 +2370,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Wrap dco_decode_wrap(dynamic raw);
+
+  @protected
+  WrapKind dco_decode_wrap_kind(dynamic raw);
 
   @protected
   WrapLeg dco_decode_wrap_leg(dynamic raw);
@@ -2975,6 +3026,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   Burn sse_decode_box_autoadd_burn(SseDeserializer deserializer);
 
   @protected
@@ -3041,6 +3095,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey sse_decode_box_autoadd_create_passkey_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CreatePublicWraps sse_decode_box_autoadd_create_public_wraps(
     SseDeserializer deserializer,
   );
 
@@ -3161,6 +3220,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   NativeSend sse_decode_box_autoadd_native_send(SseDeserializer deserializer);
+
+  @protected
+  NotNow sse_decode_box_autoadd_not_now(SseDeserializer deserializer);
+
+  @protected
+  NotPossible sse_decode_box_autoadd_not_possible(SseDeserializer deserializer);
 
   @protected
   OpState sse_decode_box_autoadd_op_state(SseDeserializer deserializer);
@@ -3783,6 +3848,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CreatePasskeyKey sse_decode_create_passkey_key(SseDeserializer deserializer);
 
   @protected
+  CreatePublicWraps sse_decode_create_public_wraps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CreateSeKey sse_decode_create_se_key(SseDeserializer deserializer);
 
   @protected
@@ -4044,6 +4114,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<PublicWrapFacts> sse_decode_list_public_wrap_facts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PublicWrapWarning> sse_decode_list_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ReviewField> sse_decode_list_review_field(SseDeserializer deserializer);
 
   @protected
@@ -4128,6 +4208,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NewSeed sse_decode_new_seed(SseDeserializer deserializer);
 
   @protected
+  NotNow sse_decode_not_now(SseDeserializer deserializer);
+
+  @protected
+  NotPossible sse_decode_not_possible(SseDeserializer deserializer);
+
+  @protected
   OpItem sse_decode_op_item(SseDeserializer deserializer);
 
   @protected
@@ -4167,6 +4253,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AuthError? sse_decode_opt_box_autoadd_auth_error(
     SseDeserializer deserializer,
   );
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   ConfirmDeleteUnbacked? sse_decode_opt_box_autoadd_confirm_delete_unbacked(
@@ -4386,6 +4475,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock sse_decode_profile_unlock(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapFacts sse_decode_public_wrap_facts(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapResult sse_decode_public_wrap_result(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapWarning sse_decode_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapsCreated sse_decode_public_wraps_created(
+    SseDeserializer deserializer,
+  );
 
   @protected
   (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
@@ -4773,6 +4884,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Wrap sse_decode_wrap(SseDeserializer deserializer);
+
+  @protected
+  WrapKind sse_decode_wrap_kind(SseDeserializer deserializer);
 
   @protected
   WrapLeg sse_decode_wrap_leg(SseDeserializer deserializer);
@@ -5637,6 +5751,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_burn(Burn self, SseSerializer serializer);
 
   @protected
@@ -5723,6 +5840,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_create_passkey_key(
     CreatePasskeyKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_create_public_wraps(
+    CreatePublicWraps self,
     SseSerializer serializer,
   );
 
@@ -5894,6 +6017,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_native_send(
     NativeSend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_not_now(NotNow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_not_possible(
+    NotPossible self,
     SseSerializer serializer,
   );
 
@@ -6696,6 +6828,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_create_public_wraps(
+    CreatePublicWraps self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_create_se_key(CreateSeKey self, SseSerializer serializer);
 
   @protected
@@ -7018,6 +7156,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_public_wrap_facts(
+    List<PublicWrapFacts> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_public_wrap_warning(
+    List<PublicWrapWarning> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_review_field(
     List<ReviewField> self,
     SseSerializer serializer,
@@ -7126,6 +7276,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_new_seed(NewSeed self, SseSerializer serializer);
 
   @protected
+  void sse_encode_not_now(NotNow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_not_possible(NotPossible self, SseSerializer serializer);
+
+  @protected
   void sse_encode_op_item(OpItem self, SseSerializer serializer);
 
   @protected
@@ -7173,6 +7329,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     AuthError? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_confirm_delete_unbacked(
@@ -7443,6 +7602,39 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_profile_unlock(ProfileUnlock self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wrap_facts(
+    PublicWrapFacts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_result(
+    PublicWrapResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_warning(
+    PublicWrapWarning self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wraps_created(
+    PublicWrapsCreated self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
@@ -7938,6 +8130,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_wrap(Wrap self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wrap_kind(WrapKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_wrap_leg(WrapLeg self, SseSerializer serializer);

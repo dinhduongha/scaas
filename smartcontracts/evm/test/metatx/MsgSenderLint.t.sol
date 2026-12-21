@@ -183,8 +183,18 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/pqz/PqzLayer.sol", "msg.sender", false), 0, "PqzLayer");
         assertEq(_count("src/pqz/NormalPqzTokenCore.sol", "msg.sender", false), 0, "NormalPqzToken");
         assertEq(_count("src/pqz/WrappedPqzTokenCore.sol", "msg.sender", false), 0, "WrappedPqzToken");
-        assertEq(_count("src/pqz/PqzWrappedLib.sol", "msg.sender", false), 0, "PqzWrappedLib");
-        assertEq(_count("src/zether/ZetherWrappedLib.sol", "msg.sender", false), 0, "ZetherWrappedLib");
+        // public wraps B4 (PWR-0011): kind 5's `init` compares the creator with `msg.sender`, the factory (`initialize`
+        // checked it; DELEGATECALL keeps it), in `PqzWrappedLib` (the pool rule) and `PqzStateLib` (the key kind and PQZL
+        // rules): 0 -> 1 each
+        assertEq(_count("src/pqz/PqzWrappedLib.sol", "msg.sender", false), 1, "PqzWrappedLib: the public creator check");
+        assertEq(_count("src/pqz/PqzStateLib.sol", "msg.sender", false), 1, "PqzStateLib: the public creator check");
+        // public wraps B3 (PWR-0011): `init` compares the creator with `msg.sender`, the factory (`initialize` checked it;
+        // DELEGATECALL keeps it): 0 -> 1
+        assertEq(
+            _count("src/zether/ZetherWrappedLib.sol", "msg.sender", false),
+            1,
+            "ZetherWrappedLib: the public creator check"
+        );
         // T66b §4.2: the DEX's `_caller` (its designator refusal and its return) moved to `SCaaSDexGovernance`, shared with D
         assertEq(
             _count("src/dex/SCaaSDex.sol", "msg.sender", false),

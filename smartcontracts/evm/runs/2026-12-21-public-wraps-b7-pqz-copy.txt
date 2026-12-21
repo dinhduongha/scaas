@@ -1,0 +1,92 @@
+Public wraps B7: the kind 5 (PQZ) leg of plan B6 on the local PQZ Nethermind copy (plan 2026-12-04-public-wraps, Task
+B6's items and its PWR-0016 cases, B7's local-only runs). UNAUDITED. Receipts only, no timing claim, no calibration.
+Copy: pqz-core/nethermind/chain/copy.sh (init, genesis0, script/onchain/copygen.py, up), image
+scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (ops 1-15, the ML-DSA precompiles), chain 22779, project pwb7, subnet
+10.76.25, compose memory 1700m per node; set n2304-kmax4096. Engine: engine-pqz.json with its schedule 1 split by
+scripts/e2e-public-wraps-pqz.sh: the non-pool rows at their own timestamp, the whole schedule 1 (46 pool rows,
+poolSelftestGas) at genesis + 900 s, schedule 2 a minute later. Contracts: the release build of this tree
+(script/release.sh, FOUNDRY_OUT=out/pwb7; the kind 5 face via-IR, 22,805 B), src clean at e0c4ae6ec. Provers: pqz_prove
+(features prove) and pqz-pool-vectors (prove,test-hooks,pqzh, n2304-kmax4096) as built in the pqz-pool-l2 work tree at
+b056bd233, whose pqz-core, Cargo.lock and rust-toolchain.toml equal this tree's (git diff empty); copied to a git-ignored
+directory before the runs. Driver: script/pqz/public_wraps_e2e.py (83404671f; e2e.py and pool_e2e.py imported unchanged).
+Full output: git-ignored (the work tree's scratchpad/pwb7/).
+
+runs
+run                                                    | commit         | rc | result
+run 1: scripts/e2e-public-wraps-pqz.sh (delay 900 s)   | pre-83404671f  | 1  | deploy, B6's publish cases (item 1) all ok; aborted at test 13: the driver's gas split
+                                                       |                |    |   (ragequitfit.split) cannot split a receipt whose trace counts state gas in the frame; fixed
+reuse 1: --reuse <run 1's registry, factory>          | pre-83404671f  | 1  | test 13 ok (the fixed split); value path: the stranger's funding ran out of gas (a new
+                                                       |                |    |   account's EIP-8037 state gas over a 21,000 limit), fixed (the estimate's limit)
+reuse 2: --reuse, PW_SKIP_TEST13=1                    | 83404671f      | 0  | the value path whole, 0 failures (item 2)
+mutant runner baseline: a fresh copy, delay 0, no test 13 | 83404671f   | 0  | deploy and the value path whole: 0 failures (the runner log keeps the tail); the stranger's
+                                                       |                |    |   rescue (tx 0xfa4f2a4b…39db, block 249) moved 0; unwrap paid k * 10^4 (block 257)
+copy down after each: copy.sh down (data kept under the git-ignored scratchpad/pwb7-copy, no -v, no wipe of other data)
+
+1. B6's kind 5 publish cases through PQZ L2 Task 27's guard (script/pqz/publish_guard.py inside e2e.py's release loop;
+   no guard edited). Env deps [PqzKeyVerifier 0x51a2…164d, sink pointer]; registry 0x66a1…4ddc; run 1.
+case                                                             | block | result
+op 15 before the schedule (head timestamp 1797822128 < 1797822837) | 37    | 32 zero bytes, not POOL_SELFTEST
+verifier env, no schedule                                        | 37    | refused PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE
+env [0, sink] (PWR-0019's first release)                         | 37    | accepted on the sink pointer alone; PQZ ops asked: none (op 15 not answering)
+op 15 after the schedule (timestamp 1797822853)                  | 182   | POOL_SELFTEST
+a sink pointer of another chain uid (SSTORE2 by CREATE)           | 184   | tx 0xc0b28591…09a5, gasUsed 28,657,676
+verifier env, that wrong sink                                    | 184   | refused PUBLISH_SINK_POINTER
+env [0, that wrong sink]                                         | 184   | refused PUBLISH_SINK_POINTER
+verifier env, uaCount(0x0142) 0 on the line                      | 184   | refused PUBLISH_KIND5_NO_PROVEN_KEY
+(kinds 1-4 published in between: kind 4's release passed the same guard under the schedule)
+register alice (0x0131 + pqz-mlwe key, R_REG 30,380 B)           | 236   | tx 0xcad1b83d…34ef, gasUsed 92,494,541; uaCount(0x0142) 1
+verifier env after the registration                              | 236   | accepted
+publishTokenEnv(kind 5, 1)                                       | 256   | tx 0x43afc0ed…baa, gasUsed 6,256,846
+approveTokenRelease(kind 5, 1, 1), after the guard passed        | 258   | tx 0x4d51dd40…7632, gasUsed 140,979 (the registration at 236 before it)
+deployTokenImplementation(kind 5, 1) WrappedPqzToken             | 260   | tx 0x51b2b6c5…0e1d, gasUsed 39,065,881; release 0xaea1…c66c (the release build's code)
+Reuse of Task 27's tests: its forge tests hold the refusals by name on a stand-in (test/pqz/pool/PqzPoolRelease.t.sol:
+the schedule, KIND5_NO_PROVEN_KEY on empty lists, an unproven key and a skipped generation; PublicWrapsKind5.t.sol tests
+19 and 20); test_e2e_linked.py holds the schedule refusal offline; pool_e2e.py's group N (a copy without pool rows) has no
+recorded chain run. So no Task 27 chain run covered these cases: run 1 is their first on a chain, on this branch's hook
+release. The zero-verifier env is shown at the guard (its verdict and the calls it made); its deploy is test 20's (forge).
+
+2. The value path (review E-2) with the real provers; reuse 2 on run 1's deploy. eUSD: a 6-decimal MockERC20; the d = 2
+   public wrap 0xf487…46a9 (rate 1 : 10^4), created by createPublicWraps (two calls at gas limit 15,000,000, one place
+   each); K = 2^50 = 1,125,899,906,842,624 (the stage's TRIVIAL depositor).
+step                                                   | receipt gasUsed | check
+createPublicWraps d = 0; d = 2                         | 9,635,101; 9,439,087 | each alone in its block; d = 6 not created
+wrap 11,258,999,068,426,240,000 eUSD -> K              | 608,309         | K minted; reserve = K * 10^4
+mtxShield K to alice                                   | 503,430         | the TRIVIAL account the stage reads
+stage (pqz-pool-vectors entries --script WITHDRAW, public false) | -      | 4 rows; spends [WITHDRAW]
+row 0 step 1 (op 1 to the sink, pqz_prove)             | 27,958,062      | statement = the stage's; Enc(seed) = its out
+row 1 NOTE-IN (op 8, proof 202,952 B)                  | 13,052,824      | roots = the stage's and the rebuild's; 2 negatives ProofRejected()
+a stranger's rescue(U) (a fresh EOA, funded 1 ETH)     | 57,561          | the wrap's and rescueTo's eUSD unchanged: moved 0
+row 2 WITHDRAW (op 9, PUBLIC leg, proof 185,804 B)     | 12,006,296      | bob's UA ledger +78,187,505,875 (amount + fee); 2 negatives ProofRejected()
+mtxUnshield 1,125,221,719,213,293 (pqz_prove op 2)     | 26,404,377      | alice's rest decrypted = step 1's rest; deployer +rest, alice 0
+unwrap(eUSD, k = 1,125,221,719,213,293)                | 215,588         | paid 11,252,217,192,132,930,000 = k * 10^4 in full
+after                                                  | -               | the wrap holds 6,781,876,293,310,000 = reserve = supply 678,187,629,331 x 10^4
+row 3: the other form's step A refused PoolWithdrawForm(1) by eth_call (the stage's named refusal)
+(the supply left: bob's ledger 78,187,505,875 + the change note 600,000,123,456 in the pool; reuse 2's full log has every tx hash)
+
+3. Test 13's reserve rule for kind 5 on the copy. measured = the createPublicWraps top frame's gas (regular + state, as
+   test 13's lastFrameGas in forge, no intrinsic gas); the node's trace counts a frame's state gas in its gasUsed, so
+   receipt = intrinsic + top frame (no refund) and the block's gas (the tx alone) = max(regular, state), here the regular.
+creation                                     | receipt   | block     | top frame = measured | regular (frame) | state     | x 1.25
+run 1: the factory's first public wrap       | 9,732,353 | 5,846,153 | 9,716,793            | 5,830,593       | 3,886,200 | 12,145,991.25
+reuse 1: a later reference creation          | 9,635,138 | 5,846,858 | 9,619,566            | 5,831,286       | 3,788,280 | 12,024,457.5
+B4 (forge, test13_reserve_pin)               | -         | -         | 9,833,246            | 5,849,126       | 3,984,120 | 12,291,557.5
+PUBLIC_WRAP_GAS at n2304-kmax4096 (publicWrapGas() of the release): 12,292,000 >= every row x 1.25 -> holds. Not above
+B4's figure: no STOP, no pin moved. (Run 1's row is read back from its receipt, block and trace on the same copy, by the
+fixed driver's formula; run 1 itself aborted before printing it. The first creation's state is 97,920 above the later one's.)
+
+4. Node e2e on the copy: not run. scaas-node/tests/e2e.rs's public wraps rows start their own anvil and deploy through
+   forge (DeployBase), which cannot simulate the PQZ precompile, so they cannot publish the kind 5 release on the copy;
+   the copy's deploy is e2e.py's (Python). A node row there needs a new harness entry that takes an external chain, its
+   factory and a funded lane key, with the copy held up across the driver and cargo: not cheap. The job builder already
+   names wrapKind (public_wraps_job), so it is a harness change, not a node change.
+
+Mutants
+name                                   | commit    | outcome | killed by
+PW-B6-1-kind5-reserve-not-raised-on-wrap | 83404671f | killed  | the stranger's rescue: the wrap's 11,258,999,068,426,240,000 eUSD moved to rescueTo
+  (WrappedLib.sol `L.reserve = reserve + received` -> `= reserve`; runs/mutants/public-wraps/B6copy.py through
+  runs/2026-12-04-public-wraps-mutants.py and scripts/mutant_guard.py; local only. Baseline rc 0, mutant rc 1 with 4 failures:
+  wrap's reserve 0, the rescue moved the whole balance, the run stopped. The source restored: src clean after; the
+  release output rebuilt from it after the run. Record: runs/2026-12-04-public-wraps-B6copy-mutants.txt.)
+
+Teardown: copy.sh down after every run (the runner script's trap, and by hand after the reuse runs): no pwb7
+container or network left, no anvil, no background shell; the copy's data directory stays git-ignored.

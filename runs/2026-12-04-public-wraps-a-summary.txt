@@ -1,0 +1,30 @@
+forge-account | c7baae6c2 | 0 | forge: 103 passed, 0 failed
+forge-as | c7baae6c2 | 0 | forge: 569 passed, 0 failed
+forge-common | c7baae6c2 | 0 | forge: 1 passed, 0 failed
+forge-confidential | c7baae6c2 | 0 | forge: 5 passed, 0 failed
+forge-factory | c7baae6c2 | 0 | forge: 2 passed, 0 failed
+forge-fork | c7baae6c2 | 0 | forge: 0 passed, 0 failed
+forge-gas8037 | c7baae6c2 | 0 | forge: 261 passed, 0 failed
+forge-gas | a627917b9 | 0 | forge: 417 passed, 0 failed
+forge-governance | a627917b9 | 0 | forge: 1024 passed, 0 failed
+forge-hedera | c7baae6c2 | 0 | forge: 20 passed, 0 failed
+forge-liquidity | c7baae6c2 | 0 | forge: 99 passed, 0 failed
+forge-merge | c7baae6c2 | 0 | forge: 357 passed, 0 failed
+forge-metatx | c7baae6c2 | 0 | forge: 603 passed, 0 failed
+forge-modules | c7baae6c2 | 0 | forge: 254 passed, 0 failed
+forge-p6f | c7baae6c2 | 0 | forge: 4 passed, 0 failed
+forge-pqchat | c7baae6c2 | 0 | forge: 353 passed, 0 failed
+forge-pqvault | c7baae6c2 | 0 | forge: 105 passed, 0 failed
+forge-pqz | c7baae6c2 | 0 | forge: 697 passed, 0 failed
+forge-pqzh | c7baae6c2 | 0 | forge: 42 passed, 0 failed
+forge-top | c7baae6c2 | 0 | forge: 36 passed, 0 failed
+forge-ua | c7baae6c2 | 0 | forge: 1102 passed, 0 failed
+forge-v2 | c7baae6c2 | 0 | forge: 987 passed, 0 failed
+forge-wallet | c7baae6c2 | 0 | forge: 185 passed, 0 failed
+forge-wrap | c7baae6c2 | 0 | forge: 325 passed, 0 failed
+forge-zether | c7baae6c2 | 0 | forge: 478 passed, 0 failed
+size | c7baae6c2 | 0 | size gate: 0 error(s), 188 contracts
+uagas | c7baae6c2 | 0 | forge: 29 passed, 0 failed
+sets-sensitive | a627917b9 | - | not run here: the other three sets' set-sensitive and modules runs are CI's (owner 2026-12-07, ARCH-POS-0032), with the round's full matrix (B7)
+sets-modules | a627917b9 | - | not run here: the other three sets' set-sensitive and modules runs are CI's (owner 2026-12-07, ARCH-POS-0032), with the round's full matrix (B7)
+# Part A checkpoint (A10): every step at the default set, local. forge-gas and forge-governance were red at c7baae6c2 (411/6, 1020/4: the pins A3 deferred to the group's end), green at a627917b9 after the pin commit; the other rows at c7baae6c2, which a627917b9 changes only in those pins. Per-task suites, reds and mutants: runs/2026-12-04-public-wraps-a{5,6,7,9}.txt and the A5-A8 mutant records; A8's in its commits.

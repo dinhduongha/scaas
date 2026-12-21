@@ -14,6 +14,7 @@ public enum FfiConverterTypeWrapToUa implements FfiConverterRustBuffer<WrapToUa>
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf)
     );
   }
@@ -28,6 +29,7 @@ public enum FfiConverterTypeWrapToUa implements FfiConverterRustBuffer<WrapToUa>
             FfiConverterString.INSTANCE.allocationSize(value.underlying()) +
             FfiConverterString.INSTANCE.allocationSize(value.amount()) +
             FfiConverterString.INSTANCE.allocationSize(value.to()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.underlyingFeeOnTop()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
       );
   }
@@ -41,6 +43,7 @@ public enum FfiConverterTypeWrapToUa implements FfiConverterRustBuffer<WrapToUa>
       FfiConverterString.INSTANCE.write(value.underlying(), buf);
       FfiConverterString.INSTANCE.write(value.amount(), buf);
       FfiConverterString.INSTANCE.write(value.to(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.underlyingFeeOnTop(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
   }
 }

@@ -46,6 +46,9 @@ const A: &[&str] = &["account"];
 const D: &[&str] = &["dex"];
 const REG: &[&str] = &["registry"];
 const FACT: &[&str] = &["factory"];
+/// The chain's `OpenFactory` (PWR-0014): the target equals the configured `token_factory` (`guard::Rule::OpenFactory`); its one
+/// row, the unsigned `createPublicWraps`. The kind `factory` stays the `SmartKeyAccountFactory`.
+const OF: &[&str] = &["open_factory"];
 /// `PqChat` (UA-7 P17 / P32, topics spec P45): a factory kind's thirteen writes, plain rows (each record is signed in the portable
 /// domain and checked by the contract); the target is an instance of the factory's class 3 (`guard::Rule::FactoryClass`).
 const PC: &[&str] = &["pqchat"];
@@ -456,6 +459,9 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // NODE-JOB-0029 (CTR-UA-0023, owner 2026-11-15): one part of an ML-DSA key's expanded-key cache, derived on chain from `pk`; anyone
     // sends it (PERMISSIONLESS), no signature; `pk` of the kind's FIPS 204 length and `part` below its part count ([`cache_bounds`])
     ("cacheExpandedKey", REG, "uint16 kind,bytes pk,uint256 part"),
+    // PWR-0014: the public wraps of `underlying`, anyone, no subject, no signature, no fee (`wrapKind` the `PublicWrapKind`
+    // number, 0 ZETHER or 1 PQZ); direct under `params.relay_unsigned_public_wraps`, or as a relay fee's inner call
+    ("createPublicWraps", OF, "address underlying,uint8 wrapKind"),
     ("acceptMembership", REG, "bytes32 ua,MemberSig memberSig"),
     // CTR-UA-0044 (TODO 3ze): an `msig`'s structure update on this registry, signed by a quorum of its stored structure; fee 0, anyone
     // submits (`chainUid` the registry's word: the contract's `chainUid_`, the JSON name without the trailing underscore)
@@ -2148,6 +2154,14 @@ pub fn assemble(
     if row.name == "cacheExpandedKey" {
         cache_bounds(&row.fields, &vals)?;
     }
+    // PWR-0003: the entry's `PublicWrapKind` has two values; another fails the contract's ABI decoding
+    if row.name == "createPublicWraps"
+        && pos(&row.fields, "wrapKind")
+            .and_then(|i| vals[i].as_uint())
+            .is_none_or(|(k, _)| k > U256::from(1))
+    {
+        bail!("BAD_PAYLOAD: args.wrapKind: 0 (zether) or 1 (pqz), the PublicWrapKind number");
+    }
     if row.contracts == PC {
         tree_shape(row.entry, &row.fields, &vals)?;
     }
@@ -2473,8 +2487,12 @@ impl Op {
         }
         let (row, contract) = find(entry, text("contract")?, text("struct")?)?;
         // T93 (topics P45): a `PqChat` job is its records' named fields; `args`, a record, a list or `sig` as one hex string is the
-        // old hex form; a `PqVault` job the same (CTR-PQV-0011, no old form: a hex form is refused alike), and a `PqChatStore` job
-        if contract == "pqchat" || contract == "pqvault" || contract == "pqchatstore" {
+        // old hex form; a `PqVault` job the same (CTR-PQV-0011, no old form: a hex form is refused alike), and a `PqChatStore` job;
+        // PWR-0014: `OpenFactory`'s `createPublicWraps` (`args` as one hex string)
+        if matches!(
+            contract,
+            "pqchat" | "pqvault" | "pqchatstore" | "open_factory"
+        ) {
             let args = o.get("args");
             let hexed = |t: &str, n: &str| {
                 (t.ends_with("[]") || nested(t).is_some())
@@ -3476,9 +3494,10 @@ mod tests {
         // (PQP-0029): 62 -> 63, the PQZ kinds' `mtxPoolLink` (PERMISSIONLESS); T17 (PQP-0030): 63 -> 64, the PQZ kinds'
         // `mtxPoolRagequit` (SIGNED in its arguments); T19 (PQP-0038): 64 -> 65, the PQZ kinds' `mtxPoolPostAspRoot` (SIGNED
         // in its arguments)
+        // public wraps A7 (PWR-0014): 65 -> 66, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            65,
+            66,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }
@@ -4911,6 +4930,65 @@ mod tests {
             .unwrap_err()
             .to_string()
             .starts_with("BAD_PAYLOAD: args.part: "));
+    }
+
+    /// PWR-0014 (public wraps plan A7): the plain row `createPublicWraps {underlying, wrapKind}` on `open_factory` builds
+    /// `public_wraps.json`'s `calldata` column from the named fields; the job object of PWR-0014 parses as written (the target in
+    /// `op.token`, the job's own `validUntil`), and is refused by name with `args.target`, without `validUntil`, with `args` as
+    /// hex, a `wrapKind` above 1 (the `PublicWrapKind` numbers 0 / 1, never the token kind 3 / 5), or on another contract kind.
+    #[test]
+    fn create_public_wraps_row_builds_the_vector_calldata() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/public_wraps.json"
+        ))
+        .unwrap();
+        let factory = v["factory"].as_str().unwrap();
+        let op = |c: &Value| {
+            json!({"entry": "createPublicWraps", "contract": "open_factory", "token": factory,
+                "validUntil": "4000000000", "args": {"underlying": c["underlying"], "wrapKind": c["wrap_kind"]}})
+        };
+        let calls = v["calls"].as_array().unwrap();
+        assert_eq!(calls.len(), 4);
+        for c in calls {
+            let p = Op::parse(&op(c), None).unwrap();
+            assert_eq!(
+                format!("0x{}", alloy::hex::encode(&p.data)),
+                c["calldata"].as_str().unwrap(),
+                "{c}"
+            );
+            assert_eq!(
+                format!("{:#x}", p.to),
+                factory.to_lowercase(),
+                "the target is op.token"
+            );
+        }
+        let err = |f: &dyn Fn(&mut Value)| {
+            let mut o = op(&calls[0]);
+            f(&mut o);
+            Op::parse(&o, None).unwrap_err().to_string()
+        };
+        let target = err(&|o| o["args"]["target"] = json!(factory));
+        assert!(target.starts_with("BAD_PAYLOAD"), "args.target: {target}");
+        let until = err(&|o| {
+            o.as_object_mut().unwrap().remove("validUntil");
+        });
+        assert!(until.contains("validUntil"), "no validUntil: {until}");
+        let hexed = err(&|o| o["args"] = json!(calls[0]["calldata"]));
+        assert!(
+            hexed.starts_with("HEX_ARGS_REFUSED"),
+            "args as hex: {hexed}"
+        );
+        for k in [2, 3, 5] {
+            let e = err(&|o| o["args"]["wrapKind"] = json!(k));
+            assert!(
+                e.starts_with("BAD_PAYLOAD: args.wrapKind"),
+                "wrapKind {k}: {e}"
+            );
+        }
+        for kind in ["factory", "token", "registry"] {
+            let e = err(&|o| o["contract"] = json!(kind));
+            assert!(e.starts_with("UNKNOWN_ENTRY"), "{kind}: {e}");
+        }
     }
 
     /// The typed bytes a job builds are `abi.encode(MemberSig[])`, the stored form, nested too, and a blob that claims more than it holds

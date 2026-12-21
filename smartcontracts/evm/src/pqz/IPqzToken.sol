@@ -190,6 +190,15 @@ interface IPqzToken is IConfidentialToken {
     event PqzSkipped(bytes32 indexed ua, uint64 indexed keyVersion, uint64 index);
 
     error BadInit();
+    /// @notice PWR-0011: a public creation (`creatorId == pad(factory())`) whose pool resolved to off.
+    error PublicWrapNeedsPool();
+    /// @notice PWR-0011: a public creation on an env registry with no home for `0x0142`, or whose home's `0x0142` verifier
+    ///         does not answer the release's `PqzSet.PQZL_ID`.
+    error PublicWrapNeedsKeyKind(uint16 kind);
+    /// @notice PWR-0011: a public creation whose proof system is not the release set's PQZL.
+    error PublicWrapNeedsPqzl();
+    /// @notice PWR-0010: `publicWrapConfig` of a confidential token of this factory (kinds 2-5, 10-13).
+    error UnderlyingConfidential(address underlying);
     /// @notice PWR-0016, the publish order on-chain (a kind 4 / 5 pool release's `validateEnv` under an env with a
     ///         verifier): the env's verifier not bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; op 6 is not asked,
     ///         PWR-0016's Change of 2026-12-16); op 15 failing (a starved call too); op 15 answered with anything but

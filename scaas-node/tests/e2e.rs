@@ -1176,10 +1176,13 @@ fn plain_rows_match_the_forge_abi() {
         assert_eq!(inputs.len(), fields.len(), "{at}");
         for (i, (ty, name)) in inputs.iter().zip(fields) {
             let abi = i["type"].as_str().unwrap();
-            // `SmartKeyAccount.mtxExecuteAsOwner` calls its last argument `signature`, the wallet `sig`: one row, the position counts
+            // `SmartKeyAccount.mtxExecuteAsOwner` calls its last argument `signature`, the wallet `sig`: one row, the position counts;
+            // PWR-0014: `createPublicWraps`'s `kind` (PWR-0003) is the job's `wrapKind`, never a token kind's number
             let abi_name = i["name"].as_str().unwrap().trim_end_matches('_');
             assert!(
-                abi_name == name || (abi_name == "signature" && name == "sig"),
+                abi_name == name
+                    || (abi_name == "signature" && name == "sig")
+                    || (abi_name == "kind" && name == "wrapKind"),
                 "{at}: {abi_name} / {name}"
             );
             let base = ty.trim_end_matches("[]");
@@ -1216,6 +1219,8 @@ fn plain_rows_match_the_forge_abi() {
                 "pqvault" => "IPqVault",
                 // chains-arweave T9 (CTR-CHAT-0022): `PqChatStore`'s one write, `storeMessage`
                 "pqchatstore" => "IPqChatStore",
+                // public wraps A7 (PWR-0014): `OpenFactory`'s unsigned `createPublicWraps`
+                "open_factory" => "IOpenFactory",
                 // zether-pool T19 / T22 (ZAP-0084): the two PERMISSIONLESS withdraws, on the Zether kinds' pool interface
                 "zether" => "IZetherPool",
                 // pqz-pool L2 T11-T19 (PQP-0124): the nine pool entries without an envelope, on the PQZ kinds' pool interface
@@ -1244,7 +1249,7 @@ fn plain_rows_match_the_forge_abi() {
             n += 1;
         }
     }
-    assert_eq!(n, 65, "65 rows, one contract each (56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
+    assert_eq!(n, 66, "66 rows, one contract each (65 -> 66: OpenFactory's createPublicWraps, PWR-0014, public wraps A7; 56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
         30 -> 32: the DEX's mtxLiquidity (CTR-DEX-30) and PqChat's remove (UA-7 P48); 32 -> 34: the registry's setPqzScopedKey, \
         storePqzScopedPop (K3-3); 34 -> 35: the registry's updateMsig (CTR-UA-44); 35 -> 36: the registry's cacheExpandedKey \
         (NODE-JOB-29, TODO 3zh MD-14); 36 -> 37: the registry's registerBlsMulti (bls-multi Task 10)))");
@@ -1363,6 +1368,11 @@ async fn create(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) 
 /// A plain ERC-20 the factory never made (an "outside" token): `MockERC20` from `test/helpers/Mocks.sol`, built here
 /// (`forge script` compiles only the script's own sources, so the deploy leaves no test artifacts).
 async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
+    deploy_outside_token_of(rpc, from, 6).await
+}
+
+/// As [`deploy_outside_token`], of `decimals` decimals.
+async fn deploy_outside_token_of(rpc: &str, from: &PrivateKeySigner, decimals: u8) -> Address {
     let sc = concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/evm");
     let built = Command::new("forge")
         .current_dir(sc)
@@ -1377,7 +1387,14 @@ async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
         .expect("forge build output of test/helpers/Mocks.sol");
     let v: Value = serde_json::from_str(&raw).unwrap();
     let mut code = alloy::hex::decode(v["bytecode"]["object"].as_str().unwrap()).unwrap();
-    code.extend(("USD Coin".to_string(), "USDC".to_string(), U256::from(6u8)).abi_encode_params());
+    code.extend(
+        (
+            "USD Coin".to_string(),
+            "USDC".to_string(),
+            U256::from(decimals),
+        )
+            .abi_encode_params(),
+    );
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(from.clone()))
         .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
@@ -7678,4 +7695,410 @@ async fn ua_line_two_generations_on_anvil() {
             && r["contract"] == json!(format!("{gen1:#x}"))),
         "{rows:?}"
     );
+}
+
+alloy::sol! {
+    interface IPublicWrapsView {
+        function publicWraps(address underlying) external view returns (address[6] memory wraps);
+    }
+    /// `test/v2/mocks/PublicWrapStub.sol`'s `implArgs`
+    struct StubArgs { uint8 kind; uint256 reserve; uint8 mode; uint8 emptyMask; bool priced; bytes32 word; }
+}
+
+/// One lane of the public-wraps tests: the lane's own store, as `main` gives every lane (a public-wraps send is journaled
+/// there, PWR-0014), and its `Submitter` on the fake pull, `relay_unsigned_public_wraps` at `on`. The store's directory is
+/// returned for removal.
+async fn public_wraps_lane(
+    cfg: &ChainCfg,
+    relayer: &PrivateKeySigner,
+    state: Arc<Mutex<FakeExternalPull>>,
+    name: &str,
+    on: bool,
+) -> (Submitter, std::path::PathBuf) {
+    let mut c = cfg.clone();
+    c.params = [(
+        "relay_unsigned_public_wraps".to_string(),
+        toml::Value::Boolean(on),
+    )]
+    .into_iter()
+    .collect();
+    let dir = std::env::temp_dir().join(format!("scaas-e2e-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let st = scaas_node::store::create(
+        &format!("sqlite://{}", dir.join("node.db").display()),
+        "e2e",
+    )
+    .await
+    .unwrap();
+    let label = format!("{:#x}", relayer.address());
+    scaas_node::store::bootstrap(
+        st.as_ref(),
+        &scaas_node::store::ConfigSet {
+            chains: vec![c.chain_row()],
+            lanes: vec![scaas_node::store::LaneRow {
+                chain_key: c.chain_key(),
+                label: label.clone(),
+                account_index: 0,
+                journal_max: None,
+            }],
+            ..Default::default()
+        },
+        1,
+    )
+    .await
+    .unwrap();
+    let s = Submitter::start_with(
+        Chain::with_signer(&c, relayer.clone()).unwrap(),
+        external_pull_at(start_fake(state).await),
+        c.clone(),
+        name.to_string(),
+        Default::default(),
+        Some((st, label)),
+    )
+    .await
+    .unwrap();
+    (s, dir)
+}
+
+/// A direct `createPublicWraps` job of the node's `open_factory` row (wrap kind 0, Zether).
+fn public_wraps_job(id: i64, factory: Address, underlying: Address) -> Value {
+    json!({"id": id, "kind": "call", "op": {"entry": "createPublicWraps", "contract": "open_factory",
+        "token": format!("{factory:#x}"), "validUntil": (now() + 300).to_string(),
+        "args": {"underlying": format!("{underlying:#x}"), "wrapKind": 0}}})
+}
+
+fn last_report(state: &Arc<Mutex<FakeExternalPull>>, id: i64) -> Value {
+    state
+        .lock()
+        .unwrap()
+        .reports
+        .iter()
+        .rev()
+        .find(|r| r["job_id"] == id)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Public wraps plan Task A9 (PWR-0014, PWR-0016), its hookless regression kept on a fixture (plan B6, Codex review
+/// A-10: the releases the deploy publishes carry the hook since B3 / B4). A deployment of its own (no Zether stack, so
+/// kind 3 has no release) catalogues the stub release in its "no `publicWrapGas`" mode as kind 3 (an env copied from
+/// kind 0's env 1, the release, the kind enabled: direct sends of the deployer, the registrar on this anvil) and leaves
+/// `publicWraps` at six zeros; `createPublicWraps` through the node's row with `relay_unsigned_public_wraps` on reverts
+/// `PublicWrapUnsupported` in its simulation: the job `dead` by that name, nothing sent (the lane's nonce unchanged),
+/// still six zeros. Its control in the same run: the flag off refuses the job `UNSIGNED_WRITE_NOT_PAID` before any read.
+/// The creation on the hook release is [`public_wraps_row_on_hook_release_creates_the_zether_wraps`].
+#[tokio::test]
+#[ignore]
+async fn public_wraps_row_on_hookless_fixture_release_is_refused_by_name() {
+    let chain_id = 31960;
+    let (_anvil, rpc) = start_anvil(chain_id, 31960).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_with(&rpc, chain_id, deployer.address(), false);
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let chain_uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let underlying = deploy_outside_token(&rpc, &deployer).await;
+    // the fixture: PublicWrapStub as kind 3, mode NO_GAS_VIEW (8: `publicWrapGas()` fails with no data)
+    let built = Command::new("forge")
+        .current_dir(sc())
+        .args(["build", "test/v2/mocks/PublicWrapStub.sol"])
+        .env("FOUNDRY_PROFILE", "scaas-testnet")
+        .status();
+    assert!(
+        built.expect("forge in PATH").success(),
+        "forge build test/v2/mocks/PublicWrapStub.sol failed"
+    );
+    let code = linked(chain_id, "PublicWrapStub.sol", "PublicWrapStub");
+    assert_eq!(
+        view(&rpc, factory, pqz3f::latestVersionCall { kind: 3 }).await,
+        0,
+        "the deployment of its own publishes no kind 3 release"
+    );
+    let env = view(
+        &rpc,
+        factory,
+        tokenEnvOfCall {
+            kind: 0,
+            envVersion: 1,
+        },
+    )
+    .await;
+    let ev = view(&rpc, factory, pqz3f::latestTokenEnvVersionCall { kind: 3 }).await + 1;
+    send(
+        &rpc,
+        &deployer,
+        factory,
+        publishTokenEnvCall {
+            kind: 3,
+            envVersion: ev,
+            chainUid: chain_uid,
+            env,
+        }
+        .abi_encode(),
+    )
+    .await;
+    let args = StubArgs {
+        kind: 3,
+        reserve: U256::from(1_000_000u64),
+        mode: 8,
+        emptyMask: 0,
+        priced: false,
+        word: B256::ZERO,
+    };
+    send(
+        &rpc,
+        &deployer,
+        factory,
+        deployTokenImplementationCall {
+            kind: 3,
+            version: 1,
+            envVersion: ev,
+            initcode: code.into(),
+            implArgs: args.abi_encode().into(),
+            chainUid: chain_uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    send(
+        &rpc,
+        &deployer,
+        factory,
+        pqz3f::setTokenKindEnabledCall {
+            kind: 3,
+            on: true,
+            chainUid: chain_uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    let six = || async {
+        view(
+            &rpc,
+            factory,
+            IPublicWrapsView::publicWrapsCall { underlying },
+        )
+        .await
+    };
+    assert_eq!(six().await, [Address::ZERO; 6], "no public wrap yet");
+    let state = Arc::new(Mutex::new(FakeExternalPull::default()));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    let relayer = key(RELAYER);
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    for (id, on, expect) in [
+        (1, false, "UNSIGNED_WRITE_NOT_PAID"),
+        (2, true, "PublicWrapUnsupported"),
+    ] {
+        let name = format!("public-wraps-hookless-{id}");
+        let (mut s, dir) = public_wraps_lane(&cfg, &relayer, state.clone(), &name, on).await;
+        let before = p.get_transaction_count(relayer.address()).await.unwrap();
+        state
+            .lock()
+            .unwrap()
+            .jobs
+            .push(public_wraps_job(id, factory, underlying));
+        run_outbox(&mut s).await;
+        let r = last_report(&state, id);
+        assert_eq!(r["chain_state"], "dead", "flag {on}: {r}");
+        assert!(
+            r["error"].as_str().unwrap_or_default().contains(expect),
+            "flag {on}: {r}"
+        );
+        assert_eq!(
+            p.get_transaction_count(relayer.address()).await.unwrap(),
+            before,
+            "flag {on}: nothing sent"
+        );
+        drop(s);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    assert_eq!(six().await, [Address::ZERO; 6]);
+}
+
+/// Public wraps plan Task B6 (PWR-0013, PWR-0014; Codex review A-10's success case): a fresh deployment of the hook
+/// releases (the Zether stack on: today's kind 3 release carries the hook, B3) and a plain ERC-20 of 6 decimals (the
+/// reference underlying's shape). One direct `createPublicWraps` job through the node's row with
+/// `relay_unsigned_public_wraps` on: the lane sends at the direct-send limit until the simulation reverts
+/// `PublicWrapsComplete`, the job waiting `queued` under `PUBLIC_WRAPS_PENDING` between its sends (the fake pull serves it
+/// again each round); then `consumed` with the three places, and `publicWraps` answers three non-zero Zether places and
+/// three zero PQZ places. At most three sends (PWR-0014 step 3), each counted on the lane's nonce.
+#[tokio::test]
+#[ignore]
+async fn public_wraps_row_on_hook_release_creates_the_zether_wraps() {
+    let chain_id = 31961;
+    let (_anvil, rpc) = start_anvil(chain_id, 31961).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let underlying = deploy_outside_token(&rpc, &deployer).await;
+    let six = || async {
+        view(
+            &rpc,
+            factory,
+            IPublicWrapsView::publicWrapsCall { underlying },
+        )
+        .await
+    };
+    assert_eq!(
+        six().await,
+        [Address::ZERO; 6],
+        "the deploy creates no public wrap"
+    );
+    let state = Arc::new(Mutex::new(FakeExternalPull::default()));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,865,000), which the
+    // node refuses by the simulated `PublicWrapGasLow` (as designed); a lane that creates public wraps allows 2^24
+    cfg.max_gas_per_tx = 1 << 24;
+    let relayer = key(RELAYER);
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let before = p.get_transaction_count(relayer.address()).await.unwrap();
+    let (mut s, dir) =
+        public_wraps_lane(&cfg, &relayer, state.clone(), "public-wraps-hook", true).await;
+    let mut r = Value::Null;
+    // three sends at most, then the round whose simulation reverts PublicWrapsComplete
+    for _ in 0..4 {
+        state
+            .lock()
+            .unwrap()
+            .jobs
+            .push(public_wraps_job(1, factory, underlying));
+        run_outbox(&mut s).await;
+        r = last_report(&state, 1);
+        if r["chain_state"] != "queued" {
+            break;
+        }
+        assert!(
+            r["error"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("PUBLIC_WRAPS_PENDING"),
+            "{r}"
+        );
+    }
+    assert_eq!(r["chain_state"], "consumed", "{r}");
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("public wraps complete (Zether)"),
+        "{r}"
+    );
+    let w = six().await;
+    assert!(
+        w[..3].iter().all(|a| *a != Address::ZERO),
+        "the three Zether places: {w:?}"
+    );
+    assert_eq!(w[3..], [Address::ZERO; 3], "no PQZ place: {w:?}");
+    let sent = p.get_transaction_count(relayer.address()).await.unwrap() - before;
+    assert!((1..=3).contains(&sent), "sends on the lane: {sent}");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Public wraps plan B6's relay case (PWR-0014 on the inner call, plan A7's inner-target rule): a fresh deployment of the
+/// hook releases; the demo token's holder (an EOA with no ETH) signs a relay fee of 10 whose call is the node's
+/// `createPublicWraps` row on the deploy's `token_factory`, the lane's `relay_fee` on the real router and
+/// `relay_unsigned_public_wraps` off (paid this way it needs no flag), the underlying a plain ERC-20 of 0 decimals (one
+/// place). The job is `mined`, the fee reaches the lane, and the Zether place d = 0 exists. Its refusal beside it: the same signed fee with the inner call on another
+/// address is refused by the inner-target rule before any send (`dead`, the lane's nonce unchanged). The SDK's relay-fee
+/// flow, its fee quote and the node's exact-`gas_limit` rule are PLANNED (plan open point 2): the send takes the lane's
+/// estimate.
+#[tokio::test]
+#[ignore]
+async fn public_wraps_relayed_with_a_fee_creates_on_the_token_factory() {
+    let chain_id = 31962;
+    let (_anvil, rpc) = start_anvil(chain_id, 31962).await;
+    let deployer = key(DEPLOYER);
+    let payer = small_key(0xFEE5);
+    let dep = deploy_with(&rpc, chain_id, payer.address(), true);
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let token: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
+    let router: Address = dep["relay_fee_router"].as_str().unwrap().parse().unwrap();
+    let d = token_domain(&dep, chain_id, token);
+    // 0 decimals: one place (d = 0), so the lane's estimate of the relayed call fits 2^24; three places (6 decimals)
+    // estimate 17,853,260 on this anvil, above it (the exact-`gas_limit` rule that would cut it is PLANNED)
+    let underlying = deploy_outside_token_of(&rpc, &deployer, 0).await;
+    let relayer = key(RELAYER);
+    let fee = |id: u64, target: Address| {
+        let inner = json!({"entry": "createPublicWraps", "contract": "open_factory", "token": format!("{target:#x}"),
+            "validUntil": (now() + 300).to_string(),
+            "args": {"underlying": format!("{underlying:#x}"), "wrapKind": 0}});
+        let op = signed_op(
+            &payer,
+            json!({"entry": "mtxRelayFee", "contract": "token", "token": format!("{token:#x}"), "call": inner,
+            "args": {"from": format!("{:#x}", payer.address().into_word()), "payee": format!("{:#x}", router.into_word()),
+                "value": "10", "batch": "21", "nonce": "0", "validUntil": (now() + 300).to_string(),
+                "relayer": format!("{router:#x}")}}),
+            chain_id,
+            d.salt,
+        );
+        json!({"id": id, "kind": "ua_metatx", "op": op})
+    };
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{token:#x}")],
+        ..Default::default()
+    }));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    // one creation needs a reserve of 7,865,000 inside the relayed call: chain_cfg's 3 M would refuse it
+    cfg.max_gas_per_tx = 1 << 24;
+    cfg.params = toml::toml! { relay_fee = {} };
+    let rf = cfg.params["relay_fee"].as_table_mut().unwrap();
+    rf.insert("router".into(), format!("{router:#x}").into());
+    rf.insert(
+        format!("{token:#x}"),
+        toml::toml! { min_amount = 10 }.into(),
+    );
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let mut s = Submitter::start(
+        Chain::with_signer(&cfg, relayer.clone()).unwrap(),
+        external_pull_at(start_fake(state.clone()).await),
+        cfg.clone(),
+        "public-wraps-relay".into(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    // the refusal: the inner call on another address, before any send (its nonce 0 stays the paid job's)
+    let nonce0 = p.get_transaction_count(relayer.address()).await.unwrap();
+    state
+        .lock()
+        .unwrap()
+        .jobs
+        .push(fee(0, Address::repeat_byte(0xb0)));
+    run_outbox(&mut s).await;
+    let r = last_report(&state, 0);
+    assert_eq!(r["chain_state"], "dead", "{r}");
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("not the chain's token_factory"),
+        "{r}"
+    );
+    assert_eq!(
+        p.get_transaction_count(relayer.address()).await.unwrap(),
+        nonce0,
+        "nothing sent"
+    );
+    // the paid creation on the token_factory
+    let before = balance(&rpc, token, relayer.address()).await;
+    state.lock().unwrap().jobs.push(fee(1, factory));
+    run_outbox(&mut s).await;
+    let r = last_report(&state, 1);
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    assert_eq!(
+        balance(&rpc, token, relayer.address()).await,
+        before + U256::from(10u64),
+        "the fee reached the lane"
+    );
+    let w = view(
+        &rpc,
+        factory,
+        IPublicWrapsView::publicWrapsCall { underlying },
+    )
+    .await;
+    assert_ne!(w[0], Address::ZERO, "the one Zether place: {w:?}");
+    assert_eq!(w[3..], [Address::ZERO; 3], "no PQZ place: {w:?}");
 }

@@ -52,7 +52,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 733217679;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -523540303;
 
 // Section: executor
 
@@ -17055,6 +17055,66 @@ fn wire__scaas_sdk__wallet__Wallet_balances_impl(
         },
     )
 }
+fn wire__scaas_sdk__wallet__Wallet_create_public_wraps_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Wallet_create_public_wraps",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Wallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_req = <scaas_sdk::wallet::CreatePublicWraps>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::wallet::Wallet::create_public_wraps(
+                            &*api_that_guard,
+                            api_req,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__scaas_sdk__wallet__Wallet_history_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -17173,6 +17233,68 @@ fn wire__scaas_sdk__wallet__Wallet_native_address_impl(
                             &*api_that_guard,
                             api_key,
                             api_ss58_prefix,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__wallet__Wallet_pool_on_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Wallet_pool_on",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Wallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_chain = <String>::sse_decode(&mut deserializer);
+            let api_token = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::wallet::Wallet::pool_on(
+                            &*api_that_guard,
+                            api_chain,
+                            api_token,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -18413,6 +18535,68 @@ fn wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
                         let output_ok = scaas_sdk::wallet::Wallet::prepare_wrap_to_ua(
                             &*api_that_guard,
                             api_req,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__wallet__Wallet_public_wraps_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Wallet_public_wraps",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Wallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_chain = <String>::sse_decode(&mut deserializer);
+            let api_underlying = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::wallet::Wallet::public_wraps(
+                            &*api_that_guard,
+                            api_chain,
+                            api_underlying,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -20522,6 +20706,7 @@ const _: fn() = || {
         let _: String = AddReserve.batch;
         let _: String = AddReserve.underlying;
         let _: String = AddReserve.amount;
+        let _: bool = AddReserve.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = AddReserve.envelope;
     }
     {
@@ -20699,6 +20884,14 @@ const _: fn() = || {
         let CreatePasskeyKey = None::<scaas_sdk::account::CreatePasskeyKey>.unwrap();
         let _: String = CreatePasskeyKey.seed;
         let _: String = CreatePasskeyKey.name;
+    }
+    {
+        let CreatePublicWraps = None::<scaas_sdk::wallet::CreatePublicWraps>.unwrap();
+        let _: String = CreatePublicWraps.chain;
+        let _: String = CreatePublicWraps.underlying;
+        let _: scaas_sdk::wallet::WrapKind = CreatePublicWraps.wrap_kind;
+        let _: scaas_sdk::op::KeyRef = CreatePublicWraps.payer;
+        let _: bool = CreatePublicWraps.underlying_fee_on_top;
     }
     {
         let CreateSeKey = None::<scaas_sdk::account::CreateSeKey>.unwrap();
@@ -21287,6 +21480,26 @@ const _: fn() = || {
         let _: scaas_sdk::vault::seeds::SeedInfo = NewSeed.info;
         let _: Arc<SeedBackup> = NewSeed.backup;
     }
+    match None::<scaas_sdk::wallet::NotNow>.unwrap() {
+        scaas_sdk::wallet::NotNow::RelayLimit => {}
+        scaas_sdk::wallet::NotNow::NotYet { public_from } => {
+            let _: u64 = public_from;
+        }
+        scaas_sdk::wallet::NotNow::Deprecated => {}
+        scaas_sdk::wallet::NotNow::KindDisabled => {}
+    }
+    match None::<scaas_sdk::wallet::NotPossible>.unwrap() {
+        scaas_sdk::wallet::NotPossible::Decimals => {}
+        scaas_sdk::wallet::NotPossible::NoRelease => {}
+        scaas_sdk::wallet::NotPossible::NoHook => {}
+        scaas_sdk::wallet::NotPossible::NoPrecompile => {}
+        scaas_sdk::wallet::NotPossible::NoPool => {}
+        scaas_sdk::wallet::NotPossible::NoKeyKind => {}
+        scaas_sdk::wallet::NotPossible::NotPqzl => {}
+        scaas_sdk::wallet::NotPossible::UnderlyingRefused { error } => {
+            let _: String = error;
+        }
+    }
     {
         let OpItem = None::<scaas_sdk::wallet::OpItem>.unwrap();
         let _: String = OpItem.op;
@@ -21541,6 +21754,7 @@ const _: fn() = || {
         let _: String = PqzWrapShield.underlying;
         let _: String = PqzWrapShield.amount_in;
         let _: String = PqzWrapShield.to_ua;
+        let _: bool = PqzWrapShield.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = PqzWrapShield.envelope;
     }
     match None::<scaas_sdk::user_profile::ProfileUnlock>.unwrap() {
@@ -21548,6 +21762,65 @@ const _: fn() = || {
             let _: Arc<SecretBytes> = field0;
         }
         scaas_sdk::user_profile::ProfileUnlock::Platform => {}
+    }
+    {
+        let PublicWrapFacts = None::<scaas_sdk::wallet::PublicWrapFacts>.unwrap();
+        let _: String = PublicWrapFacts.wrap;
+        let _: scaas_sdk::wallet::WrapKind = PublicWrapFacts.wrap_kind;
+        let _: u8 = PublicWrapFacts.d;
+        let _: String = PublicWrapFacts.underlying;
+        let _: Option<String> = PublicWrapFacts.label;
+        let _: String = PublicWrapFacts.creator_id;
+        let _: bool = PublicWrapFacts.admin_zero;
+        let _: String = PublicWrapFacts.features;
+        let _: String = PublicWrapFacts.rate_num;
+        let _: String = PublicWrapFacts.rate_den;
+        let _: String = PublicWrapFacts.rescue_to;
+        let _: bool = PublicWrapFacts.pool_on;
+        let _: u64 = PublicWrapFacts.version;
+        let _: bool = PublicWrapFacts.deprecated;
+        let _: bool = PublicWrapFacts.classical;
+        let _: Vec<scaas_sdk::wallet::PublicWrapWarning> = PublicWrapFacts.warnings;
+    }
+    {
+        let PublicWrapPlaces = None::<scaas_sdk::wallet::PublicWrapPlaces>.unwrap();
+        let _: Option<String> = PublicWrapPlaces.d0;
+        let _: Option<String> = PublicWrapPlaces.d2;
+        let _: Option<String> = PublicWrapPlaces.d6;
+    }
+    match None::<scaas_sdk::wallet::PublicWrapResult>.unwrap() {
+        scaas_sdk::wallet::PublicWrapResult::Exists { address } => {
+            let _: String = address;
+        }
+        scaas_sdk::wallet::PublicWrapResult::Created { address } => {
+            let _: String = address;
+        }
+        scaas_sdk::wallet::PublicWrapResult::NotPossible { reason } => {
+            let _: scaas_sdk::wallet::NotPossible = reason;
+        }
+        scaas_sdk::wallet::PublicWrapResult::NotNow { reason } => {
+            let _: scaas_sdk::wallet::NotNow = reason;
+        }
+    }
+    {
+        let PublicWraps = None::<scaas_sdk::wallet::PublicWraps>.unwrap();
+        let _: String = PublicWraps.underlying;
+        let _: scaas_sdk::wallet::PublicWrapPlaces = PublicWraps.zether;
+        let _: scaas_sdk::wallet::PublicWrapPlaces = PublicWraps.pqz;
+        let _: Option<u8> = PublicWraps.decimals;
+        let _: scaas_sdk::wallet::WrapKind = PublicWraps.default_kind;
+        let _: u8 = PublicWraps.default_d;
+        let _: String = PublicWraps.default_reason;
+        let _: Vec<scaas_sdk::wallet::PublicWrapFacts> = PublicWraps.facts;
+    }
+    {
+        let PublicWrapsCreated = None::<scaas_sdk::wallet::PublicWrapsCreated>.unwrap();
+        let _: scaas_sdk::wallet::WrapKind = PublicWrapsCreated.wrap_kind;
+        let _: scaas_sdk::wallet::PublicWrapResult = PublicWrapsCreated.d0;
+        let _: scaas_sdk::wallet::PublicWrapResult = PublicWrapsCreated.d2;
+        let _: scaas_sdk::wallet::PublicWrapResult = PublicWrapsCreated.d6;
+        let _: Vec<String> = PublicWrapsCreated.sends;
+        let _: Vec<String> = PublicWrapsCreated.ops;
     }
     {
         let Register = None::<scaas_sdk::account::Register>.unwrap();
@@ -22004,6 +22277,7 @@ const _: fn() = || {
         let _: String = UaCreateToken.version;
         let _: String = UaCreateToken.salt;
         let _: String = UaCreateToken.config;
+        let _: Option<String> = UaCreateToken.pool;
         let _: Option<String> = UaCreateToken.chain_uid;
         let _: scaas_sdk::wallet::Envelope = UaCreateToken.envelope;
     }
@@ -22659,6 +22933,7 @@ const _: fn() = || {
         let _: String = Wrap.contract;
         let _: String = Wrap.batch;
         let _: String = Wrap.amount;
+        let _: bool = Wrap.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = Wrap.envelope;
     }
     {
@@ -22669,6 +22944,7 @@ const _: fn() = || {
         let _: String = WrapLeg.batch;
         let _: String = WrapLeg.underlying;
         let _: String = WrapLeg.amount;
+        let _: bool = WrapLeg.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = WrapLeg.envelope;
     }
     {
@@ -22687,6 +22963,7 @@ const _: fn() = || {
         let _: String = WrapOrder.batch;
         let _: Option<String> = WrapOrder.nonce;
         let _: u64 = WrapOrder.valid_until;
+        let _: bool = WrapOrder.underlying_fee_on_top;
     }
     {
         let WrapOrderTerms = None::<scaas_sdk::dex::WrapOrderTerms>.unwrap();
@@ -22712,6 +22989,7 @@ const _: fn() = || {
         let _: String = WrapToUa.underlying;
         let _: String = WrapToUa.amount;
         let _: String = WrapToUa.to;
+        let _: bool = WrapToUa.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = WrapToUa.envelope;
     }
     {
@@ -22857,6 +23135,7 @@ const _: fn() = || {
         let _: String = ZetherWrapShield.underlying;
         let _: String = ZetherWrapShield.amount_in;
         let _: String = ZetherWrapShield.to_ua;
+        let _: bool = ZetherWrapShield.underlying_fee_on_top;
         let _: scaas_sdk::wallet::Envelope = ZetherWrapShield.envelope;
     }
 };
@@ -24123,6 +24402,7 @@ impl SseDecode for scaas_sdk::wallet::AddReserve {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::AddReserve {
             signer: var_signer,
@@ -24131,6 +24411,7 @@ impl SseDecode for scaas_sdk::wallet::AddReserve {
             batch: var_batch,
             underlying: var_underlying,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -24579,6 +24860,24 @@ impl SseDecode for scaas_sdk::account::CreatePasskeyKey {
         return scaas_sdk::account::CreatePasskeyKey {
             seed: var_seed,
             name: var_name,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::CreatePublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_chain = <String>::sse_decode(deserializer);
+        let mut var_underlying = <String>::sse_decode(deserializer);
+        let mut var_wrapKind = <scaas_sdk::wallet::WrapKind>::sse_decode(deserializer);
+        let mut var_payer = <scaas_sdk::op::KeyRef>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
+        return scaas_sdk::wallet::CreatePublicWraps {
+            chain: var_chain,
+            underlying: var_underlying,
+            wrap_kind: var_wrapKind,
+            payer: var_payer,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
         };
     }
 }
@@ -25995,6 +26294,34 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<scaas_sdk::wallet::PublicWrapFacts> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<scaas_sdk::wallet::PublicWrapFacts>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<scaas_sdk::wallet::PublicWrapWarning> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<scaas_sdk::wallet::PublicWrapWarning>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<scaas_sdk::op::ReviewField> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -26409,6 +26736,70 @@ impl SseDecode for scaas_sdk::vault::seeds::NewSeed {
     }
 }
 
+impl SseDecode for scaas_sdk::wallet::NotNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return scaas_sdk::wallet::NotNow::RelayLimit;
+            }
+            1 => {
+                let mut var_publicFrom = <u64>::sse_decode(deserializer);
+                return scaas_sdk::wallet::NotNow::NotYet {
+                    public_from: var_publicFrom,
+                };
+            }
+            2 => {
+                return scaas_sdk::wallet::NotNow::Deprecated;
+            }
+            3 => {
+                return scaas_sdk::wallet::NotNow::KindDisabled;
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::NotPossible {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return scaas_sdk::wallet::NotPossible::Decimals;
+            }
+            1 => {
+                return scaas_sdk::wallet::NotPossible::NoRelease;
+            }
+            2 => {
+                return scaas_sdk::wallet::NotPossible::NoHook;
+            }
+            3 => {
+                return scaas_sdk::wallet::NotPossible::NoPrecompile;
+            }
+            4 => {
+                return scaas_sdk::wallet::NotPossible::NoPool;
+            }
+            5 => {
+                return scaas_sdk::wallet::NotPossible::NoKeyKind;
+            }
+            6 => {
+                return scaas_sdk::wallet::NotPossible::NotPqzl;
+            }
+            7 => {
+                let mut var_error = <String>::sse_decode(deserializer);
+                return scaas_sdk::wallet::NotPossible::UnderlyingRefused { error: var_error };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for scaas_sdk::wallet::OpItem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -26536,6 +26927,17 @@ impl SseDecode for Option<scaas_sdk::platform::AuthError> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<scaas_sdk::platform::AuthError>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -27391,6 +27793,7 @@ impl SseDecode for scaas_sdk::confidential::PqzWrapShield {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amountIn = <String>::sse_decode(deserializer);
         let mut var_toUa = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzWrapShield {
             signer: var_signer,
@@ -27400,6 +27803,7 @@ impl SseDecode for scaas_sdk::confidential::PqzWrapShield {
             underlying: var_underlying,
             amount_in: var_amountIn,
             to_ua: var_toUa,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -27484,6 +27888,149 @@ impl SseDecode for scaas_sdk::user_profile::ProfileUnlock {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWrapFacts {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_wrap = <String>::sse_decode(deserializer);
+        let mut var_wrapKind = <scaas_sdk::wallet::WrapKind>::sse_decode(deserializer);
+        let mut var_d = <u8>::sse_decode(deserializer);
+        let mut var_underlying = <String>::sse_decode(deserializer);
+        let mut var_label = <Option<String>>::sse_decode(deserializer);
+        let mut var_creatorId = <String>::sse_decode(deserializer);
+        let mut var_adminZero = <bool>::sse_decode(deserializer);
+        let mut var_features = <String>::sse_decode(deserializer);
+        let mut var_rateNum = <String>::sse_decode(deserializer);
+        let mut var_rateDen = <String>::sse_decode(deserializer);
+        let mut var_rescueTo = <String>::sse_decode(deserializer);
+        let mut var_poolOn = <bool>::sse_decode(deserializer);
+        let mut var_version = <u64>::sse_decode(deserializer);
+        let mut var_deprecated = <bool>::sse_decode(deserializer);
+        let mut var_classical = <bool>::sse_decode(deserializer);
+        let mut var_warnings =
+            <Vec<scaas_sdk::wallet::PublicWrapWarning>>::sse_decode(deserializer);
+        return scaas_sdk::wallet::PublicWrapFacts {
+            wrap: var_wrap,
+            wrap_kind: var_wrapKind,
+            d: var_d,
+            underlying: var_underlying,
+            label: var_label,
+            creator_id: var_creatorId,
+            admin_zero: var_adminZero,
+            features: var_features,
+            rate_num: var_rateNum,
+            rate_den: var_rateDen,
+            rescue_to: var_rescueTo,
+            pool_on: var_poolOn,
+            version: var_version,
+            deprecated: var_deprecated,
+            classical: var_classical,
+            warnings: var_warnings,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWrapPlaces {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_d0 = <Option<String>>::sse_decode(deserializer);
+        let mut var_d2 = <Option<String>>::sse_decode(deserializer);
+        let mut var_d6 = <Option<String>>::sse_decode(deserializer);
+        return scaas_sdk::wallet::PublicWrapPlaces {
+            d0: var_d0,
+            d2: var_d2,
+            d6: var_d6,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWrapResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_address = <String>::sse_decode(deserializer);
+                return scaas_sdk::wallet::PublicWrapResult::Exists {
+                    address: var_address,
+                };
+            }
+            1 => {
+                let mut var_address = <String>::sse_decode(deserializer);
+                return scaas_sdk::wallet::PublicWrapResult::Created {
+                    address: var_address,
+                };
+            }
+            2 => {
+                let mut var_reason = <scaas_sdk::wallet::NotPossible>::sse_decode(deserializer);
+                return scaas_sdk::wallet::PublicWrapResult::NotPossible { reason: var_reason };
+            }
+            3 => {
+                let mut var_reason = <scaas_sdk::wallet::NotNow>::sse_decode(deserializer);
+                return scaas_sdk::wallet::PublicWrapResult::NotNow { reason: var_reason };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWrapWarning {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => scaas_sdk::wallet::PublicWrapWarning::ReleaseDeprecated,
+            1 => scaas_sdk::wallet::PublicWrapWarning::RateMismatch,
+            _ => unreachable!("Invalid variant for PublicWrapWarning: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_underlying = <String>::sse_decode(deserializer);
+        let mut var_zether = <scaas_sdk::wallet::PublicWrapPlaces>::sse_decode(deserializer);
+        let mut var_pqz = <scaas_sdk::wallet::PublicWrapPlaces>::sse_decode(deserializer);
+        let mut var_decimals = <Option<u8>>::sse_decode(deserializer);
+        let mut var_defaultKind = <scaas_sdk::wallet::WrapKind>::sse_decode(deserializer);
+        let mut var_defaultD = <u8>::sse_decode(deserializer);
+        let mut var_defaultReason = <String>::sse_decode(deserializer);
+        let mut var_facts = <Vec<scaas_sdk::wallet::PublicWrapFacts>>::sse_decode(deserializer);
+        return scaas_sdk::wallet::PublicWraps {
+            underlying: var_underlying,
+            zether: var_zether,
+            pqz: var_pqz,
+            decimals: var_decimals,
+            default_kind: var_defaultKind,
+            default_d: var_defaultD,
+            default_reason: var_defaultReason,
+            facts: var_facts,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::PublicWrapsCreated {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_wrapKind = <scaas_sdk::wallet::WrapKind>::sse_decode(deserializer);
+        let mut var_d0 = <scaas_sdk::wallet::PublicWrapResult>::sse_decode(deserializer);
+        let mut var_d2 = <scaas_sdk::wallet::PublicWrapResult>::sse_decode(deserializer);
+        let mut var_d6 = <scaas_sdk::wallet::PublicWrapResult>::sse_decode(deserializer);
+        let mut var_sends = <Vec<String>>::sse_decode(deserializer);
+        let mut var_ops = <Vec<String>>::sse_decode(deserializer);
+        return scaas_sdk::wallet::PublicWrapsCreated {
+            wrap_kind: var_wrapKind,
+            d0: var_d0,
+            d2: var_d2,
+            d6: var_d6,
+            sends: var_sends,
+            ops: var_ops,
+        };
     }
 }
 
@@ -28620,6 +29167,7 @@ impl SseDecode for scaas_sdk::admin::UaCreateToken {
         let mut var_version = <String>::sse_decode(deserializer);
         let mut var_salt = <String>::sse_decode(deserializer);
         let mut var_config = <String>::sse_decode(deserializer);
+        let mut var_pool = <Option<String>>::sse_decode(deserializer);
         let mut var_chainUid = <Option<String>>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::admin::UaCreateToken {
@@ -28631,6 +29179,7 @@ impl SseDecode for scaas_sdk::admin::UaCreateToken {
             version: var_version,
             salt: var_salt,
             config: var_config,
+            pool: var_pool,
             chain_uid: var_chainUid,
             envelope: var_envelope,
         };
@@ -30074,6 +30623,7 @@ impl SseDecode for scaas_sdk::wallet::Wrap {
         let mut var_contract = <String>::sse_decode(deserializer);
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::Wrap {
             signer: var_signer,
@@ -30081,7 +30631,20 @@ impl SseDecode for scaas_sdk::wallet::Wrap {
             contract: var_contract,
             batch: var_batch,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::wallet::WrapKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => scaas_sdk::wallet::WrapKind::Zether,
+            1 => scaas_sdk::wallet::WrapKind::Pqz,
+            _ => unreachable!("Invalid variant for WrapKind: {}", inner),
         };
     }
 }
@@ -30095,6 +30658,7 @@ impl SseDecode for scaas_sdk::wallet::WrapLeg {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::WrapLeg {
             signer: var_signer,
@@ -30103,6 +30667,7 @@ impl SseDecode for scaas_sdk::wallet::WrapLeg {
             batch: var_batch,
             underlying: var_underlying,
             amount: var_amount,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -30125,6 +30690,7 @@ impl SseDecode for scaas_sdk::dex::WrapOrder {
         let mut var_batch = <String>::sse_decode(deserializer);
         let mut var_nonce = <Option<String>>::sse_decode(deserializer);
         let mut var_validUntil = <u64>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         return scaas_sdk::dex::WrapOrder {
             signer: var_signer,
             chain: var_chain,
@@ -30140,6 +30706,7 @@ impl SseDecode for scaas_sdk::dex::WrapOrder {
             batch: var_batch,
             nonce: var_nonce,
             valid_until: var_validUntil,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
         };
     }
 }
@@ -30186,6 +30753,7 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amount = <String>::sse_decode(deserializer);
         let mut var_to = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::wallet::WrapToUa {
             signer: var_signer,
@@ -30195,6 +30763,7 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
             underlying: var_underlying,
             amount: var_amount,
             to: var_to,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -30519,6 +31088,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherWrapShield {
         let mut var_underlying = <String>::sse_decode(deserializer);
         let mut var_amountIn = <String>::sse_decode(deserializer);
         let mut var_toUa = <String>::sse_decode(deserializer);
+        let mut var_underlyingFeeOnTop = <bool>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherWrapShield {
             signer: var_signer,
@@ -30528,6 +31098,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherWrapShield {
             underlying: var_underlying,
             amount_in: var_amountIn,
             to_ua: var_toUa,
+            underlying_fee_on_top: var_underlyingFeeOnTop,
             envelope: var_envelope,
         };
     }
@@ -31594,194 +32165,202 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         298 => wire__scaas_sdk__wallet__Wallet_balances_impl(port, ptr, rust_vec_len, data_len),
-        299 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
-        300 => {
+        299 => wire__scaas_sdk__wallet__Wallet_create_public_wraps_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        300 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
+        301 => {
             wire__scaas_sdk__wallet__Wallet_native_address_impl(port, ptr, rust_vec_len, data_len)
         }
-        301 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
+        302 => wire__scaas_sdk__wallet__Wallet_pool_on_impl(port, ptr, rust_vec_len, data_len),
+        303 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        302 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
-        303 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
+        304 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
+        305 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        304 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
+        306 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        305 => {
+        307 => {
             wire__scaas_sdk__wallet__Wallet_prepare_execute_impl(port, ptr, rust_vec_len, data_len)
         }
-        306 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
+        308 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        307 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
-        308 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
+        309 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
+        310 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        309 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
+        311 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        310 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
+        312 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        311 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
+        313 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        312 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
+        314 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        313 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
+        315 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        314 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
+        316 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        315 => {
+        317 => {
             wire__scaas_sdk__wallet__Wallet_prepare_transfer_impl(port, ptr, rust_vec_len, data_len)
         }
-        316 => {
+        318 => {
             wire__scaas_sdk__wallet__Wallet_prepare_unwrap_impl(port, ptr, rust_vec_len, data_len)
         }
-        317 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
+        319 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        318 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
+        320 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        319 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
-        320 => {
+        321 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
+        322 => {
             wire__scaas_sdk__wallet__Wallet_prepare_wrap_leg_impl(port, ptr, rust_vec_len, data_len)
         }
-        321 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
+        323 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        322 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
+        324 => wire__scaas_sdk__wallet__Wallet_public_wraps_impl(port, ptr, rust_vec_len, data_len),
+        325 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        323 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
-        324 => {
+        326 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
+        327 => {
             wire__scaas_sdk__vault__keystore__accounts_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        333 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
-        335 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
-        336 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
-        337 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
-        342 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
-        345 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
-        346 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
-        348 => {
+        336 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
+        338 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
+        339 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
+        340 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
+        345 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
+        348 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
+        349 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
+        351 => {
             wire__scaas_sdk__account__msig__msig_structure_impl(port, ptr, rust_vec_len, data_len)
         }
-        349 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
+        352 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        350 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
+        353 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        351 => {
+        354 => {
             wire__scaas_sdk__vault__keystore__new_label_ok_impl(port, ptr, rust_vec_len, data_len)
         }
-        352 => {
+        355 => {
             wire__scaas_sdk__events__op_state_is_terminal_impl(port, ptr, rust_vec_len, data_len)
         }
-        356 => {
+        359 => {
             wire__scaas_sdk__vault__store__presence_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        359 => wire__crate__api__user_profile__profiles_new_impl(port, ptr, rust_vec_len, data_len),
-        360 => {
+        362 => wire__crate__api__user_profile__profiles_new_impl(port, ptr, rust_vec_len, data_len),
+        363 => {
             wire__scaas_sdk__account__register_attrs_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        361 => wire__scaas_sdk__account__registration_blob_from_json_impl(
+        364 => wire__scaas_sdk__account__registration_blob_from_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        362 => wire__scaas_sdk__account__registration_blob_to_json_impl(
+        365 => wire__scaas_sdk__account__registration_blob_to_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        363 => wire__scaas_sdk__account__registration_state_default_impl(
+        366 => wire__scaas_sdk__account__registration_state_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        365 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
-        366 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
-        370 => wire__scaas_sdk__account__smart__smart_account_address_impl(
+        368 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
+        369 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
+        373 => wire__scaas_sdk__account__smart__smart_account_address_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        371 => wire__scaas_sdk__vault__store__store_policy_default_impl(
+        374 => wire__scaas_sdk__vault__store__store_policy_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        372 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
+        375 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        373 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
-        374 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
+        376 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
+        377 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -32120,43 +32699,43 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        325 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        326 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
-        327 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
-        328 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
-        329 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
-        330 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
-        331 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
-        332 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
-        334 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
-        338 => {
+        328 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        329 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
+        330 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
+        331 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
+        332 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
+        333 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
+        334 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
+        335 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
+        337 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
+        341 => {
             wire__crate__api__user_profile__import_review_counts_impl(ptr, rust_vec_len, data_len)
         }
-        339 => {
+        342 => {
             wire__crate__api__user_profile__import_review_hidden_impl(ptr, rust_vec_len, data_len)
         }
-        340 => wire__crate__api__user_profile__import_review_name_impl(ptr, rust_vec_len, data_len),
-        341 => {
+        343 => wire__crate__api__user_profile__import_review_name_impl(ptr, rust_vec_len, data_len),
+        344 => {
             wire__crate__api__user_profile__import_review_settings_impl(ptr, rust_vec_len, data_len)
         }
-        343 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
-        344 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
-        347 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
-        353 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
-        354 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
-        355 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
-        357 => wire__crate__api__user_profile__profile_settings_from_json_impl(
+        346 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
+        347 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
+        350 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
+        356 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
+        357 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
+        358 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
+        360 => wire__crate__api__user_profile__profile_settings_from_json_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        358 => {
+        361 => {
             wire__crate__api__user_profile__profile_settings_json_impl(ptr, rust_vec_len, data_len)
         }
-        364 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
-        367 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
-        368 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
-        369 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
+        367 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
+        370 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
+        371 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
+        372 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -32720,6 +33299,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::AddReserve>
             self.0.batch.into_into_dart().into_dart(),
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -33398,6 +33978,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::account::CreatePass
     for scaas_sdk::account::CreatePasskeyKey
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::account::CreatePasskeyKey> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::CreatePublicWraps> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.chain.into_into_dart().into_dart(),
+            self.0.underlying.into_into_dart().into_dart(),
+            self.0.wrap_kind.into_into_dart().into_dart(),
+            self.0.payer.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::CreatePublicWraps>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::CreatePublicWraps>>
+    for scaas_sdk::wallet::CreatePublicWraps
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::CreatePublicWraps> {
         self.into()
     }
 }
@@ -35135,6 +35739,64 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::vault::seeds::NewSe
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::NotNow> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::wallet::NotNow::RelayLimit => [0.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotNow::NotYet { public_from } => {
+                [1.into_dart(), public_from.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::wallet::NotNow::Deprecated => [2.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotNow::KindDisabled => [3.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::NotNow>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::NotNow>>
+    for scaas_sdk::wallet::NotNow
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::NotNow> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::NotPossible> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::wallet::NotPossible::Decimals => [0.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NoRelease => [1.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NoHook => [2.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NoPrecompile => [3.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NoPool => [4.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NoKeyKind => [5.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::NotPqzl => [6.into_dart()].into_dart(),
+            scaas_sdk::wallet::NotPossible::UnderlyingRefused { error } => {
+                [7.into_dart(), error.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::NotPossible>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::NotPossible>>
+    for scaas_sdk::wallet::NotPossible
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::NotPossible> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::OpItem> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -35823,6 +36485,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzWr
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount_in.into_into_dart().into_dart(),
             self.0.to_ua.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -35945,6 +36608,169 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::Profi
     for scaas_sdk::user_profile::ProfileUnlock
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ProfileUnlock> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWrapFacts> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.wrap.into_into_dart().into_dart(),
+            self.0.wrap_kind.into_into_dart().into_dart(),
+            self.0.d.into_into_dart().into_dart(),
+            self.0.underlying.into_into_dart().into_dart(),
+            self.0.label.into_into_dart().into_dart(),
+            self.0.creator_id.into_into_dart().into_dart(),
+            self.0.admin_zero.into_into_dart().into_dart(),
+            self.0.features.into_into_dart().into_dart(),
+            self.0.rate_num.into_into_dart().into_dart(),
+            self.0.rate_den.into_into_dart().into_dart(),
+            self.0.rescue_to.into_into_dart().into_dart(),
+            self.0.pool_on.into_into_dart().into_dart(),
+            self.0.version.into_into_dart().into_dart(),
+            self.0.deprecated.into_into_dart().into_dart(),
+            self.0.classical.into_into_dart().into_dart(),
+            self.0.warnings.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWrapFacts>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWrapFacts>>
+    for scaas_sdk::wallet::PublicWrapFacts
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWrapFacts> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWrapPlaces> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.d0.into_into_dart().into_dart(),
+            self.0.d2.into_into_dart().into_dart(),
+            self.0.d6.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWrapPlaces>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWrapPlaces>>
+    for scaas_sdk::wallet::PublicWrapPlaces
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWrapPlaces> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWrapResult> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::wallet::PublicWrapResult::Exists { address } => {
+                [0.into_dart(), address.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::wallet::PublicWrapResult::Created { address } => {
+                [1.into_dart(), address.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::wallet::PublicWrapResult::NotPossible { reason } => {
+                [2.into_dart(), reason.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::wallet::PublicWrapResult::NotNow { reason } => {
+                [3.into_dart(), reason.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWrapResult>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWrapResult>>
+    for scaas_sdk::wallet::PublicWrapResult
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWrapResult> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWrapWarning> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::wallet::PublicWrapWarning::ReleaseDeprecated => 0.into_dart(),
+            scaas_sdk::wallet::PublicWrapWarning::RateMismatch => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWrapWarning>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWrapWarning>>
+    for scaas_sdk::wallet::PublicWrapWarning
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWrapWarning> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWraps> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.underlying.into_into_dart().into_dart(),
+            self.0.zether.into_into_dart().into_dart(),
+            self.0.pqz.into_into_dart().into_dart(),
+            self.0.decimals.into_into_dart().into_dart(),
+            self.0.default_kind.into_into_dart().into_dart(),
+            self.0.default_d.into_into_dart().into_dart(),
+            self.0.default_reason.into_into_dart().into_dart(),
+            self.0.facts.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWraps>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWraps>>
+    for scaas_sdk::wallet::PublicWraps
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWraps> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::PublicWrapsCreated> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.wrap_kind.into_into_dart().into_dart(),
+            self.0.d0.into_into_dart().into_dart(),
+            self.0.d2.into_into_dart().into_dart(),
+            self.0.d6.into_into_dart().into_dart(),
+            self.0.sends.into_into_dart().into_dart(),
+            self.0.ops.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::PublicWrapsCreated>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::PublicWrapsCreated>>
+    for scaas_sdk::wallet::PublicWrapsCreated
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::PublicWrapsCreated> {
         self.into()
     }
 }
@@ -37260,6 +38086,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::admin::UaCreateToke
             self.0.version.into_into_dart().into_dart(),
             self.0.salt.into_into_dart().into_dart(),
             self.0.config.into_into_dart().into_dart(),
+            self.0.pool.into_into_dart().into_dart(),
             self.0.chain_uid.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
@@ -38894,6 +39721,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::Wrap> {
             self.0.contract.into_into_dart().into_dart(),
             self.0.batch.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -38911,6 +39739,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::Wrap>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapKind> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::wallet::WrapKind::Zether => 0.into_dart(),
+            scaas_sdk::wallet::WrapKind::Pqz => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::wallet::WrapKind>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::WrapKind>>
+    for scaas_sdk::wallet::WrapKind
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::WrapKind> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapLeg> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -38920,6 +39769,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapLeg> {
             self.0.batch.into_into_dart().into_dart(),
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -38954,6 +39804,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::dex::WrapOrder> {
             self.0.batch.into_into_dart().into_dart(),
             self.0.nonce.into_into_dart().into_dart(),
             self.0.valid_until.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -39011,6 +39862,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::WrapToUa> {
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
             self.0.to.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -39401,6 +40253,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.underlying.into_into_dart().into_dart(),
             self.0.amount_in.into_into_dart().into_dart(),
             self.0.to_ua.into_into_dart().into_dart(),
+            self.0.underlying_fee_on_top.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -40029,6 +40882,7 @@ impl SseEncode for scaas_sdk::wallet::AddReserve {
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -40344,6 +41198,17 @@ impl SseEncode for scaas_sdk::account::CreatePasskeyKey {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.seed, serializer);
         <String>::sse_encode(self.name, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::CreatePublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.chain, serializer);
+        <String>::sse_encode(self.underlying, serializer);
+        <scaas_sdk::wallet::WrapKind>::sse_encode(self.wrap_kind, serializer);
+        <scaas_sdk::op::KeyRef>::sse_encode(self.payer, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
     }
 }
 
@@ -41465,6 +42330,26 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<scaas_sdk::wallet::PublicWrapFacts> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <scaas_sdk::wallet::PublicWrapFacts>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<scaas_sdk::wallet::PublicWrapWarning> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <scaas_sdk::wallet::PublicWrapWarning>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<scaas_sdk::op::ReviewField> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -41740,6 +42625,66 @@ impl SseEncode for scaas_sdk::vault::seeds::NewSeed {
     }
 }
 
+impl SseEncode for scaas_sdk::wallet::NotNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::wallet::NotNow::RelayLimit => {
+                <i32>::sse_encode(0, serializer);
+            }
+            scaas_sdk::wallet::NotNow::NotYet { public_from } => {
+                <i32>::sse_encode(1, serializer);
+                <u64>::sse_encode(public_from, serializer);
+            }
+            scaas_sdk::wallet::NotNow::Deprecated => {
+                <i32>::sse_encode(2, serializer);
+            }
+            scaas_sdk::wallet::NotNow::KindDisabled => {
+                <i32>::sse_encode(3, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::NotPossible {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::wallet::NotPossible::Decimals => {
+                <i32>::sse_encode(0, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NoRelease => {
+                <i32>::sse_encode(1, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NoHook => {
+                <i32>::sse_encode(2, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NoPrecompile => {
+                <i32>::sse_encode(3, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NoPool => {
+                <i32>::sse_encode(4, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NoKeyKind => {
+                <i32>::sse_encode(5, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::NotPqzl => {
+                <i32>::sse_encode(6, serializer);
+            }
+            scaas_sdk::wallet::NotPossible::UnderlyingRefused { error } => {
+                <i32>::sse_encode(7, serializer);
+                <String>::sse_encode(error, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for scaas_sdk::wallet::OpItem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -41849,6 +42794,16 @@ impl SseEncode for Option<scaas_sdk::platform::AuthError> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <scaas_sdk::platform::AuthError>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
         }
     }
 }
@@ -42474,6 +43429,7 @@ impl SseEncode for scaas_sdk::confidential::PqzWrapShield {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount_in, serializer);
         <String>::sse_encode(self.to_ua, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -42549,6 +43505,106 @@ impl SseEncode for scaas_sdk::user_profile::ProfileUnlock {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWrapFacts {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.wrap, serializer);
+        <scaas_sdk::wallet::WrapKind>::sse_encode(self.wrap_kind, serializer);
+        <u8>::sse_encode(self.d, serializer);
+        <String>::sse_encode(self.underlying, serializer);
+        <Option<String>>::sse_encode(self.label, serializer);
+        <String>::sse_encode(self.creator_id, serializer);
+        <bool>::sse_encode(self.admin_zero, serializer);
+        <String>::sse_encode(self.features, serializer);
+        <String>::sse_encode(self.rate_num, serializer);
+        <String>::sse_encode(self.rate_den, serializer);
+        <String>::sse_encode(self.rescue_to, serializer);
+        <bool>::sse_encode(self.pool_on, serializer);
+        <u64>::sse_encode(self.version, serializer);
+        <bool>::sse_encode(self.deprecated, serializer);
+        <bool>::sse_encode(self.classical, serializer);
+        <Vec<scaas_sdk::wallet::PublicWrapWarning>>::sse_encode(self.warnings, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWrapPlaces {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.d0, serializer);
+        <Option<String>>::sse_encode(self.d2, serializer);
+        <Option<String>>::sse_encode(self.d6, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWrapResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::wallet::PublicWrapResult::Exists { address } => {
+                <i32>::sse_encode(0, serializer);
+                <String>::sse_encode(address, serializer);
+            }
+            scaas_sdk::wallet::PublicWrapResult::Created { address } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(address, serializer);
+            }
+            scaas_sdk::wallet::PublicWrapResult::NotPossible { reason } => {
+                <i32>::sse_encode(2, serializer);
+                <scaas_sdk::wallet::NotPossible>::sse_encode(reason, serializer);
+            }
+            scaas_sdk::wallet::PublicWrapResult::NotNow { reason } => {
+                <i32>::sse_encode(3, serializer);
+                <scaas_sdk::wallet::NotNow>::sse_encode(reason, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWrapWarning {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                scaas_sdk::wallet::PublicWrapWarning::ReleaseDeprecated => 0,
+                scaas_sdk::wallet::PublicWrapWarning::RateMismatch => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.underlying, serializer);
+        <scaas_sdk::wallet::PublicWrapPlaces>::sse_encode(self.zether, serializer);
+        <scaas_sdk::wallet::PublicWrapPlaces>::sse_encode(self.pqz, serializer);
+        <Option<u8>>::sse_encode(self.decimals, serializer);
+        <scaas_sdk::wallet::WrapKind>::sse_encode(self.default_kind, serializer);
+        <u8>::sse_encode(self.default_d, serializer);
+        <String>::sse_encode(self.default_reason, serializer);
+        <Vec<scaas_sdk::wallet::PublicWrapFacts>>::sse_encode(self.facts, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::PublicWrapsCreated {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <scaas_sdk::wallet::WrapKind>::sse_encode(self.wrap_kind, serializer);
+        <scaas_sdk::wallet::PublicWrapResult>::sse_encode(self.d0, serializer);
+        <scaas_sdk::wallet::PublicWrapResult>::sse_encode(self.d2, serializer);
+        <scaas_sdk::wallet::PublicWrapResult>::sse_encode(self.d6, serializer);
+        <Vec<String>>::sse_encode(self.sends, serializer);
+        <Vec<String>>::sse_encode(self.ops, serializer);
     }
 }
 
@@ -43310,6 +44366,7 @@ impl SseEncode for scaas_sdk::admin::UaCreateToken {
         <String>::sse_encode(self.version, serializer);
         <String>::sse_encode(self.salt, serializer);
         <String>::sse_encode(self.config, serializer);
+        <Option<String>>::sse_encode(self.pool, serializer);
         <Option<String>>::sse_encode(self.chain_uid, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
@@ -44174,7 +45231,24 @@ impl SseEncode for scaas_sdk::wallet::Wrap {
         <String>::sse_encode(self.contract, serializer);
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::wallet::WrapKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                scaas_sdk::wallet::WrapKind::Zether => 0,
+                scaas_sdk::wallet::WrapKind::Pqz => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -44187,6 +45261,7 @@ impl SseEncode for scaas_sdk::wallet::WrapLeg {
         <String>::sse_encode(self.batch, serializer);
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -44208,6 +45283,7 @@ impl SseEncode for scaas_sdk::dex::WrapOrder {
         <String>::sse_encode(self.batch, serializer);
         <Option<String>>::sse_encode(self.nonce, serializer);
         <u64>::sse_encode(self.valid_until, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
     }
 }
 
@@ -44239,6 +45315,7 @@ impl SseEncode for scaas_sdk::wallet::WrapToUa {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount, serializer);
         <String>::sse_encode(self.to, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }
@@ -44448,6 +45525,7 @@ impl SseEncode for scaas_sdk::confidential::ZetherWrapShield {
         <String>::sse_encode(self.underlying, serializer);
         <String>::sse_encode(self.amount_in, serializer);
         <String>::sse_encode(self.to_ua, serializer);
+        <bool>::sse_encode(self.underlying_fee_on_top, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
     }
 }

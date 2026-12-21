@@ -24,14 +24,15 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   reservoir). The constant is a literal of the release's source, per set by `PqzSet.NAME`, never a set parameter: an
   ordinary gas pin, old → new, held by one forge test that measures one creation and asserts `PUBLIC_WRAP_GAS ≥
   measured × 1.25`. **The sender chooses the gas; neither the contract nor the node searches for a limit.** A direct
-  send goes out at 2^24, or at the chain's `tx_gas_cap` or the cap where lower, and the caller may name more up to
-  the block gas limit (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
+  send goes out at 2^24, or at the chain's `tx_gas_cap` or the cap where lower, and a sender that builds its own
+  transaction may name more up to the block gas limit (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
   the lane's `max_gas_per_tx`, and what the sender's balance and choice allow; the regime is the node's per-chain
   reading), with no `eth_estimateGas`; a client's own direct transaction steps down by
   one reserve on an out-of-gas simulation, at most 3 tries (a controller call). A reserve above 2^24 means no
   public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
   repeat the call until a simulated call reverts `PublicWrapsComplete` or the kind's three places are set (PWR-0005,
-  PWR-0013). **Relay:** the
+  PWR-0013). The SDK's and the CLI's `CreatePublicWraps` action: the create call itself is the caller's word on gas,
+  with no gas field and no prepare step; the SDK keeps choosing the limit as built (owner 2026-12-21, PWR-0013 rule 1). **Relay:** the
   entry may be the inner call of `RelayFeeRouter.relay`, beside the node's direct unsigned row (an operator flag,
   default off). `relay` reverts as a whole on an inner failure, so a replay after completion, or a relay with too
   little gas, takes no fee. That form follows the node's generic relay-fee rules, with nothing specific to this function: the client names a
@@ -90,11 +91,7 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
 [the public-wraps spec](../superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-0001 … PWR-0019).
-**Status.** Factory half SPECIFIED, built on branch `public-wraps-build`, not merged (public wraps plan Task A3, commit 899cef518: `createPublicWraps`,
-`publicWraps`, the public notice; UNAUDITED): until the pool release of kinds 3 and 5 carries the hook every call reverts
-`PublicWrapUnsupported`. Token half (the hook, the public default config, PWR-0008 … PWR-0012) SPECIFIED: it waits for
-the pool releases (owner 2026-12-02). The spec review of 2026-12-04 (four Fable
-agents) is applied; UNAUDITED.
+**Status.** Factory half and token half (the kind 3 and kind 5 hooks, the public default config, PWR-0008 … PWR-0012) BUILT on branch `public-wraps-build`, not merged, UNAUDITED: factory half 899cef518 (A3; with A1 b9d6e4c30, A2 1c3d639a5), token half 2454ee7fb (kind 3 hook, B3) and 68b8bc3c2 (kind 5 hook, B4), node 2cbaf014d and 7954c8213 (A7), SDK 56e451e72 (A8) and 68cab691f, ac6ddb0a3 (B2), deploy 0e9777689 (A9), e51a80197 (B6) and 6e4c7004f; review fixes R1 68b205858, 4fc6f14bf, aac17a44a, 41b809f9a, R2 01f5530ea, e73560a3d, e68a26edb; tests: `smartcontracts/evm/test/v2/PublicWraps*.t.sol`, `test/zether/pool/PublicWrapsKind3.t.sol`, `test/pqz/pool/PublicWrapsKind5.t.sol`, `test/{zether,pqz}/pool/PublicWrapsTest21.t.sol`, `test/factory/PublicWrap*.t.sol`, `PublishGuardHooks.t.sol`, `scaas-node` `submit::tests` (the public wraps rows) and `tests/e2e.rs`, `clients/scaas-sdk/tests/public_wraps.rs`; chain records: `smartcontracts/evm/runs/2026-12-21-public-wraps-b7-anvil.txt` (anvil, kind 3 and the node e2e), `smartcontracts/evm/runs/2026-12-21-public-wraps-b7-pqz-copy.txt` (kind 5 on the local PQZ Nethermind copy). PLANNED: the node row on the PQZ copy (the e2e harness deploys through forge, which cannot run the PQZ precompile; a row there needs a harness entry that takes an external chain); the relay's exact `gas_limit` rule (the plan's open point 2); the relay of an underlying whose decimals push the creation's estimate above 2^24 (refused by the lane's `max_gas_per_tx` until that rule exists). The spec review of 2026-12-04 (four Fable agents) and the round-end code review of 2026-12-21 are applied.
 **Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
 users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The
 config stays with the release because the factory is immutable and `TokenConfig` moves with releases (the pool adds
@@ -195,4 +192,6 @@ rule. Kept: the contract's in-turn loop and one check, `PUBLIC_WRAP_GAS` at × 1
 `type(uint256).max` as the last arm, the direct send, and the client's step-down for its own direct send. From the
 eighth review (controller calls): the chain's `tx_gas_cap` in place of a 2^24 literal; two ceilings for the
 reserve, a direct call's and the lower one through `relay`, the lower being the figure that goes to the owner and
-that the pin test asserts; an empty revert counts as out of gas in the step-down.
+that the pin test asserts; an empty revert counts as out of gas in the step-down. 2026-12-21, on the round-end code
+review's question (rows E-5 = C-5 = Codex C-2 = Codex E-9): for the SDK's `CreatePublicWraps` the create call itself is
+the caller's word on gas; no gas field and no prepare step; the SDK keeps choosing the limit as built.

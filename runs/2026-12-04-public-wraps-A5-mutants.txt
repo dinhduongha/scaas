@@ -1,0 +1,8 @@
+# A5 mutants at commit cf88f94a7 (name | outcome | test)
+PW-A5-1-token-kind-swapped | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+PW-A5-2-salt-without-d | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+PW-A5-3-six-places-permuted | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+PW-A5-4-calldata-token-kind | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+PW-A5-5a-three-word-decoder-takes-192 | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+PW-A5-5b-three-places-permuted | killed | "$CAPPED" cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --test factory
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

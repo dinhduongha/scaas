@@ -1352,4 +1352,40 @@ void main() {
     );
     expect(errCode(() => servicePull(input: jsonEncode({...i, 'from': '0x${'11' * 32}'}))), 'UAArgument');
   });
+
+  // PWR-0015 (public wraps plan A5): two rows of the factory's public_wraps.json, the calldata, answer and returned columns
+  test('public wraps', () {
+    final pw = jsonDecode(File('$vectors/../factory/public_wraps.json').readAsStringSync()) as Map<String, dynamic>;
+    final fac = b20(pw['factory'] as String);
+    final rs = pw['rows'] as List;
+    for (final r in [rs[2], rs[9]]) {
+      final a = publicWrapAddress(
+        factoryAddress: fac,
+        underlying: b20(r['underlying'] as String),
+        wrapKind: r['wrap_kind'] as int,
+        d: r['d'] as int,
+      );
+      expect(hx(a), (r['address'] as String).toLowerCase());
+    }
+    for (final c in (pw['calls'] as List).take(2)) {
+      expect(
+        hx(createPublicWrapsCalldata(underlying: b20(c['underlying'] as String), wrapKind: c['wrap_kind'] as int)),
+        c['calldata'],
+      );
+    }
+    final a = pw['answer'] as Map, rt = pw['returned'] as Map;
+    String pl(Map o, String n) => ((o['places'] as Map)[n] as String).toLowerCase();
+    final w = decodePublicWraps(ret: bytes(a['bytes'] as String));
+    expect(
+      [w.zether.d0, w.zether.d2, w.zether.d6, w.pqz.d0, w.pqz.d2, w.pqz.d6].map(hx).toList(),
+      ['zether_d0', 'zether_d2', 'zether_d6', 'pqz_d0', 'pqz_d2', 'pqz_d6'].map((n) => pl(a, n)).toList(),
+    );
+    final p = decodeCreatedPublicWraps(ret: bytes(rt['bytes'] as String));
+    expect([p.d0, p.d2, p.d6].map(hx).toList(), ['d0', 'd2', 'd6'].map((n) => pl(rt, n)).toList());
+    final u = b20(rs[0]['underlying'] as String);
+    expect(errCode(() => publicWrapAddress(factoryAddress: fac, underlying: u, wrapKind: 0, d: 1)), 'UAArgument');
+    expect(errCode(() => publicWrapAddress(factoryAddress: fac, underlying: u, wrapKind: 2, d: 0)), 'UAArgument');
+    expect(errCode(() => decodePublicWraps(ret: bytes(rt['bytes'] as String))), 'UAArgument');
+    expect(errCode(() => decodeCreatedPublicWraps(ret: bytes(a['bytes'] as String))), 'UAArgument');
+  });
 }

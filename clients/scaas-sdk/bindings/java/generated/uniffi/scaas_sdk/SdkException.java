@@ -814,6 +814,26 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+     * is built
+     */
+    public static class UnderlyingFeeOnTop extends SdkException {
+      public UnderlyingFeeOnTop(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+     * receipt did not come; the next call reads what landed
+     */
+    public static class PublicWrapsUnfinished extends SdkException {
+      public PublicWrapsUnfinished(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {

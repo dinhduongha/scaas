@@ -4,10 +4,11 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `arg`, `hash`, `k`, `n`
+// These functions are ignored because they are not marked as `pub`: `arg`, `hash`, `k`, `n`, `places`, `pw_err`, `wrap_kind`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`, `from`, `from`, `try_from`
 
 /// `governance_bits.json`'s row of `bit` as JSON, `{bit, name, type, sentences}` (spec 2026-11-02-governance §1.2): bits 0-32,
@@ -428,6 +429,38 @@ Uint8List encodeMsig({
   members: members,
 );
 
+/// The public wrap of `(underlying, wrap_kind, d)` made by the factory at `factory_address` (PWR-0004): `wrap_kind` 0 Zether, 1 PQZ (the ABI's
+/// `PublicWrapKind`, never the token kind 3 / 5), `d` 0, 2 or 6, else `UAArgument`. It proves the arithmetic, not that the
+/// wrap exists.
+U8Array20 publicWrapAddress({
+  required U8Array20 factoryAddress,
+  required U8Array20 underlying,
+  required PlatformInt64 wrapKind,
+  required PlatformInt64 d,
+}) => ScaasUa.instance.api.crateApiUaPublicWrapAddress(
+  factoryAddress: factoryAddress,
+  underlying: underlying,
+  wrapKind: wrapKind,
+  d: d,
+);
+
+/// `createPublicWraps(underlying, wrap_kind)`'s calldata, 68 bytes.
+Uint8List createPublicWrapsCalldata({
+  required U8Array20 underlying,
+  required PlatformInt64 wrapKind,
+}) => ScaasUa.instance.api.crateApiUaCreatePublicWrapsCalldata(
+  underlying: underlying,
+  wrapKind: wrapKind,
+);
+
+/// `publicWraps(underlying)`'s return data: exactly six address words (192 bytes), else `UAArgument`.
+PublicWraps decodePublicWraps({required List<int> ret}) =>
+    ScaasUa.instance.api.crateApiUaDecodePublicWraps(ret: ret);
+
+/// `createPublicWraps`'s own return data (a simulation's): exactly three address words (96 bytes), else `UAArgument`.
+PublicWrapPlaces decodeCreatedPublicWraps({required List<int> ret}) =>
+    ScaasUa.instance.api.crateApiUaDecodeCreatedPublicWraps(ret: ret);
+
 /// The portable PoP of a registration (UA-8 P1, P2). `message = ua_message(kind, POP_V2, registration_digest)`: what the signer's
 /// `pop` signs (every kind). `member_digest` (an `msig` only) is what each derived member signs under `member`; a native
 /// member signs `registration_digest` itself (TS-D4).
@@ -554,6 +587,50 @@ class PqzKeyRecord {
           message == other.message &&
           pqzRegMessage == other.pqzRegMessage &&
           memberDigest == other.memberDigest;
+}
+
+/// PWR-0015: the places `d` = 0, 2, 6 of one public wrap kind, each a 20-byte address, all zero where no public wrap is there.
+class PublicWrapPlaces {
+  final U8Array20 d0;
+  final U8Array20 d2;
+  final U8Array20 d6;
+
+  const PublicWrapPlaces({
+    required this.d0,
+    required this.d2,
+    required this.d6,
+  });
+
+  @override
+  int get hashCode => d0.hashCode ^ d2.hashCode ^ d6.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWrapPlaces &&
+          runtimeType == other.runtimeType &&
+          d0 == other.d0 &&
+          d2 == other.d2 &&
+          d6 == other.d6;
+}
+
+/// `publicWraps(underlying)`'s six places (PWR-0007's order: Zether d = 0, 2, 6, then PQZ d = 0, 2, 6).
+class PublicWraps {
+  final PublicWrapPlaces zether;
+  final PublicWrapPlaces pqz;
+
+  const PublicWraps({required this.zether, required this.pqz});
+
+  @override
+  int get hashCode => zether.hashCode ^ pqz.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWraps &&
+          runtimeType == other.runtimeType &&
+          zether == other.zether &&
+          pqz == other.pqz;
 }
 
 class U8Array20 extends NonGrowableListView<int> {

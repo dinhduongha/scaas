@@ -459,6 +459,66 @@ registration only; until then such a holder is `LegKeyMismatch`), and `PqzRollOv
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
+**Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
+UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,
+`PqzWrapShield`, `WrapOrder`: `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`)
+take the client's record that the underlying charges the sender a fee on top, `underlying_fee_on_top`; set, the request
+is refused `UnderlyingFeeOnTop` before anything is read, built or signed. An unwrap's request takes no such field. The
+rule is stated once, in [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top). Tests:
+`tests/wallet_ops.rs` `deposit_rows_refuse_a_fee_on_top_underlying`, the wrap-shield rows of `tests/confidential.rs` and
+`tests/confidential_pqz.rs`, `tests/dex.rs`; `op::prepared::deposit_tests` holds every entry the SDK prepares classified
+as a deposit or not.
+
+**The create-token request's pool** (public wraps spec §3; BUILT on branch `public-wraps-build` by public wraps plan B2,
+`src/admin/pool.rs`; UNAUDITED): `UaCreateToken.pool` is `"default"`, `"custom"` or `"off"`; `None` is `"default"`,
+written as `mode = 0` there and nowhere else. The SDK writes `mode` into the config's pool field of the kind's own design
+(`zetherPool` for kinds 2, 3, 10, 11, `pqzPool` for kinds 4, 5, 12, 13), which names no `mode` of its own; `"custom"`
+needs that field's other values, `"default"` and `"off"` fill an omitted one with zeros, and a kind of neither design
+takes no `pool` (`Argument`). A request with `auditorMode` not 0, the default or omitted pool and kind 2, 3, 4 or 5
+carries the review line `warning` = `AUDITOR_BLIND_TO_POOL` in the prepared operation, decided from the request alone.
+`Wallet::pool_on(chain, token)` reads a token's pool (PWR-0002; owner 2026-12-20): the chain profile's factory's
+`versionOf(token)` gives the kind, then, for kinds 2–5 and the regulated confidential kinds 10–13, `poolOn()` at the
+same final block; `None` (no call) for a kind with no pool; an address the factory has no record of
+(`infoOf(token).contractClass` 0) is `Argument` (review E-2, C-8, R1-1). The version decides nothing: a plain token
+made by `createTokenUnregistered` (kinds 0 and 1) is the factory's record at version 0, and answers `None`. A failed read is its error, never "off" (`tests/public_wraps.rs` `pool_read_always_on_a_pool_kind`,
+`pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token`).
+
+**Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
+`public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph
+states, with its SPECIFIED parts; UNAUDITED). `Wallet::public_wraps(chain, underlying)` reads the six places of the
+chain profile's factory by name (Zether `d` = 0, 2, 6, then PQZ), each non-zero one checked against PWR-0004's
+address (`scaas-ua`'s `public_wrap_address`): another answer is that endpoint's refusal and the list fails over. In
+the same read, at one final block, it reads the underlying's `decimals()` (one word; the native coin, the zero address,
+is 18 with no call), the deciding call `createPublicWraps(underlying, pqz)` with one gas limit (2^24, or `tx_gas_cap`
+or the read block's own gas limit where lower, read from each endpoint's header inside the read) and the zero address
+as sender, a success taken only as three address words, and the facts of each wrap there: the underlying, `admin()`
+zero, `features()`, the leg's rate, `rescueTo()`, the version, whether its release is deprecated, whether the
+confidential side is classical, and `poolOn()` (reviews C-1, F-1, F-3, Codex F-1, E-4).
+Under `strict_majority` the whole read is one agreed read ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005)); a read with no
+answer of the chain is its error (`EndpointAllFailed`, `EndpointNoMajority`) and names no default. The default `d` is
+6, else 2 or 0 by the underlying's decimals; the default kind is `pqz` where the PQZ wrap of that `d` exists or the
+deciding call ends in a creation, `zether` on every other answer of the chain, with its reason. A wrap is labelled
+"public wrap" only when `infoOf(wrap).creatorId` is the public creator; the warnings are `RELEASE_DEPRECATED` and
+`RATE_MISMATCH` (a leg other than `1 / 10^(D − d)` for today's `decimals()`). `Wallet::create_public_wraps` runs
+PWR-0005's loop with the payer's own transactions (PWR-0013 rules 1 and 2), each written ahead as an operation row
+and sent by the native send path, its id in the result's `ops` ([CLI-SDK-0009](#CLI-SDK-0009); review Codex C-3): its
+first read at a final block, or the sticky read where the chain profile does not trust pinned reads (review C-3); each
+round one logical read on one endpoint pinned to one block, never below the last receipt's block (review C-4) (the simulation from the payer at the direct-send limit, lowered to what the balance covers, never an
+`eth_estimateGas` figure; at most three step-downs of the release's `publicWrapGas()` on out of gas or an empty revert;
+the second `publicWraps` read), then the send, its receipt, and again, three sends at most. Each `d` comes back as
+`exists`, `created`, `not_possible` (`decimals`, `no_release`, `no_hook`, `no_precompile` after op 6 at the limit does
+not answer the build's set word, `no_pool`, `no_key_kind` after the release env's registry confirms it, one word per
+read, review Codex F-2 / F-3, `not_pqzl`, `underlying_refused`, also for `UnderlyingInvalid`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
+The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request,
+as every deposit into a wrap under that record is (the paragraph above).
+`PublicWrapsUnfinished` names a send that reverted with the next simulation not complete, three sends with something
+left, or a receipt that did not come. Both calls are in the binding list (UniFFI, wasm, Dart) and the CLI
+(`wallet public-wraps`, `wallet create-public-wraps`). Not built
+([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-sends)): the relay-fee send with its result
+`not_now(relay_limit)` (SPECIFIED; the type carries the result and no path returns it; the SDK relay plan's); an SDK
+send of the node's plain job (not specified: the direct row is a namespace's job and no door takes it; the plan's
+open point 3 for the owner).
+
 ## 7. App cores above the SDK
 
 <a id="CLI-SDK-0014"></a>**CLI-SDK-0014** — **The SDK has no `chat` module: `pqchat-core` is an app core above the SDK and takes

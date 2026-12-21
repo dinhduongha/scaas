@@ -13,6 +13,7 @@ public enum FfiConverterTypeWrapLeg implements FfiConverterRustBuffer<WrapLeg> {
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf)
     );
   }
@@ -26,6 +27,7 @@ public enum FfiConverterTypeWrapLeg implements FfiConverterRustBuffer<WrapLeg> {
             FfiConverterString.INSTANCE.allocationSize(value.batch()) +
             FfiConverterString.INSTANCE.allocationSize(value.underlying()) +
             FfiConverterString.INSTANCE.allocationSize(value.amount()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.underlyingFeeOnTop()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
       );
   }
@@ -38,6 +40,7 @@ public enum FfiConverterTypeWrapLeg implements FfiConverterRustBuffer<WrapLeg> {
       FfiConverterString.INSTANCE.write(value.batch(), buf);
       FfiConverterString.INSTANCE.write(value.underlying(), buf);
       FfiConverterString.INSTANCE.write(value.amount(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.underlyingFeeOnTop(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
   }
 }

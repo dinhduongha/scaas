@@ -1231,23 +1231,29 @@ async fn zether_plain_pairs() {
         );
     }
     // the wrap-shield's `from` is an address: a native EVM key signs it
-    let p = cf
-        .prepare_zether_wrap_shield(ZetherWrapShield {
-            signer: scaas_sdk::op::KeyRef::Native {
-                seed: seed.clone(),
-                network: "evm".into(),
-                index: 0,
-            },
-            chain: "local".into(),
-            token: TOKEN.into(),
-            batch: "0".into(),
-            underlying: UNDERLYING.into(),
-            amount_in: "4".into(),
-            to_ua: k.ua.clone(),
-            envelope: env(),
-        })
-        .await
-        .unwrap();
+    let ws = |record: bool| ZetherWrapShield {
+        signer: scaas_sdk::op::KeyRef::Native {
+            seed: seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        underlying: UNDERLYING.into(),
+        amount_in: "4".into(),
+        to_ua: k.ua.clone(),
+        underlying_fee_on_top: record,
+        envelope: env(),
+    };
+    // PWR-0015: the client's fee-on-top record refuses the deposit, no request made; without it the same request is prepared
+    let before = c.lock().unwrap().requests.len();
+    assert_eq!(
+        code(cf.prepare_zether_wrap_shield(ws(true)).await),
+        "UnderlyingFeeOnTop"
+    );
+    assert_eq!(c.lock().unwrap().requests.len(), before, "no request made");
+    let p = cf.prepare_zether_wrap_shield(ws(false)).await.unwrap();
     assert_eq!(p.entry(), "mtxWrapShield");
     // another domain (a PQZ token's) is not a Zether pair
     c.lock()

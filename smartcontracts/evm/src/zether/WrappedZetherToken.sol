@@ -20,6 +20,7 @@ import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./WrappedZetherTokenCore.sol";
 import "./ZetherTypes.sol";
+import "./ZetherWrappedLib.sol";
 import "./pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `WrappedZetherToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -310,6 +311,8 @@ interface IWrappedZetherTokenAbi {
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error PublicDepositsOff();
+    error PublicWrapNeedsKeyKind(uint16 kind);
+    error PublicWrapNeedsPool();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
     error RateChangePending();
@@ -345,6 +348,7 @@ interface IWrappedZetherTokenAbi {
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
+    error UnderlyingConfidential(address underlying);
     error UnderlyingInvalid(address u);
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
@@ -1216,6 +1220,14 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
 
     function proposeRate(address, uint96, uint96, bytes32) external {
         _forward(_MW);
+    }
+
+    function publicWrapConfig(address underlying, uint8 decimals_) external view returns (bytes memory initArgs) {
+        return ZetherWrappedLib.publicWrapConfig(FACTORY, underlying, decimals_);
+    }
+
+    function publicWrapGas() external pure returns (uint256 reserve) {
+        return ZetherWrappedLib.PUBLIC_WRAP_GAS;
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {

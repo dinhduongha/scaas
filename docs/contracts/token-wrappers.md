@@ -550,7 +550,7 @@ underlying at creation; an unsupported underlying can lock or socialise a loss.
 | Underlying behaviour | Effect | Handling |
 |---|---|---|
 | Fee on transfer, charged from the amount | wrap credits what arrived; unwrap recipient gets `out − fee` | supported; UI discloses |
-| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses; Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
+| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses (the SDK's refusal of every deposit under the client's record: [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top), SPECIFIED); Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
 | Positive rebase / donation | `balance > reserve` | excess locked; harmless. On a token with bit 17 `RESCUABLE` it is not locked: `rescue` pays it to `rescueTo` (on a public wrap anyone calls it and it goes to the `RescueVault`, so a rebasing underlying's yield leaves the holders; [PWR-0010](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0010)) |
 | Negative rebase, confiscation, blacklist burn | `balance < reserve` | wrap and `addReserve` refuse (`ReserveShortfall`); unwrap stays first-come until the balance runs out |
 | Underlying blacklists the wrapper | unwrap of that leg reverts in the underlying | multi: holders exit through other legs; single: stuck until lifted — disclosure |
@@ -769,7 +769,11 @@ the first), while a function answering "which is *the* xDAI wrapper" would lie. 
 "which wrappers of xDAI exist, by whom" is `deployCountFor(underlying)` / `deployedFor(underlying, i)`. There is no
 uniqueness on the underlying alone, no name or symbol vetting. The ranking signal needs no new function:
 `IERC20(xDAI).balanceOf(wrapper)` is the real asset locked behind each wrapper, readable on chain for free.
-Change (SPECIFIED, nothing built; owner 2026-12-02 and 2026-12-04, [CTR-TOK-0032](../decisions/CTR-TOK-0032.md),
+Change (factory half BUILT on branch `public-wraps-build`, public wraps plan Task A3 (commit 899cef518), UNAUDITED: `createPublicWraps`,
+`publicWraps` and the public notice; a release without the hook answers `PublicWrapUnsupported`; the token half (the
+hook, the public default config) BUILT on the same branch for kind 3 (Task B3) and kind 5 (Task B4), UNAUDITED; commits,
+tests, chain records and what stays PLANNED in [CTR-TOK-0032](../decisions/CTR-TOK-0032.md)'s status; owner 2026-12-02 and
+2026-12-04, [CTR-TOK-0032](../decisions/CTR-TOK-0032.md),
 [spec](../superpowers/specs/2026-12-04-public-wraps.md)): one more lookup, `publicWraps(underlying)`, answers "the
 wraps the public creator made" of an underlying (six addresses in a fixed order, created by anyone through
 `createPublicWraps`). It is provenance with the creator fixed to the factory's public creator id, not an "official"

@@ -758,6 +758,35 @@ sol! {
             bytes4 interfaceId;
         }
         function classReleaseOf(ReleaseId calldata id) external view returns (ClassRelease memory);
+        /// PWR-0007: the public wraps of `underlying` that exist (Zether d = 0, 2, 6, then PQZ); decoded by `scaas_ua::factory`.
+        function publicWraps(address underlying) external view returns (address[6] memory wraps);
+    }
+
+    /// `OpenFactory.createPublicWraps`'s refusals the lane reads by name (PWR-0005, PWR-0014 step 2; `TokenKind` is a `uint8`).
+    #[derive(Debug)]
+    interface IOpenFactoryPublicWraps {
+        error PublicWrapUnsupported(uint8 kind, uint64 version);
+        error PublicWrapConfigFailed(uint8 kind, uint64 version, uint8 decimals);
+        error PublicWrapGasLow(uint256 reserve);
+        error PublicWrapsComplete();
+        error ProbeGasLow(uint256 gasLeft);
+        error VersionUnknown(uint8 kind, uint64 version);
+        error VersionDeprecated(uint8 kind, uint64 version);
+        error VersionNotYetUsable(uint8 kind, uint64 version, uint64 usableFrom);
+        error KindDisabled(uint8 kind);
+        // review B-1 / E-3: the release's refusals `_config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid, PQP-0005) and `_addLeg`'s (review G-2)
+        error PublicWrapNeedsPool();
+        error PublicWrapNeedsKeyKind(uint16 kind);
+        error PublicWrapNeedsPqzl();
+        error UnderlyingConfidential(address underlying);
+        error UnderlyingInvalid(address u);
+        error DecimalsUnreadable(address u);
+        error SelfTestFailed(address pqz);
+        error NotPqz(address pqz, bytes32 psid);
+        error PqzhValueUnsupported();
+        error ChainNotConfigured();
+        error PoolSinkKeyMismatch();
     }
 
     /// The chain's `GovernanceRouter` under G1 (CTR-GOV-0033): a derived subject's nonce for an op on `target` is keyed by the
@@ -1074,6 +1103,9 @@ pub fn decode_revert(data: &[u8]) -> String {
     if let Ok(e) = IPqChatErrors::IPqChatErrorsErrors::abi_decode(data) {
         return format!("{e:?}");
     }
+    if let Ok(e) = IOpenFactoryPublicWraps::IOpenFactoryPublicWrapsErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
     if let Ok(e) = IPqzPool::IPqzPoolErrors::abi_decode(data) {
         return format!("{e:?}");
     }
@@ -1088,6 +1120,33 @@ mod tests {
 
     /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
     /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
+    #[test]
+    fn public_wraps_release_refusals_decode_by_name() {
+        // review B-1 / E-3: the refusals `OpenFactory._config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid) and `_addLeg`'s `UnderlyingInvalid` (review G-2), by name, never `revert 0x…`
+        for sig in [
+            "PublicWrapNeedsPool()",
+            "PublicWrapNeedsKeyKind(uint16)",
+            "PublicWrapNeedsPqzl()",
+            "UnderlyingConfidential(address)",
+            "UnderlyingInvalid(address)",
+            "DecimalsUnreadable(address)",
+            "SelfTestFailed(address)",
+            "NotPqz(address,bytes32)",
+            "PqzhValueUnsupported()",
+            "ChainNotConfigured()",
+            "PoolSinkKeyMismatch()",
+        ] {
+            let args = sig.split(['(', ')']).nth(1).unwrap_or_default();
+            let n = args.split(',').filter(|a| !a.is_empty()).count();
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            data.extend(std::iter::repeat_n(0u8, 32 * n));
+            let name = sig.split('(').next().unwrap_or_default();
+            let got = decode_revert(&data);
+            assert!(got.starts_with(name), "{sig}: {got}");
+        }
+    }
+
     #[test]
     fn registry_payment_refusals_decode_by_name() {
         use alloy::primitives::{keccak256, B256, U256};

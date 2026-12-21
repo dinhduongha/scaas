@@ -191,6 +191,9 @@ fn profile_codes_appended() {
         // review B-3 (plan W7): a credential reference the settings name that cannot be read
         "CredentialMissing",
         "CredentialFileReadable",
+        // public wraps plan A8 (PWR-0015, PWR-0005)
+        "UnderlyingFeeOnTop",
+        "PublicWrapsUnfinished",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);

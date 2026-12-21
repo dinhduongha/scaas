@@ -1,0 +1,57 @@
+# public wraps Task A3 (plan 2026-12-04-public-wraps; PWR-0003 ... PWR-0007, PWR-0013's contract half): `createPublicWraps`
+# and `publicWraps`. Gates per ARCH-POS-0043 (owner 2026-12-09, plan controller call 9): per task the red, its own tests,
+# its mutants, the build, the size gate; the suites the change reaches at the default set; the other sets at Part A's end.
+# UNAUDITED.
+
+## the change
+- src/factory/IOpenFactory.sol: PWR-0003 verbatim: `enum PublicWrapKind { ZETHER, PQZ }`, `createPublicWraps(address,
+  PublicWrapKind) returns (address[3])`, `publicWraps(address) returns (address[6])`, the errors
+  `PublicWrapUnsupported(TokenKind, uint64)`, `PublicWrapConfigFailed(TokenKind, uint64, uint8)`, `PublicWrapGasLow(uint256)`,
+  `PublicWrapsComplete()`; `ProbeGasLow` reused.
+- src/factory/OpenFactory.sol: the entry (PWR-0005 steps 1-6, the record read per `d` inside the loop, the reserve and
+  the release state once per call, step 4's acceptance rule, `PublicWrapsComplete` after the loop; not payable; nothing
+  of `initArgs` decoded, PWR-0006), the view (six record reads, no external call, PWR-0007), the public creator id
+  (PWR-0004, `_s` unchanged), `_PROBE_GAS = 30_000` (the stipend; the guard `30000 * 64 / 63 + 5000`).
+- test/v2/mocks/PublicWrapStub.sol (a release of kind 3 or 5 with the hook, twelve modes), test/v2/mocks/PricedPqzStandIn.sol
+  (controller calls 3, 4), test/v2/PublicWraps.t.sol (spec section 10 tests 1-11 and the real releases' rows).
+- test/vectors/selector_audit/OpenFactory.json: the `createPublicWraps(address,uint8)` row, PERMISSIONLESS (PWR-0014).
+- docs: token-wrappers.md CTR-TOK-0016's Change, decisions CTR-TOK-0032 and CTR-TOK-0016: factory half BUILT (UNAUDITED,
+  reverts `PublicWrapUnsupported` until the pool release), token half SPECIFIED.
+
+## red (the tests against a placeholder entry that declared the ABI and returned three zeros, and a view of six zeros)
+33 failed, 8 passed. The 8 that pass on the placeholder are the mocks' self-tests (4), test 6's two rows (the factory's
+existing refusal of the confidential kinds unregistered, the fuzz over other creators) and test 7's value row
+(the entry is not payable). Sample red lines:
+[FAIL: three TokenCreated: 0 != 3] test_1_ampleGas_createsThree_bothKinds()
+[FAIL: createPublicWraps returned] test_2_threeExist_complete_whateverTheReleaseState()
+[FAIL: the first release at once: 0 != 3] test_8_publicNotice_throughTheEntry()
+[FAIL: regular gas pin: 19352 != 0] test_10h_gasOfThree_pinned()
+[FAIL: next call did not revert as expected] test_realKind3_unsupported_sixZeros()
+SelectorAudit without the row: [FAIL: every non-view external of the twenty-two has exactly one pinned row: 1 != 0]
+test_everySelectorIsClassified()
+Deviation: the placeholder was not committed on its own (one commit carries the entry; the red is recorded here and in
+the commit message).
+
+## sizes (forge build src --sizes --json)
+OpenFactory 31,238 / init 31,466 -> 34,044 / init 34,272 (+2,806 B): 1,242 B under the plain T-1 line (35,286), above
+the plan's 1 KB stop margin. OpenFactoryLib 9,048 measured (row stays 9,248, no source of its own changed).
+size-baseline/factory.json OpenFactory 31,238 -> 34,044 (reason in size-baseline/_comment.json).
+size gate: 0 errors, 188 contracts (before the row: 1 error, "OpenFactory: runtime 34044 > baseline 31238").
+
+## the task's gates (ARCH-POS-0043: red, its own tests, mutants, build, size gate; default set n2304-kmax4096)
+test/v2/PublicWraps.t.sol | 0 | 41 passed (the 10h pin created: 594,250 regular, 4,522,680 EIP-8037 state)
+test/governance/SelectorAudit.t.sol | 0 | 4 passed (with the row; without it 1 failed, above)
+forge build src | 0 | size gate 0 errors
+Seen while the group runner was still started per task (stopped by the controller; these rows are not the group's):
+test/pqchat 353 passed, test/pqvault 105 passed, test/v2 983 passed (work tree, dirty), test/gas 411 passed, 6 failed.
+
+## pins deferred to the group end (after A9; fixed once, old -> new, by runs/2026-12-04-public-wraps-a-gates.sh)
+test/vectors/sdk_gas/GovernanceRouter.json, as measured on this tree (pinned != measured shown as old -> new):
+gov_router_mtxPublishTokenEnv_d0p0l0_fresh_factory_regular 120,217 -> 120,239
+gov_router_mtxPublishTokenEnv_d0p0l0_ua_factory_regular 132,439 -> 132,461
+gov_router_mtxCreateToken_fresh_normal_regular 318,966 -> 318,878
+gov_router_mtxCreateToken_ua_normal_regular 333,810 -> 333,722
+gov_router_mtxSetAuditorUA_fresh_pqz_regular 172,732 -> 172,754
+gov_router_mtxSetAuditorKey_fresh_zether_regular 312,210 -> 312,232
+(the first failing key of each of six tests; their other keys and clients/scaas-sdk/gas/reference/ follow at the group
+end). test/governance and the other directories were not run for this task.

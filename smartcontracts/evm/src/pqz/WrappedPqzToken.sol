@@ -14,6 +14,7 @@ import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "./IPqzToken.sol";
 import "./PqzSet.sol";
+import "./PqzWrappedLib.sol";
 import "./WrappedPqzTokenCore.sol";
 import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
@@ -335,6 +336,9 @@ interface IWrappedPqzTokenAbi {
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error ProofStoreInvalid(uint8 proofStore);
+    error PublicWrapNeedsKeyKind(uint16 kind);
+    error PublicWrapNeedsPool();
+    error PublicWrapNeedsPqzl();
     error PublishEnvVerifierNoPrecompile();
     error PublishPoolScheduleNotInForce();
     error PublishPrecompileUnread();
@@ -371,6 +375,7 @@ interface IWrappedPqzTokenAbi {
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
+    error UnderlyingConfidential(address underlying);
     error UnderlyingInvalid(address u);
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
@@ -1195,6 +1200,14 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
 
     function proposeRate(address, uint96, uint96, bytes32) external {
         _forward(_MW);
+    }
+
+    function publicWrapConfig(address underlying, uint8 decimals_) external view returns (bytes memory initArgs) {
+        return PqzWrappedLib.publicWrapConfig(FACTORY, underlying, decimals_);
+    }
+
+    function publicWrapGas() external pure returns (uint256 reserve) {
+        return PqzWrappedLib.publicWrapGas();
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {

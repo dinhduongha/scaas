@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
@@ -244,6 +245,40 @@ contract DeployHarness is DeployBase {
         deployZether = zether;
         f = _deployTokenFactory(address(this), true, ska, hedera);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// `_publicWrapsNone`, the deploy's self-check of PWR-0016, on any factory address.
+    function publicWrapsNone(OpenFactory f) external view {
+        _publicWrapsNone(f);
+    }
+
+    /// `_requireWrapHooks` as a `forge script` runs it: inside a broadcast of `sender` (public wraps B7: the
+    /// snapshot's deploy must come from `sender`, not from this contract).
+    function requireWrapHooksAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external {
+        vm.startBroadcast(sender);
+        _requireWrapHooks(f, kind, code, implArgs);
+        vm.stopBroadcast();
+    }
+
+    /// `_release` as a `forge script` runs it, inside a broadcast of `sender` (review D-2 / Codex G-7: the hook check is
+    /// reached through the release itself, not called alone).
+    function releaseAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        string calldata name,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external returns (address at) {
+        vm.startBroadcast(sender);
+        at = _release(f, kind, name, code, implArgs);
+        vm.stopBroadcast();
     }
 
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).

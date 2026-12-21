@@ -24792,6 +24792,27 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint16",
+       "name": "kind",
+       "type": "uint16"
+      }
+     ],
+     "name": "PublicWrapNeedsKeyKind",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPool",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPqzl",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PublishEnvVerifierNoPrecompile",
      "type": "error"
@@ -25162,6 +25183,17 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "address",
+       "name": "underlying",
+       "type": "address"
+      }
+     ],
+     "name": "UnderlyingConfidential",
      "type": "error"
     },
     {
@@ -38469,6 +38501,22 @@
     {
      "inputs": [
       {
+       "internalType": "uint16",
+       "name": "kind",
+       "type": "uint16"
+      }
+     ],
+     "name": "PublicWrapNeedsKeyKind",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPool",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "eta",
        "type": "uint64"
@@ -38844,6 +38892,17 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "address",
+       "name": "underlying",
+       "type": "address"
+      }
+     ],
+     "name": "UnderlyingConfidential",
      "type": "error"
     },
     {

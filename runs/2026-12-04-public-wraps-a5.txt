@@ -1,0 +1,39 @@
+# public wraps Task A5 (plan 2026-12-04-public-wraps; PWR-0004, PWR-0015, PWR-0016): the ua-rs helpers and the bindings.
+# Gates per ARCH-POS-0043 (red, own tests, mutants, the touched gates). UNAUDITED.
+
+## the change
+- clients/ua-rs/src/factory.rs: `WrapKind` (Zether = 0, Pqz = 1, the ABI's PublicWrapKind) with `token_kind()` 3 / 5
+  (the address formula only); `public_wrap_salt` (keccak256(abi.encode(underlying, uint8(d))), d 0 / 2 / 6 else
+  `PublicWrapError::D`); `public_wrap_address` (the CREATE3 instance under the public creator id
+  bytes32(uint256(uint160(factory))), CLASS_TOKEN, the token kind); `create_public_wraps_calldata`;
+  `decode_public_wraps` (exactly six address words, 192 B) and `decode_created_public_wraps` (exactly three, 96 B),
+  each refusing another length (`Length`) and a word with a non-zero high part (`NotAnAddress(i)`).
+- bindings, each calling those functions with no arithmetic of its own: ua-c (`scaas_ua_public_wrap_address`,
+  `scaas_ua_create_public_wraps_calldata`, `scaas_ua_decode_public_wraps`, `scaas_ua_decode_created_public_wraps`,
+  the header regenerated; errors SCAAS_UA_ERR_ARGUMENT named PublicWrapD / PublicWrapLength / PublicWrapNotAnAddress),
+  ua-cxx (`publicWrapAddress`, `createPublicWrapsCalldata`, `decodePublicWraps`, `decodeCreatedPublicWraps`), ua-qt
+  (the same four invokables, JSON places), ua-dart-frb (the same four, structs `PublicWrapPlaces`, `PublicWraps`; the
+  generated Dart and Rust regenerated with flutter_rust_bridge_codegen).
+- tests, each against smartcontracts/vectors/factory/public_wraps.json: ua-rs `tests/factory.rs` (12 rows, d 1 / 3 / 7 /
+  255 refused beside the d = 6 control, 4 calls, `answer` / `returned` into named places, each decoder refusing the
+  other's length and a high byte); ua-c `tests/test_vectors.py` class PublicWraps; ua-cxx `public_wraps`; ua-qt
+  `test_public_wraps_vectors`; ua-dart-frb `public wraps`.
+
+## red
+ua-rs `cargo test --test factory` before the code:
+error[E0432]: unresolved imports `scaas_ua::factory::create_public_wraps_calldata`, ... `WrapKind`
+ua-c, its lib.rs at HEAD: AttributeError: ...libscaas_ua_c.so: undefined symbol: scaas_ua_public_wrap_address (2 errors)
+ua-cxx build: error: 'publicWrapAddress' was not declared in this scope (and the three others)
+ua-qt: FAIL! ua::UaKinds::test_public_wraps_vectors() Uncaught exception: Property 'publicWrapAddress' of object
+UaKinds(...) is not a function (Totals: 44 passed, 1 failed)
+ua-dart-frb `dart analyze`: The function 'publicWrapAddress' isn't defined (and the three others)
+
+## gates (work tree)
+ua-rs: clippy --all-targets -D warnings 0; cargo test 0 (every binary ok; tests/factory 5 passed)
+ua-c: clippy 0; build 0; cargo test 0 (4 + 5 passed, the header test after SCAAS_UA_C_BLESS=1); smoke.c ok;
+python3 -m unittest tests.test_vectors 0 (108 tests OK)
+ua-cxx: clippy 0; ctest 0 (47/47)
+ua-qt: ctest 0 (100 %, the QML suite holds test_public_wraps_vectors)
+ua-dart-frb: rust clippy 0; rust cargo test 0 (3 passed); dart test 0 (50 tests, all passed, `public wraps` among them)
+format: cargo fmt (five crates), scripts/format.sh c py, format.sh --check dart: ok
+pins: none moved.

@@ -1365,3 +1365,54 @@ fn registry_call_counts_payment_kems() {
     assert_eq!(cd.len(), reg.calldata_len());
     assert!(cd.len() > empty + 2 * 1601, "two entries counted");
 }
+
+/// `v` with every value zeroed: a number string `"0"`, a hex string all zero bytes of its length, a bool `false`, a
+/// number 0, an array empty, an object field by field.
+fn zeroed(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), zeroed(x))).collect()),
+        Value::Array(_) => json!([]),
+        Value::Bool(_) => json!(false),
+        Value::Number(_) => json!(0),
+        Value::String(s) if s.starts_with("0x") => json!(format!("0x{}", "0".repeat(s.len() - 2))),
+        Value::String(_) => json!("0"),
+        Value::Null => Value::Null,
+    }
+}
+
+/// PWR-0009 / PWR-0016 (public wraps plan B5): every non-empty row of `public_wrap_config.json` is the encoding of its
+/// named config, built from `create_config.json`'s token config with every field zeroed and PWR-0009's fixed fields
+/// (`features = lockedFeatures = 0x20001`, one leg `num = 1`, `shieldScale = 1`) and the row's own (`name`, `symbol`,
+/// `d`, the underlying, `den`, `maxShielded`) set; `initHash` is its keccak.
+#[test]
+fn public_wrap_config_rows() {
+    let kat = load("smartcontracts/vectors/factory/public_wrap_config.json");
+    let template =
+        zeroed(&load("smartcontracts/vectors/factory/create_config.json")["token"]["config"]);
+    let mut checked = 0;
+    for r in kat["rows"].as_array().unwrap() {
+        let init = r["initArgs"].as_str().unwrap();
+        if init == "0x" {
+            assert!(r.get("name").is_none(), "{r}");
+            continue;
+        }
+        let mut c = template.clone();
+        c["name"] = r["name"].clone();
+        c["symbol"] = r["symbol"].clone();
+        c["decimals"] = r["d"].clone();
+        c["features"] = json!("131073");
+        c["lockedFeatures"] = json!("131073");
+        c["legs"] = json!([{"underlying": r["underlying"], "num": "1", "den": r["den"]}]);
+        c["conf"]["auditorKey"] = json!("0x");
+        c["conf"]["shieldScale"] = json!("1");
+        c["conf"]["maxShielded"] = r["maxShielded"].clone();
+        let x = json!({"config": c, "validUntil": "1800000300"});
+        let h = init_hash("UACreateToken", "gov_router", &x)
+            .unwrap()
+            .unwrap();
+        let b = hex::decode(init.trim_start_matches("0x")).unwrap();
+        assert_eq!(h, scaas_ua::keccak256(&b), "{r}");
+        checked += 1;
+    }
+    assert!(checked >= 40, "{checked} rows");
+}

@@ -115,8 +115,10 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 106 -> new SdkException.ProfileHiddenAmbiguous(FfiConverterString.INSTANCE.read(buf));
             case 107 -> new SdkException.CredentialMissing(FfiConverterString.INSTANCE.read(buf));
             case 108 -> new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.read(buf));
-            case 109 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 110 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 109 -> new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.read(buf));
+            case 110 -> new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.read(buf));
+            case 111 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 112 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -453,11 +455,17 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.CredentialFileReadable x -> {
                 buf.putInt(108);
             }
-            case SdkException.Ua x -> {
+            case SdkException.UnderlyingFeeOnTop x -> {
                 buf.putInt(109);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.PublicWrapsUnfinished x -> {
                 buf.putInt(110);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(111);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(112);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

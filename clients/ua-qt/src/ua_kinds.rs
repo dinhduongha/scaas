@@ -375,6 +375,35 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "encodeMsig"]
         fn encode_msig(self: Pin<&mut Self>, threshold: i32, members: &QString) -> QString;
+        /// PWR-0015: the public wrap of `(underlying, wrapKind, d)` made by `factory` (PWR-0004); `wrapKind` 0 Zether, 1 PQZ
+        /// (the ABI's `PublicWrapKind`, never the token kind 3 / 5), `d` 0, 2 or 6, else "" and `UAArgument`.
+        #[qinvokable]
+        #[cxx_name = "publicWrapAddress"]
+        fn public_wrap_address(
+            self: Pin<&mut Self>,
+            factory: &QString,
+            underlying: &QString,
+            wrap_kind: i32,
+            d: i32,
+        ) -> QString;
+        /// `createPublicWraps(underlying, wrapKind)`'s calldata.
+        #[qinvokable]
+        #[cxx_name = "createPublicWrapsCalldata"]
+        fn create_public_wraps_calldata(
+            self: Pin<&mut Self>,
+            underlying: &QString,
+            wrap_kind: i32,
+        ) -> QString;
+        /// `publicWraps(underlying)`'s return data (exactly 192 bytes) as JSON `{zether_d0, zether_d2, zether_d6, pqz_d0, pqz_d2,
+        /// pqz_d6}`, each a "0x…" address (zero where no public wrap is there); another shape "" and `UAArgument`.
+        #[qinvokable]
+        #[cxx_name = "decodePublicWraps"]
+        fn decode_public_wraps(self: Pin<&mut Self>, ret: &QString) -> QString;
+        /// `createPublicWraps`'s own return data (a simulation's, exactly 96 bytes) as JSON `{d0, d2, d6}`; another shape "" and
+        /// `UAArgument`.
+        #[qinvokable]
+        #[cxx_name = "decodeCreatedPublicWraps"]
+        fn decode_created_public_wraps(self: Pin<&mut Self>, ret: &QString) -> QString;
         /// The registry's explicit arguments of a registration, JSON in and out. `input`: `{kind, keyData, pqzKey, pqzPopHash, pqzPop,
         /// kemPk, pop, kemCommit, inner}` (an absent field is empty, an msig's `pop` is `[{index, members: [{index, sig}], sig}]`, `inner`
         /// `{id: keyData}` its msig members' structures, `kemCommit` true / false forces the KEM form; absent: the hash commit only when the
@@ -482,6 +511,14 @@ fn inner_of(q: &QString) -> Res<Vec<([u8; 32], Vec<u8>)>> {
         ua::json::JsonError::Argument => ARG,
         ua::json::JsonError::Ua(e) => e.code(),
     })
+}
+/// A public wrap kind: 0 Zether, 1 PQZ (PWR-0003), else `UAArgument`.
+fn wk(k: i32) -> Res<ua::factory::WrapKind> {
+    match k {
+        0 => Ok(ua::factory::WrapKind::Zether),
+        1 => Ok(ua::factory::WrapKind::Pqz),
+        _ => Err(ARG),
+    }
 }
 fn k(kind: i32) -> Res<u16> {
     u16::try_from(kind).map_err(|_| ARG)
@@ -1045,5 +1082,52 @@ impl qobject::UaKinds {
                 &m,
             ))
         })
+    }
+    pub fn public_wrap_address(
+        self: Pin<&mut Self>,
+        factory: &QString,
+        underlying: &QString,
+        wrap_kind: i32,
+        d: i32,
+    ) -> QString {
+        self.hex(|| {
+            let d = u8::try_from(d).map_err(|_| ARG)?;
+            let a = ua::factory::public_wrap_address(
+                &fixed(factory)?,
+                &fixed(underlying)?,
+                wk(wrap_kind)?,
+                d,
+            )
+            .map_err(|_| ARG)?;
+            Ok(a.to_vec())
+        })
+    }
+    pub fn create_public_wraps_calldata(
+        self: Pin<&mut Self>,
+        underlying: &QString,
+        wrap_kind: i32,
+    ) -> QString {
+        self.hex(|| {
+            Ok(ua::factory::create_public_wraps_calldata(
+                &fixed(underlying)?,
+                wk(wrap_kind)?,
+            ))
+        })
+    }
+    pub fn decode_public_wraps(self: Pin<&mut Self>, ret: &QString) -> QString {
+        QString::from(&self.run(|| {
+            let w = ua::factory::decode_public_wraps(&bytes(ret)?).map_err(|_| ARG)?;
+            Ok(serde_json::json!({
+                "zether_d0": hx(&w.zether.d0), "zether_d2": hx(&w.zether.d2), "zether_d6": hx(&w.zether.d6),
+                "pqz_d0": hx(&w.pqz.d0), "pqz_d2": hx(&w.pqz.d2), "pqz_d6": hx(&w.pqz.d6),
+            })
+            .to_string())
+        }))
+    }
+    pub fn decode_created_public_wraps(self: Pin<&mut Self>, ret: &QString) -> QString {
+        QString::from(&self.run(|| {
+            let p = ua::factory::decode_created_public_wraps(&bytes(ret)?).map_err(|_| ARG)?;
+            Ok(serde_json::json!({"d0": hx(&p.d0), "d2": hx(&p.d2), "d6": hx(&p.d6)}).to_string())
+        }))
     }
 }

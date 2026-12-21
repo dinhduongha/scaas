@@ -14,6 +14,11 @@ public class WrapToUa {
     private java.lang.String underlying;
     private java.lang.String amount;
     private java.lang.String to;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    private boolean underlyingFeeOnTop;
     private Envelope envelope;
 
     public WrapToUa(
@@ -24,6 +29,7 @@ public class WrapToUa {
         java.lang.String underlying, 
         java.lang.String amount, 
         java.lang.String to, 
+        boolean underlyingFeeOnTop, 
         Envelope envelope
     ) {
         
@@ -40,6 +46,8 @@ public class WrapToUa {
         this.amount = amount;
         
         this.to = to;
+        
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
         
         this.envelope = envelope;
     }
@@ -72,6 +80,10 @@ public class WrapToUa {
         return this.to;
     }
     
+    public boolean underlyingFeeOnTop() {
+        return this.underlyingFeeOnTop;
+    }
+    
     public Envelope envelope() {
         return this.envelope;
     }
@@ -95,6 +107,9 @@ public class WrapToUa {
     }
     public void setTo(java.lang.String to) {
         this.to = to;
+    }
+    public void setUnderlyingFeeOnTop(boolean underlyingFeeOnTop) {
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
     }
     public void setEnvelope(Envelope envelope) {
         this.envelope = envelope;
@@ -122,6 +137,8 @@ public class WrapToUa {
               
               java.util.Objects.equals(to, t.to) && 
               
+              underlyingFeeOnTop == t.underlyingFeeOnTop && 
+              
               java.util.Objects.equals(envelope, t.envelope)
               
             );
@@ -138,6 +155,7 @@ public class WrapToUa {
         result = 31 * result + java.util.Objects.hashCode(underlying);
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(to);
+        result = 31 * result + java.lang.Boolean.hashCode(underlyingFeeOnTop);
         result = 31 * result + java.util.Objects.hashCode(envelope);
         return result;
     }

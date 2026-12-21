@@ -11,6 +11,7 @@ import "../../src/factory/IFactoryToken.sol";
 import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/ERC20MetaTx.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/PqzWrappedLib.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";
 import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
@@ -19,6 +20,7 @@ import "../../src/zether/ITransferDisclosure.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
 import "../../src/zether/ZetherTypes.sol";
+import "../../src/zether/ZetherWrappedLib.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `ERC20MetaTx` with its chain's entries in one contract (no modules), for a fixture.

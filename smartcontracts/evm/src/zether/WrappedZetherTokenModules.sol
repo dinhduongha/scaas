@@ -21,6 +21,7 @@ import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./WrappedZetherTokenCore.sol";
 import "./ZetherTypes.sol";
+import "./ZetherWrappedLib.sol";
 import "./pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherTokenP: the body module P of WrappedZetherToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):

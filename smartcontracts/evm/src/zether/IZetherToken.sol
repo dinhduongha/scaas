@@ -102,6 +102,12 @@ interface IZetherToken is IConfidentialToken {
     event AuditorKeySet(uint32 epoch, bytes previousKey, bytes newKey);
 
     error AccountNotRegistered(ZetherTypes.UA account);
+    /// @notice PWR-0011: a public creation (`creatorId == pad(factory())`) whose pool resolved to off.
+    error PublicWrapNeedsPool();
+    /// @notice PWR-0011: a public creation on an env registry with no home for the Zether account kind (`0x0141`).
+    error PublicWrapNeedsKeyKind(uint16 kind);
+    /// @notice PWR-0010: `publicWrapConfig` of a confidential token of this factory (kinds 2-5, 10-13).
+    error UnderlyingConfidential(address underlying);
     /// @notice A multi-recipient `decoyFee` below the token's `minDecoyFee`, or `≥ 2^64` (owner 2026-10-20; as PQZ's).
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error AmountOutOfRange(uint256 amount, uint256 max);

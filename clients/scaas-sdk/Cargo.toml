@@ -234,6 +234,10 @@ name = "wallet_ops"
 required-features = ["evm"]
 
 [[test]]
+name = "public_wraps"
+required-features = ["evm"]
+
+[[test]]
 name = "e2e"
 required-features = ["evm"]
 

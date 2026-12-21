@@ -263,6 +263,18 @@ async fn prepare_row(
     m: &Value,
     opaque: bool,
 ) -> Result<Arc<Prepared>, SdkError> {
+    prepare_row_with(t, name, d, m, opaque, false).await
+}
+
+/// [`prepare_row`], a deposit row with the client's fee-on-top record `record` (PWR-0015).
+async fn prepare_row_with(
+    t: &T,
+    name: &str,
+    d: &Value,
+    m: &Value,
+    opaque: bool,
+    record: bool,
+) -> Result<Arc<Prepared>, SdkError> {
     let w = t.sdk.wallet();
     let (signer, chain, contract) = (
         t.signer.clone(),
@@ -301,6 +313,7 @@ async fn prepare_row(
                 contract,
                 batch,
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -313,6 +326,7 @@ async fn prepare_row(
                 batch,
                 underlying: f("underlying"),
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -352,6 +366,7 @@ async fn prepare_row(
                 batch,
                 underlying: f("underlying"),
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -365,6 +380,7 @@ async fn prepare_row(
                 underlying: f("underlying"),
                 amount: f("amount"),
                 to: f("to"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -646,6 +662,47 @@ const WALLET_ROWS: [&str; 18] = [
     "UADelegateRevoke",
     "UAExecute",
 ];
+
+/// PWR-0015 (public-wraps spec §10 test 22): each deposit row with the client's fee-on-top record is refused
+/// `UnderlyingFeeOnTop` with no request made and nothing prepared or signed; its controls: the same row without the record
+/// is prepared, and after the refusal an unwrap of the same wrap is prepared (its request takes no record).
+#[tokio::test(flavor = "multi_thread")]
+async fn deposit_rows_refuse_a_fee_on_top_underlying() {
+    let t = setup(0).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let mut walked = 0;
+    for name in ["Wrap", "WrapLeg", "AddReserve", "WrapToUA"] {
+        for (kind, _) in KINDS {
+            let Some(d) = v["ops"][name]["domains"].get(kind) else {
+                continue;
+            };
+            let m = &v["ops"][name]["message"];
+            let before = t.chain.lock().unwrap().requests.len();
+            assert_eq!(
+                code(prepare_row_with(&t, name, d, m, true, true).await),
+                "UnderlyingFeeOnTop",
+                "{name} on {kind}"
+            );
+            assert_eq!(
+                t.chain.lock().unwrap().requests.len(),
+                before,
+                "{name} on {kind}: no request made"
+            );
+            prepare_row_with(&t, name, d, m, true, false)
+                .await
+                .unwrap_or_else(|e| panic!("{name} on {kind} without the record: {e:?}"));
+            let u = &v["ops"]["UAUnwrap"];
+            let ud = u["domains"]
+                .get(kind)
+                .expect("the unwrap on every kind a deposit has");
+            prepare_row(&t, "UAUnwrap", ud, &u["message"], true)
+                .await
+                .unwrap_or_else(|e| panic!("unwrap after {name} on {kind}: {e:?}"));
+            walked += 1;
+        }
+    }
+    assert_eq!(walked, 12, "every deposit row of the wallet on each kind");
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_wallet_pair_is_its_vector() {

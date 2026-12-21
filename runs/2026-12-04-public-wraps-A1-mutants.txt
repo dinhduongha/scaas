@@ -1,0 +1,6 @@
+# A1 mutants at commit 8edab0710 (name | outcome | test)
+M20-members-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/Layout.t.sol --match-test test_storageLayoutIsPinned
+M20-record-after-initialize | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/FactoryPreMove.t.sol --match-test test_preMove_sameBehaviour
+PW-A1-1 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/FactoryPreMove.t.sol --match-test test_preMove_sameBehaviour
+PW-A1-2 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/FactoryPreMove.t.sol --match-test test_preMove_sameBehaviour
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

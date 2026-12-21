@@ -362,6 +362,20 @@ pool job's replacement takes its own simulation's, run at the block whose lane c
 when the RPC does not know it, the cap above. The fee is the chain's `eth_feeHistory` estimate (`maxFeePerGas` ≥ 1
 wei), never a zero gas price.
 
+<a id="public-wraps-limit"></a>**The direct public-wraps row, the third exception to this form** (public wraps spec
+[PWR-0013](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0013), [PWR-0014](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0014)
+step 2, beside `mtxSettle` and the [NODE-JOB-0029](job-api.md#NODE-JOB-0029) cache parts; BUILT, branch `public-wraps-build`,
+`submit::Submitter::public_wraps`, UNAUDITED). A direct `createPublicWraps` job ([public wraps](job-api.md#public-wraps-calls)) is
+not simulated by `eth_estimateGas` (which ends at the lowest limit that does not revert: one creation): it gets one `eth_call`
+from the lane at an explicit limit, its three-word return decoded, and is sent at exactly that limit, with no step-down and no
+fallback limit. The limit is the lowest of 2^24, the chain's `tx_gas_cap` (the newest registry generation's `txGasCap()`, read
+at start), the lane's `max_gas_per_tx` and the chain's current block gas limit; the regime is the
+node's per-chain reading above, and no gas figure of the row is in node code. A simulated `PublicWrapsComplete` is no refusal: the
+job is complete, and its result is a second `publicWraps` read on the simulation's endpoint at the simulation's block hash (one
+logical read, EIP-1898). Any other simulated revert, `PublicWrapGasLow` (a cap under one reserve) included, is the job's refusal. The
+pair is always this pinned form: the node builds every pool with pinned reads and has no setting for a chain whose pinned
+reads are not trusted, so the spec's sticky form of step 2 is not built (no such chain has an `OpenFactory` today; review B-5).
+
 Unwrap jobs ([unwrap jobs](#unwrap-jobs)) simulate the full outer transaction and re-simulate immediately before
 signing. A subject that crossed the grief threshold gets a re-simulation right before signing too
 ([NODE-LANE-0015](#NODE-LANE-0015)).

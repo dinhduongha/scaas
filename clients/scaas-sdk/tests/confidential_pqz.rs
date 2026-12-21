@@ -1078,23 +1078,29 @@ async fn pqz_plain_pairs() {
         }
         assert_eq!(body["op"]["entry"], serde_json::json!(entry));
     }
-    let p = cf
-        .prepare_pqz_wrap_shield(PqzWrapShield {
-            signer: KeyRef::Native {
-                seed: seed.clone(),
-                network: "evm".into(),
-                index: 0,
-            },
-            chain: "local".into(),
-            token: TOKEN.into(),
-            batch: "0".into(),
-            underlying: "0x5ca00000000000000000000000000000000000a1".into(),
-            amount_in: "4".into(),
-            to_ua: ua.clone(),
-            envelope: env(),
-        })
-        .await
-        .unwrap();
+    let ws = |record: bool| PqzWrapShield {
+        signer: KeyRef::Native {
+            seed: seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        underlying: "0x5ca00000000000000000000000000000000000a1".into(),
+        amount_in: "4".into(),
+        to_ua: ua.clone(),
+        underlying_fee_on_top: record,
+        envelope: env(),
+    };
+    // PWR-0015: the client's fee-on-top record refuses the deposit, no request made; without it the same request is prepared
+    let before = c.lock().unwrap().requests.len();
+    assert_eq!(
+        code(cf.prepare_pqz_wrap_shield(ws(true)).await),
+        "UnderlyingFeeOnTop"
+    );
+    assert_eq!(c.lock().unwrap().requests.len(), before, "no request made");
+    let p = cf.prepare_pqz_wrap_shield(ws(false)).await.unwrap();
     assert_eq!(p.entry(), "mtxWrapShield");
     // another domain (a Zether token's) is not a PQZ pair, even for a struct both domains have
     c.lock()

@@ -16,6 +16,7 @@ public class UaCreateToken {
     private java.lang.String version;
     private java.lang.String salt;
     private java.lang.String config;
+    private java.lang.String pool;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -31,6 +32,7 @@ public class UaCreateToken {
         java.lang.String version, 
         java.lang.String salt, 
         java.lang.String config, 
+        java.lang.String pool, 
         java.lang.String chainUid, 
         Envelope envelope
     ) {
@@ -50,6 +52,8 @@ public class UaCreateToken {
         this.salt = salt;
         
         this.config = config;
+        
+        this.pool = pool;
         
         this.chainUid = chainUid;
         
@@ -88,6 +92,10 @@ public class UaCreateToken {
         return this.config;
     }
     
+    public java.lang.String pool() {
+        return this.pool;
+    }
+    
     public java.lang.String chainUid() {
         return this.chainUid;
     }
@@ -118,6 +126,9 @@ public class UaCreateToken {
     }
     public void setConfig(java.lang.String config) {
         this.config = config;
+    }
+    public void setPool(java.lang.String pool) {
+        this.pool = pool;
     }
     public void setChainUid(java.lang.String chainUid) {
         this.chainUid = chainUid;
@@ -150,6 +161,8 @@ public class UaCreateToken {
               
               java.util.Objects.equals(config, t.config) && 
               
+              java.util.Objects.equals(pool, t.pool) && 
+              
               java.util.Objects.equals(chainUid, t.chainUid) && 
               
               java.util.Objects.equals(envelope, t.envelope)
@@ -169,6 +182,7 @@ public class UaCreateToken {
         result = 31 * result + java.util.Objects.hashCode(version);
         result = 31 * result + java.util.Objects.hashCode(salt);
         result = 31 * result + java.util.Objects.hashCode(config);
+        result = 31 * result + java.util.Objects.hashCode(pool);
         result = 31 * result + java.util.Objects.hashCode(chainUid);
         result = 31 * result + java.util.Objects.hashCode(envelope);
         return result;

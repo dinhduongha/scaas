@@ -1,0 +1,3 @@
+# B6copy mutants at commit 83404671f (name | outcome | test)
+PW-B6-1-kind5-reserve-not-raised-on-wrap | killed | PATH="$HOME/.foundry/bin:$PATH" PW_POOL_DELAY=0 PW_SKIP_TEST13=1 CAPPED_SLOT=2 "$CAPPED" scripts/e2e-public-wraps-pqz.sh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
