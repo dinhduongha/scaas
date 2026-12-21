@@ -505,6 +505,13 @@
       "reason": "the counting RPC stub: no chain behind it"
     },
     {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "raw = [bytes.fromhex(p[0][2:]) for m, p in n.calls if m == \"eth_sendRawTransaction\"]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
       "path": "smartcontracts/scripts/deploy.sh",
       "line": "--rpc-url \"$NET\" --broadcast --timeout \"${DEPLOY_TX_TIMEOUT:-600}\" \"${Z[@]}\" --sender \"$S\" \"$@\" >>\"$DL\" 2>&1 &",
       "count": 1,
