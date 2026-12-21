@@ -17,7 +17,10 @@ F=ctgrind
 [ -n "${2:-}" ] && F="$F,set-$2" && NDF=--no-default-features || NDF=
 VG="valgrind --tool=memcheck --error-limit=no --num-callers=12 --track-origins=no"
 echo "# ct-pool-hash $L: HEAD $(git rev-parse HEAD), diff sha256 $(git diff HEAD -- . | sha256sum | cut -c1-16), $(valgrind --version), set ${2:-default}" >"$O"
-cargo build -j2 --release --offline $NDF --features "$F" --bin ct-pool-hash >>"$O" 2>&1 || { tail -n 20 "$O"; exit 1; }
+cargo build -j2 --release --offline $NDF --features "$F" --bin ct-pool-hash >>"$O" 2>&1 || {
+    tail -n 20 "$O"
+    exit 1
+}
 rustc --version >>"$O"
 $VG --log-file=target/ct/pool-hash-$L.vg "$CARGO_TARGET_DIR/release/ct-pool-hash" >>"$O" 2>&1
 rc=$?

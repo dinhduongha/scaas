@@ -1618,12 +1618,13 @@ behaviour; its own tests and the plugin's KATs unchanged).
   The operand-independence of the hash's time and memory is a property for the reviewer (the cryptography area of
   Task 28's review), stated here and claimed by no test.
 - [x] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
-  export exists); implement; the affected steps of the pqz
-  gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography");
-  `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors --check` with `pqz_kat.py --check
-  --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build does not have: C-3), every row
-  byte-identical. No full gate here: it runs once, after Task 9 (Execution
-  notes).
+  export exists); implement; `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors
+  --check` with `pqz_kat.py --check --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build
+  does not have: C-3), every row byte-identical; the affected steps of the pqz gate for `ffi/src` at the default set
+  (the run record; the checks at the other sets ran in the review's fix round, A-1).
+- [ ] **The other affected steps at the three other sets** (`ffi`, `rust`, `fuzz`, `pqz-vectors --check`; AGENTS.md
+  "Cryptography"): heavy, not run locally; the full pqz gate on CI (`pqz-gate.yml`, the four sets) covers them. No full
+  gate here: it runs once, after Task 9 (Execution notes).
 - [x] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
   `hash-behind-pqzh` (the constants or the hash compiled only under the `pqzh` feature) killed by
   `no_ligero_build_carries_pool_hash`; `export-ignores-set` (the export answers with the build's own set whatever
@@ -1643,6 +1644,18 @@ control). `export_adds_no_c_symbol` reads every `libpqz_ffi.so` of the test's pr
 library under `build/pqz-ffi/<hash>/out/`): one carries this build's list exactly, none a name outside it. Mutants:
 `ffi/runs/2026-12-21-l2-t4b-mutants.py`. The pqz gate's affected steps ran at the default set only (the pool hash
 test at the four builds); the full gate runs once on the final core tree.
+
+**Review fixes** (review of 2026-12-21, Fable A, E, F and Codex F + E; one fresh agent verified, then fixed; UNAUDITED):
+the export writes into the caller's `out: &mut [u64; 8]` (cleared on every refusal), which holds the feed-forward
+word, so no operand copy is left; the canonical mask goes through `black_box` (the `ct::mask` idiom) and the result
+is branch-free; the external layer reads the state through `black_box` per row (the release code kept a copy of it,
+and of every raw operand word, on the stack: E-1, E-2, A-4); the header states the clearing as best effort. A
+constant-time check that can fail, `ffi/runs/ct-pool-hash.sh` (memcheck, feature `ctgrind`, the six instances: 39
+reports before the fix, 0 after); `TAG_SPEND`, `TAG_IVK`, `TAG_ADDR`, `PoolSet::from_name`, `PoolMatrix::from_u8`;
+a const assertion per set that its two files share `q`; a plain `u128 %` reference test at the edges; the no-C-symbol
+test reads this build's library (its crate id) and every exported symbol; the blocking `pqz` job runs the test at
+`n2816-kmax65536`. Mutants 15 of 15 killed. `pqz_kat.py --check` at the four sets and the pool rows at the three pool
+sets ran (the run record); the other sets' remaining affected steps are the full gate's.
 
 ### Task 5: The namespace, the pool constant and the note tree
 

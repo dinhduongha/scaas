@@ -216,7 +216,9 @@ for n, (name, reps, run) in enumerate(M[lo - 1 : hi], lo):
     if want_err is not None:  # killed only by the named compile error
         loaded = want_err in out
     failed = sorted(set(re.findall(r"^---- (.+?) stdout ----", out, re.M)))
-    msg = sorted(set(re.findall(r"panicked at .*\n(.*)", out)))[:2] + re.findall(r"^ct-pool-hash mutant: .*$", out, re.M)
+    msg = sorted(set(re.findall(r"panicked at .*\n(.*)", out)))[:2] + re.findall(
+        r"^ct-pool-hash mutant: .*$", out, re.M
+    )
     if want_err is not None and loaded:
         msg.append(want_err)
     survived = not r.timeout and (r.returncode == 0 or not loaded)
