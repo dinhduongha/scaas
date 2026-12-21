@@ -716,7 +716,8 @@ caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` 
 [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch `pq-kind-path`, `b97546413`
 (`op::gas::tests::mldsa_path_per_kind`, `falcon_path_per_kind`,
 `solidity_path_parses_only_as_a_falcon_verifier_path`, `op::tests::pq_verify_path_is_read_per_kind`,
-`tests/evm_chain_profiles.rs`'s `a_declared_path_is_not_read_from_the_profile`); UNAUDITED;
+`precompiled_for_reads_the_signer_and_the_attached_kind`, `tests/evm_chain_profiles.rs`'s
+`a_declared_path_is_not_read_from_the_profile`); UNAUDITED;
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §5 and §7). The SDK takes no path from a chain profile: it
 reads each kind's path from the deployed registry (`verifierOf(kind)`, then `PRECOMPILE()`: the read of review X-1
 in the quote's paragraph above), and a chain's own gas rows are measured on the paths that chain declares
@@ -725,11 +726,16 @@ kind is on the precompile and another on the cache, each signer is quoted from t
 within one operation; a Falcon kind's verifier is read the same way and a Falcon row carries its path, `precompile`
 or `solidity` (a row without a path is a `solidity` row). A kind whose read fails, does not decode or has no registry
 is taken on its software path, the safe side. A Falcon kind on a precompile takes its `precompile` row where one
-answers the quote, else its `solidity` row (`gas.rs`'s `verify_row`). That fall-back is safe only while the
+answers the quote, else its `solidity` row (`gas.rs`'s `verify_row`); of several matching rows of no registry
+the dearest, never the first in file order (review S-1). That fall-back is safe only while the
 precompile costs no more than the Solidity row, 2,356,000 (`fndsa512`) and 4,825,000 (`fndsa1024`) with margin; a
 precompile may cost up to the kind's cap, 2,500,000 and 5,250,000, and one priced in that band is under-quoted (a
 self-relay runs out of gas: gas lost, nothing else). No listed chain is in that band; a chain that is gets its
-measured `precompile` row (the spec's KP-14). Before this round one
+measured `precompile` row (the spec's KP-14). Such a row of a chain's own ML-DSA kind of no registry carries no
+path (or is keyed by the registry): under `own` a `cache` row of no registry is never read, and the quote falls to
+the estimate, the safe side. The reads are sequential: an attached signature of unknown kind reads all five kinds,
+two `eth_call`s each, at the quote, `signed_quote` and `requoted` alike; bounded, slow only on a remote node
+(review S-5). Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
 EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
 shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).
