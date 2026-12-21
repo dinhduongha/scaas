@@ -4,8 +4,46 @@
 //! against the generator's rows `smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json` (each set's one-set Ligero build
 //! reproduces them: pqzh-ligero tests/pool_hash.rs). No feature required, so the test runs at every build. UNAUDITED.
 
-use pqz_ffi::pool::hash::{compress, constants, sponge, tcompress, HashError, PoolMatrix, PoolSet};
+use pqz_ffi::pool::hash::{self as ph, constants, HashError, PoolMatrix, PoolSet};
 use sha3::{Digest, Keccak256};
+
+// ---- the export as a value: `out` filled with a non-zero word first, and on every refusal required to be 0 (review E-1:
+// the export writes into the caller's buffer and clears it when it refuses) ----
+
+fn answer(r: Result<(), HashError>, out: [u64; 8]) -> Result<[u64; 8], HashError> {
+    if r.is_err() {
+        assert_eq!(out, [0; 8], "a refusal ({r:?}) leaves the output words 0");
+    }
+    r.map(|()| out)
+}
+
+fn compress(s: PoolSet, m: PoolMatrix, l: &[u64; 8], r: &[u64; 8]) -> Result<[u64; 8], HashError> {
+    let mut o = [7; 8];
+    answer(ph::compress(s, m, l, r, &mut o), o)
+}
+
+fn tcompress(
+    s: PoolSet,
+    m: PoolMatrix,
+    tag: u64,
+    dom: &[u64; 6],
+    x: &[u64; 8],
+    y: &[u64; 8],
+) -> Result<[u64; 8], HashError> {
+    let mut o = [7; 8];
+    answer(ph::tcompress(s, m, tag, dom, x, y, &mut o), o)
+}
+
+fn sponge(
+    s: PoolSet,
+    m: PoolMatrix,
+    tag: u64,
+    dom: &[u64; 6],
+    msg: &[u64],
+) -> Result<[u64; 8], HashError> {
+    let mut o = [7; 8];
+    answer(ph::sponge(s, m, tag, dom, msg, &mut o), o)
+}
 
 // ---- a minimal JSON reader (the crate takes no JSON dependency): objects, arrays, integers, strings without escapes ----
 

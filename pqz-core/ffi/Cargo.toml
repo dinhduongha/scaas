@@ -122,6 +122,10 @@ prove = [
 # by default, on in the node's library (pqz-core/nethermind's build line); wallet builds (default-features = false) and
 # the default build carry no verifier of it
 fndsa-multi = ["dep:fndsa-multi"]
+# test only (x86-64): the constant-time check of the pool hash under valgrind memcheck (src/bin/ct-pool-hash.rs,
+# runs/ct-pool-hash.sh; PQZ L2 Task 4b review E-1): pqzl's memcheck client requests (`pqzl::ct::secret` / `public`).
+# Never in a production build
+ctgrind = ["pqzl-rust", "pqzl/ctgrind"]
 # fault-injection and measurement hooks (pqzl::TEST_*, reinit, arena_bytes): tests and the bench only, never in a
 # production build
 test-hooks = ["hazmat", "pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
@@ -158,6 +162,11 @@ required-features = ["prove"]
 name = "pqz-pool-vectors"
 path = "src/bin/pqz-pool-vectors.rs"
 required-features = ["prove", "test-hooks", "pqzh"]
+
+# the constant-time check of the pool hash (runs/ct-pool-hash.sh)
+[[bin]]
+name = "ct-pool-hash"
+required-features = ["ctgrind"]
 
 [[example]]
 name = "lh2"

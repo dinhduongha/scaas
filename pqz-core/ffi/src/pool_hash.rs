@@ -9,10 +9,19 @@
 //!
 //! The operands may be secret (the key chain `H_13(ask)`, `C_14(ak, nk)`, `C_3(o, d_k)`, PQP-0090, in the key worker,
 //! PQP-0112): every word is reduced by branch-free Barrett steps, no table is indexed by an operand, the loop bounds are
-//! the set's public round counts; a non-canonical word (`>= q`) is masked to 0 without a branch and refused only after the
-//! whole hash ran (`NotCanonical`: the one bit the result shows, the caller's own input fault); the state and every copy
-//! of an operand are overwritten before return; no operand or intermediate goes to a log, a panic or an error. Tag and
-//! sponge length are public (their refusals come first). UNAUDITED.
+//! the set's public round counts; a non-canonical word (`>= q`) is masked to 0 through an opaque mask (`mask`, the
+//! `ct::mask` idiom of pqzl and pqzh-ligero, so no word is kept for a later test and no test becomes a branch) and
+//! refused only after the whole hash ran (`NotCanonical`: the one bit the result shows, the caller's own input fault;
+//! the output words are then 0, cleared by the mask); the result goes into the caller's `out`, which also holds the
+//! feed-forward word, so the export keeps no array of its own past return; its state and scratch are cleared
+//! (`crate::pqzl::clear`) before return; no operand or intermediate goes to a log, a panic or an error. Tag and sponge
+//! length are public (their refusals come first, with `out` cleared). Platform boundary: best effort, not guaranteed,
+//! as `pqzl/rust/src/lib.rs` states it: plain stores plus `black_box`, so the compiler is not bound to keep them, and
+//! copies it makes itself (register spills, stack temporaries) are not reached; the release code was read after the fix
+//! (PQZ L2 Task 4b review E-1, the run record) and the constant-time check is `runs/ct-pool-hash.sh` (memcheck, x86-64).
+//! UNAUDITED.
+
+use crate::pqzl::clear;
 
 /// a pool set, in PQP-0010's order
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,27 +196,38 @@ impl Field {
         self.redx(a2 as u128 * a as u128)
     }
 
-    /// `w` if canonical, else 0; `ok` cleared when it is not (no branch)
+    /// `w` if canonical, else 0; the mask `ok` (all ones) cleared when it is not (no branch)
     #[inline(always)]
     fn canon(&self, w: u64, ok: &mut u64) -> u64 {
-        let v = ((w as u128).wrapping_sub(self.q as u128) >> 127) as u64;
+        let v = mask(((w as u128).wrapping_sub(self.q as u128) >> 127) as u64);
         *ok &= v;
-        w & v.wrapping_neg()
+        w & v
     }
 }
 
-/// the external layer: per output word one u128 sum of the 16 products (each < q^2), reduced once (< 2^(2L + 4))
+/// all ones if `c == 1`, 0 if `c == 0`, through `black_box` (pqzl's and pqzh-ligero's `ct::mask`): LLVM can neither turn
+/// the select into a branch nor defer the test to the end, which kept every raw operand word on the stack for it and
+/// refused by a chain of per-word branches (review E-1, E-2)
+#[inline(always)]
+fn mask(c: u64) -> u64 {
+    core::hint::black_box(c.wrapping_neg())
+}
+
+/// the external layer: per output word one u128 sum of the 16 products (each < q^2), reduced once (< 2^(2L + 4)). The
+/// state is read through `black_box` per row, so the compiler reads it from `s` each time instead of keeping a copy of
+/// all 16 words for the loop (it kept one below the stack pointer, never cleared, review E-1: the permutation's state,
+/// from which its input follows)
 fn ext(k: &Consts, s: &mut [u64; 16]) {
     let mut o = [0u64; 16];
     for (oi, row) in o.iter_mut().zip(k.me) {
         let acc = row
             .iter()
-            .zip(s.iter())
+            .zip(core::hint::black_box(&*s).iter())
             .fold(0u128, |a, (&m, &x)| a + m as u128 * x as u128);
         *oi = k.f.redx(acc);
     }
     *s = o;
-    wipe(&mut o);
+    clear(&mut o);
 }
 
 fn full(k: &Consts, rc: &[u64; 16], s: &mut [u64; 16]) {
@@ -236,19 +256,23 @@ fn permute(k: &Consts, s: &mut [u64; 16]) {
     }
 }
 
-fn wipe(s: &mut [u64]) {
-    s.fill(0);
-    std::hint::black_box(&*s);
-}
-
-/// the result: `out` if every operand was canonical (`ok` 1), else `NotCanonical` with `out` overwritten
-fn done(ok: u64, mut out: [u64; 8]) -> Result<[u64; 8], HashError> {
-    if ok == 1 {
-        Ok(out)
+/// the result: `Ok` if every operand was canonical (the mask `ok` all ones), else `NotCanonical` with `out` cleared by
+/// the mask (no branch)
+fn done(ok: u64, out: &mut [u64; 8]) -> Result<(), HashError> {
+    for w in out.iter_mut() {
+        *w &= ok;
+    }
+    if ok != 0 {
+        Ok(())
     } else {
-        wipe(&mut out);
         Err(HashError::NotCanonical)
     }
+}
+
+/// a public refusal (tag, length): `out` cleared
+fn refuse(out: &mut [u64; 8], e: HashError) -> Result<(), HashError> {
+    clear(out);
+    Err(e)
 }
 
 /// the capacity of `H_tag` / `C_tag` into `c`: tag, input length, `IV + dom` (`tag < q` checked by the caller)
@@ -260,34 +284,37 @@ fn capacity(k: &Consts, tag: u64, len: usize, dom: &[u64; 6], ok: &mut u64, c: &
     }
 }
 
-/// `C(l, r) = first 8 of P(l ‖ r) + l` on a state holding `l ‖ r` (canonical), overwritten
-fn node(k: &Consts, s: &mut [u64; 16]) -> [u64; 8] {
-    let l: [u64; 8] = std::array::from_fn(|i| s[i]);
+/// `C(l, r) = first 8 of P(l ‖ r) + l` into `out`, on a state holding `l ‖ r` (canonical), cleared; `out` holds `l`
+/// through the permutation (the feed-forward), so no other copy of it is made
+fn node(k: &Consts, s: &mut [u64; 16], out: &mut [u64; 8]) {
+    out.copy_from_slice(&s[..8]);
     permute(k, s);
-    let out = std::array::from_fn(|i| k.f.add(s[i], l[i]));
-    wipe(s);
-    let mut l = l;
-    wipe(&mut l);
-    out
+    for (o, &x) in out.iter_mut().zip(s.iter()) {
+        *o = k.f.add(x, *o);
+    }
+    clear(s);
 }
 
-/// the tree node `C(l, r)` of `set` and matrix `m`
+/// the tree node `C(l, r)` of `set` and matrix `m`, into `out` (cleared on a refusal)
 pub fn compress(
     set: PoolSet,
     m: PoolMatrix,
     l: &[u64; 8],
     r: &[u64; 8],
-) -> Result<[u64; 8], HashError> {
+    out: &mut [u64; 8],
+) -> Result<(), HashError> {
     let k = constants(set, m);
-    let mut ok = 1;
-    let mut s: [u64; 16] = std::array::from_fn(|i| if i < 8 { l[i] } else { r[i - 8] });
-    for w in s.iter_mut() {
-        *w = k.f.canon(*w, &mut ok);
+    let mut ok = u64::MAX;
+    let mut s = [0u64; 16];
+    for (x, &w) in s.iter_mut().zip(l.iter().chain(r)) {
+        *x = k.f.canon(w, &mut ok);
     }
-    done(ok, node(k, &mut s))
+    node(k, &mut s, out);
+    done(ok, out)
 }
 
-/// `C_tag(x, y; dom) = C(x, y + κ)`, `κ = (tag, 16, IV + dom)` (PQP-0011's shift on `y`), of `set` and matrix `m`
+/// `C_tag(x, y; dom) = C(x, y + κ)`, `κ = (tag, 16, IV + dom)` (PQP-0011's shift on `y`), of `set` and matrix `m`, into
+/// `out` (cleared on a refusal)
 pub fn tcompress(
     set: PoolSet,
     m: PoolMatrix,
@@ -295,40 +322,41 @@ pub fn tcompress(
     dom: &[u64; 6],
     x: &[u64; 8],
     y: &[u64; 8],
-) -> Result<[u64; 8], HashError> {
+    out: &mut [u64; 8],
+) -> Result<(), HashError> {
     let k = constants(set, m);
     if tag >= k.q {
-        return Err(HashError::Tag);
+        return refuse(out, HashError::Tag);
     }
-    let mut ok = 1;
-    let mut kappa = [0u64; 8];
-    capacity(k, tag, 16, dom, &mut ok, &mut kappa);
+    let mut ok = u64::MAX;
     let mut s = [0u64; 16];
+    capacity(k, tag, 16, dom, &mut ok, &mut s[8..]);
     for i in 0..8 {
         s[i] = k.f.canon(x[i], &mut ok);
-        s[i + 8] = k.f.add(k.f.canon(y[i], &mut ok), kappa[i]);
+        s[i + 8] = k.f.add(k.f.canon(y[i], &mut ok), s[i + 8]);
     }
-    wipe(&mut kappa);
-    done(ok, node(k, &mut s))
+    node(k, &mut s, out);
+    done(ok, out)
 }
 
 /// `H_tag(dom; msg)`, `1 <= len(msg) <= 19`, of `set` and matrix `m`: rate 8, word 8 the tag, word 9 `len(msg)`, words
-/// 10..16 `IV + dom`, absorbed by addition
+/// 10..16 `IV + dom`, absorbed by addition; into `out` (cleared on a refusal)
 pub fn sponge(
     set: PoolSet,
     m: PoolMatrix,
     tag: u64,
     dom: &[u64; 6],
     msg: &[u64],
-) -> Result<[u64; 8], HashError> {
+    out: &mut [u64; 8],
+) -> Result<(), HashError> {
     let k = constants(set, m);
     if msg.is_empty() || msg.len() > MAX_SPONGE {
-        return Err(HashError::Length);
+        return refuse(out, HashError::Length);
     }
     if tag >= k.q {
-        return Err(HashError::Tag);
+        return refuse(out, HashError::Tag);
     }
-    let mut ok = 1;
+    let mut ok = u64::MAX;
     let mut s = [0u64; 16];
     capacity(k, tag, msg.len(), dom, &mut ok, &mut s[8..]);
     for c in msg.chunks(8) {
@@ -337,7 +365,7 @@ pub fn sponge(
         }
         permute(k, &mut s);
     }
-    let out = std::array::from_fn(|i| s[i]);
-    wipe(&mut s);
+    out.copy_from_slice(&s[..8]);
+    clear(&mut s);
     done(ok, out)
 }
