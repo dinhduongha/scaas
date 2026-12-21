@@ -70,6 +70,13 @@ not built; its §7 row covers `drop_unsent`), R4-B-5 (§6's opening sentence; th
 R4-B-6 (a controller call: the ruling of §10 covers `hand_off` too; §10 states what happens to an operation submitted
 after the Pending row was sent).
 
+**Revision 6 (2026-12-22): the Zether pool's classes.** OPL-0001 asks a new class to add its row to §2, its
+columns to §4 and its cells to §5 before it is built. This revision adds them for the Zether anonymity pool, from
+[ZAP-0077](2026-11-30-zether-anonymity-sdk.md#ZAP-0077), [ZAP-0059](2026-11-30-zether-anonymity-sdk.md#ZAP-0059), [ZAP-0060](2026-11-30-zether-anonymity-sdk.md#ZAP-0060) and
+[ZAP-0084](2026-11-30-zether-anonymity-contract.md#ZAP-0084), with the owner's rulings of 2026-12-09 (the Changes under OPL-0001, OPL-0007 and
+ZAP-0077). It adds no rule and no state; the one field the page gains is the group id (§3). Where those sources are
+silent, the cell says so and §9 point 4 lists it. Nothing of the PQZ pool is added.
+
 ## 1. Why
 
 The core L0 audit of 2026-12-05 (Fable and Codex, areas D, E and G) found these in the SDK's handling of one `OFFCHAIN`
@@ -96,10 +103,60 @@ PQZ debit. All are fixed in code; each was a transition no rule described.
 | PQZ debit, `PRECOMPILE` token | the six PQZ debits | yes | none (the precompile verifies on chain) |
 | PQZ debit, `OFFCHAIN` token | the six PQZ debits | yes | **yes** |
 | Confidential, without a proof of the holder's | shield, wrap-shield, roll-over, `mtxPrepareAcc` | no | none |
+| Zether pool: public deposit | `zether_anon_deposit_public` | no | none |
+| Zether pool: hidden deposit | `zether_anon_deposit_hidden` | yes | none |
+| Zether pool: withdraw | `zether_anon_withdraw` (legs `PUBLIC` and `ZETHER`) | yes | none |
+| Zether pool: hidden-amount withdraw | `zether_anon_withdraw_hidden` | yes | none |
+| Zether pool: ragequit | `zether_anon_ragequit` | yes | none |
+| Zether pool: cooperative exit | `zether_anon_ragequit_prove` (the note's owner), `zether_anon_ragequit_sign` (the depositor) | `…_prove`: yes. `…_sign`: no | none |
+| Zether pool: ASP root | `admin::zether_anon_set_asp_root` | no | none |
+| Zether pool: exclusion, direct | `admin::zether_anon_exclude`, a native holder | no | none |
+| Zether pool: exclusion, relayed | `admin::zether_anon_exclude`, by the router | no | none |
+| Zether pool: payment KEM version | `zether_anon_publish_kem` | no | none |
+| Zether pool: published request | `zether_anon_publish_request` | no | none |
 
-**Not in.** The anonymity pools: their client behaviour toward the verifier service is
-[PQP-0096](2026-11-30-pqz-anonymity-sdk.md#PQP-0096) to PQP-0105 and the
-[Zether pool's SDK spec](2026-11-30-zether-anonymity-sdk.md); OPL-0001 says what their build takes from this page.
+**The Zether pool's classes** (SPECIFIED; revision 6). The named call is the class's `prepare` and answers the
+prepared value (the L4 plan's controller call 8). "Decrypts" is the owner's ruling under
+[OPL-0007](#OPL-0007): every pool `prepare` that proves over a note the wallet received, and the hidden deposit.
+No Zether class has a verdict: the token's verifiers check each proof on chain, so no class is ever Pending or
+Committed (§3), and steps 8 and 9 of §4 do not exist for them. A lane is what the class's counter view is read with
+([OPL-0005](#OPL-0005)); "none" means the entry carries no counter of the user's.
+
+| Class | Entry; who sends it ([ZAP-0084](2026-11-30-zether-anonymity-contract.md#ZAP-0084)) | Signature | Lane (the counter view and what it is read with) | Rows of one operation | States of §3 |
+|---|---|---|---|---|---|
+| public deposit | `mtxPoolDepositPublic`; anyone, fee 0 | the depositor's | `poolNonce(ua)`: the chain, the token, the depositor's UA ([ZAP-0017](2026-11-30-zether-anonymity-contract.md#ZAP-0017)). No `from` or `batch` | one | Prepared, Ready, Sent, Imported, Ended |
+| hidden deposit | `mtxPoolDepositHidden`; anyone; relayer-bound (its transfer pays `t.beneficiaryUA`) | the depositor's | the transfer's `sendCounter`: the chain, the token, the depositor's Zether account. Every Zether debit of that account advances the same counter ([ZAP-0077](2026-11-30-zether-anonymity-sdk.md#ZAP-0077), "Consumed") | one per attempt: each build for another relayer is re-signed at the same `sendCounter` with a fresh `t.salt` ([ZAP-0059](2026-11-30-zether-anonymity-sdk.md#ZAP-0059)) | Prepared, Ready, Sent, Imported, Ended |
+| withdraw, hidden-amount withdraw | `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`; anyone; relayer-bound (`ctx` binds `relayer` and `fee`) | none: the proof is the authority | none ([OPL-0001](#OPL-0001)'s Change). One nullifier per note: at most one attempt lands | one per attempt: each proved build with its relayer, fee and block bound (another relayer, a stale root, a revision; ZAP-0059, [ZAP-0060](2026-11-30-zether-anonymity-sdk.md#ZAP-0060)) | Prepared, Ready, Refused at simulation (a self-relay only), Sent, Imported, Ended |
+| ragequit | `mtxPoolRagequit`; anyone, fee 0 | the depositor's (over the statement and `proofHash`, [ZAP-0022](2026-11-30-zether-anonymity-contract.md#ZAP-0022)) | none: the signed struct carries no counter; the nullifier is single-use | one | Prepared, Ready, Sent, Imported, Ended |
+| cooperative exit | the same entry, built by the depositor's wallet from the owner's handoff | the depositor's, at `…_sign`, after its `HandoffMismatch` checks | none, as the ragequit | `…_prove` writes no row (below); one row, created when `…_sign` is submitted | `…_sign`: as the ragequit |
+| ASP root | `mtxPoolSetAspRoot`; anyone, fee 0 | `aspUA`'s | `aspSeq`: the chain, the token; the entry's `seq` is `aspSeq + 1` ([ZAP-0026](2026-11-30-zether-anonymity-contract.md#ZAP-0026)). The counter is the token's | one | Prepared, Ready, Sent, Imported, Ended |
+| exclusion, direct | `poolExclude`; a native holder of bit 5 | none of a UA: the native key signs the transaction | none of a UA: the native account's transaction nonce (the [SDK's native send](2026-11-17-scaas-sdk.md#85-native-keys-and-evm-sends)) | one per signed build: a rebuild after `AssociationPathStale` is confirmed and signed again (ZAP-0077's issuer row) | the native send's own; ended as ZAP-0077 states (§4) |
+| exclusion, relayed | the router's `mtxZetherPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)) | the holder's, over the router op | the router's lane, as every router op: `mtxNonceFor(target, …)` ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) | one per signed build, as the direct form | Prepared, Ready, Refused at simulation (a self-relay), Sent, Imported, Ended |
+| payment KEM version | the registry's `setPaymentKemKey`, a standalone registry write; self-relayed from a native payer to `holderOf(ua)` (ZAP-0077) | the UA's record signature | none: the record's version is single-use (`UAKemVersion`) | one per write. A first receive is up to three writes (version 1, the dedicated version, the request), each its own row | Prepared, Ready, Refused at simulation, Sent, Imported, Ended |
+| published request | the registry's `setPaymentRequest`, a standalone registry write, sent the same way | the UA's record signature | the registry's request count for the UA and the token: the record's `seq` is taken from it (ZAP-0077's row) | one per write. A republication under a new KEM version is its own row | Prepared, Ready, Refused at simulation, Sent, Imported, Ended |
+
+- **Attempts and steps share a group id** (OPL-0001's Change, owner 2026-12-09; §3). The operation's public state
+  is read over its group by ZAP-0077: landed when one attempt lands (the result names the matching attempt or
+  attempts), expired when each attempt has; an earlier attempt stays live until it lands, is consumed or expires
+  at its own block bound.
+- **No row is signed and held for a chain fact** (owner 2026-12-09; ZAP-0077's Change (a)). A later step that waits
+  for a record (the dedicated version after version 1, the request after its version, a republication after the new
+  version) is prepared and signed only once that record has landed at a final block; its row is created then, in
+  the same group. Until then the step has no row and is shown as pending. What the SDK keeps to know that the step
+  is owed is not a row and not a state of this page; the specs do not name it (§9 point 4).
+- **`zether_anon_ragequit_prove` writes no row.** It is a `prepare` that decrypts (the reads first, then the
+  facade's proof, nothing after: step 1) and whose output is the handoff, not a prepared value: it signs nothing,
+  sends nothing and has no `submit`. `zether_anon_ragequit_sign` proves nothing and opens no note: it checks the
+  handoff with the public verifier and builds the entry from it alone (ZAP-0077's ragequit row). The ruling of
+  2026-12-09 names the exit's proof only; nothing says `…_sign` decrypts.
+- **The exclusion is a governance action** outside the pool's gateway rule (ZAP-0077); it is in this table because
+  its call is the pool's. The payment KEM entries carried inside a UA registration are the account module's
+  registration ([ZAP-0077](2026-11-30-zether-anonymity-sdk.md#ZAP-0077)'s registration rows), not a class of this page.
+
+**Not in.** The PQZ anonymity pool: its client behaviour toward the verifier service is
+[PQP-0096](2026-11-30-pqz-anonymity-sdk.md#PQP-0096) to PQP-0105, and its rows are added by its own L4 plan. The
+Zether pool's calls that send nothing (the scans, a payment request's issuance, the opening calls, custody, the
+view keys, the auditor's scan): they are not operations. OPL-0001 says what a pool's build takes from this page.
 The other chain families (PLANNED). A disclosure (`verifyTransferAmount`): the SDK has no disclosure call
 ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), "A disclosure"). The node's handling of a job
 ([job-api](../../node/job-api.md#NODE-JOB-0022)).
@@ -119,6 +176,13 @@ one of these. "Row" is the operation's row in the SDK's state item `sdk.state` (
 | **Sent** | row | `sent` / `Queued`, `Sent`, `TxIncluded`, `GivenUpByEveryNode`, `BroadcastRejected`, `TxFinalFailed`, `TxReplaced` | the signed bytes went to a gateway or an endpoint at least once |
 | **Imported** | row | `imported` / `Imported` | came with an imported profile ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018)): every row of the export that was not Ended. Its stored state only: never read on the chain or sent until the holder's word, `Op::follow_imported`, which makes it Sent |
 | **Ended** | row, kept for the retention time | `landed`, `reverted`, `consumed`, `expired` | a chain fact ended it ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) |
+
+**The group id** (SPECIFIED; [OPL-0001](#OPL-0001)'s Change, owner 2026-12-09). A row carries a group id, a public
+field. The rows of one pool operation (its attempts, and the writes of a sequence of steps) carry the same one; an
+operation of one row is a group of one. It is the only field this page gains for the pools, and it is no state:
+each row is in a state of this table on its own. The field's name is the L4 plan's (its controller call 12). A
+Zether pool row is never Pending and never Committed (§2); its Ended values are `landed`, `consumed` and `expired`,
+and `reverted` for the direct exclusion's native send.
 
 ```mermaid
 stateDiagram-v2
@@ -165,6 +229,29 @@ step and who receives it. The pointers are to [scaas-sdk.md](../../clients/scaas
 | 9 | **check and attach** | checks the answer (signer and shape, epoch, `statementHash`, `proofHash`, `validUntil`); attaches it; rebuilds the job and the calldata; keeps the verdict beside the request | nothing | the **payer's** transaction of a self-relay, signed here over the new calldata. No holder signature | fresh: the endpoints' pending nonce, never below the session's floor; the floor moves | `verdict_checked_before_attach`, `deferred_self_relay_takes_a_fresh_payer_nonce` |
 | 10 | **send** | self-relay: simulates the signed calldata, then broadcasts. Gateway: posts the same body to the gateways chosen | the signed operation: **the commitment point** of an `at-send` operation | none | a refused simulation of a row never broadcast gives its nonce back | CLI-SDK-0009; CLI-SDK-0010 "What has left the client" |
 | 11 | **follow** | reads the chain profile's final block for the executed event, the lane's nonce, the deadline | public reads | none | — | CLI-SDK-0018 |
+
+**The Zether pool's classes** (SPECIFIED; revision 6; the tests are the L4 plan's Task 28 and the tasks of each
+call). Steps 2 (review), 4 (confirm) and 5 (submit: checks) are the table's for every class. No class has steps 8
+and 9. The commitment point of every class is step 10: nothing that can land the entry leaves before it. A cell
+names what differs from the table and its rule.
+
+| Class | 1 prepare | 3 quote | 6 sign | 7 write ahead; the payer's transaction | 10 send | 11 follow: the row ends on |
+|---|---|---|---|---|---|---|
+| public deposit | no decryption: public reads, none keyed by a note ([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)) | public reads (CLI-SDK-0009) | the depositor's, once | row written Ready; no payer transaction | `POST /v1/op` to the gateways whose verified announce lists the entry in `fee0_entries` ([ZAP-0089](2026-12-08-zether-anonymity-node.md#ZAP-0089)); none: `SubmitPathNone`, zero sends (ZAP-0077) | landed: its label in the `poolDeposits` pages and `leaves[leafIndex]` the leaf it built. Consumed: the label there with another leaf, or absent with `poolNonce(ua)` past the build's. Expired: `validUntilBlock` below a final block, the record absent |
+| hidden deposit | decrypts: the table's order, nothing after the facade's proof ([OPL-0007](#OPL-0007)'s Change; CLI-SDK-0010) | nothing leaves (OPL-0007's Change) | the depositor's, once per attempt | row written Ready; no payer transaction | to its relayer's gateway only; never the same bytes to another gateway (ZAP-0059) | as the public deposit, the counter the account's `sendCounter`; expired at the earlier of the entry's `validUntilBlock` and `t.validUntilBlock` |
+| withdraw, hidden-amount withdraw | decrypts and proves, as the hidden deposit; the roots read at the head ([ZAP-0060](2026-11-30-zether-anonymity-sdk.md#ZAP-0060)) | nothing leaves; the token fee is the relayer's schedule's, shown at the confirmation (ZAP-0077, "A withdraw's token fee") | none: nothing is signed by the holder; the proof of step 1 is the authority (ZAP-0084) | row written Ready once proved (OPL-0001's Change). A self-relay: the payer's transaction, its nonce read here, after the confirmation ([OPL-0004](#OPL-0004)'s row for a decrypting operation without a verdict) | to its relayer's gateway only. A self-relay only on the user's explicit choice, after the display names the link (ZAP-0059) | landed: its nullifier in the `poolSpends` pages with kind 1 or 3 and the values of one of its attempts (ZAP-0077, with `payout: proven` or `unproven`). Consumed: the nullifier there with the values of none of its attempts, or with kind 2 (a `CREATOR` depositor's ragequit: shown revoked). Expired: the attempt's `validUntilBlock` below a final block, the nullifier unspent |
+| ragequit | decrypts and proves, as the withdraw | nothing leaves | the depositor's, once | row written Ready; no payer transaction | as the public deposit (`fee0_entries`) | landed: its nullifier with kind 2. Consumed: the nullifier there with another kind. Expired: as the withdraw |
+| cooperative exit | `…_prove`: decrypts and proves, returns the handoff, ends there. `…_sign`: no decryption; public reads and the local check, `HandoffMismatch` before any signature | `…_sign`: public reads | `…_sign`: the depositor's, once | as the ragequit | as the ragequit | as the ragequit |
+| ASP root | no decryption; public reads | public reads | `aspUA`'s, once | row written Ready; no payer transaction | as the public deposit (`fee0_entries`, for this token) | landed: the ring slot of its `seq` holds its root while `seq ≤ aspSeq < seq + 30`. Consumed: that slot holds another root in the same range. `aspSeq < seq`: not landed yet, the row stays Sent. `aspSeq ≥ seq + 30`: ended, shown **sequence passed** (ZAP-0077). Expired: `validUntilBlock` below a final block with `aspSeq < seq` |
+| exclusion, direct | no decryption; the `siblings` from state by the tree call | public reads | the native key signs the transaction | the native send's | the native transaction | only a decisive `tx_state` of that transaction: final success `landed`, final revert `reverted` (another holder's exclusion first: `LabelExcluded`), replacement `consumed`. The label's `excluded` flag alone decides nothing (ZAP-0077) |
+| exclusion, relayed | as the direct form | public reads | the holder's, once per signed build; after `AssociationPathStale` the rebuilt entry is shown and confirmed again before it is signed again | as a router op (CLI-SDK-0009); a self-relay's payer nonce is the quote's (OPL-0004's row for an operation without decryption) | the `admin` module's path for relayed router ops (CTR-GOV-0034); none: `SubmitPathNone` | CLI-SDK-0018's facts: the router's executed event, its lane's nonce, the deadline |
+| payment KEM version, published request | no decryption; public reads; the dedication checks before any send (ZAP-0077's rows) | public reads; no request made before the confirmation carries a signature (ZAP-0077's registration row, of `setPaymentKemKey`) | the UA's record signature, once | row written Ready; the payer's transaction, its nonce the quote's (OPL-0004's row for an operation without decryption) | self-relayed from a native payer to `holderOf(ua)`; no gateway route takes it; no payer: `SubmitPathNone`, zero sends and zero posts (ZAP-0077) | a KEM version: CLI-SDK-0018's registry record, whoever sent it. A published request: its record landed, or dead once the token's count has passed its `seq` (ZAP-0077's row) |
+
+Every fact of the last column is read at the chain profile's final block from the ordered pages and the own-UA
+counters the wallet already reads, never by a read keyed by the note (ZAP-0077, "When an operation ends"). A
+gateway's job status is a hint ([ZAP-0091](2026-12-08-zether-anonymity-node.md#ZAP-0091)): it changes what is shown and ends no row, a job read
+`dead` included (ZAP-0060). **No pool operation has a cancel** (ZAP-0077): a sent row is shown as live until one of
+its facts ends it, never as cancelled or failed.
 
 **The verdict refused or unreachable at step 8 or 9.** `submit` still answers the row's id; the row is **Pending**;
 `Op::refusal` names why; nothing was sent to a node (`verdict_unreachable_sends_nothing`,
@@ -220,6 +307,34 @@ Two states have no column of their own:
   `follow_imported` the row is in the Sent column, with one difference: a `resend` that self-relays a gateway
   operation needs `Op::resend_imported` (`ConfirmationMissing` otherwise).
 - **Committed** (SPECIFIED, OPL-0005): every cell is Pending's, except `drop_unsent`: `Argument`.
+
+**The Zether pool's classes** (SPECIFIED; revision 6; one test per cell by [OPL-0002](#OPL-0002), the L4 plan's Task
+28). The table above holds for a pool row; this one gives each call's cell for the classes of §2. There is no
+Pending column: no class is ever Pending or Committed. "Self-relayable" is a class with a self-relay: either
+withdraw on the user's choice, the relayed exclusion, the two registry writes. The direct exclusion is a native
+send: its `resume` and `resend` cells are the native send's own, and the rows `hand_off`, `drop_unsent`, cancel and
+`revise` below hold for it.
+
+| Call | Prepared | Ready | Refused at simulation (self-relayable only) | Sent | Ended |
+|---|---|---|---|---|---|
+| `quote` | a quote; of a class that decrypts, with no request (§4) | — | — | — | — |
+| `submit` | signs (a withdraw: nothing to sign), writes the row Ready with its group id, goes on to the send. It removes no row: only a Pending row is removed by [OPL-0005](#OPL-0005) (a), a Pending row is an `OFFCHAIN` PQZ debit's, and a lane names its contract | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
+| `hand_off` | `Argument`: a pool entry is a direct call with no envelope to hand off (ZAP-0084); the relayed exclusion (a router op, with a target) and the registry writes are not among the token rows the importer takes, so `hand_off` refuses them as built | — | — | — | — |
+| `resume` | — | sent: a proved attempt is a Ready row, which `resume` sends (ZAP-0060) | not sent | not sent; `resume` builds no further attempt and posts nothing because of a job's status (ZAP-0060) | — |
+| `resend`, same path | — | sent | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same bytes again, to the same gateway for a relayer-bound entry | `Argument` |
+| `resend`, other path | — | a withdraw, gateway to self-relay: only on the user's explicit choice after the display names the link; re-quoted for that payer, the payer's transaction alone signed, the stored call bytes, proof, relayer and fee unchanged (ZAP-0059). A relayer-bound entry (either withdraw, a hidden deposit) to another gateway: `Argument`; the next relayer is a new attempt, a new row (ZAP-0059). A fee-0 entry: another gateway that lists it in `fee0_entries`. Any other path of a class: refused, zero sends (§9 point 4) | as Ready | as Ready | `Argument` |
+| `drop_unsent` | — | `Argument`: only a Pending row can be dropped | `Argument` | `Argument` | `Argument` |
+| cancel of the lane's nonce | — | — for every pool entry: none has a lane nonce of the user's, and no pool operation has a cancel (ZAP-0077). The relayed exclusion alone keeps the table's cell, on the router's lane (CLI-SDK-0018, whose facts ZAP-0077 keeps for it) | the same | the same | — |
+| `revise` | — | either withdraw: the row above. Every other class: `Argument` | as Ready | as Ready | `Argument` |
+
+An Imported pool row is as the list below says; its `resend` to a self-relay takes `Op::resend_imported`, naming
+the displayed contract. OPL-0005's hold after the commitment point is stated for a lane and nonce: an attempt of
+the same group is the same operation and is not held (ZAP-0059 signs a hidden deposit's next attempt at the same
+`sendCounter`), and a withdraw and a ragequit have no lane. Whether the hold binds another operation on a
+deposit's counter is not stated (§9 point 4).
+
+Of the crash table below, a pool row can reach the first row (nothing on disk: the prepared value, a proof with
+it, is gone) and the last three (Ready, Ready, Sent); the rows of a verdict cannot occur.
 
 CLI-SDK-0010 says a refused or unreachable verdict "is asked again at the next `submit` or resume". That sentence is
 behind the code: a second `submit` of the prepared value is `PreparedUnknown`; only `resume` and `resend` ask again.
@@ -405,6 +520,31 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
    payer's cost). The alternative is to sign the replacement at the same payer nonce with a higher fee when the row
    is Sent, so only one of the two can be mined, and the replacement does not wait behind an underpriced earlier
    transaction as it does today (OPL-0004); it adds a fee rule this spec does not propose.
+
+4. **Where the sources of revision 6 are silent** (the Zether pool's classes). The page states each and adds no
+   rule for it.
+   - **The lane of a signed pool entry.** ZAP-0077 says a pool entry has "no lane nonce of the user's"; a public
+     deposit is checked against `poolNonce(ua)` and a hidden deposit against the account's `sendCounter`, and
+     ZAP-0077 reads both to decide Consumed. §2 names those counter views as the class's lane in OPL-0005's sense
+     and keeps ZAP-0077's consequence (no cancel). Whether OPL-0005's hold after the commitment point stops the
+     SDK from preparing another operation on that counter (a second public deposit, a plain Zether transfer of the
+     account) is ruled nowhere.
+   - **A path a class does not have.** ZAP-0077 gives the fee-0 entries and the hidden deposit the gateway door
+     only, the registry writes a self-relay only, and ZAP-0059 allows a self-relay for either withdraw. No rule
+     names the error a `resend` answers when it asks such a row for the other path. Built today: `Argument` for a
+     relayer-bound row. The plan takes `Argument` for the others unless the owner names another.
+   - **The relayed exclusion's cancel.** ZAP-0077 says "no pool operation has a cancel" and, in the next sentence,
+     that the relayed exclusion keeps CLI-SDK-0018's facts (the router's event and nonce). §5 reads the first as
+     said of pool entries and leaves the router lane's cancel as CLI-SDK-0018 has it.
+   - **An ASP root shown "sequence passed".** ZAP-0077 gives the display and that the `seq` was taken. It names
+     no stored value for the row; §3's Ended values have none for it.
+   - **A published request's end.** ZAP-0077's "When an operation ends" lists a payment KEM version and not a
+     published request; the request's own row says pending "until it lands or is dead (the token's count passed
+     its `seq`)". §4 takes that row.
+   - **A step that is owed and not yet signed** (owner 2026-12-09). It has no row. Where the SDK keeps that it is
+     owed, so that it is shown as pending after a restart, is not stated.
+   - **`zether_anon_ragequit_prove`.** No rule gives it a state. §2 reads ZAP-0077's output column: it returns
+     the handoff and writes no row.
 
 ## 10. Owner rulings
 
