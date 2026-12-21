@@ -35,3 +35,6 @@ p3-s2-profile-takes-the-row-path | killed | ../../scripts/capped cargo test -j 2
 # 21 mutants at commit 62ff2798e (name | outcome | test)
 p3-s4-precompiled-for-unread | killed | ../../scripts/capped cargo test -j 2 --locked --lib
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 634cf83e6 (name | outcome | test)
+v1-nodes-not-bound | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

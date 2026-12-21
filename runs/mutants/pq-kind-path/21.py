@@ -8,7 +8,7 @@ _FC = f"{S}/forkcheck.py"
 TASKS["21"] = [
     (
         "v1-nodes-not-bound",
-        [(_PV, "    if pair is None:\n        return nodes\n    on = []\n", "    if True:\n        return nodes\n    on = []\n")],
+        [(_PV, "        same = FG._same_chain(n, *pair)\n", "        same = True\n")],  # moved by R2-E-8
         py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
         "in run_bound_to_gated_pair",
     ),
@@ -207,10 +207,9 @@ TASKS["21a"] = [
 TASKS["21b"] = [
     (
         "r1-e7-node-pair-unchecked-in-read",
-        [(_PV, "        if pair is not None and (cid, block0) != (pair[0], pair[1].lower()):\n",
-          "        if False:\n")],
-        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
-        "in run_bound_to_gated_pair",
+        [(_PV, "        if block0 != pair[1].lower():\n", "        if False:\n")],  # moved by R2-E-8 (the id half: 21c)
+        py("test_pq_verifiers.py", "reidentified_before_every_send"),
+        "in reidentified_before_every_send",
     ),
     (
         "r1-e7-e2e-pair-dropped",
@@ -221,14 +220,15 @@ TASKS["21b"] = [
     ),
     (
         "r1-2-send-to-whole-list",
-        [(_PV, '        send(on, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")\n',
-          '        send(nodes, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")\n')],
+        [(_PV, '        send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n',
+          '        send(nodes, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n')],  # moved by R2-E-8
         py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
         "in run_bound_to_gated_pair",
     ),
     (
         "r1-3-trailing-flag-read-absent",
-        [(_PV, "        if o in a and a.index(o) + 1 >= len(a):\n", "        if False:\n")],
+        [(_PV, '        if o in a and (a.index(o) + 1 >= len(a) or a[a.index(o) + 1].startswith("--")):\n',
+          "        if False:\n")],  # moved by R2-2
         py("test_pq_verifiers.py", "cli_alone_gated"),
         "in cli_alone_gated",
     ),
@@ -261,5 +261,75 @@ TASKS["21b"] = [
         [("clients/scaas-sdk/src/line.rs", "            .is_ok_and(|p| p != Address::ZERO)", "            .is_ok()")],
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
         "test result: FAILED",
+    ),
+]
+
+# Task 21c: the re-review R2 rows (scratchpad STATUS "Re-review R2": R2-E-8 the class, R2-E-9, R2-A-10, R2-1, R2-2), one
+# mutant per new check, each killed by its test
+TASKS["21c"] = [
+    (
+        "r2-e8-no-reidentify-before-send",
+        [(_PV, "for n in on_pair(nodes, pair)]\n", "for n in nodes]\n")],
+        py("test_pq_verifiers.py", "reidentified_before_every_send"),
+        "in reidentified_before_every_send",
+    ),
+    (
+        "r2-e8-read-id-not-at-once",
+        [(_PV, "        if cid != pair[0]:  # review R2-E-8", "        if False:  # review R2-E-8")],
+        py("test_pq_verifiers.py", "reidentified_before_every_send"),
+        "in reidentified_before_every_send",
+    ),
+    (
+        "r2-e8-same-chain-id-not-at-once",
+        [
+            (_FG, "    if cid != int(chain):\n        return False\n", ""),
+            (_FG, "    return b0 == block0.lower()\n", "    return cid == int(chain) and b0 == block0.lower()\n"),
+        ],
+        py("test_fork_live_gate.py", "another_chain_refused"),
+        "in another_chain_refused",
+    ),
+    (
+        "r2-e8-unbound-run",
+        [(_PV, '        raise SystemExit("[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: the chain step has no gated pair; '
+          'nothing sent")\n', "        return nodes\n")],
+        py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
+        "in run_bound_to_gated_pair",
+    ),
+    (
+        "r2-e9-e2e-pair-not-rechecked",
+        [(f"{S}/pqz/e2e.py", "    if RPC in PAIR and PAIR[RPC] != (chain, block0.lower()):\n", "    if False:\n")],
+        py("test_entry_gates.py", "e2e_run_pair_rechecked"),
+        "in e2e_run_pair_rechecked",
+    ),
+    (
+        "r2-a10-repeat-accepted",
+        [(_PV, "        if a.count(o) > 1:\n", "        if False:\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r2-2-flag-taken-as-value",
+        [(_PV, ' or a[a.index(o) + 1].startswith("--")):\n', "):\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r2-2-chain-not-decimal",
+        [(_PV, "    if chain is not None and not (chain.isdecimal() and chain.isascii()):\n", "    if False:\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r2-2-block0-not-hash",
+        [(_PV, '    if block0 is not None and not re.fullmatch(r"0x[0-9a-fA-F]{64}", block0):\n', "    if False:\n")],
+        py("test_pq_verifiers.py", "cli_alone_gated"),
+        "in cli_alone_gated",
+    ),
+    (
+        "r2-1-new-importer",
+        [(f"{S}/onchain/gas_rows.py", "import pq_verifiers as PV  # noqa: E402\n",
+          "import pq_verifiers as PV  # noqa: E402\n\nif False:\n    PV.run([], 0)\n")],
+        py("test_pq_verifiers.py", "step_callers_pinned"),
+        "in step_callers_pinned",
     ),
 ]

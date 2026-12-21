@@ -1,0 +1,12 @@
+# 21c mutants at commit 634cf83e6 (name | outcome | test)
+r2-e8-no-reidentify-before-send | killed | python3 -I script/test_pq_verifiers.py reidentified_before_every_send
+r2-e8-read-id-not-at-once | killed | python3 -I script/test_pq_verifiers.py reidentified_before_every_send
+r2-e8-same-chain-id-not-at-once | killed | python3 -I script/test_fork_live_gate.py another_chain_refused
+r2-e8-unbound-run | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+r2-e9-e2e-pair-not-rechecked | killed | python3 -I script/test_entry_gates.py e2e_run_pair_rechecked
+r2-a10-repeat-accepted | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r2-2-flag-taken-as-value | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r2-2-chain-not-decimal | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r2-2-block0-not-hash | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+r2-1-new-importer | killed | python3 -I script/test_pq_verifiers.py step_callers_pinned
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
