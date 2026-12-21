@@ -54,24 +54,42 @@ requireAuthorized (metatx) by eth_call ok. The four other kinds on their softwar
   that group runs on a deploy set (flags), not on this deploy. Its run past the gate on a flags deploy is not part of
   this record.
 - script/pqz/e2e.py --proof-path-only (needs chain 22779, so on kp19, DEPLOY_NAME local-kp19-testnet, the same profile
-  and DEPLOY_SALT as kp19's deploy): the gate passed; section 1 stopped PQ_READ_FAILED, three runs alike. Cause, found by
-  instrumenting the read: the copy's nginx (10 r/s, burst 20, then HTTP 429) refused an eth_call of the chain step's read
-  after e2e.py's own requests; forkcheck._post, which the chain step reads through, does not retry a 429, so the read
-  fails closed. Open finding (robustness, fail-closed, no unsafe outcome); the same read passed alone on that copy and in
-  deploy.sh on both copies.
+  and DEPLOY_SALT as kp19's deploy): at 899527fce the gate passed and section 1 stopped PQ_READ_FAILED, three runs alike.
+  Cause, found by instrumenting the read: the copy's nginx (10 r/s, burst 20, then HTTP 429) refused an eth_call of the
+  chain step's read after e2e.py's own requests, and forkcheck._post did not retry a 429. Fixed in 9957dba1e (item 5);
+  the rerun is item 6.
 
 5. Findings of this run
 - Fixed, 899527fce: on Nethermind the chain step's readings refused "gas below floor data cost" (EIP-7623's floor on
   eth_call: an edge row's input as a top-level call needs more than the probe gas); the readings now STATICCALL the
   declared address under the probe gas from an init code run by eth_call (test_pq_verifiers.py's stub enforces the
   floor; Task 11's mutants 14/14).
-- Open: deploy.sh evm on a copy at 22779 is refused in forge by DeployBase's NET-ALL-22 check ("chain_uid is not
-  chain-uids.json's derived word for this chain id"): a copy's genesis differs from the listed SCaaS testnet's, so a
-  whole deploy on a copy runs at another chain id (1337 here, as script/onchain/mldsa_on_copy.sh).
-- Open: the chain step's reads do not retry HTTP 429 (item 4).
-- Open (copy tooling): on kp19b the signer took no transaction gossiped by its follower after the first 48 ("Waiting
-  for peers" on the signer); the runs went through by re-sending the follower's pending transactions to the signer
-  (copy.sh signer-rpc eth_sendRawTransaction), the same signed bytes. A send that timed out left forge 1.9's recovery
-  journal under cache/release/DeploySend.s.sol/<chain>/, which deploy.sh's rerun does not clear ("has unfinished
-  operations"); moved aside by hand before the rerun, and the rerun used a fresh DEPLOY_SALT (the first libraries
-  already on chain made forge's CREATE2 collide).
+- Fixed, 9957dba1e (Task 19's mutants 3/3, runs/2026-12-21-pq-kind-path-19-mutants.txt):
+  - forkcheck._post, which the chain step, the live gate and deploy_pqchatstore read through, retries HTTP 429 and 503,
+    bounded (5 more tries, Retry-After honoured and capped at 8 s, else a doubling backoff from 0.5 s), then fails
+    closed as before (test_forkcheck.py rate_limit_retried, a fake server). Item 4's e2e.py rerun: item 6.
+  - deploy.sh evm passes forge's --start-fresh to every DeploySend batch run: a rerun after a send that timed out or
+    failed archives forge 1.9's unfinished journal (cache/release/DeploySend.s.sol/<chain>/). Checked by hand on an
+    anvil at chain 1337 with this run's journal restored: without the flag "has unfinished operations", with it
+    "ONCHAIN EXECUTION COMPLETE & SUCCESSFUL" (test_deploybook.py deploysend_rerun_start_fresh).
+  - deploybook.py pq-paths (deploy.sh evm, before forge) refuses a run-time profile whose genesisHash is missing, empty
+    or not 32 bytes of 0x-hex, PQ_PROFILE_GENESIS (test_deploybook.py runtime_profile_keyed).
+- Left as they are (the coordinator's call, 2026-12-22):
+  - deploy.sh evm on a copy at 22779 refused in forge by DeployBase's NET-ALL-22 check ("chain_uid is not
+    chain-uids.json's derived word for this chain id"): the guard working. A copy's genesis differs from the listed SCaaS
+    testnet's, so a whole deploy on a copy runs at another chain id (1337 here, as script/onchain/mldsa_on_copy.sh).
+  - The kp19b signer took no transaction gossiped by its follower after the first 48 ("Waiting for peers" on the
+    signer): an environment issue of the copy. The runs went through by re-sending the follower's pending transactions
+    to the signer (copy.sh signer-rpc eth_sendRawTransaction), the same signed bytes; the rerun used a fresh
+    DEPLOY_SALT (the first run's libraries already on chain made forge's CREATE2 collide).
+  - test_e2e_linked.py (stops on its link placeholder, unchanged since the round's base) is left to CI.
+
+6. e2e.py rerun on kp19 at 9957dba1e (the copy up again, the same data), the same arguments
+- [fork-gate] ok EIP-2537 and EIP-8037 at block 197 (1 node(s); E2 - E1: [4627300]); the chain step passed:
+  "[deploy] pq-verifiers mldsa65 wrapper 0x28e99f030c83f613ceb3b2878e2bdf18651f196e present", and e2e.py's ml_path gave
+  "mldsa65: the precompile wrapper 0x28e99f03...196e, cap 200,000".
+- Section 1 went on with 115 checks ok, none failed, among them alice's register through the wrapper: 0x0131 + pqz-mlwe
+  key + KEM v0, R_REG 30,351 B (a real proof), one call, tx 0x1fa10b4430101647b67195e7ad1a52b35563850ba192e3de27dffccaa7c232ba,
+  block 279, gasUsed 92,449,220; "alice kindOf 0x0131".
+- Stopped by hand while section 1 was still deploying the PQZ releases (about 14 minutes in, one
+  transaction every second block): the run's whole proof path was not the fix's check. Then copy.sh down (no -v).

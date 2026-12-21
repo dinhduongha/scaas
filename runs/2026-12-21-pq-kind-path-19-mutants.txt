@@ -1,0 +1,5 @@
+# 19 mutants at commit 9957dba1e (name | outcome | test)
+post-429-not-retried | killed | python3 -I script/test_forkcheck.py rate_limit_retried
+deploysend-no-start-fresh | killed | python3 -I script/test_deploybook.py
+profile-genesis-unchecked | killed | python3 -I script/test_deploybook.py
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
