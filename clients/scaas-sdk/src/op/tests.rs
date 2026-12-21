@@ -2183,6 +2183,68 @@ async fn pq_verify_path_is_read_per_kind() {
     );
 }
 
+/// Review S-4 (KP-13): `precompiled_for` reads the chain for the signer's kind and the attached signature's: a signer
+/// kind on its precompile is named, the same kind off it is not (the chain read, never every kind assumed); a non-PQ
+/// signer with nothing attached reads nothing; an attached signature of unknown kind reads every PQ verify kind.
+#[tokio::test(flavor = "multi_thread")]
+async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (profile, _, _) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let all = [0x0130u16, 0x0131, 0x0132, 0x0134, 0x0135];
+    for (i, k) in all.iter().enumerate() {
+        let v = format!("0x{:040x}", 0xc0 + i);
+        set(
+            REG,
+            format!("{}{k:064x}", sel("verifierOf(uint16)")),
+            format!("0x{:0>64}", &v[2..]),
+        );
+        set(&v, sel("PRECOMPILE()"), format!("0x{:064x}", 0x12 + i));
+    }
+    let null = Value::Null;
+    let of = |signer: u16, extra: Value| {
+        let (sdk, profile) = (t.sdk.clone(), profile.clone());
+        async move {
+            super::gas::precompiled_for(&sdk, &profile, signer, &extra, &Value::Null)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0x0131],
+        "the signer on its precompile"
+    );
+    // mldsa65's verifier names no precompile: its software path, read from the chain
+    set(
+        "0x00000000000000000000000000000000000000c1",
+        sel("PRECOMPILE()"),
+        format!("0x{:064x}", 0),
+    );
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0u16; 0],
+        "the signer off its precompile"
+    );
+    assert!(
+        of(0x0001, null.clone()).await.is_empty(),
+        "no PQ kind: nothing read"
+    );
+    // an attached signature whose kind is unknown (no owner to derive it from): every PQ verify kind read
+    let unknown = json!({"payerSig": {"keyData": "0x01", "signature": "0x", "members": []}});
+    assert_eq!(
+        of(0x0001, unknown).await,
+        [0x0130, 0x0132, 0x0134, 0x0135],
+        "an attached signature of unknown kind: all five read (mldsa65 off)"
+    );
+}
+
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between
 /// the two is `Landed`, not `Consumed`.
 #[tokio::test(flavor = "multi_thread")]
