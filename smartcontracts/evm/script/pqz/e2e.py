@@ -3857,8 +3857,16 @@ def e2e_profile(PV, chain, block0, env):
 def ml_path(PV, j, prof, flag_on, ts, code):
     """FP-9's per-kind rule for ML-DSA kind `j` (0, 1), through the sender's address function: a candidate listed and
     active (`ts` the head's timestamp) with the flag `on` gives the wrapper at the computed address, code required there
-    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap)."""
-    c = PV.candidate(prof, j) if flag_on else None
+    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap). A profile that
+    declares `pqPaths` (pq-kind-path KP-20): the declared path alone, the flag not read: `precompile` gives the wrapper on the
+    declared address (code required there), never the cache; the software path gives the cache."""
+    dec = PV.declared(prof)
+    # pq-kind-path KP-20: the profile's pqPaths alone (no flag, no activation), as the chain step reads it
+    if dec is not None:
+        e = dec[PV.KINDS[j][1]]
+        c = (e["address"].lower(), 0) if e["path"] == deploybook.PQ_PRECOMPILE else None
+    else:
+        c = PV.candidate(prof, j) if flag_on else None
     if c is not None and ts >= c[1]:
         at = PV.wrapper_address(j, c[0], PV.CAPS[j])
         if code(at) in ("0x", None):
@@ -3910,6 +3918,35 @@ def ml_path_rows():
     check(
         e2e_profile(PV, chain, g1, env) is None and e2e_profile(PV, chain, g0, env) == rt,
         "runtime_profile_other_genesis_unused: a profile keyed to another block-zero hash: chain-uids.json alone",
+    )
+    decl = "0x" + "00" * 17 + "0b0b65"
+    paths = {
+        "mldsa44": {"path": "cache"},
+        "mldsa65": {"path": "precompile", "address": decl.upper().replace("0X", "0x"), "source": "test"},
+        "mldsa87": {"path": "cache"},
+        "fndsa512": {"path": "solidity"},
+        "fndsa1024": {"path": "solidity"},
+    }
+    dprof = {"chainId": chain, "genesisHash": g0, "pqPaths": paths}
+    dw = PV.wrapper_address(1, decl, PV.CAPS[1])
+
+    def missing(f):
+        try:
+            f()
+        except SystemExit as e:
+            return str(e.code).startswith("PQ_WRAPPER_MISSING mldsa65")
+        return False
+
+    check(
+        all(
+            ml_path(PV, 1, dprof, on, 0, lambda a: "0x60" if a == dw else "0x") == (dw, PV.CAPS[1])
+            for on in (True, False)
+        )
+        and missing(lambda: ml_path(PV, 1, dprof, True, 0, none))
+        and all(ml_path(PV, 0, dprof, on, 100, some) == (None, CAP_ML_CACHE[0]) for on in (True, False))
+        and dw != PV.wrapper_address(1, PV.own(1), PV.CAPS[1]),
+        "declared_paths_decide: pqPaths (KP-20): mldsa65 declared precompile, the wrapper on the declared address whatever the "
+        "flag, none there refused, never the cache; mldsa44 declared cache: the cache whatever the flag",
     )
     lc = next(r for r in deploybook.rows() if r["key"] == "scaas-testnet")  # a test chain, listed
     lenv = {"PQ_TEST_PROFILE_JSON": json.dumps(dict(rt, chainId=int(lc["chainId"]), genesisHash=lc["genesisHash"]))}
