@@ -214,6 +214,8 @@ const TX_CAP: u64 = 1 << 24;
 const STEPS: usize = 3;
 /// The sends of one call (PWR-0005's repeat).
 const SENDS: usize = 3;
+/// `OpenFactory.CLASS_TOKEN`: an `infoOf` record whose `kind` is a `TokenKind`
+const CLASS_TOKEN: u64 = 1;
 /// The receipt polls of one send, `Limits::watch_poll_ms` apart; then `PublicWrapsUnfinished` (the next call reads what landed).
 const RECEIPT_POLLS: u32 = 240;
 /// The PQZ precompile (`PqzSafety.PQZ`) and its op 6 input.
@@ -1038,10 +1040,11 @@ impl Wallet {
             .await
     }
 
-    /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): `None` for a kind with no
-    /// pool (the chain profile's factory's `versionOf`: not 2–5 or 10–13), no `poolOn()` call made; else `poolOn()`, read at the
-    /// final block through the node list. A failed read is its error (`EndpointAllFailed`, `EndpointNoMajority`), never "off".
-    /// `ChainUnknown`, `Argument` (no factory, a bad address, a token the factory did not make: `versionOf` version 0).
+    /// A token's pool as the wallet shows it (public wraps spec §3, PWR-0002; owner 2026-12-20): the chain profile's factory's
+    /// `infoOf(token)` record; `None` for a record of another class or a kind with no pool (not 2–5 or 10–13), no `poolOn()`
+    /// call made; else `poolOn()`, read at the same final block through the node list. A failed read is its error
+    /// (`EndpointAllFailed`, `EndpointNoMajority`), never "off". `ChainUnknown`, `Argument` (no factory, a bad address, an
+    /// address the factory has no record of: `contractClass` 0).
     pub async fn pool_on(&self, chain: String, token: String) -> Result<Option<bool>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -1052,19 +1055,9 @@ impl Wallet {
                 let pool = &pool;
                 let on = pool
                     .read_at_block(final_block(&cp), Purpose::Plain, |at| async move {
-                        let v = view(
-                            pool,
-                            &at,
-                            factory.into(),
-                            with_address("versionOf(address)", &t),
-                        )
-                        .await?;
-                        let (Some(kind), Some(_)) = (arg(&v, 0), arg(&v, 1)) else {
-                            return Err(bad(&at, "versionOf"));
-                        };
-                        // review C-8, R1-1: "made here" by the factory's record (`infoOf(token).contractClass`, 0 for an
-                        // address it never made), never by the version (`createTokenUnregistered` makes kinds 0 and 1 at
-                        // version 0)
+                        // review C-8, R1-1, R2-4: one read, the factory's record `infoOf(token)` (`contractClass` 0 for an
+                        // address it never made; the version decides nothing: `createTokenUnregistered` makes kinds 0 and 1
+                        // at version 0); its `kind` is a `TokenKind` for the token class only
                         let info = view(
                             pool,
                             &at,
@@ -1072,11 +1065,14 @@ impl Wallet {
                             with_address("infoOf(address)", &t),
                         )
                         .await?;
-                        let Some(class) = arg(&info, 2) else {
+                        let (Some(class), Some(kind)) = (arg(&info, 2), arg(&info, 3)) else {
                             return Err(bad(&at, "infoOf"));
                         };
                         if class == 0 {
                             return Ok(None);
+                        }
+                        if class != CLASS_TOKEN {
+                            return Ok(Some(None));
                         }
                         // review E-2: the confidential kinds 2–5 and the regulated confidential kinds 10–13 declare `poolOn()`
                         if !(2..=5).contains(&kind) && !(10..=13).contains(&kind) {

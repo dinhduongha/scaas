@@ -171,7 +171,7 @@ struct S {
     call_cap: u64,
     /// the deciding call alone fails in transport
     deciding_down: bool,
-    /// `versionOf(POOL_TOKEN)` on the factory: (kind, version)
+    /// `POOL_TOKEN`'s record on the factory (`infoOf`, also `versionOf`): (kind, version)
     token_version: (u8, u64),
     /// `poolOn()` of `POOL_TOKEN`; `None`: it reverts with no data (a release without the view)
     pool_on: Option<bool>,
@@ -1723,6 +1723,13 @@ async fn pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token() {
         ..S::default()
     };
     assert_eq!(pool_read(plain).await, (Ok(None), 0));
+    // review R2-4: the kind is the record's only for the token class; a DEX record has no pool, no call
+    let dex = S {
+        token_version: (3, 1),
+        token_class: 2,
+        ..S::default()
+    };
+    assert_eq!(pool_read(dex).await, (Ok(None), 0));
 }
 
 /// Review R1-3 (CLI-SDK-0009): each send's operation row is in the SDK's store before its transaction is broadcast; R1-2: a

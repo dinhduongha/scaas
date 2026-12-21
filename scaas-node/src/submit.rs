@@ -12756,6 +12756,30 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert_eq!(l.pw(|f| f.sends), 1);
     }
 
+    /// Review R2-2 (PWR-0014 step 4): the lane's own read of the send rows (the flag on, past the guard) failing, the store's
+    /// job table gone, is an uncounted put-back under `PUBLIC_WRAPS_PENDING`, never `dead` and never a counted attempt;
+    /// nothing sent.
+    #[tokio::test]
+    async fn the_lane_with_unread_send_rows_waits_uncounted() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        let db =
+            sqlx::SqlitePool::connect(&format!("sqlite://{}", l.dir.join("node.db").display()))
+                .await
+                .unwrap();
+        sqlx::query("ALTER TABLE job RENAME TO job_gone")
+            .execute(&db)
+            .await
+            .unwrap();
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING) && e.contains("send rows unread"),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| f.sends), 0);
+    }
+
     /// Review Codex G-3 (PWR-0014 step 3, one send in flight per `(chain, underlying, wrapKind)`): a journaled send at or above
     /// the endpoint's pending nonce at a restart (the original may still land beside the gap-fill) keeps its call key: another
     /// job of the same underlying and kind waits, no second send.
