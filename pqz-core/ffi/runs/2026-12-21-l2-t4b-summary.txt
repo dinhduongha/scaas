@@ -52,3 +52,17 @@ pqz_kat.py --check --pool at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 (
 # Not run here (heavy; review A-1): the other affected gate steps (ffi, rust, fuzz, pqz-vectors --check) at the three
 # sets other than the default. The full pqz gate on CI (pqz-gate.yml, the four sets) covers them, once, on the final
 # core tree (L2 plan Execution notes). The export on wasm32 and at the ua-rs level: L3 Task 1 / Task 24 (review A-7).
+# Re-review R1 fixes (Fable R1 approve, Codex R1 approve with fixes; no P0-P2; six P3 rows)
+step | commit | rc | counts
+ct-pool-hash, three passes (canonical; l[5] = q and the last word of every sponge prefix 1..=19 at q + 1; r[2] = q and dom[1] = q), every call of a refused pass must refuse (R1-codex-E-5, R1-3) | b8ddd0307 | 0 | secret-dependent reports=0; 378 calls, 0 verdicts wrong, checksum 00584e8ad84e2aa8 (the canonical pass only: the refused passes leave 0)
+ct-pool-hash as gate.sh's step ct-pool at n2816-kmax65536 (the script with the gate's set argument; R1-1) | b8ddd0307 | 0 | secret-dependent reports=0; 378 calls, 0 verdicts wrong
+M5 refuse-by-branch against the reworked harness | b8ddd0307 | 1 | killed: secret-dependent reports=16
+M16 capacity-dom-unchecked (dom never refused before R1-3: the old harness had no bad dom) | b8ddd0307 | 1 | killed: verdicts wrong (0 reports)
+M17 selection-reads-uplift (R1-codex-E-2) | b8ddd0307 | 101 | killed by the stale-copy control: two candidates of this build's crate id
+pool_hash at n2304-kmax4096 (default features) | b8ddd0307 | 0 | 9 passed (export_equals_plain_reference: every permute row, 16 words, six instances; export_adds_no_c_symbol: the unit's cdylib, stale-copy control)
+pool_hash at n2816-kmax65536 (ci.yml's line) | b8ddd0307 | 0 | 8 passed
+clippy -D warnings, --features ctgrind --bin ct-pool-hash --test pool_hash | b8ddd0307 | 0 | clean but for clippy::unusual_byte_groupings at tests/pool_hash.rs:363, older than this round (CI's clippy is --lib)
+sh -n gate.sh resume.sh ct-pool-hash.sh; format.sh --check rust sh py | b8ddd0307 | 0 | ok
+# gate.sh step ct-pool: after ffi, at every set (skipped only at a core_only set), in pqz-gate.yml's part b; resume.sh's
+# gate_tree reads ffi/runs/ct-pool-hash.sh (under runs/). The workflow's apt step already installs valgrind. R1-2: L3
+# plan Task 1, the listing read of the export as ua-rs compiles it (native, wasm32).
