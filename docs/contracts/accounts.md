@@ -1205,11 +1205,14 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
   - **A declared address is a precompile, and is checked to be one.** Before the chain step simulates anything, for
     each kind declared `precompile`, at one pinned block and with zero sends: the account at the declared address
     holds no code, else `PQ_PRECOMPILE_HAS_CODE <kind>` (a deployed contract could answer the probe and accept more,
-    or change later); and the address gives the expected word for every row of the kind in
-    `smartcontracts/vectors/ua/pq_precompile_edge.json`, else `PQ_EDGE_FAILED <kind>` naming the row (the classes in
-    which a lax verifier forges or locks out; the expected words are those of `MlDsa.sol` and `FnDsa.sol`, which a
-    forge test runs over the same file). `DeployBase` requires no code at the address too, before any registry
-    transaction. A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain
+    or change later); and the address gives the expected reading for every row of the kind in
+    `smartcontracts/vectors/ua/pq_precompile_edge.json`, else `PQ_EDGE_FAILED <kind>` naming the row. The rows are
+    `pk ‖ sig ‖ 32-byte message` at the kind's lengths, as the wrapper sends them, one group per class in which a lax
+    verifier forges or locks out. A row expected valid needs the 32-byte word 1; a row expected invalid needs any
+    answer the wrapper reads as false (the word 0, a revert, another length). The expected readings are those of
+    `MlDsa.sol` and `FnDsa.sol`, which a forge test runs over the same file; how each class's row is built is the
+    [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s KP-22. `DeployBase` requires no code at the address
+    too, before any registry transaction. A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain
     has one). The rows cannot prove two acceptance sets equal: the cost named in
     [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) stands.
   - **Fail closed per kind.** The chain step simulates the creation of each declared wrapper that is still missing,
@@ -2744,7 +2747,8 @@ each kind's path itself, and a kind declared `precompile` takes the declared add
 chain serves the function. An address is still never probed because an EIP names it, and `probe_draft_precompiles` is
 still refused. Whether a declared address may equal a Draft EIP's number is not ruled (the
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s §10 item 3); until it is, "never a candidate" above holds
-for a declared address too, and such a row is not merged. The rule is [the deploy rule's Change](#pq-kind-path).
+for a declared address too: the profile check refuses a declared address that is a Draft EIP's number
+(`CHAIN_ROW_PQ_PATHS`). The rule is [the deploy rule's Change](#pq-kind-path).
 **The candidates of the five PQ verify kinds come from the chain profile alone** (FP-9; `DeployBase._pqCandidate`). A
 kind's candidate is its listing under `ownPrecompiles.<kind>` (`address`, `activation`) in a profile with
 `keepsOwnPrecompiles: true`, at the kind's own address ([NET-EVM-0015](../networks/evm.md#NET-EVM-0015): `0x…5caa0012` /

@@ -1,8 +1,8 @@
 # Spec: a declared path per PQ verify kind, and Zether refused without EIP-2537
 
 2026-12-21. **Status: SPECIFIED, nothing built; UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
-Docs only; no plan yet. One review round (Fable, areas A and B) is fixed in this text and not yet re-reviewed. It
-carries out three owner rulings of 2026-12-21:
+Docs only; no plan yet. One review round (Fable, areas A and B) and its re-review (Fable, R1) are fixed in this text;
+the R1 fixes are not yet re-reviewed. It carries out three owner rulings of 2026-12-21:
 
 - **Ruling 1**, [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)'s Change of 2026-12-21: a chain profile may declare
   the verification path of each of the five PQ verify kinds, and a declared `precompile` fails closed per kind.
@@ -66,6 +66,16 @@ layer, and the sections below link it, then state the properties the build must 
   only, and passes `scaas-testnet` and `local-…-testnet` without a profile file. Nothing checks an EIP on the live
   chain before the chain step sends. `forkcheck.py` has no case for EIP-2537 or EIP-8037: its check (5) reads one
   contract's release data, and `test/forkcheck/cases.json` holds opcode cases for the exec check.
+- `deploy.sh evm` is not the only sender. Creations are also sent by the chain step run alone, by the scripts of
+  `script/pqz/` and `script/onchain/`, by `deploy_pqchatstore.py`, and by the test harnesses that broadcast
+  `script/Deploy.s.sol` on an anvil of their own (KP-23 lists them). `deploy_pqchatstore.py local` starts its anvil at
+  `cancun`; every other harness starts it at `amsterdam`.
+- A chain without the Amsterdam fork is not supported, and [NET-EVM-0018](../../decisions/NET-EVM-0018.md)'s
+  single-contract path is superseded ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md), owner 2026-11-30); its five
+  checks' code stays as a backup that no deploy relies on.
+- `eth_estimateGas` of a creation holds the EIP-8037 code deposit on anvil 1.9.0 at `amsterdam`: 1,530.29 gas per
+  runtime byte, against 200.10 at `osaka`, the same with and without `--enable-tx-gas-limit` and at a 30 M and a
+  200 M block (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`). Not measured on Nethermind yet.
 
 ## 1. The chain profile: schema and validation (KP-1, KP-2)
 
@@ -79,7 +89,9 @@ Required properties.
 - **KP-2. A malformed declaration stops every reader, of the table and of a run-time profile.** One check refuses
   by name each of: a field that is not an object; a kind missing or an unknown key; a path that is not one of the
   kind's two; a `precompile` without a non-zero 20-byte address or without its `source`; a software path that carries
-  an address; two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`. The table check
+  an address; two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a declared
+  address that is a Draft EIP's number (the Draft addresses the tree names, EIP-8355's `0x12`, `0x13` and `0x14`,
+  one list beside the check), which stays refused until the owner rules on §10 item 3. The table check
   (`deploybook.py`, which the deploy runs before anything is sent) applies it to every row. A run-time test profile
   never passes through the table (the sender and `DeployBase` read `PQ_TEST_PROFILE_JSON` themselves), so the sender
   applies the same function to the profile it uses, and `DeployBase` refuses the same cases on the profile it reads,
@@ -172,24 +184,65 @@ built rule above it.
   address with no code that answers both rows with a 32-byte word, which only an address the client serves does. A
   chain whose precompile account carries code (a stub) cannot be declared `precompile`: **PLANNED, no round named**,
   because no listed chain has one; it declares the software path. The wrappers are not edited (KP-9).
+
+  **Where each case runs.** Forge stands in for a precompile by `vm.etch`, and an etched stand-in is code, so no
+  forge fixture both answers and holds no code. The cases of §2 and §3 that need a declared `precompile` are
+  therefore placed as follows.
+  - **The chain step** (KP-4, KP-5, KP-6, KP-21, KP-22), over the counting RPC stub the sender's tests use: the stub
+    answers the code read and the calls of an address apart, so it gives an address with code that answers
+    (`PQ_PRECOMPILE_HAS_CODE`), one without code that answers (the positive control, a wrapper sent), and one
+    without code that answers wrongly.
+  - **`DeployBase`**, in forge: the code read at a declared address is one overridable read, as `_runtimeProfile`
+    and `_precompiles` are. The harness of the cases that must deploy (KP-5, KP-6) answers it "no code" for its
+    etched stand-in; the refused case runs the production body over the same stand-in; a test shows that the
+    production body gives the account's real code (an etched address, an empty one). The mutant removes the
+    requirement in the production body, never in a harness.
+  - **One real positive**, on the local Nethermind copy (`pqz-core/nethermind/chain/copy.sh`), under a run-time
+    profile that declares one kind `precompile` at that kind's own `0x…5caa` address, which the client serves: the
+    whole deploy with neither half replaced, the wrapper installed and one verify through it. A task of the plan,
+    run by hand as the other copy runs are and recorded in `smartcontracts/evm/runs/`.
 - **KP-22. The edge rows are run at the declared address, by the deploy.** Two probe rows do not show a lax
   precompile. `smartcontracts/vectors/ua/pq_precompile_edge.json` (**SPECIFIED**; generated, then checked) holds per
-  kind the rows `pk`, `sig`, `message` and the expected word, 1 or 0, one group per class in which a lax verifier
-  forges or locks out, each with its valid twin:
-  - ML-DSA (`mldsa44`, `mldsa65`, `mldsa87`): `‖z‖∞` at and above the bound; the hint encoding (order, a count above
-    ω, non-zero padding); a wrong length of each part; the EIP-8355 cases; the rejected ACVP rows.
-  - Falcon (`fndsa512`, `fndsa1024`): the norm bound; a non-canonical compressed signature; a coefficient of the
-    public key at or above `q`; a wrong header byte and a wrong length of each part.
+  kind rows in the precompile's own layout, `pk ‖ sig ‖ 32-byte message` at the kind's lengths, which is all the
+  wrapper ever sends (`PqUA`'s fixed split). Each row carries its expected reading. A `1` row expects one 32-byte
+  word 1. A `0` row expects anything `PqUA.callBool` reads as false: the word 0, a revert, an empty answer or another
+  length, because a sound precompile may revert on a malformed encoding. No row has another length of any part: the
+  registry cannot send one. There is one group per class in which a lax verifier forges or locks out, each with its
+  valid twin. How a row of each class is built:
+  - **ML-DSA, the `‖z‖∞` bound** (`mldsa44`, `mldsa65`, `mldsa87`). A real key pair of the generator, and a signing
+    loop that differs from the standard one in the `z` rejection alone: it keeps the first attempt whose `‖z‖∞` is
+    the wanted value and which passes every other rejection check. Such a row satisfies the verify equation and
+    breaks only that bound. Three rows per kind from a fixed seed: `γ1 − β − 1` (the valid twin, the largest value
+    accepted), `γ1 − β` and a value above it (both refused). The loop is the generator's own and is in no client.
+    The exact values are rare per attempt (an estimate, not measured: thousands of attempts a row); a row the
+    generator cannot produce goes to the owner with its attempt count and is never dropped silently.
+  - **ML-DSA, the hint encoding.** Byte changes of a valid signature under the real key, as
+    `test/ua/MlDsa.t.sol` `test_malformed_hints` and `test_malformed_mldsa` make them: a count byte above ω,
+    non-zero padding, a repeated index with the count raised by one. Each keeps the hint masks, so the row verifies
+    exactly where the check is missing. The valid twin is the signature unchanged.
+  - **ML-DSA, the degenerate-key tests are not rows.** `test_malformed_zBound` and `test_malformed_hintCount` run
+    `verifyExpanded` over an expanded key with `Â = 0`, which no public key gives, so nothing of them can be sent to
+    a precompile. They stay as tests of the software path, beside the rows above.
+  - **ML-DSA, the EIP-8355 cases and the rejected ACVP rows.** Only a case whose formatted message is the pure form
+    of a 32-byte message (`0x0000 ‖ 32 bytes`) is a row. Every other case is left out, and the file's note counts
+    the cases left out per source; a source with no such case is named there as absent.
+  - **Falcon** (`fndsa512`, `fndsa1024`). The classes are those of the `wire` rows of
+    `smartcontracts/vectors/fndsa/verify.json`, which are already `pk ‖ sig ‖ message`: the norm bound (`norm-eq`,
+    accepted at the bound, and `norm-over`); a non-canonical compressed signature (`minus-zero`, `dec-minus-zero`,
+    `dec-2047`, `dec-2048`, `unused-bit`, `padding`, `sig-header-unpadded`); a public-key coefficient at `q`
+    (`pk-coeff-q`); a wrong header byte (`pk-header-other`, `pk-header-high`, `sig-header-other`); a changed salt or
+    message. A class that file holds at a 32-byte message is taken as it is; one it holds at another message length
+    is generated again at 32 bytes by the same generator (`pqz-core/ffi/src/bin/fndsa-vectors.rs`), with its valid
+    twin. No changed signer is needed. Its `frame-*` rows (other lengths) and its message-length rows are not edge
+    rows.
 
-  The rows are those the tests already hold (`test/ua/MlDsa.t.sol` `test_malformed_*`, `test_acvp_mldsa`,
-  `test_eip8355_cases`; `test/ua/FnDsaVectors.t.sol` over `smartcontracts/vectors/fndsa/verify.json`); the generator
-  writes them into the one file, and a forge test runs the file against `MlDsa.sol` and `FnDsa.sol`, so the expected
-  words are the software path's. For each kind declared `precompile` the chain step `eth_call`s every row of the kind
-  at the declared address, at the pinned block and under the kind's probe gas, before any send, and refuses
-  `PQ_EDGE_FAILED <kind>`, naming the row, on any answer but the expected word. Zero sends. A profile entry's
-  `source` only points to where the chain specifies its precompile; it is no evidence and nothing reads it. A finite
-  list of rows does not prove two acceptance sets equal: [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)'s
-  "Cost if wrong" stands.
+  A forge test runs every row of the file against `MlDsa.sol` and `FnDsa.sol` through the wrappers' software path,
+  so the expected readings are the software path's. For each kind declared `precompile` the chain step `eth_call`s
+  every row of the kind at the declared address, at the pinned block and under the kind's probe gas, before any
+  send, and refuses `PQ_EDGE_FAILED <kind>`, naming the row, on any answer but the expected reading. Zero sends. A
+  profile entry's `source` only points to where the chain specifies its precompile; it is no evidence and nothing
+  reads it. A finite list of rows does not prove two acceptance sets equal:
+  [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)'s "Cost if wrong" stands.
 - **The caps stay per kind.** A declared precompile runs under the kind's precompile cap (`_pqPrecompileCap`) and is
   probed under `PqUA.probeGas` of it. A chain that prices its precompile above that fails the probe and declares the
   software path; a cap per chain is not part of `pqPaths` (out of scope, no listed chain needs one).
@@ -199,10 +252,13 @@ with another length or a two-call form makes the creation revert; a stand-in tha
 it revert. KP-21: a contract at the declared address that answers both probe rows correctly is refused
 `PQ_PRECOMPILE_HAS_CODE`, with zero sends over the counting RPC stub and with no registry transaction in forge; the
 same address without code, answering, deploys (positive control); mutants: the code read removed in the chain step,
-and in `DeployBase`. KP-22: the two software verifiers pass every row of the file (positive control); a stand-in
-precompile that is right on both probe rows and wrong on one row of a class is refused `PQ_EDGE_FAILED` naming that
-row, one case per class and kind family, zero sends; mutants: the edge call skipped; a class dropped by the generator
-(its `--check` and the class-list test turn red).
+and in `DeployBase`. KP-22: the two software verifiers give every row's expected reading (positive control); every row has
+exactly the kind's `pk`, `sig` and 32-byte message lengths; a stand-in precompile that is right on both probe rows
+and answers the word 1 on one `0` row of a class is refused `PQ_EDGE_FAILED` naming that row, one case per class and
+kind family, zero sends, and so is one that does not answer the word 1 on a `1` row; a stand-in that reverts on a `0`
+row passes; mutants: the edge call skipped; a class dropped by the generator (its `--check` and the class-list test
+turn red); the changed signing loop restored to the standard one (the `z` rows above the bound cannot be made, the
+generator fails).
 
 ## 4. The node (KP-11)
 
@@ -266,44 +322,106 @@ Normative: [evm.md, NET-EVM-0006's Change](../../networks/evm.md#fork-live-gate)
 **The live fork gate (ruling 3).** A declared fork is not enough: a chain can declare Amsterdam and lack one of its
 EIPs (the SCaaS testnet runs Amsterdam without EIP-7954, on purpose).
 
-- **KP-23. EIP-2537 and EIP-8037 are checked on the live chain before anything is sent.** Every `deploy.sh evm` run
-  of a whole set, a later generation's included, after `set-gate` and before the chain step's first transaction,
-  makes two checks by zero-send calls at one pinned block, under the node-list rule of the chain step's other reads
-  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)):
+- **KP-23. EIP-2537 and EIP-8037 are checked on the live chain before anything is sent, by every sender.** The
+  gate is one implementation. It runs after `set-gate` where the entry has one and before any transaction of the
+  run, at one pinned block, under the node-list rule of the chain step's reads
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). Both checks always run, and a refusal names each one that
+  failed.
   - **EIP-2537.** The BLS12-381 rows of `script/UAPrecompileProbe.sol`, asked by an `eth_call` with no `to`, as
     `DeployBase._precompiles` asks them (MSM at `0x0c` and `0x0e` with a point outside the subgroup refused, a
     pairing, the map). Not passed: `FORK_NO_EIP2537`.
-  - **EIP-8037.** A measurement that only a chain with EIP-8037 gives: the `eth_estimateGas` of the creation of a
-    fixed fixture contract with a runtime of `R` bytes. With EIP-8037 the code deposit is state gas,
-    `STATE_GAS_PER_BYTE` (1,530, the constant `DeployBase` gates with) per byte, inside the estimate
-    (`pq_verifiers.gate` already reads the estimate as regular plus state); before it the deposit is 200 per byte. An
-    estimate below `R × 1,530`: `FORK_NO_EIP8037`. The fixture and `R` are chosen so that no chain charging 200 per
-    byte reaches the bound. The built readers of state gas (`script/pqz/public_wraps_e2e.py`, by
-    `trace_transaction`) need a mined transaction, so they cannot be the gate; they stay the record after a deploy.
+  - **EIP-8037.** Two `eth_estimateGas` calls of one fixture creation at two runtime sizes, `R1` = 1,000 and `R2` =
+    4,000 bytes. The fixture is an init code that returns `R` zero bytes; its length and its count of non-zero bytes
+    are the same for both sizes, so the two calls have one calldata cost. The check is the slope
+    `(E2 − E1) / (R2 − R1)`: inside 1,400 to 1,700 gas per byte it passes, and outside, on either side, it is
+    `FORK_NO_EIP8037`. With EIP-8037 the code deposit is state gas at `STATE_GAS_PER_BYTE` (1,530, the constant
+    `DeployBase` gates with) and the estimate holds it (`pq_verifiers.gate` already reads the estimate as regular
+    plus state); before it the deposit is 200 per byte. Measured on anvil 1.9.0: 1,530.29 at `amsterdam`, 200.10 at
+    `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`).
+    - *Why a slope.* What a chain adds to every estimate cancels in the difference: the intrinsic and creation
+      cost, a charge on the calldata (an L2's data fee), a fixed pad. A chain without EIP-8037 whose estimates are
+      high for such a reason stays at its own per-byte figure and is refused. The window's width covers a client
+      whose estimate is a search result: a tolerance of 1.5 % on each estimate moves the slope by under 41. A chain
+      with another per-byte figure than 1,530 is refused, which agrees with `DeployBase`'s constant.
+    - *The sizes.* At 1,530 per byte the two creations total 1.74 M and 6.33 M gas (measured), far below 2^24. So
+      EIP-7825 plays no part, on a client that caps regular gas and on one that caps the whole transaction, and no
+      state-gas reservoir rule is reached. The slope, not either total, is compared.
+    - *The block.* Both estimates name the pinned block by its number. A node that refuses the block parameter
+      falls under KP-25.
+    - *Nethermind.* A task of the plan runs the same probe on the local Nethermind copy and records it in
+      `smartcontracts/evm/runs/` before the gate's code merges. A slope outside the window there goes to the owner
+      with its numbers; the window is not widened without the owner.
+
+    The built readers of state gas (`script/pqz/public_wraps_e2e.py`, by `trace_transaction`) need a mined
+    transaction, so they cannot be the gate; they stay the record after a deploy.
+  - **The senders.** The gate binds every entry that sends a transaction creating a contract of this repository on
+    an EVM chain:
+    - `deploy.sh evm`, a first deploy and a later generation (`UA_GEN_BOOK`, which has no chain step), and through
+      it `script/onchain/matrix.sh`, `mldsa_on_local.sh`, `mldsa_on_copy.sh`, `scripts/e2e-zether.sh` and
+      `scripts/e2e-public-wraps.sh`;
+    - the chain step run alone (`script/pq_verifiers.py`, as `script/onchain/mldsaalt.sh` runs it);
+    - the senders of `script/pqz/` (`e2e.py`, `public_wraps_e2e.py`);
+    - the groups of `script/onchain/` that broadcast (`run.sh`, `zether.sh`, `zetherpool.sh`, `pqzkeys.sh`,
+      `wraplimits.sh`, `rescue.sh`, `pq.py`, `sched.py`, `mldsa_on_pqz.py`) and any forge run under
+      `script/release.sh` that broadcasts;
+    - `script/deploy_pqchatstore.py` (`deploy`, `probe`, `local`);
+    - the harnesses that broadcast `script/Deploy.s.sol` on an anvil of their own: `scaas-node/tests/e2e.rs` and
+      `e2e_hedera.rs`, `clients/scaas-sdk/tests/common/anvil.rs`, `clients/pqchat-core/tests/common/chain.rs`,
+      `clients/pqvault-core/tests/e2e.rs`, `scaas-pqz-verifier/tests/anvil.rs`,
+      `smartcontracts/soroban/scripts/e2e-ua-portable-local.sh`.
+
+    An entry that sends several runs to one chain passes the gate once, before its first. The list was read at
+    `4fa40b72a` and the plan's first task completes it: the same scan also finds `docker/e2e.py`,
+    `pqz-core/nethermind/chain/e2e.py`, `clients/scaas-rpc/tests/anvil.rs`, `clients/scaas-sdk/tests/public_wraps.rs`
+    and `scaas-node/tests/e2e_ua_portable_soroban.rs`, each to be placed (a sender of a creation, or of calls only).
+    The node's and the clients' own senders (`scaas-node/src/submit.rs`, `scaas-rpc`) are not deploy entries unless
+    the scan finds a creation transaction in them. The list is then checked both ways by a test, as the selector
+    lists are: it scans the tree outside `legacy/` for an entry that broadcasts or sends a raw transaction to an EVM
+    chain, and fails on one that is neither on the list with the gate nor on the list of entries shown to send calls
+    only.
+  - **No sender runs before Amsterdam.** `deploy_pqchatstore.py local` starts its anvil at `amsterdam`, not
+    `cancun`, and `deploy_pqchatstore.py` refuses a chain whose declared fork is not `amsterdam` as `set-gate` does,
+    in place of sending after NET-EVM-0018's five checks. `forkcheck.py` keeps those checks as the backup
+    [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md) names; its check (4) runs cases on an anvil at an older fork,
+    which is that backup's own throwaway chain: no deploy runs it and it sends no release. The BUILT text of
+    [pqchat.md](../../contracts/pqchat.md) on the `cancun` gate changes with the build.
 - **KP-24. One rule on every EVM chain, none exempt.** The two keys `set-gate` passes without a profile file
   (`scaas-testnet`, `local-…-testnet`) get both live checks like every other chain. `set-gate` stays first: a chain
   whose declared fork is not `amsterdam` is still refused `FORKCHECK_SET_FORK` without a call.
-- **KP-25. Fail closed.** A check whose call a node refuses, or on which the nodes do not agree, refuses the run
-  under the same name, saying so. It never counts as passed, unlike `DeployBase._precompiles`, where a failed probe
-  call requires nothing.
+- **KP-25. Fail closed.** A check whose call a node refuses, the block parameter included, refuses the run under the
+  check's name, saying so. Each node's verdict comes from that node's own answers, and nodes are compared by
+  verdict, never by an estimate's number: two honest clients give different estimates at one block. Nodes whose
+  verdicts differ refuse the run. A check never counts as passed by default, unlike `DeployBase._precompiles`, where
+  a failed probe call requires nothing.
 
 `forkcheck.py` and `test/forkcheck/cases.json` hold no reusable case for either EIP (the facts above): both checks
-are new code beside `set-gate`, the first reusing the probe contract. A single contract deployed under
-[NET-EVM-0018](../../networks/evm.md#NET-EVM-0018) on a chain before Amsterdam does not pass through this gate; see
-§10 item 6.
+are new code beside `set-gate`, the first reusing the probe contract.
 
-Tests. Each on a local chain or over the counting RPC stub the sender's tests use, zero sends asserted on every
-refusal. A chain without EIP-2537 (anvil at a hardfork before Prague, under a local key): `FORK_NO_EIP2537`. A chain
-without EIP-8037 that has EIP-2537 (anvil at `osaka` under a local key, which `set-gate` takes as `amsterdam`):
-`FORK_NO_EIP8037`; this is also the declared Amsterdam chain that lacks one. A stub that answers as Amsterdam for the
-estimate and fails the probe rows: `FORK_NO_EIP2537`. A stub that errors on each call in turn: refused (KP-25).
-Positive control: a local anvil at `amsterdam` passes both and the deploy goes on. Mutants: each check removed; the
-exemption of the local and testnet keys restored; a failed call counted as passed; the bound lowered to the
-200-per-byte figure.
+Tests. Zero sends asserted on every refusal.
 
-**Zether (ruling 2).** KP-23 makes EIP-2537 present on every EVM deploy target that `deploy.sh evm` reaches, so
+- **Over the counting RPC stub** the sender's tests use, where no fork's opcodes take part, so each case has one
+  cause. Probe rows answered and a slope of 200: `FORK_NO_EIP8037` alone. A slope of 1,530 and the probe rows
+  failing: `FORK_NO_EIP2537` alone. A slope of 200 with both estimates raised by one large constant:
+  `FORK_NO_EIP8037` (a one-point bound would pass it). A slope above the window: `FORK_NO_EIP8037`. A slope of 1,530
+  with both estimates raised by one constant: passes. Two nodes whose estimates differ inside the window: passes.
+  Two nodes whose verdicts differ, a stub that errors on each call in turn, and one that refuses the block
+  parameter: refused (KP-25).
+- **On anvil, under a local key** (which `set-gate` takes as `amsterdam`, so this is also the declared Amsterdam
+  chain that lacks an EIP). At `osaka`: `FORK_NO_EIP8037` is named. That `FORK_NO_EIP2537` is not named there is
+  asserted only if the probe's creation passes `forkcheck.py`'s allow-list scan at `osaka`; if it does not, the
+  probe halts on an opcode and not on a precompile, and the single-name case is the stub's. At a hardfork before
+  Prague: both names. Positive control: anvil at `amsterdam`, with and without `--enable-tx-gas-limit`, passes both
+  and the deploy goes on.
+- **Per sender.** Each entry of KP-23's list refuses on the failing stub or on the `osaka` anvil with zero sends,
+  and passes at `amsterdam`; the completeness test of the list; `deploy_pqchatstore.py local` at `amsterdam`.
+- **Mutants.** Each check removed; the exemption of the local and testnet keys restored; a failed call counted as
+  passed; the window's lower bound lowered to 200; its upper bound removed; the slope replaced by the one-point
+  bound `E ≥ R × 1,530`; the verdicts' comparison replaced by the numbers'; the gate removed from one sender.
+
+**Zether (ruling 2).** KP-23 makes EIP-2537 present on every EVM deploy target, so
 Zether needs no declaration of its own. ARCH-POS-0046 is the Zether-specific name beside it, for a forge run that
-still meets a failing probe (a bare `forge script`, or a chain that changes between the gate and the forge step).
+still meets a failing probe (a bare `forge script` outside KP-23's entries, or a chain that changes between the gate
+and the forge step).
 
 - **KP-16. Derived, not listed.** Whether a chain has EIP-2537 is what the live probe answers. No list of chains or
   kinds exists for Zether, `disabledKinds` gains no Zether entry, and no deploy code reads the profile's `eip2537`,
@@ -334,9 +452,9 @@ refused by `_checkGen1Kinds`. KP-19: the existing `ZetherNoEip2537.t.sol`. Mutan
 
 **Status: BUILT data, unchanged by this spec.** The table is in [evm.md](../../networks/evm.md#pq-paths). In short: no
 row declares `pqPaths`; the SCaaS testnet stays on `ownPrecompiles` and the two flags, so its two deploy sets keep
-working; no row lists a Falcon precompile. The table's path column is the rule's result where a whole set deploys:
-a chain whose profile says `cancun` or `osaka`, or that has no profile file, takes no whole set at all
-(`FORKCHECK_SET_FORK`, `FORKCHECK_PROFILE`). Every profile with `eip2537: false` (Avalanche, Polkadot Hub) is one of
+working; no row lists a Falcon precompile. The table's path column is the rule's result where a deploy is taken:
+a chain whose profile says `cancun` or `osaka`, or that has no profile file, takes none
+(`FORKCHECK_SET_FORK`, `FORKCHECK_PROFILE`; [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)). Every profile with `eip2537: false` (Avalanche, Polkadot Hub) is one of
 those, so the fork gate refuses it before any Zether question. BNB Smart Chain has no `chain-profile.json` and lists
 no precompile; a `pqPaths` row for it deploys nothing until the chain serves the precompile, its profile file exists
 and says `amsterdam`, and the live checks of §3 and §7 pass there.
@@ -356,7 +474,10 @@ needs its own measured rows.
 
 Each has a default, already applied in the text above; the owner may override. A former item, whether
 NET-EVM-0006 and ruling 2 overlap, is closed by ruling 3: the fork gate, declared and live, makes EIP-2537 present on
-every EVM deploy target, and ARCH-POS-0046 is the Zether-specific name of that half.
+every EVM deploy target, and ARCH-POS-0046 is the Zether-specific name of that half. Another former item, whether
+ruling 3 ends [NET-EVM-0018](../../networks/evm.md#NET-EVM-0018)'s single-contract path, was no question:
+[ARCH-POS-0033](../../decisions/ARCH-POS-0033.md) superseded that path on 2026-11-30, and the gate binds every sender
+(KP-23).
 
 1. **A precompile SCaaS does not run.** The wrapper's constructor probes it with two rows only (one valid, one
    invalid); one that accepts more than `MlDsa.sol` or `FnDsa.sol` would be a forgery path. Default: the deploy
@@ -372,15 +493,9 @@ every EVM deploy target, and ARCH-POS-0046 is the Zether-specific name of that h
    probing an address because an EIP names it stays refused (`DRAFT_PROBE_UNAVAILABLE`). That would narrow
    [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069)'s "never a candidate" to rows without `pqPaths`, which
    only the owner can do; until then no rule text says it, and a row whose declared address is a Draft EIP's number
-   is not merged.
+   is refused by KP-2's check.
 4. **A flag set on a declaring row** is refused (KP-7) rather than ignored. Default: refused.
 5. **A declared kind that does not fit the chain's budget.** Default (KP-3): not installed, as built for every row
    today, and recorded in the deploy JSON. The alternative is to refuse the run by name, which would make `pqPaths`
    unusable on a chain whose `disabledKinds` holds a PQ kind (Base, OP, Arbitrum, Celo) unless the deploy also read
    that list. Recommended: the default.
-6. **A single contract under [NET-EVM-0018](../../networks/evm.md#NET-EVM-0018)** deploys on a chain before
-   Amsterdam, which ruling 3's "every EVM deploy target runs Amsterdam" does not allow when read alone. Default:
-   ruling 3 is applied to whole sets (`deploy.sh evm`), where `set-gate` already stands, and NET-EVM-0018 is left as
-   it is, with its own EIP-2537 requirement (NET-EVM-0006's Change of 2026-11-30). Recommended: the owner says
-   whether NET-EVM-0018 ends; on such a chain EIP-8037 cannot pass, so the live gate there would be a refusal of
-   every such deploy.

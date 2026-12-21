@@ -95,7 +95,7 @@ a = "–"
 name = "UA kinds: a declared path per PQ kind"
 specs = ["2026-12-21-pq-kind-path.md"]
 plans = []
-note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537; NET-EVM-0006's Change: EIP-2537 and EIP-8037 checked on the live chain. Spec written by Fable; one Fable review round (areas A, B) fixed, not re-reviewed; no plan yet"
+note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537; NET-EVM-0006's Change: EIP-2537 and EIP-8037 checked on the live chain. Spec written by Fable; one Fable review round (areas A, B) and its re-review R1 fixed, the R1 fixes not re-reviewed; no plan yet"
 
 [[feature.part]]
 name = "Profile, deploy, readers, live fork gate, Zether refusal"

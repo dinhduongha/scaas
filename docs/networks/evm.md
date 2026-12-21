@@ -336,7 +336,9 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   - **Validation** (`script/deploybook.py`, where `CHAIN_ROW_PRECOMPILES` is checked; refused by name,
     `CHAIN_ROW_PQ_PATHS`): a field that is not an object; a kind missing or a key that is no kind; a `path` that is
     not one of the kind's two; a `precompile` without its address or its `source`; a software path with an address;
-    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`.
+    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a declared address that
+    is a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`), until the owner rules on it
+    ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21).
   - **A run-time test profile** takes the same field under the confinement of
     [CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069), and the same validation: it never passes through the table,
     so the sender applies the table's check to it and `DeployBase` refuses the same cases on the profile it reads.
@@ -354,8 +356,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
     | `avalanche-testnet` | nothing listed | Falcon: Solidity; the three ML-DSA kinds in `disabledKinds` | `false` |
     | `bsc-*`, `gnosis-*`, `polygon-*`, `opbnb-*`, `etc-*`, `hedera-*` | nothing listed | no `chain-profile.json` | not declared |
 
-    The path column is what the rule gives where a whole set deploys. A chain whose profile says `cancun` or `osaka`,
-    or that has no profile file, takes no whole set ([NET-EVM-0006](#NET-EVM-0006)); every profile with
+    The path column is what the rule gives where a deploy is taken. A chain whose profile says `cancun` or `osaka`,
+    or that has no profile file, takes none ([NET-EVM-0006](#NET-EVM-0006)); every profile with
     `eip2537: false` is one of them. The SCaaS testnet's row stays as it is: one chain carries two deploy sets there, which a declared path per kind
     would fix to one. A `pqPaths` row for a chain that serves one ML-DSA precompile (the owner's example is BNB Smart
     Chain with ML-DSA-65) waits for that chain to serve it, for its `chain-profile.json` at `amsterdam`, and for the deploy's
@@ -458,21 +460,30 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
 - **The declared fork is not enough.** The built gate (`script/forkcheck.py set-gate`, `FORKCHECK_SET_FORK`) reads
   the profile's `evmFork` only and passes `scaas-testnet` and `local-…-testnet` without a profile file. A chain can
   declare Amsterdam and lack one of its EIPs: the SCaaS testnet runs Amsterdam without EIP-7954.
-- **Two live checks, before any transaction.** Every `deploy.sh evm` run of a whole set, after `set-gate` and before
-  the chain step's first send, by zero-send calls at one pinned block over the node list
-  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). EIP-2537 (BLS12-381): the BLS12-381 rows of
-  `script/UAPrecompileProbe.sol`, by an `eth_call` with no `to`; not passed is `FORK_NO_EIP2537`. EIP-8037 (state
-  gas): the `eth_estimateGas` of the creation of a fixed fixture of `R` runtime bytes, which a chain with EIP-8037
-  puts at `R × 1,530` or more (the code deposit as state gas) and a chain before it far below (200 per byte); below
-  the bound is `FORK_NO_EIP8037`.
+- **Two live checks, before any transaction of the run**, by zero-send calls at one pinned block over the node
+  list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). Both always run, and a refusal names each that failed.
+  - EIP-2537 (BLS12-381): the BLS12-381 rows of `script/UAPrecompileProbe.sol`, by an `eth_call` with no `to`; not
+    passed is `FORK_NO_EIP2537`.
+  - EIP-8037 (state gas): two `eth_estimateGas` calls of one fixture creation, at 1,000 and at 4,000 runtime bytes,
+    with one calldata cost. The slope between them, in gas per runtime byte, must be inside 1,400 to 1,700; outside,
+    on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
+    byte, and its estimate holds it; a chain before it charges 200. What a chain adds to every estimate cancels in
+    the slope. Both creations total far below 2^24 gas, so EIP-7825 plays no part. Measured on anvil 1.9.0: 1,530.29
+    at `amsterdam`, 200.10 at `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`); the same
+    probe on Nethermind is a task of the plan.
+- **Every sender.** The gate is not `deploy.sh evm`'s alone: it binds every entry that sends a transaction creating
+  one of these contracts on an EVM chain, the chain step run alone, the scripts of `script/pqz/` and
+  `script/onchain/`, `deploy_pqchatstore.py` and the test harnesses that broadcast on an anvil of their own included
+  (the list and its completeness test: the spec's KP-23). No sender runs on a chain before Amsterdam
+  ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), which superseded [NET-EVM-0018](#NET-EVM-0018)):
+  `deploy_pqchatstore.py`'s own local gate moves from `cancun` to `amsterdam`.
 - **One rule on every EVM chain.** The SCaaS testnet and the local chains get both checks; no key is exempt.
-- **Fail closed.** A call a node refuses, or nodes that do not agree, refuse the run under the same name.
+- **Fail closed.** A call a node refuses refuses the run under the check's name. Nodes are compared by each node's
+  verdict, never by an estimate's number, and verdicts that differ refuse the run.
 - **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
   `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe
   ([zether.md](../contracts/zether.md#zether-no-eip2537)). The Change of 2026-11-30 above is unchanged, and this is
   its deploy check, no longer PLANNED without a spec.
-- A single contract under [NET-EVM-0018](#NET-EVM-0018) does not pass through `deploy.sh evm`; whether this Change
-  ends that path is open with the owner (the spec's §10 item 6).
 **Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
 target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
 **Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md); the plugin BUILT; the deploy side BUILT on
@@ -543,8 +554,9 @@ release's creation as one transaction, not real receipts, measured on branch `go
 `test_releaseGasPerKind`, `test_everyKindsReleaseFitsTwoHundredMillion`): regular gas (the frame's `gasTotalUsed` × 64/63) and
 EIP-8037 state gas (the code deposit at 1,530 per byte and the new account), their total, and that total × 1.05
 (the explicit gas limit `deploy.sh` sends, [NET-EVM-0011](#NET-EVM-0011)), the gas the transaction asks of the block. The factory's `deployTokenImplementation`
-adds its own frame and a slot or two. A kind fits when regular × 1.05 < 2^24 (EIP-7825) and total × 1.05 ≤ 200,000,000. Anvil's
-own `gasUsed` does not charge EIP-8037, so it says nothing here; the one run over a real client (the SCaaS testnet, Nethermind, the pre-round
+adds its own frame and a slot or two. A kind fits when regular × 1.05 < 2^24 (EIP-7825) and total × 1.05 ≤ 200,000,000. Anvil 1.8.5's
+own `gasUsed` did not charge EIP-8037, so it said nothing here (anvil 1.9.0 charges the code deposit at 1,530 per byte in
+its estimate and its receipt, `smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`; the releases are not measured again on it); the one run over a real client (the SCaaS testnet, Nethermind, the pre-round
 sizes, `runs/2026-10-31-fs3-t13-pqz-7622-public-rpc.txt`) gave `UARegistry` 58.1 M, `NormalToken` 61.1 M, `WrappedPqzToken` 96.5 M.
 
 | Kind (contract) | Runtime | Init | Deploy gate need | Regular | State | Total | Total × 1.05 | 200 M block |
