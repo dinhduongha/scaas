@@ -193,18 +193,23 @@ def read_init(at, gas, data):
     return stub + data
 
 
-def reading(call, tag, at, data, gas):
-    """`PqUA.callBool`'s reading of one call of `at` under `gas` (read_init's STATICCALL): success, exactly 32 bytes,
-    the word 1; anything else (a revert, another length, another word) is 0. A node that fails is no answer (NodeFail
-    upstream)."""
+def answer(call, tag, at, data, gas):
+    """`PqUA._answer` of one call of `at` under `gas` (read_init's STATICCALL): the word when the call succeeds with
+    exactly 32 bytes, else 2 (a revert, another length). A node that fails is no answer (NodeFail upstream)."""
     try:
         r = call("eth_call", [{"data": "0x" + read_init(at, gas, data).hex(), "gas": hex(READ_GAS)}, tag])
     except Rpc as e:
         if is_revert(e.err):
-            return 0
+            return 2
         raise
     r = F.data(r)[4:]  # past 0x and the leading zero byte
-    return int(len(r) == 64 and int(r, 16) == 1)
+    return int(r, 16) if len(r) == 64 else 2
+
+
+def reading(call, tag, at, data, gas):
+    """`PqUA.callBool`'s reading (KP-22's edge rows): 1 on the word 1, anything else (a revert, another length, another
+    word) 0."""
+    return int(answer(call, tag, at, data, gas) == 1)
 
 
 def flags(env):
@@ -370,7 +375,8 @@ def declared_kind(call, tag, frm, j, cand):
     k["there"] = has_code(call, at, tag)
     if k["there"]:
         valid, bad = probe_rows(j)
-        ok = reading(call, tag, cand, valid, gas) == 1 and reading(call, tag, cand, bad, gas) == 0
+        # review V-4: as the constructor's `PqUA.probe`, exactly the word 1 then exactly the word 0
+        ok = answer(call, tag, cand, valid, gas) == 1 and answer(call, tag, cand, bad, gas) == 0
         k["sim"] = "ok" if ok else REVERT
     else:
         k["sim"] = simulate(call, tag, frm, init, at)

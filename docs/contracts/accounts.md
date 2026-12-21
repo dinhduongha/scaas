@@ -1226,8 +1226,9 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
     has one). The rows cannot prove two acceptance sets equal: the cost named in
     [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) stands.
   - **Fail closed per kind.** The chain step simulates the creation of each declared wrapper that is still missing,
-    and calls the two probe rows at the declared address for a wrapper that is already there; a revert or a wrong
-    answer refuses the run, `PQ_PROBE_FAILED <kind>`, with nothing sent. After a failed check the deploy never moves
+    and calls the two probe rows at the declared address for a wrapper that is already there, read as the wrapper's
+    constructor reads them (`PqUA.probe`: exactly the 32-byte word 1 on the valid row, then exactly the word 0 on the
+    invalid one); a revert or a wrong answer refuses the run, `PQ_PROBE_FAILED <kind>`, with nothing sent. After a failed check the deploy never moves
     that kind to its software path, never tries another address and never installs a registry that lacks the kind
     for that reason ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The remedy is a change of the profile, a
     reviewed commit. Kinds are independent: a profile with `mldsa65` on `precompile` and `mldsa44` and `mldsa87` on

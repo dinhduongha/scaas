@@ -36,4 +36,10 @@ TASKS["21"] = [
         py("test_pq_verifiers.py", "code_read_strict"),
         "in code_read_strict",
     ),
+    (
+        "v4-invalid-probe-read-as-reading",
+        [(_PV, "and answer(call, tag, cand, bad, gas) == 0", "and reading(call, tag, cand, bad, gas) == 0")],
+        py("test_pq_verifiers.py", "present_wrapper_probe_exact"),
+        "in present_wrapper_probe_exact",
+    ),
 ]

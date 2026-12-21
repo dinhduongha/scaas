@@ -575,6 +575,27 @@ def declared_wrapper_present():
         assert (want in (err or "") if want else err is None) and sends == [0] and sims == [0], (want, err, sends, sims)
 
 
+def present_wrapper_probe_exact():
+    """Review V-4 (KP-4, KP-10, ARCH-POS-0044): a present wrapper's two probe rows are read as its constructor reads them
+    (`PqUA._answer`: success, exactly 32 bytes, the word): the valid row exactly 1, then the invalid row exactly 0. Each
+    bad answer alone (on the invalid row: a revert, empty, the word 2, 64 bytes; on the valid row: 64 bytes whose first
+    word is 1) is PQ_PROBE_FAILED, zero sends, both families; right on both: present, nothing sent."""
+    for j, name, a in ((1, "mldsa65", DECL), (3, "fndsa512", DECLF)):
+        valid, bad = P.probe_rows(j)
+        for row, ans in (
+            (bad, REVERTED),
+            (bad, {"result": "0x"}),
+            (bad, WORD(2)),
+            (bad, {"result": "0x" + "00" * 64}),
+            (valid, {"result": "0x" + "00" * 31 + "01" + "00" * 32}),
+        ):
+            n = Node(Chain(code=[daddr(j, a)], answers={a: standin(j, wrong={row: ans})}))
+            err, sends, sims = go([n], penv(paths(**{name: a})))
+            assert err and f"PQ_PROBE_FAILED {name}" in err and sends == [0], (name, row == bad, ans, err, sends)
+        err, sends, _ = go([Node(Chain(code=[daddr(j, a)], answers={a: standin(j)}))], penv(paths(**{name: a})))
+        assert err is None and sends == [0], (name, err, sends)
+
+
 def declared_majority():
     """ARCH-POS-0015 under --rpc-agree, three nodes (A-9): the code read and the edge calls are each node's, and the
     strict majority's answer decides: code on one node passes, on two refuses; an edge answer wrong on one node passes,
@@ -691,6 +712,7 @@ CASES = (
     declared_edge_rows,
     declared_flags_refused,
     declared_wrapper_present,
+    present_wrapper_probe_exact,
     declared_majority,
     profile_checked_before_reads,
     deploy_sh_profile_checked,
