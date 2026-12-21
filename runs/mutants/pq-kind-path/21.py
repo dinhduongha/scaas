@@ -2,6 +2,7 @@
 # Task 21 (the review's fixes, scratchpad STATUS rows V-1 to V-8 and the P3 rows): one mutant per new check, each killed
 # by its offline test.
 _PV = f"{S}/pq_verifiers.py"
+_FG = f"{S}/fork_live_gate.py"
 TASKS["21"] = [
     (
         "v1-nodes-not-bound",
@@ -21,5 +22,11 @@ TASKS["21"] = [
           '    run(nodes, key, agree, pair=None if "--fork-gate-passed" in a else fork_gate(nodes, key, agree, chain, block0))')],
         py("test_pq_verifiers.py", "cli_alone_gated"),
         "in cli_alone_gated",
+    ),
+    (
+        "v2-unidentified-votes",
+        [(_FG, "                asked[i] = _unidentified\n", "                pass\n")],
+        py("test_fork_live_gate.py", "unidentified_node_no_verdict"),
+        "in unidentified_node_no_verdict",
     ),
 ]

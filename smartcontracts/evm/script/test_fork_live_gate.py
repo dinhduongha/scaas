@@ -186,6 +186,18 @@ def another_chain_refused():
     assert run([GateNode()], False, 31337, T.B0)[0] == "ok"
 
 
+def unidentified_node_no_verdict():
+    """Review V-2 (KP-25, ARCH-POS-0015): under --rpc-agree with a chain named, a node whose chain id or block 0 read
+    fails gives no verdict and no block number; the denominator stays the whole list. Three nodes, one passing and shown
+    on the chain, one passing whose identity read fails (each read alone), one in error: refused by both names; the same
+    three with the second identified: passes (positive control)."""
+    err = lambda: GateNode(fail=["eth_estimateGas", "eth_call"])  # noqa: E731
+    for fail in (["eth_chainId"], ["eth_getBlockByNumber"]):
+        r, line = run([GateNode(), GateNode(fail=fail), err()], True, 31337, T.B0)
+        assert r == f"{G.NO_2537} {G.NO_8037}", (fail, line)
+    assert run([GateNode(), GateNode(), err()], True, 31337, T.B0)[0] == "ok"
+
+
 def probe_artifact_missing():
     """An out directory without the probe's artifact: FORK_GATE_PROBE_MISSING, never a pass, nothing asked."""
     d = tempfile.mkdtemp()
@@ -358,6 +370,7 @@ CASES = (
     failover_never_next,
     agreement_by_verdict,
     another_chain_refused,
+    unidentified_node_no_verdict,
     probe_artifact_missing,
     anvil_cases,
     deploy_sh_cases,

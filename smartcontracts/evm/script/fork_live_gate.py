@@ -13,7 +13,8 @@ node answers the whole gate and a call it fails refuses the run under that check
 `--rpc-agree`, each node a verdict per check from its own answers (a failed call: none), a check passing only on a strict
 majority of "passes" among the listed nodes, at the block number a strict majority reaches; verdicts compared, never an
 estimate's number. With `--chain` and `--block0`, a node reporting another chain is refused (FORK_GATE_CHAIN) before either
-check. No exemption: every chain key is gated alike (the module takes no key). It sends nothing.
+check; under `--rpc-agree` a node whose chain read fails gives no verdict and no block number (the list stays the
+denominator). No exemption: every chain key is gated alike (the module takes no key). It sends nothing.
 The probe's creation code is read from the forge artifact of script/UAPrecompileProbe.sol in the caller's out directory
 (FOUNDRY_OUT, default out; deploy.sh exports out/release); a missing artifact is FORK_GATE_PROBE_MISSING. It builds
 nothing: each entry builds the probe into that directory first (`build_probe`), or calls `entry`, which does it.
@@ -137,11 +138,17 @@ def _same_chain(node, chain, block0):
     return cid == int(chain) and b0 == block0.lower()
 
 
+def _unidentified(method, params):
+    """A node whose chain read failed, under --rpc-agree: it answers nothing (no block number, no verdict)."""
+    return {"error": {"message": "the node's chain read failed: no verdict", "transport": True}}
+
+
 def gate(nodes, sender, agree=False, chain=None, block0=None, out=None):
     """The gate over `nodes` (callables method, params -> JSON-RPC answer). Returns the pass line; raises Refused."""
     if not nodes:
         raise Refused(f"{NO_2537} {NO_8037}: no node")
     code = probe_code(out)
+    nodes = list(nodes)
     asked = nodes if agree else nodes[:1]  # failover: one node answers the whole gate, the next is never asked
     if chain is not None:
         for i, n in enumerate(asked):
@@ -152,6 +159,8 @@ def gate(nodes, sender, agree=False, chain=None, block0=None, out=None):
                 )
             if same is None and not agree:
                 raise Refused(f"{NO_2537} {NO_8037}: the node failed the chain read (failover: the next is not asked)")
+            if same is None:  # review V-2: not shown on the chain, no vote; the list stays the denominator
+                asked[i] = _unidentified
     if agree:
         try:
             number = F.majority_number(nodes, "eth_blockNumber", [])
