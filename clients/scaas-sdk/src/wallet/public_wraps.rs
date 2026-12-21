@@ -1059,11 +1059,23 @@ impl Wallet {
                             with_address("versionOf(address)", &t),
                         )
                         .await?;
-                        let (Some(kind), Some(version)) = (arg(&v, 0), arg(&v, 1)) else {
+                        let (Some(kind), Some(_)) = (arg(&v, 0), arg(&v, 1)) else {
                             return Err(bad(&at, "versionOf"));
                         };
-                        // review C-8: version 0 is no token of this factory, never "no pool"
-                        if version == 0 {
+                        // review C-8, R1-1: "made here" by the factory's record (`infoOf(token).contractClass`, 0 for an
+                        // address it never made), never by the version (`createTokenUnregistered` makes kinds 0 and 1 at
+                        // version 0)
+                        let info = view(
+                            pool,
+                            &at,
+                            factory.into(),
+                            with_address("infoOf(address)", &t),
+                        )
+                        .await?;
+                        let Some(class) = arg(&info, 2) else {
+                            return Err(bad(&at, "infoOf"));
+                        };
+                        if class == 0 {
                             return Ok(None);
                         }
                         // review E-2: the confidential kinds 2–5 and the regulated confidential kinds 10–13 declare `poolOn()`
@@ -1236,7 +1248,9 @@ impl Wallet {
                     let op = row.op.clone();
                     ops.push(op.clone());
                     send(&sdk, row).await;
-                    if state::row(&sdk, &op).await?.state != "sent" {
+                    // review R1-2: a broadcast every endpoint refused is not sent: no receipt wait
+                    let r = state::row(&sdk, &op).await?;
+                    if r.state != "sent" || r.detail == "BroadcastRejected" {
                         return Err(SdkError::PublicWrapsUnfinished);
                     }
                     let id = tx;

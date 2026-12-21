@@ -179,6 +179,13 @@ struct S {
     pool_on_calls: usize,
     /// this endpoint refuses every send and fails every receipt read (it never sees the transaction; another endpoint does)
     deaf: bool,
+    /// `infoOf(POOL_TOKEN).contractClass` (0: not a record of this factory)
+    token_class: u16,
+    /// review R1-3: the SDK's store, read at each `eth_sendRawTransaction` (whether a public-wraps row is written yet)
+    store: Option<Arc<MemoryStore>>,
+    rows_at_send: Vec<bool>,
+    /// review R1-2: the receipt reads made
+    receipt_reads: usize,
 }
 
 impl Default for S {
@@ -205,6 +212,10 @@ impl Default for S {
             pool_on: Some(true),
             pool_on_calls: 0,
             deaf: false,
+            token_class: 1,
+            store: None,
+            rows_at_send: vec![],
+            receipt_reads: 0,
         }
     }
 }
@@ -246,6 +257,15 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
     Arc::new(move |c: &mut Chain, r: &Value| {
         let mut s = s.lock().unwrap();
         let p = &r["params"];
+        match r["method"].as_str().unwrap_or_default() {
+            "eth_getTransactionReceipt" => s.receipt_reads += 1,
+            "eth_sendRawTransaction" => {
+                if let Some(st) = s.store.clone() {
+                    s.rows_at_send.push(row_written(&st));
+                }
+            }
+            _ => {}
+        }
         match r["method"].as_str().unwrap_or_default() {
             // a transport failure stays the fake's own
             "eth_call" if c.sim_down => return None,
@@ -357,6 +377,20 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
             }
             if data.starts_with(&sel("infoOf(address)")) {
                 let wrap = a20(&format!("0x{}", &data[34..74]));
+                if wrap == a20(POOL_TOKEN) {
+                    let (k, v) = s.token_version;
+                    let class = u128::from(s.token_class);
+                    return ok(format!(
+                        "0x{}{}{}{}{}{}{}",
+                        wa(&wrap),
+                        w(0),
+                        w(class),
+                        w(k.into()),
+                        w(v.into()),
+                        w(7),
+                        w(1)
+                    ));
+                }
                 let i = (0..6).find(|i| s.places[*i] == wrap)?;
                 let creator = s.creator.clone().unwrap_or_else(|| wa(&a20(FACTORY)));
                 return ok(format!(
@@ -537,10 +571,28 @@ fn chain_profile(rpc: Vec<String>, policy: scaas_rpc::Policy) -> ChainProfile {
     }
 }
 
+/// Whether the SDK's operation state in `st` holds a public-wraps row (read without awaiting: the memory store answers at once).
+fn row_written(st: &Arc<MemoryStore>) -> bool {
+    use scaas_sdk::vault::SecureStore;
+    use std::future::Future;
+    let mut f = std::pin::pin!(st.get("sdk.state".into(), String::new()));
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    match f.as_mut().poll(&mut cx) {
+        std::task::Poll::Ready(Ok(Some(i))) => {
+            String::from_utf8_lossy(&i.bytes).contains("createPublicWraps")
+        }
+        _ => false,
+    }
+}
+
 async fn open_sdk(p: ChainProfile) -> (Arc<Sdk>, String) {
+    open_sdk_with(p, MemoryStore::new()).await
+}
+
+async fn open_sdk_with(p: ChainProfile, store: Arc<MemoryStore>) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![p],
-        store: MemoryStore::new(),
+        store,
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
@@ -1661,7 +1713,43 @@ async fn pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token() {
     }
     let foreign = S {
         token_version: (0, 0),
+        token_class: 0,
         ..S::default()
     };
     assert_eq!(pool_read(foreign).await, (Err("Argument".into()), 0));
+    // review R1-1: a plain wrap made by `createTokenUnregistered` is this factory's record at version 0: no pool, no call
+    let plain = S {
+        token_version: (1, 0),
+        ..S::default()
+    };
+    assert_eq!(pool_read(plain).await, (Ok(None), 0));
+}
+
+/// Review R1-3 (CLI-SDK-0009): each send's operation row is in the SDK's store before its transaction is broadcast; R1-2: a
+/// broadcast every endpoint refuses is `PublicWrapsUnfinished` at once, with no receipt read.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_row_is_written_before_the_broadcast_and_a_refused_one_waits_for_no_receipt() {
+    let (c, s, u) = chain(S::default()).await;
+    let store = MemoryStore::new();
+    s.lock().unwrap().store = Some(store.clone());
+    let (sdk, seed) =
+        open_sdk_with(chain_profile(vec![u], scaas_rpc::Policy::Failover), store).await;
+    go(&sdk, &seed, WrapKind::Zether).await.unwrap();
+    assert_eq!(s.lock().unwrap().rows_at_send, [true], "written ahead");
+    assert_eq!(sent(&c).len(), 1);
+    let (_, s, u) = chain(S {
+        deaf: true,
+        ..S::default()
+    })
+    .await;
+    let (sdk, seed) = open_sdk(chain_profile(vec![u], scaas_rpc::Policy::Failover)).await;
+    assert_eq!(
+        code(go(&sdk, &seed, WrapKind::Zether).await),
+        "PublicWrapsUnfinished"
+    );
+    assert_eq!(
+        s.lock().unwrap().receipt_reads,
+        0,
+        "no receipt wait after a refused broadcast"
+    );
 }

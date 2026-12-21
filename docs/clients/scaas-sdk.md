@@ -478,8 +478,9 @@ takes no `pool` (`Argument`). A request with `auditorMode` not 0, the default or
 carries the review line `warning` = `AUDITOR_BLIND_TO_POOL` in the prepared operation, decided from the request alone.
 `Wallet::pool_on(chain, token)` reads a token's pool (PWR-0002; owner 2026-12-20): the chain profile's factory's
 `versionOf(token)` gives the kind, then, for kinds 2–5 and the regulated confidential kinds 10–13, `poolOn()` at the
-same final block; `None` (no call) for a kind with no pool; a token of no factory (version 0) is `Argument` (review E-2,
-C-8). A failed read is its error, never "off" (`tests/public_wraps.rs` `pool_read_always_on_a_pool_kind`,
+same final block; `None` (no call) for a kind with no pool; an address the factory has no record of
+(`infoOf(token).contractClass` 0) is `Argument` (review E-2, C-8, R1-1). The version decides nothing: a plain token
+made by `createTokenUnregistered` (kinds 0 and 1) is the factory's record at version 0, and answers `None`. A failed read is its error, never "off" (`tests/public_wraps.rs` `pool_read_always_on_a_pool_kind`,
 `pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token`).
 
 **Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch

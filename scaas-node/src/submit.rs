@@ -1075,7 +1075,11 @@ impl Submitter {
                 return match self.pw_live(&w).await {
                     Ok(Some(why)) => self.pw_wait(&w, why).await,
                     Ok(None) => self.fail(&w, reason).await,
-                    Err(e) => self.requeue(&w, e).await,
+                    // review R1-4: rows unread may hide a live send: an uncounted put-back, never toward `dead`
+                    Err(e) => {
+                        self.pw_wait(&w, format!("{PUBLIC_WRAPS_PENDING}: {e}"))
+                            .await
+                    }
                 };
             }
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
@@ -1841,7 +1845,12 @@ impl Submitter {
         };
         let rows = match st.sends(&self.cfg.chain_key(), &tie).await {
             Ok(r) => r,
-            Err(e) => return self.requeue(&w, format!("send rows unread: {e}")).await,
+            // review R1-4: rows unread may hide a live send: an uncounted put-back
+            Err(e) => {
+                return self
+                    .pw_wait(&w, wait(&[], format!("send rows unread: {e}")))
+                    .await
+            }
         };
         let sends: Vec<String> = rows.iter().filter_map(|r| r.tx_hash.clone()).collect();
         if let Some(r) = rows.iter().find(|r| r.state.is_live()) {
@@ -12710,6 +12719,38 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let (st, e) = pw_last(&o);
         assert!(
             st == "dead" && !e.starts_with(PUBLIC_WRAPS_PENDING),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| f.sends), 1);
+    }
+
+    /// Review R1-4 (PWR-0014 step 4): a guard refusal of a job whose send rows cannot be read (the store's job table gone)
+    /// is an uncounted put-back under `PUBLIC_WRAPS_PENDING`, never `dead` and never a counted attempt: a send may be live.
+    #[tokio::test]
+    async fn a_guard_refusal_with_unread_send_rows_waits_uncounted() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, _) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1);
+        drop(s);
+        let mut off = l.cfg.clone();
+        off.params.insert(
+            "relay_unsigned_public_wraps".into(),
+            toml::Value::Boolean(false),
+        );
+        let (mut s, o) = l.start_cfg(off, vec![pw_job(7)]).await;
+        let db =
+            sqlx::SqlitePool::connect(&format!("sqlite://{}", l.dir.join("node.db").display()))
+                .await
+                .unwrap();
+        sqlx::query("ALTER TABLE job RENAME TO job_gone")
+            .execute(&db)
+            .await
+            .unwrap();
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING) && e.contains("send rows unread"),
             "{st}: {e}"
         );
         assert_eq!(l.pw(|f| f.sends), 1);
