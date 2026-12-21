@@ -233,6 +233,8 @@ Arm B produced no proof. It stopped at wall 1; walls 2 and 3 were read from the 
 - **Security at the set's `q`.** Under LaBRADOR's rank rule (estimator, `q = 61275424977257`, κ = 1…5): BKZ β 339,
   core-SVP 2^99.0, MATZOV 2^126.0–2^127.4 [measured].
 
+- **Closed at the estimate (owner 2026-12-22).** Arm B is not built further: debugging the port of LaBRADOR to 2^46−635 (§3.1) would not move the verifier wall, which is LaBRADOR's fixed recursion in both arms. The figures in this section stay [estimate].
+
 ## 4. What either arm would change
 
 | Item | Arm A | Arm B |
