@@ -168,6 +168,22 @@ def loads(text):
     return json.loads(text, object_pairs_hook=_pairs)
 
 
+def runtime_profile_text(text):
+    """Review A-4, D-4: a run-time profile's text (PQ_TEST_PROFILE's content) read and checked, for every reader of it: an
+    empty text is no profile (None); any other that is no JSON object is PQ_PROFILE_JSON (it was dropped silently, the
+    flags deciding); an object goes through `runtime_profile`. Returns the object."""
+    if not text.strip():
+        return None
+    try:
+        p = loads(text)
+    except ValueError:
+        p = None
+    if not isinstance(p, dict):
+        raise BookError("PQ_PROFILE_JSON: the run-time profile is not a JSON object")
+    runtime_profile(p)
+    return p
+
+
 def runtime_profile(p):
     """A run-time profile (PQ_TEST_PROFILE): keyed to one chain by its genesisHash, 32 bytes of 0x-hex, else
     PQ_PROFILE_GENESIS (a profile with an empty or short one matches no chain and would be dropped silently, the flags
@@ -496,12 +512,7 @@ if __name__ == "__main__":
             f.write("\n")
     elif a[:1] == ["pq-paths"] and len(a) == 1:  # KP-2: the run-time profile's text on stdin (deploy.sh evm)
         try:
-            p = loads(sys.stdin.read())
-        except ValueError:
-            p = None  # no JSON object: no profile, as its readers take it
-        try:
-            if isinstance(p, dict):
-                runtime_profile(p)
+            runtime_profile_text(sys.stdin.read())
         except BookError as e:
             sys.exit(f"[deploy] FAIL {e}; nothing sent")
     elif a[:1] == ["pool-sink"] and len(a) in (3, 4):

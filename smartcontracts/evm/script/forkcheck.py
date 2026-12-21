@@ -280,8 +280,10 @@ def _retry_delay(after, attempt):
     try:
         d = float(after)
     except (TypeError, ValueError):  # absent, or an HTTP date: the backoff
+        d = None
+    if d is None or not 0.0 <= d < float("inf"):  # review A-5: nan, inf or negative is no number of seconds
         d = RETRY_BASE * 2**attempt
-    return min(max(d, 0.0), RETRY_CAP)
+    return min(d, RETRY_CAP)
 
 
 def _post(url, method, params, timeout=30):

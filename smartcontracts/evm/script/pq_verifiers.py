@@ -147,18 +147,13 @@ def declared(p):
 
 
 def check_runtime_profile(env):
-    """KP-2 for the sender: the run-time profile through deploybook's check before any read; a malformed declaration
-    (a repeated key included, read by deploybook.loads) is CHAIN_ROW_PQ_PATHS. A text that is no JSON object is left to
-    `profile` (no profile, as before)."""
+    """KP-2 for the sender: the run-time profile through deploybook's check before any read (review A-4, D-4:
+    `runtime_profile_text`, deploy.sh's own): a text that is no JSON object is PQ_PROFILE_JSON, a genesisHash that is
+    not 32 bytes PQ_PROFILE_GENESIS, a malformed declaration (a repeated key included) CHAIN_ROW_PQ_PATHS."""
     try:
-        p = deploybook.loads(env.get("PQ_TEST_PROFILE_JSON") or "null")
-    except ValueError:
-        return
-    if isinstance(p, dict):
-        try:
-            deploybook.pq_paths(p, "run-time profile")
-        except deploybook.BookError as e:
-            raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
+        deploybook.runtime_profile_text(env.get("PQ_TEST_PROFILE_JSON") or "")
+    except deploybook.BookError as e:
+        raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
 
 
 def edge_file_rows(name):
@@ -381,9 +376,11 @@ def declared_kind(call, tag, frm, j, cand):
     else:
         k["sim"] = simulate(call, tag, frm, init, at)
     if k["sim"] == "ok":
-        k["edge"] = next(
-            (rid for rid, want, data in edge_file_rows(name) if reading(call, tag, cand, data, gas) != want), None
-        )
+        rows = edge_file_rows(name)
+        if {want for _, want, _ in rows} != {0, 1}:  # review E-2: no 1 row or no 0 row of the kind is no pass
+            k["edge"] = "(the edge file holds no 1 row and 0 row of the kind)"
+            return k
+        k["edge"] = next((rid for rid, want, data in rows if reading(call, tag, cand, data, gas) != want), None)
     return k
 
 

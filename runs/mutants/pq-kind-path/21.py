@@ -4,6 +4,7 @@
 _PV = f"{S}/pq_verifiers.py"
 _FG = f"{S}/fork_live_gate.py"
 _DB = f"{S}/deploybook.py"
+_FC = f"{S}/forkcheck.py"
 TASKS["21"] = [
     (
         "v1-nodes-not-bound",
@@ -48,5 +49,53 @@ TASKS["21"] = [
         [(_DB, '    if "pqPaths" in getattr(r, "dups", ()):', '    if False:')],
         py("test_deploybook.py"),
         "FAIL pq_paths_checked",
+    ),
+    (
+        "p3-e2-kind-without-rows-passes",
+        [(_PV, "        if {want for _, want, _ in rows} != {0, 1}:", "        if False:")],
+        py("test_pq_verifiers.py", "declared_kind_without_rows"),
+        "in declared_kind_without_rows",
+    ),
+    (
+        "p3-a5-nan-delay",
+        [(_FC, '    if d is None or not 0.0 <= d < float("inf"):', "    if d is None:")],
+        py("test_forkcheck.py", "rate_limit_retried"),
+        "FAIL rate_limit_retried",
+    ),
+    (
+        "p3-a4-non-json-profile-dropped",
+        [(_DB, '        raise BookError("PQ_PROFILE_JSON: the run-time profile is not a JSON object")',
+          "        return None")],
+        py("test_pq_verifiers.py", "profile_text_and_genesis_checked"),
+        "in profile_text_and_genesis_checked",
+    ),
+    (
+        "p3-d4-sender-genesis-unchecked",
+        [(_DB, "    runtime_profile(p)\n    return p\n", '    pq_paths(p, "run-time profile")\n    return p\n')],
+        py("test_pq_verifiers.py", "profile_text_and_genesis_checked"),
+        "in profile_text_and_genesis_checked",
+    ),
+]
+
+# V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's
+# binaries on PATH from the caller's environment
+_SDK = "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --test e2e fork_gate_refuses_osaka -- --ignored"
+_VER = (
+    "cd scaas-pqz-verifier && ../scripts/capped cargo test -j 2 --offline --locked --test anvil fork_gate_refuses_osaka"
+    " -- --ignored"
+)
+LOCAL_ONLY += ("21a",)
+TASKS["21a"] = [
+    (
+        "v8-sdk-harness-ungated",
+        [("clients/scaas-sdk/tests/common/anvil.rs", "            fork_gate(&rpc)?;\n", "")],
+        _SDK,
+        "an anvil at osaka passed the gate",
+    ),
+    (
+        "v8-verifier-harness-ungated",
+        [("scaas-pqz-verifier/tests/anvil.rs", "    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;\n", "")],
+        _VER,
+        "an anvil at osaka passed the gate",
     ),
 ]

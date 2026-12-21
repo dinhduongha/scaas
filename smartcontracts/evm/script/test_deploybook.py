@@ -520,7 +520,7 @@ def test_deployBook_holdsSinkPointer_perChainAndSet():
 def runtime_profile_keyed():
     """deploy.sh evm's `pq-paths` on the run-time profile: a genesisHash that is empty, missing or not 32 bytes of hex is
     refused PQ_PROFILE_GENESIS before forge (such a profile matches no chain and would be dropped silently, the flags
-    deciding); the 32-byte one passes; a text that is no JSON object stays no profile."""
+    deciding); the 32-byte one passes; a text that is no JSON object is PQ_PROFILE_JSON, an empty one no profile."""
     import subprocess  # noqa: PLC0415
 
     def cli(text):
@@ -541,7 +541,9 @@ def runtime_profile_keyed():
         assert rc != 0 and "PQ_PROFILE_GENESIS" in err and "nothing sent" in err, (g, rc, err)
     rc, err = cli(json.dumps({k: v for k, v in ok.items() if k != "genesisHash"}))
     assert rc != 0 and "PQ_PROFILE_GENESIS" in err, (rc, err)
-    assert cli("not json")[0] == 0
+    rc, err = cli("not json")  # review A-4: refused by name (it was no profile, the flags deciding)
+    assert rc != 0 and "PQ_PROFILE_JSON" in err, (rc, err)
+    assert cli("")[0] == 0  # no text: no profile
 
 
 def deploysend_rerun_start_fresh():

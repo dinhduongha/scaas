@@ -547,6 +547,26 @@ def declared_edge_rows():
         assert (err is None and sends == [1]) if ok else (err and "PQ_EDGE_FAILED mldsa65" in err), (ans.keys(), err)
 
 
+def declared_kind_without_rows():
+    """Review E-2 / A-3 / F-3 (KP-22, fail closed): a declared kind whose rows in the edge file lack a 1 row or a 0 row
+    (a truncated file, a kind renamed in one place) is PQ_EDGE_FAILED, zero sends; never installed on the probe alone."""
+    import tempfile  # noqa: PLC0415
+
+    held = P.EDGE_FILE
+    try:
+        for keep in (lambda r: r["kind"] != "mldsa65", lambda r: r["kind"] != "mldsa65" or r["expect"] == 1):
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+                json.dump({"rows": [r for r in EDGE if keep(r)]}, f)
+            P.EDGE_FILE = f.name
+            try:
+                err, sends, _ = go([Node(Chain(answers={DECL: standin(1)}))], penv(paths(mldsa65=DECL)))
+            finally:
+                os.remove(f.name)
+            assert err and "PQ_EDGE_FAILED mldsa65" in err and sends == [0], (err, sends)
+    finally:
+        P.EDGE_FILE = held
+
+
 def declared_flags_refused():
     """KP-7: MLDSA_PRECOMPILE or FNDSA_PRECOMPILE set (either value), or DEPLOY_SET, on a declaring profile:
     PQ_FLAG_WITH_PATHS before any simulation, zero sends; none set: the positive control above."""
@@ -649,6 +669,33 @@ def profile_checked_before_reads():
     assert err is None and sends == [1], err
 
 
+def profile_text_and_genesis_checked():
+    """Review A-4, D-4 (KP-2): the run-time profile's text, before any read: a non-empty text that is no JSON object is
+    PQ_PROFILE_JSON; a profile whose genesisHash is not 32 bytes of 0x-hex is PQ_PROFILE_GENESIS (it matched no chain and
+    was dropped, the flags deciding); zero calls each. Through deploybook.py pq-paths (deploy.sh's) alike."""
+    import subprocess  # noqa: PLC0415
+
+    good = json.loads(penv(paths(mldsa65=DECL))["PQ_TEST_PROFILE_JSON"])
+    for text, name in (
+        ('{"chainId": 31337,}', "PQ_PROFILE_JSON"),
+        ("[1]", "PQ_PROFILE_JSON"),
+        (json.dumps(dict(good, genesisHash="")), "PQ_PROFILE_GENESIS"),
+        (json.dumps(dict(good, genesisHash="0x1234")), "PQ_PROFILE_GENESIS"),
+    ):
+        n = Node(Chain(answers={DECL: standin(1)}))
+        err, sends, _ = go([n], {"PQ_TEST_PROFILE_JSON": text})
+        assert err and name in err and n.calls == [], (text, err)
+        r = subprocess.run(
+            [sys.executable, "-I", os.path.join(HERE, "deploybook.py"), "pq-paths"],
+            input=text,
+            capture_output=True,
+            text=True,
+        )
+        assert r.returncode != 0 and name in r.stdout + r.stderr, (text, r.stdout, r.stderr)
+    err, sends, _ = go([Node(Chain(answers={DECL: standin(1)}))], {"PQ_TEST_PROFILE_JSON": json.dumps(good)})
+    assert err is None and sends == [1], err
+
+
 def deploy_sh_profile_checked():
     """KP-2 in deploy.sh evm: the run-time profile (PQ_TEST_PROFILE's content, or PQ_TEST_PROFILE_JSON as a caller
     exported it) through deploybook's check before any forge run, in both arms of UA_GEN_BOOK: a duplicated key (forge
@@ -710,11 +757,13 @@ CASES = (
     declared_has_code,
     code_read_strict,
     declared_edge_rows,
+    declared_kind_without_rows,
     declared_flags_refused,
     declared_wrapper_present,
     present_wrapper_probe_exact,
     declared_majority,
     profile_checked_before_reads,
+    profile_text_and_genesis_checked,
     deploy_sh_profile_checked,
 )
 

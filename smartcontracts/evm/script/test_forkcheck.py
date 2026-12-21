@@ -497,6 +497,9 @@ def rate_limit_retried():
         assert a.get("result") == "0x1" and slept == [3.0], (a, slept)
         a = run([429], after="99999")
         assert a.get("result") == "0x1" and slept == [f.RETRY_CAP], (a, slept)
+        for bad in ("nan", "inf", "-5"):  # review A-5: no number of seconds, the backoff (time.sleep(nan) raised)
+            a = run([429], after=bad)
+            assert a.get("result") == "0x1" and slept == [f.RETRY_BASE], (bad, a, slept)
         a = run([429] * (f.RETRIES + 1))
         assert a["error"].get("transport") and plan["calls"] == f.RETRIES + 1, (a, plan)
         assert len(slept) == f.RETRIES and max(slept) <= f.RETRY_CAP, slept

@@ -18,7 +18,7 @@ TASKS["19"] = [
     ),
     (
         "profile-genesis-unchecked",
-        [(_DB, "                runtime_profile(p)\n", '                pq_paths(p, "run-time profile")\n')],
+        [(_DB, "    runtime_profile(p)\n    return p\n", '    pq_paths(p, "run-time profile")\n    return p\n')],
         py("test_deploybook.py"),
         "FAIL runtime_profile_keyed",
     ),
