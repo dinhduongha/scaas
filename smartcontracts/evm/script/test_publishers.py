@@ -27,6 +27,8 @@ GUARD, SHAPE, NONE, SIGNER = "the guard", "the env-shape check", "none", "signin
 EVM = "smartcontracts/evm/"
 INVENTORY = {
     EVM + "script/DeployBase.sol": GUARD,
+    # the env guard only: the hook check of a kind 3 / 5 release (PWR-0016, `WRAP_HOOKLESS`) is `DeployBase`'s alone; e2e.py
+    # publishes on a local chain from this tree's own artifacts, which carry the hooks (review D-5)
     EVM + "script/pqz/e2e.py": GUARD,
     EVM + "script/onchain/pq.py": SHAPE,
     "docker/e2e.py": SHAPE,

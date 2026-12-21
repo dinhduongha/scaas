@@ -3,7 +3,7 @@
 # Off-chain mode on Cloudflare or on Supabase: two independent deployment options
 
 Research of 2026-11-25 for the owner. **Nothing here is decided, specified, scheduled or built.** No build of an off-chain
-mode is decided (owner 2026-11-25: "Tôi chưa hề đề cập build ledger service", recorded in
+mode is decided (owner 2026-11-25: a ledger service build was never asked for, recorded in
 [2026-11-25-treekem-beyond-256.md](2026-11-25-treekem-beyond-256.md)); every design below is a proposal. Any SCaaS
 cryptographic code it names is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
@@ -79,7 +79,7 @@ Several Supabase documentation pages carried text addressed to AI agents (asking
 1. One **API service** reads and writes the store; no committee, no node set, no consensus.
 2. It authenticates **each record by its UA signature** (and nonce) with the contracts' own rules, **instead of JWT**.
 3. **Reads are open to anyone**, as on chain; the data are ciphertexts.
-4. **UAs register as on chain** ("UA cũng đăng ký như onchain"): the same registration records, rules and key formats as the EVM
+4. **UAs register as on chain** (owner 2026-11-25): the same registration records, rules and key formats as the EVM
    `UARegistry` ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007), [CTR-UA-0015](../contracts/accounts.md#CTR-UA-0015),
    [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)): PQ signing kinds ML-DSA-44/65/87, FN-DSA-512/1024, SLH-DSA-128s, `msig`,
    the passkey kind `webauthn-p256`, the classical and group kinds, KEM keys and their versions, kept in the store.
@@ -90,15 +90,13 @@ Several Supabase documentation pages carried text addressed to AI agents (asking
    records**, **state-only recovery** (a client recovers from what the service serves, verifying every signature itself), **one
    rule everywhere**.
 
-**The owner's messages of 2026-11-25 on this note** (relayed by the controller), verbatim with an English rendering:
+**The owner's directions of 2026-11-25 on this note** (relayed by the controller), in technical English:
 
-- "Vì sao phải dùng wasm, mà không dùng js/ts, mình đã có client js/ts rồi mà nhỉ? Supabase chọn ngôn ngữ phù hợp." (Why WASM
-  rather than JS/TS, when we already have a JS/TS client? For Supabase, choose the language that fits.) Hence §2.3: clientkeys is
+- WASM is not preferred over JS/TS, since a JS/TS client exists; for Supabase the language that fits is chosen. Hence §2.3: clientkeys is
   the default code on both targets; WASM from ua-rs is a fallback.
-- "Phần offchain không chỉ PqChat, mà cả PqVault." (The off-chain part is not only PqChat but PqVault too.) Hence parallel
+- The off-chain part covers PqVault as well as PqChat. Hence parallel
   PqChat and PqVault parts in §3 and §4.
-- "Bản Offchain có thể làm luôn cả contract Token, số dư .v.v." (The off-chain version could do the token contracts too,
-  balances and so on.) Hence §2.5 and a token part in §3 and §4, research only.
+- The off-chain version may also carry the token contracts, balances and the like. Hence §2.5 and a token part in §3 and §4, research only.
 
 Context read: [2026-11-24-offchain-ledger-backends.md](2026-11-24-offchain-ledger-backends.md) ("ledger note"; its §2 says what a
 database gives up against a chain, §5 maps PqChat and PqVault function by function, §6.4 sketches an anchor contract),
@@ -740,7 +738,7 @@ current speed (evm-bench is undated); every verify time in WASM; every cost figu
 
 ## Owner, 2026-11-25: an off-chain target is a special kind of chain
 
-"Offchain trên supabase, cloudflare được xem là 1 loại chain đặc biệt: nhanh, 1 node .v.v." Supabase and Cloudflare are
+Owner direction: off-chain on Supabase or Cloudflare is seen as a special kind of chain. Supabase and Cloudflare are
 each to be seen as **a special kind of chain**: fast, a single node. The controller's reading [I]: each fits the existing
 frame as a new family / chain profile (chain keys `<chain>-mainnet` / `<chain>-testnet`, a scaas-node adapter, an SDK chain
 profile, an ARCH-POS-0015 node list of one), with the same typed records and the same checks as every other chain. One point

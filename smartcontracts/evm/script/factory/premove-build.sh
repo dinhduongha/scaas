@@ -10,6 +10,8 @@
 # `forge build src` and the size gate. Written to <project root>/cache/test-fixtures/premove/premove.json (git-ignored,
 # inside fs_permissions): the commit, LIB, the library's init code, the linked factory's init code. The test fails by
 # name when the file is missing or names another commit. Re-anchoring PRE is the controller's (controller call 7).
+# PRE is a commit of branch public-wraps-build: the branch merges by a merge commit only, never a squash or a rebase, or
+# PRE becomes unreachable and every run that reaches test/v2 stops (review D-6).
 # UNAUDITED tooling.
 set -eu
 PRE=de29418f10ae2a47d35cbbd2c48d8ca28dda7dd9

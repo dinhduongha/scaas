@@ -641,8 +641,9 @@ ever. The first pool release of kinds 3 and 5 is **UNAUDITED** until an audit ro
 - Otherwise the encoded config of PWR-0009.
 
 Everything else is `initialize`'s, unchanged, and reverts the call: a registered SCaaS token with bit 6 `FORCE` or bit
-21 `MODERATE`. (`initialize`'s `UnderlyingInvalid`, no code at `U`, is not reachable through this entry: the hook has
-refused first.) Accepted as for any wrap, and disclosed by the wallet: SCaaS public kinds 0, 1, 8, 9; a fee charged
+21 `MODERATE`. (`initialize`'s `UnderlyingInvalid` for no code at `U` is not reached through this entry, the hook having refused
+first, except on a chain where an EOA delegated by EIP-7702 answers `decimals()`; the `FORCE` / `MODERATE` refusal
+above is `UnderlyingInvalid(U)` too; the SDK names it `UnderlyingRefused`, the node decodes it, review G-2 / E-8.) Accepted as for any wrap, and disclosed by the wallet: SCaaS public kinds 0, 1, 8, 9; a fee charged
 from the amount (the wrap credits the measured delta); an issuer that can freeze the reserve. Unsupported and
 undetectable at creation, as [CTR-TOK-0011](../../contracts/token-wrappers.md#CTR-TOK-0011) says: a fee on top, a rebasing
 underlying. **A fee on top is refused by the client, not warned of:** unwrap reverts on such an underlying and that
@@ -749,8 +750,8 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 | the verifier's `PRECOMPILE()` is not `0x…5caa0f01`, or its proof-system id is not one of the release's set | `NotPqz(pqz, psid)` |
 | a verifier is named; no precompile at `0x…5caa0f01`, or op 6 does not answer the release's `PqzSet.SELFTEST`; also an op 6 call starved of gas (`PqzSafety` unchanged, PWR-0015 re-confirms) | `SelfTestFailed(PQZ)` |
 | op 6 passes; the release's verifier carries the set's PQZH id at a set without `PQZH_VALUE` | `PqzhValueUnsupported()` |
-| op 6 passes; the release's verifier carries the PQZH id at a set with `PQZH_VALUE`, which is `n2048-kmax1024` only (the proof system is not PQZL) | `PublicWrapNeedsPqzl()` |
 | op 6 passes; the env's registry has no home for key kind `0x0142`, or its `0x0142` verifier is not of the release's set | `PublicWrapNeedsKeyKind(0x0142)` |
+| op 6 passes; the release's verifier carries the PQZH id at a set with `PQZH_VALUE`, which is `n2048-kmax1024` only (the proof system is not PQZL) | `PublicWrapNeedsPqzl()` |
 | op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 15 call |
 | op 6 passes; op 15 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force is not PQP-0051's complete one (every exported row of ops 8–12 and 14, a positive `poolSelftestGas`, and op 13's four positive prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`; [PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051)) | `PublicWrapNeedsPool()` |
 | the op 15 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
@@ -758,7 +759,8 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 | all present | the wrap is created, pool on |
 
 The order of the rows is the order of the checks; with two faults at once the earlier row's error is the one returned
-(no key kind and a set without a pool: `PublicWrapNeedsKeyKind`). For `ZETHER` the first eight rows hold with kind 3;
+(no key kind and a set without a pool: `PublicWrapNeedsKeyKind`; no key kind and a PQZH verifier at `n2048-kmax1024`:
+`PublicWrapNeedsKeyKind`, `PqzStateLib`'s order, review A-1). For `ZETHER` the first eight rows hold with kind 3;
 then, in the order of kind 3's checks:
 
 | State (kind 3) | Outcome |
@@ -769,8 +771,9 @@ then, in the order of kind 3's checks:
 | the pool builds; a key digest does not match (ZAP-0009) | ZAP-0009's error |
 | all present | the wrap is created, pool on |
 
-A starved read of `kindHome`, `verifierOf` or `PROOF_SYSTEM_ID()` gives `PublicWrapNeedsKeyKind` too, for either kind;
-the SDK confirms it at ample gas before it reports "not on this chain as it stands" (PWR-0015).
+A starved `PROOF_SYSTEM_ID()` read gives `PublicWrapNeedsKeyKind` too (kind 5); a starved `kindHome` or `verifierOf`
+read, a typed call, reverts with no data, which the SDK takes as out of gas and steps down (PWR-0013; review A-3).
+The SDK confirms a `PublicWrapNeedsKeyKind` at ample gas before it reports "not on this chain as it stands" (PWR-0015).
 
 With these:
 - **Op 6 is one word for the whole set**: it covers the set's PQZL and PQZH known answers together. A precompile that
@@ -844,8 +847,8 @@ underlying can still leave less than one wrap unit in the reserve, locked, as to
 <a id="PWR-0013"></a>**PWR-0013 — As many as the gas allows: the reserve, the cap and the senders' rules** (owner
 2026-12-04, §1 items 7 and 10). For `d` = 0, 2, 6 in turn `createPublicWraps` skips a wrap that exists, stops if
 `gasleft() < PUBLIC_WRAP_GAS`, and otherwise creates (PWR-0005 step 3). It never reverts for lack of gas between two
-creations; a call that creates nothing reverts (PWR-0005). For Zether one call normally creates the three, for PQZ a
-caller repeats (§2).
+creations; a call that creates nothing reverts (PWR-0005). At 2^24 a Zether call creates two and the next one (the
+built kind 3 creation measures 6,291,858 gas, its reserve 7,865,000), a PQZ call one (§2; review E-6).
 
 - **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each release of kinds 3 and 5, from the first
   pool release on, served by its declared view `publicWrapGas()` (PWR-0008). The factory reads it from the kind's latest
@@ -1133,7 +1136,7 @@ relay fee's inner call, under its relay-fee settings. That inner call runs the c
 names, at the lane's gas, so a send can end at its limit with no fee; the bounds are the namespace's grant, the gas
 breaker, and the payer's grief score once built. **The lane's gas cap, for the direct row:** `max_gas_per_tx` must
 be a little over one `publicWrapGas()` of the kind's latest release; the default 3,000,000 is below every creation
-(about 4 M before the pool, §2), and under one reserve the simulation reverts `PublicWrapGasLow` and the job is
+(the built creations measure about 6.3 M for kind 3 and more for kind 5, `publicWrapGas()` the reserve), and under one reserve the simulation reverts `PublicWrapGasLow` and the job is
 refused. A cap between one and three creations makes more sends per job. The pool field's `mode` (§3) does change the `mtxCreateToken` job's `config` shape, with the pool release: `mode`
 is a named field, and a job without it is refused `BAD_PAYLOAD: … mode: missing` (NODE-JOB-0026; no default in the
 node).
@@ -1593,7 +1596,7 @@ test stated per set):**
 17. `UnderlyingConfidential` for each confidential kind's token of this factory; accepted for kinds 0, 1, 8, 9 and an
     outside ERC-20; a same-address token of another factory accepted. The uninitialized-proxy case of PWR-0010: a call
     while `decimals() = 0` creates only `d = 0` with rate 1. A `U` without code: the hook's `DecimalsUnreadable`,
-    bubbled; never `UnderlyingInvalid` on this entry.
+    bubbled; `UnderlyingInvalid` only for a `FORCE` / `MODERATE` token (PWR-0010) or a delegated EOA (review G-2).
 18. PWR-0011, the pool: a public creation on a chain state where the pool resolves off reverts `PublicWrapNeedsPool`,
     while the same bytes through `createToken` succeed with `poolOn() = false`. The key kind: on an env registry
     without a home for `0x0142` a public PQZ creation reverts `PublicWrapNeedsKeyKind(0x0142)`, while the same bytes
