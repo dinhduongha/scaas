@@ -12,12 +12,15 @@ UNAUDITED tooling."""
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, ".."))
@@ -45,7 +48,7 @@ def stubbed(per_byte):
     stand-in artifact); e2e.py's out the stand-in's and its build's pins (local, before the gate) stood in; the gate not
     yet passed. Yields the node."""
     n = TG.GateNode(per_byte=per_byte)
-    held = (F.http_node, G.build_probe, E.rpc, E.OUT_DIR, E.RPC, E.pin_release, list(E.GATED))
+    held = (F.http_node, G.build_probe, E.rpc, E.OUT_DIR, E.RPC, E.pin_release, list(E.GATED), list(E.CTX))
 
     def rpc(method, params=()):
         a = n(method, list(params))
@@ -62,6 +65,7 @@ def stubbed(per_byte):
     finally:
         F.http_node, G.build_probe, E.rpc, E.OUT_DIR, E.RPC, E.pin_release = held[:6]
         E.GATED[:] = held[6]
+        E.CTX[:] = held[7]
         E.PAIR.clear()
         E.PAIR.update(pairs)
 
@@ -137,6 +141,73 @@ def e2e_run_pair_rechecked():
         assert not [m for m, _ in n.calls if m in SENDS], n.calls
         assert "eth_getTransactionCount" not in [m for m, _ in n.calls], "a sender built past the refusal"
         assert E.set_ctx(31337, "0x" + "B0" * 32) == E.CTX[1], "the gated pair refused"
+
+
+RPC0 = E.rpc  # e2e.py's own transport (`stubbed` stands in for it)
+
+
+def e2e_send_reidentified():
+    """Review R3-E-12 (KP-20, KP-23; owner ruling 2026-12-22): e2e.py's transport, the one raw-send path of its Sender
+    and of the direct funding calls (sched.py's top-ups, public_wraps_e2e.py's stranger), identifies RPC against the
+    gated pair right before every attempt of a signed transaction, its 429 retries included: another block 0 after the
+    sender took its nonce, or one that comes during a 429's backoff, is FORK_GATE_CHAIN with no further post. The
+    control: on the pair the transaction is posted once and mined."""
+    other = "0x" + "cc" * 32
+    for case in ("control", "after the nonce", "in the 429 backoff"):
+        with stubbed(1530) as n:
+            posts, held = [], urllib.request.urlopen
+
+            def urlopen(req, timeout=None):
+                m = json.loads(req.data)
+                if m["method"] == "eth_sendRawTransaction":
+                    posts.append(1)
+                    if case == "in the 429 backoff" and len(posts) == 1:
+                        n.c.block0 = other  # the backend behind the URL switches while the sender backs off
+                        raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, None)
+                a = n(m["method"], m["params"])
+                if m["method"] == "eth_getTransactionReceipt":  # the fields an importer's record reads (pool_e2e.py)
+                    a["result"].update(transactionHash=m["params"][0], blockHash="0x" + "5b" * 32)
+                return io.BytesIO(json.dumps(a).encode())
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                s = E.Sender(1)  # the gate, then the nonce
+            E.rpc, urllib.request.urlopen = RPC0, urlopen
+            if case == "after the nonce":
+                n.c.block0 = other
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    s.send("0x" + "22" * 20, b"\x01", "a call", gas=100_000)
+                msg = None
+            except SystemExit as e:
+                msg = str(e.code)
+            finally:
+                urllib.request.urlopen = held
+            if case == "control":
+                assert msg is None and len(posts) == 1, (case, msg, posts)
+            else:
+                assert msg and "FORK_GATE_CHAIN" in msg and "right before a send" in msg, (case, msg)
+                assert len(posts) == (1 if case == "in the 429 backoff" else 0), (case, posts)
+    for f in ("onchain/sched.py", "pqz/public_wraps_e2e.py"):  # their raw sends go through e2e.py's transport alone
+        src = open(os.path.join(HERE, f)).read()
+        method = '"eth_send' + 'RawTransaction"'
+        assert src.count(method) == src.count(f"E.rpc({method}"), f
+
+
+def e2e_gate_checks_ctx():
+    """Review R3-3 (KP-23): an entry that takes its chain (set_ctx) before its first sender (pq.py alone, pool_e2e.py,
+    public_wraps_e2e.py, pqzpool.py, ragequitfit_chain.py) gates on that chain alone: CTX of another pair is
+    FORK_GATE_CHAIN at the gate, nothing sent; CTX of the gated pair passes."""
+    for b0, ok in (("0x" + "cc" * 32, False), ("0x" + "b0" * 32, True)):
+        with stubbed(1530) as n:
+            E.set_ctx(31337, b0)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    E.fork_gate("0x" + "11" * 20)
+                msg = None
+            except SystemExit as e:
+                msg = str(e.code)
+            assert (msg is None) == ok, (b0, msg)
+            assert ok or ("FORK_GATE_CHAIN" in msg and not gate_calls(n) and E.RPC not in E.PAIR), (b0, msg)
 
 
 def public_wraps_gated():
@@ -328,6 +399,8 @@ CASES = (
     mldsa_on_gated,
     sched_fund_gated,
     copy_e2e_gated,
+    e2e_send_reidentified,
+    e2e_gate_checks_ctx,
     copy_pqkinds_skips_not_installed,
     shell_entries_on_anvil,
     e2e_sender_on_anvil,

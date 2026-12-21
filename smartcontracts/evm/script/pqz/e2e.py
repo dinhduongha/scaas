@@ -676,11 +676,36 @@ def check(ok, what):
     return ok
 
 
+def on_gated_pair():
+    """Review R3-E-12 (KP-23; owner ruling 2026-12-22): right before each attempt of a signed transaction, retries
+    included, RPC reports the pair its gate passed on (PAIR[RPC]): True; None when its identity read failed (no attempt
+    then). Another pair, or none gated: FORK_GATE_CHAIN, nothing sent. Accepted residual (the spec's §7): a backend
+    switch to the same chain id between this read and the write."""
+    pair = PAIR.get(RPC)
+    if pair is None:
+        raise SystemExit("[fork-gate] FAIL FORK_GATE_CHAIN: a send on an RPC no gate passed on; nothing sent")
+    same = FG._same_chain(FC.http_node(RPC), *pair)
+    if same is False:
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC reports another chain than the gated {pair[0]} / {pair[1]} "
+            "right before a send; nothing sent"
+        )
+    return same
+
+
 def rpc(method, params=()):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": list(params)}).encode()
+    raw = method == "eth_sendRawTransaction"
     for attempt in range(
         30
     ):  # a rate-limited RPC (an nginx in front, HTTP 429) or a refused connection (nothing sent): retry
+        if raw and not on_gated_pair():  # R3-E-12: every attempt identifies RPC first; no identity, no attempt
+            if attempt == 29:
+                raise SystemExit(
+                    "[fork-gate] FAIL FORK_GATE_CHAIN: the RPC gave no identity before a send; nothing sent"
+                )
+            time.sleep(0.2 * (attempt + 1))
+            continue
         try:
             r = json.load(
                 urllib.request.urlopen(
@@ -906,6 +931,11 @@ def fork_gate(addr):
     nodes = [FC.http_node(RPC)]
     try:  # FG.entry's steps, keeping the pair
         cid, b0 = FG.first_chain(nodes)
+        # review R3-3: a run that took its chain (set_ctx) before its first sender gates on that chain alone
+        if CTX[0] is not None and CTX != [cid, bytes.fromhex(deploybook.chain_uid(b0, cid)[2:])]:
+            raise FG.Refused(
+                f"FORK_GATE_CHAIN: the RPC reads chain {cid} / {b0}, not the run's chain {CTX[0]}; nothing sent"
+            )
         FG.build_probe(OUT_DIR)
         log(FG.gate(nodes, addr, False, cid, b0, OUT_DIR))
     except FG.Refused as e:
