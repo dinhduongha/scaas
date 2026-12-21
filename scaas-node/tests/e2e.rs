@@ -1368,6 +1368,11 @@ async fn create(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) 
 /// A plain ERC-20 the factory never made (an "outside" token): `MockERC20` from `test/helpers/Mocks.sol`, built here
 /// (`forge script` compiles only the script's own sources, so the deploy leaves no test artifacts).
 async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
+    deploy_outside_token_of(rpc, from, 6).await
+}
+
+/// As [`deploy_outside_token`], of `decimals` decimals.
+async fn deploy_outside_token_of(rpc: &str, from: &PrivateKeySigner, decimals: u8) -> Address {
     let sc = concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/evm");
     let built = Command::new("forge")
         .current_dir(sc)
@@ -1382,7 +1387,14 @@ async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
         .expect("forge build output of test/helpers/Mocks.sol");
     let v: Value = serde_json::from_str(&raw).unwrap();
     let mut code = alloy::hex::decode(v["bytecode"]["object"].as_str().unwrap()).unwrap();
-    code.extend(("USD Coin".to_string(), "USDC".to_string(), U256::from(6u8)).abi_encode_params());
+    code.extend(
+        (
+            "USD Coin".to_string(),
+            "USDC".to_string(),
+            U256::from(decimals),
+        )
+            .abi_encode_params(),
+    );
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(from.clone()))
         .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
@@ -7982,4 +7994,111 @@ async fn public_wraps_row_on_hook_release_creates_the_zether_wraps() {
     assert!((1..=3).contains(&sent), "sends on the lane: {sent}");
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Public wraps plan B6's relay case (PWR-0014 on the inner call, plan A7's inner-target rule): a fresh deployment of the
+/// hook releases; the demo token's holder (an EOA with no ETH) signs a relay fee of 10 whose call is the node's
+/// `createPublicWraps` row on the deploy's `token_factory`, the lane's `relay_fee` on the real router and
+/// `relay_unsigned_public_wraps` off (paid this way it needs no flag), the underlying a plain ERC-20 of 0 decimals (one
+/// place). The job is `mined`, the fee reaches the lane, and the Zether place d = 0 exists. Its refusal beside it: the same signed fee with the inner call on another
+/// address is refused by the inner-target rule before any send (`dead`, the lane's nonce unchanged). The SDK's relay-fee
+/// flow, its fee quote and the node's exact-`gas_limit` rule are PLANNED (plan open point 2): the send takes the lane's
+/// estimate.
+#[tokio::test]
+#[ignore]
+async fn public_wraps_relayed_with_a_fee_creates_on_the_token_factory() {
+    let chain_id = 31962;
+    let (_anvil, rpc) = start_anvil(chain_id, 31962).await;
+    let deployer = key(DEPLOYER);
+    let payer = small_key(0xFEE5);
+    let dep = deploy_with(&rpc, chain_id, payer.address(), true);
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let token: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
+    let router: Address = dep["relay_fee_router"].as_str().unwrap().parse().unwrap();
+    let d = token_domain(&dep, chain_id, token);
+    // 0 decimals: one place (d = 0), so the lane's estimate of the relayed call fits 2^24; three places (6 decimals)
+    // estimate 17,853,260 on this anvil, above it (the exact-`gas_limit` rule that would cut it is PLANNED)
+    let underlying = deploy_outside_token_of(&rpc, &deployer, 0).await;
+    let relayer = key(RELAYER);
+    let fee = |id: u64, target: Address| {
+        let inner = json!({"entry": "createPublicWraps", "contract": "open_factory", "token": format!("{target:#x}"),
+            "validUntil": (now() + 300).to_string(),
+            "args": {"underlying": format!("{underlying:#x}"), "wrapKind": 0}});
+        let op = signed_op(
+            &payer,
+            json!({"entry": "mtxRelayFee", "contract": "token", "token": format!("{token:#x}"), "call": inner,
+            "args": {"from": format!("{:#x}", payer.address().into_word()), "payee": format!("{:#x}", router.into_word()),
+                "value": "10", "batch": "21", "nonce": "0", "validUntil": (now() + 300).to_string(),
+                "relayer": format!("{router:#x}")}}),
+            chain_id,
+            d.salt,
+        );
+        json!({"id": id, "kind": "ua_metatx", "op": op})
+    };
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{token:#x}")],
+        ..Default::default()
+    }));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    // one creation needs a reserve of 7,865,000 inside the relayed call: chain_cfg's 3 M would refuse it
+    cfg.max_gas_per_tx = 1 << 24;
+    cfg.params = toml::toml! { relay_fee = {} };
+    let rf = cfg.params["relay_fee"].as_table_mut().unwrap();
+    rf.insert("router".into(), format!("{router:#x}").into());
+    rf.insert(
+        format!("{token:#x}"),
+        toml::toml! { min_amount = 10 }.into(),
+    );
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let mut s = Submitter::start(
+        Chain::with_signer(&cfg, relayer.clone()).unwrap(),
+        external_pull_at(start_fake(state.clone()).await),
+        cfg.clone(),
+        "public-wraps-relay".into(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    // the refusal: the inner call on another address, before any send (its nonce 0 stays the paid job's)
+    let nonce0 = p.get_transaction_count(relayer.address()).await.unwrap();
+    state
+        .lock()
+        .unwrap()
+        .jobs
+        .push(fee(0, Address::repeat_byte(0xb0)));
+    run_outbox(&mut s).await;
+    let r = last_report(&state, 0);
+    assert_eq!(r["chain_state"], "dead", "{r}");
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("not the chain's token_factory"),
+        "{r}"
+    );
+    assert_eq!(
+        p.get_transaction_count(relayer.address()).await.unwrap(),
+        nonce0,
+        "nothing sent"
+    );
+    // the paid creation on the token_factory
+    let before = balance(&rpc, token, relayer.address()).await;
+    state.lock().unwrap().jobs.push(fee(1, factory));
+    run_outbox(&mut s).await;
+    let r = last_report(&state, 1);
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    assert_eq!(
+        balance(&rpc, token, relayer.address()).await,
+        before + U256::from(10u64),
+        "the fee reached the lane"
+    );
+    let w = view(
+        &rpc,
+        factory,
+        IPublicWrapsView::publicWrapsCall { underlying },
+    )
+    .await;
+    assert_ne!(w[0], Address::ZERO, "the one Zether place: {w:?}");
+    assert_eq!(w[3..], [Address::ZERO; 3], "no PQZ place: {w:?}");
 }

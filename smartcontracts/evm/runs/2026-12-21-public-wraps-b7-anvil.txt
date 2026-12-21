@@ -1,0 +1,61 @@
+Public wraps B7: the local chain runs B6 left open, on anvil only (plan 2026-12-04-public-wraps, Task B6's items, B7's
+local-only runs). UNAUDITED. Receipts only, no timing claim. Tools: forge 1.9.0, anvil (amsterdam, 200 M block), rustc
+1.100.1; zether-cli (hazmat) and zether-pool-vectors (test-hooks) built from this tree. Full logs: git-ignored (the work
+tree's scratchpad/, the mutant runner's .log beside its record). Each anvil started and stopped by its harness (the node e2e's Anvil guard, scripts/e2e-public-wraps.sh's trap).
+
+1. Node e2e (scaas-node/tests/e2e.rs, `cargo test --test e2e -- --ignored --exact <name> --test-threads=1`, one at a time)
+test                                                              | commit    | rc | result
+public_wraps_row_on_hookless_fixture_release_is_refused_by_name     | f8572ff6d | 0  | 1 passed (its first run)
+public_wraps_row_on_hook_release_creates_the_zether_wraps           | f8572ff6d | 101| red: deploy "script failed: ReleaseNotApproved(0x6d4e2af5...)"
+  root cause: DeployBase._requireWrapHooks (B6, e51a80197) pranked the broadcast's sender, then called
+  deployTokenImplementation(..., f.chainUid()): the argument's external call took the prank, the deploy ran from the
+  script, not the admin. Every DEPLOY_ZETHER deploy on a chain failed so (the forge suites: harness = script = admin).
+  fixed in 6e4c7004f (the uid read before the prank); red first: test/v2/PublicWrapsDeploy.t.sol
+  test_requireWrapHooks_deploysAsTheBroadcastSender [FAIL: not the admin] before, passed after.
+public_wraps_row_on_hook_release_creates_the_zether_wraps           | fix tree  | 101| red: dead "PublicWrapGasLow(reserve: 7865000)"
+  cause: the test's lane cap (chain_cfg: max_gas_per_tx 3,000,000) under one reserve; the node's simulated refusal is
+  plan A7's designed answer. The test's lane now allows 2^24 (an input of PWR-0013's direct-send limit); no assertion moved.
+public_wraps_row_on_hook_release_creates_the_zether_wraps           | 6e4c7004f | 0  | 1 passed (its first green run)
+relayed_zether_proof_under_the_ua_tag (same Zether deploy path)     | 6e4c7004f | 0  | 1 passed
+public_wraps_relayed_with_a_fee_creates_on_the_token_factory (new)  | this one  | 0  | 1 passed (item 4)
+final tree: the hook and hookless tests again                       | this one  | 0  | 1 passed each
+
+2. PW-B6-1, kind 3 (scripts/e2e-public-wraps.sh: fresh anvil 31337, deploy.sh evm with DEPLOY_ZETHER=1,
+   script/PublicWrapsE2E.s.sol wraps(), real provers), on the d = 2 public wrap of a 6-decimal ERC-20 (rate 1 : 10^4),
+   created by createPublicWraps (two calls at gas limit 9,500,000, one place each: receipts 6,062,534 and 5,866,872)
+step                                                   | receipt gasUsed | check
+wrap 50,000,000 underlying -> 5,000                    | 604,832         | K minted; reserve 50,000,000
+mtxShield 5,000 to alice; mtxRollOver                   | 953,757; 737,285| decrypted acc 5,000, pending 0
+mtxPoolDepositHidden 1,000 (release key 18)            | 11,640,518      | label = prover's; decrypted acc 4,000
+a stranger's rescue(U) (a fresh EOA, funded 1 ETH)     | 55,283          | wrap's and rescueTo's underlying unchanged: moved 0
+mtxPoolWithdraw 1,000, PUBLIC leg (release key 0)      | 3,820,534       | deployer's public +1,000
+mtxUnshield 4,000 (zether-cli proveBurn)               | 1,663,976       | public +4,000; decrypted acc 0
+unwrap(U, 5,000, deployer, minOut 50,000,000)          | 179,012         | out 50,000,000 = k * 10^(D - d); wrap's U 0, supply 0
+result: e2e-public-wraps passed, every receipt status 1 (run 106 s as the mutant runner's baseline).
+Kind 5 (PQZ) leg: not run here; it needs the local PQZ Nethermind copy (see the report).
+
+3. Test 13's reserve rule over the release keys (the same run: a 0-decimal "USD" / "USDC" ERC-20, one place, the
+   factory's first public wrap; regular / state by ZetherE2E.gasSplit, the call re-run isolated on a fork just before it)
+figure                         | B3 (forge, test 13)            | B7 (anvil, release keys)
+regular                        | 2,118,018                      | 2,099,178
+state                          | 4,173,840                      | 4,173,840
+measured = regular + state     | 6,291,858                      | 6,273,018 (receipt gasUsed 6,258,070)
+PUBLIC_WRAP_GAS 7,865,000 >= measured x 1.25: 7,841,272.5 -> holds. Not above B3's figure: no stop, no pin moved.
+
+4. Relay e2e (PWR-0014 on the inner call, A7's inner-target rule): public_wraps_relayed_with_a_fee_creates_on_the_token_factory
+   (fresh deployment of the hook releases; the demo token's holder, an EOA with no ETH, signs mtxRelayFee 10 whose call is
+   createPublicWraps on token_factory; lane relay_fee on the real router, relay_unsigned_public_wraps off)
+row                                                    | result
+inner call on another address                          | dead "... not the chain's token_factory", lane nonce unchanged
+inner call on token_factory, 0-decimal underlying      | mined; the lane +10 of the fee token; Zether d = 0 created, no PQZ place
+finding (not asserted): a 6-decimal underlying (three places): the lane's estimate of the relayed call 17,853,260 is above
+  max_gas_per_tx 2^24, the job dead "gas 17853260 above max_gas_per_tx 16777216", nothing sent. The node's
+  exact-gas_limit rule that would cut a relayed creation to what fits is PLANNED (plan open point 2), with the SDK's
+  relay-fee flow.
+
+Mutants
+name                                   | commit    | outcome | killed by
+PW-B6-1-reserve-not-raised-on-wrap     | 0a59cdb6d | killed  | scripts/e2e-public-wraps.sh: "PW-B6-1: the stranger's rescue moved value" (runs/2026-12-04-public-wraps-B6anvil-mutants.txt)
+PW-B7-1-read-after-prank               | 0a59cdb6d | killed  | test/v2/PublicWrapsDeploy.t.sol test_requireWrapHooks_deploysAsTheBroadcastSender (runs/2026-12-04-public-wraps-B7-mutants.txt)
+  (its first form, the uid back as the deploy's argument beside the unused local, did not compile: stack too deep; the
+  record's mutant moves the read below the prank, the same class.)
