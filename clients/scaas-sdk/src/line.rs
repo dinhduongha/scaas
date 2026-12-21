@@ -99,38 +99,42 @@ async fn view<C: SolCall>(
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
 }
 
-/// Whether the chain profile's `registry` checks an ML-DSA signature on its cached path (wave-2 review X-1; ARCH-POS-0018: a chain
-/// without the kind's precompile checks it in software, as `cacheExpandedKey`'s path): each distinct ML-DSA kind of `kinds`
-/// read at its own verifier (`verifierOf(kind)`, then its `PRECOMPILE()`), cached when any one names none (review R2-X-3: the
-/// precompile is per verifier). `false` without an ML-DSA kind in `kinds`; `true` without a registry to read (review R2-B-2)
-/// and when a read fails or does not decode (the `cache` rows then, which the reference table does not carry: no figure, the
-/// estimate whole, the safe side).
-pub(crate) async fn mldsa_cached(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> bool {
-    let mut ml: Vec<u16> = kinds
+pub(crate) use crate::config::FNDSA;
+
+/// The PQ verify kinds whose verifier may name a precompile (spec 2026-12-21-pq-kind-path KP-13): mldsa44, mldsa65, mldsa87
+/// (their cached path without one) and the [`FNDSA`] kinds (Solidity without one).
+pub(crate) const PQ_VERIFY: [u16; 5] = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
+
+/// The kinds of `kinds` whose verifier on the chain profile's `registry` names a precompile (wave-2 review X-1, R2-X-3; spec
+/// 2026-12-21-pq-kind-path KP-12, KP-13): each distinct [`PQ_VERIFY`] kind read at its own verifier (`verifierOf(kind)`, then
+/// its `PRECOMPILE()`), the answer per kind, never one for the operation. A kind is left out, its software path (an ML-DSA
+/// kind's `cache` rows, which the reference table does not carry: no figure, the estimate whole; a Falcon kind's `solidity`
+/// rows), without a registry to read (review R2-B-2), when its read fails or does not decode (R2-B-3), and when it is not
+/// asked: the safe side. Nothing is read from a chain profile but its `registry` (KP-12).
+pub(crate) async fn precompiled(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> Vec<u16> {
+    let mut pq: Vec<u16> = kinds
         .iter()
         .copied()
-        .filter(|k| scaas_ua::mldsa_cache::parts(*k) > 0)
+        .filter(|k| PQ_VERIFY.contains(k))
         .collect();
-    ml.sort_unstable();
-    ml.dedup();
-    if ml.is_empty() {
-        return false;
-    }
+    pq.sort_unstable();
+    pq.dedup();
     let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {
-        return true;
+        return Vec::new();
     };
-    for kind in ml {
+    let mut on = Vec::with_capacity(pq.len());
+    for kind in pq {
         let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {
-            return true;
+            continue;
         };
         if view(pool, v, PRECOMPILECall {})
             .await
-            .map_or(true, |p| p == Address::ZERO)
+            .is_ok_and(|p| p != Address::ZERO)
         {
-            return true;
+            on.push(kind);
         }
     }
-    false
+    on
 }
 
 /// The target of a registration of `kind` on the bound `registry` (§12): `kindHome(kind)`. `RegistrationKindDisabled`
