@@ -37,6 +37,8 @@ INVENTORY = {
     EVM + "script/pqz/test_e2e_linked.py": NONE,
     EVM + "script/release_tail.py": NONE,  # reads a landed release's call for the source check, sends nothing
     EVM + "script/test_publishers.py": NONE,
+    # the size gate's prose record (public wraps A2's note names the deploy), read by no tool that sends
+    EVM + "size-baseline/_comment.json": NONE,
     # on an anvil the test starts, one dependency zero, a literal of the test: never a shared chain
     "scaas-node/tests/e2e.rs": NONE,
     "scaas-pqz-verifier/tests/anvil.rs": NONE,
