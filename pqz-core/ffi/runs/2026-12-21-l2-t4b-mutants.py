@@ -26,6 +26,15 @@ def suite(test, build=FEAT):
     return (CT + build + ["--test", "pool_hash", test, "--", "--exact"], FFI)
 
 
+# the constant-time check (runs/ct-pool-hash.sh, memcheck): killed when it reports a secret-dependent branch or address
+CTG = ([os.path.abspath("scripts/capped"), FFI + "runs/ct-pool-hash.sh", "mutant"], ".")
+
+
+def compiles_not(msg):
+    """a mutant the build refuses: killed when the compile error carries `msg` (a const assertion of the module)"""
+    return (CT + ["--test", "pool_hash", "--no-run"], FFI, msg)
+
+
 M = [
     (
         "hash-one-set-only: the build carries its own set's constants only",
@@ -74,6 +83,27 @@ M = [
         ],
         suite("export_adds_no_c_symbol"),
     ),
+    # review E-1 / E-2 (the fix's own mutants)
+    # (mask without black_box: equivalent at the current codegen, ct-pool-hash 0 reports; the barrier stays, the ct::mask
+    # idiom; the run record)
+    (
+        "refuse-by-branch: compress refuses a non-canonical word by a per-word early exit (E-2's leak of its index)",
+        [
+            (
+                PH,
+                "    let k = constants(set, m);\n    let mut ok = u64::MAX;\n    let mut s = [0u64; 16];\n    for (x, &w)",
+                "    let k = constants(set, m);\n    if l.iter().chain(r).any(|&w| w >= k.q) {\n"
+                "        return refuse(out, HashError::NotCanonical);\n    }\n"
+                "    let mut ok = u64::MAX;\n    let mut s = [0u64; 16];\n    for (x, &w)",
+            )
+        ],
+        CTG,
+    ),
+    (
+        "refusal-keeps-out: a NotCanonical refusal leaves the hash words in `out`",
+        [(PH, "    for w in out.iter_mut() {\n        *w &= ok;\n    }\n", "")],
+        suite("export_refuses_non_canonical"),
+    ),
 ]
 
 if sys.argv[1:] == ["check"]:
@@ -85,7 +115,8 @@ if sys.argv[1:] == ["check"]:
 bad = 0
 lo, hi = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) == 3 else (1, len(M))
 guard.refuse_dirty([f for _, reps, _ in M[lo - 1 : hi] for f, _, _ in reps], ".")
-for n, (name, reps, (cmd, cwd)) in enumerate(M[lo - 1 : hi], lo):
+for n, (name, reps, run) in enumerate(M[lo - 1 : hi], lo):
+    cmd, cwd, want_err = run if len(run) == 3 else (*run, None)
     lim, saved = guard.limit(cmd, cwd=cwd), {f: open(f, "rb").read() for f, _, _ in reps}
     new = {f: open(f, encoding="utf-8").read() for f, _, _ in reps}
     for f, a, b in reps:
@@ -100,9 +131,14 @@ for n, (name, reps, (cmd, cwd)) in enumerate(M[lo - 1 : hi], lo):
         guard.restore(saved)
     out = r.stdout + r.stderr
     ran = sum(int(p) + int(f) for p, f in re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", out, re.M))
+    ran += len(re.findall(r"^ct-pool-hash: \d+ calls", out, re.M))
     loaded = "could not compile" not in out and ran > 0
+    if want_err is not None:  # killed only by the named compile error
+        loaded = want_err in out
     failed = sorted(set(re.findall(r"^---- (.+?) stdout ----", out, re.M)))
-    msg = sorted(set(re.findall(r"panicked at .*\n(.*)", out)))[:2]
+    msg = sorted(set(re.findall(r"panicked at .*\n(.*)", out)))[:2] + re.findall(r"^ct-pool-hash mutant: .*$", out, re.M)
+    if want_err is not None and loaded:
+        msg.append(want_err)
     survived = not r.timeout and (r.returncode == 0 or not loaded)
     bad += survived
     verdict = guard.outcome(r, "SURVIVED" if r.returncode == 0 else "NO-LOAD " if not loaded else "killed  ")
