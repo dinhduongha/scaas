@@ -774,6 +774,19 @@ sol! {
         error VersionDeprecated(uint8 kind, uint64 version);
         error VersionNotYetUsable(uint8 kind, uint64 version, uint64 usableFrom);
         error KindDisabled(uint8 kind);
+        // review B-1 / E-3: the release's refusals `_config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid, PQP-0005) and `_addLeg`'s (review G-2)
+        error PublicWrapNeedsPool();
+        error PublicWrapNeedsKeyKind(uint16 kind);
+        error PublicWrapNeedsPqzl();
+        error UnderlyingConfidential(address underlying);
+        error UnderlyingInvalid(address u);
+        error DecimalsUnreadable(address u);
+        error SelfTestFailed(address pqz);
+        error NotPqz(address pqz, bytes32 psid);
+        error PqzhValueUnsupported();
+        error ChainNotConfigured();
+        error PoolSinkKeyMismatch();
     }
 
     /// The chain's `GovernanceRouter` under G1 (CTR-GOV-0033): a derived subject's nonce for an op on `target` is keyed by the
@@ -1107,6 +1120,33 @@ mod tests {
 
     /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
     /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
+    #[test]
+    fn public_wraps_release_refusals_decode_by_name() {
+        // review B-1 / E-3: the refusals `OpenFactory._config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid) and `_addLeg`'s `UnderlyingInvalid` (review G-2), by name, never `revert 0x…`
+        for sig in [
+            "PublicWrapNeedsPool()",
+            "PublicWrapNeedsKeyKind(uint16)",
+            "PublicWrapNeedsPqzl()",
+            "UnderlyingConfidential(address)",
+            "UnderlyingInvalid(address)",
+            "DecimalsUnreadable(address)",
+            "SelfTestFailed(address)",
+            "NotPqz(address,bytes32)",
+            "PqzhValueUnsupported()",
+            "ChainNotConfigured()",
+            "PoolSinkKeyMismatch()",
+        ] {
+            let args = sig.split(['(', ')']).nth(1).unwrap_or_default();
+            let n = args.split(',').filter(|a| !a.is_empty()).count();
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            data.extend(std::iter::repeat_n(0u8, 32 * n));
+            let name = sig.split('(').next().unwrap_or_default();
+            let got = decode_revert(&data);
+            assert!(got.starts_with(name), "{sig}: {got}");
+        }
+    }
+
     #[test]
     fn registry_payment_refusals_decode_by_name() {
         use alloy::primitives::{keccak256, B256, U256};

@@ -289,6 +289,23 @@ pub const PART_CAP_WAITS: u32 = 3;
 /// PWR-0014 step 4: the waiting reason of a direct public-wraps job `queued` between its sends or while one is unsettled; such
 /// a put-back counts no attempt (`store::Fields::uncounted`).
 pub const PUBLIC_WRAPS_PENDING: &str = "PUBLIC_WRAPS_PENDING";
+/// A public-wraps job's tie to its send rows: a store job's uid (its cancel reads it), else the pull path's id.
+fn pw_tie(id: i64) -> String {
+    match id {
+        i if i < 0 => crate::store::sends_ref(-i),
+        i => format!("sends-of-pull:{i}"),
+    }
+}
+
+/// A put-back's reason as reported (review G-3, Fable): only the lane's own wait ([`Submitter::pw_wait`]) starts with
+/// `PUBLIC_WRAPS_PENDING`, which the pull path counts as no attempt; any other reason that would (an endpoint's text) is marked.
+fn put_back_reason(reason: String) -> String {
+    if reason.starts_with(PUBLIC_WRAPS_PENDING) {
+        return format!("put back: {reason}");
+    }
+    reason
+}
+
 /// PWR-0014 step 1: a `publicWraps` answer whose non-zero place is not PWR-0004's address: nothing sent, the job `queued`.
 pub const PUBLIC_WRAP_ADDRESS_MISMATCH: &str = "PUBLIC_WRAP_ADDRESS_MISMATCH";
 /// PWR-0014 step 3: the sends of one direct public-wraps job, at most.
@@ -1053,6 +1070,14 @@ impl Submitter {
                     Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
                 };
             }
+            // review B-2: a public-wraps job whose send may still land waits for it, never `dead` by a later refusal
+            Err(Refusal::Policy(reason)) if public_wraps_call(&w).is_some() => {
+                return match self.pw_live(&w).await {
+                    Ok(Some(why)) => self.pw_wait(&w, why).await,
+                    Ok(None) => self.fail(&w, reason).await,
+                    Err(e) => self.requeue(&w, e).await,
+                };
+            }
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
             Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,
         }
@@ -1810,10 +1835,7 @@ impl Submitter {
                 .await;
         };
         // the tie: a store job's uid (its cancel reads it), else the pull path's id
-        let (tie, parent) = match id {
-            i if i < 0 => (crate::store::sends_ref(-i), Some(-i)),
-            i => (format!("sends-of-pull:{i}"), None),
-        };
+        let (tie, parent) = (pw_tie(id), (id < 0).then_some(-id));
         let wait = |sends: &[String], why: String| {
             format!("{PUBLIC_WRAPS_PENDING}: {why}; sends made {sends:?}")
         };
@@ -1825,7 +1847,19 @@ impl Submitter {
         if let Some(r) = rows.iter().find(|r| r.state.is_live()) {
             let h = r.tx_hash.clone().unwrap_or_default();
             return self
-                .requeue(&w, wait(&sends, format!("send {h} in flight")))
+                .pw_wait(&w, wait(&sends, format!("send {h} in flight")))
+                .await;
+        }
+        // review B-4: another job's send of this underlying and kind in flight: wait before any read or simulation
+        if self.digests.contains(&w.call_key()) {
+            return self
+                .pw_wait(
+                    &w,
+                    wait(
+                        &sends,
+                        "a send of this underlying and kind is in flight on another job".into(),
+                    ),
+                )
                 .await;
         }
         let (factory, view) = (
@@ -1885,10 +1919,11 @@ impl Submitter {
             Ok((Err(r), None)) => return self.fail(&w, format!("{r}; sends made {sends:?}")).await,
             Ok((Ok(ret), _)) => ret,
         };
-        // step 3: something is left to create
+        // step 3: something is left to create; review B-6: a return that is not three addresses is this endpoint's wrong
+        // answer, put back (counted)
         if let Err(e) = scaas_ua::factory::decode_created_public_wraps(&ret) {
             return self
-                .fail(
+                .requeue(
                     &w,
                     format!("createPublicWraps returned {e:?}; sends made {sends:?}"),
                 )
@@ -1917,7 +1952,7 @@ impl Submitter {
         }
         let Some(g) = self.digests.try_acquire(w.call_key()) else {
             return self
-                .requeue(
+                .pw_wait(
                     &w,
                     wait(
                         &sends,
@@ -1944,10 +1979,11 @@ impl Submitter {
             .dispatch(send, Some(g), gas, Some(&op), Some((tie, parent)))
             .await
         {
+            // review B-4: no send in flight, so a counted put-back (an outage ends at the attempt cap)
             return self
                 .requeue(
                     &w,
-                    wait(&sends, "the send was not made (see the lane log)".into()),
+                    format!("the send was not made (see the lane log); sends made {sends:?}"),
                 )
                 .await;
         }
@@ -1955,7 +1991,7 @@ impl Submitter {
             .inflight
             .get(&(self.next - 1))
             .map(|s| format!("{:#x}", s.hashes[0]));
-        self.requeue(
+        self.pw_wait(
             &w,
             wait(&sends, format!("send {} in flight", h.unwrap_or_default())),
         )
@@ -2246,6 +2282,15 @@ impl Submitter {
         };
         // T21 L81: the part's reservation, restored from its row (a part whose fee is unknown: at this round's)
         let reserve = u128::from(gas).saturating_mul(max_fee.unwrap_or(fees.0).max(fees.0));
+        let work = r
+            .payload
+            .as_deref()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
+            .and_then(|op| work_of_op(None, &op, None).ok())
+            .map(|(w, _)| w);
+        let g = work
+            .as_ref()
+            .and_then(|w| self.digests.try_acquire(w.call_key()));
         if n >= pending {
             let s = self.inflight.entry(n).or_insert_with(|| Sent {
                 work: None,
@@ -2261,17 +2306,12 @@ impl Submitter {
             });
             s.hashes.insert(0, h);
             (s.own, s.reserve) = (Some(r.uid), s.reserve.max(reserve));
+            // review Codex G-3: the original may still land beside the gap-fill: its call key held until a receipt settles it
+            if s._guard.is_none() {
+                s._guard = g;
+            }
             return Ok(());
         }
-        let work = r
-            .payload
-            .as_deref()
-            .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
-            .and_then(|op| work_of_op(None, &op, None).ok())
-            .map(|(w, _)| w);
-        let g = work
-            .as_ref()
-            .and_then(|w| self.digests.try_acquire(w.call_key()));
         self.inflight.insert(
             n,
             Sent {
@@ -2371,10 +2411,37 @@ impl Submitter {
     }
 
     async fn requeue(&self, w: &Work, reason: String) {
+        let reason = put_back_reason(reason);
         warn!(job = ?w.job_id, "transient, requeue: {reason}");
         if let Some(id) = w.job_id {
             self.report(id, "queued", None, None, Some(reason)).await;
         }
+    }
+
+    /// PWR-0014 step 4: a public-wraps job put back while its sends are unsettled, reported under `reason` (it starts with
+    /// `PUBLIC_WRAPS_PENDING`, an uncounted put-back).
+    async fn pw_wait(&self, w: &Work, reason: String) {
+        warn!(job = ?w.job_id, "public wraps, waits: {reason}");
+        if let Some(id) = w.job_id {
+            self.report(id, "queued", None, None, Some(reason)).await;
+        }
+    }
+
+    /// Review B-2 (PWR-0014 step 4): the wait reason of a public-wraps job with a live send row, before any terminal report;
+    /// `Err` when the rows cannot be read.
+    async fn pw_live(&self, w: &Work) -> Result<Option<String>, String> {
+        let (Some(id), Some((st, _))) = (w.job_id, self.journal.clone()) else {
+            return Ok(None);
+        };
+        let rows = st
+            .sends(&self.cfg.chain_key(), &pw_tie(id))
+            .await
+            .map_err(|e| format!("send rows unread: {e}"))?;
+        let sends: Vec<String> = rows.iter().filter_map(|r| r.tx_hash.clone()).collect();
+        Ok(rows.iter().find(|r| r.state.is_live()).map(|r| {
+            let h = r.tx_hash.clone().unwrap_or_default();
+            format!("{PUBLIC_WRAPS_PENDING}: send {h} in flight; sends made {sends:?}")
+        }))
     }
 
     /// N2: the job's typed digest or bytes are in flight on another path.
@@ -3018,6 +3085,8 @@ pub(crate) mod tests {
         sends: usize,
         /// The gas limit of each simulation.
         sims: Vec<u64>,
+        /// A successful simulation returns two words, not three addresses (one endpoint's malformed answer).
+        malformed: bool,
     }
 
     impl FakePw {
@@ -3038,6 +3107,7 @@ pub(crate) mod tests {
                 race: false,
                 sends: 0,
                 sims: vec![],
+                malformed: false,
             }
         }
 
@@ -3128,6 +3198,9 @@ pub(crate) mod tests {
                 }
                 .abi_encode(),
             );
+        }
+        if f.malformed {
+            return Ok(hex([0u8; 64].to_vec()));
         }
         Ok(hex(f.places(f.make(gas)).abi_encode()))
     }
@@ -12155,6 +12228,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
 
         /// A lane (a start, or a restart over the same store and chain) and its pull path handing out `jobs`.
         async fn start(&self, jobs: Vec<Value>) -> (Submitter, Shared) {
+            self.start_cfg(self.cfg.clone(), jobs).await
+        }
+
+        /// [`PwLane::start`] with another chain config (a restart after an operator's change).
+        async fn start_cfg(&self, cfg: ChainCfg, jobs: Vec<Value>) -> (Submitter, Shared) {
             let (external_pull, o) = fake_external_pull(Fake {
                 jobs,
                 tokens: toks(),
@@ -12163,9 +12241,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             })
             .await;
             let s = Submitter::start_with(
-                crate::chain::tests::pinned_chain(&self.cfg, self.signer.clone()).unwrap(),
+                crate::chain::tests::pinned_chain(&cfg, self.signer.clone()).unwrap(),
                 external_pull,
-                self.cfg.clone(),
+                cfg,
                 "t#1".into(),
                 InflightSet::default(),
                 Some((self.st.clone(), format!("{:#x}", self.signer.address()))),
@@ -12600,5 +12678,104 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             "{e}"
         );
         pw_reports(&o);
+        // review B-4: the second job waits before any read or simulation of its own
+        assert_eq!(l.pw(|f| f.sims.len()), 1, "one simulation, the first job's");
+    }
+
+    /// Review B-2 (Codex G-2; AGENTS.md "never report `dead` while a transaction may still land", PWR-0014 step 4): a job
+    /// whose send is in flight, the node restarted with `relay_unsigned_public_wraps` off, waits `queued` under
+    /// `PUBLIC_WRAPS_PENDING`, not `dead` by the guard's refusal; once the send settled the refusal is reported (the control).
+    #[tokio::test]
+    async fn a_guard_refusal_waits_for_a_live_public_wraps_send() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, _) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1);
+        drop(s);
+        let mut off = l.cfg.clone();
+        off.params.insert(
+            "relay_unsigned_public_wraps".into(),
+            toml::Value::Boolean(false),
+        );
+        let (mut s, o) = l.start_cfg(off, vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING),
+            "{st}: {e}"
+        );
+        l.land(true);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "dead" && !e.starts_with(PUBLIC_WRAPS_PENDING),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| f.sends), 1);
+    }
+
+    /// Review Codex G-3 (PWR-0014 step 3, one send in flight per `(chain, underlying, wrapKind)`): a journaled send at or above
+    /// the endpoint's pending nonce at a restart (the original may still land beside the gap-fill) keeps its call key: another
+    /// job of the same underlying and kind waits, no second send.
+    #[tokio::test]
+    async fn a_recovered_send_above_the_pending_nonce_keeps_its_call_key() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, _) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1);
+        drop(s);
+        // the endpoint lost the send: its pending nonce is the send's own
+        let (mut s, o) = l.start(vec![pw_job(8)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1, "no second send");
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING) && e.contains("another job"),
+            "{st}: {e}"
+        );
+    }
+
+    /// Review B-6 (PWR-0014 step 1's rule for one endpoint's wrong answer): a simulation that succeeds with a return that is
+    /// not three address words puts the job back, never `dead`; nothing sent.
+    #[tokio::test]
+    async fn a_malformed_simulated_return_puts_the_job_back() {
+        let l = PwLane::new(
+            FakePw {
+                malformed: true,
+                ..FakePw::new(PW_R)
+            },
+            AMPLE,
+            |_, _| {},
+        )
+        .await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(st == "queued", "{st}: {e}");
+        assert_eq!(l.pw(|f| f.sends), 0);
+    }
+
+    /// Review B-4: a send the lane did not make (no fee read: nothing signed) puts the job back counted, not under
+    /// `PUBLIC_WRAPS_PENDING` (an outage ends at the attempt cap); review G-3 (Fable): a put-back reason that is not the lane's
+    /// own wait never carries the uncounted prefix.
+    #[tokio::test]
+    async fn a_send_not_made_counts_an_attempt() {
+        let down = |_: &mut ChainCfg, e: &mut Evm| e.fees_down = true;
+        let l = PwLane::new(FakePw::new(PW_R), AMPLE, down).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && !e.starts_with(PUBLIC_WRAPS_PENDING),
+            "{st}: {e}"
+        );
+        let r = put_back_reason(format!("{PUBLIC_WRAPS_PENDING}: an endpoint's text"));
+        assert!(!r.starts_with(PUBLIC_WRAPS_PENDING), "{r}");
+        assert_eq!(
+            put_back_reason("simulate: x".into()),
+            "simulate: x",
+            "control"
+        );
     }
 }

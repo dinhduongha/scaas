@@ -1998,21 +1998,26 @@ tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_pe
 
 1. The job's sends are counted from the node store: each send is the lane's own journaled row (namespace `~node`, NODE-JOB-0029's
    form) tied to the job by its `client_ref`, never a counter in memory. A send still `signed` or `broadcast` leaves the job
-   `queued` under `PUBLIC_WRAPS_PENDING`, also past its `validUntil`: never `dead` while a send may land.
+   `queued` under `PUBLIC_WRAPS_PENDING`, also past its `validUntil`: never `dead` while a send may land; a guard refusal (the
+   flag turned off across a restart) waits the same, and is reported once no send is live (review B-2).
 2. `publicWraps(underlying)` through the node list; every non-zero place must be PWR-0004's address the lane computes itself
    (`ua-rs` `public_wrap_address`, decoded by `decode_public_wraps`), else `PUBLIC_WRAP_ADDRESS_MISMATCH`, the job `queued`, nothing
    sent. This answer is never the job's result.
 3. One `eth_call` of the job's calldata from the lane at the direct-send limit ([submit lanes](submit-lanes.md#public-wraps-limit)),
    no `eth_estimateGas`. A revert `PublicWrapsComplete` is no refusal: a second `publicWraps` read on the simulation's endpoint at
    its block hash (one logical read, EIP-1898), address-checked, gives the result: `consumed`, `error` naming the kind's three
-   places (a zero where the decimals cannot exist) and the sends' hashes. Any other revert (`PublicWrapGasLow`,
+   places (a zero where the decimals cannot exist) and the sends' hashes. That text is informative: a consumer reads the places
+   by `publicWraps(underlying)` (review B-7). Any other revert (`PublicWrapGasLow`,
    `VersionNotYetUsable`, `PublicWrapUnsupported`, …) ends the job `dead` under its decoded name with the sends' hashes; a
    transport failure leaves it `queued`.
-4. Something is left to create (the three-word return, `decode_created_public_wraps`): `dead` if one of its sends reverted (a send
+4. Something is left to create (the three-word return, `decode_created_public_wraps`; another return is the endpoint's wrong
+   answer, the job `queued`, counted, review B-6): `dead` if one of its sends reverted (a send
    is not repeated; a lost race ends at step 3 as `consumed`; the error names that send's hash, since a receipt has no reason and
    none is replayed, [PWR-0014 step 3](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-reverted-send)), if three sends were made, or if `validUntil` passed ("expired before
    submit"); else one send at exactly that limit, one in flight per `(chain, underlying, wrapKind)` (another job of the same pair
-   waits `queued` under `PUBLIC_WRAPS_PENDING`), and the job back under `PUBLIC_WRAPS_PENDING`.
+   waits `queued` under `PUBLIC_WRAPS_PENDING`, before its own read; a send recovered at a restart holds the pair too, review
+   Codex G-3), and the job back under `PUBLIC_WRAPS_PENDING`. A send the lane could not make (no fee, the endpoint refused it)
+   puts the job back counted, not under `PUBLIC_WRAPS_PENDING` (review B-4); only the lane's own wait carries that prefix.
 
 The job's own states are `queued`, `leased`, `consumed`, `dead`: never `signed`, `broadcast`, `mined` or `reverted` (those are its
 send rows'). A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt (the transition writes `attempt_count − 1` in its own state

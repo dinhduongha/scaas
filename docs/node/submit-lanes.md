@@ -372,7 +372,9 @@ fallback limit. The limit is the lowest of 2^24, the chain's `tx_gas_cap` (the n
 at start), the lane's `max_gas_per_tx` and the chain's current block gas limit; the regime is the
 node's per-chain reading above, and no gas figure of the row is in node code. A simulated `PublicWrapsComplete` is no refusal: the
 job is complete, and its result is a second `publicWraps` read on the simulation's endpoint at the simulation's block hash (one
-logical read, EIP-1898). Any other simulated revert, `PublicWrapGasLow` (a cap under one reserve) included, is the job's refusal.
+logical read, EIP-1898). Any other simulated revert, `PublicWrapGasLow` (a cap under one reserve) included, is the job's refusal. The
+pair is always this pinned form: the node builds every pool with pinned reads and has no setting for a chain whose pinned
+reads are not trusted, so the spec's sticky form of step 2 is not built (no such chain has an `OpenFactory` today; review B-5).
 
 Unwrap jobs ([unwrap jobs](#unwrap-jobs)) simulate the full outer transaction and re-simulate immediately before
 signing. A subject that crossed the grief threshold gets a re-simulation right before signing too
