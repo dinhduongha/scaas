@@ -2003,7 +2003,9 @@ tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_pe
 1. The job's sends are counted from the node store: each send is the lane's own journaled row (namespace `~node`, NODE-JOB-0029's
    form) tied to the job by its `client_ref`, never a counter in memory. A send still `signed` or `broadcast` leaves the job
    `queued` under `PUBLIC_WRAPS_PENDING`, also past its `validUntil`: never `dead` while a send may land; a guard refusal (the
-   flag turned off across a restart) waits the same, and is reported once no send is live (review B-2).
+   flag turned off across a restart) waits the same, and is reported once no send is live (review B-2). Send rows the store
+   cannot read leave the job `queued` the same way, uncounted and past `validUntil` too, for as long as the store fails
+   (review R1-4).
 2. `publicWraps(underlying)` through the node list; every non-zero place must be PWR-0004's address the lane computes itself
    (`ua-rs` `public_wrap_address`, decoded by `decode_public_wraps`), else `PUBLIC_WRAP_ADDRESS_MISMATCH`, the job `queued`, nothing
    sent. This answer is never the job's result.

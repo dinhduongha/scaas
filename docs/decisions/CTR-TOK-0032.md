@@ -25,14 +25,14 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   ordinary gas pin, old → new, held by one forge test that measures one creation and asserts `PUBLIC_WRAP_GAS ≥
   measured × 1.25`. **The sender chooses the gas; neither the contract nor the node searches for a limit.** A direct
   send goes out at 2^24, or at the chain's `tx_gas_cap` or the cap where lower, and a sender that builds its own
-  transaction may name more up to the block gas limit (the SDK takes no gas figure from its caller: the create call is
-  the caller's word on gas, owner 2026-12-21, PWR-0013 rule 1) (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
+  transaction may name more up to the block gas limit (the cap: the lowest of the chain's block gas limit, its `tx_gas_cap` where it has no EIP-8037,
   the lane's `max_gas_per_tx`, and what the sender's balance and choice allow; the regime is the node's per-chain
   reading), with no `eth_estimateGas`; a client's own direct transaction steps down by
   one reserve on an out-of-gas simulation, at most 3 tries (a controller call). A reserve above 2^24 means no
   public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
   repeat the call until a simulated call reverts `PublicWrapsComplete` or the kind's three places are set (PWR-0005,
-  PWR-0013). **Relay:** the
+  PWR-0013). The SDK's and the CLI's `CreatePublicWraps` action: the create call itself is the caller's word on gas,
+  with no gas field and no prepare step; the SDK keeps choosing the limit as built (owner 2026-12-21, PWR-0013 rule 1). **Relay:** the
   entry may be the inner call of `RelayFeeRouter.relay`, beside the node's direct unsigned row (an operator flag,
   default off). `relay` reverts as a whole on an inner failure, so a replay after completion, or a relay with too
   little gas, takes no fee. That form follows the node's generic relay-fee rules, with nothing specific to this function: the client names a
@@ -192,4 +192,6 @@ rule. Kept: the contract's in-turn loop and one check, `PUBLIC_WRAP_GAS` at × 1
 `type(uint256).max` as the last arm, the direct send, and the client's step-down for its own direct send. From the
 eighth review (controller calls): the chain's `tx_gas_cap` in place of a 2^24 literal; two ceilings for the
 reserve, a direct call's and the lower one through `relay`, the lower being the figure that goes to the owner and
-that the pin test asserts; an empty revert counts as out of gas in the step-down.
+that the pin test asserts; an empty revert counts as out of gas in the step-down. 2026-12-21, on the round-end code
+review's question (rows E-5 = C-5 = Codex C-2 = Codex E-9): for the SDK's `CreatePublicWraps` the create call itself is
+the caller's word on gas; no gas field and no prepare step; the SDK keeps choosing the limit as built.

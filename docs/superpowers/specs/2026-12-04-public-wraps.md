@@ -910,13 +910,12 @@ built kind 3 creation measures 6,291,858 gas, its reserve 7,865,000), a PQZ call
      2^24, or at the chain's `tx_gas_cap` or the cap where lower; a wallet that builds its own transaction may name
      more, up to the block gas limit where the regime allows it. The repeat, and when it stops, are PWR-0005's (a
      simulated `PublicWrapsComplete`: a place can stay zero for ever, so "while some are missing" is not the test).
-     Unused gas is not charged, but the underlying's code runs at this limit, so a hostile one can consume all of it.
-     **The SDK's create call is the caller's word on gas** (owner 2026-12-21, review E-5 = C-5 = Codex C-2 = Codex
-     E-9): `create_public_wraps` takes no gas field and has no prepare step; the SDK chooses each send's limit as
-     above, lowered to what the payer's balance covers at the fee (`min(cap, balance / fee)`), over at most three
-     sends. The earlier sentence "a wallet shows the limit before it sends for an underlying it has no record of"
-     does not apply to this entry: the caller's request to create the wraps accepts that bound, which is the
-     entry's whole exposure (three sends at most, each at most the cap), so no per-send figure is asked for.
+     Unused gas is not charged, but the underlying's code runs at this limit, so a hostile one can consume all of it:
+     a wallet that builds its own transaction shows the limit before it sends for an underlying it has no record of.
+     **The SDK's and the CLI's `CreatePublicWraps` action** (owner 2026-12-21, review E-5 = C-5 = Codex C-2 = Codex
+     E-9): the create call itself is the caller's word on gas; `CreatePublicWraps` has no gas field and no prepare
+     step; the SDK keeps choosing the limit as built (each send at the limit above, lowered to what the payer's
+     balance covers at the fee, at most three sends).
   2. **Step-down, for a client's own direct transaction only** (controller call, owner may override). If the
      simulation runs out of gas, or reverts with no data (an empty revert counts as out of gas: a creation started
      at the reserve and could not finish), the client lowers the limit by one `PUBLIC_WRAP_GAS` and simulates again,
@@ -1083,7 +1082,8 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        [job-api](../../node/job-api.md#NODE-JOB-0022) does, so the attempt cap
        ([NODE-LANE-0014](../../node/submit-lanes.md#NODE-LANE-0014)) never ends a job between its sends. The wait
        cannot loop for ever: every send row settles, by its receipt or its gap-fill's, and each round before that
-       ends before any simulation or send. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
+       ends before any simulation or send. While the send rows cannot be read the job waits the same way, uncounted
+       and past `validUntil` too, for as long as the store fails: that bound is the operator's store, not a receipt. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
        client that follows the status feed never takes the first receipt for the job's end.
      - **It ends `consumed`** (`leased → consumed`: the chain shows the job's effect, whoever sent it) when step 2
        finds it complete, with the places of step 2's second read and the hashes of its own sends. A job that finds
