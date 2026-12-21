@@ -104,6 +104,86 @@ M = [
         [(PH, "    for w in out.iter_mut() {\n        *w &= ok;\n    }\n", "")],
         suite("export_refuses_non_canonical"),
     ),
+    # review F-1, F-2, F-3, E-3, E-4 (the P3 rows' checks)
+    (
+        "add-edge: the field sum wrong at q - 1 + q - 1 only (a reduction bound broken near q - 1)",
+        [
+            (
+                PH,
+                "        self.csub(a + b)\n",
+                "        if a + b == 2 * self.q - 2 {\n            0\n        } else {\n            self.csub(a + b)\n        }\n",
+            )
+        ],
+        suite("export_equals_plain_reference"),
+    ),
+    (
+        "tag-ivk-wrong: the export's TAG_IVK not pqzh-ligero's",
+        [(PH, "pub const TAG_IVK: u64 = 14;\n", "pub const TAG_IVK: u64 = 15;\n")],
+        suite("key_chain_tags_equal_ligero"),
+    ),
+    (
+        "path-other-set: n2560-kmax16384's Cauchy file taken from n2048-kmax1024",
+        [
+            (
+                PH,
+                '#[path = "../../params/sets/n2560-kmax16384/rust/pool_hash_mds.rs"]',
+                '#[path = "../../params/sets/n2048-kmax1024/rust/pool_hash_mds.rs"]',
+            )
+        ],
+        compiles_not("n2560-kmax16384: both files, one q"),
+    ),
+    (
+        "matrix-from-u8-default: an unknown hashMatrix byte taken as Poseidon2's",
+        [(PH, "            _ => None,\n", "            _ => Some(PoolMatrix::P2),\n")],
+        suite("set_and_matrix_from_token_data"),
+    ),
+    (
+        "export-unprefixed-c-symbol: the hash offered through the C ABI under a name without pqz_",
+        [
+            (
+                PH,
+                "/// the generated constants of `set` and matrix `m`\n",
+                '/// the mutant\'s C entry\n#[no_mangle]\npub extern "C" fn pool_hash_compress() -> u64 {\n'
+                "    constants(PoolSet::N2304Kmax4096, PoolMatrix::Mds).q\n}\n\n"
+                "/// the generated constants of `set` and matrix `m`\n",
+            )
+        ],
+        suite("export_adds_no_c_symbol"),
+    ),
+    # review A-5 (the named tests' own assertions)
+    (
+        "matrix-ignored: Poseidon2's matrix answered with the Cauchy constants",
+        [(PH, "    match (set, m) {\n", "    let m = PoolMatrix::Mds;\n    match (set, m) {\n")],
+        suite("export_hash_equals_set_constants"),
+    ),
+    (
+        "canon-keeps-ok: a non-canonical word masked to 0 but not refused",
+        [(PH, "        *ok &= v;\n", "")],
+        suite("export_refuses_non_canonical"),
+    ),
+    (
+        "tag-check-dropped: the sponge hashes a tag at or above q",
+        [
+            (
+                PH,
+                "    if tag >= k.q {\n        return refuse(out, HashError::Tag);\n    }\n    let mut ok = u64::MAX;\n"
+                "    let mut s = [0u64; 16];\n    capacity(k, tag, msg.len()",
+                "    let mut ok = u64::MAX;\n    let mut s = [0u64; 16];\n    capacity(k, tag, msg.len()",
+            )
+        ],
+        suite("export_refuses_non_canonical"),
+    ),
+    (
+        "path-other-matrix: n2304-kmax4096's Cauchy module reads its Poseidon2 file (one q, so it compiles)",
+        [
+            (
+                PH,
+                '#[path = "../../params/sets/n2304-kmax4096/rust/pool_hash_mds.rs"]',
+                '#[path = "../../params/sets/n2304-kmax4096/rust/pool_hash_p2.rs"]',
+            )
+        ],
+        suite("all_sets_hash_in_every_build"),
+    ),
 ]
 
 if sys.argv[1:] == ["check"]:
