@@ -9,8 +9,9 @@
 //!   each split), the negatives one change from a positive (`pk-header-*`, `sig-header-*`, `pk-coeff-q` = `h_i + q`,
 //!   `minus-zero`, `unused-bit`, `padding`, `salt`, `msg`), the decoder bounds and the norm bound end to end on synthetic
 //!   keys (`dec-2047` accepted, `dec-2048` and `dec-minus-zero` refused at the decoder, `norm-eq` at `⌊β²⌋` accepted,
-//!   `norm-over` at `⌊β²⌋ + 1` refused; `norm` = the computed `‖s1‖² + ‖s2‖²`, for the two decoder refusals as if the
-//!   decoder took the encoding), and the timed rows (`timed-valid`, `timed-late` = a well-encoded signature over another
+//!   `norm-over` at `⌊β²⌋ + 1` refused, `norm-wrap-i32` at 2^31 and `norm-wrap-u32` at 2^32 + `⌊β²⌋` refused (a norm
+//!   kept in 32 bits reads them within the bound); `norm` = the computed `‖s1‖² + ‖s2‖²`, for the two decoder refusals
+//!   as if the decoder took the encoding), and the timed rows (`timed-valid`, `timed-late` = a well-encoded signature over another
 //!   message; `"timed":true`, `msgLen`, `words` = `⌈msgLen / 32⌉`, `draws` = hash-to-point's 16-bit draws), and the
 //!   32-byte twins of the one-change classes the KAT rows hold at 33 bytes (`<kind>-m32-*`, one change from
 //!   `<kind>-m32-valid`; spec 2026-12-21-pq-kind-path KP-22, read by `ua/gen_pq_edge.mjs`).
@@ -595,6 +596,25 @@ fn kind_rows(rows: &mut Rows, k: Kind, ext: &str, rs: &str) -> Result<(), String
         &format!(",\"norm\":{norm}"),
         &f,
     )?;
+    // spec 2026-12-21-pq-kind-path KP-22 (review V-5): the norm kept in 32 bits, which the reference code saturates
+    // against: `norm-wrap-i32` at 2^31 (a signed 32-bit accumulator reads it negative, so within the bound; an unsigned
+    // one reads 2^31), `norm-wrap-u32` at 2^32 + ⌊β²⌋ (an unsigned 32-bit accumulator reads ⌊β²⌋, a signed one too); both
+    // refused by a sound verifier, on synthetic keys (a real key's s2 = 0 reaches the second for fndsa1024 only)
+    for (c, target) in [
+        ("norm-wrap-i32", 1u64 << 31),
+        ("norm-wrap-u32", (1u64 << 32) + k.bound),
+    ] {
+        let (f, norm) = synthetic(k, c, &s1_of(n, target - 1), &constant(n, 1));
+        assert_eq!(norm, target);
+        rows.wire(
+            k,
+            &format!("{name}-{c}"),
+            c,
+            0,
+            &format!(",\"norm\":{norm}"),
+            &f,
+        )?;
+    }
     // the timed rows: valid and late refusals at each length, on the generated key
     for (class, late) in [("timed-valid", false), ("timed-late", true)] {
         for len in TIMED {

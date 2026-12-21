@@ -161,7 +161,14 @@ def check_row(r, sec):
         return f"word {word}, recorded {want}"
     if cls in ("dec-2048", "dec-minus-zero") and (strict or norm > k["bound"]):
         return "not refused by the decoder alone"
-    want_norm = {"norm-eq": k["bound"], "norm-over": k["bound"] + 1, "dec-2047": 2047**2, "dec-2048": 2048**2}
+    want_norm = {
+        "norm-eq": k["bound"],
+        "norm-over": k["bound"] + 1,
+        "dec-2047": 2047**2,
+        "dec-2048": 2048**2,
+        "norm-wrap-i32": 2**31,  # a signed 32-bit accumulator reads it negative (review V-5)
+        "norm-wrap-u32": 2**32 + k["bound"],  # an unsigned 32-bit accumulator reads the bound
+    }
     if cls in want_norm and norm != want_norm[cls]:
         return f"norm {norm} is not the class's"
     return None

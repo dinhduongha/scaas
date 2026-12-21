@@ -68,6 +68,8 @@ const FN_CLASSES = [
   "m32-valid",
   "norm-eq",
   "norm-over",
+  "norm-wrap-i32",
+  "norm-wrap-u32",
   "dec-2047",
   "dec-2048",
   "dec-minus-zero",
@@ -83,7 +85,14 @@ const FN_CLASSES = [
   "msg",
 ];
 /** Falcon: the valid twin of each class (verify.json's rows are one change from it). */
-const FN_TWIN = { "norm-over": "norm-eq", "dec-2048": "dec-2047", "dec-minus-zero": "norm-eq", "norm-eq": "norm-eq" };
+const FN_TWIN = {
+  "norm-over": "norm-eq",
+  "norm-wrap-i32": "norm-eq",
+  "norm-wrap-u32": "norm-eq",
+  "dec-2048": "dec-2047",
+  "dec-minus-zero": "norm-eq",
+  "norm-eq": "norm-eq",
+};
 FN_TWIN["dec-2047"] = "dec-2047";
 /** ML-DSA: each refused class's switch in the verify below (the check that alone refuses it), and its twin. */
 const ML_SWITCH = {

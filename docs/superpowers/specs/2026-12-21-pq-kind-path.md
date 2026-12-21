@@ -237,7 +237,9 @@ built rule above it.
     the cases left out per source; a source with no such case is named there as absent.
   - **Falcon** (`fndsa512`, `fndsa1024`). The classes are those of the `wire` rows of
     `smartcontracts/vectors/fndsa/verify.json`, which are already `pk ‖ sig ‖ message`: the norm bound (`norm-eq`,
-    accepted at the bound, and `norm-over`); a non-canonical compressed signature (`minus-zero`, `dec-minus-zero`,
+    accepted at the bound, and `norm-over`); the norm kept in 32 bits, which the reference code saturates against
+    (`norm-wrap-i32` at 2^31, read negative by a signed accumulator, and `norm-wrap-u32` at 2^32 + ⌊β²⌋, read as the
+    bound by an unsigned one; both on synthetic keys, both refused; review V-5 of 2026-12-22); a non-canonical compressed signature (`minus-zero`, `dec-minus-zero`,
     `dec-2047`, `dec-2048`, `unused-bit`, `padding`, `sig-header-unpadded`); a public-key coefficient at `q`
     (`pk-coeff-q`); a wrong header byte (`pk-header-other`, `pk-header-high`, `sig-header-other`); a changed salt or
     message. A class that file holds at a 32-byte message is taken as it is; one it holds at another message length

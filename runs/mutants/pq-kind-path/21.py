@@ -75,6 +75,20 @@ TASKS["21"] = [
         py("test_pq_verifiers.py", "profile_text_and_genesis_checked"),
         "in profile_text_and_genesis_checked",
     ),
+    (
+        "v5-wrap-class-dropped",
+        [("smartcontracts/vectors/ua/gen_pq_edge.mjs", '  "norm-wrap-i32",\n', "")],
+        "cd smartcontracts/vectors/ua && node gen_pq_edge.mjs --check",
+        "class norm-wrap-i32 not the generator's",
+    ),
+    (
+        "v5-i32-row-not-wrapping",
+        [("pqz-core/ffi/src/bin/fndsa-vectors.rs", '        ("norm-wrap-i32", 1u64 << 31),\n',
+          '        ("norm-wrap-i32", (1u64 << 31) - 1),\n')],
+        "cd pqz-core/ffi && ../../scripts/capped cargo run -j 2 --locked --release --features prove,hazmat --bin "
+        "fndsa-vectors -- --check",
+        "differs at row fndsa512-norm-wrap-i32",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's
