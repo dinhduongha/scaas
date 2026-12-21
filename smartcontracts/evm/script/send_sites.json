@@ -66,7 +66,9 @@
       "line": "\"--broadcast\",",
       "count": 1,
       "list": "gated",
-      "entry": "the scaas-sdk anvil harness (tests/common/anvil.rs)"
+      "entry": "the scaas-sdk anvil harness (tests/common/anvil.rs)",
+      "test": "clients/scaas-sdk/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "the SDK's and the CLI's e2e runs at amsterdam (gates sdk-e2e, cli-e2e; local)"
     },
     {
       "path": "clients/scaas-sdk/tests/common/fake_chain.rs",
@@ -265,21 +267,27 @@
       "line": "\"--broadcast\",",
       "count": 1,
       "list": "gated",
-      "entry": "the verifier service's anvil harness (tests/anvil.rs)"
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
     },
     {
       "path": "scaas-pqz-verifier/tests/anvil.rs",
       "line": ".send_transaction(TransactionRequest::default().to(to).input(data.into()))",
       "count": 1,
       "list": "gated",
-      "entry": "the verifier service's anvil harness (tests/anvil.rs)"
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
     },
     {
       "path": "scaas-pqz-verifier/tests/anvil.rs",
       "line": ".send_transaction(TransactionRequest::default().with_deploy_code(code))",
       "count": 1,
       "list": "gated",
-      "entry": "the verifier service's anvil harness (tests/anvil.rs)"
+      "entry": "the verifier service's anvil harness (tests/anvil.rs)",
+      "test": "scaas-pqz-verifier/tests/anvil.rs::fork_gate_refuses_osaka",
+      "positive": "the verifier service's anvil runs at amsterdam (cargo test --test anvil -- --ignored; local)"
     },
     {
       "path": "scripts/e2e-public-wraps.sh",

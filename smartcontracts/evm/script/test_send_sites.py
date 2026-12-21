@@ -119,12 +119,9 @@ def problems(found, book):
     return bad
 
 
-# gated sites whose refusal test is another branch's to write (the pq-kind-path round's brief: the SDK and the verifier
-# service are Group C's, on its own branch): named here, never silently; each needs its test before the round merges
-ELSEWHERE = {
-    "clients/scaas-sdk/tests/common/anvil.rs": "Group C (the SDK's harness)",
-    "scaas-pqz-verifier/tests/anvil.rs": "Group C (the verifier service's harness)",
-}
+# gated sites whose refusal test is another branch's to write: named here, never silently; none today (review V-8 gated
+# the SDK's and the verifier service's harnesses on this branch)
+ELSEWHERE = {}
 
 
 def untested(book, root=ROOT, elsewhere=ELSEWHERE):
@@ -162,6 +159,7 @@ def gated_sites_name_a_test():
     assert "defines no" in untested({"sites": [dict(site, test=f"{SELF}::no_such_case")]})[0]
     assert untested({"sites": [site]}, elsewhere={"a/x.py": "r"}) == []
     assert all(any(e["path"] == p for e in load()["sites"]) for p in ELSEWHERE), "an ELSEWHERE path left the list"
+    assert ELSEWHERE == {}, "review V-8: every gated site names its own refusal test"
 
 
 def tree_matches_list():

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Shared by `e2e`, `e2e_hedera` and `e2e_ua_portable_soroban`: the live fork gate (spec 2026-12-21-pq-kind-path
+//! Shared by `e2e`, `e2e_hedera`, `e2e_ua_portable_soroban` and `scaas-pqz-verifier/tests/anvil.rs` (by `#[path]`,
+//! review V-8): the live fork gate (spec 2026-12-21-pq-kind-path
 //! KP-23, plan Task 6) on a harness's own anvil, after it is up and before the harness's first broadcast. It runs
 //! `smartcontracts/evm/script/fork_live_gate.py` (the gate's one implementation) from the deploy key's address, with
 //! `--out out`: the probe built into the out directory the harness's `forge script` uses, the anvil's chain id and

@@ -56,7 +56,15 @@ pub fn chain_uid_at(rpc: &str) -> String {
 
 /// An `anvil` (stopped on drop) on a port the OS gave as free, ready to answer as chain 31337 while the child is alive; its
 /// URL. Never a computed port: another node of the machine (another agent's `anvil`, the testnet stack) is never asked.
+/// The hardfork: [`hardfork`]; then the live fork gate ([`fork_gate`]), before any broadcast.
 pub async fn anvil() -> (Anvil, String) {
+    anvil_on(&hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`anvil`] at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil stopped.
+pub async fn anvil_on(fork: &str) -> Result<(Anvil, String), String> {
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .expect("a free port")
@@ -68,7 +76,7 @@ pub async fn anvil() -> (Anvil, String) {
                 "--chain-id",
                 "31337",
                 "--hardfork",
-                "amsterdam",
+                fork,
                 "--gas-limit",
                 "200000000",
                 "--code-size-limit",
@@ -97,11 +105,61 @@ pub async fn anvil() -> (Anvil, String) {
                 a.0.try_wait().expect("anvil's state").is_none(),
                 "the node on {port} is not this anvil"
             );
-            return (a, rpc);
+            fork_gate(&rpc)?;
+            return Ok((a, rpc));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("anvil on {port} never answered as chain 31337");
+}
+
+/// The anvil's hardfork: `SCAAS_TEST_HARDFORK` (test code only, so the refusal case can run), else amsterdam.
+pub fn hardfork() -> String {
+    std::env::var("SCAAS_TEST_HARDFORK").unwrap_or_else(|_| "amsterdam".into())
+}
+
+/// The live fork gate (spec 2026-12-21-pq-kind-path KP-23, review V-8) on `rpc`, after its anvil is up and before the
+/// harness's first broadcast: `smartcontracts/evm/script/fork_live_gate.py` from the deploy key's address, `--out out`
+/// (the probe built into the out directory the harness's `forge script` uses; the anvil's chain id and block 0 hash read
+/// from it). Ok(the pass line), or Err(the refusal line and the deploy key's nonce on that anvil). One gate at a time in
+/// a test binary (the probe's build writes one out directory).
+pub fn fork_gate(rpc: &str) -> Result<String, String> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = GATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let o = Command::new("python3")
+        .current_dir(sc())
+        .args([
+            "-I",
+            "script/fork_live_gate.py",
+            rpc,
+            "--from",
+            DEPLOYER_ADDRESS,
+            "--out",
+            "out",
+        ])
+        .output()
+        .map_err(|e| format!("[fork-gate] FAIL python3: {e}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let line = text
+        .lines()
+        .find(|l| l.contains("[fork-gate]"))
+        .unwrap_or(text.trim())
+        .to_string();
+    if o.status.success() {
+        return Ok(line);
+    }
+    let nonce = Command::new("cast")
+        .args(["nonce", "--rpc-url", rpc, DEPLOYER_ADDRESS])
+        .output()
+        .map(|n| String::from_utf8_lossy(&n.stdout).trim().to_string())
+        .unwrap_or_else(|e| format!("unread ({e})"));
+    Err(format!("{line}; the deploy key's nonce: {nonce}"))
 }
 
 /// The contracts' own `script/Deploy.s.sol` on `rpc` with `env`; its book (`deployments/<name>.json`, removed after reading).
