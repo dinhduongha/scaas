@@ -505,10 +505,15 @@ checks on the live chain that EIP-2537 and EIP-8037 are active; without either i
   the full list. The chain step is bound to the pair `deploy.sh` gated, which gates once per deploy
   (`pq_verifiers.deploy_sh`, imported, gates no second time; the step's command line run alone always gates): each
   node's own pair is checked in the read, and a node or a read of another pair refuses the run by the same name,
-  outside failover and the vote. Right before each send the step identifies every node of the send list again: one
-  on another pair refuses the run, `FORK_GATE_CHAIN`, with no send to any node; one whose identity read fails gets
-  no send (review E-8). `e2e.py` refuses a chain read after its gate that gives another pair, by the same name,
-  before it takes the chain's uid (review E-9). A missing probe
+  outside failover and the vote. Before each send the step identifies every node of the send list again, then each
+  node right before its own one attempt (the transport never posts a signed transaction twice): one on another pair
+  refuses the run, `FORK_GATE_CHAIN`, with no further send; one whose identity read fails gets no send and is named
+  in the log (reviews E-8, E-10). `deploy_pqchatstore.py` sends the same way, bound to the pair its gate passed on
+  (review E-11). `e2e.py` refuses a chain read after its gate that gives another pair, by the same name, before it
+  takes the chain's uid (review E-9), and identifies its RPC against the gated pair before every attempt of a signed
+  transaction, retries included (review E-12). `deploy.sh evm` exports `CHAIN_UID` (the gated pair's word, which
+  the simulation then requires) and reads the chain id and block 0 again before each forge batch, `FORK_GATE_CHAIN` on
+  another pair (review A-11). A missing probe
   artifact, or a failed build of it, is `FORK_GATE_PROBE_MISSING`, never a pass (review D-5).
 - **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
   `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe
