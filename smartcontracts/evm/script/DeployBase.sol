@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {sizeBaselineRow} from "./SizeBaseline.sol";
 import {console} from "forge-std/Script.sol";
 import {DeployBook} from "./DeployBook.sol";
+import {ChainUid} from "../src/common/ChainUid.sol";
 import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {OpenFactory} from "../src/factory/OpenFactory.sol";
 import {OpenFactoryLib} from "../src/factory/OpenFactoryLib.sol";
@@ -69,11 +70,11 @@ import {FrostSecp256k1Verifier} from "../src/ua/verifiers/FrostSecp256k1Verifier
 import {Musig2Bn254Verifier} from "../src/ua/verifiers/Musig2Bn254Verifier.sol";
 import {FrostBn254Verifier} from "../src/ua/verifiers/FrostBn254Verifier.sol";
 import {MldsaVerifier} from "../src/ua/MlDsa.sol";
-import {MldsaVerifyOnly, MldsaVerifyOnly44, MldsaVerifyOnly65, MldsaVerifyOnly87} from "../src/ua/MlDsaVerifyOnly.sol";
 import {FndsaVerifier} from "../src/ua/FnDsa.sol";
 import {SlhdsaVerifier} from "../src/ua/SlhDsa.sol";
 import {UAPrecompileProbe} from "./UAPrecompileProbe.sol";
 import {kindModuleNames, kindImplArgs} from "./KindModules.sol";
+import {pqzLibs, withRegulatedLib} from "./PqzClosure.sol";
 import {ImplArgs} from "../src/metatx/ITokenModule.sol";
 import {ZetherDisclosure} from "../src/zether/ZetherDisclosure.sol";
 import {ZetherStatements} from "../src/zether/ZetherStatements.sol";
@@ -88,11 +89,9 @@ import {NormalZetherToken} from "../src/zether/NormalZetherToken.sol";
 import {WrappedZetherToken} from "../src/zether/WrappedZetherToken.sol";
 import {PqzKeyVerifier} from "../src/pqz/PqzKeyVerifier.sol";
 import {PqzSafety} from "../src/pqz/PqzSafety.sol";
-import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
-import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
-import {PqzBurnLib} from "../src/pqz/PqzBurnLib.sol";
-import {PqzViewLib} from "../src/pqz/PqzViewLib.sol";
-import {PqzWrappedLib} from "../src/pqz/PqzWrappedLib.sol";
+import {PqzSet} from "../src/pqz/PqzSet.sol";
+import {PublishGuard} from "./pqz/PublishGuard.sol";
+import {PqzChainWords} from "./pqz/PqzChainWords.sol";
 import {PqPrecompileProbe} from "./PqPrecompileProbe.sol";
 import {DeployGas} from "./DeployGas.sol";
 
@@ -112,7 +111,7 @@ contract ReleaseProbe {
 ///         (forge-std), so an address depends only on the init code and the salt: a contract that takes `chain_uid`
 ///         gets a different address on each chain, the others the same one. Re-running on the same chain collides:
 ///         a new version needs a new `DEPLOY_SALT`.
-abstract contract DeployBase is DeployBook {
+abstract contract DeployBase is DeployBook, PqzChainWords {
     /// @notice CREATE2 salt of every contract: `DEPLOY_SALT` env, default `keccak256("scaas.deploy.v1")`.
     bytes32 internal salt;
     /// @notice The chain's `chain_uid`, derived from the RPC's block 0 hash and chain id (`DeployBook._chainUid`).
@@ -134,26 +133,22 @@ abstract contract DeployBase is DeployBook {
     ///         plan V7).
     bool internal deployPqVault;
     /// @notice `DEPLOY_PQZ` env (default false; on for the SCaaS testnet, owner 2026-11-15): also the PQZ releases 4, 5, 12, 13
-    ///         on this factory (`_deployPqz`), their one dependency `PQZ_KEY_VERIFIER`.
+    ///         on this factory (`_deployPqz`), their deps `PQZ_KEY_VERIFIER` (and the pool's sink pointer at a set with a pool).
     bool internal deployPqz;
-    /// @notice `PQZ_KEY_VERIFIER` / `MLDSA44_VERIFIER` / `MLDSA65_VERIFIER` / `MLDSA87_VERIFIER` env (default 0): the verifiers
-    ///         whose constructors probe the chain's own precompiles, so forge's EVM cannot build them; `deploy.sh evm`'s first
-    ///         step (`script/pq_verifiers.py`, e2e.py's builders) deploys each by CREATE2 with `DEPLOY_SALT` on the real chain
-    ///         after its probe passed. The gen-1 registry lists `pqz-mlwe` 0x0142 and, with `MLDSA_PRECOMPILE=on`, the ML-DSA
-    ///         kinds 0x0130 / 0x0131 / 0x0134 on them; a registry that misses a kind whose precompile the chain answers is
-    ///         refused by name (`_pqPrecompiles`, `_mldsaVerifier`, `_checkGen1Kinds`).
+    /// @notice `PQZ_KEY_VERIFIER` env (default 0): the `pqz-mlwe` 0x0142 verifier, whose constructor probes the chain's `PQZ`
+    ///         precompile, so forge's EVM cannot build it; `deploy.sh evm`'s first step (`script/pq_verifiers.py`, e2e.py's
+    ///         builders) deploys it by CREATE2 with `DEPLOY_SALT` on the real chain after its probe passed. The gen-1 registry
+    ///         lists `pqz-mlwe` on it; a registry that misses it where the chain answers the `PQZ` self-test is refused by name
+    ///         (`_pqPrecompiles`, `_checkGen1Kinds`). The five PQ verify kinds take nothing handed in (fndsa-precompile FP-9:
+    ///         `_pqVerifier`).
     address internal pqzKeyVerifier;
-    address internal mldsa44Verifier;
-    address internal mldsa65Verifier;
-    address internal mldsa87Verifier;
-    /// @notice `MLDSA_PRECOMPILE` env, `on` (default) or `off` (owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039; a runtime flag, no
-    ///         codegen). The ML-DSA kinds have two paths only: `on` = the chain's EIP-8355 precompile where its probe passes
-    ///         (the verifier from `MLDSA<x>_VERIFIER`, or one this run's EVM probes), else, where no precompile answers, pure
-    ///         Solidity on the registry's expanded-key cache; `off` = pure Solidity with the cache on every ML-DSA kind, as on
-    ///         a chain without a precompile (the `MLDSA<x>_VERIFIER` env refused). `on` is the safe default: on a chain without
-    ///         an ML-DSA precompile it deploys what `off` does, and on one with it the gate below refuses a registry that would
-    ///         miss it. The SCaaS testnet's main registry deploys `on`; the matrix's `mldsaalt` group deploys the opposite.
+    /// @notice `MLDSA_PRECOMPILE` (the three ML-DSA kinds, as built; owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039) and
+    ///         `FNDSA_PRECOMPILE` (the two Falcon kinds; owner 2026-12-08), each `on` (default) or `off`, read once
+    ///         (`_pqFlags`; a runtime flag, no codegen). `off`: the kind's Solidity verifier (ML-DSA on the registry's
+    ///         expanded-key cache) whatever the chain has; `on`: the chain profile decides (`_pqVerifier`, FP-9). The SCaaS
+    ///         testnet's main registry deploys `on`; the matrix's `mldsaalt` group deploys the opposite `MLDSA_PRECOMPILE`.
     bool internal mldsaPrecompile;
+    bool internal fndsaPrecompile;
     /// @notice `COMPLIANCE_ADMIN` env, a UA id (`bytes32`), required with `DEPLOY_REGULATED`, no default (round 3r, spec §6):
     ///         the canonical `ComplianceRegistry`'s first admin, native or derived (the router is its constructor argument;
     ///         CTR-AS-0007, regulated-kinds spec §6.1, F-21); the registry's constructor refuses 0 (`AdminZero`).
@@ -243,53 +238,173 @@ abstract contract DeployBase is DeployBook {
     /// path (`verifyMinimal`), both set by `CHECK_GAS`'s floor; 330,000 keeps 19,177 (6.2 %) over it.
     uint64 internal constant CAP_BLS12381_MULTI = 330_000;
 
-    /// @notice The ML-DSA precompile candidates, probed in order (CTR-UA-0069, owner R9; CTR-UA-0023 / CTR-UA-0039): by default the
-    ///         addresses of an EIP in Final status (none for ML-DSA today) and the chain's own, the SCaaS chains'
-    ///         `0x…5caa0012` / `…0013` / `…0014`; EIP-8355's Draft `0x12` / `0x13` / `0x14` only after them and only under the
-    ///         chain's `probe_draft_precompiles` flag with the owner's confirmation in the book (`_draftProbe`), probed then with
-    ///         the fuller probe (`_mldsaPrecompile`). `i` 0, 1, 2 = 44, 65, 87.
-    function _mldsaCandidates(uint256 i) internal view returns (address[] memory c) {
-        bool draft = _draftProbe();
-        c = new address[](draft ? 2 : 1);
-        c[0] = address(uint160(0x5caa0012 + i));
-        if (draft) c[1] = address(uint160(0x12 + i));
+    /// @notice The two flags (fndsa-precompile FP-9, §0 item 7 (e)): `MLDSA_PRECOMPILE` and `FNDSA_PRECOMPILE`, each `on`
+    ///         (default) or `off`, read here once; another value refused by name.
+    function _pqFlags() internal {
+        mldsaPrecompile = _onOff("MLDSA_PRECOMPILE", vm.envOr("MLDSA_PRECOMPILE", string("on")));
+        fndsaPrecompile = _onOff("FNDSA_PRECOMPILE", vm.envOr("FNDSA_PRECOMPILE", string("on")));
     }
 
-    /// @notice CTR-UA-0069 (owner R9, C5): the Draft candidates are probed only where the chain's row in `chain-uids.json` sets
-    ///         `probe_draft_precompiles: true` and the chain's book records the owner's confirmation
-    ///         (`probe_draft_precompiles_owner`, its reason); the flag without it refuses by name (`DRAFT_PROBE_UNCONFIRMED`).
-    function _draftProbe() internal view returns (bool) {
-        if (!_draftFlag()) return false;
-        require(
-            _draftConfirmed(),
-            "DRAFT_PROBE_UNCONFIRMED: chain-uids.json sets probe_draft_precompiles, the book has no probe_draft_precompiles_owner (CTR-UA-69)"
-        );
-        return true;
+    function _onOff(string memory name, string memory value) internal pure returns (bool) {
+        bytes32 h = keccak256(bytes(value));
+        require(h == keccak256("on") || h == keccak256("off"), string.concat(name, ": on or off"));
+        return h == keccak256("on");
     }
 
-    /// @notice The chain's `probe_draft_precompiles` (its `chain-uids.json` row by chain id and `uid`; absent: false).
-    function _draftFlag() internal view virtual returns (bool) {
-        string memory j = vm.readFile("./chain-uids.json");
-        for (uint256 i;; ++i) {
-            string memory p = string.concat(".chains[", vm.toString(i), "]");
-            if (!vm.keyExistsJson(j, p)) return false;
+    /// @notice The five PQ verify kinds in `_pqVerifier`'s index `j`: 0, 1, 2 = `mldsa44`, `mldsa65`, `mldsa87`; 3, 4 =
+    ///         `fndsa512`, `fndsa1024`.
+    function _pqKind(uint256 j) internal pure returns (uint16) {
+        return [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87, UAKinds.FNDSA512, UAKinds.FNDSA1024][j];
+    }
+
+    function _pqName(uint256 j) internal pure returns (string memory) {
+        return ["mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024"][j];
+    }
+
+    /// @notice CTR-UA-0069, NET-EVM-0015: the chain's own precompile of kind `j`, `0x…5caa0012` / `…0013` / `…0014` for
+    ///         ML-DSA, `0x…5caa0015` / `…0016` for Falcon. A profile's listing of any other address (EIP-8052's, a Draft
+    ///         one) is no candidate (FP-9, FP-16).
+    function _pqOwn(uint256 j) internal pure returns (address) {
+        return address(uint160(j < 3 ? 0x5caa0012 + j : 0x5caa0015 + j - 3));
+    }
+
+    /// @notice FP-9's candidate of kind `j`, from the chain profile alone (`_chainProfile`): its listing under
+    ///         `ownPrecompiles.<name>` (`address`, `activation`, the timestamp of the schedule that activates it) on a profile
+    ///         with `keepsOwnPrecompiles` true, at the kind's own address. At most one; none otherwise.
+    function _pqCandidate(uint256 j) internal view returns (address c, uint256 activation, bool listed) {
+        (string memory t, string memory p, bool found) = _chainProfile();
+        string memory keeps = string.concat(p, ".keepsOwnPrecompiles");
+        if (!found || !vm.keyExistsJson(t, keeps) || !vm.parseJsonBool(t, keeps)) return (address(0), 0, false);
+        string memory q = string.concat(p, ".ownPrecompiles.", _pqName(j));
+        if (!vm.keyExistsJson(t, q) || vm.parseJsonAddress(t, string.concat(q, ".address")) != _pqOwn(j)) {
+            return (address(0), 0, false);
+        }
+        return (_pqOwn(j), vm.parseJsonUint(t, string.concat(q, ".activation")), true);
+    }
+
+    /// @notice The precompile-path cap of kind `j` (ML-DSA: `CAP_MLDSA<x>_PRECOMPILE`; Falcon: the Solidity caps until a
+    ///         measurement on the SCaaS testnet sets lower ones, spec FP-10). A test harness overrides it.
+    function _pqPrecompileCap(uint256 j) internal view virtual returns (uint64) {
+        return [CAP_MLDSA44_PRECOMPILE, CAP_MLDSA65_PRECOMPILE, CAP_MLDSA87_PRECOMPILE, CAP_FNDSA512, CAP_FNDSA1024][j];
+    }
+
+    /// @notice The probe rows of kind `j` (FP-6): ML-DSA's `pq_kat.json` EIP-8355 probe (`_mldsaProbe`); Falcon's the
+    ///         `vectors/fndsa/verify.json` `ua` rows of the kind marked `probe` `positive` and `twin` (FP-7:
+    ///         `<kind>-ua-metatx`, `<kind>-ua-probe-twin`), their `input`s.
+    function _pqProbeRows(uint256 j) internal view returns (bytes memory valid, bytes memory invalid) {
+        if (j < 3) return _mldsaProbe(j);
+        string memory f = vm.readFile("../vectors/fndsa/verify.json");
+        for (uint256 n;; ++n) {
+            string memory r = string.concat(".ua[", vm.toString(n), "]");
+            if (!vm.keyExistsJson(f, r)) break;
             if (
-                vm.parseJsonUint(j, string.concat(p, ".chainId")) == block.chainid
-                    && vm.parseJsonBytes32(j, string.concat(p, ".chainUid")) == uid
-            ) {
-                string memory f = string.concat(p, ".probe_draft_precompiles");
-                return vm.keyExistsJson(j, f) && vm.parseJsonBool(j, f);
-            }
+                keccak256(bytes(vm.parseJsonString(f, string.concat(r, ".kind")))) != keccak256(bytes(_pqName(j)))
+                    || !vm.keyExistsJson(f, string.concat(r, ".probe"))
+            ) continue;
+            bytes32 m = keccak256(bytes(vm.parseJsonString(f, string.concat(r, ".probe"))));
+            if (m == keccak256("positive")) valid = vm.parseJsonBytes(f, string.concat(r, ".input"));
+            if (m == keccak256("twin")) invalid = vm.parseJsonBytes(f, string.concat(r, ".input"));
+        }
+        require(valid.length != 0 && invalid.length != 0, string.concat("verify.json: no probe rows of ", _pqName(j)));
+    }
+
+    /// @notice The init code of kind `j`'s wrapper on candidate `c` at cap `cap` (FP-6): `MldsaVerifier` / `FndsaVerifier`
+    ///         with the kind, the candidate, the probe rows and `PqUA.probeGas(kind, cap)`, so the cap is part of the address.
+    function _pqWrapperInit(uint256 j, address c, uint64 cap) internal view returns (bytes memory) {
+        (bytes memory valid, bytes memory invalid) = _pqProbeRows(j);
+        uint16 kind = _pqKind(j);
+        bytes memory args = abi.encode(kind, c, valid, invalid, PqUA.probeGas(kind, cap));
+        return abi.encodePacked(j < 3 ? type(MldsaVerifier).creationCode : type(FndsaVerifier).creationCode, args);
+    }
+
+    /// @notice The wrapper's address: its CREATE2 with `DEPLOY_SALT` through the deterministic deployer, as the chain step
+    ///         sends it (`script/pq_verifiers.py` computes the same).
+    function _pqWrapper(uint256 j, address c, uint64 cap) internal view returns (address) {
+        return vm.computeCreate2Address(salt, keccak256(_pqWrapperInit(j, c, cap)), CREATE2_FACTORY);
+    }
+
+    /// @notice FP-9's rule for PQ verify kind `j` (`_pqKind`), the backend only, one function on every generation-1 entry point
+    ///         (`_deployUARegistry`): the kind's flag `off`, no candidate (`_pqCandidate`), or the fork block's timestamp
+    ///         before the listed activation: the Solidity verifier (ARCH-POS-0018; ML-DSA on the registry's expanded-key cache
+    ///         at the cached caps), no precompile address called. A candidate listed and active: the wrapper at the address
+    ///         computed here (`_pqWrapper`, at the precompile cap); no code there refuses by name (`PQ_WRAPPER_MISSING
+    ///         <kind>`), never Solidity: the wrapper's constructor reverts on a failed probe, so code there is the chain's
+    ///         answer. Whether the kind is installed stays `_pqKindFits` and `_cacheFits` (a cap that does not fit `budget`:
+    ///         no verifier, 0). Nothing is handed in.
+    function _pqVerifier(uint256 j, uint64 budget) internal returns (address v, uint64 cap) {
+        uint16 kind = _pqKind(j);
+        (address c, uint256 activation, bool listed) =
+            (j < 3 ? mldsaPrecompile : fndsaPrecompile) ? _pqCandidate(j) : (address(0), 0, false);
+        if (listed && block.timestamp >= activation) {
+            cap = _pqPrecompileCap(j);
+            if (!_pqKindFits(cap, budget)) return (address(0), cap);
+            v = _pqWrapper(j, c, cap);
+            require(
+                v.code.length != 0,
+                string.concat(
+                    "PQ_WRAPPER_MISSING ",
+                    vm.toString(abi.encodePacked(kind)),
+                    ": no code at ",
+                    vm.toString(v),
+                    ", the CREATE2 of its wrapper (deploy.sh evm's chain step; fndsa-precompile FP-9)"
+                )
+            );
+            return (v, cap);
+        }
+        cap = [CAP_MLDSA44, CAP_MLDSA65, CAP_MLDSA87, CAP_FNDSA512, CAP_FNDSA1024][j];
+        if (!_pqKindFits(cap, budget)) return (address(0), cap);
+        if (j < 3) {
+            if (_cacheFits(j)) v = address(new MldsaVerifier{salt: salt}(kind, address(0), "", "", 0));
+        } else {
+            v = address(new FndsaVerifier{salt: salt}(kind, address(0), "", "", 0));
         }
     }
 
-    /// @notice The owner's confirmation of the Draft probe in the chain's book (`probe_draft_precompiles_owner`, non-empty).
-    function _draftConfirmed() internal view virtual returns (bool) {
-        string memory path = _bookPath(uid, ".json");
-        if (!vm.exists(path)) return false;
-        string memory b = vm.readFile(path);
-        return vm.keyExistsJson(b, ".probe_draft_precompiles_owner")
-            && bytes(vm.parseJsonString(b, ".probe_draft_precompiles_owner")).length != 0;
+    /// @notice FP-16 (owner 2026-12-08, §0 items 6 and 7 (d)): the Draft probe is refused this round. A chain profile
+    ///         (`_chainProfile`) with `probe_draft_precompiles` refuses the deploy by name where `DeployBase` reads the profile,
+    ///         before any registry transaction, on every generation-1 entry point (`_deployUARegistry`); it replaces
+    ///         `DRAFT_PROBE_UNCONFIRMED`. The remedy: remove the flag from the profile.
+    function _refuseDraftProbe() internal view {
+        (string memory j, string memory p, bool found) = _chainProfile();
+        string memory f = string.concat(p, ".probe_draft_precompiles");
+        require(
+            !found || !vm.keyExistsJson(j, f) || !vm.parseJsonBool(j, f),
+            "DRAFT_PROBE_UNAVAILABLE: the chain's profile sets probe_draft_precompiles; Draft addresses are never probed (fndsa-precompile FP-16): remove the flag"
+        );
+    }
+
+    /// @notice The chain's profile (fndsa-precompile FP-9, "Test profiles"; pool L2 plan controller call 19): its
+    ///         `chain-uids.json` row by chain id and `chain_uid` (the word of block 0's hash as the RPC reports it and the chain
+    ///         id, `_chainUid`); else, only when `_isTestChain` lists the chain id, the run-time test profile
+    ///         (`_runtimeProfile`: one row, `chainId`, `genesisHash` and the profile's fields) whose key is this chain:
+    ///         `chainId` equal to `block.chainid` and `ChainUid.derive(genesisHash, chainId)` equal to `chain_uid`. Otherwise
+    ///         none, and the table alone decides. `p` is the row's JSON path in `j` (empty: the document's root).
+    function _chainProfile() internal view returns (string memory j, string memory p, bool found) {
+        j = vm.readFile(_bookTable());
+        for (uint256 i;; ++i) {
+            p = string.concat(".chains[", vm.toString(i), "]");
+            if (!vm.keyExistsJson(j, p)) break;
+            if (
+                vm.parseJsonUint(j, string.concat(p, ".chainId")) == block.chainid
+                    && vm.parseJsonBytes32(j, string.concat(p, ".chainUid")) == uid
+            ) return (j, p, true);
+        }
+        if (!_isTestChain(block.chainid)) return ("", "", false);
+        j = _runtimeProfile();
+        if (
+            bytes(j).length == 0 || !vm.keyExistsJson(j, ".chainId") || !vm.keyExistsJson(j, ".genesisHash")
+                || vm.parseJsonUint(j, ".chainId") != block.chainid
+                || ChainUid.derive(vm.parseJsonBytes32(j, ".genesisHash"), block.chainid) != uid
+        ) return ("", "", false);
+        return (j, "", true);
+    }
+
+    /// @notice The run-time test profile: the content of the file `PQ_TEST_PROFILE` names (a JSON object, one profile row),
+    ///         written at run time by a local e2e outside the repository, which `deploy.sh` hands to forge as
+    ///         `PQ_TEST_PROFILE_JSON` (forge's `fs_permissions` read no file outside the paths `foundry.toml` lists); unset:
+    ///         none. Used only under `_chainProfile`'s key rule. A test harness overrides it.
+    function _runtimeProfile() internal view virtual returns (string memory) {
+        return vm.envOr("PQ_TEST_PROFILE_JSON", string(""));
     }
 
     /// @notice C5-1, NET-EVM-0006. A release is one CREATE2 of the whole implementation in the registrar's transaction.
@@ -478,12 +593,7 @@ abstract contract DeployBase is DeployBook {
         deployPqVault = vm.envOr("DEPLOY_PQVAULT", false);
         deployPqz = vm.envOr("DEPLOY_PQZ", false);
         pqzKeyVerifier = vm.envOr("PQZ_KEY_VERIFIER", address(0));
-        mldsa44Verifier = vm.envOr("MLDSA44_VERIFIER", address(0));
-        mldsa65Verifier = vm.envOr("MLDSA65_VERIFIER", address(0));
-        mldsa87Verifier = vm.envOr("MLDSA87_VERIFIER", address(0));
-        bytes32 mp = keccak256(bytes(vm.envOr("MLDSA_PRECOMPILE", string("on"))));
-        require(mp == keccak256("on") || mp == keccak256("off"), "MLDSA_PRECOMPILE: on or off");
-        mldsaPrecompile = mp == keccak256("on");
+        _pqFlags();
         complianceAdmin = vm.envOr("COMPLIANCE_ADMIN", bytes32(0));
         require(
             !deployRegulated || complianceAdmin != bytes32(0),
@@ -574,8 +684,12 @@ abstract contract DeployBase is DeployBook {
         // when there), the UA registry, the router naming the factory, the compliance registry and ZetherStatements; this
         // chain's values are the factory's one-time `configureChain`, then the directory (`setChainEntries`). The admin
         // deploys the releases itself: its own deploy is its own approval (spec §5.6).
+        // Each step below keeps nothing in memory for a later one (its results are values, the JSON lives in forge): the free
+        // pointer goes back to `fmp` after each, so the frame's memory peaks at the largest step instead of their sum.
+        uint256 fmp = _freePointer();
         f = new OpenFactory{salt: salt}(MetaTxLib.pad(registrar));
         UARegistry reg = _deployShared(address(f), smartKeyAccountImpl, isHedera);
+        _restoreFreePointer(fmp);
         if (register) _configureChain(f, registrar);
         if (register && !configureOnly) _writeDirectory(f, reg);
         vm.serializeAddress("deploy", "token_factory", address(f));
@@ -609,16 +723,23 @@ abstract contract DeployBase is DeployBook {
             _publishDexEnv(f, smartKeyAccountImpl, isHedera, dexLibs, dexModules);
             vm.serializeAddress("deploy", "dex_implementation", _dexRelease(f, dexArgs));
         }
+        _restoreFreePointer(fmp);
         if (deployWrapped && register && !configureOnly) {
             _deployWrapped(f, address(reg), smartKeyAccountImpl, isHedera);
+            _restoreFreePointer(fmp);
         }
         if (deployRegulated && register && !configureOnly) {
             _deployRegulated(f, address(reg), smartKeyAccountImpl, isHedera);
+            _restoreFreePointer(fmp);
         }
         if (deployPqChat && register && !configureOnly) _deployPqChat(f, address(reg));
+        _restoreFreePointer(fmp);
         if (deployPqVault && register && !configureOnly) _deployPqVault(f, address(reg));
+        _restoreFreePointer(fmp);
         if (deployPqz && register && !configureOnly) _deployPqz(f, address(reg), smartKeyAccountImpl, isHedera);
+        _restoreFreePointer(fmp);
         if (deployZether && !configureOnly) _deployZether(f, register, smartKeyAccountImpl, address(reg));
+        _restoreFreePointer(fmp);
         if (register && !configureOnly && factoryAdminNext != bytes32(0)) {
             f.transferAdmin(factoryAdminNext, f.chainUid());
         }
@@ -992,7 +1113,8 @@ abstract contract DeployBase is DeployBook {
 
     /// @notice T66b §4.5: `kind`'s body modules (`_modules`, with the kind's own constructor arguments `coreArgs`: "" on 0-5,
     ///         `abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` on 8-13), env version 1 of `kind` = `e` with the modules pinned beside its
-    ///         libraries, then the release, version 1, its `implArgs` naming the modules (`kindImplArgs`).
+    ///         libraries, then the release, version 1, its `implArgs` naming the modules (`kindImplArgs`). An env 1 already
+    ///         published (an earlier run's, its release not landed) is kept when equal, refused by name when not.
     function _kindRelease(
         OpenFactory f,
         IOpenFactory.TokenKind kind,
@@ -1006,7 +1128,19 @@ abstract contract DeployBase is DeployBook {
         for (uint256 i; i < n.length; ++i) {
             ms[i] = _module(n[i], abi.encode(address(f), coreArgs), uint8(kind));
         }
-        f.publishTokenEnv(kind, 1, f.chainUid(), _withModules(e, ms));
+        IFactoryToken.Env memory env = _withModules(e, ms);
+        if (f.latestTokenEnvVersion(kind) == 0) {
+            f.publishTokenEnv(kind, 1, f.chainUid(), env);
+        } else {
+            // the Fable review's G-2: env 1 landed in an earlier run whose release did not; an equal env 1 is kept
+            require(
+                keccak256(abi.encode(f.tokenEnvOf(kind, 1))) == keccak256(abi.encode(env)),
+                string.concat(
+                    name,
+                    ": env 1 published and not the env this run would publish (publish by hand under another env version)"
+                )
+            );
+        }
         return _release(f, kind, name, code, kindImplArgs(uint8(kind), ms, coreArgs));
     }
 
@@ -1191,7 +1325,7 @@ abstract contract DeployBase is DeployBook {
     ///         Q-SW1), any other chain without EIP-2537 refused (no software BLS12-381 path in this round; the owner decides); the PQ
     ///         signing kinds (P6c; unaudited, CTR-UA-0023) on every chain where the kind's cap is at most 75 % of the chain's
     ///         verify budget (`_pqKindFits`; owner rulings 2026-10-31: no chain-id lock; 2026-11-15: 75 % instead of 66 %) —
-    ///         ML-DSA on the chain's precompile or on the registry's cached expanded key (`MLDSA_PRECOMPILE`, `_mldsaVerifier`);
+    ///         the five PQ verify kinds on the chain's precompile or in Solidity (ML-DSA on the cache) by `_pqVerifier` (FP-9);
     ///         `pqz-mlwe` on `PQZ_KEY_VERIFIER` only. Caps: the gen-1 defaults measured in
     ///         `test/ua/UAGas.t.sol` and `test/ua/PqGas.t.sol` (accounts.md §1.15). A disabled kind gets no verifier
     ///         (never "registrable but unusable", CTR-UA-0023). JSON `ua_registry`. **UNAUDITED.**
@@ -1201,77 +1335,6 @@ abstract contract DeployBase is DeployBook {
     ///         budget disables the cached `mldsa87` by itself. The registry's own `cap <= budget` check is separate and unchanged.
     function _pqKindFits(uint64 cap, uint64 budget) internal pure returns (bool) {
         return uint256(cap) * 100 <= uint256(budget) * 75;
-    }
-
-    /// @notice The verifier and cap of ML-DSA kind `i` (0, 1, 2 = `mldsa44`, `mldsa65`, `mldsa87`; owner 2026-11-15, two paths
-    ///         only). `MLDSA_PRECOMPILE=on`: the `MLDSA<x>_VERIFIER` the first step built (an `MldsaVerifier` of the kind with a
-    ///         precompile, else refused by name), or one built here when a candidate answers the probe in this run's EVM, at the
-    ///         precompile cap; a chain whose own probe passes (`answers`, `_pqPrecompiles`) with neither is refused by name
-    ///         (the gen-1 kind rule). Otherwise, and always with `off` (where `MLDSA<x>_VERIFIER` is refused), the pure-Solidity
-    ///         verifier at the cached cap: the registry verifies on its expanded-key cache only. A cap `_pqKindFits` refuses on
-    ///         `budget`: no verifier (0), the kind disabled.
-    function _mldsaVerifier(uint256 i, bool answers, uint64 budget) internal returns (address v, uint64 cap) {
-        uint16 kind = [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87][i];
-        address given = [mldsa44Verifier, mldsa65Verifier, mldsa87Verifier][i];
-        string memory env = ["MLDSA44_VERIFIER", "MLDSA65_VERIFIER", "MLDSA87_VERIFIER"][i];
-        string memory hex4 = vm.toString(abi.encodePacked(kind));
-        if (!mldsaPrecompile) {
-            require(
-                given == address(0),
-                string.concat(env, ": set with MLDSA_PRECOMPILE=off (pure Solidity with the cache)")
-            );
-        } else if (given != address(0)) {
-            require(
-                given.code.length != 0 && MldsaVerifier(given).KIND() == kind
-                    && MldsaVerifier(given).PRECOMPILE() != address(0),
-                string.concat(env, ": not an MldsaVerifier(", hex4, ") with a precompile on this chain")
-            );
-            require(
-                given == _mldsaCreate2(i, MldsaVerifier(given).PRECOMPILE()),
-                string.concat(
-                    env,
-                    ": not this build's CREATE2 address of MldsaVerifier(",
-                    hex4,
-                    ", its precompile, pq_kat.json's probe) with DEPLOY_SALT (F-6)"
-                )
-            );
-            cap = [CAP_MLDSA44_PRECOMPILE, CAP_MLDSA65_PRECOMPILE, CAP_MLDSA87_PRECOMPILE][i];
-            return (_pqKindFits(cap, budget) ? given : address(0), cap);
-        } else {
-            (address p, bytes memory ok, bytes memory bad) = _mldsaPrecompile(i);
-            if (p != address(0)) {
-                cap = [CAP_MLDSA44_PRECOMPILE, CAP_MLDSA65_PRECOMPILE, CAP_MLDSA87_PRECOMPILE][i];
-                if (_pqKindFits(cap, budget)) v = address(new MldsaVerifier{salt: salt}(kind, p, ok, bad));
-                return (v, cap);
-            }
-            require(
-                !answers,
-                string.concat(
-                    "gen-1 registry: PQ precompile kind ",
-                    hex4,
-                    " the probe passes is missing (",
-                    env,
-                    ": deploy.sh evm's pq-verifiers step)"
-                )
-            );
-        }
-        cap = [CAP_MLDSA44, CAP_MLDSA65, CAP_MLDSA87][i];
-        if (_pqKindFits(cap, budget) && _cacheFits(i)) {
-            v = address(new MldsaVerifier{salt: salt}(kind, address(0), "", ""));
-        }
-    }
-
-    /// @notice F-6 (owner 2026-11-15): the CREATE2 address (`DEPLOY_SALT`, the deterministic deployer) of
-    ///         `MldsaVerifier(kind i, precompile p, pq_kat.json's EIP-8355 probe valid, invalid)` as `script/pq_verifiers.py` builds
-    ///         it; `_mldsaVerifier` requires a handed-in verifier to be exactly it (a contract that only answers the two getters is
-    ///         refused). The candidate is the one the verifier names (`PRECOMPILE()`), so both candidates are covered.
-    function _mldsaCreate2(uint256 i, address p) internal view returns (address) {
-        (bytes memory valid, bytes memory invalid) = _mldsaProbe(i);
-        bytes memory init = abi.encodePacked(
-            type(MldsaVerifier).creationCode,
-            abi.encode([UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87][i], p, valid, invalid)
-        );
-        return vm.computeCreate2Address(salt, keccak256(init), CREATE2_FACTORY);
     }
 
     /// @notice MD-5 (owner 2026-11-15, F-5): an ML-DSA kind on the cache is enabled only if every part transaction fits this chain:
@@ -1316,10 +1379,44 @@ abstract contract DeployBase is DeployBook {
         require(cap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
     }
 
+    /// @notice The PQ signing kinds of a gen-1 registry (CTR-UA-0023), appended to `k` from `n`: each wherever its cap is at most
+    ///         75 % of the chain's verify budget; the five PQ verify kinds' backend by `_pqVerifier` (FP-9), in the kind table's
+    ///         order as before (it moves the registry's address): mldsa44, mldsa65, fndsa512, slhdsa128s, fndsa1024, mldsa87.
+    ///         The deploy JSON (FP-9, MD-15): each listed PQ verify kind's verifier and path (`precompile <address>`, else
+    ///         `cache` for ML-DSA and `solidity` for Falcon; the matrix's `verifiers` group reads them) and the two flags.
+    function _pqSigningKinds(UARegistry.KindConfig[] memory k, uint256 n, uint64 budget) internal returns (uint256) {
+        uint256[6] memory order = [uint256(0), 1, 3, 5, 4, 2];
+        for (uint256 o; o < 6; ++o) {
+            uint256 j = order[o];
+            if (j == 5) {
+                if (_pqKindFits(CAP_SLHDSA128S, budget)) {
+                    k[n++] = UARegistry.KindConfig(
+                        UAKinds.SLHDSA128S, address(new SlhdsaVerifier{salt: salt}()), CAP_SLHDSA128S, false, 0
+                    );
+                }
+                continue;
+            }
+            (address v, uint64 cap) = _pqVerifier(j, budget);
+            if (v == address(0)) continue;
+            k[n++] = UARegistry.KindConfig(_pqKind(j), v, cap, false, 0);
+            vm.serializeAddress("deploy", string.concat(_pqName(j), "_verifier"), v);
+            address pc = MldsaVerifier(v).PRECOMPILE(); // both wrappers carry the getter
+            vm.serializeString(
+                "deploy",
+                string.concat(_pqName(j), "_path"),
+                pc != address(0) ? string.concat("precompile ", vm.toString(pc)) : j < 3 ? "cache" : "solidity"
+            );
+        }
+        vm.serializeString("deploy", "mldsa_precompile", mldsaPrecompile ? "on" : "off");
+        vm.serializeString("deploy", "fndsa_precompile", fndsaPrecompile ? "on" : "off");
+        return n;
+    }
+
     function _deployUARegistry(address smartKeyAccountImpl, bool isHedera) internal returns (UARegistry reg) {
+        _refuseDraftProbe(); // FP-16: before any registry transaction
         require(txGasCap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
         (bool bls, bool bnG2) = _precompiles();
-        (bool pqz, bool[3] memory ml) = _pqPrecompiles();
+        bool pqz = _pqPrecompiles();
         uint64 budget = isHedera ? UA_VERIFY_BUDGET_HEDERA : UA_VERIFY_BUDGET;
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](22);
         uint256 n;
@@ -1375,33 +1472,7 @@ abstract contract DeployBase is DeployBook {
                 UAKinds.ZETHER_BLS12381, address(new ZetherSchnorrBls12381Verifier{salt: salt}()), 70_000, false, 0
             );
         }
-        // the PQ signing kinds (CTR-UA-0023): wherever the kind's cap is at most 75 % of the chain's verify budget; ML-DSA on
-        // the chain's precompile or on the registry's cache (`MLDSA_PRECOMPILE`)
-        for (uint256 i; i < 2; ++i) {
-            (address v, uint64 cap) = _mldsaVerifier(i, ml[i], budget);
-            if (v != address(0)) {
-                k[n++] = UARegistry.KindConfig([UAKinds.MLDSA44, UAKinds.MLDSA65][i], v, cap, false, 0);
-            }
-        }
-        if (_pqKindFits(CAP_FNDSA512, budget)) {
-            k[n++] = UARegistry.KindConfig(
-                UAKinds.FNDSA512, address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA512)), CAP_FNDSA512, false, 0
-            );
-        }
-        if (_pqKindFits(CAP_SLHDSA128S, budget)) {
-            k[n++] = UARegistry.KindConfig(
-                UAKinds.SLHDSA128S, address(new SlhdsaVerifier{salt: salt}()), CAP_SLHDSA128S, false, 0
-            );
-        }
-        if (_pqKindFits(CAP_FNDSA1024, budget)) {
-            k[n++] = UARegistry.KindConfig(
-                UAKinds.FNDSA1024, address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA1024)), CAP_FNDSA1024, false, 0
-            );
-        }
-        { // `mldsa87` after the FN-DSA kinds, as before (the kind table's order moves the registry's address)
-            (address v, uint64 cap) = _mldsaVerifier(2, ml[2], budget);
-            if (v != address(0)) k[n++] = UARegistry.KindConfig(UAKinds.MLDSA87, v, cap, false, 0);
-        }
+        n = _pqSigningKinds(k, n, budget);
         if (pqzKeyVerifier != address(0) && _pqKindFits(CAP_PQZ_MLWE, budget)) {
             require(
                 pqzKeyVerifier.code.length != 0 && PqzKeyVerifier(pqzKeyVerifier).PRECOMPILE() == PqzSafety.PQZ
@@ -1419,25 +1490,10 @@ abstract contract DeployBase is DeployBook {
         // same gate.
         _requireRegistryGas(address(0), isHedera, budget, smartKeyAccountImpl, k);
         reg = new UARegistry{salt: salt}(uid, address(0), isHedera, budget, txGasCap, smartKeyAccountImpl, true, k);
-        _checkGen1Kinds(reg, bls, isHedera, pqz, ml[2] && mldsaPrecompile);
+        _checkGen1Kinds(reg, bls, isHedera, pqz);
         _gate(address(reg));
         vm.serializeAddress("deploy", "ua_registry", address(reg));
         if (reg.kindEnabled(UAKinds.PQZ_MLWE)) vm.serializeAddress("deploy", "pqz_key_verifier", pqzKeyVerifier);
-        // the ML-DSA verifiers the registry lists (the matrix's `verifiers` group reads them) and the flag it was built with
-        for (uint256 i; i < k.length; ++i) {
-            uint16 kk = k[i].kind;
-            if (kk == UAKinds.MLDSA44 || kk == UAKinds.MLDSA65 || kk == UAKinds.MLDSA87) {
-                string memory lv = kk == UAKinds.MLDSA44 ? "44" : kk == UAKinds.MLDSA65 ? "65" : "87";
-                vm.serializeAddress("deploy", string.concat("mldsa", lv, "_verifier"), k[i].verifier);
-                address pc = MldsaVerifier(k[i].verifier).PRECOMPILE();
-                vm.serializeString(
-                    "deploy",
-                    string.concat("mldsa", lv, "_path"), // MD-15: the path each kind took
-                    pc == address(0) ? "cache" : string.concat("precompile ", vm.toString(pc))
-                );
-            }
-        }
-        vm.serializeString("deploy", "mldsa_precompile", mldsaPrecompile ? "on" : "off");
         vm.serializeAddress("deploy", "ua_registry_core_lib", address(UARegistryCoreLib));
         vm.serializeAddress("deploy", "ua_registry_aux_lib", address(UARegistryAuxLib));
         vm.serializeAddress("deploy", "ua_registry_reg_lib", address(UARegistryRegLib));
@@ -1483,10 +1539,19 @@ abstract contract DeployBase is DeployBook {
     ///         (n + 1 over `MAX_GENERATION`), `GEN_WALK_MISMATCH <g>` (the walk from the predecessor to generation 1 against the
     ///         book: every address, code hash and generation, `ua_registry_line[g - 1]` for the generations below n, and the
     ///         libraries' code hashes), `GEN_TX_CAP_UNKNOWN` (no `tx_gas_cap` in the book: `script/tx_gas_cap.py` writes it) and
-    ///         `GEN_TX_CAP_MISMATCH` (`TX_GAS_CAP` other than the book's), then the kinds of `_genKinds`. Carries `msig` in full,
-    ///         `0x0142` where a predecessor enables it, the book's `gen_verify_only` kinds. A kind no predecessor enables (an
-    ///         ordinary later-generation kind) is not built in this mode. **UNAUDITED.**
+    ///         `GEN_TX_CAP_MISMATCH` (`TX_GAS_CAP` other than the book's), then the kinds of `_genKinds`. Carries `msig` in full
+    ///         and `0x0142` where a predecessor enables it; every Falcon and ML-DSA kind a predecessor holds is forwarded to its
+    ///         holder (the registry's walk), also where the chain has an eligible own backend: no kind is carried verify-only
+    ///         this round, Falcon included (fndsa-precompile FP-16), and a book with `gen_verify_only` entries is refused
+    ///         first (`VERIFY_ONLY_UNAVAILABLE`). A kind no predecessor enables (an ordinary later-generation kind) is not built
+    ///         in this mode. **UNAUDITED.**
     function _deployUARegistryGen(string memory book, address ska) internal returns (UARegistry reg) {
+        // FP-16 (owner 2026-12-08): the verify-only carry is refused this round, where the book is read, before any registry
+        // transaction (deploy.sh evm runs no chain step with UA_GEN_BOOK, so nothing was sent before it); the remedy: remove the entries
+        require(
+            !vm.keyExistsJson(book, ".gen_verify_only[0]"),
+            "VERIFY_ONLY_UNAVAILABLE: the book lists gen_verify_only entries; no kind is carried verify-only this round (fndsa-precompile FP-16): remove the entries"
+        );
         UARegistry pred = UARegistry(vm.parseJsonAddress(book, ".ua_registry"));
         address latest = vm.keyExistsJson(book, ".ua_registry_latest")
             ? vm.parseJsonAddress(book, ".ua_registry_latest")
@@ -1523,7 +1588,7 @@ abstract contract DeployBase is DeployBook {
         txGasCap = cap;
         bool hedera = pred.hederaNative();
         uint64 budget = hedera ? UA_VERIFY_BUDGET_HEDERA : UA_VERIFY_BUDGET;
-        UARegistry.KindConfig[] memory k = _genKinds(book, pred, g, budget);
+        UARegistry.KindConfig[] memory k = _genKinds(book, pred);
         _requireRegistryGas(address(pred), hedera, budget, ska, k);
         reg = new UARegistry{salt: salt}(uid, address(pred), hedera, budget, cap, ska, true, k);
         require(reg.generation() == g, "gen registry: not the generation the book gives");
@@ -1583,15 +1648,10 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice The kinds of generation `g` over `pred`: `0x0142` with the home's `pqz-mlwe` verifier and cap wherever a
-    ///         predecessor enables it (M9; leaving it out, `gen_pqz: false`, is `GEN_PQZ_OMITTED` unless the owner's override),
-    ///         and each `gen_verify_only` entry `{kind, verifier, cap, keyForm}` (`_voKind`).
-    function _genKinds(string memory book, UARegistry pred, uint256 g, uint64 budget)
-        internal
-        returns (UARegistry.KindConfig[] memory k)
-    {
-        uint256 m;
-        while (vm.keyExistsJson(book, string.concat(".gen_verify_only[", vm.toString(m), "]"))) ++m;
-        k = new UARegistry.KindConfig[](m + 1);
+    ///         predecessor enables it (M9; leaving it out, `gen_pqz: false`, is `GEN_PQZ_OMITTED` unless the owner's override).
+    ///         No verify-only kind (FP-16): the book's `verify_only` field stays, empty.
+    function _genKinds(string memory book, UARegistry pred) internal returns (UARegistry.KindConfig[] memory k) {
+        k = new UARegistry.KindConfig[](1);
         uint256 n;
         address ph = pred.kindHome(UAKinds.PQZ_MLWE);
         if (ph != address(0)) {
@@ -1612,148 +1672,10 @@ abstract contract DeployBase is DeployBook {
                 );
             }
         }
-        string memory list = "{}"; // `verify_only`: an object keyed by the kind (forge's JSON writer keeps no array of objects)
-        for (uint256 i; i < m; ++i) {
-            string memory e = string.concat(".gen_verify_only[", vm.toString(i), "]");
-            UARegistry.KindConfig memory c = UARegistry.KindConfig(
-                uint16(vm.parseJsonUint(book, string.concat(e, ".kind"))),
-                vm.parseJsonAddress(book, string.concat(e, ".verifier")),
-                uint64(vm.parseJsonUint(book, string.concat(e, ".cap"))),
-                true,
-                uint8(vm.parseJsonUint(book, string.concat(e, ".keyForm")))
-            );
-            // P2-3 (spec §9, F4, R5): the differential probe ran for this verifier and found no difference
-            // (`script/pq_verifiers.py differential ... --book-out`, its `differential` field "ok" and the verifier's address)
-            require(
-                vm.keyExistsJson(book, string.concat(e, ".differential"))
-                    && keccak256(bytes(vm.parseJsonString(book, string.concat(e, ".differential"))))
-                        == keccak256(bytes(string.concat("ok ", vm.toString(c.verifier)))),
-                string.concat(
-                    "GEN_DIFFERENTIAL_MISSING ",
-                    vm.toString(abi.encodePacked(c.kind)),
-                    ": no differential probe ok for ",
-                    vm.toString(c.verifier)
-                )
-            );
-            _voKind(pred, c, g, budget, ph != address(0));
-            k[n++] = c;
-            string memory o = vm.toString(abi.encodePacked(c.kind));
-            vm.serializeUint(o, "kind", c.kind);
-            vm.serializeAddress(o, "verifier", c.verifier);
-            vm.serializeBytes32(o, "codehash", c.verifier.codehash);
-            vm.serializeUint(o, "cap", c.cap);
-            vm.serializeUint(o, "keyForm", c.keyForm);
-            list = vm.serializeString("verify_only", o, vm.serializeAddress(o, "precompile", _precompileOf(c.verifier)));
-        }
-        vm.serializeString("deploy", "verify_only", list);
+        vm.serializeString("deploy", "verify_only", "{}"); // deploybook.py GEN_FIELDS: none this round (FP-16)
         assembly ("memory-safe") {
             mstore(k, n)
         }
-    }
-
-    /// @notice One verify-only kind (§2, §9): an eligible ML-DSA kind (§7) a predecessor enables; `GEN_KEY_FORM_IMPOSSIBLE <kind>`
-    ///         for key form 1 where the home's verifier has a precompile (N8); `GEN_VERIFY_ONLY_NO_PRECOMPILE <kind>` for a verifier
-    ///         whose probe found none (N16, P11); the verifier's `KIND` and `KEY_FORM`; the 75 % rule; where `0x0142` is on the
-    ///         line, `GEN_PQZ_DEBIT_BOUND <kind>` (M10 d, `UARegistryRegLib.voDebitFits`, the registry constructor's own check).
-    function _voKind(UARegistry pred, UARegistry.KindConfig memory c, uint256 g, uint64 budget, bool pqzLine)
-        internal
-        view
-    {
-        string memory kh = vm.toString(abi.encodePacked(c.kind));
-        require(
-            c.kind == UAKinds.MLDSA44 || c.kind == UAKinds.MLDSA65 || c.kind == UAKinds.MLDSA87,
-            string.concat("gen registry: kind ", kh, " is not eligible verify-only (ML-DSA only, spec section 7)")
-        );
-        address home = pred.kindHome(c.kind);
-        require(home != address(0), string.concat("gen registry: no predecessor enables kind ", kh));
-        require(
-            c.keyForm == 0 || (c.keyForm == 1 && _precompileOf(UARegistry(home).verifierOf(c.kind)) == address(0)),
-            string.concat("GEN_KEY_FORM_IMPOSSIBLE ", kh, ": the home's verifier has a precompile, no cache can exist")
-        );
-        require(
-            c.verifier.code.length != 0 && _precompileOf(c.verifier) != address(0),
-            string.concat("GEN_VERIFY_ONLY_NO_PRECOMPILE ", kh, ": the verifier's probe found no precompile")
-        );
-        require(
-            MldsaVerifier(c.verifier).KIND() == c.kind && MldsaVerifyOnly(c.verifier).KEY_FORM() == c.keyForm,
-            string.concat("gen registry: the verify-only verifier of ", kh, " has another kind or key form")
-        );
-        uint256 callGas = MldsaVerifyOnly(c.verifier).CALL_GAS();
-        // Task 21 review P2-3: the verifier is this build's CREATE2 of its kind over this chain's candidates, pq_kat.json's valid
-        // row and every edge row (the flipped row, each mutation row): what the chain's precompile was probed on is bound
-        require(
-            c.verifier == _voCreate2(c.kind, c.keyForm, callGas),
-            string.concat(
-                "GEN_VERIFY_ONLY_UNBOUND ",
-                kh,
-                ": not this build's CREATE2 of MldsaVerifyOnly over the candidates and pq_kat.json's rows (DEPLOY_SALT)"
-            )
-        );
-        // P2-4: the cap covers the precompile call and the alive-check at CALL_GAS each and the verifier's own work, so a
-        // precompile that burns its gas cannot starve the alive-check into a caller-forced fallback (M7)
-        require(
-            c.cap >= 2 * callGas + VO_VERIFIER_OVERHEAD,
-            string.concat(
-                "GEN_VERIFY_ONLY_CAP ",
-                kh,
-                ": cap ",
-                vm.toString(uint256(c.cap)),
-                " below 2 x CALL_GAS ",
-                vm.toString(callGas),
-                " + ",
-                vm.toString(VO_VERIFIER_OVERHEAD)
-            )
-        );
-        require(
-            _pqKindFits(c.cap, budget), string.concat("gen registry: the cap of ", kh, " is over 75 % of the budget")
-        );
-        if (!pqzLine) return;
-        uint256 hc = UARegistry(home).verifyCap(c.kind);
-        require(
-            UARegistryRegLib.voDebitFits(c.kind, c.cap, hc, g - UARegistry(home).generation(), txGasCap),
-            string.concat(
-                "GEN_PQZ_DEBIT_BOUND ",
-                kh,
-                ": cap ",
-                vm.toString(uint256(c.cap)),
-                " + the home's ",
-                vm.toString(hc),
-                " + PQZ_DEBIT_MIN_GAS over txGasCap ",
-                vm.toString(uint256(txGasCap))
-            )
-        );
-    }
-
-    /// @notice The verify-only verifier's own work beside its two limited calls (lengths, the message hash, the valid row read back,
-    ///         the encoding), `test/ua/MlDsaVerifyOnly.t.sol` `OVERHEAD` (its worst input measured 134,921 within 2 x 100,000 + this).
-    uint256 internal constant VO_VERIFIER_OVERHEAD = 40_000;
-
-    /// @notice The init code of `MldsaVerifyOnly<x>` for `kind` (key form `form`, precompile limit `callGas`) as `pq_verifiers.py
-    ///         verify-only` builds it: this chain's candidates (`_mldsaCandidates`), pq_kat.json's EIP-8355 valid row, the flipped
-    ///         row then every mutation row (`_mldsaEdgeRows`).
-    function _voInit(uint16 kind, uint8 form, uint256 callGas) internal view returns (bytes memory) {
-        uint256 i = kind == UAKinds.MLDSA44 ? 0 : kind == UAKinds.MLDSA65 ? 1 : 2;
-        (bytes memory valid, bytes memory flipped) = _mldsaProbe(i);
-        bytes[] memory edge = _mldsaEdgeRows(i);
-        bytes[] memory rows = new bytes[](edge.length + 1);
-        rows[0] = flipped;
-        for (uint256 r; r < edge.length; ++r) {
-            rows[r + 1] = edge[r];
-        }
-        bytes memory code = i == 0
-            ? type(MldsaVerifyOnly44).creationCode
-            : i == 1 ? type(MldsaVerifyOnly65).creationCode : type(MldsaVerifyOnly87).creationCode;
-        return abi.encodePacked(code, abi.encode(_mldsaCandidates(i), valid, rows, form, callGas));
-    }
-
-    function _voCreate2(uint16 kind, uint8 form, uint256 callGas) internal view returns (address) {
-        return vm.computeCreate2Address(salt, keccak256(_voInit(kind, form, callGas)), CREATE2_FACTORY);
-    }
-
-    /// @notice A verifier's `PRECOMPILE()`, 0 when it has none or does not answer one word.
-    function _precompileOf(address v) internal view returns (address) {
-        (bool ok, bytes memory r) = v.staticcall(abi.encodeWithSignature("PRECOMPILE()"));
-        return ok && r.length == 32 ? abi.decode(r, (address)) : address(0);
     }
 
     /// @notice `bls12381-multi`'s line in the deploy book (spec 2026-11-19-bls12381-multi §7, §10; ARCH-POS-0018): its path where the
@@ -1793,18 +1715,13 @@ abstract contract DeployBase is DeployBook {
     ///         `ZetherLayer`; `bls12381-multi` disabled there, owner-confirmed 2026-11-19), `zether-bls12381` 0x0141 and
     ///         `bls12381-multi` 0x0121; otherwise the deploy reverts before anything is sent. No
     ///         `UARegistry` change. A probe that fails (the RPC refuses the call) requires nothing (`_precompiles`).
-    ///         Owner 2026-11-15: the same for the chain's own PQ precompiles (`_pqPrecompiles`): `pqz` (the `PQZ` self-test
-    ///         answers) requires `pqz-mlwe` 0x0142, `ml87` (an ML-DSA-87 precompile answers the KAT probe, with
-    ///         `MLDSA_PRECOMPILE=on`) `mldsa87` 0x0134; that the ML-DSA kinds are on the precompile is `_mldsaVerifier`'s check.
-    function _checkGen1Kinds(IUARegistry reg, bool bls, bool isHedera, bool pqz, bool ml87) internal view {
+    ///         Owner 2026-11-15: the same for the chain's `PQZ` precompile (`_pqPrecompiles`): `pqz` (the `PQZ` self-test
+    ///         answers) requires `pqz-mlwe` 0x0142. The five PQ verify kinds' backend is `_pqVerifier`'s (FP-9).
+    function _checkGen1Kinds(IUARegistry reg, bool bls, bool isHedera, bool pqz) internal view {
         require(reg.generation() == 1, "gen-1 registry: not generation 1");
         require(
             !pqz || reg.kindEnabled(UAKinds.PQZ_MLWE),
             "gen-1 registry: PQ precompile kind 0x0142 the probe passes is missing (PQZ_KEY_VERIFIER: deploy.sh evm's pq-verifiers step)"
-        );
-        require(
-            !ml87 || reg.kindEnabled(UAKinds.MLDSA87),
-            "gen-1 registry: PQ precompile kind 0x0134 the probe passes is missing (MLDSA87_VERIFIER: deploy.sh evm's pq-verifiers step)"
         );
         if (!bls) return;
         uint16[4] memory need =
@@ -1821,17 +1738,6 @@ abstract contract DeployBase is DeployBook {
         }
     }
 
-    /// @notice `PqPrecompileProbe`'s init code with the three levels' probe inputs.
-    function _pqProbeInit() internal view returns (bytes memory) {
-        (bytes memory v44, bytes memory b44) = _mldsaProbe(0);
-        (bytes memory v65, bytes memory b65) = _mldsaProbe(1);
-        (bytes memory v87, bytes memory b87) = _mldsaProbe(2);
-        return
-            abi.encodePacked(
-                type(PqPrecompileProbe).creationCode, abi.encode(v44, b44, v65, b65, v87, b87, _draftProbe())
-            );
-    }
-
     /// @notice The `pq_kat.json` EIP-8355 probe inputs of ML-DSA kind `i` (0, 1, 2 = 44, 65, 87): valid ⇒ the word 1, flipped ⇒ 0.
     function _mldsaProbe(uint256 i) internal view returns (bytes memory valid, bytes memory invalid) {
         string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
@@ -1840,70 +1746,22 @@ abstract contract DeployBase is DeployBook {
         invalid = vm.parseJsonBytes(kat, string.concat(k, ".eip8355_probe_invalid"));
     }
 
-    /// @notice The `pq_kat.json` mutation rows of ML-DSA kind `i` as EIP-8355 inputs `pk ‖ sig ‖ pq_msg` (each invalid).
-    function _mldsaEdgeRows(uint256 i) internal view returns (bytes[] memory rows) {
-        string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
-        string memory k = string.concat(".kinds.mldsa", ["44", "65", "87"][i], ".mutations");
-        uint256 n;
-        while (vm.keyExistsJson(kat, string.concat(k, "[", vm.toString(n), "]"))) ++n;
-        rows = new bytes[](n);
-        bytes32 t = PqUA.tag([UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87][i]);
-        for (uint256 r; r < n; ++r) {
-            string memory m = string.concat(k, "[", vm.toString(r), "]");
-            rows[r] = abi.encodePacked(
-                vm.parseJsonBytes(kat, string.concat(m, ".pk")),
-                vm.parseJsonBytes(kat, string.concat(m, ".sig")),
-                PqUA.pqMessage(t, vm.parseJsonBytes32(kat, string.concat(m, ".ua_msg")))
-            );
-        }
-    }
-
-    /// @notice CTR-UA-0023 / CTR-UA-0039: the first candidate (`_mldsaCandidates`) that answers ML-DSA kind `i`'s probe exactly in
-    ///         this run's EVM, with the probe inputs the verifier checks again; else 0 (forge's EVM: none, unless a test mocks one).
-    ///         A Draft candidate (`0x12` + i) is taken only with the fuller probe of CTR-UA-0069: the valid row, the flipped row and
-    ///         every `pq_kat.json` mutation row as its EIP-8355 input (`_mldsaEdgeRows`), each answered exactly.
-    function _mldsaPrecompile(uint256 i) internal view returns (address p, bytes memory valid, bytes memory invalid) {
-        (valid, invalid) = _mldsaProbe(i);
-        address[] memory c = _mldsaCandidates(i);
-        for (uint256 j; j < c.length && p == address(0); ++j) {
-            if (!PqUA.probe(c[j], valid, invalid)) continue;
-            if (c[j] == address(uint160(0x12 + i))) {
-                bytes[] memory rows = _mldsaEdgeRows(i);
-                bool all = true;
-                for (uint256 r; r < rows.length && all; ++r) {
-                    all = PqUA.probe(c[j], valid, rows[r]);
-                }
-                if (!all) continue;
-            }
-            p = c[j];
-        }
-    }
-
-    /// @notice The chain's own verdict on its PQ precompiles (`PqPrecompileProbe`: the `PQZ` self-test; each ML-DSA kind's KAT
-    ///         probe at its candidates, `ml` = 44, 65, 87), by `eth_call` with no `to` as `_precompiles` (anvil answers: all
-    ///         false). With `MLDSA_PRECOMPILE=on` a call that fails or answers no 128 bytes refuses the deploy by name (MD-15);
-    ///         with `off` it requires no kind. Tests override it.
-    function _pqPrecompiles() internal virtual returns (bool pqz, bool[3] memory ml) {
-        bytes memory init = _pqProbeInit();
-        bool answered;
+    /// @notice The chain's own `PQZ` self-test (`PqPrecompileProbe`), by `eth_call` with no `to` as `_precompiles`; a call
+    ///         that fails or answers no 32 bytes: false (anvil), so nothing is required (`_checkGen1Kinds`). The ML-DSA part of
+    ///         this probe is in `legacy/fndsa-precompile/` (FP-9: the chain profile decides each PQ verify kind). Tests
+    ///         override it.
+    function _pqPrecompiles() internal virtual returns (bool pqz) {
         // gas 2^24: EIP-7825's cap, which Nethermind applies to eth_call too (F-7)
-        bytes memory out;
         try vm.rpc(
-            "eth_call", string.concat('[{"data":"', vm.toString(init), '","gas":"0x1000000"},"latest"]')
+            "eth_call",
+            string.concat(
+                '[{"data":"', vm.toString(type(PqPrecompileProbe).creationCode), '","gas":"0x1000000"},"latest"]'
+            )
         ) returns (
             bytes memory o
         ) {
-            out = o;
+            if (o.length == 32) pqz = abi.decode(o, (bool));
         } catch {}
-        if (out.length == 128) {
-            answered = true;
-            (pqz, ml[0], ml[1], ml[2]) = abi.decode(out, (bool, bool, bool, bool));
-        }
-        // MD-15 (owner 2026-11-15, F-7): with `on`, only an answered "no" selects the cache, never a failed probe
-        require(
-            answered || !mldsaPrecompile,
-            "MLDSA_PRECOMPILE=on: the chain's PQ precompile probe (PqPrecompileProbe by eth_call) failed or answered no 128 bytes: refused (MD-15)"
-        );
     }
 
     /// @notice The chain's own verdict on its pairing precompiles (`UAPrecompileProbe`), asked through `eth_call` with
@@ -2046,15 +1904,24 @@ abstract contract DeployBase is DeployBook {
     ///         Zether stack is sent; the table's text is dropped after (the free pointer restored: the deploy's frame is
     ///         near forge's memory limit).
     function _checkPoolGasFit() internal view {
-        uint256 fmp;
-        assembly ("memory-safe") {
-            fmp := mload(0x40)
-        }
+        uint256 fmp = _freePointer();
         _checkGasRowsFit(
             vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json")), _poolGasFitRows()
         );
+        _restoreFreePointer(fmp);
+    }
+
+    /// @notice The free memory pointer, for `_restoreFreePointer` after a step whose allocations nothing later reads.
+    function _freePointer() internal pure returns (uint256 p) {
         assembly ("memory-safe") {
-            mstore(0x40, fmp)
+            p := mload(0x40)
+        }
+    }
+
+    /// @notice Drops every allocation since `_freePointer` returned `p`: the caller holds no reference into them.
+    function _restoreFreePointer(uint256 p) internal pure {
+        assembly ("memory-safe") {
+            mstore(0x40, p)
         }
     }
 
@@ -2139,7 +2006,7 @@ abstract contract DeployBase is DeployBook {
             "NormalZetherRegulatedToken",
             type(NormalZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, _withRegulatedLib(_zetherLibs(false)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(false)))
         );
         address w = _kindRelease(
             f,
@@ -2147,7 +2014,7 @@ abstract contract DeployBase is DeployBook {
             "WrappedZetherRegulatedToken",
             type(WrappedZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, _withRegulatedLib(_zetherLibs(true)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(true)))
         );
         vm.serializeAddress("deploy", "implementation_normal_zether_regulated_bls12381", n);
         vm.serializeAddress("deploy", "implementation_wrapped_zether_regulated_bls12381", w);
@@ -2156,57 +2023,126 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice Owner 2026-11-15 (`DEPLOY_PQZ`): the PQZ releases on this factory as `script/pqz/e2e.py` publishes them on its own:
-    ///         env version 1 of `NORMAL_PQZ` (4), `WRAPPED_PQZ` (5), `NORMAL_PQZ_REGULATED` (12), `WRAPPED_PQZ_REGULATED` (13), its one
-    ///         dependency `PQZ_KEY_VERIFIER` (CTR-ZTH-0020; a PRECOMPILE token takes the precompile and proof system from it), the
-    ///         link closure `_pqzLibs` (the regulated kinds with `RegulatedLib`), the body modules (`_kindRelease`), `implArgs`
-    ///         with `COMPLIANCE_REGISTRY_CODEHASH` on 12, 13; each release and module after its gate (`_requireReleaseGas`,
-    ///         NET-EVM-0006); then the four kinds enabled. JSON `implementation_{normal,wrapped}_pqz`,
-    ///         `implementation_{normal,wrapped}_pqz_regulated`, `pqz_key_verifier`. **UNAUDITED.**
+    ///         env version 1 of `NORMAL_PQZ` (4), `WRAPPED_PQZ` (5), `NORMAL_PQZ_REGULATED` (12), `WRAPPED_PQZ_REGULATED` (13), the
+    ///         link closure `pqzLibs` (the regulated kinds with `RegulatedLib`), the body modules (`_kindRelease`, module O
+    ///         last), `implArgs` with `COMPLIANCE_REGISTRY_CODEHASH` on 12, 13; each release and module after its gate
+    ///         (`_requireReleaseGas`, NET-EVM-0006); each kind enabled after its release. JSON `implementation_{normal,wrapped}_pqz`,
+    ///         `implementation_{normal,wrapped}_pqz_regulated`, `pqz_key_verifier`.
+    ///         pqz-pool L2 Task 27 (PWR-0016, controller call 15): at a set with a pool (`PqzSet.HAS_POOL`) the deps are
+    ///         `[PQZ_KEY_VERIFIER or 0, the sink pointer]` (`_poolSink`, PQP-0005) and each kind passes the publish-order
+    ///         guard (`PublishGuard.check`) before anything of it is sent: a refusal reverts by its name, kind 5 without a
+    ///         proven PQZ key on the line excepted (one named line, kind 5 left for the continuation, `_continuePqz`). No
+    ///         `PQZ_KEY_VERIFIER` is row 1 (the zero-dependency env, ARCH-POS-0018). At the set without a pool: as at `dev`
+    ///         `854e3f110`, one dependency, the verifier, required. **UNAUDITED.**
     function _deployPqz(OpenFactory f, address reg, address ska, bool isHedera) internal {
         require(
-            pqzKeyVerifier != address(0),
+            PqzSet.HAS_POOL || pqzKeyVerifier != address(0),
             "DEPLOY_PQZ: no PQZ_KEY_VERIFIER (deploy.sh evm's pq-verifiers step needs the chain's PQZ precompile)"
         );
-        IOpenFactory.TokenKind k = IOpenFactory.TokenKind.NORMAL_PQZ;
-        _pqzRelease(
-            f,
-            k,
-            "NormalPqzToken",
-            vm.getCode("NormalPqzToken.sol:NormalPqzToken"),
-            "implementation_normal_pqz",
-            _pqzEnv(f, reg, ska, isHedera, k)
+        address[] memory deps = new address[](PqzSet.HAS_POOL ? 2 : 1);
+        deps[0] = pqzKeyVerifier;
+        if (PqzSet.HAS_POOL) deps[1] = _poolSink();
+        _pqzKinds(f, reg, ska, isHedera, deps);
+    }
+
+    /// @notice The continuation (Task 27, "A fresh deployment"): on an existing factory, each PQZ kind not yet in its
+    ///         catalogue (`latestVersion` 0) published as `_deployPqz` does, on kind 4's env 1 (its registry, account
+    ///         implementation, Hedera flag and deps): kind 5 once a proven PQZ key is on the line. At a set with a pool that
+    ///         env holds the sink pointer: the one zero dependency of a harness's release is refused, its factory's kind 5
+    ///         would hold no pool. **UNAUDITED.**
+    function _continuePqz(OpenFactory f) internal {
+        IFactoryToken.Env memory b = f.tokenEnvOf(IOpenFactory.TokenKind.NORMAL_PQZ, 1);
+        require(
+            b.registry != address(0), "PQZ continuation: kind 4 has no env 1 on this factory (deploy with DEPLOY_PQZ)"
         );
-        k = IOpenFactory.TokenKind.WRAPPED_PQZ;
-        _pqzRelease(
-            f,
-            k,
-            "WrappedPqzToken",
-            vm.getCode("WrappedPqzToken.sol:WrappedPqzToken"),
-            "implementation_wrapped_pqz",
-            _pqzEnv(f, reg, ska, isHedera, k)
+        require(
+            !PqzSet.HAS_POOL || b.deps.length == 2,
+            "PQZ continuation: kind 4's env 1 names no sink pointer (a harness's release, not a deployment)"
         );
-        k = IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED;
-        _pqzRelease(
-            f,
-            k,
-            "NormalPqzRegulatedToken",
-            vm.getCode("NormalPqzRegulatedToken.sol:NormalPqzRegulatedToken"),
-            "implementation_normal_pqz_regulated",
-            _pqzEnv(f, reg, ska, isHedera, k)
+        _pqzKinds(f, b.registry, b.smartKeyAccountImpl, b.hedera, b.deps);
+    }
+
+    function _pqzKinds(OpenFactory f, address reg, address ska, bool isHedera, address[] memory deps) internal {
+        uint8[4] memory ks = [4, 5, 12, 13];
+        if (PqzSet.HAS_POOL) {
+            _checkPqzCreationFit();
+            if (deps[0] != address(0)) _pqzFromNode(); // the guard's and `validateEnv`'s two words, from the node
+        }
+        for (uint256 i; i < 4; ++i) {
+            IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
+            if (f.latestVersion(k) != 0) continue;
+            IFactoryToken.Env memory e = _pqzEnv(f, reg, ska, isHedera, k, deps);
+            string memory refusal = PublishGuard.check(ks[i], f.chainUid(), e);
+            if (bytes(refusal).length != 0) {
+                string memory line = string.concat(
+                    refusal, ": kind ", vm.toString(ks[i]), " not published: ", PublishGuard.remedy(refusal)
+                );
+                if (keccak256(bytes(refusal)) != keccak256(bytes(PublishGuard.KIND5_NO_PROVEN_KEY))) revert(line);
+                console.log(line);
+                continue;
+            }
+            string[4] memory names =
+                ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
+            string[4] memory keys = [
+                "implementation_normal_pqz",
+                "implementation_wrapped_pqz",
+                "implementation_normal_pqz_regulated",
+                "implementation_wrapped_pqz_regulated"
+            ];
+            _pqzRelease(f, k, names[i], vm.getCode(string.concat(names[i], ".sol:", names[i])), keys[i], e);
+            f.setTokenKindEnabled(k, true, f.chainUid());
+        }
+    }
+
+    /// @notice PQP-0120's fit check of the PQZ kinds: the creation of a token of each kind with the pool on fits this chain
+    ///         (`_checkGasRowsFit`), from this set's measured rows (`test/vectors/pqz-pool-gas/<set>.json`,
+    ///         `PqzPoolRelease.t.sol` `test_poolCreation_fitsTheBlock`), before anything of these kinds is sent.
+    function _checkPqzCreationFit() internal view {
+        uint256 fmp = _freePointer();
+        _checkGasRowsFit(
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-pool-gas/", PqzSet.NAME, ".json")),
+            _pqzCreationRows()
         );
-        k = IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        _pqzRelease(
-            f,
-            k,
-            "WrappedPqzRegulatedToken",
-            vm.getCode("WrappedPqzRegulatedToken.sol:WrappedPqzRegulatedToken"),
-            "implementation_wrapped_pqz_regulated",
-            _pqzEnv(f, reg, ska, isHedera, k)
+        _restoreFreePointer(fmp);
+    }
+
+    /// @notice `_checkPqzCreationFit`'s rows, kinds 4, 5, 12, 13.
+    function _pqzCreationRows() internal pure returns (string[] memory r) {
+        r = new string[](4);
+        (r[0], r[1]) = ("pqz_pool_createToken_fresh_k4", "pqz_pool_createToken_fresh_k5");
+        (r[2], r[3]) = ("pqz_pool_createToken_fresh_k12", "pqz_pool_createToken_fresh_k13");
+    }
+
+    /// @notice PQP-0005's sink key of this chain at this build's set, stored once per chain and set (Task 27): SSTORE2's
+    ///         code (`0x00 ‖ data`) by CREATE2 through the deterministic deployer under `POOL_SINK_SALT`, so the address
+    ///         follows the chain word and the set alone and a later run finds it; code already there is reused only when
+    ///         its data is the expansion. `POOL_SINK_POINTER` (`_poolSinkGiven`) names a pointer instead, checked the same
+    ///         way. A pointer whose data's hash differs is refused by name and never written to the book. JSON
+    ///         `pqz_pool_sink_<set>`.
+    function _poolSink() internal returns (address ptr) {
+        bytes memory code = PublishGuard.sinkCode(uid);
+        ptr = _poolSinkGiven();
+        if (ptr == address(0)) {
+            bytes memory init = abi.encodePacked(hex"61", uint16(code.length), hex"80600c6000396000f3", code);
+            ptr = vm.computeCreate2Address(POOL_SINK_SALT, keccak256(init), CREATE2_FACTORY);
+            if (ptr.code.length == 0) {
+                (bool ok,) = CREATE2_FACTORY.call(bytes.concat(POOL_SINK_SALT, init));
+                require(ok, "PUBLISH_SINK_POINTER: the CREATE2 of the sink key failed");
+            }
+        }
+        require(
+            PublishGuard.sinkOk(ptr, uid),
+            "PUBLISH_SINK_POINTER: the pointer's data is not PQP-0005's sink key of this chain and set"
         );
-        f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ, true, f.chainUid());
-        f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_PQZ, true, f.chainUid());
-        f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED, true, f.chainUid());
-        f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED, true, f.chainUid());
+        vm.serializeAddress("deploy", string.concat("pqz_pool_sink_", PqzSet.NAME), ptr);
+    }
+
+    /// @notice CREATE2 salt of the sink key's pointer: fixed, so one pointer per chain and set whatever `DEPLOY_SALT`.
+    bytes32 internal constant POOL_SINK_SALT = keccak256("scaas.pqz.pool.sink.v1");
+
+    /// @notice `POOL_SINK_POINTER` env (default 0: `_poolSink` stores it).
+    function _poolSinkGiven() internal view virtual returns (address) {
+        return vm.envOr("POOL_SINK_POINTER", address(0));
     }
 
     /// @notice One PQZ release of `_deployPqz` on env `e` (`_pqzEnv`), `coreArgs` the registry pin on 12, 13. The init code by
@@ -2224,39 +2160,19 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: deps `[PQZ_KEY_VERIFIER]`, its closure (`_pqzLibs`; `RegulatedLib` on 12, 13).
-    function _pqzEnv(OpenFactory f, address reg, address ska, bool isHedera, IOpenFactory.TokenKind kind)
-        internal
-        view
-        returns (IFactoryToken.Env memory)
-    {
-        address[] memory deps = new address[](1);
-        deps[0] = pqzKeyVerifier;
-        bool underlying =
-            kind == IOpenFactory.TokenKind.WRAPPED_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        address[] memory libs = uint8(kind) >= 8 ? _withRegulatedLib(_pqzLibs(underlying)) : _pqzLibs(underlying);
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` on 12, 13).
+    function _pqzEnv(
+        OpenFactory f,
+        address reg,
+        address ska,
+        bool isHedera,
+        IOpenFactory.TokenKind kind,
+        address[] memory deps
+    ) internal view returns (IFactoryToken.Env memory) {
+        bool underlying = kind == IOpenFactory.TokenKind.WRAPPED_PQZ
+            || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
+        address[] memory libs = uint8(kind) >= 8 ? withRegulatedLib(pqzLibs(underlying)) : pqzLibs(underlying);
         return _env(f, reg, ska, isHedera, deps, libs);
-    }
-
-    /// @notice The link closure of a PQZ token (`test/helpers/Catalogue.sol` `closureLibs`, the order of e2e.py's link
-    ///         references as a set): `WrappedLib` and `PqzWrappedLib` only in `WRAPPED_PQZ`.
-    function _pqzLibs(bool underlying) internal pure returns (address[] memory l) {
-        l = new address[](underlying ? 9 : 7);
-        (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-        uint256 n = 3;
-        if (underlying) l[n++] = address(WrappedLib);
-        (l[n], l[n + 1], l[n + 2], l[n + 3]) =
-        (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
-        if (underlying) l[n + 4] = address(PqzWrappedLib);
-    }
-
-    /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).
-    function _withRegulatedLib(address[] memory libs) internal pure returns (address[] memory l) {
-        l = new address[](libs.length + 1);
-        for (uint256 i; i < libs.length; ++i) {
-            l[i] = libs[i];
-        }
-        l[libs.length] = address(RegulatedLib);
     }
 
     /// @notice Two kind-`NORMAL` demo tokens from `f` (dev chains; only when the deployer is the registrar): 6 decimals,

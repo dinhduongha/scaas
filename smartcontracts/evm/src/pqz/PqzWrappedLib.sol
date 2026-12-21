@@ -8,6 +8,7 @@ import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../metatx/WrappedLib.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
 import {IPqzToken, IPqzWrappedToken} from "./IPqzToken.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 
 /// @title The hot-path-free code of `WrappedPqzToken` behind external calls (size lever 1, owner 2026-11-01): the init path
@@ -43,9 +44,9 @@ library PqzWrappedLib {
     /// @notice `mtxSelectors()` of the kind: `WrappedToken`'s eight, then the PQZ ops and the two leg paths, each `ABSOLUTE`
     ///         (incl. the rollover and `mtxPrepareAcc`).
     function selectors() public pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        s = new bytes4[](19);
-        c = new uint8[](19);
-        a = new uint8[](19);
+        s = new bytes4[](20);
+        c = new uint8[](20);
+        a = new uint8[](20);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, ABSOLUTE);
         (s[1], c[1]) = (bytes4(keccak256("wrap(uint256)")), ABSOLUTE);
         (s[2], c[2]) = (bytes4(keccak256("unwrap(uint256,address,uint256)")), AMOUNT);
@@ -65,5 +66,6 @@ library PqzWrappedLib {
         (s[16], c[16]) = (IPqzToken.mtxRollOver.selector, ABSOLUTE);
         (s[17], c[17]) = (IPqzToken.mtxPrepareAcc.selector, ABSOLUTE);
         (s[18], c[18]) = (IPqzToken.mtxRollOverSigned.selector, ABSOLUTE); // CTR-PQZ-0041
+        (s[19], c[19]) = (IPqzPool.mtxPoolDepositHidden.selector, ABSOLUTE); // PQP-0020
     }
 }

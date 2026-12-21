@@ -193,22 +193,61 @@ library Falcon {
 }
 
 /// @title `fndsa512` / `fndsa1024` UA verifier (accounts.md CTR-UA-0023, kind 0x0132; CTR-UA-0040, kind 0x0135): Falcon-512 /
-///        Falcon-1024 over the 32-byte `ua_msg`, the message size of EIP-8052 (Falcon has no context string; `ua_msg` already
-///        carries `TAG(kind)`). One deployment per kind, the kind a constructor immutable. Pure Solidity: EIP-8052 has no
-///        addresses yet and no EIP defines a Falcon-1024 precompile. **UNAUDITED.**
+///        Falcon-1024 over the 32-byte `ua_msg` (Falcon has no context string; `ua_msg` already carries `TAG(kind)`). One
+///        deployment per kind, the kind a constructor immutable. Two paths, exactly one per deployment (fndsa-precompile spec
+///        FP-1, FP-6): the chain's own Falcon precompile (FP-2: one call, `pk ‖ sig ‖ msg` at the fixed lengths ⇒ the 32-byte
+///        word 1 or 0), fixed in `PRECOMPILE` when the constructor's probe of `candidate` passes, else, with no candidate, the
+///        pure Solidity `Falcon.verify`; never a fall back at call time or at construction. The signature is the round-3
+///        padded form with its header byte (`0x39 ‖ salt ‖ s2`, 666 B / `0x3A ‖ …`, 1,280 B) and the key `logn ‖ h`: not
+///        EIP-8052's signature or key (no header byte, the key in the NTT domain; spec §6 item 1). **UNAUDITED.**
 contract FndsaVerifier is IUAPopVerifier {
     uint16 public immutable KIND;
+    address public immutable PRECOMPILE; // 0 = pure Solidity (`Falcon.verify`)
     uint256 private immutable _LOGN;
+    uint256 private immutable _PK;
+    uint256 private immutable _SIG;
 
     error UAFndsaKind(uint16 kind);
+    /// A zero candidate with a probe or a probe gas (FP-6: the Solidity verifier takes neither).
+    error UAFndsaProbeArgs();
+    /// A probe row that is not exactly `PK + SIG + 32` bytes of this kind (the length of every registry call).
+    error UAFndsaProbeLength(uint256 valid, uint256 invalid, uint256 want);
+    /// `candidate` did not answer the probe (valid ⇒ exactly the word 1, invalid ⇒ exactly 0) within `probeGas` each.
+    error UAFndsaProbeFailed(address candidate);
 
-    constructor(uint16 kind_) {
+    /// @param candidate the chain's Falcon precompile of this kind (FP-2), or 0 for the Solidity verifier.
+    /// @param probeValid `pk ‖ sig ‖ ua_msg` that verifies, `probeInvalid` its one-byte-flipped twin (`verify.json`'s
+    ///        probe rows), each exactly `PK + SIG + 32` bytes; both empty with a zero candidate.
+    /// @param probeGas the gas each probe call gets, `PqUA.probeGas(kind, the registry cap)`; 0 with a zero candidate.
+    ///        A non-zero candidate that fails the probe reverts: the CREATE2 address of a precompile-backed verifier never
+    ///        holds a software one, and a creation before the precompile's activation leaves the address free.
+    constructor(uint16 kind_, address candidate, bytes memory probeValid, bytes memory probeInvalid, uint256 probeGas) {
         if (kind_ != PqUA.FNDSA512 && kind_ != PqUA.FNDSA1024) revert UAFndsaKind(kind_);
         KIND = kind_;
-        _LOGN = kind_ == PqUA.FNDSA512 ? 9 : 10;
+        uint256 logn = kind_ == PqUA.FNDSA512 ? 9 : 10;
+        (uint256 pk, uint256 sigLen) = logn == 9 ? (uint256(897), Falcon.SIG_LEN_512) : (1793, Falcon.SIG_LEN_1024);
+        _LOGN = logn;
+        _PK = pk;
+        _SIG = sigLen;
+        if (candidate == address(0)) {
+            if (probeValid.length != 0 || probeInvalid.length != 0 || probeGas != 0) revert UAFndsaProbeArgs();
+        } else {
+            uint256 len = pk + sigLen + 32;
+            if (probeValid.length != len || probeInvalid.length != len) {
+                revert UAFndsaProbeLength(probeValid.length, probeInvalid.length, len);
+            }
+            if (!PqUA.probe(candidate, probeValid, probeInvalid, probeGas)) revert UAFndsaProbeFailed(candidate);
+        }
+        PRECOMPILE = candidate;
     }
 
+    /// A wrong `keyData` or `sig` length ⇒ false on both paths (the fixed split); the precompile path is one
+    /// `PqUA.callBool(PRECOMPILE, keyData ‖ sig ‖ ua_msg)` (exactly 32 bytes equal to 1).
     function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) public view returns (bool) {
+        if (PRECOMPILE != address(0)) {
+            if (keyData.length != _PK || sig.length != _SIG) return false; // the fixed split, before the call
+            return PqUA.callBool(PRECOMPILE, abi.encodePacked(keyData, sig, message));
+        }
         Shake.reserve();
         return Falcon.verify(_LOGN, keyData, abi.encodePacked(message), sig);
     }

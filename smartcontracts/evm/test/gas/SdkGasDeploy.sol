@@ -49,15 +49,25 @@ contract SdkGasKindTable {
                 UAKinds.ZETHER_BLS12381, address(new ZetherSchnorrBls12381Verifier()), 70_000, false, 0
             ),
             UARegistry.KindConfig(
-                UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "")), 4_250_000, false, 0
+                UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "", 0)), 4_250_000, false, 0
             ),
             UARegistry.KindConfig(
-                UAKinds.MLDSA65, address(new MldsaVerifier(UAKinds.MLDSA65, address(0), "", "")), 5_950_000, false, 0
+                UAKinds.MLDSA65, address(new MldsaVerifier(UAKinds.MLDSA65, address(0), "", "", 0)), 5_950_000, false, 0
             ),
-            UARegistry.KindConfig(UAKinds.FNDSA512, address(new FndsaVerifier(UAKinds.FNDSA512)), 2_500_000, false, 0),
+            UARegistry.KindConfig(
+                UAKinds.FNDSA512,
+                address(new FndsaVerifier(UAKinds.FNDSA512, address(0), "", "", 0)),
+                2_500_000,
+                false,
+                0
+            ),
             UARegistry.KindConfig(UAKinds.SLHDSA128S, address(new SlhdsaVerifier()), 1_400_000, false, 0),
             UARegistry.KindConfig(
-                UAKinds.FNDSA1024, address(new FndsaVerifier(UAKinds.FNDSA1024)), 5_250_000, false, 0
+                UAKinds.FNDSA1024,
+                address(new FndsaVerifier(UAKinds.FNDSA1024, address(0), "", "", 0)),
+                5_250_000,
+                false,
+                0
             ),
             // bls-multi Task 16: `bls12381-multi` as `DeployBase` enables it (EIP-2537), `CAP_BLS12381_MULTI`
             UARegistry.KindConfig(UAKinds.BLS12381_MULTI, address(new BlsMultiBls12381Verifier()), 330_000, false, 0)

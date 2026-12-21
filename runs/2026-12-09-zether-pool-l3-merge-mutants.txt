@@ -1,0 +1,81 @@
+# 25b mutants at commit 52352b708 (name | outcome | test)
+disp-custody-payee-unchecked | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'display_rows'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 52352b708 (name | outcome | test)
+c3-rs-family-2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_wire request_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 26 mutants at commit 52352b708 (name | outcome | test)
+rfp-request-ak-bound-stricter | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_wire request_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25 mutants at commit 52352b708 (name | outcome | test)
+uac-command-dropped | killed | python3 -m unittest tests.test_vectors.WalletPool.test_pool_commands_are_the_facade_list
+uacxx-command-dropped | killed | ./build/pool_test commands_are_the_facade_list
+uafrb-command-dropped | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'commands_are_the_facade_list'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit f670f217e (name | outcome | test)
+c10-rs-nullifier-moved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_scan every_page_set_answers_its_expect
+c10-c-nullifier-moved | killed | python3 -m unittest tests.test_vectors.PoolStateRead
+c10-py-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolStateRead
+c10-go-nullifier-moved | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolStateRead$' ./wallet/
+c10-cs-nullifier-moved | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StateRead; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+c10-cxx-nullifier-moved | killed | ./build/pool_test state_read
+c10-qt-nullifier-moved | killed | ctest -R pool_cxx_state_read --output-on-failure
+c10-frb-nullifier-moved | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'state_read'
+A8-kem-version-zero-when-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-door-kem-version-always | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_scan scan_returns_the_opening_version
+A8-second-load-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_keys second_load_checks_its_bytes
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 40dd9227c (name | outcome | test)
+cxf5-contract-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody attesting_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit 5d64f1622 (name | outcome | test)
+E5-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit msig_slots
+E5-check-member-from-callers-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+E5-door-structures-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+E5-current-structure-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody cosigner_check_rows
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 21 mutants at commit 5d64f1622 (name | outcome | test)
+imp-returns-position-and-v-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_scan
+scan-version-of-first-tried | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_scan
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25 mutants at commit 5d64f1622 (name | outcome | test)
+uac-custody-check-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolTyped
+uaqt-custody-check-outcome-replaced | killed | QT_QPA_PLATFORM=offscreen ./tst_ua -input ../tests/tst_pool.qml UaPool::test_custody_rows
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 25b mutants at commit 5d64f1622 (name | outcome | test)
+list-row-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'custody_rows'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# tasks 10, 13, 15, 16, 22 re-anchored: source at d15e9e576, definitions as committed in 198d393b0
+# 10 mutants at commit d15e9e576 (name | outcome | test)
+box-entry-position-from-name | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit d15e9e576 (name | outcome | test)
+cus-role1-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 15 mutants at commit d15e9e576 (name | outcome | test)
+pk-circuit-19-proved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_keys circuit_19_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 16 mutants at commit d15e9e576 (name | outcome | test)
+digest-route-signs-pool-purpose-msig_slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
+record-route-signs-payment-kem-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-signs-payment-kem-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+record-route-checks-by-purpose-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 22 mutants at commit d15e9e576 (name | outcome | test)
+rec-stops-at-zero-change | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# rv mutants at commit d68855afe (name | outcome | test)
+B8-ragequit-signs-another-proof | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'signing_path'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -765,6 +765,19 @@ def sol(name, variant, h):
     o.append(f"library {lib} {{\n    uint256 internal constant Q = 0x{(h or {'Q': 0})['Q']:x};\n\n")
     o.append("    /// a word >= q: one value would have two encodings\n    error NonCanonical();\n")
     o.append("    /// a set without the pool hash (review X-9)\n    error PoolUnsupportedSet();\n\n")
+    # the sponge's capacity IV (PQP-0011, words 10..16, added to the domain words): a contract-only output, as the
+    # Rust output's IV (zeros in the stub; controller call 22)
+    o.append("    /// the sponge's capacity IV (PQP-0011): IV<i> + dom[i] is capacity word 10 + i\n")
+    for i, x in enumerate((h or stub_consts())["IV"]):
+        o.append(f"    uint256 internal constant IV{i} = 0x{x:x};\n")
+    # the empty subtrees z_0 .. z_32 (PQP-0007), 33 digests of 8 be8 words (PQP-0008's w0 || w1): the tree's code
+    # constants, contract-only as the IV (controller call 22's class; empty in the stub)
+    zs = "".join(w.to_bytes(8, "big").hex() for d in zeros(h) for w in d) if h else ""
+    o.append("    /// the empty subtrees z_0 .. z_32 (PQP-0007): 33 digests, each 8 be8 words\n")
+    o.append(
+        f'    bytes internal constant Z =\n        hex"{zs}";\n' if zs else '    bytes internal constant Z = hex"";\n'
+    )
+    o.append("\n")
     if h is None:
         o.append(
             "    function permute(uint256[16] memory) internal pure {\n        revert PoolUnsupportedSet();\n    }\n}\n"

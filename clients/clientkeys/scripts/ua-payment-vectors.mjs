@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/ua/payment_request.json (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25b):
-// `UAPaymentRequestRecord`'s type string and typehash, and per family 1 and 2 a record with every field non-zero, its
-// `hashStruct`, its digest under the registry's portable domain, the `uaMessage` a secp256k1 (0x0108) UA signs and that
-// signature. The test key is `keccak256(SIGNER_LABEL) mod n`, a public label (forge derives the same key); the chain word is
-// structures.json context A's (the forge registry's). Review C-1: per family the payment KEM record (`UAPaymentKemRecord`)
-// signed by the same key, and a registration of that key with one entry. Review Codex F-1: an ML-DSA-65 (0x0131) registration
+// `UAPaymentRequestRecord`'s type string and typehash, and per family 1 and 2 two records, `kemPkHash` zero then set (Task
+// 25d; every other field non-zero), each with its `hashStruct`, its digest under the registry's portable domain, the
+// `uaMessage` a secp256k1 (0x0108) UA signs and that signature. The test key is `keccak256(SIGNER_LABEL) mod n`, a public
+// label (forge derives the same key); the chain word is structures.json context A's (the forge registry's). Review C-1: per
+// family the payment KEM record (`UAPaymentKemRecord`) signed by the same key, and a registration of that key with one
+// entry. Review Codex F-1: an ML-DSA-65 (0x0131) registration
 // with family 2's entry, the key `pqKeygen(keccak256(MLDSA_LABEL ‖ "/0") ‖ keccak256(MLDSA_LABEL ‖ "/1"), "mldsa65", 0, 0)`,
 // deterministic signatures (the node's check before cache parts). `--check` compares instead of writing.
 //   node scripts/ua-payment-vectors.mjs [--check] [outDir]
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { keccak_256, utf8ToBytes, hex, concatBytes } from "../src/bytes.js";
+import { keccak_256, utf8ToBytes, hex, fromHex, concatBytes } from "../src/bytes.js";
 import { pqKeygen, signUA } from "../src/pq.js";
 import { deriveUA, kemKeyOf, uaSig, uaMessage, POP_V2_TAG, registrationAttrsDigest } from "../src/ua.js";
 import {
@@ -40,27 +41,6 @@ export function paymentRows() {
   const sk = BigInt(hex(keccak_256(utf8ToBytes(SIGNER_LABEL)))) % SECP_N;
   const keyData = secp256k1.getPublicKey(be(sk, 32), false).subarray(1);
   const ua = hex(deriveUA(kind, keyData));
-  const rows = [1, 2].map((family) => {
-    const aK = hex(Uint8Array.from({ length: family === 1 ? 32 : 64 }, (_, i) => (i * 7 + family) & 0xff || 1));
-    const record = {
-      ua,
-      family,
-      chainUid,
-      token: "0x00000000000000000000000000000000000070cE",
-      seq: 3,
-      kemVersion: 9,
-      k: 5,
-      aK,
-    };
-    const message = paymentRequestMessage(kind, record);
-    return {
-      record,
-      hashStruct: hex(paymentRequestHash(record)),
-      digest: hex(paymentRequestDigest(record)),
-      message: hex(message),
-      signature: hex(secpSign(sk, message)),
-    };
-  });
   // review C-1: the payment KEM record of each family, a scheme-1 key of 1,601 B; family 1 at version 9 (the requests'
   // kemVersion), family 2 at 2^40 + 9 (a version wider than 32 bits: a reader that narrows it differs)
   const kemRecords = [1, 2].map((family) => {
@@ -74,6 +54,36 @@ export function paymentRows() {
       message: hex(message),
       signature: hex(secpSign(sk, message)),
     };
+  });
+  // per family two requests (Task 25d): `kemPkHash` zero at seq 3, version 9; then set at seq 4 to the hash of the
+  // family's kemRecords key, at that record's version
+  const rows = [1, 2].flatMap((family) => {
+    const aK = hex(Uint8Array.from({ length: family === 1 ? 32 : 64 }, (_, i) => (i * 7 + family) & 0xff || 1));
+    const kr = kemRecords[family - 1].record;
+    return [
+      { seq: 3, kemVersion: 9, kemPkHash: hex(new Uint8Array(32)) },
+      { seq: 4, kemVersion: kr.version, kemPkHash: hex(keccak_256(fromHex(kr.kemPk))) },
+    ].map(({ seq, kemVersion, kemPkHash }) => {
+      const record = {
+        ua,
+        family,
+        chainUid,
+        token: "0x00000000000000000000000000000000000070cE",
+        seq,
+        kemVersion,
+        kemPkHash,
+        k: 5,
+        aK,
+      };
+      const message = paymentRequestMessage(kind, record);
+      return {
+        record,
+        hashStruct: hex(paymentRequestHash(record)),
+        digest: hex(paymentRequestDigest(record)),
+        message: hex(message),
+        signature: hex(secpSign(sk, message)),
+      };
+    });
   });
   // a registration of the signer with one entry (family 1's record): the entries sit outside the PoP, so `pop` is the
   // registration's without attributes; `register(kind, keyData, attrs, pop, pqzPop)`'s named arguments

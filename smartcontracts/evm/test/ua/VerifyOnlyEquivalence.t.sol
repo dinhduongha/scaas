@@ -71,7 +71,7 @@ contract VerifyOnlyEquivalenceTest is PqVectors {
 
     function _pair(string memory kat, uint16 kind) internal returns (MldsaVerifier h, MldsaVerifyOnly v) {
         vm.etch(PC, kind == PqUA.MLDSA87 ? address(new Eip8355Emulator87()).code : address(new Eip8355Emulator()).code);
-        h = new MldsaVerifier(kind, address(0), "", "");
+        h = new MldsaVerifier(kind, address(0), "", "", 0);
         v = _vo(kat, kind, PC, 0);
         assertEq(v.PRECOMPILE(), PC, "probe");
     }
@@ -156,7 +156,7 @@ contract VerifyOnlyEquivalenceTest is PqVectors {
     function test_equivalence_d_laxPerRow_caught() public {
         vm.pauseGasMetering();
         string memory kat = _kat();
-        MldsaVerifier h = new MldsaVerifier(PqUA.MLDSA65, address(0), "", "");
+        MldsaVerifier h = new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0);
         LaxOn lax = new LaxOn();
         bytes32 tag = PqUA.tag(PqUA.MLDSA65);
         uint256 caught;
@@ -194,7 +194,7 @@ contract VerifyOnlyEquivalenceTest is PqVectors {
 
     function _layout(string memory kat, uint16 kind, uint256 i) internal {
         string memory name = _name(kind);
-        MldsaVerifier h = new MldsaVerifier(kind, address(0), "", "");
+        MldsaVerifier h = new MldsaVerifier(kind, address(0), "", "", 0);
         bytes memory pk = _k(kat, name, "pk");
         bytes memory sig = _k(kat, name, "sig");
         bytes32 m = bytes32(_k(kat, name, "ua_msg"));
@@ -218,7 +218,7 @@ contract VerifyOnlyEquivalenceTest is PqVectors {
     function test_cacheLayout_missingPart_noCall() public {
         vm.pauseGasMetering();
         string memory kat = _kat();
-        MldsaVerifier h = new MldsaVerifier(PqUA.MLDSA65, address(0), "", "");
+        MldsaVerifier h = new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0);
         bytes memory pk = _k(kat, "mldsa65", "pk");
         bytes memory sig = _k(kat, "mldsa65", "sig");
         bytes32 m = bytes32(_k(kat, "mldsa65", "ua_msg"));

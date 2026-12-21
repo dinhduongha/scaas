@@ -82,6 +82,9 @@ exists at a set depends on q:
 
 Details per set: `<set>/PQZH.md`.
 
+A `K_MAX` 65,536 set with PQZH and the pool (another q at n = 2816, research only, 2026-12-14):
+[`docs/research/2026-12-14-kmax65536-pool-set.md`](../../../docs/research/2026-12-14-kmax65536-pool-set.md).
+
 ### What the sizes and limits below mean (both tables)
 
 Every number in the two tables below is a **size in bytes (B)** — not gas (1 KiB = 1,024 B). Gas per relation and set

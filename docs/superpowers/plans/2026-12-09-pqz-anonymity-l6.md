@@ -3,8 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built. No review round of this plan
-has run (owner 2026-12-08: every pool plan is written first). Everything cryptographic below this layer is
+**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13); the later diff carrying the
+owner's rulings of 2026-12-14 was re-reviewed (area L6) to no P0–P2 and reached `dev` in PR #108. Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L6 is [its own plan](2026-12-09-zether-anonymity-l6.md).
 
@@ -14,12 +15,13 @@ and what the cross-layer specs ask of the CLI: S4's paired request traces throug
 bind today, and S3's states printed as the SDK gives them.
 
 **What it does not build:** no logic (§28.8: "L6 holds no logic"): no check, read, record, digest, price or proof;
-no SDK call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Task 23: this plan
-reads its result); no screen (L7); no file form for a public value but the ASP lists' files (§28.9 "The ASP lists",
-controller call 2026-12-13) and nothing for the browser beyond the list (§28.12's question 3 for the other values,
-and 6: open); no new feature (the three builds link the SDK's `pqz` with one set today,
-§28.8); nothing for a payment request carried as a PqChat message or a QR payload (PLANNED); nothing of the Zether
-pool.
+no SDK call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Tasks 23 and 23b);
+no screen (L7); no file form for a public value but the ASP lists' files (§28.9 "The ASP lists",
+controller call 2026-12-13). Browser work covers the list and Task 13's view-key transfer and custody tests
+(§28.12's question 3 for the other values and the timing in question 6 remain open). All three builds keep
+the SDK's existing `pqz` feature with one set (§28.8). Payment requests carried as PqChat messages or QR
+payloads are SPECIFIED in [PQP-0121](../specs/2026-11-30-pqz-anonymity-app.md#PQP-0121)
+and fall outside this L6 plan. The Zether pool has its own plan.
 
 **Architecture:** as §28.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
 with `EXCLUDED`), held equal to the SDK's public calls both ways by `clients/scaas-cli/tests/cli.rs`
@@ -73,6 +75,7 @@ are taken by name; the task numbers are those of the L3 and L4 plans as they sto
 | the pool module `src/confidential/pqz_pool/` under `pqz`; the public pool calls exactly PQP-0116's list; each refusal of PQP-0116's last column and of §20 with one stable code in the SDK's table | 6, 35 | 1, 2, 15 |
 | the operation's states and calls by state; the export of a profile; the deadline by the chain | 2, 3, 4 | 11, 12 |
 | `Op::end_preview`, the call that ends a preview without sending (BCF-0006) | 5 | 12, 13 |
+| `Op::revise`, the kept withdraw operation's re-confirmation with a revised `change` or `payout` (PQP-0093; re-review 7, Codex L6-15 = Opus L6-17) | 31 | 7, 13 |
 | `pqz_anon_scan`, `pqz_anon_notes`; the note states by name; the displays by tier; `AspListRefused` | 10, 11 | 3, 4 |
 | `pqz_anon_import_opening`, `pqz_anon_resend_opening`; `OpeningRefused` | 12 | 4, 8 |
 | `pqz_anon_request`, `pqz_anon_dedications_confirm` (at most 1,024 entries); `KemKeyNotOwn`, `PayoutBundleNotCurrent`, `KemVersionDedicated`, `KemDedicationsUnconfirmed` | 13 | 3, 5 |
@@ -82,13 +85,13 @@ are taken by name; the task numbers are those of the L3 and L4 plans as they sto
 | `pqz_anon_custody_attest`, `pqz_anon_custody_check`; `CustodyAttestationRefused` | 17 | 4, 8 |
 | the quote over the pool's gas rows | 18 | 6, 7 |
 | `pqz_anon_availability`; `AnonDepositUnavailable`, `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, `AnonContinuationUnfit`, `AnonExitUnfit` | 19, 20 | 4, 6, 7, 8 |
-| `pqz_anon_request_auth`; `HandoffMismatch`, `ProofNotValid`; §20's client | 21 … 25 | 16 (after the verifier-service round) |
+| `pqz_anon_request_auth` reusing `HandoffMismatch` from the cooperative exit, `ProofNotValid` and §20's client | 21 … 25 | 16 (after the verifier-service round) |
 | the pool's classes in S3's machine: one row per attempt and per transaction under one group id, no cancel, the terminal facts (landed, consumed, expired) | 26 | 11 |
 | `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`; `AnonRequestForeign`, `SubmitPathNone` | 27, 28 | 6 |
 | `pqz_anon_deposit_public`, `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | 29 | 6, 10 |
 | `pqz_anon_withdraw` (its forms, the change, the bundles); `PayoutBundleRequired`, `PayoutBundleMismatch` | 30 | 7 |
 | the relayers: the relayer and fee the quote reads from the announce and shows, the caller's override (PQP-0116's Change of 2026-12-09); the self-relay's confirmation that names the link; another relayer at a new fee; the state "committed fee below every quote" with its exits | 31 | 7, 11 |
-| `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`; the handoff | 32 | 3, 8 |
+| `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, the handoff and `HandoffMismatch` | 32 | 3, 8 |
 | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | 33 | 10 |
 | the pool's events (an exported type); the paired traces at the SDK | 34 | 12, 13 |
 | the fake chain's pool state from L2's fixture, the counting gateway and RPC list, the fake verifier | 1, 7 and after | 4–12 |
@@ -101,15 +104,11 @@ built after the verifier-service round; the `PRECOMPILE` steps do not wait. This
 (`pqz_anon_request_auth`'s row, the `OFFCHAIN` cells of the commands' tests). Which merge opens the layer is open
 point 1.
 
-**What L4 leaves at the two source scans.** `tests/cli.rs` (`sdk_calls`) and `tests/binding.rs` (`exported`) read
-the SDK's source, not a build: a `pub fn` in an `impl Confidential` or `impl Admin` block is seen whatever feature
-guards it. `tests/binding.rs` leaves out one file by name (`soroban_ops.rs`, a feature outside the SDK's default
-ones); `sdk_calls` leaves out only the bindings' adapters. The pool is under `pqz`, which every build here links, and
-the L4 plan edits no binding file and no command for the pool (its Task 15 does, for the account module's
-registration alone, bound and regenerated in that commit); for its round to end green it must therefore have left the pool's
-files out of both scans or have added placeholder rows. Task 1 reads which, and Tasks 2 and 13 remove that exception
-whole: after them no file of the pool is left out of either scan. The same holds for the Zether pool's L4 and L6;
-each pool's L6 removes its own pool's exception.
+**What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-pqz-anonymity-l4.md#coverage-until-l6).
+Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
+pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
+also replaces the shared `Op::end_preview` and `Op::revise` exceptions as specified in L4, or checks the coverage already
+in place. Test both scans without those exceptions. L4 Task 15's registration is already covered.
 
 ### From L3 (the [L3 plan](2026-12-09-pqz-anonymity-l3.md))
 
@@ -117,7 +116,7 @@ each pool's L6 removes its own pool's exception.
 |---|---|---|
 | the display rows: PQP-0114's row per signature, the terms checked before each | 11, 20 | 5–10 (the review's lines are the SDK's) |
 | the view key's wire form by tier and scope, the carried dedications; the export only after PQP-0114's row is confirmed | 3 | 9 |
-| every signer wrapper's pool builders, digests and signing calls, each with its readers of PQP-0119's rows (owner 2026-12-09, Q3: all eight; `ua-dart` in Dart) | 23, 23b | 14 |
+| the seven signing wrappers and the public `ua-dart` surface, each with readers of PQP-0119's rows for its calls | 23, 23b | 14 |
 | L3's lines of the refusal table | 25 | 15 |
 
 ### Already in `dev`, read and not rebuilt
@@ -148,7 +147,8 @@ refusal of PQP-0122 (review P-1).
   [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): the result of a scan, an import or a preview goes to the
   command's own output and exit code; the CLI makes no request that depends on it (§28.9's last row).
 - **No secret on the command line** (PQP-0122): no flag takes a secret; a view key's bytes are a secret (PQP-0126)
-  and cross a binding only as `SecretBytes` (CLI-SDK-0012). A payment request, a replacement opening as it travels
+  and use `SecretBytes` in the SDK (CLI-SDK-0012). On the web only an opaque handle represents the key
+  ([CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody)). A payment request, a replacement opening as it travels
   and a handoff hold no secret and are ordinary values (§28.9).
 - **Explicit parameters:** a command's options are the call's named inputs; no packed value holding several fields.
 - **The SDK's states, never the CLI's:** a pool operation is printed in the SDK's state; never "failed" or
@@ -240,6 +240,7 @@ Roles are the spec's; names are controller call 1.
 | `clients/scaas-cli/src/main.rs`, `src/config.rs` | only what a pool command needs of the shared path: the view key's file, a second confirm where the SDK asks for one | 7, 9 |
 | `clients/scaas-cli/tests/cli.rs` | §28.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands | 1–12, 16 |
 | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `ffi/src/` (generated), `bindings/<lang>/` (generated) | the pool's list rows and the regenerated surfaces | 13, 16 |
+| `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/run.sh`, `bindings/js/test/` | browser custody, sealed transfer and production export tests | 13 |
 | `clients/scaas-sdk/tests/binding.rs` | §28.11's binding row; the Rust-only rows with their reasons | 1, 13 |
 | `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | the wrappers' record (entry point ↔ reader) | 14 |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | nothing unless a list gains a reader here | 15 |
@@ -310,7 +311,9 @@ calls by name), not by a name prefix, so the list holds whichever names question
 floor counts move old → new in the commit; an `EXCLUDED` pool call is on a side too (its class is known when its
 command is added). Whatever L4 left at `sdk_calls` to keep `one_command_per_sdk_call_both_ways` green is removed
 here, so from this commit on a pool call needs a command or an `EXCLUDED` row. Where the Zether round built the
-frame of the two-sided list, this task adds the PQZ pool's two lists to it.
+frame of the two-sided list, this task adds the PQZ pool's two lists to it. The shared `Op::revise` lives outside the pool sources, so the
+test names it on the confirm side with class `op`, once across both rounds (the first round to reach this task adds
+it); mutant `revise-class-not-op` (its class mark changed), killed by it (re-review 8, Codex L6-19).
 
 **Restated from the spec (round 2):** PQP-0122 and §28.11 row 2 (round-2 reread, the twin of Z2-3): `pqz_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list. So is `pqz_anon_view_key_import` (round-3 reread P3-2), and the mutant `class-pool-call-moved` is run for it too.
 
@@ -408,7 +411,7 @@ three with no usable older list: "no verified witness"; a valid newer list as th
 `payment_kem.pqz_pool` switch as the struct's named field, its default the SDK's (the shared registration row:
 built once by whichever pool round comes first, here only PQZ's field and test); the first-receive path of a
 request (version 1's `setPaymentKemKey` sent first) passes the confirm with PQP-0114's row before anything is
-sent, and the request follows only as the SDK does it; a KEM version's republication of a published request is
+sent, and the request follows only as the SDK does it; a KEM version's republication of a published or pending request is
 the SDK's second confirmation, printed and asked, never implied by the first; answered `n` there, the command
 prints the earlier operation's id and its SDK state (the KEM record sent or landed) and the refusal's detail names
 only the declined step, never "nothing was signed or sent" (review P-6); a published request shown as pending
@@ -427,9 +430,11 @@ states, the later writes dropped (one the sender's simulation refused is kept by
 `clients/scaas-cli/src/main.rs` `finish`). In a session the signed writes' handles carry that registration, and
 `account submit-registry-write` on one confirms and refuses with the same detail, not `confirm`'s shared one; a quote refused on such a handle (`account quote-registry-write`) prints the refusal's code with the same detail, as the submit does (round-6 rereads Z6-6, P6-5); no request before a write's `y` carries a signature; `y` hands the write to the SDK's sender with the printed quote's gas limit and no second quote follows; a write that sender's simulation refuses after `y` prints its code, its operation id and `InFlight { SimRefused }`, that nothing of it was sent from this device, that the SDK keeps it and only `resend` sends it again and, when the write carries a signature (a `cacheExpandedKey` part, `storePqzPop` and the `setKemKey` fill carry none), that the endpoint has seen the signed write; a write sent prints its operation id and SDK state, `Landed` as the SDK reports it, its record read decisively at the final block, whoever sent it (the payer's own transaction may have reverted because another sender landed the same write first), a write the SDK still reports in flight printed so with no later write quoted, `Reverted` as the SDK reports it, the record absent at or after the failed receipt's block (round-10 rereads Z10-4, P10-4), never "nothing of it sent", ending the command as a refusal does, no later write quoted; a quote that fails after `prepare_register` signed (a fee read without an answer) ends the command with the registration's detail, the signatures made listed (CLI-SDK-0030's Changes of 2026-12-13; round-7 rereads Z7-1, P7-1, P7-5; round-8 rereads Z8-1, P8-1, P8-5; round-9 rereads Z9-3 to Z9-5, P9-4 to P9-6), and the detail says "nothing was signed" where the registration's writes carried no signature (ZAP-0077; round-6 rereads Z6-1, Z6-3, P6-2)
 (`calls.rs`; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; review Z-3's twin; round-3 rereads P3-1, Z3-3's twin). A republication answered `n`
-also prints the SDK's line that payers by UA still pay under the earlier version (PQP-0116; round-3 reread P3-6).
-Tests: the republication answered `n` after the KEM record landed (the earlier operation's id and state and that
-line printed); the registration's `n` at the review on the signature and send
+also prints PQP-0116's payment notice and any pending signature warning.
+In the CLI tests, answer `n` after the KEM record lands, once with a version-1 request published and once
+with that request only signed and pending. Check the earlier operation's id and state in both cases.
+The first run must name version 1. The second must report that no request is published and warn that anyone may
+land the signed request. Test the registration's `n` at the review on the signature and send
 counters, with "nothing was signed or sent" (`y` as the control); every write `prepare_register` returns printed
 with its quote before that answer, for one `register`, a split, a missing cache part and a hash-committed KEM key;
 the value `prepare_register` received the one printed, and each signed write equal to its printed payload outside
@@ -490,6 +495,45 @@ SDK's hint, never as an end; `AnonContinuationUnfit`, `PayoutBundleRequired`, `P
 `AnonRequestForeign`, `KemHashMismatch` by name with zero sends. Under `--yes` the built behaviour is today's
 (§28.12: `--yes` answers every confirm but a seed's reveal) until question 1 is answered, and one test pins exactly
 that, so the answer moves one test.
+
+**Added (re-review 5, L6-13).** The chosen change `q` (PQP-0093's chosen change, CLI-QR-0002) is a named option of
+`pqz_anon_withdraw`, passed to the SDK unchanged. Under `CREATOR`, from a note of 100 with a payout of 91 and `q = 7`: at fee 2
+the command sends (the control); with the next relayer at fee 5 it prints `Argument` and sends nothing, and never
+sends or proposes 4 unasked. Mutant `cli-drops-chosen-change` (the option parsed, not passed to the SDK), killed by the fee-5 case.
+
+**Added (re-review 6, L6-15; Codex and Opus L6-15).** The CLI's revision path is `op revise --op <id>` on a pool
+withdraw row: `--change <q>`, `--payout <w>` or both, named by the user and never proposed by the CLI, passed
+unchanged to the SDK as the input of the kept operation's re-confirmation (PQP-0093, CLI-SDK-0009), never a call of
+the SDK's withdraw. For the revised build it prints both outputs and every fee (`fee`, `feeB`, `feeL`) with its recipient,
+with the earlier attempt beside it while that is live, and asks; `--yes` answers that prompt as above and never chooses a revision. Tests on the
+fake chain, from the fee-5 `Argument` after a fee-2 attempt that timed out and is still live: `op revise --op <id> --change 4`
+and, in a separate run, `op revise --op <id> --payout 88` (`q = 7` kept) each print both outputs and fee 5; answered `y`, one
+send, both attempts in one operation group (`op state` prints both attempts under its group id);
+answered `n`, zero new sends and the earlier attempt still printed live. Mutants `cli-revise-starts-a-new-withdraw`
+(the revision sent as a new withdraw call), killed by the operation count; `cli-revise-drops-the-revision` (the
+options parsed, not passed), killed by the `--change 4` case.
+
+**Added (re-review 7, Codex L6-15 = Opus L6-17, Codex L6-16, Codex L6-17 = Opus L6-16).** `op revise` is the
+command of the shared SDK call `Op::revise` (L4 Task 31 states its properties; one subcommand per SDK call,
+CLI-SDK-0017; confirm class `op`: the call returns the revised attempt as an operation object, which the
+CLI quotes, reviews, asks for and submits); the CLI adds no logic, and Task 13 binds the call in every
+surface as it binds `Op::end_preview`. The operation is named by `--op <id>`, never by position. With two live
+withdraw operations, `op revise --op <id> --change 4` revises the named one, and `op state` prints the other
+unchanged (its attempts, fee, outputs and state). After a job of the operation has read `dead` (PQP-0092),
+`op revise --op <id> --payout 88` prints the SDK's `Argument` by name with zero proofs and sends, prints the earlier
+attempt still live, and names this task's withdraw command as the path. In a separate run, that withdraw command with
+`--payout 88 --change 7` at fee 5 is a new operation under its own group id. It sends once, and the earlier attempt
+is still printed live. Mutant `cli-revise-after-dead-starts-a-withdraw` (the CLI calls the withdraw itself on that
+refusal), killed by the operation count of the `dead` case.
+
+**Added (re-review 8, Codex L6-21, Codex L6-22).** The guidance after a refusal comes from the SDK's operation and job
+state, never from the `Argument` code alone: the withdraw command is named only when a job of the operation read
+`dead`. Tests: `op revise` on the `dead` case, on a landed operation and with mismatched amounts each print
+`Argument` by name, also under `--json` with the same code, and only the `dead` case names the withdraw command;
+mutant `cli-guidance-on-every-argument`, killed by the landed case. In a session, `op revise --op <id> --change 4`
+prepared and quoted while live, then a job of the operation reads `dead`, then `op submit`: `Argument`, no attempt
+added and zero sends, the kept choice unchanged; the same with the operation still live, one send, the control; L4's
+mutant `revise-checked-at-prepare-only` is killed by it too.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`,
   `committed-fee-exit-sent-unasked`, each killed by its test (`n` at that prompt: zero sends of that build; `y` as
@@ -658,10 +702,11 @@ call 3).
 
 ## Part C — the bindings
 
-### Task 13: The pool's calls in the list (PQP-0125; §28.11 row 6)
+### Task 13: The pool's calls in the list (PQP-0125; §28.11 rows 8 and 10)
 
 **Files:** Modify `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`,
-`tests/binding.rs`; regenerate `ffi/src/` and `bindings/<lang>/` by the generator
+`src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/run.sh`, `bindings/js/test/smoke.test.mjs` and the
+test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
 **Waits for:** L4 Tasks 5, 10 … 20, 26 … 34 (the built calls, their records and events); Task 1; open point 5 for
 the JS build.
@@ -678,7 +723,18 @@ are ordinary values); a refusal crosses as its code (the pool's codes answer by 
 that has an error table); `Op::end_preview` is bound in every surface, since an application over the JS binding
 must make it after every `prepare` error, and when the holder cancels a preview; never at `prepare`'s return
 (BCF-0006; review P-4; the same row serves both pools, built once by whichever round comes
-first); every language of `bindings/langs` is regenerated and its `--check` is green; the load check is unchanged.
+first); `Op::revise` (L4 Task 31) is bound the same way, one row for both pools (Task 7); every language of `bindings/langs` is regenerated and its `--check` is green; the load check is unchanged.
+
+**Browser custody (§28.10, L6-1).** The JS build already links `pqz`. The first commit exposing pool rows
+must pass the check, including under reading A of open point 5.
+Keep the pool's `SecretBytes` inside wasm. The generated binding must distinguish a pool key handle from every
+handle the generic copy calls accept, including when a record carries the handle. Apply
+[CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody) at the wasm boundary shared by JS and Dart.
+Implement its transfer in the SDK's wasm handle support using `ua-rs` for the ephemeral key, seal and open.
+Treat the transfer as SDK handle management alongside the copy calls. It adds no pool operation to
+`binding_list!`. Bind the confirmed export to its recipient and use only the PQZ purpose on this path.
+The binding passes the receiving instance's local handle to the existing PQP-0126 import. Expose no generic
+open or decapsulation call. Run the following tests before enabling the pool.
 
 **Restated from the spec (round 2):** PQP-0116's new call `pqz_anon_view_key_check_confirm` (verdict P-1) has its command and its list entry.
 
@@ -691,32 +747,102 @@ naming the call wherever they name `prepare_register`; mutant `list-review-regis
 removed), killed by `every_async_call_has_a_blocking_twin`.
 
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
+  Run §28.11's browser test in G-bind's JS smoke suite with the pool present.
+  - **Transfer.** Start two fresh wasm instances with separate memories, stores and handle tables. Only the
+    exporter has the fixture wallet. Before implementing transfer, show that the exporter's handle alone
+    cannot complete the round trip. For shared incoming, per-version incoming and full keys, confirm the
+    watcher's public key and disclosure, deliver only the seal and import through the watcher's new handle.
+    Assert the notice for the watched UA precedes the family-2 registry read. Check the UA, import chain,
+    tier and scope. Compare both displays to the fixture's keccak256 `check` (64 hex digits). Give the watcher
+    no expected digest as input to import. Verify `ViewKeyCheckUnconfirmed` on an otherwise permitted request
+    before comparison and success after confirmation. Use a dedicated version for the per-version control.
+    In a fresh session substitute a seal to that recipient of PQP-0126's altered fixture with recomputed
+    `check`. Require its own display value and `Argument` on confirmation with the original value.
+  - **Refusals.** Decline disclosure and require no seal. After approval, substitute the recipient or the
+    export in separate runs. Also try to seal twice with the same approval, recipient and export.
+    Require `Argument` and no seal for each substitution and the second use. On receipt, change the
+    tag, use another receiver or seal under the other pool's purpose, one change per run (`SealOpen`).
+    Use a fresh valid transfer at the ciphertext bound as the control. In a separate run, append one byte
+    to the ciphertext and require `Argument`. After a successful open, a bad tag, the oversized-input
+    refusal and each fixed-length refusal (re-review 5, L6-12), each in its own run, retry the original valid seal on
+    the same session. Require `Argument`
+    on every retry. Each failed receive, including each retry, must yield no key handle and zero registry reads.
+    Count the binding's input copies with a test-build counter (re-review 4, L6-11). The counter sits in the
+    JS harness around the instance's allocator export, captured at instantiation as the production-export check
+    captures the instance, so it also counts a copy the generated glue makes before the Rust body runs; the binding
+    checks each field's length on the JS-side value before any copy into wasm memory (re-review 5, Opus L6-12). Each
+    field crosses as a byte-slice parameter the glue copies through that export, never as a JS value (`Uint8Array`,
+    `JsValue`) the Rust body copies inside wasm (`copy_to`, `to_vec`), which the counter cannot see (re-review 6,
+    Codex and Opus L6-14); a test reads the generated JS glue of the receive call, or the Rust export's signature, and
+    requires each field passed by copy through the allocator export, refusing a JS value. It never reads the `.d.ts`
+    types, where `&[u8]` and `Uint8Array` look alike (re-review 7, Opus L6-18 (b)). For the ciphertext one
+    byte over the bound and, in separate runs, each fixed field one byte short or long, require `Argument`
+    with zero field copies into wasm memory. The valid transfer at the bound is the control and copies every field.
+  - **Copies.** First show the test fails when `secret_read` copies a fixture export via a generic handle.
+    Try `secret_read` and `secret_write` separately with correctly sized buffers on the export handle, the
+    live receive-session handle, the receiving key handle and the imported view handle. Require `Argument`,
+    an untouched read buffer and an unchanged key. After each refused copy on a live session, require
+    successful receipt of its valid seal on that same session.
+    Imports of raw fixture bytes, an ordinary handle holding them and the exporter's foreign handle
+    must each fail with `Argument` before a registry read, even with coincident local and foreign handle
+    numbers. Both copies must still work on the ordinary handle.
+  - **Production exports.** In `bindings/js/run.sh`, automatically check the generated browser release
+    package alongside the Node smoke build, with the pool enabled and no test hooks. Start red on
+    `wasm_memory`, restoring it through the mutant below if the other pool already removed it. Fail the
+    gate if any public export, re-export or initialization result exposes the helper, the raw instance,
+    its exports or its linear memory. Have the test harness capture the instance at instantiation and
+    compare public byte results and their backing buffers with the live memory, including after growth.
+    Keep glue access internal. Run the existing marker scan in a separate build with a test-only probe.
+    Require the probe to find the live marker first and its last 64 bytes to be absent after release.
+    Neither probe nor test build may ship.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
   G-bind, G-ffi.
 - [ ] **Step 5: Mutants** (`POOL_TASK=13`): `list-pool-call-dropped` (one row removed), killed by
   `every_async_call_has_a_blocking_twin`'s both-ways half; `list-twin-dropped`, killed by the same test;
   `wasm-pool-export-dropped`, killed by `wasm_exports_every_binding_call`; `viewkey-as-bytes` (the export's output
   typed as plain bytes), killed by a test that reads the list's types for the view-key rows.
+  The JS smoke test must kill `pool-export-copyable` (return a generic handle), `pool-import-generic`
+  (accept an ordinary secret handle), `pool-transfer-local` (pass the sender's handle in place of the
+  seal) and `pool-recipient-unchecked` (seal to a substituted recipient), one change per run.
+  The live-session copy tests must kill `pool-session-copyable` (allow a generic read or write on the
+  session handle, one call per run). The second seal attempt must kill `pool-approval-reuse` (keep the
+  approval valid after sealing). Each retry test must kill its own mutant. Use `pool-session-reuse-success`
+  (retain the session after a successful open), `pool-session-reuse-failure` (retain it after a bad tag)
+  and `pool-session-reuse-oversize` (return `Argument` for oversized ciphertext before consuming the session).
+  The copy counter must kill `pool-copy-before-length-check` (the JS-side length check moved after the call into wasm)
+  and, in its own run, `pool-glue-copies-before-check` (the glue copies one field into wasm before the JS-side length
+  check of every field has run; re-review 7, Codex L6-18 = Opus L6-18 (a): an owned byte array alone adds no copy,
+  since the pinned generator copies owned and borrowed slices alike).
+  The glue test must kill `pool-field-as-js-value` (one field taken as a `Uint8Array` copied with
+  `to_vec` before the Rust check).
+  The fixed-length retries must kill `pool-session-reuse-length` (return `Argument` for a wrong fixed length before
+  consuming the session).
+  Restore `wasm_memory` in the production binding (`pool-memory-alias`). Rebuild and require the automated
+  production export check itself to fail while the ordinary copy control still passes.
 - [ ] **Step 6: Commit** `pqz-pool L6 T13: the pool's calls in the bindings' list`.
 
-**Closes:** PQP-0125's first sentence; §28.11 row 6.
+**Closes:** PQP-0125's first sentence and browser custody. §28.11 rows 8 and 10.
 
-### Task 14: Each wrapper reads the pool's rows (§28.10's wrapper sentence; PQP-0115; §28.11 row 7)
+### Task 14: Each wrapper reads the pool's rows (§28.10's wrapper sentence; PQP-0115; §28.11 row 9)
 
-**Files:** Create `runs/2026-12-09-pqz-pool-l6-wrappers.txt`. Code only as a finding returned to L3 Task 23.
+**Files:** Create `runs/2026-12-09-pqz-pool-l6-wrappers.txt`. Return code findings to L3.
 
 **Waits for:** L3 Task 23 and, for `ua-dart`, its Task 23b (added by the L3 plan's revision of 2026-12-09), merged.
 
-**Required properties:** the wrappers' pool code is L3 Task 23's, not rebuilt here. §28.12's question 5 is
-answered (owner 2026-12-09, Q3; PQP-0115's Change): every wrapper carries the full pool surface, and `ua-dart`
-implements the signing, the derivations and the delivery in Dart. This task holds §28.11's row from the tree: for
-each of `clients/ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`, every pool entry
-point of PQP-0115's list is offered and has a test that reads the rows of PQP-0119 for it (the typed, derivation
-and delivery rows, each refusal list read as RFP-0004 states); a wrapper that lacks an entry point is a finding,
-no longer an allowed answer; the record is one line per wrapper and entry point (`wrapper | entry point | reader
-test | list`); an entry point with no reader is a finding fixed under L3 Task 23's properties, and its mutant
-there (one row's code replaced in a scratch copy: the wrapper's reader red) is run once more for the row; for
-`ua-dart` the record names, per Dart implementation, its red-first test and its mutants as PQP-0115's Change asks.
+**Required properties:** Question 5 of §28.12 is answered (owner 2026-12-09, Q3). L3 Tasks 23 and 23b supply the wrappers' pool code.
+Record one line per wrapper and entry point (`wrapper | entry point | reader test | list`) for `clients/ua-c`,
+`ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and `ua-dart-frb`. For each required entry point of PQP-0115,
+name the wrapper's own test that reads its PQP-0119 rows, including each refusal list under RFP-0004.
+
+Only `ua-dart` has a narrower surface ([PQP-0115, Change of 2026-12-14](../specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)).
+It holds no secret. For every struct builder, digest and display check, record its own Dart reader, red-first
+test and mutants. For every other pool operation, record `no entry point` for `ua-dart` and name
+`ua-dart-frb`'s reader. Also record the test that the package exports no call taking, returning or
+deriving a secret and `ua-dart-frb`'s test that its signature verifies over the digest `ua-dart` built.
+
+Report missing calls or readers to L3 Task 23b for `ua-dart` and Task 23 for the other wrappers.
+After fixing a missing reader, rerun that task's mutant. Replace one row's outcome in a scratch copy
+and require the wrapper's reader to fail.
 An app reaches the pool through the SDK's bindings, never through a wrapper (§28.10): no generated surface of
 Task 13 names a wrapper's call.
 
@@ -724,7 +850,7 @@ Task 13 names a wrapper's call.
   `dotnet`, `dotnet build-server shutdown`).
 - [ ] **Step 2:** G-docs; commit `pqz-pool L6 T14: the wrappers' pool readers, recorded`.
 
-**Closes:** §28.11 row 7 as a checked record.
+**Closes:** §28.11 row 9 as a checked record.
 
 ### Task 15: Refusal codes and exit codes; S6 at this layer (CLI-CMD-0001; CLI-SDK-0013; RFP-0008)
 
@@ -758,7 +884,9 @@ the surfaces Task 13 names, `tests/binding.rs`
 
 **Waits for:** the verifier-service round and L4 Part F (Tasks 21 … 25), merged and reviewed clean. It does not
 hold the round of Tasks 1 … 15: until then `pqz_anon_request_auth` is absent from the SDK's source or carries
-Task 2's temporary reason, whichever L4's first merge leaves.
+Task 2's temporary reason, whichever L4's first merge leaves. If L4 Task 24 added the call later, remove
+its temporary CLI and binding exceptions and FRB exclusion with this task's rows. Verify both scans fail
+by name without the rows and pass with them.
 
 **Required properties:** `pqz_anon_request_auth` gets its side of the class list, then its command or, by Task 3's
 test, its `EXCLUDED` row (its input holds a handed-over proof), and its list row or Rust-only row with the reason;
@@ -841,7 +969,7 @@ the same test, and the summary line names it (review P-9). The `OFFCHAIN` token'
 
 - **Order.** 1 → 2 → 3. Part B after 3: 4, 5, 6, 8, 9 and 10 side by side in `calls.rs` only if one agent holds
   the file (one writer per file: otherwise in the order written); 7 after 6; 11 after 6–8; 12 after 6–8. Part C:
-  13 beside Part B once 1 is in (other files); 14 whenever L3 Task 23 is merged; 15 after Part B. Part D: 17, 18,
+  13 beside Part B once 1 is in (other files); 14 when L3 Tasks 23 and 23b are merged; 15 after Part B. Part D: 17, 18,
   19; 16 after the verifier-service round.
 - **With the Zether L6 round.** Both rounds edit `calls.rs`, `tests/cli.rs`, `binding_list.rs` and the generated
   surfaces. They run one after the other, or as one agent on one branch if the owner folds them; the second
@@ -880,7 +1008,8 @@ points the plan found.
   Task 4. For the handoffs, the dedications and the auditor's import: Task 3's `EXCLUDED` rows until answered.
 - **Q4 the view key's file:** PQP-0122 now refuses an existing path and a symlink (review P-1), built by Task 9;
   the question left is whether an explicit option may allow overwriting.
-- **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight, `ua-dart` in Dart.
+- **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight; `ua-dart` with no secret in Dart, its
+  derivations, delivery and signatures through `ua-dart-frb` (owner 2026-12-14).
   Task 14 records it.
 - **Q6 the browser:** measure with the L4 build, or leave the pool out of the web build until bridge mode. Open
   point 5 below.
@@ -908,18 +1037,15 @@ points the plan found.
    the cost stated in Task 3's commit. Reading B: the limit excludes a call only for inputs that need the long
    value, which makes the list differ by input, not "the same in every build".
 5. **§28.8's JS build against Q6.** The JS binding links `pqz` today and `wasm_exports_every_binding_call` holds
-   the wasm export set equal to the list, so Task 13 exports the pool's calls to the web build as soon as they are
-   list rows. Reading A (planned): they are exported, with no claim that a pool proof runs in a browser (§28.10).
+   the wasm export set equal to the list. Task 13 must pass the custody check before adding rows that
+   expose the pool to JS. Reading A (planned): they are exported, with no claim that a pool proof runs in a browser (§28.10).
    Reading B: the pool is left out of the web build until bridge mode, which needs a guard the pool does not have
    (it is under `pqz`, with no feature of its own: the L4 plan's controller call 1) and so a change at L4.
 6. **The auditor's export through the CLI** (PQP-0116's auditor row; §28.9 names only the view key as a secret).
    The spec does not say whether `pqz_anon_audit_export`'s value is a secret. Reading A (planned, Task 10): the
    command follows the type L4 gives it; if that is `SecretBytes`, it goes through the view key's file path and
    the point returns to the owner as a spec line to add. Reading B: an ordinary value, printed.
-7. **What the L4 round leaves at the two source scans** (§ Prerequisites). Reading A (planned): L4 adds the pool's
-   files to both scans' exceptions for its round, and Tasks 2 and 13 here remove them. Reading B: the list rows
-   and the `EXCLUDED` rows land in the L4 round, and this plan's Tasks 2 and 13 only replace them. The L4 plan
-   forbids edits of the binding files, which fits A.
+7. **Source scans (resolved).** See the [L4 handoff](#prerequisites-what-l6-waits-for) and Tasks 2 and 13.
 8. **§28.11 row 3, the cooperative exit's owner proof.** Row 3 now counts what is sent, signed or released, and
    local proving for a preview is OPL-0007's (review P-5); only the owner proof of `pqz_anon_ragequit_prove` must
    not run before its own `y`. The CLI can count sends on the fake chain; a proof that ran is visible only through
@@ -944,9 +1070,9 @@ points the plan found.
 | §28.9's rows: the name, confirm classes, secrets, files, the send, no oracle | 2, 4–10, 9, 9, 11, 4 and 12 | in the table's order |
 | PQP-0125 every call bound or Rust-only | 13, 16 | |
 | PQP-0125 CLI-SDK-0012 unchanged: named records, `SecretBytes`, codes, the load check | 1, 13 | |
-| §28.10 the wrappers | 14 | built by L3 Task 23; Q5 answered |
-| §28.10 the browser | — | Q6; open point 5; nothing claimed |
-| §28.11 rows 1–7 | 10, 2, 4–10, 9, 9, 13, 14 | in the table's order |
+| §28.10 the wrappers | 14 | built by L3 Tasks 23 and 23b; Q5 answered |
+| §28.10 browser custody | 13 | Q6 and open point 5 concern timing and inclusion |
+| §28.11 rows 1–10 | 10, 2, 4–10, 9, 9, 4, 5, 13, 14, 13 | in the table's order |
 | PQP-0116's refusals through the binary | 15 | |
 | PQP-0093 the wallet rules at the CLI | 7 | the rules are L4 Task 31's |
 | S3 (states, one row per attempt, no cancel, `resume`) at the CLI | 11 | the machine: L4 Tasks 2 … 4, 26 |

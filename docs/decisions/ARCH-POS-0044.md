@@ -26,6 +26,10 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
      [CTR-PQZ-0011](CTR-PQZ-0011.md#calibration-raise); before that ruling such a figure went to the owner).
    - On a chain reset the genesis schedule carries the calibrated price (FP-4, "Where the calibrated prices enter").
      Every chain is test-only today, so a reset is how a higher figure enters.
+   - `FNDSA_MULTI` (owner 2026-12-14): the item holds for the key `fndsaMulti` as written, with the keep rule: per
+     row `k` and for `fndsaMultiSelftestGas`. It is not narrowed for this key, although no contract holds a cap for
+     it yet. Rules: [CTR-PQZ-0052](../contracts/pq-zero-knowledge.md#CTR-PQZ-0052),
+     [CTR-PQZ-0053](../contracts/pq-zero-knowledge.md#CTR-PQZ-0053).
 6. **The ML-DSA Draft-candidate probing and the verify-only carry are refused by name in this round** (FP-16); their
    redesign comes later. The reviews of the spec's revisions 1 to 4 kept finding gaps in them, and no chain uses them.
 7. **One decider for the deploy of the five PQ kinds** (ML-DSA-44, 65 and 87, Falcon-512 and 1024; FP-6, FP-9, FP-13,
@@ -61,14 +65,20 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
   `fndsa_vectors.rs`, `Nethermind.Pqz.Test/FnDsaTests.cs`; rows `smartcontracts/vectors/fndsa/verify.json`.
 - Items 3 and 4: done (the spec, its §7).
 - Item 5: **BUILT**. `PqzChainSpecEngineParameters.cs` and `chain/add-schedule.py` refuse `PQ_PRICE_RAISED` and
-  `PQ_KEY_DROPPED`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs`, `add-schedule.py --check`.
+  `PQ_KEY_DROPPED`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs`, `add-schedule.py --check`. For `fndsaMulti`
+  the same two refusals are built on branch `fndsa-multi-build` (not merged).
   The calibrated ML-DSA prices are in the genesis schedule of `pqz-core/nethermind/chain/engine-pqz.json`; the Falcon
   keys are first active in its schedule 1 (`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`).
-- Items 6 and 7: **SPECIFIED, not built**. They are the Merkle hash plan's Part C (Tasks 9c to 9g), which left the
-  round by the owner's ruling of 2026-12-09 (bottom-up, [ARCH-POS-0022](../review.md#ARCH-POS-0022): after the L0 and
-  L1 work is reviewed and merged). Until then the deploy is as built: `script/pq_verifiers.py`'s probe step, the one
-  flag `MLDSA_PRECOMPILE`, the Draft flag of [CTR-UA-0069](CTR-UA-0069.md) and the verify-only carry of
-  [CTR-UA-0064](CTR-UA-0064.md), and both Falcon kinds on the Solidity verifier on every chain.
+- Items 6 and 7: **BUILT** (status of 2026-12-14, branch `pqz-pool-l2-u`: `5126b3e4f`, `0a3491fc0`, `2f6699397`,
+  `7c59037cc`, `8d338a6ad`; the L2 plan's Part U, which took over the Merkle hash plan's Part C). The rule texts, the
+  files and the tests are in [accounts.md](../contracts/accounts.md#fndsa-precompile-path) (the verifiers, the one
+  decider, the two flags), [CTR-UA-0069](CTR-UA-0069.md) (the candidates, the Draft refusal),
+  [CTR-UA-0064](CTR-UA-0064.md) (the verify-only refusal) and the runbook of
+  [networks/evm.md](../networks/evm.md#registry-line-deploy) (the sender, the deploy sets, the matrix). **SPECIFIED,
+  not measured:** lower caps on the precompile path and the published gas rows. Run on a local copy of the chain only
+  (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`; the standalone PQZ e2e's failure on the ML-DSA cache path is two known
+  limits, kept by the owner 2026-12-14, [CTR-UA-0023](CTR-UA-0023.md)'s Change of that day); no chain profile lists a Falcon address, so both Falcon kinds are on the Solidity verifier on every
+  listed chain.
 
 **Why.** A Falcon verify in Solidity costs 2.27 to 2.35 M gas (`fndsa512`) and 4.73 to 4.93 M (`fndsa1024`); a
 precompile brings it to a calibrated price of the order of the ML-DSA precompiles'. One decider removes the handoff
@@ -78,4 +88,4 @@ between two deploy stages, which the reviews of the spec's revisions 1 to 7 kept
 chains that use it; a price that rose after activation could strand the holders of a verifier whose cap is immutable.
 
 **Source.** Owner 2026-12-08 (items 1 to 7; item 7 (e) the same day, replacing one flag by two), 2026-12-09 (the scope
-of item 5; Part C leaves the round), 2026-12-13 (item 5's raise rule). Spec: [Falcon precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0, revision 10.
+of item 5; Part C leaves the round), 2026-12-13 (item 5's raise rule), 2026-12-14 (item 5 holds for `fndsaMulti` as written). Spec: [Falcon precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0, revision 10.

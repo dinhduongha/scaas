@@ -1,0 +1,14 @@
+# 18 mutants at commit de3d7fb58 (name | outcome | test)
+rqb-key-unbound | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit byte_entry
+rqb-product-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit byte_entry
+rq-shown-depositor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-shown-value-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-label-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-sign-by-owner-not-depositor | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-sign-shown-depositor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-sign-value-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-sign-label-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit cooperative_owner_proof_takes_the_shown_terms
+rq-native-registry-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit native_id_ragequit_under_the_registry_domain
+rq-creator-nf-from-nk | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit creator_proof_from_an_incoming_key_opening
+rq-generic-route-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes generic_route_refuses_the_pool_structs
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded

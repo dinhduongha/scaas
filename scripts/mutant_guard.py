@@ -7,7 +7,9 @@ bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and 
   run(cmd, deadline, **kw)   subprocess.run's call, the command in its own session (process group); at the deadline, or on
                              any exception (SIGINT, SIGTERM and SIGHUP raise), the whole group is killed (capped, cargo and
                              node children too), and any child left after a normal exit; the result carries `seconds` and
-                             `timeout` (the deadline in s when it passed, else None)
+                             `timeout` (the deadline in s when it passed, else None); `on_start=f` calls f(Popen) once
+                             started (a worker thread's run, which a signal does not reach: the main thread kills it)
+  kill(p)                    that group killed (TERM, then KILL), as at a deadline
   deadline(base)             the per-mutant deadline in s: `--timeout N` from the command line, else 3 x the measured
                              baseline `base`, at least 10 min; counted from when capped holds its slot (its `[capped]
                              slot acquired` line; a command without capped at once), never the wait for a slot
@@ -104,15 +106,33 @@ def _killpg(pid, sig):
         pass
 
 
+def kill(p):
+    _kill(p)
+
+
+def _group_gone(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
 def _kill(p):
     # a second Ctrl-C does not cut the kill short; a pending signal raises after it
     old = signal.pthread_sigmask(signal.SIG_BLOCK, SIGS)
     try:
         _killpg(p.pid, signal.SIGTERM)
-        try:
-            p.wait(5)
-        except subprocess.TimeoutExpired:
-            pass
+        # up to 5 s for the whole group to leave, not the shell alone: a member's TERM trap (test-session.sh stopping
+        # the test inside its container, review CX-5) finishes before the KILL
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            p.poll()  # reaped: a dead shell is no zombie member of its own group
+            if _group_gone(p.pid):
+                break
+            time.sleep(0.05)
         _killpg(p.pid, signal.SIGKILL)
         p.wait()
     finally:
@@ -163,7 +183,10 @@ def run(cmd, deadline=None, **kw):
                 got[name].append(ln)
 
     err_pipe = subprocess.STDOUT if merged else subprocess.PIPE
+    on_start = kw.pop("on_start", None)
     p = subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.PIPE, stderr=err_pipe, **kw)
+    if on_start is not None:  # a parallel runner's main thread kills this group on a signal (runs/mutants_lib.py)
+        on_start(p)
     readers = [threading.Thread(target=pump, args=(p.stdout, "out"), daemon=True)]
     if not merged:
         readers.append(threading.Thread(target=pump, args=(p.stderr, "err"), daemon=True))

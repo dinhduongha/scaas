@@ -451,6 +451,16 @@ mod vectors {
         assert_eq!(n, arr(&s, "ua").len()); // every kind, Falcon's 4 rows included (T3b)
         let key = w.ua_key(0x0106, 0, 0).unwrap();
         for p in PURPOSES {
+            // zether-pool L3 Task 16 (R3-4): `sign_ua`'s request refuses the pool's purpose (old: its role was asked,
+            // `Authorization`; new: `Argument`; the pool's checked calls ask theirs, `Authorization`)
+            if *p == "zether-pool" {
+                assert_eq!(
+                    key.vectors_request(&purpose_tag(p).unwrap(), &[0; 32])
+                        .err(),
+                    Some(Error::Argument)
+                );
+                continue;
+            }
             let want = if matches!(*p, "kem" | "pqz-key") {
                 SigRole::Pop
             } else {

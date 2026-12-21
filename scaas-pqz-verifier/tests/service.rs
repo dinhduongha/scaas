@@ -25,12 +25,12 @@ use scaas_pqz_verifier::abi::{
     IPqzToken as T, IUARegistry as R, KemKey, PqzVerdict, PqzVerifyConfig, UAAttrs,
 };
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
-use scaas_pqz_verifier::VerdictKey;
 use scaas_pqz_verifier::{
     body_limit, check_pins, check_pins_with, http, pqz_key_hash, purpose_pqz_verdict,
     registry_domain, statement_lengths, verdict_auth_digest, verdict_digest, Config, Pqz,
     ProbeRequest, Service, PROBE_STATEMENT, VALID,
 };
+use scaas_pqz_verifier::{PqVerdictKey, VerdictKey, VerdictSigner, MLDSA65};
 
 alloy::sol! {
     /// The registry's view the service used to sign before Fable C-1; the fake answers it with a forged hash.
@@ -71,6 +71,8 @@ chain_uid = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464"
 registry = "0x5CA5000000000000000000000000000000000001"
 registry_generation = 1
 keystore = "unused-in-tests.json"
+key_kind = "secp256k1"
+allow_non_post_quantum_key = true
 keystore_password_env = "UNUSED_IN_TESTS"
 valid_minutes = 5
 concurrency = 2
@@ -431,9 +433,14 @@ impl Svc {
 }
 
 fn service(w: World, pqz: Pqz) -> Svc {
+    service_with(w, pqz, signer())
+}
+
+/// [`service`] with the verdict key `key` (the signing seam, VS-0014).
+fn service_with(w: World, pqz: Pqz, key: impl VerdictSigner + 'static) -> Svc {
     let fake = Arc::new(Fake(Mutex::new(w)));
     let cfg = Config::parse(&CONFIG).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
+    let svc = Arc::new(Service::new(fake.clone(), pqz, key, &cfg).unwrap());
     Svc {
         app: http::router(svc, &cfg),
         fake,
@@ -573,6 +580,97 @@ async fn signs_valid_statement() {
         keccak256(&st),
         keccak256(&proof),
     );
+}
+
+/// verifier-pq-sign Task 1 (Q1, Q12): an `mldsa65` verdict key signs through `ua-rs`: the answer's `UASig` has empty
+/// `keyData`, no `members`, a 3,309-byte signature that `ua-rs`'s verifier accepts as `uaMessage(mldsa65,
+/// PURPOSE_PQZ_VERDICT, digest)` over the verdict's digest, and refuses with one byte changed.
+#[tokio::test]
+async fn signs_with_an_mldsa65_key() {
+    let (st, proof) = vector("TRANSFER", None);
+    let key = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(vec![0x5d; 32])).unwrap();
+    let (ua, pk) = (key.ua(), key.key_data());
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = ua;
+    let s = service_with(w, real_op(), key);
+    let r = verdict(&s, &request(single(A, 0, B), &st, &proof)).await;
+    assert_eq!(r.0, 200, "{}", r.1);
+    let v = PqzVerdict {
+        token: TOKEN,
+        chainId: U256::from(CHAIN_ID),
+        proofSystemId: stmt::PQZL_ID.into(),
+        statementHash: keccak256(&st),
+        proofHash: keccak256(&proof),
+        pqzVerifierEpoch: EPOCH,
+        validUntil: r.1["pqzVerdict"]["validUntil"].as_u64().unwrap(),
+    };
+    assert_eq!(r.1["pqzVerdict"], serde_json::to_value(&v).unwrap());
+    let sig = &r.1["pqzVerdictSig"];
+    assert_eq!(
+        (
+            sig["keyData"].as_str(),
+            sig["members"].as_array().map(Vec::len)
+        ),
+        (Some("0x"), Some(0))
+    );
+    let mut sig = bytes(&sig["signature"]);
+    assert_eq!(sig.len(), 3309);
+    let msg = scaas_ua::ua_message(
+        0x0131,
+        &purpose_pqz_verdict().0,
+        &verdict_digest(&v, CHAIN_UID).0,
+    )
+    .unwrap();
+    assert!(scaas_ua::verify::verify(
+        0x0131, &pk, &msg, &sig, false, false
+    ));
+    sig[7] ^= 1;
+    assert!(!scaas_ua::verify::verify(
+        0x0131, &pk, &msg, &sig, false, false
+    ));
+}
+
+/// A verdict key whose signature fails (`ua-rs`'s `Error::Rng`: its randomness).
+struct FailingKey(B256);
+impl VerdictSigner for FailingKey {
+    fn ua(&self) -> B256 {
+        self.0
+    }
+    fn kind(&self) -> u16 {
+        MLDSA65
+    }
+    fn sign_verdict(
+        &self,
+        _: &Eip712Domain,
+        _: B256,
+    ) -> anyhow::Result<scaas_pqz_verifier::WireSig> {
+        anyhow::bail!("the verifier key: Rng (nothing signed)")
+    }
+}
+
+/// Q13: a signing failure at request time answers `VERIFIER_FAULT` with no signature and no other key; the positive control
+/// (the same request, the same world, a working key) signs.
+#[tokio::test]
+async fn signing_failure_fails_closed() {
+    let (st, proof) = vector("TRANSFER", None);
+    let ua = B256::repeat_byte(0x31);
+    let key = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(vec![0x5d; 32])).unwrap();
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = key.ua();
+    let ok = verdict(
+        &service_with(w, real_op(), key),
+        &request(single(A, 0, B), &st, &proof),
+    )
+    .await;
+    assert_eq!(ok.0, 200, "control: {}", ok.1);
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = ua;
+    let r = verdict(
+        &service_with(w, real_op(), FailingKey(ua)),
+        &request(single(A, 0, B), &st, &proof),
+    )
+    .await;
+    assert_refused(&r, "VERIFIER_FAULT");
 }
 
 #[tokio::test]
@@ -1436,7 +1534,8 @@ async fn silent_node_times_out_and_fails_over() {
         all_valid(),
         signer(),
         &Config::parse(&CONFIG).unwrap(),
-    );
+    )
+    .unwrap();
     let r = tokio::time::timeout(
         bound,
         svc.probe(ProbeRequest {
@@ -1783,7 +1882,7 @@ fn strict_service(w: World, pqz: Pqz) -> Svc {
         ..w
     })));
     let cfg = Config::parse(&strict_config()).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
+    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg).unwrap());
     Svc {
         app: http::router(svc, &cfg),
         fake,
@@ -2007,5 +2106,35 @@ async fn the_classifier_is_the_crates() {
     assert!(
         matches!(call(3).await, Err(ChainError::Rpc(_))),
         "Nethermind's own timeout"
+    );
+}
+
+/// Re-review RR1-B-2's class: `Service::new` on a hand-built `Config` (no `Config::parse`) with `strict_majority` over one
+/// node is the named refusal, never a panic; the control: two nodes build.
+#[test]
+fn strict_majority_over_one_node_is_refused_by_the_constructor() {
+    let mut cfg = Config::parse(&CONFIG).unwrap();
+    cfg.rpc_policy = scaas_pqz_verifier::RpcPolicy::StrictMajority;
+    let chain = |nodes| {
+        Arc::new(Fake(Mutex::new(World {
+            nodes,
+            ..World::default()
+        })))
+    };
+    let r = std::panic::catch_unwind(|| {
+        Service::new(chain(1), all_valid(), signer(), &cfg)
+            .err()
+            .map(|e| format!("{e:#}"))
+    });
+    assert_eq!(
+        r.ok(),
+        Some(Some(
+            "rpc_policy strict_majority: two rpc_urls or more".into()
+        )),
+        "one node, strict_majority: refused, not a panic"
+    );
+    assert!(
+        Service::new(chain(2), all_valid(), signer(), &cfg).is_ok(),
+        "control: two nodes"
     );
 }

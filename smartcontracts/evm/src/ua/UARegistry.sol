@@ -683,7 +683,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     function paymentRequestLatest(bytes32 ua, uint8 family, address token)
         external
         view
-        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig)
+        returns (uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes memory aK, bytes memory sig)
     {
         _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequestLatest.selector, 0);
     }
@@ -855,6 +855,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes calldata aK,
         UASig calldata sig

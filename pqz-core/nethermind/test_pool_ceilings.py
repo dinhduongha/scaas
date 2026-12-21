@@ -21,6 +21,13 @@ POOL_SETS = [N2048, N2304, N2560]
 # PQP-0053's illustrative Cauchy single-APPEND execution (100,000 + 247,148 + 88,000, no codec): a test fixture, not a
 # price; the figures below are at E = this + the row's length charge, deducted once
 FIXTURE_E = 435_148
+# a landed ragequit's own work, the largest by (relation, v legs) and matrix (R2-7; how it is taken: WORK_RAGEQUIT's
+# comment; the rows: smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt)
+LANDED_WORK = {
+    ("RAGEQUIT-HID", 1): {"mds": 948_574, "p2": 957_099},
+    ("RAGEQUIT-HID", 2): {"mds": 1_135_784, "p2": 1_143_413},
+    ("RAGEQUIT-PUB", 0): {"mds": 575_572, "p2": 581_135},
+}
 # Task 29 Step 1's current pins [computed, call 14 as amended; Cauchy, PRECOMPILE]: (set, relation, flags, shape) ->
 # (maxProofLen, calldata, floor, kind, figure at the fixture or None where the table states none). A pin moves only when
 # a vector, the counted ABI, the proof call's length tariff or an execution bound or fixture input moves, old -> new.
@@ -252,7 +259,8 @@ class PoolCeilings(unittest.TestCase):
 
     def test_solidity_hashes_in_execution(self):
         """final review C-2: every entry that builds its statement's label from the deposit record carries H_6 once, the
-        stored-node step 2 its association leaf's H_5 once more, at its matrix's bound; no other entry a hash"""
+        stored-node step 2 its association leaf's H_6 again and H_5 (PqzPoolExitLib.assocLeaf, review D-2), each at its
+        matrix's bound; no other entry a hash"""
         ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
         b = self.bounds()
         j = P.compute(prices=ps, bounds=b)
@@ -263,7 +271,7 @@ class PoolCeilings(unittest.TestCase):
                 if rel in ("NOTE-IN", "RAGEQUIT-PUB", "RAGEQUIT-HID"):
                     want.append(("H_6(label) in Solidity", g))
                 if sh == "assoc-step-2":
-                    want.append(("H_5(association leaf) in Solidity", g))
+                    want += [("H_6(label) in Solidity", g), ("H_5(association leaf) in Solidity", g)]
                 got = [(e["item"], e["gas"]) for e in x["execution"] if e["item"].endswith("in Solidity")]
                 self.assertEqual(got, want, f"{s} {rel} {fl} {mx} {sh}")
 
@@ -354,8 +362,8 @@ class PoolCeilings(unittest.TestCase):
 
     def test_depositor_authorization_per_kind(self):
         """owner 2026-12-13: each ragequit shape carries the depositor's authorization per depositor kind, the kind's
-        verifier cap (the registry's capped call) plus the overhead counted 0, at the kind's own signature bytes; dropping
-        the term from a kind's figure fails here"""
+        verifier cap (the registry's capped call) plus the registry's measured overhead, at the kind's own signature bytes;
+        dropping either term from a kind's figure fails here. An msig's w holds its members' overhead"""
         with open(os.path.join(P.ROOT, "smartcontracts/evm/script/DeployBase.sol")) as f:
             deploy = f.read()
         for name, path, const, cap, _sig in P.DEPOSITOR_KINDS:
@@ -372,25 +380,111 @@ class PoolCeilings(unittest.TestCase):
                 got = [(r["kind"], r["path"], r["verify"], r["sigBytes"]) for r in x["depositorKinds"]]
                 self.assertEqual(got, KINDS, (s, rel, fl, mx))
                 for r in x["depositorKinds"]:
-                    self.assertEqual(r["overhead"], 0, "not measured, counted 0")
+                    self.assertEqual(r["overhead"], 22_000, "the largest measured, 21,177, rounded up (R2-7)")
                     self.assertEqual(r["calldata"], x["calldata"] + r["sigBytes"] - 3_328, (s, rel, fl, r["kind"]))
-                    want = P.figure(P.kind_of(r["calldata"]), r["calldata"], base + r["verify"])
+                    want = P.figure(P.kind_of(r["calldata"]), r["calldata"], base + r["verify"] + 22_000)
                     self.assertEqual(r["figure"], want, (s, rel, fl, mx, r["kind"], r["path"]))
                     self.assertLessEqual(r["figure"], P.figure(x["kind"], r["calldata"], base) - r["verify"])
                     n += 1
                 ms = x["msig"]
                 self.assertEqual(ms["figureBeforeAuth"], P.figure(x["kind"], x["calldata"], base), (s, rel, fl, mx))
-                self.assertEqual(ms["registrableW"], {N2048: 9_091_586, N2304: 10_195_070}[s])
+                # the debit bound's line 1 with PQZ_DEBIT_RETENTION_GAS (CTR-UA-0016); 9,274,679 is the edge a chain run
+                # checked (runs/2026-12-20-pqz-pool-l2-chain-gap.txt)
+                self.assertEqual(ms["registrableW"], {N2048: 8_170_211, N2304: 9_274_679}[s])
                 if rel == "RAGEQUIT-PUB":
                     self.assertEqual(x["figure"], min(r["figure"] for r in x["depositorKinds"]), (s, fl, mx))
                 else:
                     self.assertTrue(x["status"].startswith("per depositor kind"), (s, fl, mx))
         self.assertEqual(n, 2 * 12 * len(KINDS))
         # by hand: n2304 HID A0C0L0U0 p2, fndsa1024 on Solidity: 2^24 - 1,000,000 - 15,000 - 16 x (229,060 - 2,048) -
-        # 648,682 (E) - 23,256 (length charge) - 5,250,000 = 6,208,086
+        # 1,252,822 (E: the measured work 960,000, H_6(label) 106,744, the codec 186,078; 492,822 with the spike's work until
+        # R2-7) - 23,256 (length charge) - 5,250,000 - 22,000 = 5,581,946 (6,363,946 until R2-7)
         x = shapes(self.j, N2304)[("RAGEQUIT-HID", "A0C0L0U0", "p2", "basic")]
         r = next(r for r in x["depositorKinds"] if r["kind"] == "fndsa1024")
-        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_208_086))
+        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 5_581_946))
+
+    def test_ragequit_work_holds_the_measurements(self):
+        """R2-7: no measured ragequit passes the record: each forge pin, then the dearest entry gas of the landed rows per
+        shape (run 2 of 2026-12-19 at n2304-kmax4096, at the maximum proof length; the record's items beside the work taken
+        out), which the work exceeds by less than 12,000 (it is that measurement rounded, not an allowance)"""
+        evm = os.path.join(P.ROOT, "smartcontracts/evm")
+        n = 0
+        for s in P.FIGURE_SETS:
+            with open(os.path.join(evm, f"test/vectors/pqz-pool-gas/{s}.json")) as f:
+                pins = json.load(f)
+            with open(os.path.join(HERE, f"runs/2026-12-13-t13-pool-{s}-engine-pqz.json")) as f:
+                price = {
+                    (r["id"], r["stmtLen"]): r["gas"]
+                    for k in json.load(f)["schedules"]
+                    for r in k["pqz"]
+                    if r["op"] == 12
+                }
+            by = {x["variant"]: (x, price[(k["id"], k["stmtLen"])]) for k in self.j["sets"][s]["keys"] if k["op"] == 12
+                  for x in k["shapes"]}  # fmt: skip
+            for name, cd in pins.items():
+                m = re.fullmatch(r"pqz_pool_mtxPoolRagequit_k4_precompile_(mds|p2)_all_(A0C\dL0)(U\d)_calldata", name)
+                if not m:
+                    continue
+                at = name.removesuffix("_calldata")
+                hid = pins[at + "_state"] > 5_000_000  # the hidden payout's blob; a public one's flags read U0
+                x, p = by[f"RAGEQUIT-{'HID' if hid else 'PUB'} {m[2]}{m[3] if hid else 'U0'} {m[1]}"]
+                kind = next(r for r in x["depositorKinds"] if (r["kind"], r["path"]) == ("mldsa65", "precompile"))
+                total = 15_000 + pins[at + "_calldataGas"] + pins[at + "_regular"]
+                rec = P.LIMIT - kind["figure"] + p - 16 * (kind["calldata"] - cd)
+                self.assertLessEqual(total, rec, f"{s} {at}: measured, the record")
+                n += 1
+        self.assertEqual(n, 4 + 3, "the pinned ragequits")
+        for (rel, nv), at in LANDED_WORK.items():
+            for mx, work in at.items():
+                over = P.WORK_RAGEQUIT[(rel, nv)] - work
+                self.assertTrue(0 <= over < 12_000, f"{rel} {nv} {mx}: {over:,} over the landed rows")
+
+    def test_entry_work_holds_the_forge_pins(self):
+        """R2-10: no forge pin of the other entries passes the record: per pin, its execution and calldata less 16 a byte,
+        the op's price and length charge, + 3 a byte up to the maximum proof length, against the shape's E (WORK_ENTRY's
+        comment); the work is the dearest pin per key rounded up to 5,000 (less than 5,000 over it), but for the one key
+        no pin holds (NOTE-OUT with one leg), which takes its two legs' figure"""
+        evm = os.path.join(P.ROOT, "smartcontracts/evm")
+        ent = {"DepositComplete": "NOTE-IN", "Withdraw": "WITHDRAW", "WithdrawStepA": "WITHDRAW-COMMIT"}
+        ent |= {"WithdrawHidden": "WITHDRAW-HIDDEN", "WithdrawStepB": "NOTE-OUT", "Link": "LINK"}
+        dear, n = {}, 0
+        for s in P.FIGURE_SETS:
+            with open(os.path.join(evm, f"test/vectors/pqz-pool-gas/{s}.json")) as f:
+                pins = json.load(f)
+            with open(os.path.join(HERE, f"runs/2026-12-13-t13-pool-{s}-engine-pqz.json")) as f:
+                price = {
+                    (r["op"], r["id"], r["stmtLen"]): r["gas"] for k in json.load(f)["schedules"] for r in k["pqz"]
+                }
+            sh = {(x["variant"], x["shape"]): (x, k) for k in self.j["sets"][s]["keys"] for x in k["shapes"]}
+            for at in pins:
+                m = re.fullmatch(r"pqz_pool_mtxPool(\w+?)_k\d+_(precompile|offchain)_(mds|p2)_\w+?_(A\dC\dL\dU\d)", at)
+                if not m or m[1] not in ent:
+                    continue
+                rel, fl, mx = ent[m[1]], m[4], m[3]
+                if m[2] == "offchain" and P.TREE_WRITES[(rel, "basic")]:
+                    continue  # an OFFCHAIN token's tree runs in Solidity: not the record's PRECOMPILE token
+                vs = [v.split()[1] for v, _ in sh if v.split()[0] == rel]
+                # the token's flags as the relation's variant reads them: a flag no variant of it sets is the variants'
+                fl = "".join(c if i % 2 == 0 or len({v[i] for v in vs}) > 1 else vs[0][i] for i, c in enumerate(fl))
+                step2 = rel == "NOTE-IN" and pins[at + "_state"] > 1_000_000  # the stored path's writes
+                x, k = sh[(f"{rel} {fl} {mx}", "assoc-step-2" if step2 else "basic")]
+                d = x["calldata"] - pins[at + "_calldata"]
+                p, lc = 0, 0
+                if m[2] == "precompile":
+                    p = price[(k["op"], k["id"], k["stmtLen"])]
+                    lc = 3 * ((5 + k["stmtLen"] + x["maxProofLen"] - d + 31) // 32)
+                e = pins[at + "_regular"] + pins[at + "_calldataGas"] - 16 * pins[at + "_calldata"] - p - lc + 3 * d
+                self.assertLessEqual(e, sum(i["gas"] for i in x["execution"]), f"{s} {at}: measured, the record")
+                nv = {"U": 1 + (fl[6:8] == "U1"), 1: 1}.get(P.LEGS.get(rel), 0)
+                own = e - sum(i["gas"] for i in x["execution"][1:])
+                dear[(rel, nv)] = max(dear.get((rel, nv), 0), own)
+                n += 1
+        self.assertEqual(n, 55, "the pins of the other entries (54 and the Fable review's D-1 merged two-leg pin)")
+        for key, work in P.WORK_ENTRY.items():
+            if key == ("NOTE-OUT", 1):
+                continue
+            self.assertTrue(0 <= work - dear[key] < 5_000, f"{key}: {work:,} for the dearest pin {dear[key]:,}")
+        self.assertEqual(P.WORK_ENTRY[("NOTE-OUT", 1)], P.WORK_ENTRY[("NOTE-OUT", 2)])
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""
@@ -501,6 +595,64 @@ class CalibrateScript(unittest.TestCase):
         a, b = label("merkle-n2304-kmax4096"), label("merkle-n2048-kmax1024")
         self.assertNotEqual(a, b, "two sets run on one day write different files")
         self.assertTrue(re.fullmatch(r"\d{4}-\d\d-\d\d-calib-merkle-n2304-kmax4096-pass1", a), a)
+
+
+class BoundsL2(unittest.TestCase):
+    """bounds.py l2 and --check (Task 26 Step 4b; fix-round question 2, controller call (a) + (i))"""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(HERE, "pool-evm-bounds"))
+        import bounds as B
+
+        self.B = B
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.figs = os.path.join(self.tmp, "figs")
+        self.out = os.path.join(self.tmp, "bounds.json")
+        sets = {}
+        for i, s in enumerate(B.SETS):
+            os.makedirs(os.path.join(self.figs, s))
+            b = {k: 1_000 * (j + 1) + 7 * i for j, k in enumerate(B.BOUNDS)}
+            half = len(B.BOUNDS) // 2
+            for f, ks in (("a.json", B.BOUNDS[:half]), ("b.json", B.BOUNDS[half:])):
+                x = {k: {"bound": b[k], "measured": b[k], "allowance": 0, "state": 0, "worst": "w"} for k in ks}
+                with open(os.path.join(self.figs, s, f), "w") as h:
+                    json.dump({**x, "meterCost": 7, "set": s}, h)
+            sets[s] = {k: {"gas": v} for k, v in b.items()}
+        self.j = {"source": "L2", "sets": sets}
+
+    def write(self, j):
+        with open(self.out, "w") as h:
+            json.dump(j, h)
+
+    def test_check_holds_l2_figures(self):
+        self.write(self.j)
+        self.B.check(self.out, self.figs)  # the positive control
+        self.j["sets"][self.B.SETS[1]]["codec2"]["gas"] += 1
+        self.write(self.j)
+        with self.assertRaises(SystemExit) as e:
+            self.B.check(self.out, self.figs)
+        self.assertIn("codec2", str(e.exception))
+        # the harness's file (no L2 source) is not held to L2's figures
+        self.write({"sets": self.j["sets"]})
+        self.B.check(self.out, self.figs)
+
+    def test_l2_figures_every_item_once(self):
+        d = os.path.join(self.figs, self.B.SETS[0])
+        os.remove(os.path.join(d, "b.json"))
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("no L2 figure", str(e.exception))
+        with open(os.path.join(d, "b.json"), "w") as h:
+            json.dump({"append": {"bound": 1}}, h)
+        with self.assertRaises(SystemExit) as e:
+            self.B.l2_figures(self.figs)
+        self.assertIn("twice", str(e.exception))
+
+    def test_committed_bounds_are_l2s(self):
+        with open(self.B.OUT) as h:
+            self.assertEqual(json.load(h).get("source"), "L2", "bounds.json made by bounds.py l2")
+        self.B.check()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,12 @@
+{
+  "append": {
+    "allowance": 0,
+    "bound": 242987,
+    "measured": 242987,
+    "state": 587520,
+    "worst": "p2 append-31, ring slot fresh"
+  },
+  "meterCost": 7,
+  "set": "n2304-kmax4096",
+  "stateInInterval": true
+}

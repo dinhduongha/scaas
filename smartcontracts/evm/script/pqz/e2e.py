@@ -15,7 +15,8 @@ the named entries (`NAMED`: `UAEnvelope` first, the op's explicit parameters, th
 sections 5b and 6b; ua-mtx-merge R1, R47: one merged `mtx<entry>` per op over the `UA` struct for every subject, an EOA by its
 own key in `UASig.signature`, `WrapShield` alone on an address `Envelope`), the generic `mtxExecute(UAMetaTransaction, UASig)`
 of section 5 stays as the path of an op without one (TS-D14); `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib` are linked and deployed with the registry; one PQZ holder is an msig (`registerMsig`, `UASig.members`).
-It needs the `PQZ` and ML-DSA precompiles, so a chain run waits for the next reset; `--self-test` is what runs without one.
+It needs the `PQZ` precompile (ML-DSA on its precompile where the profile lists it, else the cache); `--self-test` is what
+runs without one.
 
 Plan 5h Task 8d part 2: the parameter set is pqz_kat's (PQZ_SET, default n2304-kmax4096; the contracts must be built at
 the same set, smartcontracts/evm/script/pqz/at-set.sh, and the node's library too): its vectors (self-test hash, the
@@ -34,8 +35,14 @@ and creates the PQZ tokens OFFCHAIN with the deployer EOA as their transferable 
 
 Owner 2026-11-15: this script keeps its own factory, registry and router for its harness runs (section 1); the chain's
 deploy (`deploy.sh evm`) publishes the PQZ releases 4, 5, 12, 13 on the main factory itself (DeployBase `DEPLOY_PQZ`), and
-its first step (`script/pq_verifiers.py`) builds `PqzKeyVerifier` and the `mldsa87` verifier with this script's
-`Deployer` and probes.
+its first step (`script/pq_verifiers.py`) builds `PqzKeyVerifier` and the PQ wrappers with this script's helpers and probes.
+
+fndsa-precompile FP-13: section 1 calls the same sender (`pq_verifiers.run`, the five kinds' wrappers, PQ_VERIFIERS=kinds),
+then FP-9's per-kind rule through the sender's address function (`ml_path`): a candidate listed and active with the flag on
+(MLDSA_PRECOMPILE, default on) gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`); no candidate,
+before its activation or the flag off gives the production cache path at its caps (4,250,000 / 5,950,000, MD-11), every key
+part cached before a register. Its profile is `chain-uids.json` alone, or the run-time profile (PQ_TEST_PROFILE_JSON) under
+the key rule (`e2e_profile`: keyed to this chain id and block-zero hash, on a test chain no row lists).
 
 Deploying contracts and sending transactions only: the node is not touched. Gas price 2·baseFee + 1 gwei (baseFee +
 tip). Test keys of the SCaaS testnet genesis (0x…01–0x…03). Exit 0 iff every check passed."""
@@ -47,6 +54,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import urllib.error
@@ -59,12 +67,14 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/nethermind/chain"))
 sys.path.insert(0, os.path.join(ROOT, "smartcontracts/vectors/pqz"))
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
+from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
 
+sys.path.insert(0, HERE)
+import publish_guard as PG  # noqa: E402  (PWR-0016's guard, the helper pq.py takes too)
+
 PQZ = "0x000000000000000000000000000000005caa0f01"
-ML44 = "0x000000000000000000000000000000005caa0012"
-ML65 = "0x000000000000000000000000000000005caa0013"
 PQZL_ID = K.PQZL_ID
 SCALE, MAXS, FEE = 10_000, 1 << 40, 3
 MIN_DECOY, DEC_FEE = (
@@ -74,11 +84,22 @@ MIN_DECOY, DEC_FEE = (
 ROLL_AGE = 5  # PqzCore.ROLL_AGE: an entry rolls up at block_i + ROLL_AGE
 SHIELD_POOL = "0x" + keccak256(b"scaas.shield.pool.v1")[12:].hex()
 MLDSA44, MLDSA65, PQZ_MLWE, SECP256K1, MSIG = 0x0130, 0x0131, 0x0142, 0x0108, 0x0120
+MLDSA87, FNDSA512, FNDSA1024 = 0x0134, 0x0132, 0x0135
+LEVEL = {MLDSA44: 44, MLDSA65: 65, MLDSA87: 87, FNDSA512: 512, FNDSA1024: 1024}  # mldsa.mjs' level of a kind
+FALCON = (FNDSA512, FNDSA1024)  # they sign ua_msg itself (CTR-UA-0023)
 # CAP_PQZ: the registry's verify cap for the PQZ key's R_REG proof; it must cover the precompile's register row + 3 per
 # input word + the verifier (plan 5h Task 8d part 2b: PQZL 3.62-3.67 M at the four sets, 3,634,962 at n2304-kmax4096's
 # provisional row 3,504,000, test PqzStatePinGasTest.test_gasTable_pqzl; 3,000,000 refused every PQZ key registration
 # under those rows). PQZL only: a PQZH registry needs >= 5.1 M (its verifyPop 4.82-5.03 M)
 CAP_ML, CAP_PQZ, BUDGET = 200_000, 4_500_000, 12_000_000
+# DeployBase.CAP_MLDSA44 / CAP_MLDSA65 / CAP_MLDSA87, the cache path's caps (MD-11), then CAP_FNDSA512 / CAP_FNDSA1024
+# (Falcon in Solidity): index j as script/pq_verifiers.py's KINDS
+CAP_ML_CACHE = (4_250_000, 5_950_000, 8_850_000, 2_500_000, 5_250_000)
+ML_PARTS = {0x0130: 1, 0x0131: 2, 0x0134: 3}  # PqUA.mldsaParts
+EXTRA_KINDS = ()  # kinds j past ML-DSA-44 / -65 the registry also takes (pool L2 Task 30: 2, 3, 4)
+EXTRA_CLASSICAL = ()  # (kind, verifier contract, its source file or None, cap) beside secp256k1 (Task 30's msig members)
+NO_PQZ = False  # a chain without the PQZ precompile (Task 30's OFFCHAIN rows): no self-test read, no 0x0142 verifier
+AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are published, in place of sections 2-7
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
 TX_GAS_CAP = int(os.environ.get("TX_GAS_CAP", str(1 << 24)))
@@ -90,6 +111,7 @@ PROOF_PATH_ONLY = False  # --proof-path-only: sections 1-3, then section 7 (grou
 SKIP_KINDS = (
     set()
 )  # --skip-kind 13: a release this chain cannot deploy (kind 13 above 64 KiB until T66b on a 100 M RPC gas cap)
+EXPECT_REFUSED = {}  # kind -> the guard refusal expected of its release (a chain without the pool rows): skipped, an ok row
 PROOF_STORE = (
     0  # --proof-store log: the PQZ tokens created with proofStore LOG (group 3h T60, pqz-proof-path spec §4.1)
 )
@@ -174,7 +196,12 @@ MSG_TAG = kc("scaas.ua.msg.v1")
 TAG = {
     MLDSA44: kc("scaas.ua.mldsa44.v1"),
     MLDSA65: kc("scaas.ua.mldsa65.v1"),
+    MLDSA87: kc("scaas.ua.mldsa87.v1"),
+    FNDSA512: kc("scaas.ua.fndsa512.v1"),
+    FNDSA1024: kc("scaas.ua.fndsa1024.v1"),
     SECP256K1: kc("scaas.ua.secp256k1.v1"),
+    0x0101: kc("scaas.ua.p256.v1"),
+    0x0106: kc("scaas.ua.bls12381-minsig.v1"),
     PQZ_MLWE: kc("scaas.ua.pqz-mlwe.v1"),
     MSIG: kc("scaas.ua.msig.v1"),
 }
@@ -219,14 +246,14 @@ CK = (
 )
 # the arguments come on stdin (a proof is over argv's 128 KiB per-argument limit)
 _PORTABLE_JS = """
-const U = await import(process.argv[1] + '/src/ua.js'), B = await import(process.argv[1] + '/src/bytes.js'), E = await import(process.argv[1] + '/src/evm.js');
+const U = await import(process.argv[1] + '/src/ua.js'), B = await import(process.argv[1] + '/src/bytes.js'), E = await import(process.argv[1] + '/src/evm.js'), P = await import(process.argv[1] + '/src/pq.js');
 const a = JSON.parse((await import('node:fs')).readFileSync(0, 'utf8')), h = (k) => (a[k] === undefined ? undefined : B.fromHex(a[k]));
 const o = { ua: h('ua'), pqzKey: h('pqzKey'), kemPk: h('kemPk') };
 if (a.fn === 'args') {
   const r = U.registrationArgs({ kind: a.kind, keyData: h('keyData'), pqzKey: o.pqzKey, pqzPop: h('pqzPop'), kemPk: o.kemPk,
     pop: Array.isArray(a.pop) ? a.pop : h('pop'), kemCommit: a.kemCommit });
   console.log(JSON.stringify({ ...r, length: U.registryCalldataLength(r.entry, r.args) }));
-} else console.log(B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
+} else console.log(a.fn === 'verify' ? P.verifyUA(a.name, h('pk'), h('purpose'), h('digest'), h('sig')) : B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
   : a.fn === 'msig' ? U.encodeMsig(a.threshold, a.members)
   : a.fn === 'reg' ? U.pqzRegMessage({ ...o, kind: a.kind })
   : a.fn === 'kem' ? U.kemRecordMessage(a.kind, { ua: o.ua, version: a.kemVersion, kemPk: o.kemPk })
@@ -427,6 +454,93 @@ OWN_TAG = bytes(32)
 # group 3h T65, another set (spec §11.4): the contracts as built by `at-set.sh <set> build` (EVM_OUT=out/at-set-<set>), the
 # prover built at that set (PQZ_PROVE=<path>), PQZ_SET for pqz_kat
 OUT_DIR = os.environ.get("EVM_OUT", "out")
+# controller call 21 (owner 2026-12-13): a run deploys the release build (script/release.sh: `EVM_OUT=out/release`, or
+# matrix.sh's out/t66b-e2e), whose faces of kinds 5 and 13 are via-IR; the default build's are refused before anything
+# is sent (the self-test reads either)
+RELEASE_FACES = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+
+
+def release_faces(out):
+    """The faces of `out` that are not a via-IR build at their flat path (missing included), by name: empty = a release
+    build."""
+    bad = []
+    for n in RELEASE_FACES:
+        try:
+            ok = (
+                json.load(open(os.path.join(out, n + ".sol", n + ".json")))["metadata"]["settings"].get("viaIR") is True
+            )
+        except (OSError, ValueError, KeyError):
+            ok = False
+        bad += [] if ok else [n]
+    return bad
+
+
+# L2 review G-6: the build `run` validated, read once (contract -> its artifact's deployedBytecode), and compared with the
+# code at each address the release loop deploys, so no later read of another directory can publish another build
+PIN = {}
+
+
+def pin_release(out, set_sol=None):
+    """Pins the release build of `out`: the faces of kinds 5 and 13 via-IR (controller call 21), every release's face,
+    modules and libraries present, and each one compiled over PqzSet.sol compiled over this run's set. Refuses by name."""
+    bad = release_faces(out)
+    if bad:
+        raise SystemExit(
+            f"EVM_OUT={OUT_DIR}: {', '.join(bad)} not a via-IR build: a run deploys the release build "
+            "(FOUNDRY_OUT=<dir> script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol, "
+            "then EVM_OUT=<dir>; controller call 21)"
+        )
+    with open(set_sol or os.path.join(ROOT, "pqz-core/params/sets", K.SET, "PqzSet.sol"), "rb") as f:
+        want = "0x" + keccak256(f.read()).hex()
+    pin, other = {}, []
+    for kind, name in RELEASES:
+        mods = kind_modules(kind)
+        for n, src in [(name, name)] + [(m, s) for s, m in mods] + [(x, x) for x in release_closure(kind, name)]:
+            if n in pin:
+                continue
+            j = json.load(open(os.path.join(out, src + ".sol", n + ".json")))
+            pin[n] = j["deployedBytecode"]
+            s = j["metadata"]["sources"].get("src/pqz/PqzSet.sol")
+            other += [n] if s and s["keccak256"] != want else []
+    if other:
+        raise SystemExit(f"RELEASE_BUILD_OF_ANOTHER_SET EVM_OUT={OUT_DIR}: {', '.join(other)} not built at {K.SET}")
+    PIN.update(pin)
+
+
+def code_differs(name, a, code, libs):
+    """Why `code`, read at `a`, is not the pinned build's runtime of `name`; "" when it is. The immutables are skipped, a
+    link holds the address of `libs` (skipped when `libs` is None: a reused deploy), and a library's leading PUSH20 its own address."""
+    d = PIN[name]
+    want, skip = d["object"].removeprefix("0x"), [p for r in d.get("immutableReferences", {}).values() for p in r]
+    for ls in d.get("linkReferences", {}).values():
+        for ln, pos in ls.items():
+            for p in pos:
+                skip += [p] if libs is None else []
+                want = (
+                    want[: 2 * p["start"]]
+                    + (ZERO if libs is None else libs[ln])[2:].lower()
+                    + want[2 * (p["start"] + p["length"]) :]
+                )
+    want, got = bytearray.fromhex(want), bytearray(code)
+    if len(want) != len(got):
+        return f"{len(got):,} B of code, the validated build's {len(want):,} B"
+    if want[:21] == b"\x73" + bytes(20):
+        want[1:21] = bytes.fromhex(a[2:])
+    for p in skip:
+        z = slice(p["start"], p["start"] + p["length"])
+        want[z] = got[z] = bytes(p["length"])
+    at = next((i for i, (x, y) in enumerate(zip(want, got)) if x != y), None)
+    return "" if at is None else f"differs from the validated build at byte {at:,} of {len(want):,}"
+
+
+def require_pinned(name, a, libs):
+    """Stops the run when the code at `a` is not the pinned build's `name` (L2 review G-6)."""
+    why = code_differs(name, a, code_bytes(a), libs)
+    if why:
+        check(False, f"RELEASE_CODE_MISMATCH {name} at {a}: {why}")
+        raise SystemExit(f"RELEASE_CODE_MISMATCH {name} at {a}: {why}")
+
+
 PROVEN = []  # group 3h T65: (op, statement, proof) of every proof this run made, in order
 
 
@@ -582,6 +696,26 @@ def rpc(method, params=()):
     if "error" in r:
         raise RuntimeError(f"{method}: {json.dumps(r['error'])[:600]}")
     return r["result"]
+
+
+def revert_data(msg):
+    """The revert data (hex, no 0x) in an eth_call's error text as `rpc` raises it: its `data` field, as the node answers
+    it (`0x…`, or `Reverted 0x…`); None for an answer without it (a transport error, a gas limit, a plain message)."""
+    m = re.search(r'"data":\s*"(?:Reverted )?0x([0-9a-fA-F]{8,})', msg)
+    return m and m.group(1).lower()
+
+
+def refused_with(msg, want):
+    """Whether an eth_call's error text `msg` carries the revert data `want` (hex): the whole data, or any arguments behind
+    a bare selector. Only the node's `data` field counts: the same bytes elsewhere in the answer are no refusal."""
+    d, w = revert_data(msg), want.lower().removeprefix("0x")
+    return d is not None and (d == w or (len(w) == 8 and d.startswith(w)))
+
+
+def named_error(want):
+    """A named refusal's data: `want` a canonical error signature, or (signature, argument words...)."""
+    name, *args = (want,) if isinstance(want, str) else want
+    return (sel(name) + b"".join(W(a) for a in args)).hex()
 
 
 # ------------------------------------------------------------------ ABI (enough for these contracts)
@@ -923,6 +1057,7 @@ class Deployer:
         if rpc("eth_getCode", [a, "latest"]) == "0x":
             self.s.send(CREATE2_DEPLOYER, DEPLOY_SALT + init, f"deploy {name} (CREATE2)")
         check(rpc("eth_getCode", [a, "latest"]) != "0x", f"{name} at {a} (CREATE2, salt {DEPLOY_SALT.hex()[:8]}…)")
+        log(f"      {name} at {a}")  # verify-blockscout.sh's row (its constructor arguments after the salt)
         self.addr[label] = a
         return a
 
@@ -993,15 +1128,60 @@ class UA:
         self.__dict__.update(kw)
 
 
+ML_CACHED = set()  # the ML-DSA kinds this run's registry verifies on the cached key (MD-11; `run`)
+MSIG_KINDS = (MLDSA65, MLDSA44)  # erin's member kinds, in the order tried (controller call 28)
+ML_SIG = {MLDSA44: 2_420, MLDSA65: 3_309}
+
+
+def msig2_fits(cap, sig, budget, tx_cap, debit, keep=0):
+    """The registry's limit on a 2-of-2 msig that holds a PQZ key, members of one kind with verify cap `cap` and `sig`
+    signature bytes (UARegistryRegLib `_worst` + `_worstHeld`, `_membersWorst`, `_debitFits`; CTR-PQZ-0012); `keep` the
+    set's `PQZ_DEBIT_RETENTION_GAS`, line 1 only (owner 2026-12-19, CTR-UA-0016)."""
+    w = 2 * (cap + 45_000) + 3_500 + max(0, cap - 400_000) // 63
+    a = 2 * (192 + (sig + 31) // 32 * 32)
+    return w <= budget and w + w // 63 + 5_000 + debit + keep + 16 * a <= tx_cap and debit + 64 * a <= tx_cap
+
+
+def debit_signer(u, eoa):
+    """Who signs the envelope of a PQZ debit or a rollover: `u`, or the EOA where `u` (a UA or an msig's member) verifies on
+    the cached key: that second authorization beside the debit's own is over one transaction's 2^24 (accounts.md: such a
+    holder relays through an ECDSA envelope)."""
+    if not any(m.kind in ML_CACHED for m in getattr(u, "members", [u])):
+        return u
+    log(
+        f"      {u.name} signs no envelope here: ML-DSA on the cached key, over 2^24 beside the proof; the EOA signs it"
+    )
+    return eoa
+
+
+def neg(frm, to, data, want, what):
+    """A negative by eth_call: refused with the error data `want` (hex). pq.py replaces it to record the row."""
+    try:
+        rpc("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(30_000_000)}, "latest"])
+        got = "ran"
+    except RuntimeError as e:
+        got = str(e)
+    check(refused_with(got, want), f"negative {what}: refused with {want} (got {got[-160:]})")
+
+
 def ua_msg(kind, purpose, digest):
     return kc(MSG_TAG, TAG[kind], purpose, digest)
 
 
 def ml_sig(pq, signer, purpose, digest):
     """`UASig{keyData: "", signature, members: []}` (a stored kind, CTR-UA-0017), the ML-DSA signature over `pq_msg =
-    keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1)."""
+    keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1). Falcon and
+    secp256k1 sign `ua_msg` itself; a signer with its own `sign` (Task 30's other classical kinds) signs by it."""
     m = ua_msg(signer.kind, purpose, digest)
-    return [b"", pq.ml_sign(44 if signer.kind == MLDSA44 else 65, signer.seed, kc(TAG[signer.kind], m)), []]
+    if hasattr(signer, "sign"):
+        return [b"", signer.sign(m), []]
+    if signer.kind == SECP256K1:
+        return [b"", ecdsa(signer.key, m), []]
+    return [
+        b"",
+        pq.ml_sign(LEVEL[signer.kind], signer.seed, m if signer.kind in FALCON else kc(TAG[signer.kind], m)),
+        [],
+    ]
 
 
 def ua_sig(pq, signer, purpose, digest):
@@ -1471,6 +1651,30 @@ def self_test():
     portable.json's rows at pqz_kat's set — R_REG / PoP / KEM / PQZ-key messages from clientkeys, `registrationArgs`
     (full and hash-commit forms), the `register` / `registerMsig` / `setKemKey` / `setPqzKey` calldata (selector pins, length =
     clientkeys `registryCalldataLength`), the `kemKeyOf` decoder; `named_rows`; `abi_check`."""
+    # controller call 21: a run deploys the release build only (the faces of kinds 5 and 13 via-IR at the flat path)
+    with tempfile.TemporaryDirectory() as t:
+        for n in RELEASE_FACES:
+            os.makedirs(os.path.join(t, n + ".sol"))
+            json.dump({"metadata": {"settings": {"viaIR": True}}}, open(os.path.join(t, n + ".sol", n + ".json"), "w"))
+        check(release_faces(t) == [], "release_faces: a release build passes (control)")
+        json.dump(
+            {"metadata": {"settings": {}}},
+            open(os.path.join(t, RELEASE_FACES[1] + ".sol", RELEASE_FACES[1] + ".json"), "w"),
+        )
+        check(len(release_faces(t)) == 1, "release_faces: a legacy face refused")
+        os.remove(os.path.join(t, RELEASE_FACES[0] + ".sol", RELEASE_FACES[0] + ".json"))
+        check(len(release_faces(t)) == 2, "release_faces: a missing face refused")
+        out0, msg = OUT_DIR, ""
+        globals()["OUT_DIR"] = t  # run() refuses before its first RPC call
+        try:
+            run(1, 2, 3)
+        except (SystemExit, Exception) as e:  # noqa: BLE001 (no RPC here: a run past the check fails on its first call)
+            msg = str(e)
+        finally:
+            globals()["OUT_DIR"] = out0
+        check(
+            "not a via-IR build" in msg, "run(): an EVM_OUT without the release faces refused before anything is sent"
+        )
     for dep, want in (
         (bytes(20).hex(), "4d1a2e2bb4f88f0250f26ffff098b0b30b26bf38"),
         ("deadbeef" + "00" * 16, "b928f69bb1d91cd65274e3c79d8986362984fda3"),
@@ -1479,6 +1683,27 @@ def self_test():
             create2_address("0x" + dep, bytes(32), b"\x00") == "0x" + want,
             f"create2_address: EIP-1014 row 0x{dep[:8]}… = 0x{want[:8]}…",
         )
+    for st, cap, mk, ok in (  # controller call 28: erin's limit per set and path
+        ("n2304-kmax4096", CAP_ML, MLDSA65, True),
+        ("n2304-kmax4096", CAP_ML_CACHE[1], MLDSA65, False),
+        ("n2304-kmax4096", CAP_ML_CACHE[0], MLDSA44, True),
+        ("n2048-kmax1024", CAP_ML, MLDSA65, True),
+        ("n2048-kmax1024", CAP_ML_CACHE[1], MLDSA65, False),
+        ("n2048-kmax1024", CAP_ML_CACHE[0], MLDSA44, False),  # owner 2026-12-19: the debit's retention term
+        ("n2816-kmax65536", CAP_ML_CACHE[0], MLDSA44, False),
+    ):
+        got = msig2_fits(cap, ML_SIG[mk], BUDGET, 1 << 24, PG.debit_min_gas(st), PG.debit_retention_gas(st))
+        check(got == ok, f"msig2_fits {st} {mk:#06x} cap {cap:,} = {ok}")
+    check(not msig2_fits(CAP_ML_CACHE[0], 2_420, 8_000_000, 1 << 24, 0), "msig2_fits: the verify budget alone refuses")
+    fu, ms_, saved = UA(name="f", kind=MLDSA65), UA(name="m", kind=MSIG, members=[UA(kind=MLDSA44)]), set(ML_CACHED)
+    ML_CACHED.clear()
+    check(debit_signer(fu, 0) is fu and debit_signer(ms_, 0) is ms_, "debit_signer: a UA on the precompile signs")
+    ML_CACHED.add(MLDSA44)
+    check(
+        debit_signer(fu, 0) is fu and debit_signer(ms_, 0) == 0, "debit_signer: the cached kind alone goes to the EOA"
+    )
+    ML_CACHED.clear()
+    ML_CACHED.update(saved)
     P = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/portable.json")))
     r = next(x for x in P["registrations"] if x["name"] == f"mldsa65/{K.SET}")
     ua, at = hb(r["ua"]), {k: hb(v) for k, v in r["attrs"].items()}
@@ -1600,6 +1825,7 @@ def self_test():
     abi_check()
     release_rows()
     size_baseline_rows()
+    ml_path_rows()
 
 
 def size_baseline_rows():
@@ -1684,8 +1910,108 @@ def main():
     sys.exit(1 if FAILS else 0)
 
 
+SETC = PG.set_consts(K.SET)  # the build's set constants the guard reads (`HAS_POOL`, never the name)
+
+
+def code_bytes(a):
+    return bytes.fromhex(rpc("eth_getCode", [a, "latest"])[2:])
+
+
+def sink_pointer(sd, uid):
+    """PQP-0005's sink key of this chain at this set (pqz-pool L2 Task 27), as `DeployBase._poolSink` stores it: SSTORE2's
+    code by CREATE2 through the deterministic deployer under `POOL_SINK_SALT`, once per chain and set (reused when there,
+    only when its code is the expansion)."""
+    code = PG.sink_code(uid, SETC)
+    init = PG.sink_init(code)
+    a = create2_address(CREATE2_DEPLOYER, PG.POOL_SINK_SALT, init)
+    if rpc("eth_getCode", [a, "latest"]) == "0x":
+        sd.send(CREATE2_DEPLOYER, PG.POOL_SINK_SALT + init, "pool sink key (CREATE2, SSTORE2)")
+    if not check(code_bytes(a) == code, f"pool sink key at {a}: the expansion of this chain and set"):
+        raise SystemExit(f"{PG.SINK_POINTER}: {a} holds other code")
+    log(f"      PqzPoolSink at {a}")
+    return a
+
+
+def pqz_deps(pqv, sink):
+    """The PQZ releases' deps: at a set with a pool `[PqzKeyVerifier, sink]` (`[0, sink]` under --zero-dep, row 1); at the
+    set without one `[PqzKeyVerifier]` (`[0]`), as at `dev` 854e3f110."""
+    v = 0 if ZERO_DEP else pqv
+    return [v, sink] if SETC["HAS_POOL"] else [v]
+
+
+def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
+    """The release loop (RELEASES): per kind its body modules (CREATE2), env 1 (the closure, the modules, `deps_of(kind)`),
+    the release, then every kind enabled. PWR-0016 (Task 27): before anything of a PQZ kind is sent, the guard
+    (`publish_guard.check`); a refusal stops the run by name with nothing of that kind sent. Under a verifier env at a
+    set with a pool, `first_key()` (the first proven PQZ registration) is sent before kind 5's release; under --zero-dep
+    no registration is waited for."""
+    for kind, name in RELEASES:
+        if kind in SKIP_KINDS:
+            log(f"SKIP  release of kind {kind} {name} (--skip-kind): no token of it in this run")
+            continue
+        deps = deps_of(kind)
+        if kind == 5 and first_key and PG.pool_release(5, deps, SETC) and not PG._zero(deps[0]):
+            first_key()
+        refusal = PG.check(kind, deps, reg, uid, SETC, call, code_bytes) if kind else ""
+        if refusal and EXPECT_REFUSED.get(kind) == refusal:
+            # a chain without the pool rows (pool L2 plan, controller call 27 (1)): the guard's refusal is the row
+            check(True, f"{refusal}: kind {kind} {name} not published, as expected here (nothing of it sent)")
+            SKIP_KINDS.add(kind)
+            continue
+        if refusal:
+            check(False, f"{refusal}: kind {kind} {name} not published (nothing of it sent)")
+            raise SystemExit(f"{refusal}: kind {kind}")
+        require_release_gas(name)
+        code, libs = D.linked(name)
+        # T66b §4.5: the kind's body modules (CREATE2, the kind's own constructor arguments), each pinned in the env after
+        # the libraries of the closure (theirs included), and named in the release's `implArgs`
+        ms = []
+        for src, mn in kind_modules(kind):
+            require_release_gas(mn)
+            _, ml = D.linked(mn, src)
+            libs += [x for x in ml if x not in libs]
+            ms.append(D.deploy2(mn, encs(["w", "b"], [fac, core_args(kind)]), f"module {mn}", src=src))
+            require_pinned(mn, ms[-1], D.libs)
+        for ln, la in D.libs.items():
+            if la in libs:
+                require_pinned(ln, la, D.libs)
+        libs += ms
+        hashes = [keccak256(code_bytes(a)) for a in libs]
+        env = [reg, 0, 0, deps, [], libs, hashes]
+        sd.send(
+            fac,
+            cd(f"publishTokenEnv(uint8,uint16,bytes32,{ENV_S})", ["w", "w", "w", ENV], kind, 1, uid, env),
+            f"publishTokenEnv(kind {kind}, 1)",
+        )
+        r = sd.send(
+            fac,
+            cd(
+                "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
+                ["w", "w", "w", "b", "b", "w"],
+                kind,
+                1,
+                1,
+                code,
+                impl_args(kind, ms),
+                uid,
+            ),
+            f"deployTokenImplementation(kind {kind}, 1) {name}",
+        )
+        lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower() and len(x["topics"]) == 4)
+        at = "0x" + lg["topics"][3][-40:]
+        log(f"      {name} release at {at} ({int(r['gasUsed'], 16):,} gas)")
+        require_pinned(name, at, D.libs)
+    for kind in [k for k, _ in RELEASES if k and k not in SKIP_KINDS]:
+        sd.send(
+            fac,
+            cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, kind, 1, uid),
+            f"setTokenKindEnabled({kind}, true)",
+        )
+
+
 def run(kd, kr, ke):
     t0 = time.time()
+    pin_release(os.path.join(EVM, OUT_DIR))
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])
@@ -1711,31 +2037,50 @@ def run(kd, kr, ke):
             else "PRECOMPILE, the empty verdict"
         )
     )
-    st = call(PQZ, bytes.fromhex("0600000000"))
-    want = json.load(open(os.path.join(K.VEC_DIR, "selftest.json")))["hash"]
-    check(st[2:] == want, f"PQZ OP_SELFTEST = {st[:18]}… (set {K.SET})")
+    if not NO_PQZ:
+        st = call(PQZ, bytes.fromhex("0600000000"))
+        want = json.load(open(os.path.join(K.VEC_DIR, "selftest.json")))["hash"]
+        check(st[2:] == want, f"PQZ OP_SELFTEST = {st[:18]}… (set {K.SET})")
     pq = PQ()
     D = Deployer(sd)
 
     # -------------------------------------------------------------- 1. verifiers, registry gen 1, factory, tokens
     log("\n## 1. deploy (P6g plan D15)")
-    ext = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/pq_signatures.json")))
-    mlv = {}
-    for kind, at, lvl, pkl, sgl in ((MLDSA44, ML44, 44, 1312, 2420), (MLDSA65, ML65, 65, 1952, 3309)):
-        k = next(x for x in ext["kinds"] if x["name"] == f"mldsa{lvl}")
-        pk, sg = bytes.fromhex(k["keyData"][2:]), bytes.fromhex(k["pop"]["sig"][2:])
-        valid = pk + sg + kc(TAG[kind], bytes.fromhex(k["pop"]["message"][2:]))
-        bad = bytearray(valid)
-        bad[pkl + 7] ^= 1
-        v = D.deploy(
-            "MldsaVerifier",
-            encs(["w", "w", "b", "b"], [kind, at, valid, bytes(bad)]),
-            src="MlDsa",
-            label=f"MldsaVerifier {lvl}",
+    # fndsa-precompile FP-13: the chain step's own sender (script/pq_verifiers.py, the five kinds' wrappers, this run's own
+    # 0x0142 below), then FP-9's per-kind rule through its address function (ml_path): never a fixed address
+    import pq_verifiers as PV  # noqa: E402  (here: it imports this module by name)
+
+    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"))
+    sd.nonce = int(rpc("eth_getTransactionCount", [sd.addr, "pending"]), 16)  # the sender's creations went first
+    ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
+    prof = PV.profile(chain, g["hash"], os.environ)
+    mlv, mlcache = {}, {}
+    ML_CACHED.clear()
+    for j in (0, 1, *EXTRA_KINDS):
+        kind, kname = PV.KINDS[j]
+        at, cap = ml_path(
+            PV,
+            j,
+            prof,
+            os.environ.get("MLDSA_PRECOMPILE", "on") == "on",
+            ts,
+            lambda a: rpc("eth_getCode", [a, "latest"]),
         )
-        got = words(call(v, cd("PRECOMPILE()", [])))[0][12:]
-        check("0x" + got.hex() == at.lower(), f"MldsaVerifier({kind:#06x}).PRECOMPILE() = 0x{got.hex()} (probe passed)")
-        mlv[kind] = v
+        if at is None:  # the production cache path (MD-11): its caps, every key part cached before a register
+            at = D.deploy2(
+                "MldsaVerifier" if j < 3 else "FndsaVerifier",
+                encs(["w", "w", "b", "b", "w"], [kind, 0, b"", b"", 0]),
+                f"{kname}_verifier",
+                src="MlDsa" if j < 3 else "FnDsa",
+            )
+            path = "the cache" if j < 3 else "Solidity"
+            if j < 3:
+                mlcache[kind] = True
+                ML_CACHED.add(kind)
+        else:
+            path = "the precompile wrapper"
+        log(f"      {kname}: {path} {at}, cap {cap:,}")
+        mlv[kind] = (at, cap)
     # the set's self-test R_REG vector (PqzKeyVerifier's pinned probe, PqzSet.PROBE_PQZL; review 8d1 N1: per set).
     # --zero-dep KEEPS PqzKeyVerifier and the registry's 0x0142 slot: only the releases' env drops it (deps = [0x0]). The
     # registry side of this run is unchanged (every holder registers with its R_REG proof, storePqzPop, the 0x0142 list
@@ -1745,19 +2090,20 @@ def run(kd, kr, ke):
     # keys stay unproven (an OFFCHAIN token takes them, spec §6), a registration form this script does not build.
     reg_stmt = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "statement_register.json")))["rows"][0]["stmt"])
     reg_proof = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "proof_pqzl.json")))["rows"][4]["proof"])
-    pqv = D.deploy(
-        "PqzKeyVerifier",
-        encs(["w", "w", "b", "w", "b"], [PQZ, PQZL_ID, reg_stmt[96:], reg_stmt[64:96], reg_proof]),
-        label="PqzKeyVerifier PQZL",
-    )
-    check(words(call(pqv, cd("isSupportedOnThisChain()", [])))[0][-1] == 1, "PqzKeyVerifier.isSupportedOnThisChain()")
+    pqv = None
+    if not NO_PQZ:
+        pqv = D.deploy(
+            "PqzKeyVerifier",
+            encs(["w", "w", "b", "w", "b"], [PQZ, PQZL_ID, reg_stmt[96:], reg_stmt[64:96], reg_proof]),
+            label="PqzKeyVerifier PQZL",
+        )
+        check(
+            words(call(pqv, cd("isSupportedOnThisChain()", [])))[0][-1] == 1, "PqzKeyVerifier.isSupportedOnThisChain()"
+        )
     secv = D.deploy("Secp256k1Verifier", b"", label="Secp256k1Verifier")
-    kinds = [
-        (MLDSA44, mlv[MLDSA44], CAP_ML),
-        (MLDSA65, mlv[MLDSA65], CAP_ML),
-        (PQZ_MLWE, pqv, CAP_PQZ),
-        (SECP256K1, secv, 50_000),
-    ]
+    kinds = [(k, *v) for k, v in mlv.items()]
+    kinds += ([(PQZ_MLWE, pqv, CAP_PQZ)] if pqv else []) + [(SECP256K1, secv, 50_000)]
+    kinds += [(k, D.deploy(name, b"", src=src), cap) for k, name, src, cap in EXTRA_CLASSICAL]
     require_release_gas("UARegistry")
     require_release_gas("UARegistryCoreLib")  # D.deploy links all four (D.linked)
     require_release_gas("UARegistryAuxLib")
@@ -1784,7 +2130,8 @@ def run(kd, kr, ke):
     )
     # plan 5g-Z2: the factory (notice period 0 here) deploys every release itself: env version 1 of each kind
     # (factory, chain_uid, registry, SmartKeyAccount implementation 0, Hedera false, deps, the linked libraries with
-    # their code hashes, the GovernanceRouter above (the PQZ kinds link the four PqzStateLib / PqzTransferLib / PqzBurnLib / PqzViewLib, plan 5h D14,
+    # their code hashes, the GovernanceRouter above (the PQZ kinds link the four PqzStateLib / PqzTransferLib / PqzBurnLib / PqzViewLib, plan 5h D14, and
+    # PqzPoolInitLib through PqzStateLib, pqz-pool L2 Task 6: D.linked walks the closure,
     # each deployed once by D.lib; the PQZ kinds' one dependency is this run's PqzKeyVerifier, CTR-ZTH-0020), then the release
     # from the init code without arguments on env 1, named explicitly (owner 2026-10-20; the factory appends
     # envVersion, env, implArgs)
@@ -1809,65 +2156,26 @@ def run(kd, kr, ke):
         ),
         "configureChain",
     )
+
     # ua-mtx-merge T31 (regulated-kinds spec §6.1): the regulated PQZ kinds 12, 13 too, each on its base kind's env with
     # `RegulatedLib` in the link closure (D.linked finds it), `implArgs` = abi.encode(COMPLIANCE_REGISTRY_CODEHASH), the canonical
     # `ComplianceRegistry` runtime's code hash (F-11); this run creates no regulated token (the regulated rows are the forge
     # suites test/as/confidential/Pqz*: a token naming a registry needs one deployed with COMPLIANCE_ADMIN, plan T33)
-    for kind, name in RELEASES:
-        if kind in SKIP_KINDS:
-            log(f"SKIP  release of kind {kind} {name} (--skip-kind): no token of it in this run")
-            continue
-        require_release_gas(name)
-        code, libs = D.linked(name)
-        # T66b §4.5: the kind's body modules (CREATE2, the kind's own constructor arguments), each pinned in the env after
-        # the libraries of the closure (theirs included), and named in the release's `implArgs`
-        ms = []
-        for src, mn in kind_modules(kind):
-            require_release_gas(mn)
-            _, ml = D.linked(mn, src)
-            libs += [x for x in ml if x not in libs]
-            ms.append(D.deploy2(mn, encs(["w", "b"], [fac, core_args(kind)]), f"module {mn}", src=src))
-        libs += ms
-        hashes = [keccak256(bytes.fromhex(rpc("eth_getCode", [a, "latest"])[2:])) for a in libs]
-        # group 3f (spec §3 C6): --zero-dep publishes the PQZ kinds on deps = [0x0], where only an OFFCHAIN token can be
-        # created (a PRECOMPILE one reverts SelfTestFailed(address(0)))
-        env = [reg, 0, 0, ([0] if ZERO_DEP else [pqv]) if kind else [], [], libs, hashes]
-        sd.send(
-            fac,
-            cd(f"publishTokenEnv(uint8,uint16,bytes32,{ENV_S})", ["w", "w", "w", ENV], kind, 1, uid, env),
-            f"publishTokenEnv(kind {kind}, 1)",
-        )
-        r = sd.send(
-            fac,
-            cd(
-                "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
-                ["w", "w", "w", "b", "b", "w"],
-                kind,
-                1,
-                1,
-                code,
-                impl_args(kind, ms),
-                uid,
-            ),
-            f"deployTokenImplementation(kind {kind}, 1) {name}",
-        )
-        lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower() and len(x["topics"]) == 4)
-        log(f"      {name} release at 0x{lg['topics'][3][-40:]} ({int(r['gasUsed'], 16):,} gas)")
-    for kind in [k for k, _ in RELEASES if k and k not in SKIP_KINDS]:
-        sd.send(
-            fac,
-            cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, kind, 1, uid),
-            f"setTokenKindEnabled({kind}, true)",
-        )
-
-    # -------------------------------------------------------------- 2. UAs
-    log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
+    def cache_parts(kind, pk, name):
+        """On the cache path (MD-11), every part of the key before its register (`cacheExpandedKey`)."""
+        for part in range(ML_PARTS[kind] if mlcache.get(kind) else 0):
+            sd.send(
+                reg,
+                cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, part),
+                f"cacheExpandedKey {name} part {part}",
+            )
 
     def ml_ua(name, kind, seed):
         lvl = 44 if kind == MLDSA44 else 65
         pk = pq.ml_pk(lvl, seed)
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], kind, pk)))[0]
         u = UA(name=name, kind=kind, seed=seed, pk=pk, ua=ua)
+        cache_parts(kind, pk, name)
         pop = pq.ml_sign(lvl, seed, kc(TAG[kind], portable("pop", kind=kind, ua=ua)))
         sd.send(
             reg,
@@ -1889,6 +2197,7 @@ def run(kd, kr, ke):
             3, K.build_register(portable("reg", kind=MLDSA65, ua=ua, pqzKey=pk, kemPk=kem), pk), K.i8(s) + K.i16(e)
         )
         ph = kc(proof)
+        cache_parts(MLDSA65, mlpk, name)
         pop = pq.ml_sign(
             65, mlseed, kc(TAG[MLDSA65], portable("pop", kind=MLDSA65, ua=ua, pqzKey=pk, pqzPopHash=ph, kemPk=kem))
         )
@@ -1948,12 +2257,33 @@ def run(kd, kr, ke):
             f"{name} kindOf {kind:#06x}",
         )
 
-    def msig_ua(name, seed):
-        """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA-65 UAs, sorted by id, `registerMsig` with their
-        PoP signatures; both sign its `UASig`s. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
+    sk = lambda tag: kc("p6g-e2e-7622/", tag)  # noqa: E731  (test seeds, in this log on purpose)
+    sink = sink_pointer(sd, uid) if SETC["HAS_POOL"] else 0
+    first = []  # the first proven PQZ holder, registered before kind 5's release (PWR-0016)
+    publish_releases(
+        sd,
+        D,
+        fac,
+        reg,
+        uid,
+        lambda kind: pqz_deps(pqv, sink) if kind else [],
+        lambda: first.append(pqz_ua("alice", sk("pqz-alice"), sk("ml-alice"))),
+    )
+    if AFTER_RELEASES:
+        AFTER_RELEASES(dict(sd=sd, pq=pq, reg=reg, fac=fac))
+        log(f"elapsed {time.time() - t0:.0f} s")
+        return
+
+    # -------------------------------------------------------------- 2. UAs
+    log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
+
+    def msig_ua(name, seed, mk, fits=True):
+        """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA UAs of kind `mk`, sorted by id, `registerMsig` with
+        their PoP signatures; both sign its `UASig`s. `fits` False: over the registry's limit on this chain, so its
+        registration is the negative `UAKeyData(0x0120)` and nothing is returned. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
         member's own key): the registry refuses one, `UAKemHolder`, checked here before the registration."""
-        ms = sorted((ml_ua(f"{name}-m{i}", MLDSA65, sk(f"ml-{name}{i}")) for i in range(2)), key=lambda u: u.ua)
-        keyData = hb(_ck("msig", threshold=2, members=[dict(kind=MLDSA65, id=js(m.ua), weight=1) for m in ms]))
+        ms = sorted((ml_ua(f"{name}-m{i}", mk, sk(f"ml-{name}{i}")) for i in range(2)), key=lambda u: u.ua)
+        keyData = hb(_ck("msig", threshold=2, members=[dict(kind=mk, id=js(m.ua), weight=1) for m in ms]))
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], MSIG, keyData)))[0]
         pk, s, e, _ = K.keygen(seed)
         proof = pq.prove(
@@ -1962,6 +2292,12 @@ def run(kd, kr, ke):
         md = hb(_ck("popmd", kind=MSIG, ua=ua, keyData=keyData, pqzKey=pk, pqzPopHash=kc(proof), kemPk=b""))
         pop = [dict(index=i, sig=js(ml_sig(pq, m, P_MEMBER, md)[1])) for i, m in enumerate(ms)]
         g = reg_args(MSIG, keyData, pqzKey=pk, pqzPop=proof, kemPk=b"", pop=pop)
+        if not fits:
+            want = "0x" + (sel("UAKeyData(uint16)") + W(MSIG)).hex()
+            what = (
+                f"registerMsig {name}, 2-of-2 {mk:#06x} on the cached key: over the registry's limit, UAKeyData(0x0120)"
+            )
+            return neg(sd.addr, reg, register_msig_cd(g["args"], b""), want, what)
         k = b"\x01" + (kc("kem", seed) * 50)[:1600]
         with_kem = dict(
             g["args"],
@@ -1984,11 +2320,14 @@ def run(kd, kr, ke):
         )
         return UA(name=name, kind=MSIG, pk=pk, s=s, e=e, ua=ua, members=ms)
 
-    sk = lambda tag: kc("p6g-e2e-7622/", tag)  # noqa: E731  (test seeds, in this log on purpose)
     log(f"test seeds: keccak256('p6g-e2e-7622/<name>')")
     ml44 = ml_ua("mldsa44-ua", MLDSA44, sk("ml44"))
     feeua = ml_ua("fee-ua", MLDSA65, sk("fee"))
-    U = {n: pqz_ua(n, sk("pqz-" + n), sk("ml-" + n)) for n in ("alice", "bob", "aud", "carol")}
+    # alice first when kind 5's release waited for her proven key (PWR-0016), else here
+    U = {
+        n: (first and n == "alice" and first[0]) or pqz_ua(n, sk("pqz-" + n), sk("ml-" + n))
+        for n in ("alice", "bob", "aud", "carol")
+    }
     alice, bob, aud, carol = U["alice"], U["bob"], U["aud"], U["carol"]
     # UA8-D5: a second KEM record, signed by the holder (real ML-DSA-65) over the portable KEM message
     kem2 = b"\x01" + (kc("kem2", alice.seed) * 50)[:1600]  # scheme 1
@@ -2070,12 +2409,14 @@ def run(kd, kr, ke):
     except RuntimeError:
         check(True, "secp256k1 signature over another digest is refused (UAUnauthorized)")
 
+    # alice registered before fee-ua when kind 5's release waited for her proven key (PWR-0016)
+    ml65 = [U["alice"], feeua] + [u for n, u in U.items() if n != "alice"] if first else [feeua] + list(U.values())
     # the per-kind list (CTR-UA-0029, owner 2026-10-17): every UA of a kind in registration order; dave (registered after
     # carol, before the decoys) joins the 0x0131 list at his ML-DSA-65 register and the 0x0142 list when storePqzPop
     # proves his key (setPqzKey alone lists nothing, UA8-D8; first real-node run 2026-10-31: fs3 Task 13)
     for kind, uas in (
         (PQZ_MLWE, [u.ua for u in list(U.values()) + [dave] + DEC]),
-        (MLDSA65, [u.ua for u in [feeua] + list(U.values()) + [dave] + DEC]),
+        (MLDSA65, [u.ua for u in ml65 + [dave] + DEC]),
         (MLDSA44, [ml44.ua]),
         (SECP256K1, [sec_ua]),
     ):
@@ -2098,7 +2439,21 @@ def run(kd, kr, ke):
         )
 
     # an msig PQZ holder (after the lists above: its two members join 0x0131, it joins 0x0120 and 0x0142)
-    erin = msig_ua("erin", sk("pqz-erin"))
+    # its member kind (controller call 28): ML-DSA-65; where that pair is over the registry's limit (the cached key), the
+    # registration is asserted refused and ML-DSA-44 takes its place for the rest of the run
+    limit = (
+        int(call(reg, cd("verifyBudget()", [])), 16),
+        int(call(reg, cd("txGasCap()", [])), 16),
+        PG.debit_min_gas(K.SET),
+        PG.debit_retention_gas(K.SET),
+    )
+    for mk in MSIG_KINDS:
+        cap = int(call(reg, cd("verifyCap(uint16)", ["w"], mk)), 16)
+        erin = msig_ua("erin", sk("pqz-erin"), mk, msig2_fits(cap, ML_SIG[mk], *limit))
+        if erin:
+            break
+    else:
+        raise SystemExit(f"MSIG_NO_SHAPE: no 2-of-2 ML-DSA msig fits this registry at {K.SET}")
     check(
         words(call(reg, cd("uaAt(uint16,uint256)", ["w", "w"], MSIG, 0)))[0] == erin.ua,
         "registry list of kind 0x0120: erin",
@@ -2169,10 +2524,13 @@ def run(kd, kr, ke):
     # the leg: a plain ERC-20 (SCaaS tokens give no allowance to an EOA, CTR-TOK-0001); test/helpers/Mocks.sol
     tusd = D.deploy("MockERC20", encs(["b", "b", "w"], ["Test USD", "tUSD", 6]), src="Mocks", label="tUSD (MockERC20)")
     sd.send(tusd, cd("mint(address,uint256)", ["w", "w"], sd.addr, 10**12), "tUSD mint")
-    t1 = create(
-        4, "PQZ USD", "pqUSD", [], 0, 1, 1 | 2 | 4, salt=b"pq1"
+    # a kind whose release was not published (--skip-kind, EXPECT_REFUSED) has no token here
+    t1 = (
+        create(4, "PQZ USD", "pqUSD", [], 0, 1, 1 | 2 | 4, salt=b"pq1") if 4 not in SKIP_KINDS else None
     )  # BUNDLE, FULL auditor, PAYABLE|MINTABLE|BURNABLE
-    t2 = create(5, "PQZ wrapped tUSD", "pqW", [[tusd, 1, 1]], 1, 2, 1, salt=b"pq2")  # COMPACT, OPTIONAL
+    t2 = (
+        create(5, "PQZ wrapped tUSD", "pqW", [[tusd, 1, 1]], 1, 2, 1, salt=b"pq2") if 5 not in SKIP_KINDS else None
+    )  # COMPACT, OPTIONAL
     if PROOF_PATH_ONLY:  # group 3h T65: sections 1-3, then the proof path alone
         proof_path(pq, sd, reg, create, U, aud, DEC, sk, tusd)
         log(f"elapsed {time.time() - t0:.0f} s")
@@ -2331,21 +2689,28 @@ def run(kd, kr, ke):
         cd("mintToUA(bytes32,uint256,bytes32)", ["w", "w", "w"], feeua.ua, 10 * SCALE, chain_word(t1)),
         "pqUSD mintToUA(fee UA, 10)",
     )
-    un = int.from_bytes(words(call(t1, cd("mtxNonce(bytes32,uint256)", ["w", "w"], feeua.ua, 0)))[0], "big")
-    m = [feeua.ua, b"", 0, un, int(time.time()) + 3600, 0x20, 0, 2 * SCALE, 0]
+    by = debit_signer(feeua, se)
+    by_id, by_nm, by_left = (feeua.ua, "mldsa65 fee UA", 8) if by is feeua else (pad(se.addr), "EOA", 3)
+    un = int.from_bytes(words(call(t1, cd("mtxNonce(bytes32,uint256)", ["w", "w"], by_id, 0)))[0], "big")
+    m = [by_id, b"", 0, un, int(time.time()) + 3600, 0x20, 0, 2 * SCALE, 0]
     b3 = words(call(t1, cd(f"envelopeBinding({UMTX_S})", [MTX], m)))[0]
-    check(b3 == ua_binding(t1, CTX, m), "envelopeBinding of the fee UA's envelope = ua_binding")
+    check(b3 == ua_binding(t1, CTX, m), f"envelopeBinding of the {by_nm}'s envelope = ua_binding")
     _, data, _, _ = transfer(pq, sd, C1, alice, bob, b"\0" * 32, 10, True, "v3", binding=b3, send=False)
     m[1] = data
     dg = words(call(t1, cd(f"mtxDigest({UMTX_S})", [MTX], m)))[0]
     sr.send(
         t1,
-        cd(f"mtxExecute({UMTX_S},{UASIG_S})", [MTX, UASIG_T], m, ml_sig(pq, feeua, P_METATX, dg)),
-        "mtxExecute(mtxConfidentialTransferSingle alice→bob 10), mldsa65 fee UA pays 2 outer",
+        cd(
+            f"mtxExecute({UMTX_S},{UASIG_S})",
+            [MTX, UASIG_T],
+            m,
+            ml_sig(pq, by, P_METATX, dg) if by is feeua else [b"", ecdsa(se.key, dg), []],
+        ),
+        f"mtxExecute(mtxConfidentialTransferSingle alice→bob 10), {by_nm} pays 2 outer",
     )
     C1.commit()
-    left = int.from_bytes(words(call(t1, cd("balanceOfUA(bytes32)", ["w"], feeua.ua)))[0], "big")
-    check(left == 8 * SCALE, f"fee UA public balance {left:,} after the outer fee")
+    left = int.from_bytes(words(call(t1, cd("balanceOfUA(bytes32)", ["w"], by_id)))[0], "big")
+    check(left == by_left * SCALE, f"{by_nm} public balance {left:,} after the outer fee")
     for u in (alice, bob):
         log(f"      {u.name}: {C1.state(u)}")
     check_public(C1, "after the relayed transfers")
@@ -2370,7 +2735,11 @@ def run(kd, kr, ke):
         int.from_bytes(words(call(t1, c))[0], "big")
         for c in (cd("balanceOf(address)", ["w"], se.addr), cd("balanceOfUA(bytes32)", ["w"], feeua.ua))
     )
-    ad, ud, md = (lambda who=who: Signed(t1, who, pq, sr, SCALE) for who in (se, feeua, erin))
+    ud1 = lambda: Signed(t1, feeua, pq, sr, SCALE)  # noqa: E731
+    ad, ud, md = (
+        lambda who=who: Signed(t1, who, pq, sr, SCALE) for who in (se, debit_signer(feeua, se), debit_signer(erin, se))
+    )
+    ml = "the EOA's UASig" if ML_CACHED else "ML-DSA-65"
 
     def signed_shield(C, sg, to, v, what):
         sg.send("Shield", [to.ua, v], what)
@@ -2378,12 +2747,12 @@ def run(kd, kr, ke):
         C.commit()
 
     signed_shield(C1, ad(), alice, 30, "signed mtxShield(alice, 30), the EOA's UASig")
-    signed_shield(C1, ud(), alice, 7, "signed mtxShield(alice, 7), UASig, ML-DSA-65 (R47)")
+    signed_shield(C1, ud1(), alice, 7, "signed mtxShield(alice, 7), UASig, ML-DSA-65 (R47)")
     for u, sg, who in ((carol, ad, "signed mtxPrepareAcc / mtxRollOver"), (DEC[0], ud, "uaPrepareAcc / uaRollOver")):
         n = C1.state(u)["pendingCount"] - C1.state(u)["rolled"]
         rollover(sd, C1, u, n, who, signed=sg)
     xfer(bob, alice, ZERO32, 9, True, "named mtxConfidentialTransferSingle bob→alice 9", signed=ad())
-    xfer(alice, bob, ZERO32, 8, True, "named mtxConfidentialTransferSingle alice→bob 8, ML-DSA-65", signed=ud())
+    xfer(alice, bob, ZERO32, 8, True, f"named mtxConfidentialTransferSingle alice→bob 8, {ml}", signed=ud())
     transfer_multi(
         pq,
         sd,
@@ -2403,11 +2772,11 @@ def run(kd, kr, ke):
         [(bob, 5), (DEC[3], 0)],
         ZERO32,
         True,
-        "named mtxConfidentialTransfer alice→[bob 5, decoy3 0], ML-DSA-65",
+        f"named mtxConfidentialTransfer alice→[bob 5, decoy3 0], {ml}",
         signed=ud(),
     )
     burn(pq, sd, C1, alice, 11, sd.addr, "named mtxUnshield alice 11 → deployer", signed=ad())
-    burn(pq, sd, C1, alice, 12, sd.addr, "named mtxUnshield alice 12 → deployer, ML-DSA-65", signed=ud())
+    burn(pq, sd, C1, alice, 12, sd.addr, f"named mtxUnshield alice 12 → deployer, {ml}", signed=ud())
     sd.send(t1, cd(API["shield"], ["w", "w"], erin.ua, 50), "mtxShield(erin, 50)")
     C1.set_next(bal=[(erin, 50)], total=50)
     C1.commit()
@@ -2420,7 +2789,7 @@ def run(kd, kr, ke):
         [(bob, 3), (DEC[4], 0)],
         ZERO32,
         True,
-        "named mtxConfidentialTransfer erin→[bob 3, decoy4 0], msig envelope and pqzAuth",
+        f"named mtxConfidentialTransfer erin→[bob 3, decoy4 0], {'EOA' if ML_CACHED else 'msig'} envelope, msig pqzAuth",
         signed=md(),
     )
     # the three-key model's class 1 (PRECOMPILE, the registry key): a credit to the msig under its pqz-mlwe key, rolled, decrypted by restore
@@ -2509,7 +2878,7 @@ def run(kd, kr, ke):
         ZERO32,
         False,
         "named mtxConfidentialTransferCompact alice→[bob 5, carol 0]",
-        signed=sg(feeua),
+        signed=sg(debit_signer(feeua, sd)),
     )
     burn(
         pq,
@@ -2531,7 +2900,7 @@ def run(kd, kr, ke):
         sd.addr,
         "named mtxUnshieldUnwrap bob 7 → deployer in tUSD",
         unwrap=(tusd, 7 * SCALE),
-        signed=sg(feeua),
+        signed=sg(debit_signer(feeua, sd)),
     )
     check_public(C2, "after the named entries")
     restore(C2, "section 6b")
@@ -3455,6 +3824,79 @@ def set_ctx(chain, block0):
 
 
 VERIFIER = [None]  # the `Sender` whose EOA is the OFFCHAIN tokens' verifier UA (--zero-dep): the deployer
+
+
+def e2e_profile(PV, chain, block0, env):
+    """FP-13 / FP-9's key rule: `chain-uids.json`'s row for (chain id, block 0); else, on a test chain only, the run-time
+    profile (PQ_TEST_PROFILE_JSON) keyed to this chain id and block-zero hash; else none. The sender's own function."""
+    return PV.profile(chain, block0, env)
+
+
+def ml_path(PV, j, prof, flag_on, ts, code):
+    """FP-9's per-kind rule for ML-DSA kind `j` (0, 1), through the sender's address function: a candidate listed and
+    active (`ts` the head's timestamp) with the flag `on` gives the wrapper at the computed address, code required there
+    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap)."""
+    c = PV.candidate(prof, j) if flag_on else None
+    if c is not None and ts >= c[1]:
+        at = PV.wrapper_address(j, c[0], PV.CAPS[j])
+        if code(at) in ("0x", None):
+            raise SystemExit(f"PQ_WRAPPER_MISSING {PV.KINDS[j][1]}: no code at {at} (fndsa-precompile FP-9)")
+        return at, PV.CAPS[j]
+    return None, CAP_ML_CACHE[j]
+
+
+def ml_path_rows():
+    """No chain (FP-13): the per-kind rule and the profile key rule over fixtures."""
+    sys.path.insert(0, os.path.join(EVM, "script"))
+    import pq_verifiers as PV
+
+    chain, g0, g1 = 31337, "0x" + "11" * 32, "0x" + "22" * 32
+    listed = {"keepsOwnPrecompiles": True, "ownPrecompiles": {"mldsa44": {"address": PV.own(0), "activation": 100}}}
+    rt = dict(listed, chainId=chain, genesisHash=g0)
+    env = {"PQ_TEST_PROFILE_JSON": json.dumps(rt)}
+    w = PV.wrapper_address(0, PV.own(0), PV.CAPS[0])
+    some, none = (lambda a: "0x60"), (lambda a: "0x")
+    prof = e2e_profile(PV, chain, g0, env)
+
+    def refused(f):
+        try:
+            f()
+        except SystemExit as e:
+            return str(e.code).startswith("PQ_WRAPPER_MISSING mldsa44")
+        return False
+
+    check(
+        ml_path(PV, 0, prof, True, 100, lambda a: "0x60" if a == w else "0x") == (w, PV.CAPS[0])
+        and refused(lambda: ml_path(PV, 0, prof, True, 100, none)),
+        "wrapper_present_precompile_path: listed + active + on: the computed wrapper at the precompile cap; none there refused",
+    )
+    check(
+        all(
+            ml_path(PV, j, q, on, ts, some) == (None, CAP_ML_CACHE[j])
+            for j in (0, 1)
+            for q, on, ts in ((None, True, 100), (prof, False, 100), (prof, True, 99), ({}, True, 100))
+        )
+        and ml_path(PV, 1, prof, True, 100, some) == (None, CAP_ML_CACHE[1]),
+        "no_listing_cache_path: no listing, flag off, before activation, kind unlisted: the cache at 4,250,000 / 5,950,000",
+    )
+    check(
+        ml_path(PV, 0, {"keepsOwnPrecompiles": True}, True, 100, some)[0] is None
+        and ml_path(PV, 0, {"ownPrecompiles": listed["ownPrecompiles"]}, True, 100, some)[0] is None
+        and ml_path(PV, 0, None, True, 100, some)[0] is None,
+        "unlisted_scaas_address_not_used: code at a SCaaS address no profile lists is never selected",
+    )
+    check(
+        e2e_profile(PV, chain, g1, env) is None and e2e_profile(PV, chain, g0, env) == rt,
+        "runtime_profile_other_genesis_unused: a profile keyed to another block-zero hash: chain-uids.json alone",
+    )
+    lc = next(r for r in deploybook.rows() if r["key"] == "scaas-testnet")  # a test chain, listed
+    lenv = {"PQ_TEST_PROFILE_JSON": json.dumps(dict(rt, chainId=int(lc["chainId"]), genesisHash=lc["genesisHash"]))}
+    check(
+        e2e_profile(PV, int(lc["chainId"]), lc["genesisHash"], lenv)
+        == deploybook.row(int(lc["chainId"]), lc["genesisHash"]),
+        "runtime_profile_listed_chain_unused: a profile keyed to a listed chain: its chain-uids.json row alone (L-2)",
+    )
+
 
 if __name__ == "__main__":
     main()

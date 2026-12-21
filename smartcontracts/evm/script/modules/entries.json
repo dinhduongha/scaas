@@ -16375,6 +16375,926 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1c2aef86",
+    "sig": "poolConstant()",
+    "name": "poolConstant",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256[6] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0, address _p1, bytes32 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "91e0318f",
+    "sig": "poolPsid()",
+    "name": "poolPsid",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "bd6765c5",
+    "sig": "poolWithdrawForm()",
+    "name": "poolWithdrawForm",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e8086ae0",
+    "sig": "poolAssocStep()",
+    "name": "poolAssocStep",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "P"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1a5abb1e",
+    "sig": "mtxPoolDepositComplete((bytes32,address,uint64,(uint256,uint256),uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositComplete",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolNoteIn calldata n",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "n",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b331a93d",
+    "sig": "poolNoteInStatement((bytes32,address,uint64,(uint256,uint256),uint64))",
+    "name": "poolNoteInStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolNoteIn calldata n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d7c20a13",
+    "sig": "mtxPoolWithdraw((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdraw",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdraw calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "2a7f1cfd",
+    "sig": "poolWithdrawStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolWithdrawStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdraw calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "576483d3",
+    "sig": "mtxPoolWithdrawHidden((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae647193",
+    "sig": "poolWithdrawHiddenStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "w",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a7787fc4",
+    "sig": "mtxPoolWithdrawStepA((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f570c3f5",
+    "sig": "poolStepAStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolStepAStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a8a42927",
+    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepB",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dcedb503",
+    "sig": "poolStepBStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolStepBStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dbf647e5",
+    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "o",
+     "link",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f16718b0",
+    "sig": "poolLinkStatement((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes))",
+    "name": "poolLinkStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link"
+    ],
+    "names": [
+     "o",
+     "link"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2e90c57",
+    "sig": "mtxPoolRagequit((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolRagequit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata poolAuth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "r",
+     "out",
+     "proof",
+     "poolAuth",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e0e9ce9b",
+    "sig": "poolRagequitStatement((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolRagequitStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "r",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ccd6607e",
+    "sig": "poolLeaves(uint64,uint64)",
+    "name": "poolLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDigest[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "22fe4870",
+    "sig": "poolReservedLeaves()",
+    "name": "poolReservedLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7a23b679",
+    "sig": "poolNullifier((uint256,uint256))",
+    "name": "poolNullifier",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolNullifierRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "64aa85d7",
+    "sig": "poolStepA((uint256,uint256))",
+    "name": "poolStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolStepARecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "32bea3e7",
+    "sig": "poolLink((uint256,uint256))",
+    "name": "poolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolLinkRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d2b397e1",
+    "sig": "poolDeposit(uint64)",
+    "name": "poolDeposit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "PqzPoolDepositRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aede5327",
+    "sig": "poolDepositCount(bytes32)",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1b756246",
+    "sig": "poolDepositAt(bytes32,uint64)",
+    "name": "poolDepositAt",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 i"
+    ],
+    "names": [
+     "ua",
+     "i"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f6f460ba",
+    "sig": "poolDeliveries(uint64,uint64)",
+    "name": "poolDeliveries",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDeliveryRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6622d426",
+    "sig": "poolDeposits(uint64,uint64)",
+    "name": "poolDeposits",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDepositRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8943a7bb",
+    "sig": "poolCompletions(uint64,uint64)",
+    "name": "poolCompletions",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "uint64[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7b6d9490",
+    "sig": "poolSpends(uint64,uint64)",
+    "name": "poolSpends",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzToken": [
@@ -20831,6 +21751,926 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1c2aef86",
+    "sig": "poolConstant()",
+    "name": "poolConstant",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256[6] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0, address _p1, bytes32 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "91e0318f",
+    "sig": "poolPsid()",
+    "name": "poolPsid",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "bd6765c5",
+    "sig": "poolWithdrawForm()",
+    "name": "poolWithdrawForm",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e8086ae0",
+    "sig": "poolAssocStep()",
+    "name": "poolAssocStep",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "Q"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1a5abb1e",
+    "sig": "mtxPoolDepositComplete((bytes32,address,uint64,(uint256,uint256),uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositComplete",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolNoteIn calldata n",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "n",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b331a93d",
+    "sig": "poolNoteInStatement((bytes32,address,uint64,(uint256,uint256),uint64))",
+    "name": "poolNoteInStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolNoteIn calldata n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d7c20a13",
+    "sig": "mtxPoolWithdraw((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdraw",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdraw calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "2a7f1cfd",
+    "sig": "poolWithdrawStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolWithdrawStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdraw calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "576483d3",
+    "sig": "mtxPoolWithdrawHidden((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae647193",
+    "sig": "poolWithdrawHiddenStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "w",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a7787fc4",
+    "sig": "mtxPoolWithdrawStepA((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f570c3f5",
+    "sig": "poolStepAStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolStepAStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a8a42927",
+    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepB",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dcedb503",
+    "sig": "poolStepBStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolStepBStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dbf647e5",
+    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "o",
+     "link",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f16718b0",
+    "sig": "poolLinkStatement((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes))",
+    "name": "poolLinkStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link"
+    ],
+    "names": [
+     "o",
+     "link"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2e90c57",
+    "sig": "mtxPoolRagequit((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolRagequit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata poolAuth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "r",
+     "out",
+     "proof",
+     "poolAuth",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e0e9ce9b",
+    "sig": "poolRagequitStatement((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolRagequitStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "r",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ccd6607e",
+    "sig": "poolLeaves(uint64,uint64)",
+    "name": "poolLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDigest[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "22fe4870",
+    "sig": "poolReservedLeaves()",
+    "name": "poolReservedLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7a23b679",
+    "sig": "poolNullifier((uint256,uint256))",
+    "name": "poolNullifier",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolNullifierRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "64aa85d7",
+    "sig": "poolStepA((uint256,uint256))",
+    "name": "poolStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolStepARecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "32bea3e7",
+    "sig": "poolLink((uint256,uint256))",
+    "name": "poolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolLinkRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d2b397e1",
+    "sig": "poolDeposit(uint64)",
+    "name": "poolDeposit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "PqzPoolDepositRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aede5327",
+    "sig": "poolDepositCount(bytes32)",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1b756246",
+    "sig": "poolDepositAt(bytes32,uint64)",
+    "name": "poolDepositAt",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 i"
+    ],
+    "names": [
+     "ua",
+     "i"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f6f460ba",
+    "sig": "poolDeliveries(uint64,uint64)",
+    "name": "poolDeliveries",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDeliveryRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6622d426",
+    "sig": "poolDeposits(uint64,uint64)",
+    "name": "poolDeposits",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDepositRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8943a7bb",
+    "sig": "poolCompletions(uint64,uint64)",
+    "name": "poolCompletions",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "uint64[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7b6d9490",
+    "sig": "poolSpends(uint64,uint64)",
+    "name": "poolSpends",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "NormalRegulatedToken": [
@@ -40135,6 +41975,952 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1c2aef86",
+    "sig": "poolConstant()",
+    "name": "poolConstant",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256[6] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0, address _p1, bytes32 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "91e0318f",
+    "sig": "poolPsid()",
+    "name": "poolPsid",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "bd6765c5",
+    "sig": "poolWithdrawForm()",
+    "name": "poolWithdrawForm",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e8086ae0",
+    "sig": "poolAssocStep()",
+    "name": "poolAssocStep",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "Q"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1a5abb1e",
+    "sig": "mtxPoolDepositComplete((bytes32,address,uint64,(uint256,uint256),uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositComplete",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolNoteIn calldata n",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "n",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b331a93d",
+    "sig": "poolNoteInStatement((bytes32,address,uint64,(uint256,uint256),uint64))",
+    "name": "poolNoteInStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolNoteIn calldata n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d7c20a13",
+    "sig": "mtxPoolWithdraw((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdraw",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdraw calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "2a7f1cfd",
+    "sig": "poolWithdrawStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolWithdrawStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdraw calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "576483d3",
+    "sig": "mtxPoolWithdrawHidden((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae647193",
+    "sig": "poolWithdrawHiddenStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "w",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a7787fc4",
+    "sig": "mtxPoolWithdrawStepA((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f570c3f5",
+    "sig": "poolStepAStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolStepAStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a8a42927",
+    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepB",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dcedb503",
+    "sig": "poolStepBStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolStepBStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dbf647e5",
+    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "o",
+     "link",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f16718b0",
+    "sig": "poolLinkStatement((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes))",
+    "name": "poolLinkStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link"
+    ],
+    "names": [
+     "o",
+     "link"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2e90c57",
+    "sig": "mtxPoolRagequit((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolRagequit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata poolAuth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "r",
+     "out",
+     "proof",
+     "poolAuth",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e0e9ce9b",
+    "sig": "poolRagequitStatement((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolRagequitStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "r",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "034cfbb0",
+    "sig": "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)",
+    "name": "poolExclude",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 depositNo",
+     "bytes32 ref",
+     "PqzPoolDigest[] calldata path",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "depositNo",
+     "ref",
+     "path",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ccd6607e",
+    "sig": "poolLeaves(uint64,uint64)",
+    "name": "poolLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDigest[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "22fe4870",
+    "sig": "poolReservedLeaves()",
+    "name": "poolReservedLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7a23b679",
+    "sig": "poolNullifier((uint256,uint256))",
+    "name": "poolNullifier",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolNullifierRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "64aa85d7",
+    "sig": "poolStepA((uint256,uint256))",
+    "name": "poolStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolStepARecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "32bea3e7",
+    "sig": "poolLink((uint256,uint256))",
+    "name": "poolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolLinkRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d2b397e1",
+    "sig": "poolDeposit(uint64)",
+    "name": "poolDeposit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "PqzPoolDepositRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aede5327",
+    "sig": "poolDepositCount(bytes32)",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1b756246",
+    "sig": "poolDepositAt(bytes32,uint64)",
+    "name": "poolDepositAt",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 i"
+    ],
+    "names": [
+     "ua",
+     "i"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f6f460ba",
+    "sig": "poolDeliveries(uint64,uint64)",
+    "name": "poolDeliveries",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDeliveryRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6622d426",
+    "sig": "poolDeposits(uint64,uint64)",
+    "name": "poolDeposits",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDepositRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8943a7bb",
+    "sig": "poolCompletions(uint64,uint64)",
+    "name": "poolCompletions",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "uint64[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7b6d9490",
+    "sig": "poolSpends(uint64,uint64)",
+    "name": "poolSpends",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -45158,6 +47944,952 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1c2aef86",
+    "sig": "poolConstant()",
+    "name": "poolConstant",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256[6] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "728ab1b4",
+    "sig": "poolSink()",
+    "name": "poolSink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0, address _p1, bytes32 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "91e0318f",
+    "sig": "poolPsid()",
+    "name": "poolPsid",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "bd6765c5",
+    "sig": "poolWithdrawForm()",
+    "name": "poolWithdrawForm",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e8086ae0",
+    "sig": "poolAssocStep()",
+    "name": "poolAssocStep",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5bec8e40",
+    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "Q"
+   },
+   {
+    "sel": "306ef4b4",
+    "sig": "mtxPoolDepositHidden((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "fe15708b",
+    "sig": "poolDepositHiddenStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes32)",
+    "name": "poolDepositHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzTransferArgs calldata t",
+     "PqzPoolDigest calldata commitment",
+     "PqzPoolDelivery calldata delivery",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "commitment",
+     "delivery",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1a5abb1e",
+    "sig": "mtxPoolDepositComplete((bytes32,address,uint64,(uint256,uint256),uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolDepositComplete",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolNoteIn calldata n",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "n",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b331a93d",
+    "sig": "poolNoteInStatement((bytes32,address,uint64,(uint256,uint256),uint64))",
+    "name": "poolNoteInStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolNoteIn calldata n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d7c20a13",
+    "sig": "mtxPoolWithdraw((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdraw",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdraw calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "2a7f1cfd",
+    "sig": "poolWithdrawStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolWithdrawStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdraw calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "576483d3",
+    "sig": "mtxPoolWithdrawHidden((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae647193",
+    "sig": "poolWithdrawHiddenStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "w",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a7787fc4",
+    "sig": "mtxPoolWithdrawStepA((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f570c3f5",
+    "sig": "poolStepAStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64))",
+    "name": "poolStepAStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w"
+    ],
+    "names": [
+     "w"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "a8a42927",
+    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepB",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dcedb503",
+    "sig": "poolStepBStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolStepBStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "dbf647e5",
+    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "o",
+     "link",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f16718b0",
+    "sig": "poolLinkStatement((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes))",
+    "name": "poolLinkStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolLinkOpen calldata o",
+     "PqzPoolLink calldata link"
+    ],
+    "names": [
+     "o",
+     "link"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b2e90c57",
+    "sig": "mtxPoolRagequit((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolRagequit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata poolAuth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "r",
+     "out",
+     "proof",
+     "poolAuth",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "e0e9ce9b",
+    "sig": "poolRagequitStatement((bytes32,address,bytes32,uint64,uint32,(uint256,uint256),uint8,uint64,uint64,bytes16,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)))",
+    "name": "poolRagequitStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolRagequit calldata r",
+     "PqzPoolOutput calldata out"
+    ],
+    "names": [
+     "r",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "034cfbb0",
+    "sig": "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)",
+    "name": "poolExclude",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 depositNo",
+     "bytes32 ref",
+     "PqzPoolDigest[] calldata path",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "depositNo",
+     "ref",
+     "path",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "138a259c",
+    "sig": "mtxPoolPostAspRoot((bytes32,address,(uint256,uint256),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolPostAspRoot",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolAspRoot calldata a",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "a",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f92b660e",
+    "sig": "poolRoots()",
+    "name": "poolRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ccd6607e",
+    "sig": "poolLeaves(uint64,uint64)",
+    "name": "poolLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDigest[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6fba79ed",
+    "sig": "poolNextIndex()",
+    "name": "poolNextIndex",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "22fe4870",
+    "sig": "poolReservedLeaves()",
+    "name": "poolReservedLeaves",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7a23b679",
+    "sig": "poolNullifier((uint256,uint256))",
+    "name": "poolNullifier",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolNullifierRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "64aa85d7",
+    "sig": "poolStepA((uint256,uint256))",
+    "name": "poolStepA",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolStepARecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "32bea3e7",
+    "sig": "poolLink((uint256,uint256))",
+    "name": "poolLink",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "PqzPoolLinkRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "d2b397e1",
+    "sig": "poolDeposit(uint64)",
+    "name": "poolDeposit",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 n"
+    ],
+    "names": [
+     "n"
+    ],
+    "returns": "PqzPoolDepositRecord memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "50ff3426",
+    "sig": "poolDepositCount()",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aede5327",
+    "sig": "poolDepositCount(bytes32)",
+    "name": "poolDepositCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "1b756246",
+    "sig": "poolDepositAt(bytes32,uint64)",
+    "name": "poolDepositAt",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 i"
+    ],
+    "names": [
+     "ua",
+     "i"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "f6f460ba",
+    "sig": "poolDeliveries(uint64,uint64)",
+    "name": "poolDeliveries",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDeliveryRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ae68ca34",
+    "sig": "poolAssocRoots()",
+    "name": "poolAssocRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff52ec64",
+    "sig": "poolAspRoots()",
+    "name": "poolAspRoots",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "PqzPoolDigest[30] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6622d426",
+    "sig": "poolDeposits(uint64,uint64)",
+    "name": "poolDeposits",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolDepositRecord[] memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8943a7bb",
+    "sig": "poolCompletions(uint64,uint64)",
+    "name": "poolCompletions",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "uint64[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7b6d9490",
+    "sig": "poolSpends(uint64,uint64)",
+    "name": "poolSpends",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "PqzPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },
@@ -45361,6 +49093,25 @@
   "IZetherToken": "src/zether/IZetherToken.sol",
   "IZetherVerifier": "src/zether/IZetherVerifier.sol",
   "MetaTxLib": "src/common/MetaTxLib.sol",
+  "PqzPoolAspRoot": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolDelivery": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolDeliveryRecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolDepositRecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolDigest": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolLink": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolLinkOpen": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolLinkRecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolNoteIn": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolNullifierRecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolOutput": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolPublicDeposit": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolRagequit": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolSpendRecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolStepARecord": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolWithdraw": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolWithdrawHidden": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolWithdrawStepA": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolWithdrawStepB": "src/pqz/pool/PqzPoolTypes.sol",
   "RollOverMode": "src/zether/ZetherTypes.sol",
   "UA": "src/zether/ZetherTypes.sol",
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol"

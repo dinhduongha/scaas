@@ -5,8 +5,7 @@
     "mtxExecute(*": "refused by design: the router has no generic path (governance spec §3.6, B-14); its negative MtxSelectorNotAllowed runs (gov)",
     "mtxBatch(*": "refused by design: the router has no generic path (governance spec §3.6, B-14); its negative MtxSelectorNotAllowed runs (gov)",
     "mtxExecuteRate(*": "waits the token's rate delay (2 days) after mtxProposeRate; a real chain cannot skip time: its negative RateChangeNotReady runs (gov)",
-    "mtxCreateInstance(*": "needs a class release on the deploy's factory, and deploy.sh publishes none (misc's own factory runs createInstance directly); through the router: its negative ReleaseUnknown runs (gov)",
-    "mtxPqzPoolExclude(*": "out of the zether-pool branch's scope: no PQZ token here has poolExclude (the PQZ pool is the pqz-anonymity L2 plan), so the router's forward has no deployed target; its forge test lands it on a stub (test/governance/GovRouterPoolExclude.t.sol)"
+    "mtxCreateInstance(*": "needs a class release on the deploy's factory, and deploy.sh publishes none (misc's own factory runs createInstance directly); through the router: its negative ReleaseUnknown runs (gov)"
   },
   "MandateWallet": {
     "executeMetaTransaction(*": "refused by design (an address meta-transaction: none is taken); its negative runs (misc)"
@@ -24,9 +23,11 @@
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (gov), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "NormalPqzRegulatedToken": {
+    "poolExclude(*": "bit 5 (FREEZE) is contract-only (round 3zb): the issuer seat, an OnchainForwarder, calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (pq), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "WrappedPqzRegulatedToken": {
+    "poolExclude(*": "bit 5 (FREEZE) is contract-only (round 3zb): the issuer seat, an OnchainForwarder, calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (pq), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "*": {

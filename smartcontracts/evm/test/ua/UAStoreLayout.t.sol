@@ -58,6 +58,8 @@ contract UAStoreProbe {
         UAStore.PayReq storage q = s.payReq[u][2][address(0x70cE)].push(); // 30 (Task 25b), keyed (ua, family, token)
         (q.kemVersion, q.k, q.sig) = (0x90, 0x91, address(0x92));
         (q.aK[0], q.aK[1]) = (bytes32(uint256(0x93)), bytes32(uint256(0x94)));
+        q.kemPkHash = bytes32(uint256(0x95)); // Task 25d: word 3 of the element (stride 3 -> 4)
+        s.payReq[u][2][address(0x70cE)].push().kemVersion = 0x96; // element 1 at word 4
     }
 }
 
@@ -67,7 +69,8 @@ contract UAStoreProbe {
 /// in bytes 0–7, `current` 8–15, `listed` byte 16), `pqzKeyUsed` (18) and `popSlots` (19, plan T66a: slots 0–18 unmoved, 19 appended);
 /// the three-key model's scoped PQZ key records 20–26 (spec 2026-11-13-pqz-three-keys K3-0003: slots 0–19 unmoved, 20–26 appended);
 /// the payment KEM record 27–29 (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25a: slots 0–26 unmoved, 27–29 appended);
-/// the published payment requests 30 (Task 25b: slots 0–29 unmoved, 30 appended).
+/// the published payment requests 30 (Task 25b: slots 0–29 unmoved, 30 appended; Task 25d: the element's `kemPkHash` appended
+/// as its word 3, stride 3 → 4, words 0–2 unmoved).
 /// Moves only old → new in a commit.
 contract UAStoreLayoutTest is Test {
     using stdJson for string;
@@ -145,11 +148,13 @@ contract UAStoreLayoutTest is Test {
         assertEq(_at(a, keccak256(abi.encode(_mm(U, 1, 29)))), 0x8f, "29 payKemList[ua][family][0]");
         // Task 25b: keyed (ua, uint8 family, address token), an array of {kemVersion ‖ k ‖ sig} (one word) and aK (two)
         bytes32 rq = keccak256(abi.encode(address(0x70cE), _mm(U, 2, 30)));
-        assertEq(_at(a, rq), 1, "30 payReq[ua][family][token] (length)");
+        assertEq(_at(a, rq), 2, "30 payReq[ua][family][token] (length)");
         bytes32 e = keccak256(abi.encode(rq));
         assertEq(_at(a, e), uint256(0x90) | uint256(0x91) << 64 | uint256(0x92) << 96, "30 kemVersion | k | sig");
         assertEq(_at(a, bytes32(uint256(e) + 1)), 0x93, "30 aK[0]");
         assertEq(_at(a, bytes32(uint256(e) + 2)), 0x94, "30 aK[1]");
+        assertEq(_at(a, bytes32(uint256(e) + 3)), 0x95, "30 kemPkHash (Task 25d)");
+        assertEq(_at(a, bytes32(uint256(e) + 4)), 0x96, "30 element 1: stride 4 (Task 25d)");
     }
 
     /// The registry keeps `UAStore.Layout` at slot 0 (its only state variable): the probe's slots are the registry's.

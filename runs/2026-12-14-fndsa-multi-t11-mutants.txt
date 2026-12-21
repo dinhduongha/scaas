@@ -1,0 +1,6 @@
+# t11 mutants at commit 56d7d7f1e (name | outcome | test)
+a caught panic mapped to status 0 with …01 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi -- --exact a_caught_panic_is_status_3_and_a_fault_status_4'
+the limit check `>` made `>=` | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi -- --exact over_the_limit_is_status_1_with_the_word_zeroed'
+the feature fndsa-multi made default | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --offline --features fndsa-multi,test-hooks --test fndsa_multi -- --exact default_and_wallet_builds_carry_no_verifier'
+the source check without --all-features (pqz-ffi's Aerie unseen) | killed | pqz-core/fndsa-multi/backends.sh locks
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

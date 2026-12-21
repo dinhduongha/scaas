@@ -132,10 +132,20 @@ pub(super) fn check_purpose(purpose: &[u8; 32]) -> Result<()> {
     Ok(())
 }
 
-/// The request of `sign_ua` for a key of `kind` (the `UASig` builder's too); `0x0100` (an authenticator) is asked
-/// `WebAuthn` with the same `ua_msg`.
-pub(super) fn ua_request(kind: u16, purpose: &[u8; 32], digest: &[u8; 32]) -> Result<SignRequest> {
+/// A purpose a route is told with a digest (class (b) of zether-pool L3 controller call 13): [`check_purpose`], and
+/// `PURPOSE_ZETHER_POOL` refused (`Argument`): only the pool's checked calls sign under it, through [`pool_request`].
+pub(super) fn check_told_purpose(purpose: &[u8; 32]) -> Result<()> {
     check_purpose(purpose)?;
+    if *purpose == purpose_tag("zether-pool")? {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
+/// The request of `sign_ua` for a key of `kind` (the `UASig` builder's too); `0x0100` (an authenticator) is asked
+/// `WebAuthn` with the same `ua_msg`. `PURPOSE_ZETHER_POOL` is refused ([`check_told_purpose`]).
+pub(super) fn ua_request(kind: u16, purpose: &[u8; 32], digest: &[u8; 32]) -> Result<SignRequest> {
+    check_told_purpose(purpose)?;
     Ok(request(
         kind,
         ua_message(kind, purpose, digest)?,
@@ -149,6 +159,17 @@ fn request(kind: u16, ua_msg: [u8; 32], role: SigRole) -> SignRequest {
     } else {
         SignRequest::UaMsg { kind, ua_msg, role }
     }
+}
+
+/// The request of a key of `kind` over `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`, role `Authorization`: the pool's
+/// checked calls only (zether-pool L3 Task 16; custody, the deposits), never a caller's digest.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_request(kind: u16, digest: &[u8; 32]) -> Result<SignRequest> {
+    Ok(request(
+        kind,
+        ua_message(kind, &purpose_tag("zether-pool")?, digest)?,
+        SigRole::Authorization,
+    ))
 }
 
 /// The request of a sealed container's sender of `kind` (spec §6.3, MD-10): `uaMessage(kind, seal, digest)` under the off-chain
@@ -217,6 +238,8 @@ impl UaKey {
     /// and scaas Schnorr `aux`, the PQ kinds' `rnd` / `opt_rand` / Falcon's 88 bytes), else from the OS RNG. The BLS kinds
     /// sign under the domain of the request's role.
     fn sign_ua_msg(&self, req: &SignRequest, fixed: Option<&[u8]>) -> Result<Vec<u8>> {
+        #[cfg(feature = "vectors")]
+        vectors::UA_SIGNS.with(|n| n.set(n.get() + 1));
         let SignRequest::UaMsg { kind, ua_msg, role } = req else {
             return Err(Error::Argument);
         };
@@ -308,6 +331,9 @@ impl Signer for UaKey {
             kind: self.kind,
             key_data: self.key_data.clone(),
         }
+    }
+    fn wallet_store(&self) -> Option<super::signer::StoreId> {
+        Some(self.secret.store_id())
     }
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
         if matches!(req, SignRequest::BlsMultiMember { .. }) {
@@ -483,6 +509,9 @@ pub(super) fn native_bytes(network: Network, req: &SignRequest) -> Result<Vec<u8
 }
 
 impl Signer for NativeKey {
+    fn wallet_store(&self) -> Option<super::signer::StoreId> {
+        Some(self.secret.store_id())
+    }
     fn key_ref(&self) -> KeyRef {
         KeyRef::Native {
             network: self.network,
@@ -561,6 +590,16 @@ fn taproot_sign(
 #[cfg(feature = "vectors")]
 mod vectors {
     use super::*;
+
+    thread_local! {
+        /// The `uaMessage` signatures UA key handles made on this thread (zether-pool L3 Task 9's counts).
+        pub(super) static UA_SIGNS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    }
+
+    /// The `uaMessage` signatures UA key handles made on this thread so far.
+    pub fn vectors_ua_signatures() -> u64 {
+        UA_SIGNS.with(std::cell::Cell::get)
+    }
 
     impl NativeKey {
         /// [`NativeKey::sign_digest`] with fixed randomness: the Taproot `aux` (the release path draws it from the OS RNG).
@@ -677,6 +716,7 @@ mod vectors {
 #[cfg(feature = "vectors")]
 pub use vectors::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
+    vectors_ua_signatures,
 };
 
 /// The scheme primitive of `kind` over `msg` with a raw `secret` (feature `vectors`: the external answers): `0x0101` signs

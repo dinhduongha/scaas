@@ -32,8 +32,9 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         }
         c[1].verifier = address(new P256Verifier());
         c[2].verifier = address(new Ed25519Verifier());
-        c[base.length] =
-            UARegistry.KindConfig(UAKinds.FNDSA512, address(new FndsaVerifier(0x0132)), 2_500_000, false, 0);
+        c[base.length] = UARegistry.KindConfig(
+            UAKinds.FNDSA512, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), 2_500_000, false, 0
+        );
         return _deploy(at, chainUidA, address(0), false, BUDGET, address(0), true, c);
     }
 
@@ -377,11 +378,14 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
     }
 
     /// A PQZ holder passes the holder check and stops at the signature, a classical-dominant `msig` at the holder check. T66a: probed
-    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-0032).
+    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-0032). At n2816-kmax65536 the debit bound's
+    /// retention term (CTR-UA-0016, owner 2026-12-19) refuses row 0's shape with the same error first, so that eligible row cannot be told
+    /// apart there; the rule is set-independent and the other three sets test it.
     function test_nestedVectors_eligibility() public {
         _registerUpTo("");
         uint256 n = _count(".eligibility");
         assertEq(n, 3);
+        bool n2816 = keccak256(bytes(PqzSet.NAME)) == keccak256("n2816-kmax65536");
         string memory k = _p("pqzKeyRecords", 0, "");
         (bytes memory key, bytes32 ph) =
             (_bytes(string.concat(k, ".pqzKey")), vm.parseJsonBytes32(j, string.concat(k, ".pqzPopHash")));
@@ -391,7 +395,10 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
             bool eligible = vm.parseJsonBool(j, string.concat(e, ".eligible"));
             vm.expectRevert(
                 abi.encodeWithSelector(
-                    eligible ? IUARegistry.UAUnauthorized.selector : IUARegistry.UAPqzHolder.selector, ua
+                    eligible && !(n2816 && i == 0)
+                        ? IUARegistry.UAUnauthorized.selector
+                        : IUARegistry.UAPqzHolder.selector,
+                    ua
                 )
             );
             r.setPqzKey(ua, 0, key, ph, IUARegistry.UASig("", "", new IUARegistry.MemberSig[](0)));

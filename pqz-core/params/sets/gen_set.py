@@ -349,6 +349,11 @@ KEYS = {
     "max_input",
     "roll_max",
     "debit_min_gas",
+    "debit_retention_gas",
+    "verifier_rest_measured_gas",
+    "verifier_retention_gas",
+    "verifier_rest_margin_gas",
+    "verifier_rest_floor_gas",
     "pqzl_id",
     "pqzl_split_id",
     "pqzh_id",
@@ -1050,6 +1055,44 @@ def debit_min_gas(name):
     return g
 
 
+def debit_retention_gas(name):
+    """set.toml debit_retention_gas (owner 2026-12-19, CTR-UA-0016 / CTR-PQZ-0012): the measured gap between the debit
+    bound's one-frame hold ``w + w/63`` and the holder's check nested in the relayed debit's frames (the largest holder cost
+    that runs on a chain, the bound's own debit form), rounded up to 1,000. Its own key beside debit_min_gas, in the
+    bound's line 1 only. Contract-only: in PqzSet.sol and SET_DIGEST, outside the id-digest rows."""
+    g = load(name)["debit_retention_gas"]
+    assert isinstance(g, int) and 0 <= g < 2**24 and g % 1_000 == 0, (
+        f"{name}: debit_retention_gas {g!r} is not a multiple of 1,000 in [0, 2^24)"
+    )
+    return g
+
+
+# REST of the OFFCHAIN verifier's bound, line 1 (controller 2026-12-19, re-review R2-1 ruling 3): the measured maximum +
+# the measured retention gap + the margin, three named numbers; REST_FLOOR, line 2, one
+REST_PARTS = ("verifier_rest_measured_gas", "verifier_retention_gas", "verifier_rest_margin_gas")
+REST_KEYS = REST_PARTS + ("verifier_rest_floor_gas",)
+
+
+def verifier_rest_gas(name, key=None):
+    """REST = set.toml verifier_rest_measured_gas + verifier_retention_gas + verifier_rest_margin_gas (key None), or one
+    key of REST_KEYS. verifier_rest_measured_gas / verifier_rest_floor_gas (CTR-PQZ-0028's Change of 2026-12-16, ruling
+    R1, controller call T24c-2): over the verdict-carrying entries of an OFFCHAIN token at the set, the largest standard
+    term (15,000 + calldata 4 / 16 + execution) and the largest EIP-7976 floor term (15,000 + 64 per calldata byte) of the
+    full relayed transaction, each rounded up to 1,000. verifier_retention_gas: the measured gap between line 1 and the
+    largest verifier cost the dearest entry runs with on a chain (offered 2^24 regular and ample state gas);
+    verifier_rest_margin_gas: the stated margin (re-review R2, controller 2026-12-19). The bound: W + W/63 + 5,000 + REST
+    + 21 A <= cap and REST_FLOOR + 64 A <= cap. Contract-only: in PqzSet.sol and SET_DIGEST, outside the id-digest rows."""
+    if key is None:
+        return sum(verifier_rest_gas(name, k) for k in REST_PARTS)
+    assert key in REST_KEYS, key
+    g = load(name)[key]
+    assert isinstance(g, int) and 0 <= g < 2**24 and g % 1_000 == 0, (
+        f"{name}: {key} {g!r} is not a multiple of 1,000 in [0, 2^24)"
+    )
+    assert g > 0 or key == "verifier_retention_gas", f"{name}: {key} is 0"
+    return g
+
+
 def sol_text(name):
     t, b, cs = consts(name)
     c = {k: v for k, v, s, d in cs if s is None}
@@ -1078,6 +1121,36 @@ def sol_text(name):
             "PQZ_DEBIT_MIN_GAS",
             debit_min_gas(name),
             "at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)",
+        ),
+        (
+            "PQZ_DEBIT_RETENTION_GAS",
+            debit_retention_gas(name),
+            "the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the measured gap between its one-frame hold and the holder's check nested in the relayed debit, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-19)",
+        ),
+        (
+            "PQZ_VERIFIER_REST_GAS",
+            verifier_rest_gas(name),
+            "REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2; re-review R2-1): PQZ_VERIFIER_REST_MEASURED_GAS + PQZ_VERIFIER_RETENTION_GAS + PQZ_VERIFIER_REST_MARGIN_GAS",
+        ),
+        (
+            "PQZ_VERIFIER_REST_MEASURED_GAS",
+            verifier_rest_gas(name, "verifier_rest_measured_gas"),
+            "the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_measured_gas)",
+        ),
+        (
+            "PQZ_VERIFIER_RETENTION_GAS",
+            verifier_rest_gas(name, "verifier_retention_gas"),
+            "the measured gap between line 1 and the largest verifier cost the dearest entry runs with on a chain, rounded up to 1,000 (set.toml verifier_retention_gas)",
+        ),
+        (
+            "PQZ_VERIFIER_REST_MARGIN_GAS",
+            verifier_rest_gas(name, "verifier_rest_margin_gas"),
+            "the stated margin of REST (re-review R2, controller 2026-12-19; set.toml verifier_rest_margin_gas)",
+        ),
+        (
+            "PQZ_VERIFIER_REST_FLOOR_GAS",
+            verifier_rest_gas(name, "verifier_rest_floor_gas"),
+            "REST_FLOOR of the OFFCHAIN verifier's bound, its line 2 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest EIP-7976 floor term (15,000 intrinsic + 64 per calldata byte) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_floor_gas)",
         ),
         ("PK", ln["pk"], "pk / u bytes (k polys x 64 be8)"),
         ("V", ln["v"], "v bytes (16 be8)"),
@@ -1645,6 +1718,38 @@ def merged_contract_only():
         assert dg2 == dg, f"pool_merged_withdraw_contract_only: {s}: an id-digest row moved"
 
 
+def rest_contract_only():
+    """Task 24c (CTR-PQZ-0028 ruling R1, T24c-2; re-review R2-1): PQZ_VERIFIER_REST_GAS (the sum of its three parts), each
+    part, PQZ_VERIFIER_REST_FLOOR_GAS and PQZ_DEBIT_RETENTION_GAS are written with set.toml's values (so each is in
+    SET_DIGEST, the digest of that text), and the figures moved in a set's loaded table move SET_DIGEST and no id-digest row"""
+    global load
+    real = load
+    for s in sets():
+        t = real(s)
+        sol = sol_text(s)
+        want = {
+            "PQZ_VERIFIER_REST_GAS": sum(t[k] for k in REST_PARTS),
+            "PQZ_VERIFIER_REST_MEASURED_GAS": t["verifier_rest_measured_gas"],
+            "PQZ_VERIFIER_RETENTION_GAS": t["verifier_retention_gas"],
+            "PQZ_VERIFIER_REST_MARGIN_GAS": t["verifier_rest_margin_gas"],
+            "PQZ_VERIFIER_REST_FLOOR_GAS": t["verifier_rest_floor_gas"],
+            "PQZ_DEBIT_RETENTION_GAS": t["debit_retention_gas"],
+        }
+        for const, v in want.items():
+            assert f"uint256 internal constant {const} = {v:_};" in sol, (
+                f"rest_contract_only: {s}: {const} is not set.toml's"
+            )
+        dg = digests(s)
+        moved = REST_KEYS + ("debit_retention_gas",)
+        load = lambda n, _s=s, _t=t: {**_t, **{k: _t[k] + 1_000 for k in moved}} if n == _s else real(n)  # noqa: E731
+        try:
+            sol2, dg2 = sol_text(s), digests(s)
+        finally:
+            load = real
+        assert set_digest(sol2) != set_digest(sol), f"rest_contract_only: {s}: SET_DIGEST unmoved"
+        assert dg2 == dg, f"rest_contract_only: {s}: an id-digest row moved"
+
+
 def pool_selftest_from_vectors():
     """Task 21: POOL_SELFTEST (and the plugin's PoolSelftest) is selftest.json's digest at each set with a pool, the zero
     word elsewhere; on a temporary copy, a digest that is not keccak256 of its preimage, a preimage with one byte of
@@ -1714,6 +1819,7 @@ def pool_selftest_from_vectors():
 
 def selfcheck():
     merged_contract_only()
+    rest_contract_only()
     pool_selftest_from_vectors()
     # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
     # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-0003) is the one set above it

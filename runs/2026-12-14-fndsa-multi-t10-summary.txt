@@ -1,0 +1,18 @@
+# fndsa512-multi L0/L1 Task 10: the gate step, CI and fuzzing (spec CTR-PQZ-0055)
+step | rc | counts
+control (red): one byte of vectors.json changed (kat-1's input, last byte 00 -> 01), backends.sh tests | 1 | tests/vectors.rs known_answers_are_their_fields_and_verify FAILED ("kat-1: the input is not op ‖ count ‖ message ‖ keys ‖ proof"); the file restored
+backends.sh locks (CTR-PQZ-0049: aerie_lock_check.py sources and lock) | 0 | . 115 packages, wasm32 115, ../fuzz 109 below aerie-* / akita-*; ok; no akita-* from git
+backends.sh tests (cargo test --locked --release, default and --features test-hooks) | 0 | 22 test binaries passed
+backends.sh native, grid, wasm32 | (Task 9) | unchanged code since Task 9's runs (b679956a7): scalar, avx2, wasm32 simd128 / scalar, grid 9216 rows
+fuzz/build.sh (every target, fndsa_multi new) | 0 | built, no warning
+fuzz/run.sh fndsa_multi 120 (log fuzz/runs/2026-12-14-fndsa_multi.txt) | 0 | init: 4 kat inputs valid; 5087 inputs, 42/s, 239 new units, peak RSS 497 MB; BadCount 77, BadFrame 2292, BadKey 1414, BadLength 718, BadOp 1, Ok 6 (the kat seeds), Rejected 579; no finding
+python3 .github/ci_changes.py (self-test; the pqz job started by the crate, its vectors, aerie_lock_check.py, Aerie's VENDORED.md) | 0 | ok
+format.sh --check (rust, sol, js, toml, sh, py, yaml) | 0 | ok (prettier also rewraps Task 9's wasm32/vectors.mjs, format only)
+Note: fuzz/Cargo.lock now holds the vendored Aerie and Akita. To pass the lock comparison, the packages shared with pqz-ffi's
+side were moved to upstream Aerie's versions (cargo update --offline --precise): cc 1.8.0 -> 1.4.4, cfg-if 1.0.5 -> 1.0.4,
+cpufeatures 0.3.1 -> 0.3.0 (0.2.17 added), find-msvc-tools 0.1.14 -> 0.1.11, proc-macro2 1.0.107 -> 1.0.106, quote 1.0.47 ->
+1.0.46, syn 2.0.119 -> 2.0.118 (3.0.6 added), unicode-ident 1.0.27 -> 1.0.24; keccak 0.1.6 and sha3 0.11.0 added beside
+0.2.2 / 0.12.0. Only the fuzz workspace's lock; pqz-ffi's own lock is unchanged.
+Note: gate.sh's step fndsa-multi runs backends.sh locks, tests, native, grid, wasm32 as resumable parts; CI's pqz job runs
+backends.sh gate (the same five) after wasm-bindgen-cli 0.2.130. The fuzz target runs in gate.sh's fuzz step (all sets),
+not in CI's 60 s smoke (as fndsa).

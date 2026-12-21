@@ -180,6 +180,64 @@ pub fn payment_kem_record_message(
     )
 }
 
+/// ZAP-0054: a published payment request (`setPaymentRequest`); `kemPkHash` (Task 25d) zero when the request names no key.
+pub const PAYMENT_REQUEST_RECORD_TYPE: &str = "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)";
+/// A published payment request's named fields (`UAPaymentRequestRecord`); `a_k` 32 B for family 1, 64 B for family 2.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentRequestRecord {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub seq: u32,
+    pub kem_version: u64,
+    /// zero: the request names no key; otherwise `keccak256(kemPk)` of the version's key
+    pub kem_pk_hash: [u8; 32],
+    pub k: u32,
+    pub a_k: Vec<u8>,
+}
+impl PaymentRequestRecord {
+    /// `hashStruct(UAPaymentRequestRecord)` (`UAKinds.paymentRequestHash`: `aK` hashed, `kemPkHash` signed as given, zero
+    /// included). Refused first, as clientkeys' `paymentRequestHash` and the registry do: a family not listed
+    /// (`PaymentKemFamily`), the zero token (`PaymentRequestToken`), `aK` not of the family's length
+    /// (`PaymentRequestLength`); the registry's other checks (chain, version, key, seq) read chain state.
+    pub fn hash(&self) -> Result<[u8; 32]> {
+        let len = match self.family {
+            1 => 32,
+            2 => 64,
+            f => return Err(UAError::PaymentKemFamily(f)),
+        };
+        if self.token == [0u8; 20] {
+            return Err(UAError::PaymentRequestToken);
+        }
+        if self.a_k.len() != len {
+            return Err(UAError::PaymentRequestLength(self.a_k.len()));
+        }
+        let mut token = [0u8; 32];
+        token[12..].copy_from_slice(&self.token);
+        Ok(keccak(&[
+            &keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes()),
+            &self.ua,
+            &word(self.family as u64),
+            &self.chain_uid,
+            &token,
+            &word(self.seq as u64),
+            &word(self.kem_version),
+            &self.kem_pk_hash,
+            &word(self.k as u64),
+            &keccak256(&self.a_k),
+        ]))
+    }
+    /// The record's digest under the portable domain.
+    pub fn digest(&self) -> Result<[u8; 32]> {
+        Ok(typed(&self.hash()?))
+    }
+    /// What a UA of `kind` signs: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+    pub fn message(&self, kind: u16) -> Result<[u8; 32]> {
+        ua_message(kind, &purpose_payment_kem(), &self.digest()?)
+    }
+}
+
 /// `hashStruct(UAPortableRecord{ua, kind, pqzKeyHash, kem})`, `kem_record_hash` = [`kem_record_hash`] (the zero record's
 /// hash when there is none).
 pub fn portable_record_hash(
@@ -1048,7 +1106,7 @@ pub struct FrostKey {
     pub members: Vec<FrostMember>,
 }
 /// The point length of a MuSig2 / FROST kind (33 B secp256k1, 64 B bn254), 0 for any other kind.
-fn point_size(kind: u16) -> usize {
+pub(crate) fn point_size(kind: u16) -> usize {
     match kind {
         0x0110 | 0x0111 => 33,
         0x0112 | 0x0113 => 64,
@@ -1230,6 +1288,22 @@ pub struct SetKemKeyArgs {
     pub version: u64,
     pub kem: KemKey,
     pub sig: UASig,
+}
+/// `setPaymentKemKey(ua, family, version, kem, sig)` (ZAP-0054): a registration entry's split form, the entry's own
+/// record and signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetPaymentKemKeyArgs {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
+}
+impl SetPaymentKemKeyArgs {
+    /// The ABI calldata length, selector included.
+    pub fn calldata_len(&self) -> usize {
+        4 + 160 + kem_key_len(&self.kem) + uasig_len(&self.sig)
+    }
 }
 /// The largest calldata whose EIP-7976 floor (15,000 + 64 per byte) fits the EIP-7825 cap 2^24: 261,909 B.
 pub const REGISTER_CALLDATA_LIMIT: usize = ((1 << 24) - 15_000) / 64;
@@ -1415,12 +1489,16 @@ pub struct RegistrationInput {
     pub members: Vec<MemberSig>,
     pub kem_commit: Option<bool>,
     pub inners: Vec<([u8; 32], Vec<u8>)>,
+    /// ZAP-0054: the payment KEM entries, each signed on its own (the PoP does not cover them; zether-pool L3 Task 9).
+    pub payment_kems: Vec<UAPaymentKemAttr>,
 }
 /// The typed registration and, for a hash-committed KEM key, the second call that stores it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
     pub args: RegisterArgs,
     pub kem_fill: Option<SetKemKeyArgs>,
+    /// The split's `setPaymentKemKey` arguments, one per entry, from the same entry (one signature for both forms).
+    pub payment_kem_keys: Vec<SetPaymentKemKeyArgs>,
 }
 
 /// The registry's explicit arguments (typed-signing R1 / R1b; clientkeys `registrationArgs`): `register` / `registerMsig` /
@@ -1443,8 +1521,20 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         pqz_pop_hash,
         kem: kem.clone(),
         kem_pk_hash: [0; 32],
-        payment_kems: vec![],
+        payment_kems: i.payment_kems.clone(),
     };
+    let ua = ua_of(i.kind, &i.key_data)?;
+    let payment_kem_keys: Vec<SetPaymentKemKeyArgs> = i
+        .payment_kems
+        .iter()
+        .map(|e| SetPaymentKemKeyArgs {
+            ua,
+            family: e.family,
+            version: e.version,
+            kem: e.kem.clone(),
+            sig: e.sig.clone(),
+        })
+        .collect();
     // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
     let inner = |id: [u8; 32]| {
         i.inners
@@ -1510,6 +1600,7 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         return Ok(Registration {
             args: full,
             kem_fill: None,
+            payment_kem_keys,
         });
     }
     let hashed = UAAttrs {
@@ -1523,11 +1614,12 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
     Ok(Registration {
         args: build(hashed)?,
         kem_fill: Some(SetKemKeyArgs {
-            ua: ua_of(i.kind, &i.key_data)?,
+            ua,
             version: 0,
             kem,
             sig: UASig::default(),
         }),
+        payment_kem_keys,
     })
 }
 fn zero32(b: &[u8; 32]) -> bool {
@@ -2202,6 +2294,62 @@ pub fn check_payment_kem_record(
             &bits,
         )?,
         UAError::Unauthorized,
+    )
+}
+
+/// A stored payment KEM record as the registry's `setPaymentKemKey` checked it, on the target registry's state (ZAP-0054,
+/// ZAP-0076's published request): `sig` in `requirePortable`'s form over [`payment_kem_record_digest`] under
+/// `PURPOSE_PAYMENT_KEM`, by [`check_portable_current`] (an `msig` by the version its tag names; no `accepted`:
+/// `NotVerifiable`).
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record_current(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    check_portable_current(
+        kind,
+        key_data,
+        ua,
+        &purpose_payment_kem(),
+        &digest,
+        sig,
+        members,
+        at,
+        accepted,
+    )
+}
+
+/// A published payment request record `r` as `setPaymentRequest` checked its signature, on the target registry's state
+/// (ZAP-0054, ZAP-0076): `sig` over `r`'s digest (its `kemPkHash` as given, zero included) under `PURPOSE_PAYMENT_KEM`, by
+/// [`check_portable_current`]; the record's own refusals ([`PaymentRequestRecord::hash`]) first.
+pub fn check_payment_request_record(
+    kind: u16,
+    key_data: &[u8],
+    r: &PaymentRequestRecord,
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    check_portable_current(
+        kind,
+        key_data,
+        &r.ua,
+        &purpose_payment_kem(),
+        &r.digest()?,
+        sig,
+        members,
+        at,
+        accepted,
     )
 }
 

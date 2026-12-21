@@ -94,9 +94,9 @@ flowchart BT
 | L1 verification | — | ruling 12, ZAP-0037 | no file: EIP-2537 on the chain, no precompile of ours and no verifier service; the design adds `0x0f` to the precompiles Zether uses, checked at creation | — | — | nothing to review |
 | L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md) | §3, §4, §5, §9, §10, §13 part, §19: ZAP-0001 … ZAP-0026, ZAP-0044 … ZAP-0048, ZAP-0054, ZAP-0055, ZAP-0061 … ZAP-0063, ZAP-0066, ZAP-0069, ZAP-0072, ZAP-0084, ZAP-0085 | SPECIFIED | L0 (keys, circuits), EIP-2537; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L0 merged, the router op with it | round 1 fixed (`e03758e49`), re-review pending |
 | L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
-| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | BUILT on branch `zether-pool-l3-build` (L3 plan Tasks 1-26), UNAUDITED | L2 (structs), L0 (prove) | L2 merged | the build's review (L3 plan Task 28) pending |
 | L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-0052, ZAP-0056, ZAP-0059, ZAP-0060, ZAP-0077, ZAP-0078 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
-| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); [request transport](2026-11-30-zether-anonymity-app.md#ZAP-0081) SPECIFIED (2026-12-16) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08; ZAP-0120, owner 2026-12-13); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
@@ -191,7 +191,7 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
     version, the per-version key sees the token's deliveries only from the dedication onward (the earlier ones stay
     under the shared version; to show them the user also hands over that version's key, which opens every other token
     on it); payment requests already issued for the token under the shared version stay usable (a request has no
-    expiry or amount field, ZAP-0055; the payer reads no registry state for it) and are delivered under it, so the user
+    expiry or fixed amount under ZAP-0055 and the payer reads no registry state for it) and are delivered under it, so the user
     re-issues a request under the dedicated version to each payer; from the dedication the wallet issues no new request
     for the token under the shared version. No funds risk: the spend key and the root view keys see every version. The
     export display shows the dedication point (block) and names the earlier version that still covers the token's
@@ -204,9 +204,10 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
     public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
     payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
     `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-0054's
-    `setPaymentRequest`, the PQZ design's PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
-    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
-    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    `setPaymentRequest`, the PQZ design's PQP-0080); an off-chain request can be shared publicly and
+    reused without expiry. See [QR §3](2026-11-28-qr-payloads.md#payment-requests) for suggested amounts.
+    With per-version keys, a payment through a published request falls under its version. A separate receiving
+    channel uses its own dedicated version. No
     circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
     both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
     UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for
@@ -438,7 +439,7 @@ trace showing all as recovered and checked; ZAP-0078; review X-4, Codex T-5, U-1
 ragequit proof; a hidden credit paid to the UA from an unrelated note: its amount recovered by the spend handle and
 shown `unknown` on the full pool handle alone (ZAP-0053 (3); Codex U-13); one spent received note through the scan and
 a replacement import on an incoming handle: receipt-only both ways, merged to one note, the spend handle following it
-as the control (Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-0053's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with
+as the control (Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses a version first seen outside those its sealed store knows until it is confirmed there (a shared or a full view handle: every request, until a new export), the versions listed at import that `knownVersions` alone names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81, 297; the current rule and its test matrix are ZAP-0087's and ZAP-0077's: with `knownVersions` = {1} and the registry listing 1 and 2, a shared or a full handle refuses every request, under version 1 too, the version-1-only registry being the positive control; Codex full read of 2026-12-14, C-7); ZAP-0053's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with
 `passed = 0` reported by the scan as unpassed (controller call 110); the cooperative ragequit of ZAP-0022 with its two
 refusals (the owner's `zether_anon_ragequit_prove` refusing a shown depositor or value other than the record's,
 `Argument`, no proof; the token refusing the proof without the depositor's authorization and accepting it with it),
@@ -550,7 +551,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `gen_poseidon.py` (the Grain regeneration, `--reference`) and `zether-pool-vectors` (the KAT and every other row; `clients/zether-prover/pool`) | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-0053's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-0087 by tier and scope (with its dedication entries) and its malformed forms, ZAP-0054's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
-| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-0054; owner 2026-12-02; with its optional `kemPkHash`, owner 2026-12-13: a row with the word zero and one with it set, per family) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody` and role 1's record `ZetherPoolCustodyDeposit` (controller call 298: a payee row, a self row, every role-1 row's `recordDigest` its hash), `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-0054; owner 2026-12-02; with its optional `kemPkHash`, owner 2026-12-13: a row with the word zero and one with it set, per family) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | ABI calldata, no typehash (ZAP-0054, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-cli pool-vectors` (`zether-prover`'s `src/vectors.rs`: `derive.json`, with `(Y, UA)` rows of Zether keys the pool crate's UA must equal (CTR-UA-0022; review R2-4), `transfer_pool.json`) | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-0070: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-pool-vectors` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
@@ -561,6 +562,13 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test. A changed row moves every reader in one commit.
+
+**Change (owner 2026-12-14).** For `ua-dart` alone, "every `ua-*`" in the table's Readers column and the sentence
+before this Change read with [ZAP-0076](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0076)'s Change of 2026-12-14 (no
+secret in Dart): `ua-dart` reads the typed rows through its own builders, digests and display check, the two payment
+records' rows among them; for a derivation or a delivery row, and for a signing, proving or reading call, it answers
+"no entry point" and names `ua-dart-frb`'s reader, which reads that row through `ua-rs` (Codex full read of
+2026-12-14, A-6, C-8; the PQZ design's overview has the same Change).
 
 ## 15. Flows
 
@@ -772,11 +780,12 @@ listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../
 this design's side: 79 a payment by UA alone built only from verified records: `setPaymentRequest` keeps the record's
 signature by SSTORE2 (no new slot, ≈ 1,530 per byte), the payer rebuilds both digests and checks both signatures under
 key data whose hash is the UA, an `msig` at a structure version ≥ 1 only under the majority option with at least three
-nodes (amended by call 93: every `msig` payee), `AnonRequestUnverified`, the residue a withheld or earlier genuine request paying the payee's own address, the
-redirect limit removed (ZAP-0054, its §10 row, ZAP-0056, ZAP-0076, ZAP-0077, §12); 80 a signed request kept pending until it
+nodes (amended by call 93: every `msig` payee), `AnonRequestUnverified`, the residual risks of
+[ZAP-0054](2026-11-30-zether-anonymity-contract.md#ZAP-0054) including a genuine signed request that never landed (ZAP-0054, its §10 row, ZAP-0056, ZAP-0076, ZAP-0077, §12); 80 a signed request kept pending until it
 lands or is dead, and a pending one republished at a late dedication (ZAP-0077, ZAP-0078, ZAP-0087); 81 the confirm call
 adds entries, contradictions and ill-formed lists `Argument`, the carried list complete for the versions at the
-export, the import's status display, any handle refusing a version first seen (ZAP-0087, ZAP-0077); 82 the 1,024 cap
+export, the import's status display, any handle refusing a version first seen (ZAP-0087, ZAP-0077), amended by call 297 (no
+version is shared for being unnamed; a shared or a full view handle waits for a new export); 82 the 1,024 cap
 enforced by `ua-rs` (ZAP-0087, ZAP-0076, ZAP-0077); 83 role 3 checked against the cosigner's kept role-2 attestation
 (ZAP-0053, ZAP-0077, ZAP-0078); 84 the republication sent after the version's record lands, the dedication point from the
 `UAPaymentKemSet` event (ZAP-0077, ZAP-0078, ZAP-0087); 85 the public deposit by UA alone and the publication's
@@ -973,6 +982,34 @@ loop after this round) are listed once in the PQZ anonymity spec's §17 and reco
 of the cited theorem's conditions (F14-2); 288 `ctx` as each entry's own digest, the deposit and the ragequit included
 (F14-3); 289 call 267 notes call 275's scope (F14-4); 290 `retarget_refused`'s digest assertion on the two `"call"`
 withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
+
+Controller calls 292–310 (2026-12-14, the Codex re-reads of the L3 and L4 specs) are listed once in the PQZ anonymity
+spec's §17; this design's side: 296 the SDK's own records sealed by `ua-rs` in a second form (ZAP-0074, ZAP-0078);
+297 `knownVersions` in a shared or a full view-key export, the `check` domain `-V2` (ZAP-0087, ZAP-0077, ZAP-0078);
+298 role 1 of the custody attestation binds the payee: `recordDigest` the hash of `ZetherPoolCustodyDeposit`, the
+cosigner's check rebuilding it with the payee it shows (ZAP-0053, ZAP-0074, ZAP-0075, ZAP-0077; Codex full read C-1);
+299 `poolScan`, `poolImport` and `poolRecover` return the payment KEM version that opened a note's delivery (ZAP-0074,
+ZAP-0077; B-26); 300 every public-amount withdraw is landed with `payout: unproven`, an in-pool transfer reported
+apart as `change: proven`, the stated limit of 2026-12-13 read over both forms (ZAP-0077; C-2); 301 attempts the
+landed record cannot tell apart are all named, the relayer paid not stated, no event read required (ZAP-0077; B-24);
+302 the announce's `fee_min` names one minimum per priced entry, `withdraw_hidden` beside `withdraw` (the node spec's
+ZAP-0089, ZAP-0077; B-21); 303 withdrawn by 304: no gateway route for a registered UA's standalone registry writes, which are a self-relay
+or the job API's plain `registry` row (NODE-GW-0003, ZAP-0077; B-22); 305 withdrawn by 306: no
+attempt is proved ahead and held unsent, an attempt is built only for a relayer holding no live job of the operation
+and sent when built (ZAP-0060; fix re-read 2, Z-R11, Z-R12; 306's reading of a `dead` job superseded by 307, then
+by 308); 307 withdrawn by 308; 308, replacing 307, 306's reading of a `dead` job and the B-23 rule: a job read
+`dead`, whatever its error, ends the SDK's work on that attempt, nothing is built or posted because of it and no
+further attempt of that operation is built by the SDK, the status ends no row and no operation, the SDK reports
+the operation's state with the job's error, and a new attempt starts only with the caller's new call, a first
+submission (ZAP-0060; fix re-read 4, Z-R20 to Z-R22); 309 the SDK specs restate no node rule: the identity of a
+post and its answer are the node spec's alone (ZAP-0090, which extends NODE-JOB-0022's next generation to the pool
+entries), and two withdraw calls of one device whose kind-1 records coincide are each `payout: unproven`, neither
+recipient stated as paid (ZAP-0060, ZAP-0077, ZAP-0090; fix re-read 5, Z-R23 to Z-R27); 310 NODE-JOB-0022 is the
+one rule of when a door-A post takes the next generation, ZAP-0090 and the node plans' SH-D name every clause of
+`docs/node/` the staged amendment changes (NODE-JOB-0004's generation sentence and the durable EVM door's sentence
+in `gateway.md` beside call 309's two), and ZAP-0060's last restatement of a node answer is removed (ZAP-0060,
+ZAP-0090; fix re-read 6, Z-R28 to Z-R31);
+each owner: no, the owner may override, SPECIFIED. Calls 292 to 295 are PQZ's only.
 
 ## 17. Open questions for the owner
 

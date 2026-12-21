@@ -132,11 +132,11 @@ under `pool_tokens`, one object per pool token the gateway serves:
 | `token` | address | the pool token |
 | `design` | string | `"zether"` |
 | `relayer` | bytes32 | the native id of the chain's `fee_recipient` (the address left-zero-padded to 32 bytes, [accounts.md](../../contracts/accounts.md)): the value of a withdraw's `relayer` and of a hidden deposit's `t.beneficiaryUA`; 32 zero bytes when `fee_recipient` is unset (then only an entry whose `fee_min` is `"0"` is taken, ZAP-0093) |
-| `fee_min` | object | `{"withdraw", "deposit_hidden"}`, decimal strings in token units: the least `fee` of a withdraw and the least inner fee of a hidden deposit's transfer the intake takes, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
+| `fee_min` | object | `{"withdraw", "withdraw_hidden", "deposit_hidden"}`, decimal strings in token units, one named minimum per priced entry (controller call 302, 2026-12-14; owner: no, the owner may override; the Codex full read of that day, B-21: the two withdraws resolve through their own `functions` entries, so one `withdraw` could not state both): the least `fee` of a public-amount withdraw, the least `fee` of a hidden-amount withdraw and the least inner fee of a hidden deposit's transfer the intake takes, each by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
 | `fee0_entries` | array of string | the fee-0 signed entries this gateway takes (the public deposit, the ragequit, the ASP root), as NODE-GW-0003 already lists them |
 
 `GET /v1/info` answers the same values; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) lists there the PQZ pool's
-names only, so this rule amends it too, with `relayer`, `withdraw` and `deposit_hidden`. Both read one source. The
+names only, so this rule amends it too, with `relayer`, `withdraw`, `withdraw_hidden` and `deposit_hidden`. Both read one source. The
 announce is what the intake applies when it answers, not a promise. An unsigned job, or a hidden deposit, at fee 0 stays under
 [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule. Nothing authenticates it beyond the gateway's
 transport, and nothing needs to: a wrong one costs the wallet a refused job, never funds (the token pays only the
@@ -144,7 +144,10 @@ transport, and nothing needs to: a wrong one costs the wallet a refused job, nev
 Pins: a pool token listed with every field, `relayer` equal to the chain's `fee_recipient` left-zero-padded; a withdraw
 naming the listed `relayer` at `fee_min.withdraw` queued and sent from any lane; one naming another payee, or a fee
 below the rate, refused `POOL_FEE_BELOW_QUOTE`, zero sends; a hidden deposit naming the listed `relayer` as `t.beneficiaryUA` at
-`fee_min.deposit_hidden` queued; another beneficiary or a lower inner fee refused `POOL_FEE_BELOW_QUOTE`.
+`fee_min.deposit_hidden` queued; another beneficiary or a lower inner fee refused `POOL_FEE_BELOW_QUOTE`; a fee file that
+prices the two withdraws apart (fixed minima 2 and 5): `withdraw` "2" and `withdraw_hidden` "5" announced, a
+hidden-amount withdraw at 2 refused `POOL_FEE_BELOW_QUOTE` and at 5 queued, a public-amount one at 2 queued; one of the
+two entries no fee token: its key absent, the other announced.
 
 <a id="ZAP-0090"></a>**ZAP-0090 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). A
 pool entry is a `call` job, and a `call` job has no node digest
@@ -161,7 +164,16 @@ The node computes it from the named fields; a client value that differs is `400 
 the wallet before it posts; a withdraw proved again against a newer root has another id, and the claim of
 NODE-JOB-0030 still lets only one withdraw of a nullifier be live. The id is the job's origin key in `~gateway`. A post
 whose id names a stored row answers `200` with that row's state; a row `dead` is followed by a first post at the next
-origin generation, as [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) states for the signed entries. A withdraw's id
+origin generation: [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s rule for a proof-carrying PQZ entry, which
+this rule extends to the pool entries, signed or not. NODE-JOB-0022 stays the one rule of when a door-A post takes
+the next generation, and every clause of `docs/node/` that names that moment is amended with it (ZAP-0088; fix
+re-reads 5 and 6, Z-R23, Z-R28): NODE-JOB-0022's own "Other kinds keep generation 0";
+[NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004)'s sentence "`generation` increments on operator requeue, or on
+door A's re-post of a `dead` PQZ debit" (the idempotency key unchanged); the `origin.generation` row of
+`docs/node/job-api.md`'s field table; and `docs/node/gateway.md`'s sentence "For a proof-carrying PQZ entry whose
+highest-generation row is `dead` …" at the durable EVM door (the family door's copy stands: no pool entry is posted
+there). The last three then name no kind and point to NODE-JOB-0022; an operator requeue's increment is unchanged.
+A withdraw's id
 does not cover its proof bytes (a signed entry's does: its struct holds the proofs' hashes), and a second post under
 a stored id is never compared with the stored body and never replaces it.
 Pins: one withdraw posted twice, `202` then `200` with one job; a second proof of the same nullifier, another id,

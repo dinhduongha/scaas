@@ -1,0 +1,32 @@
+# 10 mutants at commit ea723fc7b (name | outcome | test)
+# Controller call (10a): the plan's `box-key-from-account-secret` has no target. The spend handle's store slot holds
+# poolSeed alone, no Zether account secret, so seal_balance_cache's key cannot reach the box. Its test still runs
+# (balance_cache_box_refused). `box-key-not-of-handle` (a key not of the handle) is killed by the same
+# UA/chain/token handle of another seed. The first runs in chunks at 0198f5038 gave 21 killed and 1 killed elsewhere
+# (box-entry-position-from-name, at an assertion with no message). ea723fc7b gives that assertion its text.
+box-unsealed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-key-not-of-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+open-skip-leaf-rebuild | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+open-returns-rho | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+seal-nonce-from-caller | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+memo-aad-without-leaf | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+dummy-sealed-to-own-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+dummy-fixed-bytes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+dummy-fixed-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+memo-fresh-nonce | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-key-without-token | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-key-without-chainuid | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-aad-without-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-aad-without-chainuid | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-aad-without-token | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-bound-after-parse | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-entry-position-from-name | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-stale-entry-used | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+box-entry-past-tree-end-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+record-aad-without-type | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+record-aad-without-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+record-key-is-the-box-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 10 mutants at commit 1ea83bbac (name | outcome | test)
+dummy-sealed-to-own-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_delivery
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

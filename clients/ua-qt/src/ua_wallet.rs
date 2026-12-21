@@ -95,6 +95,27 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "uaSig"]
         fn ua_sig(self: Pin<&mut Self>, request_json: &QString, ids_json: &QString) -> QString;
+        /// The Zether pool's commands (zether-pool L3 Task 25): JSON `[{name, doors, fields}]`, ua-rs's list.
+        #[qinvokable]
+        #[cxx_name = "poolCommands"]
+        fn pool_commands(self: Pin<&mut Self>) -> QString;
+        /// A free pool command (door 1: builders and digests, tree calls, the payer's checks, the custody check, the ragequit
+        /// verifier, the signing calls): `ids_json` the signers' handle ids (a command's `by` names them by position),
+        /// `ua_id` a UA key's id or -1. The spend and viewing doors, the payment KEM and Zether handles and the transcript stay
+        /// on the C++ side (ua-cxx): no handle and no open in QML.
+        #[qinvokable]
+        #[cxx_name = "poolCall"]
+        fn pool_call(
+            self: Pin<&mut Self>,
+            cmd: &QString,
+            request_json: &QString,
+            ids_json: &QString,
+            ua_id: i32,
+        ) -> QString;
+        /// A registration's `args` -> `{calldata}` (the registry entry's calldata).
+        #[qinvokable]
+        #[cxx_name = "registryCalldata"]
+        fn registry_calldata(self: Pin<&mut Self>, args_json: &QString) -> QString;
         /// A seal to `kem_pk` (authenticates no sender): JSON `{mlkemCt, x25519Eph, ciphertext}`.
         #[qinvokable]
         fn seal(
@@ -162,6 +183,25 @@ fn key(id: i32) -> Res<Key> {
         .ok()
         .and_then(registered)
         .ok_or_else(|| ARG.into())
+}
+/// The keys of a JSON array of handle ids. T21 L78 (CLI-UAL-0003): the ids through the bounded reader (4 KiB, one flat
+/// array), at most `IDS_MAX`, before any key.
+fn keys_of(ids_json: &QString) -> Res<Vec<Key>> {
+    let ids = wallet(uw::bounded::json(
+        String::from(ids_json).as_bytes(),
+        IDS_JSON_MAX,
+        1,
+    ))?;
+    let ids = ids
+        .as_array()
+        .filter(|l| l.len() <= IDS_MAX)
+        .ok_or_else(|| String::from(ARG))?;
+    let id = |v: &serde_json::Value| {
+        v.as_i64()
+            .and_then(|i| i32::try_from(i).ok())
+            .ok_or_else(|| String::from(ARG))
+    };
+    ids.iter().map(|v| id(v).and_then(key)).collect()
 }
 fn ua_key(k: &Key) -> Res<&uw::UaKey> {
     k.ua_key().ok_or_else(|| ARG.into())
@@ -308,25 +348,7 @@ impl qobject::UaWallet {
     }
     pub fn ua_sig(self: Pin<&mut Self>, request_json: &QString, ids_json: &QString) -> QString {
         self.text(|| {
-            // T21 L78 (CLI-UAL-0003): the ids through the bounded reader (4 KiB, one flat array), at most `IDS_MAX`, before any key
-            let ids = wallet(uw::bounded::json(
-                String::from(ids_json).as_bytes(),
-                IDS_JSON_MAX,
-                1,
-            ))?;
-            let ids = ids
-                .as_array()
-                .filter(|l| l.len() <= IDS_MAX)
-                .ok_or_else(|| String::from(ARG))?;
-            let id = |v: &serde_json::Value| {
-                v.as_i64()
-                    .and_then(|i| i32::try_from(i).ok())
-                    .ok_or_else(|| String::from(ARG))
-            };
-            let keys = ids
-                .iter()
-                .map(|v| id(v).and_then(key))
-                .collect::<Res<Vec<Key>>>()?;
+            let keys = keys_of(ids_json)?;
             let req = wallet(uw::UaSigRequest::from_json(
                 String::from(request_json).as_bytes(),
             ))?;
@@ -345,6 +367,39 @@ impl qobject::UaWallet {
             let pt = Zeroizing::new(bytes(pt)?);
             let s = wallet(uw::seal(&bytes(kem_pk)?, &String::from(purpose), &bytes(aad)?, &pt))?;
             Ok(serde_json::json!({"mlkemCt": hx(&s.mlkem_ct), "x25519Eph": hx(&s.x25519_eph), "ciphertext": hx(&s.ciphertext)}).to_string())
+        })
+    }
+    pub fn pool_commands(self: Pin<&mut Self>) -> QString {
+        self.text(|| Ok(scaas_ua_cxx::wallet::pool_commands()))
+    }
+    pub fn pool_call(
+        self: Pin<&mut Self>,
+        cmd: &QString,
+        request_json: &QString,
+        ids_json: &QString,
+        ua_id: i32,
+    ) -> QString {
+        self.text(|| {
+            use scaas_ua::facade::zether_pool::cmd as pool;
+            let keys = keys_of(ids_json)?;
+            let ua = if ua_id == -1 { None } else { Some(key(ua_id)?) };
+            let signers: Vec<&dyn uw::Signer> = keys.iter().map(Key::signer).collect();
+            let h = pool::PoolHandles {
+                signers: &signers,
+                ua: ua.as_ref().map(ua_key).transpose()?,
+                zether: None,
+                payment_kem: None,
+            };
+            wallet(pool::pool_call(
+                &String::from(cmd),
+                String::from(request_json).as_bytes(),
+                &h,
+            ))
+        })
+    }
+    pub fn registry_calldata(self: Pin<&mut Self>, args_json: &QString) -> QString {
+        self.text(|| {
+            scaas_ua::json::registry_call_json(&String::from(args_json)).map_err(|e| code(e.into()))
         })
     }
 }

@@ -137,6 +137,30 @@ public static unsafe partial class PqzNative
     }
 
     [LibraryImport("pqz_ffi")]
+    private static partial int pqz_fndsa_multi(byte* input, nuint len, byte* output, nuint outLen);
+
+    [LibraryImport("pqz_ffi")]
+    private static partial nuint pqz_fndsa_multi_max_input();
+
+    private static int _fnDsaMultiMaxInput;
+
+    /// <summary>The loaded library's <c>FNDSA_MULTI_MAX_INPUT</c> (<c>pqz_fndsa_multi_max_input()</c>, CTR-PQZ-0052: the one
+    /// exported limit; no literal here). Read first at start-up.</summary>
+    public static int FnDsaMultiMaxInput => _fnDsaMultiMaxInput != 0 ? _fnDsaMultiMaxInput : (_fnDsaMultiMaxInput = checked((int)pqz_fndsa_multi_max_input()));
+
+    /// <summary><c>pqz_fndsa_multi</c> (CTR-PQZ-0052) in the shape of <see cref="PqzPrecompile.CallFn"/>: the status, and
+    /// 32 bytes written on status 0, else none.</summary>
+    public static int FnDsaMultiCall(ReadOnlySpan<byte> input, Span<byte> output, out int written)
+    {
+        int st;
+        fixed (byte* i = input)
+        fixed (byte* o = output)
+            st = pqz_fndsa_multi(i, (nuint)input.Length, o, (nuint)output.Length);
+        written = st == Ok ? 32 : 0;
+        return st;
+    }
+
+    [LibraryImport("pqz_ffi")]
     private static partial nint pqz_pool_rows(byte* output, nuint cap);
 
     /// <summary>The library's pool length table (<c>pqz_pool_rows</c>, PQP-0051): one 37-byte row

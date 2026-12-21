@@ -24,12 +24,16 @@ sha3 = { version = "0.12.0", default-features = false }
 # `std`), so the verify code is the code ua-rs's tests exercise. tests/fndsa_vectors.rs `falcon_rs_features_pinned`
 # reads the resolved set. vendor/falcon-rs-0.4.0.VENDORED.md; scripts/vendor.sh install core, then check
 falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"] }
+# the fndsa512-multi export (spec CTR-PQZ-0051; plan 2026-12-13-fndsa-multi-l01 Task 11), feature `fndsa-multi`: the
+# verifier only (no `prove`), over the vendored Aerie and Akita; the node's library turns it on, wallet builds leave it off
+fndsa-multi = { path = "../fndsa-multi", optional = true }
 # feature `pqzl-rust`: the PQZL core in Rust (pqz-core/pqzl/rust), byte-for-byte equal to the C core. Parameter set
 # (owner 2026-10-21: one per build): the feature `set-<set>` below, forwarded to pqz-stmt and pqzl (build.rs compiles
 # the C core with the same set)
 pqzl = { path = "../pqzl/rust", optional = true, default-features = false, features = ["sv", "hazmat"] }
 # feature `prove` only: the op 7 sender memo (P6-ANON §5.4, CTR-PQZ-0023 / CTR-ZTH-0050: HKDF-SHA256)
 hkdf = { version = "0.13.0", optional = true }
+# 0.11.0 in Cargo.lock, the pinned Aerie lock's (ARCH-POS-0030 Change, controller 2026-12-14; feature fndsa-multi)
 sha2 = { version = "0.11", optional = true }
 # feature `prove` only: the sealed opening of opening tokens (spec three-key model K3-0006, K3-0006b, K3-0007): CTR-UA-0032's
 # scheme 1 (ML-KEM-1024 + X25519, the pins of ua-rs `wallet/kem.rs`: X25519 is curve25519-dalek 4's clamped Montgomery
@@ -60,6 +64,7 @@ getrandom = { version = "0.2.17", optional = true }
 
 [build-dependencies]
 # feature `pqzl-c` only: build.rs compiles the C core
+# 1.4.4 in Cargo.lock, the pinned Aerie lock's (ARCH-POS-0030 Change, controller 2026-12-14; deps_exceptions.toml row cc)
 cc = { version = "1", optional = true }
 
 [features]
@@ -113,6 +118,10 @@ prove = [
   "dep:shake",
   "dep:getrandom",
 ]
+# the fndsa512-multi precompile's export pqz_fndsa_multi and its limit pqz_fndsa_multi_max_input (spec CTR-PQZ-0051): off
+# by default, on in the node's library (pqz-core/nethermind's build line); wallet builds (default-features = false) and
+# the default build carry no verifier of it
+fndsa-multi = ["dep:fndsa-multi"]
 # fault-injection and measurement hooks (pqzl::TEST_*, reinit, arena_bytes): tests and the bench only, never in a
 # production build
 test-hooks = ["hazmat", "pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
@@ -170,6 +179,16 @@ required-features = ["prove"]
 name = "fndsa"
 required-features = ["test-hooks"]
 
+# the fndsa512-multi export (plan 2026-12-13-fndsa-multi-l01 Task 11): its status and fault hooks
+[[test]]
+name = "fndsa_multi"
+required-features = ["fndsa-multi", "test-hooks"]
+
+# its OP_SELFTEST (Task 12): a process of its own, the self-test first
+[[test]]
+name = "fndsa_multi_selftest"
+required-features = ["fndsa-multi", "test-hooks"]
+
 [[test]]
 name = "ffi"
 required-features = ["prove", "test-hooks"]
@@ -177,6 +196,10 @@ required-features = ["prove", "test-hooks"]
 # pqz-pool L0 Task 16: the one pool dispatch, prove and rows
 [[test]]
 name = "pool_vectors"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+[[test]]
+name = "pool_entries"
 required-features = ["prove", "test-hooks", "pqzh"]
 
 [[test]]

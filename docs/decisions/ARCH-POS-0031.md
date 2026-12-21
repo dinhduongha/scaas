@@ -350,7 +350,7 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   version to a token or pool `T` after `T` has already received under the shared version, the per-version key sees
   `T`'s deliveries only from the dedication onward; the earlier ones stay under the shared version, and showing them
   takes that version's key too, which opens every other token on it. Payment requests already issued for `T` under the
-  shared version stay usable (a request has no expiry or amount field; the payer reads no registry state for it) and
+  shared version stay usable (a request has no expiry or fixed amount; the payer reads no registry state for it) and
   are delivered under it, so the user re-issues a request under the dedicated version to each payer; from the
   dedication the wallet issues no new request for `T` under the shared version. No funds risk: the spend key and the
   root view keys see every version. The export display shows the dedication point (block) and names the earlier
@@ -368,8 +368,9 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   `setPaymentRequest` (typed `UAPaymentRequestRecord` under `PURPOSE_PAYMENT_KEM`, anyone may send it, fee 0
   allowed, write-once in publication order, views by count, page and latest), one transaction each; a payer then
   pays with the payee's UA alone, reading both under the decryption-read rule and checking the key against its hash
-  and the record's chain word and token. Off-chain requests stay as they are: one request serves many payers and many
-  payments (no amount, no expiry) and may be public. With per-version keys a payment through a published request
+  and the record's chain word and token. The registry request has no amount or expiry. One off-chain request can
+  serve many payers and payments without expiry and may be public. See [CLI-QR-0002](CLI-QR-0002.md) for the
+  off-chain suggestion (owner 2026-12-16). With per-version keys a payment through a published request
   falls under its version; a separate receiving channel uses its own dedicated version. No circuit or
   delivery-record change (ZAP-0054, ZAP-0055, ZAP-0056, ZAP-0074, ZAP-0075, ZAP-0077, ZAP-0087, PQP-0080, PQP-0090, PQP-0092, PQP-0112,
   PQP-0114, PQP-0116, PQP-0126; both overviews' rulings 17 and 14).
@@ -446,16 +447,32 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
   a late dedication of a token with a published or pending request republishes it.
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
-  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
-  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
-  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
-  1,024-entry cap at export and import.
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`.
+  For the scope of version uniqueness across chains, see the well-formed list in
+  [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) for PQZ and
+  [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087) for Zether.
+  The carried list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.
 - **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
   version's record has landed; the point is re-read from the `UAPaymentKemSet` event, display data only.
 - **Table gaps** (call 85; review R4-X-3): a public deposit takes a payee UA alone with the hidden deposit's refusals;
   the `KemVersionDedicated` tests cover publication in both directions.
+
+Change (owner 2026-12-14; owner: yes for the rule, owner: no for the reading, controller call 297 of the PQZ spec's
+§17, the owner may override; status: SPECIFIED in PQP-0126, PQP-0116, PQP-0117, ZAP-0087, ZAP-0077, ZAP-0078; Codex
+fix re-read 3 of 2026-12-14, P-7):
+- **A shared or a full view handle fails closed** (owner: yes): when it issues a payment request, the read of that
+  chain's `paymentKemVersions` the issuance already makes decides; a listed version its bytes do not know refuses the
+  request (`KemDedicationsUnconfirmed`) until a new export, and is shown as unconfirmed for watching. This replaces,
+  for issuing, calls 76 and 81's "a listed version no entry names is shared" and R3-S-1's stated limit. Cost: after
+  a new version is published on a chain, shared and full keys stop issuing there until the user exports again. No
+  funds are at risk (privacy and bookkeeping only). Rejected: watch-only shared and full keys; a stated limit only.
+  A per-version handle is unchanged.
+- **The carried known versions** (call 297; owner: no): a shared or a full export carries `knownVersions` after its
+  entries (at most 2,048, `u64be`, strictly ascending; malformed is `Argument`); a version is known when that list or
+  a carried entry names it. The `check` domains become `-V2`; nothing was built on `-V1`. Amends call 75's wire form.
 
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-0030's Change of 2026-12-02 (NODE-GW-0003 points to it).
 
@@ -1186,7 +1203,8 @@ The move is Task 0 of the [Merkle hash plan](../superpowers/plans/2026-12-08-pqz
 with value, so no compatibility step is needed.
 
 Change (owner 2026-12-13; owner: yes; status: SPECIFIED in ZAP-0054, CTR-UA-0075, PQP-0080 and both designs' `ua-rs` and
-SDK layers; not built; the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
+SDK layers; the contract, the node and the vectors BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25d, branch
+`request-kem-hash`, UNAUDITED; the payer's check and the wallet's default not built (L3, L4); the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
 design): **a published payment request may name its key.** `UAPaymentRequestRecord` gains `bytes32 kemPkHash` after
 `kemVersion`, optional.
 - **Non-zero:** it is `keccak256(kemPk)` of the payment KEM key the request was issued for; a payer by UA accepts only
@@ -1209,3 +1227,109 @@ design): **a published payment request may name its key.** `UAPaymentRequestReco
 
 The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
 payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).
+
+Change (owner 2026-12-16; owner: yes; status: BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 task T19b, branch
+`pqz-pool-l2`, UNAUDITED): **the ASP's key is checked at the post, not at creation.** A `NAMED_ASP` pool's creation
+checks only that `aspUA` is a registered UA (`PoolConfigInvalid(6)` for zero or unregistered); before, it required a
+usable PQZ key of the token's class, which a token with its own `OFFCHAIN` key cannot meet (its scope is the token's
+address, and a key in that scope is registrable only once the token exists). `mtxPoolPostAspRoot` checks that `aspUA`
+holds a usable PQZ key of the token's class (in the token's scope where it has its own key) before its signature
+(`UAPqzHolder(ua)`). A pool whose ASP never registers that key gets no roots; ragequit still exits (PQP-0030). The one
+definition is [PQP-0038](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0038).
+
+<a id="auditor-key-before-spend"></a>
+Change (controller 2026-12-19, the PQZ pool L2 build's review, E-2; owner: no, the owner may override; status: BUILT on
+EVM, UNAUDITED): a PQZ pool withdraw reads the auditor's key before it spends. Old: the key of the epoch's auditor was
+first read at the link and at step B, after the nullifier was gone; an own-key token's first auditor is not read at
+init, and its first scoped key fixes that scope's length, so a key of another length left the payout held with no
+way to land it. New ([PQP-0026](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0026),
+[PQP-0028](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0028)): a public withdraw with the link, and step
+A wherever `auditorMode != NONE`, read the current key of the auditor of the epoch they record at the token's exact
+length, and refuse `AccountNotRegistered(auditorUA)` with nothing written. The later steps read the key as before (a
+rotation is met by re-proving); the token's init is unchanged.
+
+<a id="late-dedication-notice"></a>
+**Payment by UA after a late dedication** (clarification 2026-12-15, Z-3, calls 77, 80 and 84, owner: no,
+SPECIFIED). While republication is pending, declined or unsuccessful, the SDK bases the notice on the latest
+published request for this `(ua, family, token)` under
+[ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054). If a request is published,
+the notice names the version payers by UA use. At count zero it says that no request is published and payment
+by UA is unavailable (`AnonRequestNone`). In either case the SDK warns that anyone may land a signed pending
+request until it lands or the count passes its `seq`. The notice follows whichever request lands first.
+
+**Zether hidden deposit recovery** (2026-12-15, Z-6, Z-7, owner: no, SPECIFIED). Ordinary transfers advance
+the same sender counter as pool deposits. A log-free reader therefore needs the original counter in
+[ZAP-0010](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) to check the transfer location.
+[ZAP-0074's deposit reader](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)
+preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
+[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
+
+<a id="zether-auditor-scan"></a>
+**Zether auditor scans across key replacement** (2026-12-15, Z-11, Z-12, owner: no, SPECIFIED).
+Each `zether_anon_audit_scan` is stateless. With the auditor handle alone, read every list from position
+zero at one final block and validate the complete read under
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) before local recovery.
+A failed read fails the scan. The SDK persists no auditor cursor, pages or results and consumes no wallet
+checkpoint. Restart, interruption and key replacement all cost a full scan. Records retained for display
+live only in the local result of that call.
+
+After a successful read, a [ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)
+`Argument` applies only to the deposit or spend passed to that call. Keep the refusal at its position,
+return no recovered fields for it and continue in order. This includes a copy encrypted for a different
+auditor under [CTR-ZTH-0095](CTR-ZTH-0095.md). Never infer the reason, retry with another key or change the
+external trace. Public fields remain available. The distinct PQZ evidence and restore requirements of
+[PQP-0036](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0036) still apply to PQZ.
+
+<a id="delivery-coverage"></a>
+**Delivery coverage per payment KEM key** (2026-12-15, Z-9, Z-14, owner: no, SPECIFIED). A list cursor proves
+nothing about a key omitted from an earlier registry read. For each pool, watched UA and handle scope and tier,
+the sealed checkpoint keeps the length of the contiguous delivery prefix processed under each verified
+`(family, version, kemPkHash)`. A missing entry starts at zero. Only keys the handle can rebuild and use
+count. Coverage neither confirms a dedication nor changes issuance rights.
+
+Bind each prefix to the exact ordered delivery records tried, including their positions, referenced
+bytes and immutable inputs to the opening and acceptance checks. Keep authenticated evidence of that
+content with the checkpoint. A note root alone cannot authenticate a delivery. On a reread, compare
+against that evidence **before** skipping any trial. For every affected key, invalidate coverage
+from the first changed or unverified record onward. Start at zero if no prefix can be verified.
+Apply this also to absent keys before replacing the cached bytes, so their return cannot restore stale
+coverage. Recompute affected scan results from the accepted read and merge them by delivery identity.
+
+At each final scan, process every uncovered delivery for each usable key, including earlier whole pages when
+a key first becomes usable or returns after a gap. Do this even when the list counts, roots and epochs are
+unchanged. Apply the [replay read policy](#delivery-replay-policy) before using cached inputs.
+Never select reads by a match. Apply the same acceptance, spend and display checks as on a fresh
+scan. Commit coverage with the resulting local state only after the whole range succeeds. A completed trial
+that finds no match counts, an interrupted or failed read does not. Restart or fail over from the last committed
+checkpoint and roll coverage back with it on a reorganisation.
+
+**Storage failure (2026-12-15, Z4-24, Z-15, Z4-29, owner: no, SPECIFIED).** Stage the changed records under a fresh
+revision. Once every required item is durable, publish the checkpoint, coverage and revision together
+by compare-and-swap against the previous checkpoint. On a failed write propagate the store error by name,
+return no partial results and send nothing. A failure before publication leaves the previous revision
+in force. An error after publication can leave the new revision visible. Before retrying, even in the
+same session, read the stored checkpoint and apply the [profile anchor rule](CLI-UPR-0028.md) where
+applicable. Reconcile the in-memory cursor, coverage and local state with that complete revision,
+ignoring unpublished records. Retry only outstanding work, without duplicating results or advancing twice.
+This applies over a plain store and over [a user profile](../clients/scaas-sdk.md#pool-manifests).
+Hidden sets keep the same commit order in memory only.
+
+The two designs define their own replay inputs
+and merge keys in [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) and
+[PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092).
+
+<a id="delivery-replay-policy"></a>
+**Read policy for delivery replay** (2026-12-15, Z-13, Z-14, owner: no, SPECIFIED). Replay includes
+previously [covered deliveries](#delivery-coverage). Recheck the evidence on failover or a change
+of read policy even when the usable keys are unchanged. Count cached inputs only
+where authenticated local records bind the exact bytes, including pointed-to code, to the chain, pool,
+final block hash and sources that returned them. Apply [ARCH-POS-0015](ARCH-POS-0015.md) and
+[CLI-UAL-0031](CLI-UAL-0031.md) to the **current** endpoint list, source eligibility and agreement setting.
+The same eligible source in failover, or the same strict majority in agreement mode, must cover the
+entire read at that block, including the registry data and every replay input. Separate page majorities,
+unchanged counts and a canonical checkpoint cannot establish this.
+
+If that evidence is missing or insufficient, start a fresh read from zero under the current policy.
+Reread the complete ordered pages and all referenced bytes needed for replay together with the registry
+data, bypassing ineligible caches. Do this before decapsulation, even after restart. If the read fails,
+refuse replay without publishing results or advancing coverage or the checkpoint.

@@ -185,9 +185,19 @@ Hedera HashPack (also a seam) and the TON Connect HTTP bridge.
 <a id="signing-review"></a><a id="rendering"></a>
 
 <a id="CLI-SGN-0005"></a>**CLI-SGN-0005** — **A client never signs server-built typed data as is; it rebuilds the operation
-first.** The server supplies only the nonce, a `validUntil` inside the window and a fee within the user's `maxFee`.
-`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's, on lane
-`payLane(entryRef)` with nonce 0), `expectedToken` and `amount` (× 10^`tokenDecimals`): `from` = the account, the right
+first.** The server supplies only the nonce (none for a QR or chat `pay-request` payment,
+whose lane and nonce are the client's own), a `validUntil` inside the window and a fee within the user's `maxFee`.
+`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's; for a QR or chat
+`pay-request` the lane and nonce the client chose when it prepared the payment, by default `payLane(entryRef)` at nonce 0
+for the first payment and another lane at nonce 0 for a further one
+([lanes of a `pay-request` payment](../contracts/metatx.md#per-payment-lane)), never a server's; `checkPayment` checks
+no lane derivation and requires no particular lane, and a payment on a used lane fails on chain; one request may be
+paid several times, one confirmation and one signed payment each, a resend reusing its bytes; owner 2026-12-16,
+SPECIFIED: the built `checkPayment`, the `ua-rs` policy and the SDK's `prepare_pay` still require `payLane(entryRef)` at
+nonce 0, a later code task), `expectedToken` and `amount` (× 10^`tokenDecimals`), bound as
+the request's [token policy](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy) says (`exact` and `listed`: the token
+and amount, under `listed` those of the row the payer picked in the review, never another listed row; `free`: payee and `entryRef` only, the token the payer's choice, still pinned
+as CLI-SGN-0008 says, and the amount its confirmed choice): `from` = the account, the right
 chain, fee ≤ `maxFee` (default 0), expiry ≤ 1 day, the right type; `checkPayeeFee` likewise for a payee's fee co-signature (both paths):
 `paymentDigest` = the expected payment's digest, fee ≤ the payee's `maxFee`, to its `feeRecipient` ([CTR-MTX-0006](../contracts/metatx.md#CTR-MTX-0006)); `checkOwnerCall` accepts only a `SmartKeyAccount` `MetaTransaction` (`from` = the account itself,
 [CTR-ACC-0010](../contracts/accounts.md#CTR-ACC-0010)) whose `data` is `addKey(the key just created)` on the right
@@ -321,7 +331,7 @@ payNo, bool save, uint16 schema, bytes body)))`), `encodeMetaBody` / `decodeMeta
 invoiceNo, dueDate}`, 3 `{chainId, target, callHash}`, 4 encrypted (its length only; not decrypted here); any other schema
 refused), `payMetaWarning` (a clear `payNo` or a schema 1 or 2 body is public forever, once per payee per session),
 `buildPay` / `buildPayWithPayeeFee` / `buildPayWithTax` (the `UAMetaTransfer` of `mtxPay` / `mtxPayWithPayeeFee` /
-`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` nonce 0, `PayMeta` last in the
+`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` at nonce 0 (BUILT; for a further payment of a QR or chat `pay-request` another lane at nonce 0 the caller chose, CLI-SGN-0005, SPECIFIED), `PayMeta` last in the
 calldata) and `checkPayMeta(td, {meta, entryRef, …})` (the server's `UAMetaTransfer` must carry that `payId`, then every
 [CLI-SGN-0005](#CLI-SGN-0005) `checkPayment` check). A request whose `entryRef` differs from `metaPayId(meta)` is refused before
 anything is signed. Vectors `smartcontracts/vectors/metatx/paymeta.json`, written by forge; also read by `scaas-ua`
@@ -331,7 +341,8 @@ own `MetaOp`): `metaop.js` `checkPayMeta(op, salt, meta)` over `metaPayIdV1`, th
 `meta_pay_id` and QML `UaKinds.metaPayId(salt, meta)`, vectors `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json`.
 A body sent on chain is public forever ([CTR-MTX-0003](../contracts/metatx.md#CTR-MTX-0003)); private metadata uses schema 4.
 **TON**: a pay-meta whose payee bounces still uses up that `(payer, payId)` (its lane is spent), so a retry picks a new
-`salt` (a new `payId`).
+`salt` (a new `payId`) (BUILT; once the `ua-ton` round accepts another lane, a bounced `pay-request` payment is paid
+again on its own `payId` on another lane at nonce 0, keeping the request's commitment, PLANNED, [ton.md](../networks/ton.md)).
 
 <a id="CLI-SGN-0039"></a>**CLI-SGN-0039** — **A relay-fee payment is built for exactly one signed call, shown together with
 it, and never pays or approves the router's executor or marker.** Status: clientkeys (EVM) **BUILT** (metatx split T18;
@@ -878,6 +889,7 @@ implicit rejection, never a distinct error. `decaps` returns the 32-byte `ss`, z
 KEK; `dk` and `sk_X` never leave. So a handle is a decapsulation oracle, and a binding never exposes it to page scripts. A random KEM key is
 possible (vault label `kem:<ua>:<version>`) for an owner who wants deleting a version to bound something; nothing produces one in this
 round. The call shape: [CLI-UAL-0014](ua-libraries.md#CLI-UAL-0014). BUILT.
+The pool's payment KEM key (Change of 2026-12-02, [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054)): the same scheme-1 key pair from ZAP-0054's own seed path (its root and per-version seed, family 1 `zether-pool` or 2 `pqz-pool`), never in this key's record space; the `KemHolder` restriction is lifted for that key only, so any kind that signs `uaMessage` holds one, a Zether UA included; the chat KEM key keeps it. BUILT in `ua-rs` (`Wallet::payment_kem_key`, `wallet/kem.rs`; zether-pool L3 Task 9, `d71740420`) and clientkeys (`src/zether-pool.js`, Task 5), rows `zether-pool/derivations.json`. UNAUDITED.
 
 <a id="CLI-SGN-0044"></a>**CLI-SGN-0044** — **Seal is HPKE-like with a single-use key; a container adds the sender's signature under an off-chain
 purpose.** `seal(kemPk, purpose, aad, pt)`: `kem_encaps`, `key = HKDF-SHA256(ikm = ss, salt = empty, info = "scaas/seal/v1" ‖ u8 scheme ‖ be16
@@ -1166,7 +1178,8 @@ each version fresh, vault and backup keys name `(ua, version, pqzKeyHash)`, and 
 - A vault or backup entry is keyed by `(ua, version, pqzKeyHash)`, so two keys at one number stay apart.
 - Decoys: never a UA whose latest version is pending (stored, its proof not yet stored), `pqzDecoyCandidates`.
 - `checkPqzDebit(td, {current})`: at the current version every debit; a stale version only migrates (op 1 to the UA itself)
-  or refreshes (a burn of 0); above current none.
+  or refreshes (a burn of 0); above current none. The pool's hidden deposit (`UAPqzPoolDepositHidden`, PQP-0020) is its own
+  kind `poolDeposit`: to `POOL_SINK` only (`PoolSinkRequired`), at the current version only, never a migration.
 - The version builders refuse a replacement of version 0, a gap (`v ≠ latest + 1`), a version without version 0, and a key
   the UA already holds at another version. This replaces "one PQZ key per UA, ever" above for versions ≥ 1; version 0 stays
   write-once.

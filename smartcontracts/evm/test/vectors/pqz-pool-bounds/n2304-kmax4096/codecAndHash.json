@@ -1,0 +1,33 @@
+{
+  "codec1": {
+    "allowance": 0,
+    "bound": 186078,
+    "measured": 186078,
+    "state": 0,
+    "worst": "every coefficient q - 1, 1 v leg(s), PqzPoolStmtLib.unpack"
+  },
+  "codec2": {
+    "allowance": 0,
+    "bound": 195772,
+    "measured": 195772,
+    "state": 0,
+    "worst": "every coefficient q - 1, 2 v leg(s), PqzPoolStmtLib.unpack"
+  },
+  "hashMds": {
+    "allowance": 0,
+    "bound": 155391,
+    "measured": 155391,
+    "state": 0,
+    "worst": "mds H_5's generator row"
+  },
+  "hashP2": {
+    "allowance": 0,
+    "bound": 106744,
+    "measured": 106744,
+    "state": 0,
+    "worst": "p2 H_5's generator row"
+  },
+  "meterCost": 7,
+  "set": "n2304-kmax4096",
+  "stateInInterval": true
+}

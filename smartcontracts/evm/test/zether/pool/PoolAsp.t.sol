@@ -28,7 +28,7 @@ contract PoolAspTest is PoolAspBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// The first post's whole call (`gasTotalUsed`; bob's Zether Schnorr signature), measured. §10's estimate beside it:
     /// ≈ 0.05 M + the signature regular, ≈ 0.1 M state for the first ring slot, ≈ 0.15 M + the signature.
-    uint256 constant GAS_ASP_ROOT = 124_426;
+    uint256 constant GAS_ASP_ROOT = 124_404; // Task 25d: 124,426 -> 124,404 (the registry's dispatch)
     /// a root of an ASP tree without the note's label
     bytes32 constant OTHER_ROOT = bytes32(uint256(0xA5A5));
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {PqzPoolPermMds} from "../../src/pqz/pool/PqzPoolPermMds.sol";
+import {PqzPoolPermP2} from "../../src/pqz/pool/PqzPoolPermP2.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
@@ -22,6 +24,14 @@ import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
+import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolWithdrawLib} from "../../src/pqz/pool/PqzPoolWithdrawLib.sol";
+import {PqzPoolExitLib} from "../../src/pqz/pool/PqzPoolExitLib.sol";
+import {PqzPoolViewLib} from "../../src/pqz/pool/PqzPoolViewLib.sol";
+import {PqzPoolStmtLib} from "../../src/pqz/pool/PqzPoolStmtLib.sol";
+import {PqzPoolHashMds} from "../../src/pqz/pool/PqzPoolHashMds.sol";
+import {PqzPoolHashP2} from "../../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -37,6 +47,12 @@ import {ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {closureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
 import {kindModuleNames, deployKindModules, deployDexModules} from "../../script/KindModules.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
+import {PqzKeyVerifierStandIn} from "../governance/GovDeploy.t.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {Catalogue} from "../helpers/Catalogue.sol";
 
 /// @notice metatx-split task 6 (spec §4, R5, R6): a release's `Env.libs` is the transitive link closure of its
 ///         implementation, read from the artifacts' `linkReferences` (each library's own, recursively); and no closure
@@ -58,6 +74,14 @@ contract LinkClosureTest is Test {
         "PqzBurnLib",
         "PqzViewLib",
         "PqzWrappedLib",
+        "PqzPoolInitLib",
+        "PqzPoolDepositLib",
+        "PqzPoolWithdrawLib",
+        "PqzPoolExitLib",
+        "PqzPoolViewLib",
+        "PqzPoolStmtLib",
+        "PqzPoolHashMds",
+        "PqzPoolHashP2",
         "UARegistryCoreLib",
         "UARegistryAuxLib",
         "UARegistryRegLib",
@@ -86,6 +110,14 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzBurnLib")) return address(PqzBurnLib);
         if (h == keccak256("PqzViewLib")) return address(PqzViewLib);
         if (h == keccak256("PqzWrappedLib")) return address(PqzWrappedLib);
+        if (h == keccak256("PqzPoolInitLib")) return address(PqzPoolInitLib);
+        if (h == keccak256("PqzPoolDepositLib")) return address(PqzPoolDepositLib);
+        if (h == keccak256("PqzPoolWithdrawLib")) return address(PqzPoolWithdrawLib);
+        if (h == keccak256("PqzPoolExitLib")) return address(PqzPoolExitLib);
+        if (h == keccak256("PqzPoolViewLib")) return address(PqzPoolViewLib);
+        if (h == keccak256("PqzPoolStmtLib")) return address(PqzPoolStmtLib);
+        if (h == keccak256("PqzPoolHashMds")) return address(PqzPoolHashMds);
+        if (h == keccak256("PqzPoolHashP2")) return address(PqzPoolHashP2);
         if (h == keccak256("UARegistryCoreLib")) return address(UARegistryCoreLib);
         if (h == keccak256("UARegistryAuxLib")) return address(UARegistryAuxLib);
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
@@ -286,6 +318,73 @@ contract LinkClosureTest is Test {
         }
     }
 
+    /// pqz-pool L2 Task 27 (PQP-0004, the release pin): `DeployBase`'s release of kinds 4, 5, 12, 13 (the pool schedule in
+    /// force where the set has a pool; kind 5 by the continuation once a key is on the line) pins the release closure,
+    /// the six pool libraries and both hash libraries among it, each with its code hash, the modules (module O last)
+    /// after them; each hash library one deployment per set, the same address in the four kinds' envs.
+    function test_closure_poolRelease_kinds_4_5_12_13() public {
+        DeployHarness h = new DeployHarness();
+        h.setRegulated(true);
+        h.setComplianceAdmin(address(this));
+        h.setPqz(true, address(new PqzKeyVerifierStandIn()));
+        h.forcePq(true);
+        vm.mockCall(PqzSafety.PQZ, hex"0600000000", abi.encode(PqzSafety.SELFTEST));
+        Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
+        (OpenFactory f, string memory json) = h.deploy(ZUID, false, new SmartKeyAccountFactory(ZUID).IMPLEMENTATION());
+        address reg = vm.parseJsonAddress(json, ".ua_registry");
+        vm.mockCall(reg, abi.encodeCall(IUARegistry.uaCount, (UAKinds.PQZ_MLWE)), abi.encode(uint256(1)));
+        h.continuePqz(f, ZUID); // kind 5 at a set with a pool (a fresh line holds no key)
+        Catalogue.poolScheduleOff(was);
+        string[4] memory impls =
+            ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
+        uint8[4] memory ks = [4, 5, 12, 13];
+        address[8] memory pool = [
+            address(PqzPoolInitLib),
+            address(PqzPoolDepositLib),
+            address(PqzPoolWithdrawLib),
+            address(PqzPoolExitLib),
+            address(PqzPoolViewLib),
+            address(PqzPoolStmtLib),
+            address(PqzPoolHashMds),
+            address(PqzPoolHashP2)
+        ];
+        for (uint256 i; i < 4; ++i) {
+            IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
+            IFactoryToken.Env memory e = f.tokenEnvOf(k, 1);
+            address[] memory ms = _modulesOf(f, k);
+            _assertEnvIsClosure(impls[i], impls[i], _mods(k), ms, e);
+            string[] memory names_ = _mods(k);
+            assertTrue(_endsWith(names_[names_.length - 1], "O"), string.concat(impls[i], ": module O last"));
+            for (uint256 p; p < 8; ++p) {
+                // at the set without a pool the two hash libraries are the same code, one address, in the env twice
+                uint256 same;
+                for (uint256 q; q < 8; ++q) {
+                    if (pool[q] == pool[p]) ++same;
+                }
+                uint256 n;
+                for (uint256 j; j < e.libs.length; ++j) {
+                    if (e.libs[j] == pool[p]) {
+                        ++n;
+                        assertEq(e.libCodeHashes[j], pool[p].codehash, "the pool library's code hash");
+                    }
+                }
+                assertEq(n, same, string.concat(impls[i], ": each pool library pinned once, index ", vm.toString(p)));
+            }
+        }
+        assertGt(address(PqzPoolHashMds).code.length, 0, "the hash library deployed");
+        assertGt(address(PqzPoolHashP2).code.length, 0, "the hash library deployed");
+    }
+
+    function _endsWith(string memory s, string memory t) internal pure returns (bool) {
+        bytes memory a = bytes(s);
+        bytes memory b = bytes(t);
+        if (b.length > a.length) return false;
+        for (uint256 i; i < b.length; ++i) {
+            if (a[a.length - b.length + i] != b[i]) return false;
+        }
+        return true;
+    }
+
     function _pins(address[] memory libs) internal view returns (bytes32[] memory h) {
         h = new bytes32[](libs.length);
         for (uint256 i; i < libs.length; ++i) {
@@ -391,7 +490,9 @@ contract LinkClosureTest is Test {
     /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7) and in
     /// `ZetherPoolSpendLib` (exactly 1, -> `PoseidonBls.hash2`: the change leaf's insert, `ZetherPoolLib._insert`
     /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
-    /// same site).
+    /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
+    /// link reference; pqz-pool L2 Task 6: 0 -> 1) and in `PqzPoolDepositLib` (exactly 1, -> `PqzPoolStmtLib.noteIn`, step 2's
+    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -413,6 +514,7 @@ contract LinkClosureTest is Test {
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
+                        || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
                         ? 1
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
@@ -489,6 +591,8 @@ contract LinkClosureTest is Test {
 
     /// The index of `tag`'s first occurrence in `c[0:end]`, else `end`.
     function _before(bytes memory c, uint256 end, bytes memory tag) internal pure returns (uint256) {
+        // an empty tag cuts nothing (`PqzPoolPerm*.Z` is `hex""` at a set without a pool, n2816-kmax65536)
+        if (tag.length == 0) return end;
         for (uint256 i; i + tag.length <= end; ++i) {
             uint256 k;
             while (k < tag.length && c[i + k] == tag[k]) ++k;
@@ -513,6 +617,10 @@ contract LinkClosureTest is Test {
         // `ZetherPoolLib`'s data (Task 14): `H_pool`'s hash-to-curve DST, the store slot and the BLS12-381 modulus `p`
         // follow the code; `p`'s bytes hold 0xfe / 0xff, so the code ends before the DST
         end = _before(c, end, "SCAAS-ZETHER-POOL-SINK-V1");
+        // pqz-pool L2 Task 7: the pool's empty-subtree tables (`PqzPoolPerm*.Z`, 2,112 B each) are data after the code
+        // (`PqzPoolInitLib` pushes `z_32`), and their bytes hold 0xfe / 0xff: cut at the first exact copy of either
+        end = _before(c, end, PqzPoolPermMds.Z);
+        end = _before(c, end, PqzPoolPermP2.Z);
         // cut at the last 0xfe: assumes solc ends the runtime code with INVALID, then its data and the CBOR metadata
         while (end > 0 && c[end - 1] != 0xfe) --end;
         for (uint256 i; i < end; ++i) {

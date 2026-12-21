@@ -101,6 +101,11 @@ pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"], op
 # ua-rs-sign T14: feature `zether` (spec §10.1): the Zether prover (BLS12-381 only; its legacy `bn254` feature stays off). Every
 # proof, transcript and encryption stays there; ua-rs adds key custody (the conf key `x` in the wallet's arena) and the ABI.
 zether-prover = { path = "../zether-prover", default-features = false, optional = true }
+# zether-pool L3 Task 1 (ZAP-0074 "Arkworks majors"): the Zether pool prover (clients/zether-prover/pool/, Jellyfish PLONK on
+# arkworks 0.5) beside zether-prover (arkworks 0.6); the two exchange bytes only, no arkworks type of either reaches the pool
+# facade's surface (src/facade/zether_pool/). Default features off; its `test-hooks` (the seeded SRS, the fixed seeds, the
+# forged fixtures) never in a product build (scripts/check_test_features.py). Its git sources are its deny.toml's.
+zether-pool = { path = "../zether-prover/pool", default-features = false, optional = true }
 
 # ua-rs-sign T15: feature `pqz` (spec §10.2): the PQZ prover side of pqz-core (`pqz-ffi` feature `prove`, the Rust PQZL backend
 # `pqzl-rust`, no C core; PQZH (Ligero) at every set that has it). Every proof, statement, transcript and encryption stays there;
@@ -132,6 +137,8 @@ js-sys = { version = "0.3.107", optional = true }
 # `signers` as before). `zether` (T14: zether-prover) and `pqz` (T15: pqz-ffi) imply `wallet`; `pqz-set-*`: exactly one
 # with `pqz` (src/facade/pqz.rs refuses to compile otherwise). `vectors`: test-only entry points (secrets through hooks), never in a release build.
 # `vectors` also keeps the facades' raw decrypt commands and zether-prover's `hazmat` (ARCH-POS-0013, T15c: never in a release build).
+# `vectors` also turns on the pool crate's `test-hooks` (zether-pool L3 Task 15: the seeded test string's keys, the entry rows'
+# fixed seeds; never in a release build).
 # `mlock` on by default for native builds (owner 2026-11-06, superseding MD-5's list); off Unix it compiles out (no libc).
 default = [
   "wallet",
@@ -177,13 +184,13 @@ wallet = [
   "ml-dsa/zeroize",
   "slh-dsa/zeroize",
 ]
-zether = ["wallet", "dep:zether-prover"]
+zether = ["wallet", "dep:zether-prover", "dep:zether-pool"]
 pqz = ["wallet", "dep:pqz-ffi", "dep:subtle"]
 pqz-set-n2048-kmax1024 = ["pqz-ffi?/set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["pqz-ffi?/set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["pqz-ffi?/set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["pqz-ffi?/set-n2816-kmax65536"]
-vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat"]
+vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat", "zether-pool?/test-hooks"]
 # T10: the arena's chunks `mlock`ed and no-dump (Linux, Android), best effort, reported by `Wallet::memory_protection` and
 # `ProfileKeys::memory_protection`; a no-op off Unix (wasm32: compiled out). It locks the arena of `wallet` or `key-handles`,
 # whichever the build has (owner 2026-11-27, user-profiles O15: was `["wallet", "dep:libc"]`; every dependent that enables it
@@ -305,6 +312,11 @@ required-features = ["wallet"]
 name = "wallet_pq"
 required-features = ["wallet"]
 
+# verifier-pq-sign Task 0a (Q16): the per-key ML-DSA signer (its wipe checks need `vectors`)
+[[test]]
+name = "mldsa_signer"
+required-features = ["wallet"]
+
 [[test]]
 name = "wallet_pairing"
 required-features = ["wallet"]
@@ -408,6 +420,125 @@ required-features = ["zether"]
 name = "facade_zether_state"
 required-features = ["zether"]
 
+# zether-pool L3 (plan 2026-12-09-zether-anonymity-l3): the pool facade (src/facade/zether_pool/)
+[[test]]
+name = "zether_pool_derive"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_payment_kem"
+required-features = ["zether"]
+
+[[test]]
+name = "registration_entries"
+required-features = ["wallet"]
+
+[[test]]
+name = "zether_pool_link"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_tree"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_typed"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_keys"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_ragequit"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_wire"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_delivery"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_published"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_view"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_issue"
+required-features = ["zether"]
+
+[[test]]
+name = "zether_pool_custody"
+required-features = ["zether"]
+
+# zether-pool L3 Task 16 (2/3): the public deposit's checked call (a native EVM key among its signers: `fam-evm`)
+[[test]]
+name = "zether_pool_deposit"
+required-features = ["zether", "fam-evm"]
+
+# zether-pool L3 Task 16 (3/3): the hidden deposit's checked call (the payee's request built by a secp256k1 UA key, as the
+# public deposit's test: `fam-evm`; the proving tests under `vectors`)
+[[test]]
+name = "zether_pool_deposit_hidden"
+required-features = ["zether", "fam-evm"]
+
+# zether-pool L3 Task 17 (1/2): the withdraws' proving path, the L2 withdraw rows reproduced (under `vectors` only)
+[[test]]
+name = "zether_pool_withdraw"
+required-features = ["zether", "vectors"]
+
+# zether-pool L3 Task 18: the ragequit and the cooperative exit's owner proof, the L2 ragequit rows reproduced (under
+# `vectors` only; a native EVM key among the signers: `fam-evm`)
+[[test]]
+name = "zether_pool_ragequit_exit"
+required-features = ["zether", "vectors", "fam-evm"]
+
+# zether-pool L3 Task 19: the remaining signatures and ZAP-0075's display table (a native EVM key among the signers)
+[[test]]
+name = "zether_pool_display"
+required-features = ["zether", "fam-evm"]
+
+# zether-pool L3 Task 21: poolScan, poolImport and the payer's resend over state.json (the seal of a note for another
+# owner word and the resend's fixed draws under `vectors`)
+[[test]]
+name = "zether_pool_scan"
+required-features = ["zether"]
+
+# zether-pool L3 Task 22: poolRecover over state.json (a native EVM key among the seeds' handles: `fam-evm`)
+[[test]]
+name = "zether_pool_recover"
+required-features = ["zether", "fam-evm"]
+
+# zether-pool L3 Task 23: zetherPoolLinkRead over state.json on the writer's auditor keys (`vectors_from_secret`)
+[[test]]
+name = "zether_pool_link_read"
+required-features = ["zether", "vectors"]
+
+[[test]]
+name = "zether_pool_no_io"
+required-features = ["zether"]
+
+# zether-pool L3 Task 24: the pool's command door
+[[test]]
+name = "zether_pool_cmd"
+required-features = ["zether"]
+
+# zether-pool L3 Task 24: the closed surface and the signing routes
+[[test]]
+name = "zether_pool_surface"
+required-features = ["zether"]
+
+# zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
+[[test]]
+name = "zether_pool_routes"
+required-features = ["zether", "fam-evm"]
+
 # ua-rs-sign T12 follow-ups (owner 2026-11-06): the link seal of the existing device, the members JSON cap
 [[test]]
 name = "wallet_link"
@@ -472,6 +603,17 @@ required-features = ["vectors", "pqz", "zether"]
 [[example]]
 name = "fam_size"
 required-features = ["wallet"]
+
+# zether-pool L3 Task 1: the pool's size probe (runs/2026-12-09-zether-pool-l3-baseline.txt), release build, no test feature
+[[example]]
+name = "zether_pool_size"
+required-features = ["zether"]
+
+# zether-pool L3 Task 20: the prover of smartcontracts/vectors/zether-pool/state.json's histories, called by the forge writer
+# through vm.ffi (test-only: the `vectors` entry points, the test string's keys)
+[[example]]
+name = "zether_pool_history"
+required-features = ["zether", "vectors", "signers"]
 
 [[example]]
 name = "ua_bench"

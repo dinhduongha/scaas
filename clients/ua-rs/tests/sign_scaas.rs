@@ -103,7 +103,9 @@ fn native_key_signs_the_rows_digest() {
 
 /// Review S-6 (zether-pool L2): the token checks the four pool structs through the registry under `zether-pool`
 /// (`requireAuthorized`), so a native key's bare-digest signature is refused on chain; `sign_scaas` refuses them for a native
-/// key (`Argument`, nothing signed) as it refuses `AuditorConsent`. A UA key signs each under `zether-pool` (the control).
+/// key (`Argument`, nothing signed) as it refuses `AuditorConsent`. zether-pool L3 Task 16 (U-6) moved the UA key's row:
+/// old, a UA key signed each under `zether-pool`; new, a UA key is refused too (only the pool's checked calls sign them), and
+/// `ua_sig` refuses the pool's purpose. The control: the same keys sign `UACancelNonce`.
 #[test]
 fn native_key_refuses_the_pool_structs() {
     let (_w, n) = native();
@@ -131,19 +133,35 @@ fn native_key_refuses_the_pool_structs() {
             Error::Argument,
             "{name}: a native key"
         );
-        let want = ua_sig(
-            &key,
-            None,
-            &purpose_tag("zether-pool").unwrap(),
-            &td.digest().unwrap(),
-        )
-        .unwrap();
         assert_eq!(
-            sign_scaas(&key, &td, op(&r, name, &r.message)).unwrap(),
-            want,
-            "{name}: a UA key under zether-pool"
+            ua_sig(
+                &key,
+                None,
+                &purpose_tag("zether-pool").unwrap(),
+                &td.digest().unwrap(),
+            )
+            .unwrap_err(),
+            Error::Argument,
+            "{name}: ua_sig under zether-pool"
+        );
+        assert_eq!(
+            sign_scaas(&key, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a UA key"
         );
     }
+    let r = row("UACancelNonce", "token");
+    let td = scaas_typed_data(
+        "UACancelNonce",
+        Some("SCaaS MetaToken"),
+        &r.contract,
+        r.chain_id,
+        &r.uid,
+        &r.message,
+    )
+    .unwrap();
+    assert!(sign_scaas(&n, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
+    assert!(sign_scaas(&key, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
 }
 
 #[test]

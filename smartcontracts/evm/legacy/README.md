@@ -460,3 +460,16 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   dev EOA; keccak `0xb1b6e85f…3fc663c6`, CREATE2 address `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`), before the owner's
   rebuild of 2026-12-03 with the first admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (CTR-GOV-25's Change of
   2026-12-03; owner: backup, not delete). The SCaaS testnet genesis still carries this vault until its next reset. Not built.
+- `fndsa-precompile/`: the Draft ML-DSA probe and the verify-only carry of a later generation (`DeployBase`'s Draft probe
+  and `gen_verify_only` carry, `pq_verifiers.py`'s `verify-only` and `differential`, the `deploy.sh evm` chain step under
+  `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
+  (`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`, FP-16; pool L2 plan Task U2); and the ML-DSA probe and the
+  handed-in `MLDSA<x>_VERIFIER` path that FP-9's one decider replaced (Task U3); `pq_verifiers.py`'s own KAT probe,
+  candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`); the matrix's
+  resolution by position and the standalone e2e's fixed ML-DSA addresses (Task U5, FP-11 / FP-13, `u5/` at `106997255`). Not
+  built.
+- `pools-unbuilt/`: `IFactoryToken.sol` as it stood at `4cff78657`, the last commit carrying the free function
+  `requirePoolsUnbuilt` (PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool). It has
+  had no caller since both pools were built (zether-pool L2 T14 `bacf66124`, pqz-pool L2 T6 `0f68ffadd`): each token's
+  init now checks its pool field itself (`PqzStateLib.init`, `ZetherPoolLib.init`, `PqzPoolInitLib.resolve`). Removed from
+  `src/` on the owner's word (backup, not delete); the removal leaves every contract's bytecode unchanged. Not built.

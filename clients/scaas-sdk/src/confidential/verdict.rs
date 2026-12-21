@@ -5,8 +5,8 @@
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
 //! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the SDK's clock, and its signer: the
 //! verifier UA's registry record read at the same block by the same rules as the words it serves (R1 to R4, owner 2026-11-19,
-//! T16-c), its key the signature's, `UA(key)` the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)`
-//! verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
+//! T16-c), its key the signature's (a stored kind's, `mldsa65` among them, the record's with empty `keyData`, Q15), `UA(key)`
+//! the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)` verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
 //!
 //! A native-id verifier (an EOA, `UAKinds.inNativeSpace`) signs the registry's `uaAuthDigest(verifier, pqz-verdict, digest)`
 //! (`UARegistry._native`): its code read at the same block must be empty (an account with code answers ERC-1271 by a call, not
@@ -320,14 +320,26 @@ fn checked(
         return (!refused).then(|| json!({"pqzVerdict": v, "sig": {"keyData": "0x", "signature": hex(&sig), "members": []}}));
     }
     let kind = u16::from_be_bytes([x.record[30], x.record[31]]);
-    if kind == 0 || x.key_code.split_first() != Some((&0, key_data.as_slice())) {
+    if kind == 0 {
         return None;
     }
-    if scaas_ua::derive_ua(kind, &key_data, false).ok()? != x.verifier {
+    // Q15 (`UARegistry._derived`, CTR-UA-0017): a stored kind's key is its record's and its `keyData` empty, attached so;
+    // any other kind's key data is the record's key
+    let key = if scaas_ua::wallet::stored_kind(kind) {
+        if !key_data.is_empty() {
+            return None;
+        }
+        x.key_code.strip_prefix(&[0])?.to_vec()
+    } else if x.key_code.split_first() == Some((&0, key_data.as_slice())) {
+        key_data.clone()
+    } else {
+        return None;
+    };
+    if scaas_ua::derive_ua(kind, &key, false).ok()? != x.verifier {
         return None;
     }
     let msg = scaas_ua::ua_message(kind, &purpose, &digest).ok()?;
-    if !scaas_ua::verify::verify(kind, &key_data, &msg, &sig, false, false) {
+    if !scaas_ua::verify::verify(kind, &key, &msg, &sig, false, false) {
         return None;
     }
     Some(

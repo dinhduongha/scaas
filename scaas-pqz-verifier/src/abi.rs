@@ -185,6 +185,12 @@ alloy::sol! {
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
     }
 
+    /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`);
+    /// a verify-only verifier's key form, 1 for the holder's cache (`IUAVerifier.KEY_FORM`, re-review FR1-1).
+    interface IUAVerifyOnlyVerifier {
+        function PRECOMPILE() external view returns (address);
+        function KEY_FORM() external view returns (uint8);
+    }
     interface IUARegistry {
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzKeyAt(bytes32 ua, uint64 version) external view returns (address ptr, bytes32 pqzPopHash, bool proven);
@@ -192,6 +198,13 @@ alloy::sol! {
         function pqzKeySigOf(bytes32 ua, uint64 version) external view returns (bytes);
         function keyOwner(bytes32 keyHash) external view returns (bytes32);
         function kindOf(bytes32 ua) external view returns (uint16);
+        // verifier-pq-sign Task 4 (Q11): the verifier's own record at start
+        function keyOf(bytes32 ua) external view returns (bytes);
+        function verifierOf(uint16 kind) external view returns (address);
+        function expandedKeyOf(bytes32 ua) external view returns (address[3]);
+        // review CX-3: the generation holding the record, and whether this one verifies the kind for it (`requireAuthorized`)
+        function holderOf(bytes32 ua) external view returns (address holder, uint16 kind, address pqzHome);
+        function verifyOnly(uint16 kind) external view returns (bool);
         function registrationOf(bytes32 ua) external view
             returns (uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop);
         function portableRecordDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash)

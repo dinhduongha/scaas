@@ -117,12 +117,23 @@ SDK's generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012
 `clients/scaas-sdk/tests/binding.rs`'s Rust-only list, which that test enforces.
 
 What CLI-SDK-0012 already fixes holds for the pool's calls unchanged: named records, secrets only as `SecretBytes`
-(for the pool, a view key's bytes), a refusal as its code, the load check, no binding written by hand. The signer
-wrappers' part is PQP-0115's: every wrapper adds the pool's builders, digests and signing calls beside its PQZ calls
-and reads PQP-0119's rows in its test, and an app reaches the pool through the SDK's bindings, never through a
-wrapper. Whether a browser can run a pool proof is not claimed here: the JS binding has no wasm threads
+(for the pool, a view key's bytes), a refusal as its code, the load check, no binding written by hand.
+
+Seven signer wrappers, including `ua-dart-frb`, add the pool's builders, digests and signing calls beside
+their PQZ calls and test them against PQP-0119's rows. Under [PQP-0115's Change of 2026-12-14](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115),
+`ua-dart` holds no secret, never signs and offers only public struct builders, digests and display checks.
+It reads their test rows itself and records `no entry point` with the `ua-dart-frb` reader for every other
+pool operation. On native platforms `ua-dart-frb` signs in Rust through `ua-rs`. An app reaches the pool
+through the SDK's bindings, never through a wrapper.
+Whether a browser can run a pool proof is not claimed here: the JS binding has no wasm threads
 (`clients/scaas-sdk/src/wasm.rs` refuses `atomics`), and the web build is PLANNED with
 [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
+
+**Browser custody.** Before enabling the PQZ pool in the JS binding, pass §28.11's browser test against
+[CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody) and [PQP-0115's web rule](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115).
+The pool runs through `ua-rs` compiled to wasm for JS and for Dart through `dart:js_interop`. Use the SDK's
+sealed transfer for PQP-0126's confirmed export to a watching device. Each device holds its own opaque
+handle and computes its own `check`. This test applies regardless of the open question about proving time.
 
 ### 28.11 Tests (SPECIFIED)
 
@@ -139,7 +150,8 @@ Each negative has its positive control and is run once with its guard removed, t
 | The ASP lists' files | `tests/cli.rs` | a missing file is not `FileUnreadable`, or an oversized one not `FileTooLarge` with nothing of it parsed; a missing, an oversized or a malformed newer list beside a valid older one, each in its own case, stops the scan or does not print "spendable using an older root" with its line for the note the older list includes (the malformed one also the SDK's `AspListRefused`); the same three with no usable older list do not print "no verified witness" (a valid newer list as the control; review P-7, round-3 reread P3-4) |
 | The registration's review | `tests/cli.rs` | `prepare_register` is called before the answer; answered `n`, a signature is made, anything is sent, or the detail is not "nothing was signed or sent" (`y` as the control); a write `prepare_register` returns was not printed with its quote before that answer, each in its own case: a `cacheExpandedKey` part, a `setKemKey` fill, `storePqzPop`, a `setPaymentKemKey` (one `register` as the control); the value `prepare_register` receives is not the one printed, or a signed write differs from its printed payload outside the signature bytes, `pqzPopHash` included, under a prover whose two runs differ; `y` at the review and `n` at the first write prints "nothing was signed", or sends; a later write answered `n` loses an earlier write's operation id and state, or sends the declined write; with no family listed by the registry the detail names a payment KEM record as signed (one carried family, counted 1, as the control); a write refused by its simulation after the review is sent, or ends without the registration's detail; in a session `account submit-registry-write` answered `n`, on the first handle and on a later one, prints the shared detail; in a session a quote refused on the first handle, and on a later one, prints its code without the registration's detail (a successful quote as the control); a request made before a write's answer carries a signature byte (the request after `y` as the control); a registration of the KEM fill alone names a signature in its detail (round-6 rereads P6-2, P6-5, Z6-1; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; round-3 rereads P3-1, Z3-3's twin) |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs; `Account::review_register` or its blocking twin is missing, or the unsigned registration is not a bound object beside `RegistryWrite` (round-4 reread P4-3) |
-| Each wrapper reads the pool's rows | each `ua-*` test (PQP-0115) | a wrapper offers a pool entry point and its test reads no row of PQP-0119 for it |
+| Each wrapper reads the pool's rows | each `ua-*` test (PQP-0115) | a required entry point or its reader of PQP-0119 is missing, `ua-dart` exposes a signing call, or the `ua-dart-frb` signature fails to verify over the digest built by `ua-dart` |
+| Browser custody | `clients/scaas-sdk/bindings/js/run.sh` and `test/smoke.test.mjs` | export exposes plaintext, two fresh wasm instances cannot transfer and import a confirmed key with matching, independently computed checks, import accepts raw bytes or a foreign or generic handle, or either copy call exposes or changes a pool secret or fails on an ordinary secret. Automatically reject any production export that exposes secret memory and retain the zeroization test in a separate test build |
 
 ### 28.12 Open, for the owner
 
@@ -159,9 +171,9 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    "The ASP lists". The handoffs and the dedications keep their `EXCLUDED` rows while the rest stays open.
 4. **The view key's file**: PQP-0122 creates it new and refuses an existing path and a symlink (review P-1). Should
    an explicit option allow overwriting an existing file?
-5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
-   `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests
-   and signing calls. All eight, or only the wrappers that offer PQZ calls today? **Answered** (owner 2026-12-09, Q3;
-   PQP-0115's Change): all eight, `ua-dart` in Dart.
+5. **The wrappers without PQZ key code.** Which wrappers cover the pool? **Answered** (owner 2026-12-09
+   and 2026-12-14). All eight, with the `ua-dart` exception in §28.10.
 6. **The browser.** No figure exists for a pool proof on wasm32 without threads. Measure with the L4 build, or leave
-   the pool out of the web build until bridge mode?
+   the pool out of the web build until bridge mode? **Answered in part** (owner 2026-12-14).
+   §28.10 applies PQP-0115's web rule to the SDK binding. Proving time and when to include the pool
+   in the web build remain open.

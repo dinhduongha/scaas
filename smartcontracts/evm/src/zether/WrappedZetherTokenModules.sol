@@ -14,7 +14,6 @@ import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "../metatx/MtxPipelineLib.sol";
 import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "./ITransferDisclosure.sol";

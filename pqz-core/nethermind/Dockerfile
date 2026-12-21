@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # (the frontend pinned by digest like every image below, review S-3; the 1.29 the pinned builds resolved. Review by 2026-12-31.)
 # P6f D13: scaas/nethermind-pqz:2.2.0-pqz<n> = the pinned Nethermind 2.2.0 image + /nethermind/plugins/{Nethermind.Pqz.dll,
-# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
-#   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET, no prove, no test-hooks)
+# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt,
+# LICENSE-{aerie,akita}-{MIT,APACHE}.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
+#   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET + fndsa-multi, no prove, no test-hooks)
 # ARG PQZ_SET (default n2304-kmax4096, pqz-ffi's default set): the parameter set of the library and of the plugin
 # (-p:PqzSet; SelfTest.cs holds each set's reviewed library hash; review R4-C3 / part b of the R0 review fix)
 #   node  - the node image (default)
@@ -49,6 +50,10 @@ COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
 COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
 COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero
 COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
+# fndsa512-multi (plan 2026-12-13-fndsa-multi-l01 Task 13b): the crate pqz-ffi's feature fndsa-multi builds (its Aerie
+# and Akita come with vendor/ below), and the vector file ffi/build.rs reads OP_SELFTEST's kat-1 from
+COPY --from=ffisrc /pqz-core/fndsa-multi pqz-core/fndsa-multi
+COPY --from=ffisrc /smartcontracts/vectors/fndsa-multi/vectors.json smartcontracts/vectors/fndsa-multi/
 # the self-test's compiled-in REGISTER proofs (ffi/build.rs): every set's proof_<sys>.json (the context's allowlist,
 # Dockerfile.dockerignore; n2048-kmax1024's at the top of smartcontracts/vectors/pqz/)
 COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
@@ -67,7 +72,7 @@ RUN sh scripts/vendor.sh check core
 FROM rust AS ffi
 ARG PQZ_SET
 # the falcon-rs licence ships beside the library (vendor/falcon-rs-0.4.0/LICENSE = vendor/falcon-rs-0.3.1/LICENSE, MIT)
-RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET} \
+RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET},fndsa-multi \
  && mkdir /out && cp target/release/libpqz_ffi.so /out/ \
  && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE \
  && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt \
@@ -117,6 +122,12 @@ COPY pqz-core/nethermind/NOTICE-pqz.txt /nethermind/plugins/
 COPY pqz-core/NOTICE /nethermind/plugins/NOTICE-pqz-core.txt
 COPY pqz-core/pqzl/lazer/LICENSE /nethermind/plugins/LICENSE-lazer.txt
 COPY --from=ffi /out/LICENSE-falcon-rs.txt /nethermind/plugins/
+# Aerie and Akita, linked into the library by the feature fndsa-multi: both licences of each, from the vendored trees the
+# rust stage checked (review B-4)
+COPY --from=ffisrc /vendor/aerie-49b6c21/LICENSE-MIT /nethermind/plugins/LICENSE-aerie-MIT.txt
+COPY --from=ffisrc /vendor/aerie-49b6c21/LICENSE-APACHE /nethermind/plugins/LICENSE-aerie-APACHE.txt
+COPY --from=ffisrc /vendor/akita-e023b6a/LICENSE-MIT /nethermind/plugins/LICENSE-akita-MIT.txt
+COPY --from=ffisrc /vendor/akita-e023b6a/LICENSE-APACHE /nethermind/plugins/LICENSE-akita-APACHE.txt
 RUN echo "${FFI_SHA256}  /nethermind/plugins/libpqz_ffi.so" | sha256sum -c -
 RUN echo "${SELFTEST}" | grep -Eqx '[0-9a-f]{64}' || { echo "SELFTEST build arg missing or not 64 hex digits" >&2; exit 1; }
 LABEL scaas.pqz.commit="${COMMIT}" \
@@ -133,6 +144,8 @@ ARG PQZ_SET
 COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
 COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl /opt/pqz-calibrate/data/
+# FNDSA_MULTI's calibration corpus (plan 2026-12-13-fndsa-multi-l01 Task 14): k<k>/*.bin, 33 inputs per k = 3 .. 9
+COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/fndsa-multi /opt/pqz-calibrate/data/fndsa-multi
 # the PQ verify rows (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of
 # verify.json and the ML-DSA rows of mldsa_rows.mjs, the same for every set
 COPY smartcontracts/vectors/fndsa/verify.json pqz-core/nethermind/mldsa-rows.json /opt/pqz-calibrate/data/

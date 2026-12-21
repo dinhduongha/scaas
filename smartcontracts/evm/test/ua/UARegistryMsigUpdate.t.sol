@@ -1134,7 +1134,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
 
     /// Row 12's debit bound: caps chosen from this set's `PQZ_DEBIT_MIN_GAS` so that 2-of-3 passes and 3-of-3 does not.
     function test_refusedDebitBound() public {
-        uint256 room = uint256(txCap) - PqzSet.PQZ_DEBIT_MIN_GAS; // what the authorization may take
+        uint256 room = uint256(txCap) - PqzSet.PQZ_DEBIT_MIN_GAS - PqzSet.PQZ_DEBIT_RETENTION_GAS; // what the authorization may take
         uint64 cap = uint64(room * 63 / 64 / 3 + 50_000); // three such signers exceed it; two do not
         UARegistry x =
             _deploy(REG_X, keccak256("chain x"), address(0), false, 3 * cap + 300_000, address(0), true, _cfgsMl(cap));

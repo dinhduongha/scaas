@@ -2895,10 +2895,10 @@ pub(crate) mod tests {
     const PSID: B256 = B256::repeat_byte(0x9d);
     const BINDING: B256 = B256::repeat_byte(0xb1);
     const STATEMENT: [u8; 40] = [0x5a; 40];
-    /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the four statement views (the forge
+    /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the five statement views (the forge
     /// artifact's selectors, pinned in `pqz::tests::views_are_the_contracts`).
     // group 3h T59: the four statement views after `ownTag` (pqz.rs `views_are_the_contracts`)
-    const PQZ_VIEWS: [[u8; 4]; 7] = [
+    const PQZ_VIEWS: [[u8; 4]; 8] = [
         [0xdc, 0x59, 0xc6, 0x6e],
         [0x1f, 0x3b, 0x28, 0xf2],
         [0x35, 0xad, 0x08, 0xaa],
@@ -2906,6 +2906,7 @@ pub(crate) mod tests {
         [0x8a, 0x21, 0x61, 0xba],
         [0xda, 0x8c, 0x9e, 0xed],
         [0x8e, 0x4c, 0xcf, 0x2e],
+        [0xfe, 0x15, 0x70, 0x8b],
     ];
     const PQZ_KEY0: Address = Address::repeat_byte(0xe0);
     const PQZ_KEY1: Address = Address::repeat_byte(0xe1);
@@ -3194,6 +3195,18 @@ pub(crate) mod tests {
                                     _ => alloy::sol_types::SolError::abi_encode(&crate::abi::IUALedger::UAUnauthorized { ua }),
                                 };
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
+                            }
+                            // Task 25d: the registry's `kemPkHash` check, on the calldata: a non-zero word other than
+                            // the version's stored hash (here `0x44…`) is `UAPaymentRequestKey`; anything else lands
+                            Some("pay_key") => {
+                                use crate::abi::IUARegistry as R;
+                                let c = R::setPaymentRequestCall::abi_decode(&alloy::hex::decode(&input[2..]).unwrap()).unwrap();
+                                if c.kemPkHash.is_zero() || c.kemPkHash == B256::repeat_byte(0x44) {
+                                    Ok(word(U256::from(1)))
+                                } else {
+                                    let data = R::UAPaymentRequestKey { kemPkHash: c.kemPkHash };
+                                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
+                                }
                             }
                             Some("verify_gas") => {
                                 let data = crate::abi::IUALedger::UAVerifyGas {};
@@ -4569,6 +4582,7 @@ pub(crate) mod tests {
                     token: Address::repeat_byte(0x70),
                     seq: 5,
                     kemVersion: 1,
+                    kemPkHash: B256::ZERO,
                     k: 7,
                     aK: vec![1u8; 64].into(),
                     sig: sig(),
@@ -4777,6 +4791,84 @@ pub(crate) mod tests {
                 rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
                 "{name}: zero sends, no simulation"
             );
+        }
+    }
+
+    /// Task 25d (ZAP-0054 `kemPkHash`): the request's job names `kemPkHash` always; absent, it is refused at intake
+    /// `BAD_PAYLOAD: args.kemPkHash: missing`, `dead`, nothing simulated or sent, beside the same job with the zero word
+    /// written out, sent (the control). Review L-4: a non-zero word another version's is refused by the registry's
+    /// simulation, `UAPaymentRequestKey` by name (the class rule's wait), zero sends; the version's hash is sent (the control).
+    #[tokio::test]
+    async fn payment_request_kem_pk_hash() {
+        use crate::abi::IUARegistry as R;
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        let data = payment_writes()[1].1.clone();
+        assert_eq!(data[..4], R::setPaymentRequestCall::SELECTOR);
+        for absent in [true, false] {
+            let mut job = call_job(9, reg, data.clone());
+            let args = job["op"]["args"].as_object_mut().unwrap();
+            assert_eq!(
+                args["kemPkHash"],
+                json!(format!("{:#x}", B256::ZERO)),
+                "the zero word written out"
+            );
+            if absent {
+                args.remove("kemPkHash");
+            }
+            let e = Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            let rpc = rpc.lock().unwrap();
+            if absent {
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "dead"
+                        && r[0].1.contains("BAD_PAYLOAD: args.kemPkHash: missing"),
+                    "absent: {r:?}"
+                );
+                assert!(
+                    rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                    "absent: zero sends, no simulation"
+                );
+            } else {
+                assert_eq!(r.last().unwrap().0, "broadcast", "zero: {r:?}");
+                assert_eq!(rpc.sent.len(), 1, "zero: sent");
+            }
+        }
+        for (h, sent) in [
+            (B256::repeat_byte(0x55), false),
+            (B256::repeat_byte(0x44), true),
+        ] {
+            let mut c = R::setPaymentRequestCall::abi_decode(&data).unwrap();
+            c.kemPkHash = h;
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("pay_key"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, c.abi_encode())], cfg).await;
+            let rpc = rpc.lock().unwrap();
+            if sent {
+                assert_eq!(
+                    r.last().unwrap().0,
+                    "broadcast",
+                    "the version's hash: {r:?}"
+                );
+                assert_eq!(rpc.sent.len(), 1, "the version's hash: sent");
+            } else {
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "queued"
+                        && r[0]
+                            .1
+                            .starts_with("PAYMENT_WRITE_REFUSED: UAPaymentRequestKey("),
+                    "another version's: {r:?}"
+                );
+                assert!(rpc.sent.is_empty(), "another version's: zero sends");
+            }
         }
     }
 
@@ -5733,8 +5825,9 @@ pub(crate) mod tests {
         // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 140, the router's two pool exclusions
         // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
         // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`; T23: -> 144, `ZetherPoolAspRoot`
+        // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
         assert_eq!(
-            n, 144,
+            n, 145,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }
@@ -7241,7 +7334,8 @@ pub(crate) mod tests {
         // test_ua_portable_writeSelectorsPinned, `setPaymentKemKey` / `setPaymentRequest` in PaymentKem / PaymentRequest)
         assert_eq!(registerBlsMultiCall::SELECTOR, [0x8a, 0xf5, 0xd8, 0x00]);
         assert_eq!(setPaymentKemKeyCall::SELECTOR, [0x3c, 0xbc, 0x8a, 0x46]);
-        assert_eq!(setPaymentRequestCall::SELECTOR, [0x55, 0x90, 0x49, 0x83]);
+        // Task 25d (`kemPkHash`): 0x55904983 -> 0xd25ec809
+        assert_eq!(setPaymentRequestCall::SELECTOR, [0xd2, 0x5e, 0xc8, 0x09]);
         // group 3g (KV-1): the versioned entries, the contract's pins (test_ua_portable_writeSelectorsPinned): 0x7fac161a -> 0x9f7be2a3,
         // 0x0052c1b5 -> 0xbd97b6a1
         assert_eq!(storePqzPopCall::SELECTOR, [0x9f, 0x7b, 0xe2, 0xa3]);
@@ -8623,13 +8717,16 @@ pub(crate) mod tests {
         }
     }
 
-    /// A PQZ op 1 job (group 3g) from typed_ops.json's `UAPqzTransferSingle` row, its subject a derived UA (no local signature
-    /// check), on `TOKEN`.
+    /// A PQZ op 1 job (group 3g): [`pqz_job_of`] `UAPqzTransferSingle`.
     fn pqz_job(id: i64) -> Value {
+        pqz_job_of("UAPqzTransferSingle", id)
+    }
+
+    /// A PQZ debit job from typed_ops.json's row `name`, its subject a derived UA (no local signature check), on `TOKEN`.
+    fn pqz_job_of(name: &str, id: i64) -> Value {
         let v = crate::typed::testkit::vectors();
-        let row = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz");
-        let (env, mut args, sig) =
-            crate::typed::testkit::split(row, "UAPqzTransferSingle", "pqz", &v);
+        let row = crate::typed::testkit::row_of(name, "pqz");
+        let (env, mut args, sig) = crate::typed::testkit::split(row, name, "pqz", &v);
         let mut env = env.unwrap();
         env["from"] = json!(format!("{:#x}", B256::repeat_byte(0xab)));
         // round 3t: the proved fee word, the fake statement's word 256 (it is 40 bytes: 0)
@@ -10273,6 +10370,29 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    /// Review C-1 (PQP-0020, PQP-0061): every debit row of the table is filled on an `OFFCHAIN` token, the pool's hidden deposit
+    /// included: the statement is asked of the row's own view, and the job's verdict is rebuilt and sent last. A row with no
+    /// view ended the whole node (a panic on the lane).
+    #[tokio::test]
+    async fn every_debit_row_is_filled_on_an_offchain_token() {
+        let until = now() + 600;
+        for name in crate::typed::testkit::pqz_debits() {
+            let j = with_verdict(pqz_job_of(name, 7), verdict_json(2, until, 0x7e));
+            let (r, rpc) = outcomes(offchain(), vec![j], |_| {}).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "{name}: {r:?}");
+            let e = rpc.lock().unwrap();
+            let view = crate::pqz::statement_view(name).expect(name);
+            let sel = alloy::primitives::keccak256(view.as_bytes());
+            assert!(
+                e.views.iter().any(|i| i[..4] == sel[..4]),
+                "{name}: its view asked"
+            );
+            let v = sent_verdict(name, &e.sent[0].2);
+            assert_eq!(v.pqzVerdict.pqzVerifierEpoch, 2, "{name}");
+            assert_eq!(v.sig, ua_sig(&verdict_auth(0x7e)), "{name}");
+        }
+    }
+
     /// Spec §11.1: an `OFFCHAIN` job without `pqz_verdict` is sent to the configured endpoints in order (`POST /v1/pqz-verdict`
     /// with named fields: the token, the chain, the job's named op, the statement and proof the node rebuilt, the epoch); the
     /// first answer decoded with the bounded `UASig` decoder is used. None answers (refused, too long, a `UASig` past the bound, a
@@ -10424,6 +10544,48 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     .iter()
                     .any(|m| m == "eth_estimateGas")
         );
+    }
+
+    /// The Fable review's C-1 (NODE-JOB-0034): a pool entry's verdict is the job's own. Step 1 of the hidden deposit on an
+    /// `OFFCHAIN` token without one, or with one past its margin, is refused `PQZ_VERDICT_MISSING` back in the queue: the
+    /// endpoint that would answer op 1 is never asked, nothing is sent. The control: op 1 on the same node fetches.
+    #[tokio::test]
+    async fn pool_entry_verdict_is_the_jobs_own() {
+        let until = now() + 600;
+        let pool = || pqz_job_of("UAPqzPoolDepositHidden", 7);
+        for (j, why) in [
+            (pool(), "no verdict"),
+            (
+                with_verdict(pool(), verdict_json(2, now() + 1, 0x7e)),
+                "a verdict past its margin",
+            ),
+            (
+                with_verdict(pool(), verdict_json(1, until, 0x7e)),
+                "a verdict of another epoch",
+            ),
+        ] {
+            let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+            let (r, rpc) = outcomes(offchain(), vec![j], endpoints(vec![url])).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "queued"
+                    && r[0].1.starts_with("PQZ_VERDICT_MISSING: a pool entry"),
+                "{why}: {r:?}"
+            );
+            assert!(
+                ver.lock().unwrap().reqs.is_empty(),
+                "{why}: the endpoint never asked"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{why}: nothing sent");
+        }
+        let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+        let (r, _) = outcomes(offchain(), vec![pqz_job(7)], endpoints(vec![url])).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "op 1 fetches: {r:?}"
+        );
+        assert_eq!(ver.lock().unwrap().reqs.len(), 1, "op 1: one request");
     }
 
     /// Spec §11.1: a `PRECOMPILE` token takes the empty verdict and never reads one, so a job naming `pqz_verdict` there is

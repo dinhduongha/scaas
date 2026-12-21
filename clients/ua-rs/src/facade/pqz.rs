@@ -2308,6 +2308,32 @@ pub(crate) fn derive(
     })
 }
 
+/// [`derive`] at version 0 from a UA key handle's own store (zether-pool L3 Task 9: the PQZ key of a UA key's account and
+/// index that `registration_build` proves with and `registration_sign` checks; no other wallet can be named).
+pub(crate) fn derive_of(
+    handle: &crate::wallet::Handle,
+    account: u32,
+    index: u32,
+) -> Result<PqzKey> {
+    use crate::wallet::derive::{hkdf_pq_version, HARDENED};
+    super::release_or_unlocked()?;
+    if account >= HARDENED || index >= HARDENED {
+        return Err(Error::Argument);
+    }
+    let (secret, pk) = handle.derive(KeyId::Pqz(account, index, 0), |seed| {
+        let seed32 = hkdf_pq_version(seed, TAG, account, index, 0, 32)?;
+        let pk = keygen(&seed32)?.0.pk.to_vec();
+        Ok((seed32, pk))
+    })?;
+    Ok(PqzKey {
+        account,
+        index,
+        pk,
+        secret,
+        session: Default::default(),
+    })
+}
+
 /// A key rebuilt from an `msig`'s k-of-n backup (T16a): `seed32` into `store` by its key hash, only if `pqzl::keygen(seed32)`
 /// hashes to `pqz_key_hash` (else `Argument`, nothing stored). Its `account` and `index` are `u32::MAX` (no derivation path).
 pub(crate) fn install(

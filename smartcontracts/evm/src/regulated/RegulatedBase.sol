@@ -425,6 +425,36 @@ abstract contract RegulatedBase is MetaTokenBase {
         if (w == 0) revert IRegulatedToken.NotEligible(a, 0);
     }
 
+    /// @dev `_regReceiver`'s reads as a decision (PQZ pool §6, PQP-0070, PQP-0071): `L(a)`, then `R(a)`, false where
+    ///      `_listed` or `_eligible` refuses (`NotAllowed`, `Denied`, `NotEligible`); an outage reverts as there
+    ///      (`ComplianceRegistryUnavailable`, `ComplianceRegistryGasStarved`), so it is never read as a decision. With
+    ///      `frozenReceives` a frozen `a` passes without the reads (ruling 16: a deferred payout lands at a frozen
+    ///      recipient). The same reads as the reverting checks, restated so the kinds without a pool keep their bytes.
+    function _regReceives(bytes32 a, bool frozenReceives) internal view virtual returns (bool) {
+        if (frozenReceives && RegulatedLib.frozen(a)) return true;
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        uint8 c = r.controls;
+        if (c & RegulatedLib.C_LISTS != 0) {
+            uint8 fl = r.listFlags[a];
+            if (c & RegulatedLib.C_ALLOW != 0 && fl & RegulatedLib.ALLOWED == 0) return false;
+            if (c & RegulatedLib.C_DENY != 0 && fl & RegulatedLib.DENIED != 0) return false;
+        }
+        if (c & RegulatedLib.C_KYC == 0) return true;
+        address reg = r.complianceRegistry;
+        uint256 w =
+            _regCall(reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32)[0];
+        if (w > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
+        return w == 1;
+    }
+
+    /// @dev `_regFeeTo`'s reads as a decision (PQZ pool §6, a deferred fee; controller call 58): `decided` iff `fee ≠ 0`;
+    ///      `allowed` false where `_feeRecipient` refuses by a decision (`FeeRecipientFrozen`, then `NotAllowed`, `Denied`,
+    ///      `NotEligible`, in its order); an outage reverts.
+    function _feeToDecision(bytes32 feeTo, uint256 fee) internal view virtual returns (bool decided, bool allowed) {
+        if (fee == 0) return (false, true);
+        return (true, !RegulatedLib.frozen(feeTo) && _regReceives(feeTo, false));
+    }
+
     /// @dev The bounded call (spec §5, Codex 4, F-11): never through a Solidity interface. With less than
     ///      `COMPLIANCE_REGISTRY_GAS x 64/63 + margin` left the call is not made (`ComplianceRegistryGasStarved`: a relayer
     ///      cannot starve it into a failure); a `STATICCALL` with gas `COMPLIANCE_REGISTRY_GAS` into a fixed buffer of `len`

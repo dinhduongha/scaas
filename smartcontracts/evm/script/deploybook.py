@@ -21,16 +21,18 @@ in another row whatever its chain id (CHAIN_UID_PRIVATE), a row without `private
 whose block 0 is a private row's genesisHash: CHAIN_UID_PRIVATE.
 Deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets; NET-EVM-0011 Change): one chain may carry more
 than one deploy of the same build, each with its own DEPLOY_SALT, named by a set label (SETS: `mldsa-off`, the deploy with
-MLDSA_PRECOMPILE=off, the default set; `mldsa-on`, MLDSA_PRECOMPILE=on). The chain's one book then holds every set under
+MLDSA_PRECOMPILE=off and FNDSA_PRECOMPILE=off, the default set; `mldsa-on`, both on; fndsa-precompile FP-11). The chain's one book then holds every set under
 `sets.<label>` (the set's own entries, its `releases_json`), and its top level stays the default set's entries
 (`default_set`), so a reader without a set reads the default set. An unknown label: DEPLOY_SET_UNKNOWN; a label the book
-lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE: DEPLOY_SET_MISMATCH.
-  python3 -I script/deploybook.py set-check <label> [<MLDSA_PRECOMPILE>]   the label known (and the deploy's mode its own)
+lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or FNDSA_PRECOMPILE: DEPLOY_SET_MISMATCH.
+  python3 -I script/deploybook.py set-check <label> [<MLDSA_PRECOMPILE> [<FNDSA_PRECOMPILE>]]   the label known (and the
+    deploy's flags its own)
   python3 -I script/deploybook.py set-prev <previous book> <chain_uid> <block 0 hash>   the path when a set deploy keeps
     its sets, `-` when it is another chain's book; this chain's book under the raw block 0 hash: BOOK_SET_CHAIN
   python3 -I script/deploybook.py set-merge <book> <previous book | -> <label> <releases json>   the new set into the book
   python3 -I script/deploybook.py set-book <book> <label> <out>   header + that set's entries in <out> (a reader's book)
-  python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book"""
+  python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book
+  python3 -I script/deploybook.py pool-sink <book> <PQZ set> [<label>]   the pool's sink pointer of the chain and set"""
 
 import json
 import os
@@ -90,6 +92,42 @@ def chain_uid_family(label, identity):
     return chain_uid("0x" + g, 0)
 
 
+# fndsa-precompile FP-9, NET-EVM-0015: a kind's own precompile address (DeployBase._pqOwn)
+OWN_PRECOMPILES = {
+    "mldsa44": 0x5CAA0012,
+    "mldsa65": 0x5CAA0013,
+    "mldsa87": 0x5CAA0014,
+    "fndsa512": 0x5CAA0015,
+    "fndsa1024": 0x5CAA0016,
+}
+
+
+def _own_precompiles(r):
+    """FP-9's profile fields of a row, when present: keepsOwnPrecompiles a bool; ownPrecompiles.<kind> exactly an address
+    (the kind's own) and an activation (a timestamp, an integer >= 0)."""
+    k = r.get("keepsOwnPrecompiles")
+    if k is not None and not isinstance(k, bool):
+        raise BookError(f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s keepsOwnPrecompiles is not true | false")
+    own = r.get("ownPrecompiles", {})
+    if not isinstance(own, dict):
+        raise BookError(f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s ownPrecompiles is not an object")
+    for name, e in own.items():
+        a = e.get("activation") if isinstance(e, dict) else None
+        if (
+            name not in OWN_PRECOMPILES
+            or set(e) != {"address", "activation"}
+            or not isinstance(e["address"], str)
+            or int(e["address"], 16) != OWN_PRECOMPILES[name]
+            or not isinstance(a, int)
+            or isinstance(a, bool)
+            or a < 0
+        ):
+            raise BookError(
+                f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s ownPrecompiles.{name}: the kind's own address and an activation "
+                "timestamp (fndsa-precompile FP-9)"
+            )
+
+
 def table():
     """chain-uids.json, checked (NET-ALL-0022, NET-ALL-0025): every row says `private` (true: a chain SCaaS runs), its chainUid
     is the derived word of its genesisHash (not zero) and chainId, no two rows share a chainUid, and a private chain's
@@ -105,6 +143,7 @@ def table():
                 f"CHAIN_UID_DERIVATION: {r['key']}'s chainUid is not chain_uid(genesisHash, chainId) of a non-zero "
                 "genesisHash (NET-ALL-22; write it with deploybook.py chain-uid)"
             )
+        _own_precompiles(r)
         uid = r["chainUid"].lower()
         if uid in seen:
             raise BookError(f"CHAIN_PAIR_TAKEN: {r['key']} repeats the chainUid of {seen[uid]} (NET-ALL-25)")
@@ -212,18 +251,18 @@ def find(chain_id, genesis, suffix=".json", env=os.environ):
     return new
 
 
-SETS = {"mldsa-off": "off", "mldsa-on": "on"}  # label -> the deploy's MLDSA_PRECOMPILE
+SETS = {"mldsa-off": "off", "mldsa-on": "on"}  # label -> the deploy's MLDSA_PRECOMPILE and FNDSA_PRECOMPILE
 DEFAULT_SET = "mldsa-off"
 
 
-def set_label(label, mode=None):
-    """A known set label; with `mode` (the deploy's MLDSA_PRECOMPILE, default on), the label's own mode."""
+def set_label(label, mode=None, fndsa=None):
+    """A known set label; with `mode` (the deploy's MLDSA_PRECOMPILE) and `fndsa` (its FNDSA_PRECOMPILE), each default on,
+    the label's own value: a label fixes both flags (fndsa-precompile FP-11, "The deploy sets")."""
     if label not in SETS:
         raise BookError(f"DEPLOY_SET_UNKNOWN: {label!r} is not a deploy set ({', '.join(SETS)})")
-    if mode is not None and (mode or "on") != SETS[label]:
-        raise BookError(
-            f"DEPLOY_SET_MISMATCH: set {label} is MLDSA_PRECOMPILE={SETS[label]}, the deploy's is {mode or 'on'}"
-        )
+    for name, v in (("MLDSA_PRECOMPILE", mode), ("FNDSA_PRECOMPILE", fndsa)):
+        if v is not None and (v or "on") != SETS[label]:
+            raise BookError(f"DEPLOY_SET_MISMATCH: set {label} is {name}={SETS[label]}, the deploy's is {v or 'on'}")
     return label
 
 
@@ -278,6 +317,17 @@ def set_book(book, label):
     return out
 
 
+def pool_sink(book, pqz_set, label=None):
+    """The PQZ pool's sink key pointer of this book's chain at PQZ parameter set `pqz_set` (PQP-0005; pqz-pool L2 Task 27:
+    `DeployBase._poolSink` writes `pqz_pool_sink_<set>`, one pointer per chain and set), in deploy set `label` (default:
+    the top level, the default set's). None stored: POOL_SINK_MISSING."""
+    b = set_book(book, label) if label else book
+    v = b.get(f"pqz_pool_sink_{pqz_set}")
+    if not v or int(v, 16) == 0:
+        raise BookError(f"POOL_SINK_MISSING: the book {book.get('key')} holds no sink pointer of set {pqz_set}")
+    return v
+
+
 # A later generation's book fields (spec 2026-11-19-registry-verify-only-kinds §9, F14; plan Task 13): DeployBase's later-generation
 # mode writes the registry's own (address, generation, predecessor, code hash, libraries with their code hashes, tx_gas_cap,
 # gen_pqz, verify_only); the deploy adds the tx-cap probe's rows (script/tx_gas_cap.py) and the owner overrides with reasons.
@@ -323,7 +373,7 @@ if __name__ == "__main__":
         print(chain_uid(a[1], int(a[2], 0)))
     elif a[:1] == ["chain-uid-family"] and len(a) == 3:  # chain-uid-family <label> <identity hex>: the non-EVM word
         print(chain_uid_family(a[1], bytes.fromhex(a[2][2:] if a[2][:2].lower() == "0x" else a[2])))
-    elif a[:1] == ["set-check"] and len(a) in (2, 3):
+    elif a[:1] == ["set-check"] and len(a) in (2, 3, 4):
         print(set_label(a[1], *a[2:]))
     elif a[:1] == ["set-prev"] and len(a) == 4:
         print(a[1] if set_prev(json.load(open(a[1])), a[2], a[3]) else "-")
@@ -340,6 +390,8 @@ if __name__ == "__main__":
         with open(a[1], "w") as f:
             json.dump(out, f, indent=2)
             f.write("\n")
+    elif a[:1] == ["pool-sink"] and len(a) in (3, 4):
+        print(pool_sink(json.load(open(a[1])), *a[2:]))
     elif a[:1] == ["set-book"] and len(a) == 4:
         out = set_book(json.load(open(a[1])), a[2])
         with open(a[3], "w") as f:

@@ -15,6 +15,8 @@ import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 import {PqzCt} from "./PqzCt.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
+import {IPqzPool} from "./pool/IPqzPool.sol";
+import {POOL_SINK} from "./pool/PqzPoolTypes.sol";
 
 /// @title The PQZ layer of the `*_PQZ` kinds (CTR-PQZ-0015, CTR-PQZ-0022; P6g plan D1), in the ERC-7201 namespace
 ///        `scaas.pqz`: statements, the precompile call, account updates, rollover, shield / burn, entries, disclosure.
@@ -333,6 +335,7 @@ library PqzCore {
     ///      then neither party is the auditor (F-4). The receiver's key and current version read once (KV-7). No credit cap:
     ///      credits are never refused (plan 5h D7).
     function _receiver(Op memory o, Env memory e) internal view {
+        if (o.to == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005: only step 1 pays the sink
         if (o.from == o.to) {
             if (o.kv == o.cur) revert IPqzToken.SelfTransfer();
         } else if (o.kv != o.cur) {
@@ -463,9 +466,22 @@ library PqzCore {
     ///      check an opening, a wrong one is the sender's loss.
     function _openings(IPqzToken.PqzTransferArgs calldata t, bool open, bool aud) internal pure returns (bytes32) {
         if (t.uFrom.length != (open ? PqzCt.PK : 0)) revert IPqzToken.BadPayload(t.uFrom.length);
-        bytes memory ot = _opening(t.openingTo, open);
+        bytes memory ot = _toSink(t) ? _sinkOpening(t.openingTo, open) : _opening(t.openingTo, open);
         bytes memory oa = _opening(t.openingAuditor, open && aud);
         return open ? keccak256(bytes.concat(ot, oa)) : bytes32(0);
+    }
+
+    /// @dev PQP-0020 (controller call 36): the leg of a hidden deposit's step 1, the one op 1 whose receiver is `POOL_SINK`
+    ///      (every other path refuses it, `PoolSinkReserved`). The sink reads no opening: `openingTo` is empty and its place
+    ///      in the blob and in the openings' hash is `OPEN` zero bytes, so op-1 readers' offsets stay.
+    function _toSink(IPqzToken.PqzTransferArgs calldata t) internal pure returns (bool) {
+        return t.toUA == POOL_SINK;
+    }
+
+    /// @dev The sink's opening: `x` empty (`BadPayload`), `OPEN` zero bytes on an opening token, else none.
+    function _sinkOpening(IPqzToken.PqzOpening calldata x, bool open) internal pure returns (bytes memory) {
+        _opening(x, false);
+        return new bytes(open ? OPEN : 0);
     }
 
     /// @dev One opening, present (`mlkemCt ‖ x25519Eph ‖ sealedSeed`, the stored form) or empty.
@@ -542,7 +558,7 @@ library PqzCore {
         PqzCt.packCd(blob, vf, t.vFrom);
         uint256 at = vf + PqzCt.VP;
         if (open) {
-            _put(blob, at, _opening(t.openingTo, true));
+            if (!_toSink(t)) _put(blob, at, _opening(t.openingTo, true)); // the sink's: `OPEN` zero bytes (blob zeroed)
             at += OPEN;
             if (o.auditorOn == 1) {
                 _put(blob, at, _opening(t.openingAuditor, true));
@@ -614,6 +630,13 @@ library PqzCore {
     function auditorUAOf(bytes32 ref) internal view returns (bytes32) {
         PqzStorage storage s = $();
         uint32 e = s.entryAuditorEpoch[ref];
+        return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
+    }
+
+    /// @notice The auditor UA of epoch `e` by `auditorUAOf`'s rule (CTR-PQZ-0043): the current one for the current epoch, the
+    ///         history's otherwise (the pool's step-A record, PQP-0028).
+    function auditorAt(uint32 e) internal view returns (bytes32) {
+        PqzStorage storage s = $();
         return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
     }
 
@@ -698,6 +721,7 @@ library PqzCore {
         _noAuditorParty(o, o.from);
         for (uint256 j; j < m; ++j) {
             bytes32 ua = o.rec[j];
+            if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
             if (ua == o.from) revert IPqzToken.SelfTransfer();
             _noAuditorParty(o, ua);
             for (uint256 k; k < j; ++k) {
@@ -832,6 +856,11 @@ library PqzCore {
         emit IConfidentialToken.Unshielded(o.from, o.amount, o.recipient, ptr);
     }
 
+    /// @dev PQP-0005: `POOL_SINK` is no payee of an unshield or an unwrap.
+    function _notSink(bytes32 to) internal pure {
+        if (to == POOL_SINK) revert IPqzPool.PoolSinkReserved();
+    }
+
     function prepareBurn(Env memory e, IPqzToken.PqzBurnArgs calldata b, bytes calldata hint, uint256 proofLen)
         internal
         view
@@ -846,6 +875,7 @@ library PqzCore {
         } else {
             if (e.amount > s.maxShielded) revert IPqzToken.AmountOutOfRange(e.amount, s.maxShielded);
             if (e.recipient == 0) revert IPqzToken.ZeroRecipient();
+            _notSink(e.recipient);
             // D19: the pools are no payees (the unshield pays from `SHIELD_POOL`, the unwrap from a leg)
             if (e.recipient == MetaTxLib.pad(MetaTxLib.SHIELD_POOL)) revert IUALedger.ShieldPoolNotPayable();
             if (e.recipient == MetaTxLib.pad(MetaTxLib.UA_POOL)) revert IUALedger.UAPoolNotPayable();
@@ -1075,6 +1105,7 @@ library PqzCore {
         o.domainSeparator = e.domainSeparator;
         o.keyF = _debitKey(o, e.registry);
         if (o.ben != 0) {
+            if (o.ben == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005: no fee to the sink
             // C0-7 (owner option (1)): any registered UA-ledger receiver; the fee is a public credit, no PQZ key needed
             if (IUARegistry(e.registry).kindOf(o.ben) == 0) revert IPqzToken.AccountNotRegistered(o.ben);
             o.fee = s.confidentialFee;
@@ -1225,20 +1256,22 @@ library PqzCore {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        requireVerdict(sh, ph, pqzVerdict, o.registry, o.domainSeparator);
+        requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)
 
     /// @notice The `OFFCHAIN` acceptance of a proof (spec §5.3): `verdictStatus` 0, else its named refusal; `PqzVerified`.
+    ///         `psid` is the id field 2 must carry: op 1 its own (`s.psid`), a pool proof `poolPsid` (PQP-0061).
     function requireVerdict(
         bytes32 sh,
         bytes32 ph,
         IPqzToken.PqzSignedVerdict calldata v,
+        bytes32 psid,
         address registry,
         bytes32 domainSeparator
     ) internal {
-        uint256 r = verdictStatus(sh, ph, v, registry, domainSeparator);
+        uint256 r = verdictStatus(sh, ph, v, psid, registry, domainSeparator);
         if (r == 1) revert IPqzToken.PqzVerifierRevoked();
         if (r == 2) revert IPqzToken.PqzVerifierChanged();
         if (r == 3) revert IPqzToken.PqzVerdictRejected();
@@ -1250,11 +1283,13 @@ library PqzCore {
     /// @notice Spec §5.3 in order, against storage and what the token rebuilt (`sh` the statement's keccak, `ph` the
     ///         proof's): 0 accepted; 1 revoked (verifier 0); 2 the shape changed; 16 + the first mismatching `PqzVerdict`
     ///         field (`validUntil` below now); 3 the signature refused. A starved signature check reverts `UAVerifyGas`
-    ///         (its own, or its frame out of gas: no data, at most the 1/64 kept here), never a refusal.
+    ///         (its own, or its frame out of gas: no data, at most the 1/64 kept here), never a refusal. Field 2 is compared
+    ///         with `psid`, the caller's: op 1 passes the token's own id, the pool `poolPsid` (PQP-0061).
     function verdictStatus(
         bytes32 sh,
         bytes32 ph,
         IPqzToken.PqzSignedVerdict calldata sv,
+        bytes32 psid,
         address registry,
         bytes32 domainSeparator
     ) internal view returns (uint256) {
@@ -1265,7 +1300,7 @@ library PqzCore {
         IPqzToken.PqzVerdict calldata pv = sv.pqzVerdict;
         if (pv.token != address(this)) return 16;
         if (pv.chainId != block.chainid) return 17;
-        if (pv.proofSystemId != s.psid) return 18;
+        if (pv.proofSystemId != psid) return 18;
         if (pv.statementHash != sh) return 19;
         if (pv.proofHash != ph) return 20;
         if (pv.pqzVerifierEpoch != s.pqzVerifierEpoch) return 21;
@@ -1300,21 +1335,160 @@ library PqzCore {
             return keccak256(abi.encode(k));
         }
         IUARegistry.MsigStructure memory m = IUARegistry(registry).msigOf(v);
-        bytes memory h = abi.encode(k, m.threshold, m.members.length);
-        for (uint256 i; i < m.members.length; ++i) {
+        uint256 signs = _signing(IUARegistry(registry), v);
+        uint256 n = m.members.length;
+        // abi.encode(k, threshold, n) ‖ n × abi.encode(kind, id, weight, code, accepted), in one buffer: linear in the slots
+        bytes memory h = new bytes(96 + 160 * n);
+        (uint256 p, uint256 t) = (0, m.threshold);
+        assembly ("memory-safe") {
+            p := add(h, 32)
+            mstore(p, k)
+            mstore(add(p, 32), t)
+            mstore(add(p, 64), n)
+            p := add(p, 96)
+        }
+        for (uint256 i; i < n; ++i) {
             IUARegistry.MsigMember memory x = m.members[i];
             bytes32 code;
             if (x.kind == UAKinds.EVM_EOA) code = _nativeCode(x.id, strict);
             else if (strict && !_verifierKind(x.kind)) revert IPqzToken.PqzVerifierKind(x.kind);
-            h = bytes.concat(h, abi.encode(x.kind, x.id, x.weight, code, IUARegistry(registry).memberAccepted(v, i)));
+            assembly ("memory-safe") {
+                mcopy(p, x, 96) // kind, id, weight: a word each, clean (decoded)
+                mstore(add(p, 96), code)
+                mstore(add(p, 128), and(shr(i, signs), 1))
+                p := add(p, 160)
+            }
         }
         return keccak256(h);
     }
 
-    /// @dev Spec §4.1's derived kinds, each verifiable without a SCaaS precompile.
+    /// @dev The slots of the `msig` `v` that can sign, a bit each: `memberAccepted` of every slot in one read, its walk to the
+    ///      holder paid once (`enabled` has no bit past the slots).
+    function _signing(IUARegistry r, bytes32 v) private view returns (uint256) {
+        (, uint256 enabled, uint256 accepted) = r.msigStateOf(v);
+        return enabled & accepted;
+    }
+
+    /// @dev Spec §4.1's derived kinds, each verifiable without a SCaaS precompile (CTR-PQZ-0028's Change of 2026-12-16:
+    ///      `fndsa512`, `slhdsa128s`, `mldsa87` on its cache only, `fndsa1024` added).
     function _verifierKind(uint16 k) private pure returns (bool) {
         return k == UAKinds.SECP256K1 || k == UAKinds.P256 || k == UAKinds.WEBAUTHN_P256 || k == UAKinds.MLDSA44
-            || k == UAKinds.MLDSA65;
+            || k == UAKinds.MLDSA65 || k == UAKinds.FNDSA512 || k == UAKinds.SLHDSA128S || k == UAKinds.MLDSA87
+            || k == UAKinds.FNDSA1024;
+    }
+
+    /// @dev A native id's worst check, as a single verifier or an `msig` member (controller call T24c-1 (4)): 400,000, the
+    ///      registry's worst native cap (`UAStore.SMART_KEY_1271_GAS`, its `_nativeCap` where a clone hash is set; no view
+    ///      exposes it), erring toward refusal.
+    uint256 internal constant NATIVE_VERIFY_GAS = 400_000;
+    /// @dev The registry's `msig` bound terms (`UARegistryRegLib.MSIG_MEMBER_GAS`, `MSIG_ACCEPTED_GAS`).
+    uint256 internal constant MSIG_MEMBER_GAS = 45_000;
+    uint256 internal constant MSIG_ACCEPTED_GAS = 3_500;
+    /// @dev What the token reads per slot of an `msig` verifier at every verdict (`verifierShape`: every slot, enabled or not),
+    ///      beside `REST`: a native member's cold code hash and the structure's copies through the registry and the token, at
+    ///      most 5,601 a slot measured (256 slots, the record held by a predecessor; `PqzPoolRest.t.sol`
+    ///      `test_offchainRest_msigSlots_*`, 16, 128 and 256 slots at generations 1 and 2), rounded up.
+    uint256 internal constant MSIG_SLOT_GAS = 6_000;
+    /// @dev Line 1's gas a byte of `A` beside its calldata's 16 (R2-1, controller 2026-12-19): the verdict's signature object
+    ///      copied through the token, the clone and the registry, one member's frame included; at most 4.58 a byte measured
+    ///      (16 `fndsa512` members; step A, the verifier kinds' signature sizes alone and as 16 members up to line 2's largest
+    ///      `A`; `PqzPoolRest.t.sol` `test_offchainRest_sigBytes`), rounded up.
+    uint256 internal constant SIG_EXEC_GAS = 5;
+    /// @dev The registry's terms of a record another generation holds (`UARegistryRegLib.LINE_HOP_GAS`, `VO_READ_GAS`).
+    uint256 internal constant LINE_HOP_GAS = 13_100;
+    uint256 internal constant VO_READ_GAS = 60_000;
+
+    /// @notice `verifierShape` strict (init, a proposal, a confirm) and the verifier's gas bound (CTR-PQZ-0028's Change of
+    ///         2026-12-16 (2), controller call T24c-2): `W + ⌊W / 63⌋ + 5,000 + REST + (16 + SIG_EXEC_GAS) · A ≤ cap` (the
+    ///         standard path, the verifier's execution on it; `SIG_EXEC_GAS` the signature's copies, R2-1) and `REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path), else `PqzVerifierGas`:
+    ///         together `15,000 + max(standard, floor) ≤ cap`, the 15,000 intrinsic inside each figure once; `cap` the
+    ///         registry's `txGasCap()`, `REST` / `REST_FLOOR` the set's `PQZ_VERIFIER_REST_GAS` / `PQZ_VERIFIER_REST_FLOOR_GAS`,
+    ///         `W` and `A` by `_verifierWorst`. The kind and registration refusals come first (`verifierShape`).
+    function verifierStrict(address registry, bytes32 v) internal view returns (bytes32 shape) {
+        shape = verifierShape(registry, v, true);
+        (uint256 w, uint256 a) = _verifierWorst(
+            IUARegistry(registry), v, UAKinds.inNativeSpace(v) ? UAKinds.EVM_EOA : IUARegistry(registry).kindOf(v)
+        );
+        uint256 cap = IUARegistry(registry).txGasCap();
+        if (
+            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + (16 + SIG_EXEC_GAS) * a > cap
+                || PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS + 64 * a > cap
+        ) {
+            revert IPqzToken.PqzVerifierGas();
+        }
+    }
+
+    /// @dev The verdict check's worst gas `W` and its signature's calldata `A` (CTR-UA-0016's count): a native id
+    ///      `NATIVE_VERIFY_GAS`; a derived key its kind's `verifyCap`; a record another generation of the line holds
+    ///      (`holderOf`) the holder's own worst, one hand-off and the walk, and first this generation's cap and reads when it
+    ///      carries the kind verify-only, as the registry's own bound counts them (`UARegistryRegLib._slotCap`; `kindOf`
+    ///      answers for the whole line, `verifyCap` for this generation only); an `msig` the dearest minimal authorizing set of the
+    ///      slots that can sign (`_signing`), as the registry's own bound counts it (ruling R2): `c` the count of the
+    ///      lightest weights reaching the threshold (all when they cannot), the `c` largest caps + `c` × 45,000 + 3,500 +
+    ///      the hold for the largest cap above 400,000, and the `c` largest slot sizes; plus `MSIG_SLOT_GAS` for every slot,
+    ///      signing or not: the shape read of each verdict, which the registry's bound does not know.
+    function _verifierWorst(IUARegistry r, bytes32 v, uint16 k) private view returns (uint256 w, uint256 a) {
+        if (UAKinds.isNative(k)) return (NATIVE_VERIFY_GAS, _sigSize(k));
+        (address h,,) = r.holderOf(v);
+        if (h != address(0) && h != address(r)) {
+            (w, a) = _verifierWorst(IUARegistry(h), v, k);
+            w += w / 63 + SigCheck.GAS_MARGIN + (r.generation() - IUARegistry(h).generation()) * LINE_HOP_GAS;
+            uint256 own = k == UAKinds.MSIG ? 0 : r.verifyCap(k); // an `msig` is forwarded whole to its holder (R6)
+            if (own != 0) w += own + VO_READ_GAS;
+            return (w, a);
+        }
+        if (k != UAKinds.MSIG) return (r.verifyCap(k), _sigSize(k));
+        IUARegistry.MsigStructure memory m = r.msigOf(v);
+        uint256 n = m.members.length;
+        uint256[] memory caps = new uint256[](n);
+        uint256[] memory sizes = new uint256[](n);
+        uint256[] memory weights = new uint256[](n);
+        uint256 signs = _signing(r, v);
+        uint256 j;
+        for (uint256 i; i < n; ++i) {
+            if (signs >> i & 1 == 0) continue;
+            (caps[j], sizes[j]) = _verifierWorst(r, m.members[i].id, m.members[i].kind);
+            weights[j++] = m.members[i].weight;
+        }
+        assembly ("memory-safe") {
+            mstore(caps, j)
+            mstore(sizes, j)
+            mstore(weights, j)
+        }
+        _sort(caps);
+        _sort(sizes);
+        _sort(weights);
+        uint256 c;
+        for (uint256 acc; acc < m.threshold && c < j; ++c) {
+            acc += weights[c];
+        }
+        w = c * MSIG_MEMBER_GAS + MSIG_ACCEPTED_GAS + n * MSIG_SLOT_GAS;
+        for (uint256 i; i < c; ++i) {
+            (w, a) = (w + caps[j - 1 - i], a + sizes[j - 1 - i]);
+        }
+        if (j != 0 && caps[j - 1] > NATIVE_VERIFY_GAS) w += (caps[j - 1] - NATIVE_VERIFY_GAS) / 63;
+    }
+
+    /// @dev A signature's calldata as CTR-UA-0016 counts it: 192 + the kind's largest signature in words (the registry's
+    ///      `_sigBytes`; 1,024 for a classical kind and a native id).
+    function _sigSize(uint16 k) internal pure returns (uint256) {
+        uint256 b = 1_024;
+        if (k == UAKinds.MLDSA44) b = 2_420;
+        else if (k == UAKinds.MLDSA65) b = 3_309;
+        else if (k == UAKinds.FNDSA512) b = 666;
+        else if (k == UAKinds.SLHDSA128S) b = 7_856;
+        else if (k == UAKinds.MLDSA87) b = 4_627;
+        else if (k == UAKinds.FNDSA1024) b = 1_280;
+        return 192 + (b + 31) / 32 * 32;
+    }
+
+    /// @dev Insertion sort, ascending (a verifier `msig`'s few slots).
+    function _sort(uint256[] memory x) private pure {
+        for (uint256 i = 1; i < x.length; ++i) {
+            for (uint256 j = i; j > 0 && x[j - 1] > x[j]; --j) {
+                (x[j - 1], x[j]) = (x[j], x[j - 1]);
+            }
+        }
     }
 
     /// @dev A native id's code hash, `keccak256("")` for an account without code; `strict`: real code (not the EIP-7702

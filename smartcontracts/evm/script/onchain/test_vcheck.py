@@ -232,3 +232,47 @@ assert v.linked_libraries(("r", f.name, "src/P.sol", "PqChat"), dep) == [("src/L
 assert v.linked_libraries(("r", f.name, "src/T.sol", "NormalToken"), dep) == []  # not a VERIFY_LIBRARIES name
 os.unlink(f.name)
 print("test_vcheck: linked libraries ok")
+
+# controller call 21 (owner 2026-12-13): a snapshot with [profile.release] verifies under it (FOUNDRY_PROFILE, when set,
+# wins), one without under scaas-testnet; each contract names the compilation profile its artefact was built by (via-ir
+# for a face of kinds 5 and 13, default for the rest: forge refuses a contract the two profiles both compiled unnamed)
+import json  # noqa: E402
+import tempfile  # noqa: E402
+
+with tempfile.TemporaryDirectory() as r:
+    open(os.path.join(r, "foundry.toml"), "w").write(
+        '[profile.default]\nsrc = "src"\n\n[profile.release]\nvia_ir = false\n'
+    )
+    assert v.forge_env({}, "", r)["FOUNDRY_PROFILE"] == "release"
+    assert v.forge_env({"FOUNDRY_PROFILE": "x"}, "", r)["FOUNDRY_PROFILE"] == "x"
+    open(os.path.join(r, "foundry.toml"), "w").write('[profile.default]\nsrc = "src"\n\n[profile.releasex]\n')
+    assert v.forge_env({}, "", r)["FOUNDRY_PROFILE"] == "scaas-testnet"
+    a = os.path.join(r, "A.json")
+    json.dump({"metadata": {"settings": {"viaIR": True}}}, open(a, "w"))
+    assert v.compilation_profile(a) == "via-ir"
+    json.dump({"metadata": {"settings": {}}}, open(a, "w"))
+    assert v.compilation_profile(a) == "default"
+    # forge_verify names the profile and runs under the snapshot's (Popen recorded, nothing run)
+    seen = []
+
+    class P:
+        returncode = 0
+        stdout = iter(())
+
+        def __init__(self, cmd, **kw):
+            seen.append((cmd, kw["env"]["FOUNDRY_PROFILE"]))
+
+        def wait(self, timeout=None):
+            return 0
+
+    popen, v.subprocess.Popen = v.subprocess.Popen, P
+    v.CFG = {"kind": "blockscout", "url": "http://x", "key": ""}
+    try:
+        open(os.path.join(r, "foundry.toml"), "w").write("[profile.release]\n")
+        json.dump({"metadata": {"settings": {"viaIR": True}}}, open(a, "w"))
+        v.forge_verify("0x" + "11" * 20, (r, a, "src/F.sol", "F"), "", 1)
+    finally:
+        v.subprocess.Popen = popen
+    cmd, prof = seen[0]
+    assert cmd[cmd.index("--compilation-profile") + 1] == "via-ir" and prof == "release", (cmd, prof)
+print("test_vcheck: release profile ok")

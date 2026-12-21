@@ -29,6 +29,7 @@ ALL = (
     "zether",
     "pq",
     "pqoff",
+    "pqzpool",  # pqz-pool L2 Task 29: after pq and pqoff (the copy's e2e book), before views
     "verifiers",
     "mldsaalt",
     "pqchat",
@@ -43,6 +44,7 @@ ALL = (
 AFTER = {
     "pqzwallet": ("pqzkeys",),  # its factory and holders
     "pqoff": ("pq",),  # both write e2e's own book deployments/<key>-pqz.json
+    "pqzpool": ("pq", "pqoff"),  # its own e2e deploys on the copy, after both (one chain, one deployer nonce line)
     "views": tuple(g for g in ALL if g not in ("views", "wraplimits", "verify")),  # every group's book (wraplimits:
     # its own outputs, after views in the default list)
     "verify": ALL,
@@ -156,6 +158,20 @@ def self_test():
     ks = {g: k for _, g, k in p}
     want(ks["zetherpool"].startswith("mnemonic:") and ks["zetherpool"] != ks["zether"], "zetherpool's own key set")
     want(refused("GROUP_ORDER", ["views", "zetherpool"]), "views before zetherpool refused")
+    # pqz-pool L2 Task 29: the PQZ pool group after pq and pqoff (both write e2e's own book first), its own key set in its
+    # wave, views after it
+    p = plan(["pq", "pqoff", "pqzpool", "views"])
+    pos = {g: w for w, g, _ in p}
+    want(
+        pos["pqzpool"] > pos["pqoff"] > pos["pq"] and pos["views"] > pos["pqzpool"],
+        "pqzpool after pq and pqoff, views after",
+    )
+    ks = {g: k for _, g, k in p}
+    want(
+        ks["pqzpool"].startswith("mnemonic:") and ks["pqzpool"] not in (ks["pq"], ks["pqoff"]), "pqzpool's own key set"
+    )
+    want(refused("GROUP_ORDER", ["pqzpool", "pqoff"]), "pqzpool before pqoff refused")
+    want(refused("GROUP_ORDER", ["pqzpool", "pq"]), "pqzpool before pq refused")
     os.environ.pop("MATRIX_FUND_ETH", None)
     want(budget("pqoff") == 20 * 10**18 and budget("gov") == FUND_MIN * 10**18, "the budget per group")
     os.environ["MATRIX_FUND_ETH"] = "0.5"

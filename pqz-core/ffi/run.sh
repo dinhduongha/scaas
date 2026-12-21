@@ -59,7 +59,7 @@ ffi_test() {
         echo "# PQZL backend: ${PQZL:-the default feature} (cargo flags: ${BF:-none})"
         OUT cargo test --release --offline $BF --lib || f=1
         OUT cargo test --release --offline $BF --doc || f=1 # CLI-UAL-0042: compile_fail without hazmat
-        PQZ_FFI_DIGESTS=$X/native.jsonl PQZ_FFI_FILL_OUT=$X/fill.txt OUT cargo test --release --offline $BF --features prove,test-hooks -- --nocapture --test-threads 4 || f=1
+        PQZ_FFI_DIGESTS=$X/native.jsonl PQZ_FFI_FILL_OUT=$X/fill.txt OUT cargo test --release --offline $BF --features prove,test-hooks,fndsa-multi -- --nocapture --test-threads 4 || f=1
     } >"$L-test.txt" 2>&1
     return $f
 }
@@ -69,8 +69,8 @@ cp "$X/fill.txt" "$L-fill.txt" 2>/dev/null # C backend only (fill_determinism)
 ffi_native() {
     f=0
     {
-        echo "# verify-only build (no prove, no test-hooks): libpqz_ffi.so, and the C core archive if build.rs compiled one"
-        OUT cargo build --release --offline $BF || f=1
+        echo "# verify-only build (no prove, no test-hooks; fndsa-multi on, as the node's library): libpqz_ffi.so, and the C core archive if build.rs compiled one"
+        OUT cargo build --release --offline $BF --features fndsa-multi || f=1
         ZERO "test hooks in the production cdylib (must be 0)" "$(strings -a $TD/release/libpqz_ffi.so | grep -cE 'TEST_ARENA|TEST_FAIL_WORKER')" || f=1
         # fndsa-precompile FP-3 (the Merkle hash plan's Task 7a): falcon-rs's resolved features, every pqz-ffi feature on,
         # are the signer's (ua-rs: 0.4.0 round3 + fpemu, so 0.3.1 fpemu; no std); the test is tests/fndsa_vectors.rs
@@ -110,11 +110,12 @@ ffi_native() {
         echo "\$ nm -D --defined-only $SO | grep ' T '"
         nm -D --defined-only "$SO" | grep ' T '
         # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows; the Merkle
-        # hash plan's Task 3 pqz_precompile_bytes; its Task 7b the Falcon export pqz_fndsa_verify)
+        # hash plan's Task 3 pqz_precompile_bytes; its Task 7b the Falcon export pqz_fndsa_verify; plan
+        # 2026-12-13-fndsa-multi-l01 Task 11 pqz_fndsa_multi and pqz_fndsa_multi_max_input)
         CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" && $3 ~ /^pqz_/ {print $3}' | sort | tr '\n' ' ')
         echo "C ABI exports: $CABI"
-        [ "$CABI" = "pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes " ] || {
-            echo "C ABI exports are not pqz_ffi.h's (pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes) [rc=1]"
+        [ "$CABI" = "pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes " ] || {
+            echo "C ABI exports are not pqz_ffi.h's (pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes) [rc=1]"
             f=1
         }
         echo "# GMP / MPFR / HEXL names or strings (glic/absence.sh's pattern), libm and float imports"
@@ -130,7 +131,7 @@ ffi_native() {
         OUT clang -std=c11 -Wall -Wextra -DPQZ_SET_MAX_INPUT="$MI" -o "$X/c_abi" tests/c_abi.c -L"$TD/release" -lpqz_ffi -Wl,-rpath,"$TD/release" || f=1
         OUT "$X/c_abi" || f=1
         echo "# clippy (the repository's toolchain, root rust-toolchain.toml): no float arithmetic in the crate"
-        OUT cargo clippy --release --offline $BF --features prove,test-hooks --lib -- -D clippy::float_arithmetic || f=1
+        OUT cargo clippy --release --offline $BF --features prove,test-hooks,fndsa-multi --lib -- -D clippy::float_arithmetic || f=1
     } >"$L-native.txt" 2>&1
     return $f
 }

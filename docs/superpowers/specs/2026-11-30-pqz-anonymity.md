@@ -1,8 +1,9 @@
 # PQZ anonymity: a design modelled on Privacy Pools for PQZ tokens — overview
 
-**Status:** SPECIFIED, except what the layer table of §0 marks BUILT (as of 2026-12-07): L0, L1's PQP-0050 and PQP-0051,
-and the L0 and L1 rows of the vectors (PQP-0119); the code is named in the core and verify specs. Not done: the full
-gate on the final core tree, L1's calibration (PQP-0053), every layer from L2 up. The spike the design rests on is
+**Status:** SPECIFIED, except what the layer table of §0 marks BUILT (as of 2026-12-19): L0, L1 with its calibration
+(PQP-0053), L2's EVM contracts (branch `pqz-pool-l2`) and the vectors' rows those layers read (PQP-0119); the code is
+named in the layers' specs. Not done: L2's remaining runs on a chain with the precompile (the L2 plan's list), every
+layer from L3 up. The spike the design rests on is
 research code, **UNAUDITED**, and so is every relation, hash and statement below, built or not. Written 2026-11-30 on
 branch `pqz-anonymity` from the owner's rulings in
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) and its Change of 2026-11-30 (layout L3, `n2304-kmax4096` the design set,
@@ -127,11 +128,11 @@ flowchart BT
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-0010 … PQP-0012, PQP-0040, PQP-0041, PQP-0052, PQP-0111 | BUILT, per section in the core spec; SPECIFIED: PQP-0011's tier handles, the byte witness for C and wasm32 and a wallet module that calls the wasm32 pool prover (the L0/L1 plan's controller call 38); PQP-0012 PLANNED | — | first | round 1 fixed, re-review pending |
 | L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-0050, PQP-0051, PQP-0053, PQP-0054 | BUILT: PQP-0050, PQP-0051, PQP-0054 (the Merkle hash op 13; library and plugin) and PQP-0053's prices (calibrated in the owner's run of 2026-12-13 and installed as schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`), with the ragequit (op 12) shapes checked per depositor kind (owner 2026-12-13) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-0062, PQP-0063, PQP-0095 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-0035) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
-| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
+| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | BUILT on branch `pqz-pool-l2`, UNAUDITED ([pq-zero-knowledge.md §9.9](../../contracts/pq-zero-knowledge.md#pqz-pool) names code and tests); owed: the runs on a chain with the precompile the L2 plan lists | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED | L3, L2 (views), node, verifier service | L3 merged | Codex review 2026-12-12 (areas A to E): fixed, three owner questions open |
-| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); [request transport](2026-11-30-pqz-anonymity-app.md#PQP-0121) SPECIFIED (2026-12-16) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-pqz-anonymity-node.md) (PQP-0127 … PQP-0137, 2026-12-08, not reviewed; PQP-0169, owner 2026-12-13; PQP-0170, controller call 2026-12-13); §19 here; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) … NODE-JOB-0036, [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | PQP-0094, PQP-0095 (D-N rows), PQP-0106 | SPECIFIED in the node spec; PQP-0106 OPEN | L2 | its own round | reviewed in its own round; PQP-0106 not reviewed |
@@ -244,8 +245,8 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     wallet dedicates a payment KEM version to a pool that has already received under the shared version, the
     per-version key sees the pool's deliveries only from the dedication onward (the earlier ones stay under the shared
     version; to show them the user also hands over that version's key, which opens every other pool on it); payment
-    requests already issued for the pool under the shared version stay usable (a request has no expiry or amount
-    field; the payer reads no registry state for it) and are delivered under it, so the user re-issues a request under
+    requests already issued for the pool under the shared version stay usable (a request has no expiry or
+    fixed amount and the payer reads no registry state for it) and are delivered under it, so the user re-issues a request under
     the dedicated version to each payer; from the dedication the wallet issues no new request for the pool under the
     shared version. No funds risk: the spend key and the root view keys see every version. The export display shows
     the dedication point (block) and names the earlier version that still covers the pool's history. The wallet's
@@ -257,9 +258,10 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
     payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
     `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-0054's
-    `setPaymentRequest`, PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
-    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
-    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    `setPaymentRequest`, PQP-0080); an off-chain request can be shared publicly and
+    reused without expiry. See [QR §3](2026-11-28-qr-payloads.md#payment-requests) for suggested amounts.
+    With per-version keys, a payment through a published request falls under its version. A separate receiving
+    channel uses its own dedicated version. No
     circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
     both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
     UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for
@@ -487,7 +489,7 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-0005 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-0126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount shown `unknown`, as every value of its line that depends on it, a step A's `w` on that line shown `unverified`, and beside it a public withdraw on that line shown with its record's amount, the spend trace showing all as recovered and checked; PQP-0117; review X-4, Codex T-5, U-12), and refuses a withdraw, a step B and a link (Q4); one spent received note through the scan and a replacement import on an incoming handle: receipt-only both ways, merged to one note, no nullifier and no traversal, the spend handle following it to its change as the control (PQP-0092; Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); PQP-0090's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-0126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount shown `unknown`, as every value of its line that depends on it, a step A's `w` on that line shown `unverified`, and beside it a public withdraw on that line shown with its record's amount, the spend trace showing all as recovered and checked; PQP-0117; review X-4, Codex T-5, U-12), and refuses a withdraw, a step B and a link (Q4); one spent received note through the scan and a replacement import on an incoming handle: receipt-only both ways, merged to one note, no nullifier and no traversal, the spend handle following it to its change as the control (PQP-0092; Codex U-4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there (a shared or a full view handle: until a new export), the versions listed at import that `knownVersions` alone names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81, 297; the current rule is PQP-0126's); PQP-0090's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70), and member B's deposit on a request A issued is B's outgoing deposit and A's received note, A's full key opening and following it, each member's own self-deposit outside the other's export (Codex U-5); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
 (PQP-0030, controller call 127): a note deposited for another owner under `LINEAGE`, its `C0` ragequit proved by the
 owner's `pqz_anon_ragequit_prove`, which refuses (`Argument`, no proof) a shown depositor or value other than the
 record's, and the token refusing the proof without the depositor's `poolAuth` (`AuthRejected()`) and accepting it with
@@ -688,6 +690,11 @@ them, by `clientkeys` under `pqz-pool/`; they do not wait for the verifier-servi
 verifier-service round's. (b) Every signer wrapper reads every row above, `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
 `ua-dart` included ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)'s Change of the same day).
 
+**Change (owner 2026-12-14).** For `ua-dart` alone, (b) and the sentence before this Change read with PQP-0115's
+Change of 2026-12-14 (no secret in Dart): `ua-dart` reads the typed rows through its own builders, digests and
+display check; for a derivation, a delivery or a signing row it answers "no entry point" and names `ua-dart-frb`'s
+reader, which reads that row through `ua-rs` (Codex re-read of 2026-12-14, A-5).
+
 **The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
 statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
 layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
@@ -804,7 +811,7 @@ sequenceDiagram
 9. A bound `relayer` is the only sender, and a `feeRecipient` beside it (the lane key holds gas only) (PQP-0026).
 10. Step B is paid by `feeB`, fixed and conserved at step A, to step B's own named fee recipient; anyone may send step B
     (PQP-0028; review A-6).
-11. Exclusion by the bit-5 `FREEZE` holder; `NAMED_ASP` roots by a CTR-PQZ-0012 holder `aspUA` (PQP-0037, PQP-0038).
+11. Exclusion by the bit-5 `FREEZE` holder; `NAMED_ASP` roots by `aspUA`, a registered UA at creation and a CTR-PQZ-0012 holder of the token's scope at each post (PQP-0037, PQP-0038; owner 2026-12-16).
 12. Step 2, step B, the link, ragequit, the exclusion and `mtxPoolPostAspRoot` open under `PAUSE`; step 2 open under
     `FREEZE` (§6).
 13. Withdrawn: `mtxPoolDeliver` is dropped (owner 2026-11-30, no on-chain repair of a delivery record; PQP-0039).
@@ -1027,6 +1034,23 @@ the user's explicit choice after the display shows that the sender account is ti
 remains the default path (PQP-0093, the Zether design's ZAP-0059; replaces review Z-4's `AnonSelfRelayRefused`).
 Owner ruling (2026-12-02; owner: yes): the late dedication of a payment KEM version, in both designs, as ruling 17
 states it (PQP-0126, PQP-0114, PQP-0117; the Zether design's ZAP-0087, ZAP-0075, ZAP-0078).
+Owner ruling (2026-12-14; owner: yes): a per-version view handle issues a payment request only for a pool that one
+of its carried entries dedicates to its own version, and refuses any other (`KemVersionDedicated`); a per-version key
+of a shared version watches and issues none; no byte format changes. No funds are at risk (the spend key and the root
+view keys see every version): the effect is privacy and bookkeeping separation only. Rejected: a per-version export
+carrying every entry, which would give a third-party holder the private pool → version map (Codex re-read of
+2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117; both designs: the Zether design's
+ZAP-0087 with its Change of that day, ZAP-0075, ZAP-0077, ZAP-0078, a token in place of a pool).
+Owner ruling (2026-12-14; owner: yes): a shared or a full view handle fails closed at the handle. When it issues a
+payment request for a pool of chain X, the read of X's `paymentKemVersions` that the issuance already makes decides:
+a listed version its bytes do not know refuses the request (`KemDedicationsUnconfirmed`) for that chain's pools
+until a new export; for watching the version is shown as unconfirmed. This replaces, for issuing, "a listed version
+that no entry names is taken as shared" and R3-S-1's stated limit (calls 76 and 81). Cost: after a new version is
+published on a chain, shared and full keys stop issuing for that chain's pools until the user exports again. No funds
+are at risk: privacy and bookkeeping only. Rejected: watch-only shared and full keys (delegated issuing lost); a
+stated limit only. A per-version handle is unchanged. How the bytes know a version is controller call 297 (Codex fix
+re-read 3 of 2026-12-14, P-7; PQP-0126's second Change of that day, PQP-0116, PQP-0117; both designs: ZAP-0087's
+second Change of that day, ZAP-0077, ZAP-0078).
 
 Added by the O4 review's second-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/`; each a
 controller call the owner may override; each for both designs, the Zether side in its own files):
@@ -1055,7 +1079,8 @@ needed, remove a mechanism rather than grow it; each for both designs, the Zethe
 73. A published request binds its order: `UAPaymentRequestRecord` gains `uint32 seq` and `setPaymentRequest` requires
     `seq == paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`), the order per `(ua, family, chainUid,
     token)`, so a record signed and never landed dies once another lands; the used-key slot and `UAPaymentRequestUsed`
-    are dropped (two to four new slots per request; selector `0x55904983`) (ZAP-0054, PQP-0080; review R3-C-1).
+    are dropped (two to four new slots per request; selector `0x55904983` → `0xd25ec809`, one more word when
+    `kemPkHash` is set (Task 25d)) (ZAP-0054, PQP-0080; review R3-C-1).
 74. No `channel` byte (wire form, store, tests): a dedication is token → version, and the same rule covers every
     request for that token, off-chain or published; a separate receiving channel is a token-dedicated version the
     user publishes under, with no second dimension (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077, ZAP-0054; review R3-X-1).
@@ -1067,8 +1092,7 @@ needed, remove a mechanism rather than grow it; each for both designs, the Zethe
 76. One confirm call per design, `pqz_anon_dedications_confirm` / `zether_anon_dedications_confirm` (the entries as
     named input, an empty list valid, shown and kept in the sealed store); a carried list is complete for the
     versions the registry lists at import, so such a version no entry names is shared and needs no confirmation; only
-    a version first seen by a later re-read waits for confirmation; a dedication made after an export reaches a
-    handle only by a new export (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-S-1).
+    a version first seen by a later re-read waits for confirmation; a dedication made after an export reaches a handle only by a new export (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-S-1). Amended by call 297 (a version is shared when `knownVersions` alone names it) and by PQP-0126's and ZAP-0087's definition of the confirm call (kept on the spend handle, nothing kept on a view handle).
 77. A late dedication of a token with a published request republishes the token's request under the dedicated
     version (one `setPaymentRequest`, a transaction the user confirms), and the display says that payers by UA pay
     under the earlier version until it lands (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R3-X-3).
@@ -1114,7 +1138,7 @@ Zether side in its own files):
     export, a version published and dedicated between export and import being taken as shared (the stated limit of
     R3-S-1, a new export), and the import's display shows every listed version with its status; any handle, the spend
     handle included, refuses a request under a version outside those its sealed store knows until it is confirmed
-    there (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R4-S-1).
+    there (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077; review R4-S-1). Amended as call 76 is: by call 297 (no version is shared for being unnamed; a shared or a full view handle waits for a new export) and by the confirm call's definition in PQP-0126 and ZAP-0087 (it adds entries on the spend handle alone).
 82. The 1,024-entry cap is enforced by `ua-rs` at export and import (`Argument`, before any parse), the confirm call
     takes at most as many, both SDK view-key rows name it, and both `ua-rs` test lists carry 1,024 accepted and 1,025
     refused (PQP-0126, PQP-0115, PQP-0116; ZAP-0087, ZAP-0076, ZAP-0077; review R4-U-1).
@@ -1123,8 +1147,9 @@ Zether side in its own files):
     verified" and approves nothing by default; the vector adds a member's own role-2 attestation handed for another's
     version (PQP-0090, PQP-0116, PQP-0117; ZAP-0053, ZAP-0077, ZAP-0078; review R4-X-2).
 84. A late dedication's republication is sent once the version's `setPaymentKemKey` has landed, final by the chain's
-    rule; declined or failed, the display keeps saying payers by UA pay under the earlier version; the dedication point
-    is re-read from the `UAPaymentKemSet` event, display data absent when the logs are not served (PQP-0116, PQP-0117,
+    rule. If declined or unsuccessful, the [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice)
+    still follows publication state. The dedication point is re-read from the `UAPaymentKemSet` event,
+    display data absent when the logs are not served (PQP-0116, PQP-0117,
     PQP-0126; ZAP-0077, ZAP-0078, ZAP-0087; review R4-S-2).
 85. Both public-deposit rows take a payee UA alone, as the hidden deposit's, with `AnonRequestNone` and
     `AnonRequestUnverified`; both `KemVersionDedicated` tests cover the publication in both directions, the dedicated
@@ -1985,6 +2010,154 @@ next audit round). The owner closed the L0 review loop after this round:
      cost every reader a page at every incremental read, for good, since a credit never expires. An excluded pending
      deposit is shown up to a day late; ALL-12's vector follows (Codex L3L4 round 2, P-12; PQP-0092; owner: no;
      SPECIFIED).
+293. PQZ only: call 66 holds for both roots a proof names. The association path of a proof is built at the same
+     head as its note path (`CHAIN_DERIVED`: the pages and the completion log up to the head against the newest of
+     `poolAssocRoots()`; `NAMED_ASP`: the head's newest root whose verified list includes the label), since 30
+     inserts or posts inside the finality lag put the final block's association root outside the window. What is
+     read at the head serves the proof alone; a note's shown state stays the final block's (Codex re-read of 2026-12-14, B-3;
+     SDK PQP-0092; owner: no; SPECIFIED).
+294. PQZ only: the SDK's kept records that are no opening are sealed by `ua-rs` in a second form of the box (the
+     same key and outer form; a record type and a scope, one pool or the UA, in the associated data) and opened to
+     the SDK, which holds no sealing key; a kept entry stays opaque and the two forms never cross. SDK PQP-0117's
+     Change of 2026-12-09 already had `ua-rs` seal them; `ua-rs` PQP-0112 lacked the call (Codex re-read of 2026-12-14, A-4; owner: no,
+     the owner may override; SPECIFIED).
+295. PQZ only: a verifier signer is counted only when its `valid_max_secs` is at least the verdict margin plus
+     120 s (was plus 60 s), so that a multiple of 60 at or above head time + margin + 60 s exists at every head
+     time, and only when its `request_max_secs` is at least 120 s, by the same count for `expiresAt` (Codex re-read of
+     2026-12-14, B-6, C-5, and its fix re-read, P-3; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
+296. Zether only: call 294's twin. The Zether SDK's kept records that are no opening are sealed by `ua-rs` in a
+     second form of the box (label `"SCAAS-ZAP-RECORD-V1"`; a record type and a scope, one pool or the UA with an
+     all-zero chain word and token, in the associated data) and opened to the SDK; a kept entry stays opaque and
+     the two forms never cross (the same class as A-4 of the Codex re-read of 2026-12-14; Zether `ua-rs` ZAP-0074,
+     SDK ZAP-0078; owner: no, the owner may override; SPECIFIED).
+297. Both designs: the reading of the owner's ruling of 2026-12-14 (a shared or a full view handle fails closed on a
+     version its bytes do not know; the owner-ruling line before call 70). Dedication entries name dedicated versions only, so the ruling read
+     over the entries alone would refuse every wallet with a shared version. A shared or a full view-key export
+     carries, after `dedications`, `knownVersions`: a `u16be` count, at most 2,048, then each version the exporting
+     store knows as a `u64be`, strictly ascending; a list over the cap, out of order or with a duplicate is
+     `Argument` at export and at import; a per-version export carries none. A listed version is known when
+     `knownVersions` or a carried entry names it. The `check` domains become `"SCAAS-PQZ-POOL-VIEWKEY-V2"` and
+     `"SCAAS-ZAP-VIEWKEY-V2"`; nothing was built on `-V1`, so nothing migrates. Amends calls 76 and 81 (no listed
+     version is taken as shared for being unnamed) and call 75 (the wire form) (Codex fix re-read 3 of 2026-12-14,
+     P-7; PQP-0126, PQP-0116, PQP-0117; ZAP-0087, ZAP-0077, ZAP-0078; owner: no, the owner may override; SPECIFIED).
+298. Both designs: role 1 of the custody attestation binds the payee. The deposit's signed digest names no payee and a
+     cosigner can open neither the commitment nor the delivery, so a proposal could show a cosigner another payee's
+     valid request beside the same deposit and attestation. Role 1's `recordDigest` is the struct hash of a typed
+     record, `ZetherPoolCustodyDeposit` / `PqzPoolCustodyDeposit`: the deposit's signed digest and the five payee
+     terms (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; zero or empty for a self-deposit). The cosigner's check
+     rebuilds it with the payee it shows; a request replaced in the proposal alone is `CustodyAttestationRefused`.
+     `ZetherPoolCustody`'s and `PqzPoolCustody`'s own type strings and roles 2 and 3 do not change. Rejected: a sixth
+     field in the custody struct (it moves a type string and rows already generated); a stated limit only. Stated
+     limit kept: the payee is the building member's signed statement, which no cosigner can check against the
+     commitment (the Zether design's Codex full read of 2026-12-14, C-1; ZAP-0053, ZAP-0074, ZAP-0075, ZAP-0077;
+     PQP-0112, PQP-0114, PQP-0116; owner: no, the owner may override; SPECIFIED).
+299. Zether only: `poolScan`, `poolImport` and `poolRecover` return, for a note found by a delivery, the payment KEM
+     version of the key that opened it, beside `k`, so the SDK counts a used `k` for that version alone; this
+     design's `poolScan` already returns it (the same read, B-26; ZAP-0074, ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
+300. Zether only: every public-amount (kind-1) withdraw is landed with `payout: unproven`, an in-pool transfer
+     reported apart as `change: proven` by its delivery record: the delivery's bytes are public once sent and the
+     change's `ρ′` is fixed by the nullifier and the payee, so another device of the seed can land another recipient
+     under the same change leaf and delivery. The stated limit of 2026-12-13 (review B-1) is read over both forms; no
+     event read and no record field is added (the same read, C-2; ZAP-0077; owner: no, the owner may override;
+     SPECIFIED).
+301. Zether only: when several attempts of one operation match the landed record (a plain public-amount withdraw
+     built for two relayers at one fee: the kind-1 record holds no relayer), the operation is landed once, the result
+     names every matching attempt and says that state does not tell which relayer was paid; where logs are served
+     the event decides, and no event read is required (the same read, B-24; ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
+302. Both designs: a gateway's announce names one fee minimum per priced pool entry. The Zether object's `fee_min`
+     gains `withdraw_hidden` beside `withdraw` and `deposit_hidden`; the PQZ object's gains `feeHidden`
+     (`mtxPoolWithdrawHidden`) and `feeA` (`mtxPoolWithdrawStepA`) beside `fee`, `feeB`, `feeL`: entries that
+     resolve through their own `functions` entries could not share one announced minimum. The SDK picks the
+     minimum by entry before the confirmation and the proof (the same read, B-21; the node specs' ZAP-0089 and
+     PQP-0128, NODE-JOB-0030; ZAP-0077, PQP-0116; owner: no, the owner may override; SPECIFIED).
+303. Withdrawn by call 304. It said: both designs, one gateway route (`POST /v1/ua/write {chain, entry, args}`) takes
+     a registered UA's standalone registry writes (the same read, B-22).
+304. Both designs, replacing call 303: no gateway route for a registered UA's standalone registry writes. The job
+     API's plain `registry` row, BUILT, already carries them (`setPaymentKemKey` and `setPaymentRequest` among them)
+     with named `args`, the job's deadline `op.validUntil`, the target generation by CTR-UA-0065 (`holderOf(ua)` for
+     a key write, `pqzHomeOf(ua)` for a PQZ write, `UA_WRONG_GENERATION` otherwise), the job API's own rules for an identical
+     retry and for a distinct submission of a live call (stated once in NODE-GW-0003 "A registered UA's standalone
+     write"; fix re-read 3, P-R20) and the call table's allow-list; the route's review did not converge, each open row (the fix re-read's Z-R1 to Z-R5,
+     P-R2 to P-R6) being a rule that row already has, so the mechanism is removed. The SDK's own two standalone writes
+     (`setPaymentKemKey`, `setPaymentRequest`, both holder writes) it self-relays from a native payer to `holderOf(ua)`
+     (fix re-read 2, P-R16); with no payer it sends nothing (`SubmitPathNone`), and a record signed
+     with `ua-rs` is anyone's to land, a server-side client through that row. Stated limit: an end-user wallet with
+     no native payer publishes no payment KEM version or request by itself (the node's rule: NODE-GW-0003 "A
+     registered UA's standalone write"; ZAP-0077, PQP-0116; owner: no, the owner may override).
+305. Withdrawn by call 306. It said: Zether, on `dead` with `POOL_REPROVE` the attempt already re-proved and held for
+     that job's end is the one sent (fix re-read Z-R6); this design, `POOL_REPROVE` names no cause and the SDK reads
+     each input the entry's proof binds (fix re-read P-R8).
+306. Both designs, replacing call 305 (the `dead`-job reading, B-23). What stands: no attempt is proved ahead and
+     held unsent. An attempt is built only for a relayer of the list that holds no live job of the operation and is
+     sent when built; with no such relayer nothing is built (what follows a `dead` job: call 308). Why: the held attempt's review
+     did not converge (Z-R6, then fix re-read 2's Z-R11, a restart's `resume` sends a held Ready row, and Z-R12, two
+     attempts' bounds read against each other), and the owner's lean-spec rule removes such a mechanism; the cost is
+     a proof made later or once more, no funds (ZAP-0060, PQP-0093). Its reading of a `dead` job was withdrawn by
+     call 307, itself withdrawn by call 308. It said: Zether, a `dead / POOL_REPROVE` job is read by its own attempt's facts (consumption at a
+     final block, that attempt's bound, both windows at the head) and gets at most one build from those reads; this
+     design, `POOL_REPROVE` names no cause, the SDK reads each input the entry's proof binds and rebuilds by that
+     input's own rule, an expired step 2, step B or link proved again by its own rule (P-R13), a merged hidden
+     withdraw ending its attempt on a rotated recipient key (P-R14) (owner: no, the owner may override; SPECIFIED).
+307. Withdrawn by call 308. It said: both designs, a job read `dead`, whatever its error, tells the SDK only that
+     its relayer holds no live job of the operation; for an operation that has not ended the SDK reads state again
+     and runs the operation's build rule as at its first submission, one build per `dead` job; this design, a merged
+     hidden withdraw whose kept bundle the SDK's reads show superseded is refused `PayoutBundleNotCurrent` before
+     any proof, at a first submission too (fix re-read 3's Z-R16, P-R18, P-R19).
+308. Both designs, replacing call 307, call 306's reading of a `dead` job and the B-23 rule: the SDK builds nothing
+     automatically after a job reads `dead`. A job read `dead`, whatever its error (`POOL_REPROVE`, "expired before
+     submit", any other) and whether or not it was read `queued` before, ends the SDK's work on that attempt: no
+     proof and no post because of it, no cause read from it, no relayer taken as free by it, and no further attempt
+     of that operation's first spend built by the SDK. The status stays a hint: it ends no row and no operation (a
+     row ends by the terminal facts, ZAP-0077, PQP-0116), and the SDK reports the operation's state with the job's
+     status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is
+     never ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule alone, as that
+     rule read before B-23 (step 2 by PQP-0091, the kept proof posted again, a new proof only for an expired struct
+     or a changed proof-bound input; step B and the link by the spending wallet's rule, PQP-0091). A new attempt
+     starts only when the caller calls the withdraw again: a new operation and a first submission from state read
+     then. No node change: an entry's `intent_id` and the answer to a post under an id the
+     node already holds are the node spec's (ZAP-0090; PQP-0129, PQP-0130), and the SDK passes the answer on
+     (call 309 removes the restatement that stood here). Before any job of the operation reads `dead` nothing
+     changes: the next relayer on a refusal, and call 306's part that stands (no attempt proved ahead and held; an
+     attempt built only for a relayer holding no live job of the operation). Call 307's refusal of a merged hidden
+     withdraw from a superseded bundle is withdrawn with it: a first submission does not need it, since the node's
+     simulation refuses such a withdraw and nothing is spent (PQP-0092 "A stale bundle", as before call 307), and
+     `PayoutBundleNotCurrent` is the issuing call's refusal only, as before. Why: the reading of a `dead` job drew
+     new P2 rows in four rounds running (B-23; call 305 after Z-R6 and P-R8; call 306 after Z-R11 to Z-R12 and
+     P-R13 to P-R14; call 307 after Z-R16, P-R18, P-R19; fix re-read 4's Z-R20, Z-R21, P-R23 to P-R25), and the
+     owner's lean-spec rule removes a mechanism whose review does not converge. Cost: after a `dead` job a
+     withdraw goes on only by the user's word, with a new proof; no funds (ZAP-0060; PQP-0092, PQP-0093, PQP-0101,
+     PQP-0116; owner: no, the owner may override; SPECIFIED).
+309. Both designs, after Codex's re-read 5 of call 308's text (Z-R23 to Z-R27, P-R29 to P-R33); no rule of call
+     308 changes. (1) The SDK specs restate no node rule: what a post's `intent_id` is and what a post under an id
+     the node already holds is answered are stated in the node specs alone (ZAP-0090; PQP-0129 with PQP-0130's
+     renewal), and the SDK passes the answer on; the restatements call 308 added ("a `dead` row, a first post; a
+     live row, `200`"; the Zether "same roots, relayer, fee and bounds, the same id") are removed. (2) ZAP-0090
+     extends NODE-JOB-0022's first post at the next origin generation to the pool entries, and the staged
+     amendment (ZAP-0088, the node plans' SH-D) names `docs/node/job-api.md`'s "Other kinds keep generation 0"
+     and its `origin.generation` row beside NODE-GW-0003; PQP-0130's "every other state" is a live row's, a
+     `dead` row being PQP-0129's. (3) This design: a re-proved step B or link is no first spend; on its
+     relayer's refusal or timeout it goes to the next relayer of the list, whether or not a job of the
+     obligation read `dead` (PQP-0092, PQP-0093, PQP-0101). (4) Zether: two withdraw calls of one device whose
+     kind-1 records coincide (the second made while an attempt of the first can still land) are each landed
+     with `payout: unproven`, neither recipient stated as paid; ZAP-0077's "another device" reads "another
+     withdraw of the seed's". No new mechanism, no contract or node code change (ZAP-0060, ZAP-0077, ZAP-0090;
+     PQP-0092, PQP-0130; owner: no, the owner may override; SPECIFIED).
+310. Both designs, after Codex's re-read 6 of call 309's text (Z-R28 to Z-R31, P-R34 to P-R39); no rule of calls
+     308 and 309 changes. (1) NODE-JOB-0022 is the one rule of when a door-A post takes the next origin
+     generation. The staged amendment (ZAP-0088, PQP-0127, the node plans' SH-D) lists once every clause of
+     `docs/node/` that names that moment: NODE-JOB-0022's "Other kinds keep generation 0", NODE-JOB-0004's
+     generation sentence, the `origin.generation` row and the durable EVM door's sentence in `gateway.md`;
+     ZAP-0090 names them and PQP-0129 points to it. This design's signed entries (the ragequit, the public
+     deposit, the ASP root; PQP-0169) take a first post after a `dead` row as every pool entry does, and
+     PQP-0130's fallback in the node plan's Task 17 is a live row's. (2) The SDK specs' last restatements of a
+     node answer are removed (ZAP-0060's "another `intent_id`" and its pending refusal; PQP-0101's pending
+     refusal); the wallet's choice of a relayer that holds no live job stays, citing the node rule. (3) This
+     design: call 309 (3) is for a step B or link built for a relayer; PQP-0093's exits for a committed fee
+     below every quote (`relayer = 0` among them) still hold, after a `dead` job too. No new mechanism, no
+     contract or node code change, `docs/node/` not edited (ZAP-0060, ZAP-0090; PQP-0092, PQP-0101, PQP-0129,
+     PQP-0169; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2169,8 +2342,9 @@ node's job API (PQP-0094).
 
 <a id="PQP-0094"></a>**PQP-0094 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
 equal to PQP-0124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit/` class;
-no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is one of the gateway's
-registry writes, [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), review X-8); the withdraw jobs, step 2, step B
+no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is a plain `registry`
+row of the job API and no gateway route's, [NODE-GW-0003](../../node/gateway.md#ua-standalone-writes) "A registered
+UA's standalone write", review X-8, controller call 304, fix re-read 2 P-R12); the withdraw jobs, step 2, step B
 and the link carry no signer:
 the node builds their bytes from named fields, refuses hex forms (`HEX_ARGS_REFUSED`), bounds every decode by length and
 depth; it simulates every pool job and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` /
@@ -2478,8 +2652,10 @@ Codex review unless marked) it came from.
   passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
   (PQP-0002, PQP-0060). **Publish order:** the public-wraps spec's
-  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (by op 6's three answers: the precompile
-  answers, no precompile of this set, no answer; reviews of 2026-12-13, S-7 and R-2); the order is bound to the
+  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (owner rulings 2026-12-14, by the release's env
+  and the chain's precompile: an env without a verifier after the sink pointer check; an env with one after the pool
+  schedule on a chain with this set's precompile, refused by name where the precompile is absent, another set's or
+  unread); the order is bound to the
   approval, and the deploy script repeats the checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
@@ -2491,19 +2667,25 @@ Codex review unless marked) it came from.
   Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
-  sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
+  sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist. L2 writes the rows of `sdk_gas/` and
+  pins them; the rows of `reference/`, with the `variant` key that tells them apart, are the L4 plan's Task 18:
 
   | Entry | Variants with a row of their own |
   |---|---|
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
   | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the slots it may create wherever it lands (the contract layer's §10, fresh slots), verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
-  | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
-  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
-  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, verification path and verifier shape; the opening-payout rows on step B |
-  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, the opening-payout rows on the hidden payout, depositor key class |
+  | `mtxPoolWithdraw` | flags `A`, `C`, `L`, `hashMatrix`, the delivery empty (a kept change) or populated (a `CREATOR` pass) |
+  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, `hashMatrix`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
+  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, `hashMatrix`, verification path and verifier shape; on step A the delivery empty or populated (a `CREATOR` pass); the opening-payout rows on step B |
+  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, `hashMatrix`, the opening-payout rows on the hidden payout, depositor key class |
   | `poolExclude` (direct, and by the router's `mtxPqzPoolExclude`), `mtxPoolPostAspRoot` | `poolAssocStep()`, signer key class |
   | the token's creation with the property; the family-2 payment KEM record | per set |
+
+  `hashMatrix` on every entry that carries a pool proof, and a pass's delivery on the public withdraw and step A
+  (Codex re-read of 2026-12-14, B-8): the contract layer's §10 gives other figures for each (step A `A1C1L1U0` at the floor: 13,505,432
+  kept and 13,624,216 passed under Cauchy, 14,334,872 under Poseidon2, and a populated delivery's state gas beside
+  them), so each has a row and a key of its own (PQP-0118).
 
   Until a row is measured the SDK quotes by its estimate rule (PQP-0118); a pin moves only with old → new figures in the
   commit.

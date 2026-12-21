@@ -1,0 +1,5 @@
+# 11 mutants at commit 059a5b877 (name | outcome | test)
+wire-length-after-parse | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_wire
+req-chainword-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_wire
+req-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_wire
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

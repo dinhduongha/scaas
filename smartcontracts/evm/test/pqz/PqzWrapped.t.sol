@@ -150,6 +150,8 @@ contract PqzWrappedTest is PqzFixture {
     function test_largestImplementationFitsOneOsakaTx() public {
         bytes memory code = type(WrappedPqzToken).creationCode;
         bytes memory args = Catalogue.argsOn(factory, IOpenFactory.TokenKind.WRAPPED_PQZ, 1, ""); // T66b: env 1's modules
+        // PWR-0016 (pqz-pool L2 Task 24b): the release deploys under the complete schedule, the fixture's tokens after it not
+        Catalogue.PoolSchedule memory was = Catalogue.poolScheduleOn();
         vm.prank(registrar);
         address a = factory.deployTokenImplementation(
             IOpenFactory.TokenKind.WRAPPED_PQZ, 2, 1, code, args, EnvKit.uidOf(address(factory))
@@ -158,6 +160,7 @@ contract PqzWrappedTest is PqzFixture {
         // `lastCallGas` reports with the intrinsic and the calldata (or the EIP-7976 floor), and EIP-8037 state gas (the
         // 64 KiB of code, the new slots) comes apart: it needs a limit above 2^24, which a transaction may have.
         Vm.Gas memory vg = vm.lastCallGas();
+        Catalogue.poolScheduleOff(was);
         uint256 txGas = vg.gasTotalUsed;
         emit log_named_uint(
             "WrappedPqzToken deployTokenImplementation state gas (EIP-8037)", uint256(int256(vg.gasStateUsed))
@@ -172,7 +175,11 @@ contract PqzWrappedTest is PqzFixture {
         assertLe(init, 131_072);
         assertLt(txGas * 105 * 105 / 10_000, 1 << 24, "regular gas fits EIP-7825 with --gas-estimate-multiplier 105");
         // C5-1: regular + state gas against the block gas limit NET-EVM-0006 / the deploy gate require for this release
-        uint256 need = sizeBaseline("WrappedPqzToken") * 1530 + (1 << 24);
+        // controller call 21 (owner 2026-12-13): the baseline row is the release build's (via-IR face, 18,133 B), which
+        // the deploy sends and its gate prices; this suite deploys the default (legacy) build of the same source, so its
+        // budget is the gate's formula over the runtime it deployed (was the row: 44,520,706 < 44,584,378 measured)
+        uint256 need = a.code.length * 1530 + (1 << 24);
+        assertLe(sizeBaseline("WrappedPqzToken"), a.code.length, "the release build is no larger than the default one");
         emit log_named_uint("WrappedPqzToken release block gas limit needed (NET-EVM-06)", need);
         assertLe(txGas + uint256(int256(vg.gasStateUsed)), need, "regular + state gas fits the deploy gate's budget");
     }

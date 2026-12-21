@@ -808,6 +808,84 @@ async fn verdict_checked_before_attach() {
     assert!(cc.sent.is_empty() && cc.bodies.is_empty(), "nothing sent");
 }
 
+/// verifier-pq-sign Task 4a (Q15): the `mldsa65` verdict the service's signer made
+/// (`scaas-pqz-verifier/tests/fixtures/verdict-mldsa65.json`, its generator `tests/verdict_fixture.rs` there), whose
+/// context is this file's fake chain.
+fn pq_fixture() -> Value {
+    let p = format!(
+        "{}/../../scaas-pqz-verifier/tests/fixtures/verdict-mldsa65.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+
+/// The token names the fixture's `mldsa65` verifier at epoch 3; the registry holds its record (kind 0x0131) and its stored
+/// key (`0x00 ‖ pk` at the key pointer).
+fn name_pq_verifier(c: &Fake, f: &Value) {
+    let ua: W = unhex(f["ua"].as_str().unwrap()).try_into().unwrap();
+    let root = root();
+    put(c, TOKEN, &add(&root, 13), &ua);
+    put(c, TOKEN, &add(&root, 15), &be(EPOCH));
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&a20(VKEYPTR));
+    r[30] = 0x01;
+    r[31] = 0x31;
+    put(c, REGISTRY, &map(&ua, &be(0)), &r);
+    let mut code = vec![0u8];
+    code.extend(unhex(f["keyData"].as_str().unwrap()));
+    c.lock().unwrap().code.insert(VKEYPTR.into(), hx(&code));
+}
+
+/// Q15: a verifier of a stored-key kind (`mldsa65`): the key is the registry's, the answer's `keyData` must be empty and
+/// the attached `keyData` is empty; the answer with `keyData` filled, or with one signature byte changed, is
+/// `VerdictRefused`. The built derived `secp256k1` case (the control) is unchanged: its key data attached.
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_of_a_stored_key() {
+    let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
+    let f = pq_fixture();
+    assert_eq!(
+        f["pqzVerdict"]["proofSystemId"].as_str(),
+        Some(psid.as_str()),
+        "the fixture's context is this test's"
+    );
+    // the control: the built derived secp256k1 verifier, its key data attached
+    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_ne!(
+        v["sig"]["keyData"], "0x",
+        "control: a derived secp256k1 key's data attached"
+    );
+    // the mldsa65 verifier
+    name_pq_verifier(&c, &f);
+    let a = serde_json::json!({"pqzVerdict": f["pqzVerdict"], "pqzVerdictSig": f["pqzVerdictSig"]});
+    c.lock().unwrap().verdict = Some((200, a.clone()));
+    let v = s
+        .confidential()
+        .request_verdict(vreq())
+        .await
+        .expect("mldsa65: the stored key's verdict");
+    assert_eq!(v["sig"]["keyData"], "0x", "attached with empty keyData");
+    assert_eq!(v["sig"]["signature"], f["pqzVerdictSig"]["signature"]);
+    let mut filled = a.clone();
+    filled["pqzVerdictSig"]["keyData"] = f["keyData"].clone();
+    c.lock().unwrap().verdict = Some((200, filled));
+    assert_eq!(
+        code(s.confidential().request_verdict(vreq()).await),
+        "VerdictRefused",
+        "keyData filled"
+    );
+    let mut sig = unhex(f["pqzVerdictSig"]["signature"].as_str().unwrap());
+    sig[100] ^= 1;
+    let mut flipped = a.clone();
+    flipped["pqzVerdictSig"]["signature"] = hx(&sig).into();
+    c.lock().unwrap().verdict = Some((200, flipped));
+    assert_eq!(
+        code(s.confidential().request_verdict(vreq()).await),
+        "VerdictRefused",
+        "one signature byte changed"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn verdict_unreachable_sends_nothing() {
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;

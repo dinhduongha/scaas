@@ -23,6 +23,7 @@ own. Status: the metrics marked BUILT exist; everything else **SPECIFIED**. Inci
 12. [Capacity](#capacity)
 13. [Post-quantum Zether chains](#13-post-quantum-zether-chains)
 14. [Operator notes, branch `ua-mtx-merge`](#operator-notes)
+15. [Container bundle](#container-bundle)
 
 ## 1. Scope
 
@@ -352,6 +353,15 @@ per listed family and checks the rest; the field's rule is [job-api.md's registr
 registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)): a client or indexer on the old ABI sends to no entry and sees no
 registration. Soroban registration jobs are unchanged. The sponsored registration blob (`v: 1`) is unchanged; the SDK
 adds the empty list when it builds the call from a blob.
+
+<a id="payment-request-job-shape"></a>**Operator note: the `setPaymentRequest` job shape changed (BUILT, plan
+2026-12-05-pqz-anonymity-l2 Task 25d, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075)'s Change of 2026-12-13).** The
+published payment request gains `kemPkHash` between `kemVersion` and `k`, always named (the zero word written out when the
+request names no key). A job built for the old shape is refused `BAD_PAYLOAD: args.kemPkHash: missing`, never sent; the
+selector moved `0x55904983` → `0xd25ec809` with the registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)), so a
+client on the old ABI sends to no entry. The event `UAPaymentRequestSet` is unchanged; `paymentRequests` and
+`paymentRequestLatest` return the word (a reader on the old ABI decodes them wrongly). The field's rule is
+[job-api.md's registry row](job-api.md#named-entries).
 
 <a id="ops-watch"></a><a id="NODE-OPS-0008"></a>**NODE-OPS-0008** — **Ops watch for registered EVM/Hedera tokens**: (a)
 **in the node**: leg backing (`underlying.balanceOf(token) ÷ reserve_i`, only for legs that exist) polled every 300 s
@@ -990,6 +1000,7 @@ only. **UNAUDITED.**
 | Branch `ua-rs-sign` (BUILT on the lane `2064e707d`, [NODE-JOB-0029](job-api.md#NODE-JOB-0029); UNAUDITED): a `register` job of an ML-DSA key (0x0130 / 0x0131 / 0x0134) on a registry without the ML-DSA precompile makes the lane send the key's `cacheExpandedKey` parts first (1 / 2 / 3 transactions of 40–48 M gas each, paid by the lane, explicit limit estimate × 1.05 within the block); the `register` waits `queued` under `UA_KEY_NOT_CACHED` until every part landed, `dead` only for the part's own revert or the chain's limit. T21 (owner 2026-11-16): a `register` whose `pop` the node's off-chain check refuses is `dead` as `UA_REGISTER_POP_REFUSED` and gets no part; the parts stop at `breaker.call_budget_pct` of `gas_budget_per_hour` (default 50, the `call` share; the parts in flight count at gas limit × max fee until their receipt, a named `cacheExpandedKey` job is admitted the same way, T21 L81); the lane sends parts only with `max_gas_per_tx` ≥ the part's estimate × 1.05, otherwise (or over the RPC's gas cap) the `register` waits `UA_KEY_NOT_CACHED: part <n> over this lane's cap` for another sender; each part has a `~node` job row in the store, tracked after a restart, live beside a gap-fill until a receipt settles it (T21 L80); the new plain row `cacheExpandedKey {kind, pk, part}` (PERMISSIONLESS) takes a consumer's own part jobs, wrong `kind` / `pk` length / `part` refused `BAD_PAYLOAD` by name | node operators, registration producers | budget the lane's gas for the parts (spend breaker and its `call_budget_pct`, NET-EVM-0011); set `max_gas_per_tx` ≥ 50 M on a lane that should send parts; read `UA_KEY_NOT_CACHED` as waiting, not failed; no job shape is removed |
 | Branch `multi-gen-verify` (BUILT, plan 2026-11-19-registry-verify-only-kinds Task 16, [CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065); UNAUDITED): **config shape change**. `ua_registries = ["0x…", …]` (every generation of the `UARegistry` line, any order) replaces `ua_registry`, which is refused by name at load; `ua_registries` on a non-EVM family is refused. At start the node reads each entry's `chainUid()`, `generation()`, `predecessor()`, `kindEnabled(0x0142)`, `txGasCap()` and does not start on `UA_LINE_CHAIN_UID` (another chain), `UA_LINE_ROOT` (not exactly one generation 1 with predecessor 0), `UA_LINE_GAP` (a predecessor no entry, generations not consecutive), `UA_LINE_FORK` (two entries on one predecessor, an entry twice), `UA_LINE_DEPTH` (more than 16). A registry job sent to the wrong generation is `dead` before sending: `UA_VERIFY_ONLY` (a registration or `cacheExpandedKey` off `kindHome(kind)`), `UA_WRONG_GENERATION` (`setKemKey` / `acceptMembership` / `updateMsig` off `holderOf(ua)`, a PQZ write off `pqzHomeOf(ua)`); each names its target. NODE-JOB-0029: `UA_KEY_NOT_CACHED` names the holding generation (`holderOf(ua)`) where the parts belong, the job stays `queued`; a part the holder refuses (`UAKeyCache`) is `dead` `UA_KEY_NOT_CACHEABLE`. A derived subject's job is sent with its simulated limit up to the line's `txGasCap()`; a `UAVerifyGas` simulation, or a receipt that reverted `UAVerifyGas` at the gas it was sent with, waits `queued` `UA_VERIFY_GAS`, never `dead`. The indexer reads every generation (`UARegistered`, not ingested) and the PQZ key-version events of every generation that enables `0x0142`; a `pqz-mlwe` key hash proven for two UAs of the line marks the second `UAPqzPopStored` row `alert` with `pqz_key_owned_twice` (in memory: a hash proven before a restart is not seen) | node operators, registry job producers | list every generation in `ua_registries` (the deploy book's line); send a registration to `kindHome(kind)`, a key write to `holderOf(ua)`, a PQZ write to `pqzHomeOf(ua)`; watch `pqz_key_owned_twice` alerts |
 | Branch `pool-shared` (BUILT, Part S Task 3 of the PQZ pool L2 plan, PQP-0001 and ZAP-0001; UNAUDITED): **job shape change**. `ConfidentialConfig` gains `pqzPool` then `zetherPool` after `pqzOpening`; the `TokenConfig` encoding moves for every kind. A `mtxCreateToken` job names both under `args.config.conf`, every field by name: `pqzPool {mode, hashMatrix, hashKind, ragequitMode, associationMode, aspUA, auditorLink, denominations, maxFee}`, `zetherPool {mode, denominations, ragequitMode, auditorLink, associationMode, aspUA, depositProofSystem}` (`denominations` a list of decimal `uint64`). A config without either object or its `mode` is refused by name (`BAD_PAYLOAD: args.config.conf.pqzPool: missing`, `….mode: missing`), never read as 0. On this release no pool is built: a kind with no pool design (0, 1, 8, 9) and the other design's field take every field zero (`ConfigFieldForOtherKind(4)` otherwise); a kind's own field `DEFAULT` (0) or `OFF` (2) with every other field zero is accepted and off, `CUSTOM` (1) is `ConfigFieldForOtherKind(4)`, a mode above 2 or another field set `PoolConfigInvalid(<position>)` | token creators, the wizard, `mtxCreateToken` job producers | send both objects with every field 0 / false / `[]`; update `clientkeys` / `ua-rs` and the node together |
+| <a id="shared-pool-entries"></a>Branch `pqz-pool-l2` (BUILT; review C-5; UNAUDITED): **job shape change** for Zether pool producers. Five entry names now exist on both `zether` and `pqz`: `mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolRagequit`. A job naming one without `contract` (and without a `struct` only one family has), accepted before as the Zether row, is refused `ENTRY_AMBIGUOUS`, on the pull path `dead` | Zether and PQZ pool job producers | always name `contract: "zether"` or `contract: "pqz"` (test `a_shared_pool_entry_names_its_contract`) |
 
 <a id="supply-caps"></a>**Lowering a supply cap** (BUILT, build 3zb + 3zc; [CTR-GOV-0030](../decisions/CTR-GOV-0030.md),
 [supply caps](../contracts/token-wrappers.md#supply-caps)). A pending lower `maxSupply` or `maxWrapSupply` binds nothing before
@@ -1013,3 +1024,59 @@ both applies `maxSupply` first. No cancel entry: propose the current value to re
 
 Alerts: the indexer marks `alert` on `OrderRecorded`, `RelaxProposed`, `AccountFrozen` and `Paused` (BUILT, T35,
 `scaas-node/src/indexer.rs` `ALERTS`); an alert on `FeatureDisabled` is SPECIFIED.
+
+## <a id="container-bundle"></a>15. Container bundle
+
+**BUILT, UNAUDITED** ([ARCH-POS-0045](../decisions/ARCH-POS-0045.md); tests: `docker/test_bundle.py` (`static`, `image`), `docker/e2e.sh` (beside a stock Nethermind copy: the three modes, the negatives, a verdict accepted and refused, a relayed debit through the node); plan
+[2026-12-16-node-verifier-docker](../superpowers/plans/2026-12-16-node-verifier-docker.md)). `docker/` holds one compose
+bundle of two images: the node's and the PQZ verifier service's. They are two containers and two trust roles
+([the PQZ verifier](#pqz-verifier)); the bundle only starts them together.
+
+- **Start.** From the repository root, each service by its own profile: `docker compose -f docker/docker-compose.yml
+  --profile node up -d` starts the node alone, `--profile verifier` the verifier alone, both profiles both
+  (`COMPOSE_PROFILES` in the git-ignored `docker/.env`, made from the committed example, may hold `node`, `verifier`
+  or `node,verifier`). Neither service waits for or requires the other. The store is created once, before the first start, by the node's own
+  `store init` run as a one-off container; the node never creates it. It lives in the node's named volume:
+  `down -v` removes it with every job it held, so the bundle stops with `down` alone. The node needs its `[external_pull]` endpoint
+  today: the gateway needs `submit`, `submit` the legacy pull path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), and the node
+  reads that endpoint before its listeners bind. The bundle's node sample therefore runs gateway + submit on the
+  legacy pull path, with the admin listener and `/healthz` as its health check (owner 2026-12-16,
+  [ARCH-POS-0045](../decisions/ARCH-POS-0045.md)). That sample is transitional: the node depends on no ERP
+  ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)), and once the node's own queue
+  ([NODE-JOB-0021](job-api.md#NODE-JOB-0021)) replaces the pull path the default sample is gateway-only, with no
+  `[external_pull]`.
+- **Configuration.** Each service reads its own file, mounted read-only (a host path that does not exist stops
+  `up`): the node's `node.toml` ([node.example.toml](../../scaas-node/node.example.toml)) with its optional fee file
+  beside it ([NODE-JOB-0037](job-api.md#NODE-JOB-0037); mounted only by the override `docker/docker-compose.fee.yml`, so a
+  `node.toml` naming `fee_file` without it stops at `FEE_FILE_MISSING`), the verifier's `pqz-verifier.toml`
+  ([pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml)). Both name a **list** of RPC
+  nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); the bundle has no single-URL shortcut. When both run, the node reaches the
+  verifier by its service name on the bundle's own network, as one entry of `[pqz_verifier] endpoints`. Each
+  listener is published on the host's loopback only; wider exposure is the operator's reverse proxy.
+- **The verifier's key** (BUILT, UNAUDITED, [VS-0014](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0014);
+  tests named there) is post-quantum, `mldsa65` by default, from its keystore or from a BIP-39 seed in a secret file
+  (the seed file is the operator's path: a tool makes, caches and registers its key; the keystore source has no such
+  tool yet). The bundle's committed seed override grants the seed file to the verifier in place of the keystore and
+  its password. The verifier starts only when its UA is registered with this key and, where the chain needs it, its
+  expanded key cached; it refuses a `secp256k1` key without its setting. That seed is made
+  for the verifier and used for nothing else: never a person's wallet seed, never the node's lane mnemonic.
+- **Secrets.** The committed files hold names only. The verdict keystore and its password are two secret files mounted
+  into the verifier container only; the verifier's environment names the password file and never holds the
+  password; the node's lane keystore and its
+  variables are the node's only. Neither container can read the other's. Compose mounts a file secret by bind mount
+  with the host file's owner and mode (its `uid`, `gid` and `mode` keys do nothing for a file), so each secret file
+  is owned by the uid its service runs as, with mode 0400, and the verifier's and the node's secret files are
+  different paths. The verifier refuses at start a password or seed file with any group or other permission bit
+  (the mode in the container is the host file's). The node's own secrets that stay variables (the gateway secret,
+  the lane keystore's passphrase, the pull path's API key that `relay_api_key_env` names: unset, the node does
+  not start; set but empty, the secret is refused, the keystore does not open, the empty key is refused 401) sit in `docker/.env`, mode 0600, and show in `docker inspect` of the node container.
+- **Limits and health.** Each service runs as a fixed non-root user on a read-only root file system, with a memory
+  and a CPU limit, a restart policy `on-failure` with a bounded count over the container's life (a start that fails closed does not
+  loop), Docker's init as PID 1, and a health check that turns healthy only after the process passed its start
+  checks and accepts on the container's own address (the node: [NODE-OPS-0001](#NODE-OPS-0001); the verifier: its
+  self-test and its pinned chain reads).
+- **Logs.** Both write to stdout; [NODE-OPS-0010](#NODE-OPS-0010) binds the node's lines, and the bundle bounds each
+  container's log by size.
+- **Images.** Built locally with a memory cap and limited jobs, never pushed to GitHub
+  ([ARCH-POS-0027](../decisions/ARCH-POS-0027.md)). The verifier image is one per parameter set (`PQZ_SET`); a build
+  whose PQZ library is not the reviewed one of its set fails.

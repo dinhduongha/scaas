@@ -373,7 +373,8 @@ contract PqzRollSignedGasSol87Test is PqzRollSignedGasBase {
 
     /// This set's MD-13 verdict on a cached `mldsa87` holder (`UARegistryCoreLib._pqzHolder`'s single-key bound).
     function _admitted() internal pure returns (bool) {
-        return 8_850_000 + uint256(8_850_000) / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * (192 + 4_640) <= 1 << 24;
+        return 8_850_000 + uint256(8_850_000) / 63 + 5_000 + PqzSet.PQZ_DEBIT_MIN_GAS + PqzSet.PQZ_DEBIT_RETENTION_GAS
+                + 16 * (192 + 4_640) <= 1 << 24;
     }
 
     function _run(bool ua, string memory name) internal {

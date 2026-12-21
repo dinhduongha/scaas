@@ -172,7 +172,7 @@ library PqzViewLib {
         view
         returns (bool)
     {
-        return PqzCore.verdictStatus(sh, ph, pqzVerdict, e.registry, e.domainSeparator) == 0;
+        return PqzCore.verdictStatus(sh, ph, pqzVerdict, PqzCore.$().psid, e.registry, e.domainSeparator) == 0;
     }
 
     /// @notice Group 3h (PP-2, `pqzDebitRecord`): the record's two words as named fields; no record (`w0 == 0`):

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Offline checks of pq_verifiers.py's differential probe (spec 2026-11-19-registry-verify-only-kinds §9, F4; plan Task 13)
-against fake nodes (no chain):
-  python3 -I script/test_pq_verifiers.py      (from smartcontracts/evm)"""
+"""Offline checks of pq_verifiers.py, the chain step as a sender (fndsa-precompile FP-9, FP-13), against a counting RPC
+stub (no chain; the forge artifacts of out/ are read, so build src first):
+  python3 -I script/test_pq_verifiers.py [case ...]      (from smartcontracts/evm; default every case)
+The sender's address against DeployBase's and its test-chain list against `_isTestChain` are compared in
+test/ua/UADeploy.t.sol (forge test --ffi). The cases that pinned the moved probe, candidates and cap check are in
+legacy/fndsa-precompile/u4/script/, the differential and Draft probes' cases in legacy/fndsa-precompile/script/."""
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -12,147 +17,261 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pq_verifiers as P  # noqa: E402
 
-HOME, VO = "0x" + "0a" * 20, "0x" + "0b" * 20
-ROWS = [("valid", b"k" * 3, b"\1" * 32, b"s" * 5, True), ("flip", b"k" * 3, b"\2" * 32, b"s" * 5, False)]
-ONE, ZERO = (1).to_bytes(32, "big"), bytes(32)
+E = P.E
+KEY = 1
+B0 = "0x" + "b0" * 32
+HASH = "0x" + "11" * 32
+TESTNET = next(
+    r for r in json.load(open(os.path.join(HERE, "..", "chain-uids.json")))["chains"] if r["chainId"] == 22779
+)
+SELFTEST = "0x" + json.load(open(os.path.join(E.K.VEC_DIR, "selftest.json")))["hash"]
+TRANSPORT = {"error": {"message": "no answer (URLError)", "transport": True}}
 
 
-def node(home_ok=True, vo_lax=False, parts_seen=None):
-    """A node: the holder (on the cache, `parts` parts) and the verify-only verifier accept the row with message 1 only; `vo_lax`
-    accepts every row; `home_ok` False answers the opposite at the holder."""
+def rlp_list(b):
+    """The items of a top-level RLP list (enough for a legacy transaction)."""
 
-    def call(to, data):
-        sel = data[:4].hex()
-        if sel == P.SEL_PART:
-            if parts_seen is not None:
-                parts_seen.append(int.from_bytes(data[36:68], "big"))
-            return P.abi_args(("b", b"ek"))
-        good = b"\1" * 32 in data
-        if to == HOME:
-            return ONE if good == home_ok else ZERO
-        return ONE if good or vo_lax else ZERO
+    def item(i):
+        p = b[i]
+        if p < 0x80:
+            return b[i : i + 1], i + 1
+        if p < 0xB8:
+            return b[i + 1 : i + 1 + p - 0x80], i + 1 + p - 0x80
+        if p < 0xC0:
+            n = int.from_bytes(b[i + 1 : i + 1 + p - 0xB7], "big")
+            s = i + 1 + p - 0xB7
+            return b[s : s + n], s + n
+        raise ValueError("nested list")
 
-    return call
+    p = b[0]
+    i = 1 if p < 0xF8 else 1 + p - 0xF7
+    out = []
+    while i < len(b):
+        x, i = item(i)
+        out.append(x)
+    return out
 
 
-def refused(fn, name):
+class Chain:
+    def __init__(self, chain_id=31337, block0=B0, ts=1000, code=(), revert=(), pqz=False):
+        self.chain_id, self.block0, self.ts, self.pqz = chain_id, block0, ts, pqz
+        self.codes = {a.lower(): "0x60" for a in code}
+        self.revert = {a.lower() for a in revert}
+        self.mined = set()
+
+
+class Node:
+    def __init__(self, chain, fail_after=None, fail=(), hash_at=HASH):
+        self.c, self.fail_after, self.fail, self.hash_at, self.calls = chain, fail_after, set(fail), hash_at, []
+
+    def __call__(self, method, params):
+        self.calls.append((method, params))
+        if self.fail_after is not None and len(self.calls) > self.fail_after or method in self.fail:
+            return TRANSPORT
+        c = self.c
+        if method == "eth_blockNumber":
+            return {"result": hex(100)}
+        if method == "eth_chainId":
+            return {"result": hex(c.chain_id)}
+        if method == "eth_getBlockByNumber":
+            if params[0] == "0x0":
+                return {"result": {"hash": c.block0, "number": "0x0", "timestamp": "0x0"}}
+            h = {"number": hex(100), "hash": self.hash_at, "timestamp": hex(c.ts), "gasLimit": hex(200_000_000)}
+            return {"result": dict(h, baseFeePerGas="0x7")}
+        if method == "eth_getCode":
+            return {"result": c.codes.get(params[0].lower(), "0x")}
+        if method == "eth_call":
+            to, data = params[0]["to"].lower(), bytes.fromhex(params[0]["data"][2:])
+            if to == E.CREATE2_DEPLOYER:
+                at = E.create2_address(to, data[:32], data[32:])
+                if at in c.revert:
+                    return {"error": {"code": 3, "message": "execution reverted"}}
+                return {"result": at}
+            if to == E.PQZ.lower():
+                return {"result": SELFTEST if c.pqz else "0x"}
+            return {"result": "0x" + "00" * 31 + "01"}
+        if method == "eth_getTransactionCount":
+            return {"result": "0x0"}
+        if method == "eth_estimateGas":
+            return {"result": hex(1_000_000)}
+        if method == "eth_sendRawTransaction":
+            raw = bytes.fromhex(params[0][2:])
+            h = "0x" + E.keccak256(raw).hex()
+            if h not in c.mined:
+                c.mined.add(h)
+                data = rlp_list(raw)[5]
+                c.codes[E.create2_address(E.CREATE2_DEPLOYER, data[:32], data[32:])] = "0x60"
+            return {"result": h}
+        if method == "eth_getTransactionReceipt":
+            return {"result": {"status": "0x1", "blockNumber": "0x65", "gasUsed": "0x1"}}
+        raise AssertionError(method)
+
+
+def addr(j):
+    return P.wrapper_address(j, P.own(j), P.CAPS[j])
+
+
+def listing(kinds=range(5), activation=0):
+    return {P.KINDS[j][1]: {"address": P.own(j), "activation": activation} for j in kinds}
+
+
+def env(chain_id=31337, genesis=B0, own=None, **kw):
+    p = {"chainId": chain_id, "genesisHash": genesis, "keepsOwnPrecompiles": True, "ownPrecompiles": own or listing()}
+    return dict({"PQ_TEST_PROFILE_JSON": json.dumps(p)}, **kw)
+
+
+def go(nodes, e, agree=False):
+    """(refusal text or None, sends per node, simulations per node)."""
+    E.FAILS.clear()
     try:
-        fn()
-    except P.DiffError as e:
-        assert name in str(e), (name, str(e))
-        return
-    raise AssertionError(f"expected {name}")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            P.run(nodes, KEY, agree, e)
+        err = None
+    except SystemExit as x:
+        err = str(x.code)
+    sends = [sum(m == "eth_sendRawTransaction" for m, _ in n.calls) for n in nodes]
+    sims = [sum(m == "eth_call" and p[0]["to"].lower() == E.CREATE2_DEPLOYER for m, p in n.calls) for n in nodes]
+    return err, sends, sims
 
 
-def diff_agree_precompile_and_cache():
-    assert len(P.differential([node()] * 3, HOME, VO, 0, ROWS)) == 2
-    seen = []
-    P.differential([node(parts_seen=seen)], HOME, VO, 3, ROWS)
-    assert seen == [0, 1, 2], seen  # the parts once per key, then verifyExpanded
+def revert_refused_zero_sends():
+    """One kind's simulation reverts, another's passes, the 0x0142 verifier still to create: PQ_PROBE_FAILED of that
+    kind, zero sends; the positive control sends every creation."""
+    n = Node(Chain(pqz=True, revert=[addr(1)]))
+    err, sends, sims = go([n], env())
+    assert err and "PQ_PROBE_FAILED mldsa65" in err and sends == [0] and sims == [5], (err, sends, sims)
+    n = Node(Chain(pqz=True))
+    err, sends, sims = go([n], env())
+    assert err is None and sends == [6] and sims == [5], (err, sends, sims)
 
 
-def diff_lax_verify_only_refused():
-    refused(lambda: P.differential([node(vo_lax=True)] * 3, HOME, VO, 0, ROWS), "GEN_DIFFERENTIAL_MISMATCH")
+def no_send_when_code_present_before_activation_unlisted_or_off():
+    """fndsa512 alone, each case on its own: code at its wrapper, the activation after the pinned block, unlisted, its
+    flag off: no simulation and no send; the control (listed, active, no code) simulates and sends it."""
+    one = listing([3])
+    for what, chain, e in (
+        ("code present", Chain(code=[addr(3)]), env(own=one)),
+        ("before activation", Chain(ts=1000), env(own=listing([3], activation=1001))),
+        ("unlisted", Chain(), env(own=listing([4]))),
+        ("flag off", Chain(), env(own=one, FNDSA_PRECOMPILE="off")),
+    ):
+        if what == "unlisted":
+            chain.codes[addr(4)] = "0x60"
+        err, sends, sims = go([Node(chain)], e)
+        assert err is None and sends == [0] and sims == [0], (what, err, sends, sims)
+    err, sends, sims = go([Node(Chain(ts=1001))], env(own=listing([3], activation=1001)))
+    assert err is None and sends == [1] and sims == [1], (err, sends, sims)
 
 
-def diff_nodes_disagree_refused():
-    refused(lambda: P.differential([node(), node(vo_lax=True)], HOME, VO, 0, ROWS), "GEN_DIFFERENTIAL_NODES")
+def read_failure_not_probe_failed():
+    """A read no node completes (each fails on its simulations; or on every call) is PQ_READ_FAILED, never
+    PQ_PROBE_FAILED, nothing sent."""
+    for kw in ({"fail": ["eth_call"]}, {"fail_after": 0}):
+        c = Chain(pqz=True)
+        nodes = [Node(c, **kw), Node(c, **kw)]
+        err, sends, _ = go(nodes, env())
+        assert err and "PQ_READ_FAILED" in err and "PQ_PROBE_FAILED" not in err and sends == [0, 0], (kw, err, sends)
 
 
-def diff_majority_outvotes_one():
-    assert P.differential([node(), node(), node(vo_lax=True)], HOME, VO, 0, ROWS)
+def failover_mid_read_restarts():
+    """Node 1 fails after its first call: the whole read on node 2, from its pin, every block-bound call at its one
+    pinned block hash; then the creations go out."""
+    c = Chain()
+    n1, n2 = Node(c, fail_after=1, hash_at="0x" + "22" * 32), Node(c)
+    err, sends, sims = go([n1, n2], env())
+    assert err is None and sims == [0, 5] and sends[1] == 5, (err, sends, sims)
+    assert n2.calls[0] == ("eth_getBlockByNumber", ["latest", False]), n2.calls[0]
+    end = next(i for i, (m, _) in enumerate(n2.calls) if m == "eth_estimateGas")
+    tags = [p[-1] for m, p in n2.calls[:end] if m in ("eth_getCode", "eth_call", "eth_getTransactionCount")]
+    assert tags and all(t == {"blockHash": HASH} for t in tags), tags
+    assert n1.calls[0] == ("eth_getBlockByNumber", ["latest", False]), n1.calls[0]
 
 
-def kat_rows_shape():
-    r = P.kat_rows("mldsa65")
-    assert r[0][4] is True and len(r) == 9 and all(not x[4] for x in r[1:])
+def majority_compares_at_one_block_hash():
+    """--rpc-agree: every node reads at the block number a strict majority reaches, and the complete answers, the block
+    hash included, need a strict majority: one node on another hash is outvoted; two of three on other hashes: no
+    agreement, PQ_READ_FAILED, nothing sent."""
+    c = Chain()
+    nodes = [Node(c), Node(c), Node(c, hash_at="0x" + "33" * 32)]
+    err, sends, _ = go(nodes, env(), agree=True)
+    assert err is None and sends == [5, 5, 5], (err, sends)
+    pins = [next(p for m, p in n.calls if m == "eth_getBlockByNumber" and p[0] != "0x0") for n in nodes]
+    assert pins == [[hex(100), False]] * 3, pins
+    c = Chain()
+    nodes = [Node(c), Node(c, hash_at="0x" + "33" * 32), Node(c, hash_at="0x" + "44" * 32)]
+    err, sends, _ = go(nodes, env(), agree=True)
+    assert err and "PQ_READ_FAILED" in err and sends == [0, 0, 0], (err, sends)
 
 
-def draft_not_probed_by_default():
-    assert P.candidates(1) == ("0x" + f"{0x5CAA0013:040x}",)
-    assert not P.draft_allowed(None, None) and not P.draft_allowed({"key": "x"}, {"probe_draft_precompiles_owner": "r"})
+def same_signed_bytes_to_every_node():
+    """Each creation is signed once: every node gets the same raw bytes, in the same order."""
+    c = Chain(pqz=True)
+    nodes = [Node(c), Node(c), Node(c)]
+    err, sends, _ = go(nodes, env())
+    raws = [[p[0] for m, p in n.calls if m == "eth_sendRawTransaction"] for n in nodes]
+    assert err is None and sends == [6, 6, 6] and raws[0] == raws[1] == raws[2] and len(set(raws[0])) == 6, err
+
+
+def sender_runtime_profile_confined():
+    """R2-1: a profile listing the five as active, each case on its own: keyed to another block-zero hash; keyed to a
+    chain chain-uids.json lists (its content against the row); keyed to an unlisted chain id outside the test list: no
+    wrapper simulation and no send. The control, the same content keyed to a test chain id, simulates and sends every
+    creation."""
+    tn = TESTNET["genesisHash"]
+    listed = Chain(chain_id=22779, block0=tn, ts=1000, code=[addr(0), addr(1)])  # the row's two active kinds there
+    for what, chain, e in (
+        ("another block 0", Chain(), env(genesis="0x" + "b1" * 32)),
+        ("a listed chain", listed, env(chain_id=22779, genesis=tn)),
+        ("not a test chain", Chain(chain_id=4_242_424_242), env(chain_id=4_242_424_242)),
+    ):
+        err, sends, sims = go([Node(chain)], e)
+        assert err is None and sends == [0] and sims == [0], (what, err, sends, sims)
+    err, sends, sims = go([Node(Chain())], env())
+    assert err is None and sends == [5] and sims == [5], (err, sends, sims)
+
+
+def kinds_only_five_no_0142():
+    """FP-11: mldsaalt.sh's sender (PQ_VERIFIERS=kinds) covers the five kinds and leaves the 0x0142 verifier to the main
+    deploy."""
+    err, sends, sims = go([Node(Chain(pqz=True))], env(PQ_VERIFIERS="kinds"))
+    assert err is None and sends == [5] and sims == [5], (err, sends, sims)
+
+
+def importer_keeps_its_rpc():
+    """R1-3: e2e.py's run calls `run` beside its own RPC wrapper (pq.py's, pqzpool.py's recorder): the wrapper is back
+    after it, refused runs included, and records the next call."""
+    seen, rpc0 = [], E.rpc
+    mine = E.rpc = lambda method, params=(): seen.append(method) or "0x1"
     try:
-        P.draft_allowed({"probe_draft_precompiles": True}, {})
-    except SystemExit as e:
-        assert "DRAFT_PROBE_UNCONFIRMED" in str(e)
-    else:
-        raise AssertionError("the flag without the owner's confirmation")
+        for chain in (Chain(), Chain(revert=[addr(1)])):
+            go([Node(chain)], env(PQ_VERIFIERS="kinds"))
+            assert E.rpc is mine and seen == [], seen
+        E.call(addr(0), b"")
+        assert seen == ["eth_call"], seen
+    finally:
+        E.rpc = rpc0
 
 
-def draft_probed_under_flag_and_book():
-    assert P.draft_allowed({"probe_draft_precompiles": True}, {"probe_draft_precompiles_owner": "owner: reason"})
-    c = P.candidates(1, True)
-    assert c[0].endswith("5caa0013") and int(c[1], 16) == 0x13, c  # the chain's own first, the Draft after it
-    k = json.load(open(os.path.join(HERE, "..", "..", "vectors", "ua", "pq_kat.json")))["kinds"]["mldsa65"]
-    rows = P.edge_rows(k, "mldsa65")
-    valid = bytes.fromhex(k["eip8355_probe_valid"][2:])
-    assert len(rows) == len(k["mutations"]) and valid not in rows
-    assert rows[0][-32:] == valid[-32:], "pq_msg as PqUA.pqMessage builds it (mutation 0 keeps ua_msg)"
-
-
-def vo_args_rows():
-    k = json.load(open(os.path.join(HERE, "..", "..", "vectors", "ua", "pq_kat.json")))["kinds"]["mldsa65"]
-    args, rows = P.vo_args(k, "mldsa65", 1, 0, 50_000, False)
-    # head: 5 words (three offsets, the form, CALL_GAS); the candidates array holds the chain's own address only by default
-    assert int.from_bytes(args[96:128], "big") == 0 and int.from_bytes(args[128:160], "big") == 50_000
-    off = int.from_bytes(args[0:32], "big")
-    assert (
-        int.from_bytes(args[off : off + 32], "big") == 1
-        and int.from_bytes(args[off + 32 : off + 64], "big") == 0x5CAA0013
-    )
-    assert rows.startswith(bytes.fromhex(k["eip8355_probe_valid"][2:]))
-    _, rows2 = P.vo_args(k, "mldsa65", 1, 0, 50_000, True)
-    assert rows2 == rows, "the rows do not depend on the candidates"
-
-
-def chain_draft_finds_row_by_derived_word():
-    """NET-ALL-0022: the chain's row is found by its chain id and the word derived from block 0 (deploybook.row, as resolve);
-    a flagged row with no book is DRAFT_PROBE_UNCONFIRMED; the old match (chainUid == block 0) found no row and probed no
-    Draft. Twin: the real table has no such chain."""
-    import tempfile
-
-    import deploybook as d
-
-    g, evm0 = "0x" + "7e" * 32, d.EVM
-    t = json.load(open(os.path.join(evm0, "chain-uids.json")))
-    t["chains"].append(
-        {
-            "key": "draft-testnet",
-            "name": "d",
-            "chainId": 7625,
-            "network": "testnet",
-            "testnet": True,
-            "private": False,
-            "genesisHash": g,
-            "chainUid": d.chain_uid(g, 7625),
-            "probe_draft_precompiles": True,
-        }
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        json.dump(t, open(os.path.join(tmp, "chain-uids.json"), "w"))
-        d.EVM = tmp
-        try:
-            P.chain_draft(7625, g)
-        except SystemExit as e:
-            assert "DRAFT_PROBE_UNCONFIRMED" in str(e), str(e)
-        else:
-            raise AssertionError("the flagged row was not found")
-        finally:
-            d.EVM = evm0
-    assert P.chain_draft(7625, g) is False
+def no_probe_of_its_own():
+    """FP-9, FP-16: no probe rows run, no candidate list, no cap check, no verify-only or Draft code."""
+    for name in ("candidates", "held_call", "verify_only", "differential", "draft_allowed", "chain_draft", "edge_rows"):
+        assert not hasattr(P, name), name
 
 
 for t in (
-    chain_draft_finds_row_by_derived_word,
-    vo_args_rows,
-    draft_not_probed_by_default,
-    draft_probed_under_flag_and_book,
-    diff_agree_precompile_and_cache,
-    diff_lax_verify_only_refused,
-    diff_nodes_disagree_refused,
-    diff_majority_outvotes_one,
-    kat_rows_shape,
+    revert_refused_zero_sends,
+    no_send_when_code_present_before_activation_unlisted_or_off,
+    read_failure_not_probe_failed,
+    failover_mid_read_restarts,
+    majority_compares_at_one_block_hash,
+    same_signed_bytes_to_every_node,
+    sender_runtime_profile_confined,
+    kinds_only_five_no_0142,
+    importer_keeps_its_rpc,
+    no_probe_of_its_own,
 ):
+    if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)
+        continue
     t()
     print("ok", t.__name__)
 print("test_pq_verifiers: ok")

@@ -19,9 +19,19 @@ import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
+import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolStmtLib} from "../../src/pqz/pool/PqzPoolStmtLib.sol";
+import {PqzPoolWithdrawLib} from "../../src/pqz/pool/PqzPoolWithdrawLib.sol";
+import {PqzPoolExitLib} from "../../src/pqz/pool/PqzPoolExitLib.sol";
+import {PqzPoolViewLib} from "../../src/pqz/pool/PqzPoolViewLib.sol";
+import {PqzPoolHashMds} from "../../src/pqz/pool/PqzPoolHashMds.sol";
+import {PqzPoolHashP2} from "../../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -71,15 +81,24 @@ function zetherEnv(
     (e.deps[0], e.deps[1], e.deps[2], e.deps[3]) = (transfer, burn, innerProduct, disclosure);
 }
 
-/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`; the libraries are the kind's link closure
-///         (`Catalogue.env` pins them, task 6).
+/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`, the pool's sink key pointer (`ENV_PQZ_POOL_SINK`,
+///         PQP-0005; 0 here: pool-off tokens read nothing, a pool token reverts `PoolSinkKeyMismatch`); the libraries are
+///         the kind's link closure (`Catalogue.env` pins them, task 6).
 function pqzEnv(address factory, bytes32 uid, address registry, address verifier)
     pure
     returns (IFactoryToken.Env memory e)
 {
+    return pqzEnv(factory, uid, registry, verifier, address(0));
+}
+
+/// @notice The same with the sink key pointer `sink` (pqz-pool L2 Task 7).
+function pqzEnv(address factory, bytes32 uid, address registry, address verifier, address sink)
+    pure
+    returns (IFactoryToken.Env memory e)
+{
     e = plainEnv(factory, address(0), uid, registry, false);
-    e.deps = new address[](1);
-    e.deps[0] = verifier;
+    e.deps = new address[](2);
+    (e.deps[0], e.deps[1]) = (verifier, sink);
 }
 
 /// @notice The instance env a factory on chain `uid` with router `govRouter` composes from `e` (chain-neutral spec §3.2).
@@ -111,7 +130,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 4 : 0) + (pwr ? 1 : 0));
+    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 12 : 0) + (pwr ? 1 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     uint256 n = 3;
     if (und) l[n++] = address(WrappedLib);
@@ -123,7 +142,14 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     if (pqz) {
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =
         (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
-        n += 4;
+        l[n + 4] = address(PqzPoolInitLib); // PqzStateLib's link reference (the pool's resolution, PQP-0002)
+        l[n + 5] = address(PqzPoolDepositLib); // module O's link reference (step 1, PQP-0020; Task 10)
+        l[n + 6] = address(PqzPoolStmtLib); // PqzPoolDepositLib's and module O's link reference (step 2, PQP-0021; Task 11)
+        (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2)); // module O's `_poolHash` (T11-1)
+        l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (the spends, PQP-0026; Task 13)
+        l[n + 10] = address(PqzPoolExitLib); // module O's link reference (the ragequit, PQP-0030; Task 17)
+        l[n + 11] = address(PqzPoolViewLib); // module O's link reference (the views, PQP-0042; Task 21)
+        n += 12;
     }
     if (pwr) l[n] = address(PqzWrappedLib);
 }
@@ -147,6 +173,13 @@ function pinned(IFactoryToken.Env memory e, IOpenFactory.TokenKind kind) view re
         e.libCodeHashes[i] = e.libs[i].codehash;
     }
     return e;
+}
+
+/// @notice A copy of `e`'s head and arrays' references (the release helpers then replace `libs` / `libCodeHashes` on the copy,
+///         never on the caller's struct: pqz-pool L2 Task 7 found a setUp reusing one env for four kinds whose fourth release
+///         carried the three before's modules, 35 libraries > `MAX_LIBS`).
+function envCopy(IFactoryToken.Env memory e) pure returns (IFactoryToken.Env memory) {
+    return IFactoryToken.Env(e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes);
 }
 
 /// @notice `e` with the release's body modules pinned too (T66b §4.5: `OpenFactory` refuses a module outside the env).
@@ -201,6 +234,7 @@ library Catalogue {
         bytes memory coreArgs
     ) internal returns (address) {
         (address[] memory ms, bytes memory implArgs) = deployKindModules(uint8(kind), address(f), coreArgs);
+        e = envCopy(e); // `pinned` and `withModules` write their argument: a caller's env reused for another kind stays its own
         uint16 v = env(f, kind, withModules(e.libs.length == 0 ? pinned(e, kind) : e, ms));
         return _deployRelease(f, kind, version, v, code, implArgs);
     }
@@ -215,8 +249,50 @@ library Catalogue {
         bytes memory implArgs
     ) private returns (address) {
         bytes32 u = EnvKit.uidOf(address(f));
+        bool pool = kind == IOpenFactory.TokenKind.NORMAL_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
+        PoolSchedule memory was;
+        if (pool) was = poolScheduleOn();
         vm.prank(address(uint160(uint256(f.admin()))));
-        return f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        address at = f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        if (pool) poolScheduleOff(was);
+        return at;
+    }
+
+    /// @dev How `poolScheduleOn` answered op 15 for a deploy: by a mock (`word` the mocked word before) or by code
+    ///      etched (`code` the code before).
+    struct PoolSchedule {
+        uint8 how; // 0 nothing done, 1 mocked, 2 etched
+        bytes32 word;
+        bytes code;
+    }
+
+    /// @dev PWR-0016 (pqz-pool L2 Task 24b): a kind 4 / 5 release under a verifier env publishes only where op 15
+    ///      answers `POOL_SELFTEST`. For the deploy alone: code at the precompile's address (a stand-in) is replaced by a
+    ///      one-word responder (its code back after, its storage kept, never called here: an unconfigured stand-in fails
+    ///      the test on op 15); without code (or the one byte a mock leaves) a mocked word is mocked to `POOL_SELFTEST`
+    ///      and back, and no answer is a responder etched and removed after. A fixture's tokens after the deploy see the
+    ///      precompile they saw before (pool-off, or the stand-in).
+    function poolScheduleOn() internal returns (PoolSchedule memory was) {
+        if (!PqzSet.HAS_POOL) return was;
+        address pqz = PqzSafety.PQZ;
+        was.code = pqz.code;
+        if (was.code.length <= 1) {
+            (bool ok, bytes memory ret) = pqz.staticcall(hex"0f00000000");
+            if (ok && ret.length == 32) {
+                was.word = bytes32(ret);
+                if (was.word == PqzSet.POOL_SELFTEST) return was;
+                vm.mockCall(pqz, hex"0f00000000", abi.encode(PqzSet.POOL_SELFTEST));
+                was.how = 1;
+                return was;
+            }
+        }
+        vm.etch(pqz, abi.encodePacked(hex"7f", PqzSet.POOL_SELFTEST, hex"60005260206000f3"));
+        was.how = 2;
+    }
+
+    function poolScheduleOff(PoolSchedule memory was) internal {
+        if (was.how == 1) vm.mockCall(PqzSafety.PQZ, hex"0f00000000", abi.encode(was.word));
+        else if (was.how == 2) vm.etch(PqzSafety.PQZ, was.code);
     }
 
     /// @dev A plain release on `plainEnv(f, ska, f.chainUid(), registry, hedera)`.

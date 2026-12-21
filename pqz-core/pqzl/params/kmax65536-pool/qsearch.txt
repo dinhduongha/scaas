@@ -1,0 +1,457 @@
+# K_MAX 65,536 at n = 2816: admissible q in [17,998,579,528,368,128, 2^54) (log2 53.99873 .. 54)
+
+n2816-kmax65536 today: q = 2^54 - 327, q - 1 = 2 * 2 * 2 * 3 * 1789 * 419563967521, gcd(3, q - 1) = 3, margin 3.0836
+
+admissible primes: 80,894 of 935,918 values t = 1 mod 6
+
+## Extra small primes of q - 1 (beside 2^3, 19, 43, 431): admissible q with each
+
+| prime | admissible q with it |
+|---|---|
+| 5 | 20,307 |
+| 7 | 13,577 |
+| 11 | 8,124 |
+| 13 | 6,625 |
+| 17 | 4,956 |
+| 23 | 3,676 |
+| 29 | 2,921 |
+| 31 | 2,725 |
+| 7 and 17 (`n2304-kmax4096`'s preset B radices) | 808 |
+
+## Shortlist
+
+| pick | q | 2^54 - q | q - 1 | GEN | NR | Delta | margin |
+|---|---|---|---|---|---|---|---|
+| A: the largest | 18,014,398,500,146,201 | 9,335,783 | 2 * 2 * 2 * 5 * 5 * 17 * 19 * 43 * 419 * 431 * 35911 | 3 | 3 | 4,294,967,293 | 3.0836 |
+| B: the smallest | 17,998,580,420,073,161 | 15,818,089,408,823 | 2 * 2 * 2 * 5 * 19 * 43 * 313 * 431 * 4082579 | 3 | 3 | 4,291,195,969 | 3.0800 |
+| C: the largest with 7 and 17 | 18,014,391,316,755,401 | 7,192,726,583 | 2 * 2 * 2 * 5 * 5 * 7 * 17 * 19 * 43 * 431 * 1249 * 1721 | 6 | 3 | 4,294,965,581 | 3.0836 |
+
+## R_TX prover FFT products of the built PQZH sets' presets (same model)
+
+| set | n | k | t | R_TX bound | R_TX prover products |
+|---|---|---|---|---|---|
+| n2304-kmax4096 | 45,752 | 952 | 120 | 251,608 | 2.21e+08 |
+| n2560-kmax16384 | 32,756 | 817 | 122 | 304,266 | 2.35e+08 |
+
+## A: the largest: q = 18,014,398,500,146,201
+
+### ligero_params.py --set model, THE preset (n 32,756, k 817, t 122)
+
+# PQZH Ligero at parameter set candidate-18014398500146201 (plan 5h Task 8c; [model] = this layout model, [crate] = the crate)
+
+constants: qsearch.py constants (n-study budget + candidate q)
+
+## Field and domains
+
+- q = 18,014,398,500,146,201 (2^54.00), prime, q mod 16 = 9; q - 1 = 2 * 2 * 2 * 5 * 5 * 17 * 19 * 43 * 419 * 431 * 35911
+- F_q element 54 bits in 7 bytes (EB); F_q^4 = F_q[X]/(X^4 - 3) (3 a non-square, q = 1 mod 4), |F_q^4| = 2^216.0; generator 3
+- native: Barrett (products < 2^108, u128); wasm32: 3 limbs of 18 bits in u64
+- radices 2/19/43/431 divide q - 1 (domain sizes | 2,817,016); small primes of q - 1 the crate does not use: [5, 17, 419]
+- the preset (pqzh_set.rs): proven, n = 32,756 = 2 * 2 * 19 * 431 (H_n, the commitment coset 3 H_n), k = 817 = 19 * 43 (H_k), t = 122 (the model's minimum 121), l = 694, N2 = 1634; 3 H_n and H_k disjoint (3^lcm(n, k) != 1)
+
+## Soundness (the preset; per-query factor depends on n, k only)
+
+- query: t = 122 x 0.9298 + 16 grinding = 129.43 bits (n2048-kmax1024 128.50); field terms grow with q: |F_q^4| = 2^216.0 (n2048-kmax1024 2^168.0); the crate's per-relation totals: `ligero_kat sizes` (runs/c8-*-sizes.jsonl, runs/c8b-*-sizes.jsonl)
+
+## Sizes per form [model] (exact verifier bound = the largest proof the verifier parses)
+
+| relation | rows m | proof bound B | <= MAX_PROOF_PQZH 327,680 | statement B | input 5 + stmt + bound B | <= MAX_INPUT 524,288 (pqz-stmt) / 524,288 (8d) | crate bound [crate] | crate soundness bits |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | 103 | 251,318 | yes | 22,624 | 273,947 | yes / yes | - | - |
+| R_TX | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_BURN | 204 | 337,572 | NO | 68,480 | 406,057 | yes / yes | - | - |
+| R_DS | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_DR | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_TX0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM1 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM1_0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM2 | 205 | 338,426 | NO | 136,576 | 475,007 | yes / yes | - | - |
+| R_TXM2_0 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM4 | 206 | 339,280 | NO | 182,144 | 521,429 | yes / yes | - | - |
+| R_TXM4_0 | 206 | 339,280 | NO | 159,104 | 498,389 | yes / yes | - | - |
+| R_TXM8 | 308 | 426,388 | NO | 295,808 | 722,201 | no / NO | - | - |
+| R_TXM8_0 | 307 | 425,534 | NO | 272,256 | 697,795 | no / NO | - | - |
+
+model = crate on 0 relations (no crate build of this set yet); model = vectors on 0 op 7 shapes (no PQZH vectors); op 7 M = 8: not a built PQZH shape
+
+## One transaction (EIP-7976: 15,000 + 64 x calldata bytes <= the regular-gas cap; at 2^24: <= 261,909 B)
+
+Calldata through the token / registry (Task 7b ABI model, inputs16k.py, pk = 8 N) with the proof at its bound; the precompile input itself is built in memory (only a direct call carries it as calldata).
+
+| relation | path | tx calldata B | EIP-7976 floor gas | fits 2^24 | smallest cap (floor) | direct-call input B | direct fits 2^24 | largest proof one 2^24 tx carries |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | UARegistry.register | 279,428 | 17,898,392 | NO | 17.90 M | 273,947 | NO | 233,792 |
+| R_TX | relayed mtxExecute (op 1) | 365,860 | 23,430,040 | NO | 23.43 M | 452,223 | NO | 234,464 |
+| R_BURN | relayed mtxExecute (op 2) | 364,772 | 23,360,408 | NO | 23.36 M | 406,057 | NO | 234,720 |
+| R_DS | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_DR | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_TX0 | relayed mtxExecute (op 1) | 365,732 | 23,421,848 | NO | 23.42 M | 429,567 | NO | 234,592 |
+| R_TXM1 | relayed mtxExecute (op 7) | 365,924 | 23,434,136 | NO | 23.43 M | 452,223 | NO | 234,400 |
+| R_TXM1_0 | relayed mtxExecute (op 7) | 365,796 | 23,425,944 | NO | 23.43 M | 429,567 | NO | 234,528 |
+| R_TXM2 | relayed mtxExecute (op 7) | 366,212 | 23,452,568 | NO | 23.45 M | 475,007 | NO | 234,112 |
+| R_TXM2_0 | relayed mtxExecute (op 7) | 365,956 | 23,436,184 | NO | 23.44 M | 452,223 | NO | 234,368 |
+| R_TXM4 | relayed mtxExecute (op 7) | 367,652 | 23,544,728 | NO | 23.54 M | 521,429 | NO | 233,536 |
+| R_TXM4_0 | relayed mtxExecute (op 7) | 367,140 | 23,511,960 | NO | 23.51 M | 498,389 | NO | 234,048 |
+
+## Preset search (proven, n >= 4k, k >= 64, l >= 16, prover <= 4e+09 products): the smallest R_TX and R_TXM4 bounds, radices of the crate and with the small primes of q - 1 it does not use
+
+| radices | relation | n | k | t | l | rows m | proof bound B | <= 327,680 | prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | R_TX | 74,132 | 862 | 116 | 745 | 165 | 305,876 | yes | 9.67e+08 |
+| 2/19/43/431 | R_TX | 148,264 | 862 | 114 | 747 | 165 | 306,414 | yes | 1.58e+09 |
+| 2/19/43/431 | R_TX | 65,512 | 862 | 117 | 744 | 165 | 306,695 | yes | 6.24e+08 |
+| 2/19/43/431 | R_TX | 37,066 | 862 | 120 | 741 | 165 | 308,256 | yes | 6.62e+08 |
+| 2/19/43/431 | R_TXM4 | 74,132 | 862 | 116 | 745 | 166 | 306,688 | yes | 9.76e+08 |
+| 2/19/43/431 | R_TXM4 | 148,264 | 862 | 114 | 747 | 166 | 307,212 | yes | 1.6e+09 |
+| 2/19/43/431 | R_TXM4 | 65,512 | 862 | 117 | 744 | 166 | 307,514 | yes | 6.32e+08 |
+| 2/19/43/431 | R_TXM4 | 37,066 | 862 | 120 | 741 | 166 | 309,096 | yes | 6.7e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 92,665 | 838 | 115 | 722 | 165 | 302,049 | yes | 1.18e+09 |
+| 2/5/17/19/43/419/431 | R_TX | 69,445 | 838 | 116 | 721 | 165 | 302,164 | yes | 8.33e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 71,230 | 838 | 116 | 721 | 165 | 302,292 | yes | 6.62e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 72,068 | 838 | 116 | 721 | 165 | 302,356 | yes | 9.3e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 92,665 | 838 | 115 | 722 | 166 | 302,854 | yes | 1.19e+09 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 69,445 | 838 | 116 | 721 | 166 | 302,976 | yes | 8.42e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 71,230 | 838 | 116 | 721 | 166 | 303,104 | yes | 6.7e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 72,068 | 838 | 116 | 721 | 166 | 303,168 | yes | 9.39e+08 |
+
+## Prover work: the model's FFT products vs the crate's counted products (fq::spike_count, all base-field products of one honest proof, seed 0; runs/*count*.jsonl of this set)
+
+| count file | n | k | t | relation | model FFT products | crate products | model / crate |
+|---|---|---|---|---|---|---|---|
+
+### Cheapest prover among the presets whose every built bound fits MAX_PROOF_PQZH 327,680
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | 16,378 = 2*19*431 | 862 = 2*431 | 132 | 729 | 321,444 | 322,368 | 128.94 | 1,724 | 4.26e+08 |
+| 2/19/43/431 | 32,756 = 2*2*19*431 | 862 = 2*431 | 122 | 739 | 310,566 | 311,420 | 128.97 | 1,724 | 4.91e+08 |
+| 2/19/43/431 | 18,533 = 43*431 | 862 = 2*431 | 130 | 731 | 319,326 | 320,236 | 129.33 | 1,724 | 5.11e+08 |
+| 2/19/43/431 | 65,512 = 2*2*2*19*431 | 862 = 2*431 | 118 | 743 | 308,250 | 309,076 | 129.58 | 1,724 | 6.24e+08 |
+| 2/19/43/431 | 37,066 = 2*43*431 | 862 = 2*431 | 121 | 740 | 309,779 | 310,626 | 129.06 | 1,724 | 6.62e+08 |
+| 2/19/43/431 | 74,132 = 2*2*43*431 | 862 = 2*431 | 117 | 744 | 307,431 | 308,250 | 129.12 | 1,724 | 9.67e+08 |
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/5/17/19/43/419/431 | 14,620 = 2*2*5*17*43 | 860 = 2*2*5*43 | 135 | 724 | 324,805 | 325,750 | 129.34 | 1,720 | 1.08e+08 |
+| 2/5/17/19/43/419/431 | 16,340 = 2*2*5*19*43 | 860 = 2*2*5*43 | 132 | 727 | 321,164 | 322,088 | 128.94 | 1,720 | 1.22e+08 |
+| 2/5/17/19/43/419/431 | 16,760 = 2*2*2*5*419 | 860 = 2*2*5*43 | 132 | 727 | 321,548 | 322,472 | 129.40 | 1,720 | 1.27e+08 |
+| 2/5/17/19/43/419/431 | 17,240 = 2*2*2*5*431 | 860 = 2*2*5*43 | 131 | 728 | 320,185 | 321,102 | 129.03 | 1,720 | 1.3e+08 |
+| 2/5/17/19/43/419/431 | 13,889 = 17*19*43 | 860 = 2*2*5*43 | 136 | 723 | 325,880 | 326,832 | 129.11 | 1,720 | 1.37e+08 |
+| 2/5/17/19/43/419/431 | 14,246 = 2*17*419 | 860 = 2*2*5*43 | 136 | 723 | 326,008 | 326,960 | 129.64 | 1,720 | 1.52e+08 |
+
+## B: the smallest: q = 17,998,580,420,073,161
+
+### ligero_params.py --set model, THE preset (n 32,756, k 817, t 122)
+
+# PQZH Ligero at parameter set candidate-17998580420073161 (plan 5h Task 8c; [model] = this layout model, [crate] = the crate)
+
+constants: qsearch.py constants (n-study budget + candidate q)
+
+## Field and domains
+
+- q = 17,998,580,420,073,161 (2^54.00), prime, q mod 16 = 9; q - 1 = 2 * 2 * 2 * 5 * 19 * 43 * 313 * 431 * 4082579
+- F_q element 54 bits in 7 bytes (EB); F_q^4 = F_q[X]/(X^4 - 3) (3 a non-square, q = 1 mod 4), |F_q^4| = 2^216.0; generator 3
+- native: Barrett (products < 2^108, u128); wasm32: 3 limbs of 18 bits in u64
+- radices 2/19/43/431 divide q - 1 (domain sizes | 2,817,016); small primes of q - 1 the crate does not use: [5, 313]
+- the preset (pqzh_set.rs): proven, n = 32,756 = 2 * 2 * 19 * 431 (H_n, the commitment coset 3 H_n), k = 817 = 19 * 43 (H_k), t = 122 (the model's minimum 121), l = 694, N2 = 1634; 3 H_n and H_k disjoint (3^lcm(n, k) != 1)
+
+## Soundness (the preset; per-query factor depends on n, k only)
+
+- query: t = 122 x 0.9298 + 16 grinding = 129.43 bits (n2048-kmax1024 128.50); field terms grow with q: |F_q^4| = 2^216.0 (n2048-kmax1024 2^168.0); the crate's per-relation totals: `ligero_kat sizes` (runs/c8-*-sizes.jsonl, runs/c8b-*-sizes.jsonl)
+
+## Sizes per form [model] (exact verifier bound = the largest proof the verifier parses)
+
+| relation | rows m | proof bound B | <= MAX_PROOF_PQZH 327,680 | statement B | input 5 + stmt + bound B | <= MAX_INPUT 524,288 (pqz-stmt) / 524,288 (8d) | crate bound [crate] | crate soundness bits |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | 103 | 251,318 | yes | 22,624 | 273,947 | yes / yes | - | - |
+| R_TX | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_BURN | 204 | 337,572 | NO | 68,480 | 406,057 | yes / yes | - | - |
+| R_DS | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_DR | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_TX0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM1 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM1_0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM2 | 205 | 338,426 | NO | 136,576 | 475,007 | yes / yes | - | - |
+| R_TXM2_0 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM4 | 206 | 339,280 | NO | 182,144 | 521,429 | yes / yes | - | - |
+| R_TXM4_0 | 206 | 339,280 | NO | 159,104 | 498,389 | yes / yes | - | - |
+| R_TXM8 | 308 | 426,388 | NO | 295,808 | 722,201 | no / NO | - | - |
+| R_TXM8_0 | 307 | 425,534 | NO | 272,256 | 697,795 | no / NO | - | - |
+
+model = crate on 0 relations (no crate build of this set yet); model = vectors on 0 op 7 shapes (no PQZH vectors); op 7 M = 8: not a built PQZH shape
+
+## One transaction (EIP-7976: 15,000 + 64 x calldata bytes <= the regular-gas cap; at 2^24: <= 261,909 B)
+
+Calldata through the token / registry (Task 7b ABI model, inputs16k.py, pk = 8 N) with the proof at its bound; the precompile input itself is built in memory (only a direct call carries it as calldata).
+
+| relation | path | tx calldata B | EIP-7976 floor gas | fits 2^24 | smallest cap (floor) | direct-call input B | direct fits 2^24 | largest proof one 2^24 tx carries |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | UARegistry.register | 279,428 | 17,898,392 | NO | 17.90 M | 273,947 | NO | 233,792 |
+| R_TX | relayed mtxExecute (op 1) | 365,860 | 23,430,040 | NO | 23.43 M | 452,223 | NO | 234,464 |
+| R_BURN | relayed mtxExecute (op 2) | 364,772 | 23,360,408 | NO | 23.36 M | 406,057 | NO | 234,720 |
+| R_DS | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_DR | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_TX0 | relayed mtxExecute (op 1) | 365,732 | 23,421,848 | NO | 23.42 M | 429,567 | NO | 234,592 |
+| R_TXM1 | relayed mtxExecute (op 7) | 365,924 | 23,434,136 | NO | 23.43 M | 452,223 | NO | 234,400 |
+| R_TXM1_0 | relayed mtxExecute (op 7) | 365,796 | 23,425,944 | NO | 23.43 M | 429,567 | NO | 234,528 |
+| R_TXM2 | relayed mtxExecute (op 7) | 366,212 | 23,452,568 | NO | 23.45 M | 475,007 | NO | 234,112 |
+| R_TXM2_0 | relayed mtxExecute (op 7) | 365,956 | 23,436,184 | NO | 23.44 M | 452,223 | NO | 234,368 |
+| R_TXM4 | relayed mtxExecute (op 7) | 367,652 | 23,544,728 | NO | 23.54 M | 521,429 | NO | 233,536 |
+| R_TXM4_0 | relayed mtxExecute (op 7) | 367,140 | 23,511,960 | NO | 23.51 M | 498,389 | NO | 234,048 |
+
+## Preset search (proven, n >= 4k, k >= 64, l >= 16, prover <= 4e+09 products): the smallest R_TX and R_TXM4 bounds, radices of the crate and with the small primes of q - 1 it does not use
+
+| radices | relation | n | k | t | l | rows m | proof bound B | <= 327,680 | prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | R_TX | 74,132 | 862 | 116 | 745 | 165 | 305,876 | yes | 9.67e+08 |
+| 2/19/43/431 | R_TX | 148,264 | 862 | 114 | 747 | 165 | 306,414 | yes | 1.58e+09 |
+| 2/19/43/431 | R_TX | 65,512 | 862 | 117 | 744 | 165 | 306,695 | yes | 6.24e+08 |
+| 2/19/43/431 | R_TX | 37,066 | 862 | 120 | 741 | 165 | 308,256 | yes | 6.62e+08 |
+| 2/19/43/431 | R_TXM4 | 74,132 | 862 | 116 | 745 | 166 | 306,688 | yes | 9.76e+08 |
+| 2/19/43/431 | R_TXM4 | 148,264 | 862 | 114 | 747 | 166 | 307,212 | yes | 1.6e+09 |
+| 2/19/43/431 | R_TXM4 | 65,512 | 862 | 117 | 744 | 166 | 307,514 | yes | 6.32e+08 |
+| 2/19/43/431 | R_TXM4 | 37,066 | 862 | 120 | 741 | 166 | 309,096 | yes | 6.7e+08 |
+| 2/5/19/43/313/431 | R_TX | 74,132 | 860 | 116 | 743 | 165 | 305,596 | yes | 7.08e+08 |
+| 2/5/19/43/313/431 | R_TX | 74,132 | 862 | 116 | 745 | 165 | 305,876 | yes | 9.67e+08 |
+| 2/5/19/43/313/431 | R_TX | 81,890 | 860 | 116 | 743 | 165 | 305,948 | yes | 5e+08 |
+| 2/5/19/43/313/431 | R_TX | 107,672 | 860 | 115 | 744 | 165 | 306,089 | yes | 9.71e+08 |
+| 2/5/19/43/313/431 | R_TXM4 | 74,132 | 860 | 116 | 743 | 166 | 306,408 | yes | 7.12e+08 |
+| 2/5/19/43/313/431 | R_TXM4 | 74,132 | 862 | 116 | 745 | 166 | 306,688 | yes | 9.76e+08 |
+| 2/5/19/43/313/431 | R_TXM4 | 81,890 | 860 | 116 | 743 | 166 | 306,760 | yes | 5.03e+08 |
+| 2/5/19/43/313/431 | R_TXM4 | 107,672 | 860 | 115 | 744 | 166 | 306,894 | yes | 9.77e+08 |
+
+## Prover work: the model's FFT products vs the crate's counted products (fq::spike_count, all base-field products of one honest proof, seed 0; runs/*count*.jsonl of this set)
+
+| count file | n | k | t | relation | model FFT products | crate products | model / crate |
+|---|---|---|---|---|---|---|---|
+
+### Cheapest prover among the presets whose every built bound fits MAX_PROOF_PQZH 327,680
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | 16,378 = 2*19*431 | 862 = 2*431 | 132 | 729 | 321,444 | 322,368 | 128.94 | 1,724 | 4.26e+08 |
+| 2/19/43/431 | 32,756 = 2*2*19*431 | 862 = 2*431 | 122 | 739 | 310,566 | 311,420 | 128.97 | 1,724 | 4.91e+08 |
+| 2/19/43/431 | 18,533 = 43*431 | 862 = 2*431 | 130 | 731 | 319,326 | 320,236 | 129.33 | 1,724 | 5.11e+08 |
+| 2/19/43/431 | 65,512 = 2*2*2*19*431 | 862 = 2*431 | 118 | 743 | 308,250 | 309,076 | 129.58 | 1,724 | 6.24e+08 |
+| 2/19/43/431 | 37,066 = 2*43*431 | 862 = 2*431 | 121 | 740 | 309,779 | 310,626 | 129.06 | 1,724 | 6.62e+08 |
+| 2/19/43/431 | 74,132 = 2*2*43*431 | 862 = 2*431 | 117 | 744 | 307,431 | 308,250 | 129.12 | 1,724 | 9.67e+08 |
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/5/19/43/313/431 | 16,340 = 2*2*5*19*43 | 860 = 2*2*5*43 | 132 | 727 | 321,164 | 322,088 | 128.94 | 1,720 | 1.22e+08 |
+| 2/5/19/43/313/431 | 17,240 = 2*2*2*5*431 | 860 = 2*2*5*43 | 131 | 728 | 320,185 | 321,102 | 129.03 | 1,720 | 1.3e+08 |
+| 2/5/19/43/313/431 | 16,378 = 2*19*431 | 860 = 2*2*5*43 | 132 | 727 | 321,164 | 322,088 | 128.98 | 1,720 | 1.67e+08 |
+| 2/5/19/43/313/431 | 23,788 = 2*2*19*313 | 860 = 2*2*5*43 | 126 | 733 | 314,298 | 315,180 | 129.31 | 1,720 | 1.78e+08 |
+| 2/5/19/43/313/431 | 32,680 = 2*2*2*5*19*43 | 860 = 2*2*5*43 | 122 | 737 | 310,286 | 311,140 | 128.97 | 1,720 | 2.05e+08 |
+| 2/5/19/43/313/431 | 29,735 = 5*19*313 | 860 = 2*2*5*43 | 123 | 736 | 311,361 | 312,222 | 129.03 | 1,720 | 2.26e+08 |
+
+## C: the largest with 7 and 17: q = 18,014,391,316,755,401
+
+### ligero_params.py --set model, THE preset (n 32,756, k 817, t 122)
+
+# PQZH Ligero at parameter set candidate-18014391316755401 (plan 5h Task 8c; [model] = this layout model, [crate] = the crate)
+
+constants: qsearch.py constants (n-study budget + candidate q)
+
+## Field and domains
+
+- q = 18,014,391,316,755,401 (2^54.00), prime, q mod 16 = 9; q - 1 = 2 * 2 * 2 * 5 * 5 * 7 * 17 * 19 * 43 * 431 * 1249 * 1721
+- F_q element 54 bits in 7 bytes (EB); F_q^4 = F_q[X]/(X^4 - 3) (3 a non-square, q = 1 mod 4), |F_q^4| = 2^216.0; generator 6
+- native: Barrett (products < 2^108, u128); wasm32: 3 limbs of 18 bits in u64
+- radices 2/19/43/431 divide q - 1 (domain sizes | 2,817,016); small primes of q - 1 the crate does not use: [5, 7, 17]
+- the preset (pqzh_set.rs): proven, n = 32,756 = 2 * 2 * 19 * 431 (H_n, the commitment coset 6 H_n), k = 817 = 19 * 43 (H_k), t = 122 (the model's minimum 121), l = 694, N2 = 1634; 6 H_n and H_k disjoint (6^lcm(n, k) != 1)
+
+## Soundness (the preset; per-query factor depends on n, k only)
+
+- query: t = 122 x 0.9298 + 16 grinding = 129.43 bits (n2048-kmax1024 128.50); field terms grow with q: |F_q^4| = 2^216.0 (n2048-kmax1024 2^168.0); the crate's per-relation totals: `ligero_kat sizes` (runs/c8-*-sizes.jsonl, runs/c8b-*-sizes.jsonl)
+
+## Sizes per form [model] (exact verifier bound = the largest proof the verifier parses)
+
+| relation | rows m | proof bound B | <= MAX_PROOF_PQZH 327,680 | statement B | input 5 + stmt + bound B | <= MAX_INPUT 524,288 (pqz-stmt) / 524,288 (8d) | crate bound [crate] | crate soundness bits |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | 103 | 251,318 | yes | 22,624 | 273,947 | yes / yes | - | - |
+| R_TX | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_BURN | 204 | 337,572 | NO | 68,480 | 406,057 | yes / yes | - | - |
+| R_DS | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_DR | 103 | 251,318 | yes | 45,472 | 296,795 | yes / yes | - | - |
+| R_TX0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM1 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM1_0 | 205 | 338,426 | NO | 91,136 | 429,567 | yes / yes | - | - |
+| R_TXM2 | 205 | 338,426 | NO | 136,576 | 475,007 | yes / yes | - | - |
+| R_TXM2_0 | 205 | 338,426 | NO | 113,792 | 452,223 | yes / yes | - | - |
+| R_TXM4 | 206 | 339,280 | NO | 182,144 | 521,429 | yes / yes | - | - |
+| R_TXM4_0 | 206 | 339,280 | NO | 159,104 | 498,389 | yes / yes | - | - |
+| R_TXM8 | 308 | 426,388 | NO | 295,808 | 722,201 | no / NO | - | - |
+| R_TXM8_0 | 307 | 425,534 | NO | 272,256 | 697,795 | no / NO | - | - |
+
+model = crate on 0 relations (no crate build of this set yet); model = vectors on 0 op 7 shapes (no PQZH vectors); op 7 M = 8: not a built PQZH shape
+
+## One transaction (EIP-7976: 15,000 + 64 x calldata bytes <= the regular-gas cap; at 2^24: <= 261,909 B)
+
+Calldata through the token / registry (Task 7b ABI model, inputs16k.py, pk = 8 N) with the proof at its bound; the precompile input itself is built in memory (only a direct call carries it as calldata).
+
+| relation | path | tx calldata B | EIP-7976 floor gas | fits 2^24 | smallest cap (floor) | direct-call input B | direct fits 2^24 | largest proof one 2^24 tx carries |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | UARegistry.register | 279,428 | 17,898,392 | NO | 17.90 M | 273,947 | NO | 233,792 |
+| R_TX | relayed mtxExecute (op 1) | 365,860 | 23,430,040 | NO | 23.43 M | 452,223 | NO | 234,464 |
+| R_BURN | relayed mtxExecute (op 2) | 364,772 | 23,360,408 | NO | 23.36 M | 406,057 | NO | 234,720 |
+| R_DS | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_DR | verifyTransferAmount (eth_call) | 251,524 | 16,112,536 | yes | 16.11 M | 296,795 | NO | 261,696 |
+| R_TX0 | relayed mtxExecute (op 1) | 365,732 | 23,421,848 | NO | 23.42 M | 429,567 | NO | 234,592 |
+| R_TXM1 | relayed mtxExecute (op 7) | 365,924 | 23,434,136 | NO | 23.43 M | 452,223 | NO | 234,400 |
+| R_TXM1_0 | relayed mtxExecute (op 7) | 365,796 | 23,425,944 | NO | 23.43 M | 429,567 | NO | 234,528 |
+| R_TXM2 | relayed mtxExecute (op 7) | 366,212 | 23,452,568 | NO | 23.45 M | 475,007 | NO | 234,112 |
+| R_TXM2_0 | relayed mtxExecute (op 7) | 365,956 | 23,436,184 | NO | 23.44 M | 452,223 | NO | 234,368 |
+| R_TXM4 | relayed mtxExecute (op 7) | 367,652 | 23,544,728 | NO | 23.54 M | 521,429 | NO | 233,536 |
+| R_TXM4_0 | relayed mtxExecute (op 7) | 367,140 | 23,511,960 | NO | 23.51 M | 498,389 | NO | 234,048 |
+
+## Preset search (proven, n >= 4k, k >= 64, l >= 16, prover <= 4e+09 products): the smallest R_TX and R_TXM4 bounds, radices of the crate and with the small primes of q - 1 it does not use
+
+| radices | relation | n | k | t | l | rows m | proof bound B | <= 327,680 | prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | R_TX | 74,132 | 862 | 116 | 745 | 165 | 305,876 | yes | 9.67e+08 |
+| 2/19/43/431 | R_TX | 148,264 | 862 | 114 | 747 | 165 | 306,414 | yes | 1.58e+09 |
+| 2/19/43/431 | R_TX | 65,512 | 862 | 117 | 744 | 165 | 306,695 | yes | 6.24e+08 |
+| 2/19/43/431 | R_TX | 37,066 | 862 | 120 | 741 | 165 | 308,256 | yes | 6.62e+08 |
+| 2/19/43/431 | R_TXM4 | 74,132 | 862 | 116 | 745 | 166 | 306,688 | yes | 9.76e+08 |
+| 2/19/43/431 | R_TXM4 | 148,264 | 862 | 114 | 747 | 166 | 307,212 | yes | 1.6e+09 |
+| 2/19/43/431 | R_TXM4 | 65,512 | 862 | 117 | 744 | 166 | 307,514 | yes | 6.32e+08 |
+| 2/19/43/431 | R_TXM4 | 37,066 | 862 | 120 | 741 | 166 | 309,096 | yes | 6.7e+08 |
+| 2/5/7/17/19/43/431 | R_TX | 90,440 | 1064 | 116 | 947 | 124 | 301,856 | yes | 3.04e+08 |
+| 2/5/7/17/19/43/431 | R_TX | 92,665 | 1064 | 116 | 947 | 124 | 301,952 | yes | 7.38e+08 |
+| 2/5/7/17/19/43/431 | R_TX | 73,100 | 1064 | 117 | 946 | 124 | 302,004 | yes | 3.51e+08 |
+| 2/5/7/17/19/43/431 | R_TX | 73,270 | 1064 | 117 | 946 | 124 | 302,004 | yes | 3.5e+08 |
+| 2/5/7/17/19/43/431 | R_TXM4 | 90,440 | 1064 | 116 | 947 | 125 | 302,668 | yes | 3.07e+08 |
+| 2/5/7/17/19/43/431 | R_TXM4 | 92,665 | 1064 | 116 | 947 | 125 | 302,764 | yes | 7.44e+08 |
+| 2/5/7/17/19/43/431 | R_TXM4 | 73,100 | 1064 | 117 | 946 | 125 | 302,823 | yes | 3.54e+08 |
+| 2/5/7/17/19/43/431 | R_TXM4 | 73,270 | 1064 | 117 | 946 | 125 | 302,823 | yes | 3.53e+08 |
+
+## Prover work: the model's FFT products vs the crate's counted products (fq::spike_count, all base-field products of one honest proof, seed 0; runs/*count*.jsonl of this set)
+
+| count file | n | k | t | relation | model FFT products | crate products | model / crate |
+|---|---|---|---|---|---|---|---|
+
+### Cheapest prover among the presets whose every built bound fits MAX_PROOF_PQZH 327,680
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | 16,378 = 2*19*431 | 862 = 2*431 | 132 | 729 | 321,444 | 322,368 | 128.94 | 1,724 | 4.26e+08 |
+| 2/19/43/431 | 32,756 = 2*2*19*431 | 862 = 2*431 | 122 | 739 | 310,566 | 311,420 | 128.97 | 1,724 | 4.91e+08 |
+| 2/19/43/431 | 18,533 = 43*431 | 862 = 2*431 | 130 | 731 | 319,326 | 320,236 | 129.33 | 1,724 | 5.11e+08 |
+| 2/19/43/431 | 65,512 = 2*2*2*19*431 | 862 = 2*431 | 118 | 743 | 308,250 | 309,076 | 129.58 | 1,724 | 6.24e+08 |
+| 2/19/43/431 | 37,066 = 2*43*431 | 862 = 2*431 | 121 | 740 | 309,779 | 310,626 | 129.06 | 1,724 | 6.62e+08 |
+| 2/19/43/431 | 74,132 = 2*2*43*431 | 862 = 2*431 | 117 | 744 | 307,431 | 308,250 | 129.12 | 1,724 | 9.67e+08 |
+
+| radices | n | k | t | l | R_TX bound | largest built bound | query bits | N2 | R_TX prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/5/7/17/19/43/431 | 14,620 = 2*2*5*17*43 | 860 = 2*2*5*43 | 135 | 724 | 324,805 | 325,750 | 129.34 | 1,720 | 1.08e+08 |
+| 2/5/7/17/19/43/431 | 16,340 = 2*2*5*19*43 | 860 = 2*2*5*43 | 132 | 727 | 321,164 | 322,088 | 128.94 | 1,720 | 1.22e+08 |
+| 2/5/7/17/19/43/431 | 18,088 = 2*2*2*7*17*19 | 860 = 2*2*5*43 | 130 | 729 | 318,886 | 319,796 | 128.96 | 1,720 | 1.28e+08 |
+| 2/5/7/17/19/43/431 | 13,889 = 17*19*43 | 860 = 2*2*5*43 | 136 | 723 | 325,880 | 326,832 | 129.11 | 1,720 | 1.37e+08 |
+| 2/5/7/17/19/43/431 | 20,468 = 2*2*7*17*43 | 860 = 2*2*5*43 | 128 | 731 | 316,416 | 317,312 | 129.10 | 1,720 | 1.42e+08 |
+| 2/5/7/17/19/43/431 | 22,876 = 2*2*7*19*43 | 860 = 2*2*5*43 | 127 | 732 | 315,597 | 316,486 | 129.72 | 1,720 | 1.62e+08 |
+
+## The proposed preset at A: radices [2, 5, 19, 43, 431], n 32,680, k 860, t 122 (the minimum + 1)
+
+# PQZH Ligero at parameter set candidate-18014398500146201 (plan 5h Task 8c; [model] = this layout model, [crate] = the crate)
+
+constants: qsearch.py constants (n-study budget + candidate q)
+
+## Field and domains
+
+- q = 18,014,398,500,146,201 (2^54.00), prime, q mod 16 = 9; q - 1 = 2 * 2 * 2 * 5 * 5 * 17 * 19 * 43 * 419 * 431 * 35911
+- F_q element 54 bits in 7 bytes (EB); F_q^4 = F_q[X]/(X^4 - 3) (3 a non-square, q = 1 mod 4), |F_q^4| = 2^216.0; generator 3
+- native: Barrett (products < 2^108, u128); wasm32: 3 limbs of 18 bits in u64
+- radices 2/5/19/43/431 divide q - 1 (domain sizes | 14,085,080); small primes of q - 1 the crate does not use: [17, 419]
+- the preset (pqzh_set.rs): proven, n = 32,680 = 2 * 2 * 2 * 5 * 19 * 43 (H_n, the commitment coset 3 H_n), k = 860 = 2 * 2 * 5 * 43 (H_k), t = 122 (the model's minimum 121), l = 737, N2 = 1720; 3 H_n and H_k disjoint (3^lcm(n, k) != 1)
+
+## Soundness (the preset; per-query factor depends on n, k only)
+
+- query: t = 122 x 0.9260 + 16 grinding = 128.97 bits (n2048-kmax1024 128.50); field terms grow with q: |F_q^4| = 2^216.0 (n2048-kmax1024 2^168.0); the crate's per-relation totals: `ligero_kat sizes` (runs/c8-*-sizes.jsonl, runs/c8b-*-sizes.jsonl)
+
+## Sizes per form [model] (exact verifier bound = the largest proof the verifier parses)
+
+| relation | rows m | proof bound B | <= MAX_PROOF_PQZH 327,680 | statement B | input 5 + stmt + bound B | <= MAX_INPUT 524,288 (pqz-stmt) / 524,288 (8d) | crate bound [crate] | crate soundness bits |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | 83 | 240,258 | yes | 22,624 | 262,887 | yes / yes | - | - |
+| R_TX | 165 | 310,286 | yes | 113,792 | 424,083 | yes / yes | - | - |
+| R_BURN | 164 | 309,432 | yes | 68,480 | 377,917 | yes / yes | - | - |
+| R_DS | 83 | 240,258 | yes | 45,472 | 285,735 | yes / yes | - | - |
+| R_DR | 83 | 240,258 | yes | 45,472 | 285,735 | yes / yes | - | - |
+| R_TX0 | 165 | 310,286 | yes | 91,136 | 401,427 | yes / yes | - | - |
+| R_TXM1 | 165 | 310,286 | yes | 113,792 | 424,083 | yes / yes | - | - |
+| R_TXM1_0 | 165 | 310,286 | yes | 91,136 | 401,427 | yes / yes | - | - |
+| R_TXM2 | 165 | 310,286 | yes | 136,576 | 446,867 | yes / yes | - | - |
+| R_TXM2_0 | 165 | 310,286 | yes | 113,792 | 424,083 | yes / yes | - | - |
+| R_TXM4 | 166 | 311,140 | yes | 182,144 | 493,289 | yes / yes | - | - |
+| R_TXM4_0 | 165 | 310,286 | yes | 159,104 | 469,395 | yes / yes | - | - |
+| R_TXM8 | 248 | 381,168 | NO | 295,808 | 676,981 | no / NO | - | - |
+| R_TXM8_0 | 247 | 380,314 | NO | 272,256 | 652,575 | no / NO | - | - |
+
+model = crate on 0 relations (no crate build of this set yet); model = vectors on 0 op 7 shapes (no PQZH vectors); op 7 M = 8: not a built PQZH shape
+
+## One transaction (EIP-7976: 15,000 + 64 x calldata bytes <= the regular-gas cap; at 2^24: <= 261,909 B)
+
+Calldata through the token / registry (Task 7b ABI model, inputs16k.py, pk = 8 N) with the proof at its bound; the precompile input itself is built in memory (only a direct call carries it as calldata).
+
+| relation | path | tx calldata B | EIP-7976 floor gas | fits 2^24 | smallest cap (floor) | direct-call input B | direct fits 2^24 | largest proof one 2^24 tx carries |
+|---|---|---|---|---|---|---|---|---|
+| R_REG | UARegistry.register | 268,388 | 17,191,832 | NO | 17.19 M | 262,887 | NO | 233,792 |
+| R_TX | relayed mtxExecute (op 1) | 337,732 | 21,629,848 | NO | 21.63 M | 424,083 | NO | 234,464 |
+| R_BURN | relayed mtxExecute (op 2) | 336,612 | 21,558,168 | NO | 21.56 M | 377,917 | NO | 234,720 |
+| R_DS | verifyTransferAmount (eth_call) | 240,484 | 15,405,976 | yes | 15.41 M | 285,735 | NO | 261,696 |
+| R_DR | verifyTransferAmount (eth_call) | 240,484 | 15,405,976 | yes | 15.41 M | 285,735 | NO | 261,696 |
+| R_TX0 | relayed mtxExecute (op 1) | 337,604 | 21,621,656 | NO | 21.62 M | 401,427 | NO | 234,592 |
+| R_TXM1 | relayed mtxExecute (op 7) | 337,796 | 21,633,944 | NO | 21.63 M | 424,083 | NO | 234,400 |
+| R_TXM1_0 | relayed mtxExecute (op 7) | 337,668 | 21,625,752 | NO | 21.63 M | 401,427 | NO | 234,528 |
+| R_TXM2 | relayed mtxExecute (op 7) | 338,084 | 21,652,376 | NO | 21.65 M | 446,867 | NO | 234,112 |
+| R_TXM2_0 | relayed mtxExecute (op 7) | 337,828 | 21,635,992 | NO | 21.64 M | 424,083 | NO | 234,368 |
+| R_TXM4 | relayed mtxExecute (op 7) | 339,524 | 21,744,536 | NO | 21.74 M | 493,289 | NO | 233,536 |
+| R_TXM4_0 | relayed mtxExecute (op 7) | 338,148 | 21,656,472 | NO | 21.66 M | 469,395 | NO | 234,048 |
+
+## Preset search (proven, n >= 4k, k >= 64, l >= 16, prover <= 4e+09 products): the smallest R_TX and R_TXM4 bounds, radices of the crate and with the small primes of q - 1 it does not use
+
+| radices | relation | n | k | t | l | rows m | proof bound B | <= 327,680 | prover products |
+|---|---|---|---|---|---|---|---|---|---|
+| 2/19/43/431 | R_TX | 74,132 | 862 | 116 | 745 | 165 | 305,876 | yes | 9.67e+08 |
+| 2/19/43/431 | R_TX | 148,264 | 862 | 114 | 747 | 165 | 306,414 | yes | 1.58e+09 |
+| 2/19/43/431 | R_TX | 65,512 | 862 | 117 | 744 | 165 | 306,695 | yes | 6.24e+08 |
+| 2/19/43/431 | R_TX | 37,066 | 862 | 120 | 741 | 165 | 308,256 | yes | 6.62e+08 |
+| 2/19/43/431 | R_TXM4 | 74,132 | 862 | 116 | 745 | 166 | 306,688 | yes | 9.76e+08 |
+| 2/19/43/431 | R_TXM4 | 148,264 | 862 | 114 | 747 | 166 | 307,212 | yes | 1.6e+09 |
+| 2/19/43/431 | R_TXM4 | 65,512 | 862 | 117 | 744 | 166 | 307,514 | yes | 6.32e+08 |
+| 2/19/43/431 | R_TXM4 | 37,066 | 862 | 120 | 741 | 166 | 309,096 | yes | 6.7e+08 |
+| 2/5/19/43/431 | R_TX | 92,665 | 1075 | 116 | 958 | 124 | 303,492 | yes | 7.45e+08 |
+| 2/5/19/43/431 | R_TX | 74,132 | 1075 | 117 | 957 | 124 | 303,672 | yes | 5.68e+08 |
+| 2/5/19/43/431 | R_TX | 81,700 | 1075 | 117 | 957 | 124 | 304,024 | yes | 4.16e+08 |
+| 2/5/19/43/431 | R_TX | 81,890 | 1075 | 117 | 957 | 124 | 304,024 | yes | 4.08e+08 |
+| 2/5/19/43/431 | R_TXM4 | 92,665 | 1075 | 116 | 958 | 125 | 304,304 | yes | 7.51e+08 |
+| 2/5/19/43/431 | R_TXM4 | 74,132 | 1075 | 117 | 957 | 125 | 304,491 | yes | 5.73e+08 |
+| 2/5/19/43/431 | R_TXM4 | 81,700 | 1075 | 117 | 957 | 125 | 304,843 | yes | 4.19e+08 |
+| 2/5/19/43/431 | R_TXM4 | 81,890 | 1075 | 117 | 957 | 125 | 304,843 | yes | 4.12e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 92,665 | 838 | 115 | 722 | 165 | 302,049 | yes | 1.18e+09 |
+| 2/5/17/19/43/419/431 | R_TX | 69,445 | 838 | 116 | 721 | 165 | 302,164 | yes | 8.33e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 71,230 | 838 | 116 | 721 | 165 | 302,292 | yes | 6.62e+08 |
+| 2/5/17/19/43/419/431 | R_TX | 72,068 | 838 | 116 | 721 | 165 | 302,356 | yes | 9.3e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 92,665 | 838 | 115 | 722 | 166 | 302,854 | yes | 1.19e+09 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 69,445 | 838 | 116 | 721 | 166 | 302,976 | yes | 8.42e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 71,230 | 838 | 116 | 721 | 166 | 303,104 | yes | 6.7e+08 |
+| 2/5/17/19/43/419/431 | R_TXM4 | 72,068 | 838 | 116 | 721 | 166 | 303,168 | yes | 9.39e+08 |
+
+## Prover work: the model's FFT products vs the crate's counted products (fq::spike_count, all base-field products of one honest proof, seed 0; runs/*count*.jsonl of this set)
+
+| count file | n | k | t | relation | model FFT products | crate products | model / crate |
+|---|---|---|---|---|---|---|---|
+
+If the hint study at A gave s_aud = 3 (G = 2 for an audited op 7 M = 4): R_TXM4 rows 246, bound 379,460 B
+
+pool WITHDRAW-HIDDEN p2 [estimate], cells as n2560: rows 127, bound 277,834 B
+pool WITHDRAW-HIDDEN p2 [estimate], cells x 2816 / 2560: rows 139, bound 288,082 B
+
+## Pool hash at A, q = 18,014,398,500,146,201 (gen_pool_hash.py derive)
+
+(R_F, R_P): base / reference / the hash note's margin ((6, 33), (8, 36), (10, 42)); p2 (14, 42)
+- mds: label SCAAS-POOL-HASH-Q54-T16-X3-V0, (R_F, R_P) = (10, 42), S-boxes 202, matrix try 36, mu try 9
+- p2: label SCAAS-POOL-HASH-Q54-T16-X3-P2-V0, (R_F, R_P) = (14, 42), S-boxes 266, matrix try None, mu try 59
+
+Pool binding counting side (research 2026-11-28-pqz-anonymity.md section 9.1): ball 42,171 bits against N log2 q = 152,064; Delta / 2 = 2,147.5 M against ||e2|| <= 64

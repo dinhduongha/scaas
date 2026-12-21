@@ -15,6 +15,7 @@ GENERATED files: edit the entries table or this script, then regenerate. UNAUDIT
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -69,6 +70,16 @@ CHECK = "--check" in sys.argv
 # twins: P (and P2) the pipeline, named transfers and pay; T the trade authorisation; A the payment views. W, R, Z, Q and S
 # keep the library call (their relayed named entries reach `_namedUA`: compiling the pipeline in would grow each by 3-7 KB).
 PIPE = {"P": list(HOOKS), "P2": list(HOOKS), "T": ["Authorize"], "A": ["PaymentCount", "PaymentsOf"]}
+# controller call T11-1 (PQZ pool L2 Task 11; owner ruling 2026-12-14 A/B): the pool hash libraries are linked by module O
+# alone, which supplies their address to `PqzPoolLayer`'s bodies; no source a face imports names one (their via-IR compile
+# does not fit the release build's memory cap)
+POOL_HASH = lambda k: ("src/pqz/pool/PqzPoolHashMds.sol", "src/pqz/pool/PqzPoolHashP2.sol") if PQZ(k) else ()  # noqa: E731
+POOL_HASH_HOOK = """
+    /// controller call T11-1: the pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), linked by this module only
+    function _poolHash(uint8 matrix) internal view override returns (address) {
+        return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
+    }
+"""
 KFILE = {
     "NormalToken": "src/metatx",
     "WrappedToken": "src/metatx",
@@ -133,9 +144,17 @@ def rel(frm, to):
     return r if r.startswith(".") else "./" + r
 
 
+def kind_imports(k):
+    """The files of `E["imports"]` whose name kind `k`'s entries use (merge of dev into pqz-pool-l2, owner ruling
+    2026-12-14 A: a face's via-IR unit holds no source it does not use; the Zether pool's `ZetherPoolTypes`, with
+    `PoseidonBls`, out of the PQZ faces')."""
+    text = json.dumps(E["kinds"][k])
+    return {f for n, f in E["imports"].items() if re.search(rf"\b{re.escape(n)}\b", text)}
+
+
 def imports(k, path, extra=()):
     files = sorted(
-        set(E["imports"].values())
+        kind_imports(k)
         | {f"{KFILE[k]}/{k}Core.sol", "src/metatx/ITokenModule.sol", "src/factory/IOpenFactory.sol"}
         | ({"src/pqz/PqzSet.sol"} if PQZ(k) else set())
         | set(extra)
@@ -364,7 +383,7 @@ contract {k} is {k}Core, I{k}Abi {{
 
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
-    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k))]
+    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k))]
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
@@ -382,6 +401,8 @@ def modules(k):
                 "\n    // rule 4 (§4.1): `MtxPipelineLib`'s code compiled in, its internal twins in place of the library call\n"
                 + pipe
             )
+        if g == "O" and PQZ(k):
+            pipe += POOL_HASH_HOOK
         out.append(
             f"""
 /// @title {k}{g}: the body module {g} of {k} ({GROUP_DOC[g]}; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):

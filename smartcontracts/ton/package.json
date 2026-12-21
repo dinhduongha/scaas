@@ -10,7 +10,7 @@
   "//": [
     "Held (ARCH-POS-30 exceptions, review 2027-02-28):",
     "typescript stays on 6.0.3 (7.0.2 exists): ts-jest 29.4.15, its newest release, declares peer typescript >=4.3 <7; ends with a ts-jest that accepts 7.",
-    "overrides: zod 4.6.7 over @ton/ton's ^3 (GHSA-mrhx-c7xc-m3w5: no 3.x fix). glob 14.0.6 / minimatch 11.0.9 over jest 30.5.2's glob 13 / 10 and test-exclude 7.0.2's glob 10 / minimatch 10 (GHSA-g3hv-75wg-m249 and the glob advisory of 9.0.0 - 14.0.1).",
+    "overrides: zod 4.6.7 over @ton/ton's ^3 (GHSA-mrhx-c7xc-m3w5: no 3.x fix). glob 14.0.6 / minimatch 11.0.10 over jest 30.5.2's glob 13 / 10 and test-exclude 7.0.2's glob 10 / minimatch 10 (GHSA-g3hv-75wg-m249 and the glob advisory of 9.0.0 - 14.0.1); minimatch 11.0.10, not 11.0.9: GHSA-3924-r96c-gp9w (11.0.6 - 11.0.9), the first fix and the newest release at least 14 days old (ARCH-POS-0030).",
     "@ton/tolk-js is pinned exactly (1.5.0, the newest): Tolk 1.5 removed bytesN and announced 2.0, so a move to 2.0 is a round of its own (docs/networks/ton.md NET-TON-01). @tact-lang/compiler left with the port to Tolk (round ton-tolk, owner 2026-11-29); the Tact sources are kept in legacy/tact/, not built."
   ],
   "devDependencies": {
@@ -39,7 +39,7 @@
     },
     "test-exclude": {
       "glob": "14.0.6",
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.10"
     }
   }
 }

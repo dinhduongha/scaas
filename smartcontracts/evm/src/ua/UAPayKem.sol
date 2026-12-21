@@ -41,49 +41,48 @@ library UAPayKem {
         emit IUARegistry.UAPaymentKemSet(ua, f, version, h);
     }
 
-    /// `setPaymentRequest`'s checks after the holder's, in ZAP-0054's order (family, chain word, token, KEM version published,
-    /// `aK`'s length, `seq`); the request record's digest.
-    function reqCheck(
-        bytes32 ua,
-        uint8 f,
-        bytes32 chainUid,
-        address token,
-        uint32 seq,
-        uint64 kemVersion,
-        uint32 k,
-        bytes calldata aK
-    ) internal view returns (bytes32) {
-        listed(f);
-        if (chainUid != IUARegistry(address(this)).chainUid()) revert IUARegistry.UAPaymentRequestChain(chainUid);
-        if (token == address(0)) revert IUARegistry.UAPaymentRequestToken();
-        UAStore.Layout storage s = UAStore.layout();
-        if (s.payKemHash[ua][f][kemVersion] == 0) revert IUARegistry.UAPaymentRequestVersion(ua, kemVersion);
-        if (aK.length != (f == 1 ? 32 : 64)) revert IUARegistry.UAPaymentRequestLength(aK.length);
-        if (seq != s.payReq[ua][f][token].length) revert IUARegistry.UAPaymentRequestSeq(seq);
-        return UAKinds.paymentRequestDigest(ua, f, chainUid, token, seq, kemVersion, k, aK);
+    /// `setPaymentRequest`'s named fields but `aK` and `sig` (Task 25d: one memory record, since `kemPkHash` made the entry's
+    /// arguments and the holder's words too many for the stack).
+    struct Req {
+        bytes32 ua;
+        uint8 f;
+        bytes32 chainUid;
+        address token;
+        uint32 seq;
+        uint64 kemVersion;
+        bytes32 kemPkHash;
+        uint32 k;
     }
 
-    /// The request appended (`kemVersion ‖ k ‖ sig` one word, `aK` its words) and its signature in one `SSTORE2.write` blob.
-    function reqStore(
-        bytes32 ua,
-        uint8 f,
-        address token,
-        uint32 seq,
-        uint64 kemVersion,
-        uint32 k,
-        bytes calldata aK,
-        bytes memory sig
-    ) internal {
-        UAStore.PayReq storage q = UAStore.layout().payReq[ua][f][token].push();
-        (q.kemVersion, q.k, q.sig) = (kemVersion, k, SSTORE2.write(sig));
+    /// `setPaymentRequest`'s checks after the holder's, in ZAP-0054's order (family, chain word, token, KEM version published,
+    /// `kemPkHash` zero or that version's stored hash, `aK`'s length, `seq`); the request record's digest.
+    function reqCheck(Req memory q, bytes calldata aK) internal view returns (bytes32) {
+        listed(q.f);
+        if (q.chainUid != IUARegistry(address(this)).chainUid()) revert IUARegistry.UAPaymentRequestChain(q.chainUid);
+        if (q.token == address(0)) revert IUARegistry.UAPaymentRequestToken();
+        UAStore.Layout storage s = UAStore.layout();
+        bytes32 h = s.payKemHash[q.ua][q.f][q.kemVersion];
+        if (h == 0) revert IUARegistry.UAPaymentRequestVersion(q.ua, q.kemVersion);
+        if (q.kemPkHash != 0 && q.kemPkHash != h) revert IUARegistry.UAPaymentRequestKey(q.kemPkHash);
+        if (aK.length != (q.f == 1 ? 32 : 64)) revert IUARegistry.UAPaymentRequestLength(aK.length);
+        if (q.seq != s.payReq[q.ua][q.f][q.token].length) revert IUARegistry.UAPaymentRequestSeq(q.seq);
+        return UAKinds.paymentRequestDigest(q.ua, q.f, q.chainUid, q.token, q.seq, q.kemVersion, q.kemPkHash, q.k, aK);
+    }
+
+    /// The request appended (`kemVersion ‖ k ‖ sig` one word, `aK` its words, a non-zero `kemPkHash` its word) and its
+    /// signature in one `SSTORE2.write` blob.
+    function reqStore(Req memory r, bytes calldata aK, bytes memory sig) internal {
+        UAStore.PayReq storage q = UAStore.layout().payReq[r.ua][r.f][r.token].push();
+        (q.kemVersion, q.k, q.sig) = (r.kemVersion, r.k, SSTORE2.write(sig));
         q.aK[0] = bytes32(aK[0:32]);
         if (aK.length == 64) q.aK[1] = bytes32(aK[32:64]);
-        emit IUARegistry.UAPaymentRequestSet(ua, f, token, seq, kemVersion, k);
+        if (r.kemPkHash != 0) q.kemPkHash = r.kemPkHash;
+        emit IUARegistry.UAPaymentRequestSet(r.ua, r.f, r.token, r.seq, r.kemVersion, r.k);
     }
 
     /// A stored request as the views return it (`aK` the family's length).
     function req(UAStore.PayReq storage q, uint8 f) internal view returns (IUARegistry.PaymentRequest memory p) {
-        (p.kemVersion, p.k, p.sig) = (q.kemVersion, q.k, SSTORE2.read(q.sig));
+        (p.kemVersion, p.kemPkHash, p.k, p.sig) = (q.kemVersion, q.kemPkHash, q.k, SSTORE2.read(q.sig));
         p.aK = f == 1 ? abi.encodePacked(q.aK[0]) : abi.encodePacked(q.aK[0], q.aK[1]);
     }
 

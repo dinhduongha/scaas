@@ -1218,6 +1218,8 @@ fn plain_rows_match_the_forge_abi() {
                 "pqchatstore" => "IPqChatStore",
                 // zether-pool T19 / T22 (ZAP-0084): the two PERMISSIONLESS withdraws, on the Zether kinds' pool interface
                 "zether" => "IZetherPool",
+                // pqz-pool L2 T11-T19 (PQP-0124): the nine pool entries without an envelope, on the PQZ kinds' pool interface
+                "pqz" => "IPqzPool",
                 other => panic!("a plain row on {other}: {}", r.entry),
             };
             let p = format!(
@@ -1242,7 +1244,7 @@ fn plain_rows_match_the_forge_abi() {
             n += 1;
         }
     }
-    assert_eq!(n, 56, "56 rows, one contract each (54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
+    assert_eq!(n, 65, "65 rows, one contract each (56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
         30 -> 32: the DEX's mtxLiquidity (CTR-DEX-30) and PqChat's remove (UA-7 P48); 32 -> 34: the registry's setPqzScopedKey, \
         storePqzScopedPop (K3-3); 34 -> 35: the registry's updateMsig (CTR-UA-44); 35 -> 36: the registry's cacheExpandedKey \
         (NODE-JOB-29, TODO 3zh MD-14); 36 -> 37: the registry's registerBlsMulti (bls-multi Task 10)))");
@@ -5699,7 +5701,7 @@ impl PqHolder {
 }
 
 /// An `OFFCHAIN` NORMAL_PQZ token on anvil, from the artifacts (no PQZ precompile here, so only a zero-dep release works): the
-/// base stack by the deploy script; the four PQZ libraries and the release (kind 4, `deps = [0]`) on the base factory (notice 0
+/// base stack by the deploy script; the five PQZ libraries and the release (kind 4, `deps = [0]`) on the base factory (notice 0
 /// on an e2e chain); the token's verifier the test EOA `verifier` (transferable), owner the deployer; two `fndsa512` holders.
 struct OffchainStack {
     _anvil: Anvil,
@@ -5734,10 +5736,28 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     };
     let (factory, registry) = (at("token_factory"), at("ua_registry"));
     let mut extra = BTreeMap::new();
-    for lib in ["PqzBurnLib", "PqzStateLib", "PqzTransferLib", "PqzViewLib"] {
-        let (code, _) = linked_closure(chain_id, lib, &BTreeMap::new());
+    // pqz-pool L2 Task 6: `PqzStateLib` links `PqzPoolInitLib` (the pool's resolution), so that one first; Task 10:
+    // module O links `PqzPoolDepositLib` (step 1); Task 11: `PqzPoolDepositLib` and module O link `PqzPoolStmtLib` (step 2's
+    // statement), so that one before it, and module O the two pool hash libraries (`_poolHash`), which link nothing; Task 13:
+    // module O links `PqzPoolWithdrawLib` (the spends), which links nothing; Task 17: module O links `PqzPoolExitLib` (the
+    // ragequit), which links nothing; Task 21: module O links `PqzPoolViewLib` (the views), which links nothing
+    for (dir, lib) in [
+        ("pqz/pool", "PqzPoolInitLib"),
+        ("pqz/pool", "PqzPoolStmtLib"),
+        ("pqz/pool", "PqzPoolHashMds"),
+        ("pqz/pool", "PqzPoolHashP2"),
+        ("pqz/pool", "PqzPoolDepositLib"),
+        ("pqz/pool", "PqzPoolWithdrawLib"),
+        ("pqz/pool", "PqzPoolExitLib"),
+        ("pqz/pool", "PqzPoolViewLib"),
+        ("pqz", "PqzBurnLib"),
+        ("pqz", "PqzStateLib"),
+        ("pqz", "PqzTransferLib"),
+        ("pqz", "PqzViewLib"),
+    ] {
+        let (code, _) = linked_closure(chain_id, lib, &extra);
         extra.insert(
-            format!("src/pqz/{lib}.sol:{lib}"),
+            format!("src/{dir}/{lib}.sol:{lib}"),
             deploy_code(&rpc, &deployer, code).await,
         );
     }

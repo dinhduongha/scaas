@@ -65,12 +65,18 @@ contract UARegistryPqTest is UARegistryBase {
         bytes memory valid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_valid");
         ml87.allow(keccak256(valid));
         c = new UARegistry.KindConfig[](7);
-        c[6] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0); // CTR-UA-0040, provisional cap
+        c[6] = UARegistry.KindConfig(
+            0x0135, address(new FndsaVerifier(0x0135, address(0), "", "", 0)), 5_250_000, false, 0
+        ); // CTR-UA-0040, provisional cap
         c[5] = UARegistry.KindConfig(
             0x0134,
             address(
                 new MldsaVerifier(
-                    0x0134, address(ml87), valid, vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid")
+                    0x0134,
+                    address(ml87),
+                    valid,
+                    vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid"),
+                    PqUA.probeGas(0x0134, 250_000)
                 )
             ),
             250_000,
@@ -79,12 +85,14 @@ contract UARegistryPqTest is UARegistryBase {
         );
         c[0] = UARegistry.KindConfig(0x0101, address(new P256Verifier()), 400_000, false, 0);
         c[1] = UARegistry.KindConfig(
-            0x0130, address(new MldsaVerifier(0x0130, address(0), "", "")), CAP_MLDSA44, false, 0
+            0x0130, address(new MldsaVerifier(0x0130, address(0), "", "", 0)), CAP_MLDSA44, false, 0
         );
         c[2] = UARegistry.KindConfig(
-            0x0131, address(new MldsaVerifier(0x0131, address(0), "", "")), CAP_MLDSA65, false, 0
+            0x0131, address(new MldsaVerifier(0x0131, address(0), "", "", 0)), CAP_MLDSA65, false, 0
         );
-        c[3] = UARegistry.KindConfig(0x0132, address(new FndsaVerifier(0x0132)), CAP_FNDSA, false, 0);
+        c[3] = UARegistry.KindConfig(
+            0x0132, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), CAP_FNDSA, false, 0
+        );
         c[4] = UARegistry.KindConfig(0x0133, address(new SlhdsaVerifier()), CAP_SLHDSA, false, 0);
     }
 
@@ -249,7 +257,11 @@ contract UARegistryPqTest is UARegistryBase {
         stub.set(keccak256(valid));
         c[1].verifier = address(
             new MldsaVerifier(
-                0x0130, address(stub), valid, vm.parseJsonBytes(kat, ".kinds.mldsa44.eip8355_probe_invalid")
+                0x0130,
+                address(stub),
+                valid,
+                vm.parseJsonBytes(kat, ".kinds.mldsa44.eip8355_probe_invalid"),
+                PqUA.probeGas(0x0130, 200_000)
             )
         );
         assertEq(MldsaVerifier(c[1].verifier).PRECOMPILE(), address(stub));
@@ -477,13 +489,13 @@ contract UARegistryPqTest is UARegistryBase {
     function _cachedMl() internal returns (UARegistry.KindConfig[] memory c) {
         c = new UARegistry.KindConfig[](3);
         c[0] = UARegistry.KindConfig(
-            0x0130, address(new MldsaVerifier(0x0130, address(0), "", "")), CAP_MLDSA44, false, 0
+            0x0130, address(new MldsaVerifier(0x0130, address(0), "", "", 0)), CAP_MLDSA44, false, 0
         );
         c[1] = UARegistry.KindConfig(
-            0x0131, address(new MldsaVerifier(0x0131, address(0), "", "")), CAP_MLDSA65, false, 0
+            0x0131, address(new MldsaVerifier(0x0131, address(0), "", "", 0)), CAP_MLDSA65, false, 0
         );
         c[2] = UARegistry.KindConfig(
-            0x0134, address(new MldsaVerifier(0x0134, address(0), "", "")), CAP_MLDSA87, false, 0
+            0x0134, address(new MldsaVerifier(0x0134, address(0), "", "", 0)), CAP_MLDSA87, false, 0
         );
     }
 

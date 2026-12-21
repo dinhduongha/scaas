@@ -116,6 +116,21 @@ fails("DEPLOY_SET_UNKNOWN", d.set_label, "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "on")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-on", "off")
+
+
+def set_label_either_flag_other_refused():
+    """fndsa-precompile FP-11 "The deploy sets": a label fixes both flags; each label with each flag at the other value
+    is refused by name, the control (both at the label's value) passes."""
+    for label, want in (("mldsa-off", "off"), ("mldsa-on", "on")):
+        other = "on" if want == "off" else "off"
+        assert d.set_label(label, want, want) == label
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, other, want)
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, want, other)
+    assert d.set_label("mldsa-on", "", "") == "mldsa-on"  # both unset: on (deploy.sh's default)
+    fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "off", "")
+
+
+set_label_either_flag_other_refused()
 on = dict(H, ua_registry="0x" + "0a" * 20, mldsa_precompile="on")
 off = dict(H, ua_registry="0x" + "0b" * 20, mldsa_precompile="off")
 b1 = d.set_merge(on, None, "mldsa-on", "deployments/scaas-testnet-mldsa-on-t66b-releases.json")
@@ -265,6 +280,27 @@ def private_genesis_refused():
     fails("CHAIN_ROW_PRIVATE", with_table, lambda t: t["chains"][3].update(private="no"), d.rows)
 
 
+def own_precompiles_checked():
+    """FP-9's profile fields: the SCaaS testnet row passes; a wrong address, a kind outside the five, a negative or missing
+    activation, a non-bool keepsOwnPrecompiles are refused."""
+    assert d.row(*SCAAS)["ownPrecompiles"]["mldsa87"]["activation"] == 0x6AFA7F2A
+    own = lambda f: lambda t: f(t["chains"][0]["ownPrecompiles"])  # noqa: E731
+    fails(
+        "CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa44"].update(address="0x" + "00" * 19 + "12")), d.rows
+    )
+    fails(
+        "CHAIN_ROW_PRECOMPILES",
+        with_table,
+        own(lambda o: o.update(slhdsa={"address": "0x12", "activation": 0})),
+        d.rows,
+    )
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].update(activation=-1)), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].pop("activation")), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].update(activation=True)), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, lambda t: t["chains"][0].update(keepsOwnPrecompiles="yes"), d.rows)
+    with_table(own(lambda o: o.update(fndsa512={"address": "0x" + "00" * 16 + "5caa0015", "activation": 7})), d.rows)
+
+
 def block0_required():
     for g in (None, "", "0x", "0x" + "00" * 32, "0x1234"):
         fails("BLOCK0_MISSING", d.resolve, 22779, g, env={})
@@ -349,11 +385,37 @@ def test_chain_uid_family():
     assert out.returncode != 0 and "CHAIN_UID_IDENTITY_WIDTH" in out.stderr, out
 
 
+def test_deployBook_holdsSinkPointer_perChainAndSet():
+    """pqz-pool L2 Task 27: the sink pointer DeployBase writes (`pqz_pool_sink_<PQZ set>`) is read per chain (its book) and
+    per set (the PQZ parameter set, and the deploy set by its label); a set or label without one: POOL_SINK_MISSING."""
+    hdr = {"key": "scaas-testnet", "name": "SCaaS testnet", "chainId": 22779, "network": "testnet"}
+    hdr["chainUid"] = d.chain_uid(SCAAS[1], SCAAS[0])
+    a, b = "0x" + "a1" * 20, "0x" + "b2" * 20
+    off = dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": a})
+    on = dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": b, "pqz_pool_sink_n2048-kmax1024": a})
+    book = d.set_merge(on, d.set_merge(off, None, "mldsa-off", "r-off.json"), "mldsa-on", "r-on.json")
+    assert d.pool_sink(book, "n2304-kmax4096") == a, "the top level: the default set's"
+    assert d.pool_sink(book, "n2304-kmax4096", "mldsa-off") == a
+    assert d.pool_sink(book, "n2304-kmax4096", "mldsa-on") == b, "per deploy set"
+    assert d.pool_sink(book, "n2048-kmax1024", "mldsa-on") == a, "per PQZ set"
+    fails("POOL_SINK_MISSING", d.pool_sink, book, "n2048-kmax1024", "mldsa-off")
+    fails(
+        "POOL_SINK_MISSING",
+        d.pool_sink,
+        dict(hdr, **{"pqz_pool_sink_n2304-kmax4096": "0x" + "00" * 20}),
+        "n2304-kmax4096",
+    )
+    other = dict(book, key="ethereum-hoodi", chainId=HOODI[0], chainUid=d.chain_uid(HOODI[1], HOODI[0]))
+    fails("BOOK_SET_CHAIN", d.set_merge, on, other, "mldsa-on", "r.json")  # another chain's book is not this one's
+
+
 for t in (
+    test_deployBook_holdsSinkPointer_perChainAndSet,
     shared_genesis_rows_resolve,
     derivation_checked,
     pair_taken_refused,
     private_genesis_refused,
+    own_precompiles_checked,
     block0_required,
     kind_check_retired,
     row_finds_by_derived_word,

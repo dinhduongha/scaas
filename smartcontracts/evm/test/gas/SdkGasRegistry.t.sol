@@ -92,7 +92,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         valid[0] = 0x01;
         vm.mockCall(ML87, bytes(""), abi.encode(uint256(1)));
         vm.mockCall(ML87, invalid, abi.encode(uint256(0)));
-        return new MldsaVerifier(UAKinds.MLDSA87, ML87, valid, invalid);
+        return new MldsaVerifier(UAKinds.MLDSA87, ML87, valid, invalid, PqUA.probeGas(UAKinds.MLDSA87, 250_000));
     }
 
     /// The PQZ key verifier on the set's self-test `R_REG` vector, the precompile mocked for its probe (as
@@ -395,7 +395,8 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
 
     /// `payment-request-family<f>` `setPaymentRequest`, per holder key class as `_payKemRows` (`mldsa87`: its 4,627-byte
     /// signature stored, `zether-bls12381`: 64 B); `fresh` the first request of `(ua, family, token)` (the list new), `used`
-    /// the next. The KEM version they name published first, unmeasured.
+    /// the next. The KEM version they name published first, unmeasured. Task 25d: each with `kemPkHash` zero (the variant
+    /// as named) and set to the version's hash (`<variant>-kemhash`, one more storage word).
     function _payReqRows(uint8 f) internal {
         string memory kind = string.concat("payment-request-family", vm.toString(f));
         uint256 s = vm.snapshotState();
@@ -413,17 +414,25 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         uint8 f;
         bytes32 chain;
         uint32 q;
+        bytes32 h;
         bytes aK;
     }
 
-    /// The request `(ua, f, chain, 0x70cE, seq q, KEM version 1, k 7, aK)` signed by `sig`.
+    /// The request `(ua, f, chain, 0x70cE, seq q, KEM version 1, kemPkHash h, k 7, aK)` signed by `sig`.
     function _reqCd(Req memory r, IUARegistry.UASig memory sig) internal pure returns (bytes memory) {
         return
-            abi.encodeCall(IUARegistry.setPaymentRequest, (r.ua, r.f, r.chain, address(0x70cE), r.q, 1, 7, r.aK, sig));
+            abi.encodeCall(
+                IUARegistry.setPaymentRequest, (r.ua, r.f, r.chain, address(0x70cE), r.q, 1, r.h, 7, r.aK, sig)
+            );
     }
 
     function _reqDigest(Req memory r) internal pure returns (bytes32) {
-        return UAKinds.paymentRequestDigest(r.ua, r.f, r.chain, address(0x70cE), r.q, 1, 7, r.aK);
+        return UAKinds.paymentRequestDigest(r.ua, r.f, r.chain, address(0x70cE), r.q, 1, r.h, 7, r.aK);
+    }
+
+    /// The variant name of a request with `kemPkHash` `h`: `v` for zero, `v-kemhash` set.
+    function _hv(string memory v, bytes32 h) internal pure returns (string memory) {
+        return h == 0 ? v : string.concat(v, "-kemhash");
     }
 
     /// PQ: the vector ML-DSA-87 key; the stand-in answers any 4,627-byte signature.
@@ -435,14 +444,19 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
             reg, UAKinds.MLDSA87, vm.parseJsonBytes(pj, ".kinds[4].keyData"), _none(), sig.signature, ""
         );
         reg.setPaymentKemKey(ua, f, 1, kem, sig);
-        for (uint32 q; q < 2; ++q) {
-            _row(
-                _k(kind, "setPaymentRequest", q == 0 ? "fresh" : "used", "mldsa87"),
-                _reqCd(Req(ua, f, reg.chainUid(), q, aK), sig),
-                0
-            );
+        uint256 s0 = vm.snapshotState();
+        for (uint256 i; i < 2; ++i) {
+            bytes32 h = i == 0 ? bytes32(0) : keccak256(UAKinds.kemPk(kem));
+            for (uint32 q; q < 2; ++q) {
+                _row(
+                    _k(kind, "setPaymentRequest", q == 0 ? "fresh" : "used", _hv("mldsa87", h)),
+                    _reqCd(Req(ua, f, reg.chainUid(), q, h, aK), sig),
+                    0
+                );
+            }
+            assertEq(reg.paymentRequestCount(ua, f, address(0x70cE)), 2, "two requests");
+            if (i == 0) vm.revertToState(s0);
         }
-        assertEq(reg.paymentRequestCount(ua, f, address(0x70cE)), 2, "two requests");
     }
 
     /// Classical: a Zether UA (0x0141), its Schnorr over each request on its real verifier.
@@ -462,12 +476,17 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         IUARegistry.UASig memory sig;
         sig.signature = _zPay(x, UAKinds.paymentKemRecordDigest(ua, f, 1, UAKinds.kemPk(kem)));
         reg.setPaymentKemKey(ua, f, 1, kem, sig);
-        Req memory r = Req(ua, f, reg.chainUid(), 0, aK);
-        for (; r.q < 2; ++r.q) {
-            sig.signature = _zPay(x, _reqDigest(r));
-            _row(_k(kind, "setPaymentRequest", r.q == 0 ? "fresh" : "used", "zether-bls12381"), _reqCd(r, sig), 0);
+        uint256 s0 = vm.snapshotState();
+        for (uint256 i; i < 2; ++i) {
+            Req memory r = Req(ua, f, reg.chainUid(), 0, i == 0 ? bytes32(0) : keccak256(UAKinds.kemPk(kem)), aK);
+            for (; r.q < 2; ++r.q) {
+                sig.signature = _zPay(x, _reqDigest(r));
+                string memory v = _hv("zether-bls12381", r.h);
+                _row(_k(kind, "setPaymentRequest", r.q == 0 ? "fresh" : "used", v), _reqCd(r, sig), 0);
+            }
+            assertEq(reg.paymentRequestCount(ua, f, address(0x70cE)), 2, "two requests");
+            if (i == 0) vm.revertToState(s0);
         }
-        assertEq(reg.paymentRequestCount(ua, f, address(0x70cE)), 2, "two requests");
     }
 
     function _zPay(uint256 x, bytes32 digest) internal view returns (bytes memory) {
