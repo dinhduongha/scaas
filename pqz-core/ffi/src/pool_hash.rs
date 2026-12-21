@@ -47,6 +47,12 @@ impl PoolSet {
             PoolSet::N2048Kmax1024 => "n2048-kmax1024",
         }
     }
+
+    /// the pool set of a set name (`params/sets/<name>`, `pqz_stmt::SET`); `None` for any other name, the set without a
+    /// pool (`n2816-kmax65536`) included: no default, no fallback (review E-3)
+    pub fn from_name(name: &str) -> Option<PoolSet> {
+        PoolSet::ALL.into_iter().find(|s| s.name() == name)
+    }
 }
 
 /// the token's `hashMatrix`: 0 the Cauchy MDS external layer, 1 Poseidon2's
@@ -59,6 +65,15 @@ pub enum PoolMatrix {
 impl PoolMatrix {
     /// both, Cauchy first (PQP-0010's order)
     pub const BOTH: [PoolMatrix; 2] = [PoolMatrix::Mds, PoolMatrix::P2];
+
+    /// the matrix of a token's `hashMatrix` byte: 0 Cauchy, 1 Poseidon2's; `None` for any other value (review E-3)
+    pub const fn from_u8(m: u8) -> Option<PoolMatrix> {
+        match m {
+            0 => Some(PoolMatrix::Mds),
+            1 => Some(PoolMatrix::P2),
+            _ => None,
+        }
+    }
 }
 
 /// a refusal; it carries no operand
@@ -74,6 +89,14 @@ pub enum HashError {
 
 /// the longest sponge input (the leaf, 19 words)
 pub const MAX_SPONGE: usize = 19;
+
+/// the key chain's tags (PQP-0011's tag table, PQP-0090; pqzh-ligero's `pool::hash` has the same, tests/pool_hash.rs
+/// `key_chain_tags_equal_ligero`): the spend image `ak = H_13(ask)`, a sponge of 8 words
+pub const TAG_SPEND: u64 = 13;
+/// the incoming viewing key `o = C_14(ak, nk)`, a tagged compression
+pub const TAG_IVK: u64 = 14;
+/// the address `a_k = C_3(o, d_k)`, a tagged compression
+pub const TAG_ADDR: u64 = 3;
 
 // the generator's files of the three pool sets, every build (never edited here: gen_pool_hash.py writes them)
 #[path = "../../params/sets/n2304-kmax4096/rust/pool_hash_mds.rs"]
@@ -124,6 +147,20 @@ macro_rules! consts {
         }
     }};
 }
+
+// a set's two files are one field (review F-3; pqzh-ligero's pool/hash.rs asserts the same)
+const _: () = assert!(
+    n2304_mds::Q == n2304_p2::Q,
+    "n2304-kmax4096: both files, one q"
+);
+const _: () = assert!(
+    n2560_mds::Q == n2560_p2::Q,
+    "n2560-kmax16384: both files, one q"
+);
+const _: () = assert!(
+    n2048_mds::Q == n2048_p2::Q,
+    "n2048-kmax1024: both files, one q"
+);
 
 static N2304_MDS: Consts = consts!(n2304_mds);
 static N2304_P2: Consts = consts!(n2304_p2);
@@ -205,9 +242,10 @@ impl Field {
     }
 }
 
-/// all ones if `c == 1`, 0 if `c == 0`, through `black_box` (pqzl's and pqzh-ligero's `ct::mask`): LLVM can neither turn
-/// the select into a branch nor defer the test to the end, which kept every raw operand word on the stack for it and
-/// refused by a chain of per-word branches (review E-1, E-2)
+/// all ones if `c == 1`, 0 if `c == 0`, through `black_box` (pqzl's and pqzh-ligero's `ct::mask`), a best-effort barrier:
+/// LLVM cannot see through the mask to turn the select into a branch or to test the raw word again later (before the
+/// fix the test was deferred to the end: every raw operand word kept on the stack and refused by per-word branches,
+/// review E-1, E-2)
 #[inline(always)]
 fn mask(c: u64) -> u64 {
     core::hint::black_box(c.wrapping_neg())

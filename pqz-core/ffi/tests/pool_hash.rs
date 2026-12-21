@@ -525,6 +525,186 @@ fn export_hash_equals_set_constants() {
     }
 }
 
+// ---- review F-1: a plain `u128 %` reference of the three primitives over the carried constants ----
+
+struct Plain(&'static ph::Consts);
+
+impl Plain {
+    fn add(&self, a: u64, b: u64) -> u64 {
+        ((a as u128 + b as u128) % self.0.q as u128) as u64
+    }
+    fn mul(&self, a: u64, b: u64) -> u64 {
+        ((a as u128 * b as u128) % self.0.q as u128) as u64
+    }
+    fn ext(&self, s: &mut [u64; 16]) {
+        let o: [u64; 16] = std::array::from_fn(|i| {
+            self.0.me[i]
+                .iter()
+                .zip(s.iter())
+                .fold(0, |a, (&m, &x)| self.add(a, self.mul(m, x)))
+        });
+        *s = o;
+    }
+    fn full(&self, rc: &[u64; 16], s: &mut [u64; 16]) {
+        for (x, &c) in s.iter_mut().zip(rc) {
+            let y = self.add(*x, c);
+            *x = self.mul(self.mul(y, y), y);
+        }
+        self.ext(s);
+    }
+    fn permute(&self, s: &mut [u64; 16]) {
+        let c = self.0;
+        self.ext(s);
+        c.rc_full[..c.rf / 2].iter().for_each(|rc| self.full(rc, s));
+        for &k in c.rc_part {
+            let y = self.add(s[0], k);
+            s[0] = self.mul(self.mul(y, y), y);
+            let sum = s.iter().fold(0, |a, &x| self.add(a, x));
+            for (x, &mu) in s.iter_mut().zip(c.mu) {
+                *x = self.add(self.mul(mu, *x), sum);
+            }
+        }
+        c.rc_full[c.rf / 2..].iter().for_each(|rc| self.full(rc, s));
+    }
+    fn node(&self, mut s: [u64; 16]) -> [u64; 8] {
+        let l = s;
+        self.permute(&mut s);
+        std::array::from_fn(|i| self.add(s[i], l[i]))
+    }
+    fn cap(&self, tag: u64, len: usize, dom: &[u64; 6]) -> [u64; 8] {
+        std::array::from_fn(|i| match i {
+            0 => tag,
+            1 => len as u64,
+            _ => self.add(self.0.iv[i - 2], dom[i - 2]),
+        })
+    }
+    fn compress(&self, l: &[u64; 8], r: &[u64; 8]) -> [u64; 8] {
+        self.node(std::array::from_fn(|i| if i < 8 { l[i] } else { r[i - 8] }))
+    }
+    fn tcompress(&self, tag: u64, dom: &[u64; 6], x: &[u64; 8], y: &[u64; 8]) -> [u64; 8] {
+        let k = self.cap(tag, 16, dom);
+        self.node(std::array::from_fn(|i| {
+            if i < 8 {
+                x[i]
+            } else {
+                self.add(y[i - 8], k[i - 8])
+            }
+        }))
+    }
+    fn sponge(&self, tag: u64, dom: &[u64; 6], msg: &[u64]) -> [u64; 8] {
+        let mut s = [0u64; 16];
+        s[8..].copy_from_slice(&self.cap(tag, msg.len(), dom));
+        for c in msg.chunks(8) {
+            for (x, &w) in s.iter_mut().zip(c) {
+                *x = self.add(*x, w);
+            }
+            self.permute(&mut s);
+        }
+        std::array::from_fn(|i| s[i])
+    }
+}
+
+/// Review F-1: the export against a plain `u128 %` reference (above) at all six instances, at the edges the rows do not
+/// reach: every word `q - 1`, every word 0, a mixed row (0, 1, q - 1, q - 2 and spread words), every sponge length
+/// 1..=19, tags 0, 13 and q - 1. The positive control: the reference reproduces every row of the instance's
+/// `hash-*.json` first
+#[test]
+fn export_equals_plain_reference() {
+    for (s, m) in instances() {
+        let p = Plain(constants(s, m));
+        let (k, q, at) = (rows(s, m), p.0.q, format!("{} {m:?}", s.name()));
+        for r in k.get("compress").arr() {
+            let got = p.compress(&r.get("left").w(), &r.get("right").w());
+            assert_eq!(
+                got,
+                r.get("output").w(),
+                "{at}: the reference, compress row"
+            );
+        }
+        for r in k.get("sponge").arr() {
+            let got = p.sponge(
+                r.get("tag").u64(),
+                &r.get("dom").w(),
+                &r.get("input").words(),
+            );
+            assert_eq!(got, r.get("output").w(), "{at}: the reference, sponge row");
+        }
+        for r in k.get("tcompress").arr() {
+            let (x, y) = (r.get("x").w(), r.get("y").w());
+            let got = p.tcompress(r.get("tag").u64(), &r.get("dom").w(), &x, &y);
+            assert_eq!(
+                got,
+                r.get("output").w(),
+                "{at}: the reference, tcompress row"
+            );
+        }
+        let mixed: [u64; 19] = std::array::from_fn(|i| match i % 5 {
+            0 => 0,
+            1 => 1,
+            2 => q - 1,
+            3 => q - 2,
+            _ => (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) % q,
+        });
+        for w in [[q - 1; 19], [0; 19], mixed] {
+            let a: [u64; 8] = std::array::from_fn(|i| w[i]);
+            let b: [u64; 8] = std::array::from_fn(|i| w[i + 8]);
+            let d: [u64; 6] = std::array::from_fn(|i| w[i + 13]);
+            assert_eq!(compress(s, m, &a, &b), Ok(p.compress(&a, &b)), "{at} {w:?}");
+            for tag in [0, 13, q - 1] {
+                let want = p.tcompress(tag, &d, &a, &b);
+                assert_eq!(
+                    tcompress(s, m, tag, &d, &a, &b),
+                    Ok(want),
+                    "{at} {tag} {w:?}"
+                );
+                for n in 1..=ph::MAX_SPONGE {
+                    let want = p.sponge(tag, &d, &w[..n]);
+                    assert_eq!(
+                        sponge(s, m, tag, &d, &w[..n]),
+                        Ok(want),
+                        "{at} {tag} {n} {w:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Review F-2: the key chain's tags the export carries are pqzh-ligero's (PQP-0011's table), at every build with PQZH
+#[cfg(feature = "pqzh")]
+#[test]
+fn key_chain_tags_equal_ligero() {
+    use pqzh_ligero::pool::hash as one;
+    assert_eq!(
+        (ph::TAG_SPEND, ph::TAG_IVK, ph::TAG_ADDR),
+        (one::TAG_SPEND, one::TAG_IVK, one::TAG_ADDR)
+    );
+}
+
+/// Review E-3: the set and the matrix from a token's data (the set name, the `hashMatrix` byte); any other value refused,
+/// no default
+#[test]
+fn set_and_matrix_from_token_data() {
+    for s in PoolSet::ALL {
+        assert_eq!(PoolSet::from_name(s.name()), Some(s));
+    }
+    for n in [
+        "n2816-kmax65536",
+        "",
+        "N2304-KMAX4096",
+        "n2304-kmax4096 ",
+        "n2304",
+    ] {
+        assert_eq!(PoolSet::from_name(n), None, "{n:?}");
+    }
+    assert_eq!(PoolSet::from_name(pqz_ffi::stmt::SET), build_set());
+    assert_eq!(PoolMatrix::from_u8(0), Some(PoolMatrix::Mds));
+    assert_eq!(PoolMatrix::from_u8(1), Some(PoolMatrix::P2));
+    for b in [2u8, 255] {
+        assert_eq!(PoolMatrix::from_u8(b), None, "{b}");
+    }
+}
+
 /// The export's refusals: a word at or above the set's q (one operand at a time, each position kind), a tag at or above
 /// q, a sponge length outside 1..=19; each beside its accepted control
 #[test]
@@ -568,8 +748,7 @@ fn export_refuses_non_canonical() {
     }
 }
 
-/// The `pqz_*` exports of `so`, read as ffi/run.sh's symbol scan reads them (`nm -D --defined-only`, type T, prefix
-/// `pqz_`), sorted
+/// every function `so` exports (`nm -D --defined-only`, type T: any name, not only `pqz_*`), sorted
 fn c_abi(so: &std::path::Path) -> Vec<String> {
     let out = std::process::Command::new("nm")
         .args(["-D", "--defined-only"])
@@ -580,12 +759,36 @@ fn c_abi(so: &std::path::Path) -> Vec<String> {
     let mut v: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|l| match l.split_whitespace().collect::<Vec<_>>()[..] {
-            [_, "T", n] if n.starts_with("pqz_") => Some(n.to_string()),
+            [_, "T", n] => Some(n.to_string()),
             _ => None,
         })
         .collect();
     v.sort();
     v
+}
+
+/// the crate roots `Cs<id>_7pqz_ffi` (v0 mangling) in `f`'s symbol table: pqz-ffi as one build compiled it (the id
+/// follows cargo's metadata of the unit, its features included), so the test executable and the library of the same
+/// build share it, and a library of other features or another profile does not
+fn crate_ids(f: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let out = std::process::Command::new("nm")
+        .arg(f)
+        .output()
+        .expect("nm runs");
+    assert!(out.status.success(), "nm {}", f.display());
+    let mut ids = std::collections::BTreeSet::new();
+    for l in String::from_utf8_lossy(&out.stdout).lines() {
+        let mut t = l;
+        while let Some(i) = t.find("_7pqz_ffi") {
+            if let Some(j) = t[..i].rfind("Cs") {
+                if t[j + 2..i].bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    ids.insert(t[j..i + 9].to_string());
+                }
+            }
+            t = &t[i + 9..];
+        }
+    }
+    ids
 }
 
 /// every `libpqz_ffi.so` of this test's profile: the profile's directory is the nearest ancestor of the test's executable
@@ -606,51 +809,57 @@ fn libraries() -> Vec<std::path::PathBuf> {
     v
 }
 
-/// C-1: the C ABI gains no symbol: the `pqz_*` exports are pqz_ffi.h's list before this task (ffi/run.sh's pinned list;
-/// `pqz_fndsa_multi*` with the feature `fndsa-multi` only). Every library of the profile is read: one is this build's
-/// (its list exactly, at this build's features), none exports a name outside the list (a library of other features has
-/// the list without `pqz_fndsa_multi*`). The control: the same compare with one export added fails
+/// C-1: the C ABI gains no symbol. This build's library is the one whose pqz-ffi crate id is the test executable's
+/// (review E-4, A-6, codex E-2: never any library of the profile); it and its uplifted copy export exactly pqz_ffi.h's
+/// list before this task (ffi/run.sh's pinned list; `pqz_fndsa_multi*` with the feature `fndsa-multi` only), every
+/// exported function compared, whatever its name. The controls: one export added, prefixed or not, fails the compare;
+/// a library of other features is not taken for this build's
 #[cfg(target_os = "linux")]
 #[test]
 fn export_adds_no_c_symbol() {
-    let base = [
+    let mut want: Vec<String> = [
         "pqz_fndsa_verify",
         "pqz_max_input",
         "pqz_pool_rows",
         "pqz_precompile",
         "pqz_precompile_bytes",
-    ];
-    let multi = ["pqz_fndsa_multi", "pqz_fndsa_multi_max_input"];
-    let allowed = |v: &[String]| {
-        let mut b: Vec<String> = base.iter().map(|s| s.to_string()).collect();
-        b.sort();
-        let mut a: Vec<String> = base.iter().chain(&multi).map(|s| s.to_string()).collect();
-        a.sort();
-        v == b || v == a
-    };
-    let mut want: Vec<String> = base.iter().map(|s| s.to_string()).collect();
+    ]
+    .map(String::from)
+    .to_vec();
     if cfg!(feature = "fndsa-multi") {
-        want.extend(multi.map(String::from));
+        want.extend(["pqz_fndsa_multi", "pqz_fndsa_multi_max_input"].map(String::from));
     }
     want.sort();
+    let me = crate_ids(&std::env::current_exe().unwrap());
+    assert_eq!(
+        me.len(),
+        1,
+        "the test executable names one pqz-ffi build: {me:?}"
+    );
     let libs = libraries();
-    assert!(!libs.is_empty(), "no libpqz_ffi.so in this test's profile");
-    let mut this_build = false;
-    for so in &libs {
-        let got = c_abi(so);
+    let (this, other): (Vec<_>, Vec<_>) =
+        libs.iter().partition(|so| !crate_ids(so).is_disjoint(&me));
+    assert!(
+        !this.is_empty(),
+        "no library of this build ({me:?}) among {libs:?}"
+    );
+    for so in &this {
+        assert_eq!(c_abi(so), want, "the C ABI's exports of {}", so.display());
+    }
+    for extra in ["pqz_pool_hash", "pool_hash_compress"] {
+        let mut more = want.clone();
+        more.push(extra.into());
+        more.sort();
+        assert_ne!(
+            more, want,
+            "the control: one export added ({extra}) is seen"
+        );
+    }
+    for so in &other {
         assert!(
-            allowed(&got),
-            "the C ABI's exports of {}: {got:?}",
+            crate_ids(so).is_disjoint(&me),
+            "the control: {} is another build's",
             so.display()
         );
-        this_build |= got == want;
-        let mut more = got.clone();
-        more.push("pqz_pool_hash".into());
-        more.sort();
-        assert!(!allowed(&more), "the control: one export added is seen");
     }
-    assert!(
-        this_build,
-        "no library with this build's exports {want:?} among {libs:?}"
-    );
 }

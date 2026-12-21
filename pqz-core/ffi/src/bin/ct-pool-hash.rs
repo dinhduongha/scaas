@@ -3,8 +3,8 @@
 //! E-1 / E-2; the method of `pqzh/ligero/runs/ct.sh`): at each of the three pool sets and both matrices, `compress`,
 //! `tcompress` and `sponge` (every length 1..=19) run on operands marked secret (`pqzl::ct::secret`: `l`, `r`, `dom`,
 //! the message), once all canonical and once with one word at or above q (the refusal). The answer (the result and the
-//! output words) is marked public on return (a refusal must leave the output words 0); memcheck reports every branch or address inside the export that depends
-//! on an operand. Exit 0: every verdict as expected (the report count is `runs/ct-pool-hash.sh`'s). Run by
+//! output words) is marked public on return (a refusal must leave the output words 0); memcheck reports every branch
+//! or address inside the export that depends on an operand. Exit 0: every verdict as expected (the report count is `runs/ct-pool-hash.sh`'s). Run by
 //! `runs/ct-pool-hash.sh` (feature `ctgrind`, x86-64). Test only. UNAUDITED.
 use core::hint::black_box;
 use pqz_ffi::pool::hash::{compress, constants, sponge, tcompress, HashError, PoolMatrix, PoolSet};
