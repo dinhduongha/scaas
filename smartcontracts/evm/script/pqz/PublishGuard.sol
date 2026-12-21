@@ -94,17 +94,21 @@ library PublishGuard {
 
     /// @notice Public wraps plan B6 (review E-4, Codex E-7; PWR-0008): a kind 3 / 5 release on a factory that declares
     ///         `createPublicWraps` (its `publicWraps(address(0))` answers six words) is sent only when its linked candidate
-    ///         `impl` answers both hooks: `publicWrapGas()` with one word, `publicWrapConfig(address(0), 6)` (the native coin,
-    ///         the reference underlying: no token read) with a non-empty config. Else `PUBLISH_WRAP_HOOKLESS`. Any other kind,
+    ///         `impl` answers both hooks: `publicWrapGas()` with one word within the factory's 30,000-gas stipend, `publicWrapConfig(address(0), 6)` (the
+    ///         native coin, the reference underlying: no token read) with a non-empty config of the factory's exact shape. Else `PUBLISH_WRAP_HOOKLESS`. Any other kind,
     ///         or a factory without the entry: "".
     function wrapHooks(address factory, uint8 kind, address impl) internal view returns (string memory) {
         if (kind != 3 && kind != 5) return "";
         (bool ok, bytes memory r) = factory.staticcall(abi.encodeWithSignature("publicWraps(address)", address(0)));
         if (!ok || r.length != 192) return "";
-        (ok, r) = impl.staticcall(abi.encodeWithSignature("publicWrapGas()"));
+        // review Codex D-2 / D-7: the factory's own reads, its 30,000-gas stipend (`_publicReserve`) and its exact ABI shape
+        // (`_publicConfig`), so a candidate the factory refuses on every creation is refused here
+        (ok, r) = impl.staticcall{gas: 30_000}(abi.encodeWithSignature("publicWrapGas()"));
         if (!ok || r.length != 32) return WRAP_HOOKLESS;
         (ok, r) = impl.staticcall(abi.encodeWithSignature("publicWrapConfig(address,uint8)", address(0), uint8(6)));
-        if (!ok || r.length < 64 || abi.decode(r, (bytes)).length == 0) return WRAP_HOOKLESS;
+        if (!ok || r.length < 64) return WRAP_HOOKLESS;
+        (uint256 offset, uint256 len) = abi.decode(r, (uint256, uint256));
+        if (offset != 32 || len == 0 || len > r.length || r.length != 64 + (len + 31) / 32 * 32) return WRAP_HOOKLESS;
         return "";
     }
 

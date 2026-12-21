@@ -266,6 +266,21 @@ contract DeployHarness is DeployBase {
         vm.stopBroadcast();
     }
 
+    /// `_release` as a `forge script` runs it, inside a broadcast of `sender` (review D-2 / Codex G-7: the hook check is
+    /// reached through the release itself, not called alone).
+    function releaseAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        string calldata name,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external returns (address at) {
+        vm.startBroadcast(sender);
+        at = _release(f, kind, name, code, implArgs);
+        vm.stopBroadcast();
+    }
+
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).
     function deployPqChatOnly(bytes32 uid_) external {
         uid = uid_;

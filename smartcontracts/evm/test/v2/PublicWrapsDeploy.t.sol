@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
+import {PublishGuard} from "../../script/pqz/PublishGuard.sol";
 
 /// A factory stand-in whose `publicWraps` answers one non-zero place (the self-check's positive control).
 contract PublicWrapsOne {
@@ -100,5 +101,49 @@ contract PublicWrapsDeployHookCheckTest is Test {
         // the control: the stand-in refuses any other sender
         vm.expectRevert(bytes("not the admin"));
         h.requireWrapHooksAs(makeAddr("other"), f, IOpenFactory.TokenKind.WRAPPED_ZETHER, "", "");
+    }
+}
+
+/// A candidate with neither hook.
+contract NoHooks {}
+
+/// `AdminOnlyFactory` whose candidate answers no hook.
+contract HooklessFactory {
+    address internal immutable impl = address(new NoHooks());
+
+    function publicWraps(address) external pure returns (address[6] memory) {}
+
+    function chainUid() external pure returns (bytes32) {
+        return keccak256("stand-in");
+    }
+
+    function deployTokenImplementation(uint8, uint64, uint16, bytes calldata, bytes calldata, bytes32)
+        external
+        view
+        returns (address)
+    {
+        return impl;
+    }
+}
+
+/// Review D-2 / Codex G-7 (PWR-0016, plan B6): the deploy's release of a kind 3 / 5 candidate without the hooks, on a
+/// factory with the entry, reverts `PUBLISH_WRAP_HOOKLESS` through `_release` itself under a broadcast, before the
+/// release is sent; the hook candidate, the control, is released. **UNAUDITED.**
+contract PublicWrapsDeployReleaseTest is Test {
+    function test_release_refusesAHooklessWrapCandidate() public {
+        DeployHarness h = new DeployHarness();
+        address adm = makeAddr("admin");
+        string memory why =
+            string.concat(PublishGuard.WRAP_HOOKLESS, ": ", PublishGuard.remedy(PublishGuard.WRAP_HOOKLESS));
+        OpenFactory bare = OpenFactory(address(new HooklessFactory()));
+        for (uint8 k = 3; k <= 5; k += 2) {
+            vm.expectRevert(bytes(why));
+            h.releaseAs(adm, bare, IOpenFactory.TokenKind(k), "WrappedZetherToken", "", "");
+            vm.stopBroadcast(); // the refusal reverts inside the broadcast `releaseAs` opened
+        }
+        OpenFactory f = OpenFactory(address(new AdminOnlyFactory(adm)));
+        assertTrue(
+            h.releaseAs(adm, f, IOpenFactory.TokenKind.WRAPPED_ZETHER, "WrappedZetherToken", "", "") != address(0)
+        );
     }
 }
