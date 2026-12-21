@@ -655,11 +655,12 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     function _publicReserve(TokenKind tk) private view returns (uint64 version, uint256 reserve) {
         version = _latest[tk];
         if (version == 0) revert VersionUnknown(tk, 0);
+        // review Codex A-1: the cold read of the implementation and its account's cold access come before the floor
+        address impl = _releases[tk][version].implementation;
+        if (impl.code.length == 0) revert PublicWrapUnsupported(tk, version);
         uint256 left = gasleft();
         if (left < _PROBE_GAS * 64 / 63 + 5_000) revert ProbeGasLow(left);
-        (bool ok, bytes memory ret) = _releases[tk][version].implementation.staticcall{gas: _PROBE_GAS}(
-            abi.encodeWithSignature("publicWrapGas()")
-        );
+        (bool ok, bytes memory ret) = impl.staticcall{gas: _PROBE_GAS}(abi.encodeWithSignature("publicWrapGas()"));
         if (!ok || ret.length != 32) revert PublicWrapUnsupported(tk, version);
         reserve = abi.decode(ret, (uint256));
     }

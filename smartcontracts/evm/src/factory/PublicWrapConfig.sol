@@ -49,13 +49,21 @@ library PublicWrapConfig {
         return abi.encode(c);
     }
 
-    /// @dev `_addLeg`'s rule: one word `≤ 255`, else `DecimalsUnreadable` (an address without code answers no data).
-    function _decimals(address u) private view returns (uint256) {
-        (bool ok, bytes memory ret) = u.staticcall(abi.encodeWithSignature("decimals()"));
-        if (!ok || ret.length != 32 || uint256(bytes32(ret)) > type(uint8).max) {
+    /// @dev `_addLeg`'s rule: one word `≤ 255`, else `DecimalsUnreadable` (an address without code answers no data). At most
+    ///      one word of the answer is copied and `returndatasize()` is checked apart (review Codex A-3): an oversized
+    ///      successful answer is refused, never copied whole.
+    function _decimals(address u) private view returns (uint256 w) {
+        bool ok;
+        uint256 n;
+        assembly ("memory-safe") {
+            mstore(0, shl(224, 0x313ce567)) // decimals()
+            ok := staticcall(gas(), u, 0, 4, 0, 32)
+            n := returndatasize()
+            w := mload(0)
+        }
+        if (!ok || n != 32 || w > type(uint8).max) {
             revert IWrappedToken.DecimalsUnreadable(u);
         }
-        return uint256(bytes32(ret));
     }
 
     /// @notice PWR-0009's symbol probe: `symbol()` by staticcall with 30,000 gas, at most 128 bytes copied; kept when the

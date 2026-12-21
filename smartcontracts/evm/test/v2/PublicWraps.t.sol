@@ -55,6 +55,7 @@ abstract contract PublicWrapsBase is Test {
     uint8 internal constant GAS_TWO_WORDS = 9;
     uint8 internal constant REENTER = 10;
     uint8 internal constant INIT_REVERT_6 = 11;
+    uint8 internal constant HEAVY_GAS = 12;
 
     address internal registrar = address(0xF00D);
     OpenFactory internal f;
@@ -543,6 +544,49 @@ contract PublicWrapsTest is PublicWrapsBase {
         assertTrue(seen, "ProbeGasLow below the stipend");
     }
 
+    /// One call at `g` with the factory and the implementation cold (as a transaction's first touch): the revert's
+    /// selector, or 0 for an out-of-gas failure with no data below the guard.
+    function _coldRead(address u, address impl, uint256 g) internal returns (bytes4) {
+        vm.cool(address(f));
+        vm.cool(impl);
+        (bool ok, bytes memory ret) = _call(u, ZETHER, g);
+        assertFalse(ok, "never a creation at these limits");
+        return ret.length < 4 ? bytes4(0) : bytes4(ret);
+    }
+
+    /// Review Codex A-1 = Fable A-2 / A-4 (owner 2026-12-21; PWR-0005 step 2): the reserve read's floor is measured after
+    /// the implementation's cold read and its account's cold access, so at the floor the probe gets its whole 30,000. With
+    /// a cold implementation whose `publicWrapGas()` needs nearly all of it, a 1-gas sweep around the floor gives
+    /// `ProbeGasLow` below it and passes the read from it on (`PublicWrapGasLow`, R over the limit), never
+    /// `PublicWrapUnsupported` (a starved hook reported as none).
+    function test_7_reserveReadAtTheFloor_oneGasSweep() public {
+        address impl = _mode(WZ, 1, HEAVY_GAS);
+        vm.cool(impl);
+        (bool ok,) = impl.staticcall{gas: 30_000}(abi.encodeWithSignature("publicWrapGas()"));
+        assertTrue(ok, "the hook answers within the stipend");
+        vm.cool(impl);
+        (ok,) = impl.staticcall{gas: 29_400}(abi.encodeWithSignature("publicWrapGas()"));
+        assertFalse(ok, "the hook needs nearly the whole stipend");
+        address u = _u(18);
+        uint256 g = 30_000;
+        while (g <= 200_000 && _coldRead(u, impl, g) != IOpenFactory.PublicWrapGasLow.selector) g += 100;
+        assertLe(g, 200_000, "the read passes somewhere");
+        uint256 floor;
+        for (uint256 x = g - 200; x <= g + 100; ++x) {
+            bytes4 s = _coldRead(u, impl, x);
+            assertTrue(s != IOpenFactory.PublicWrapUnsupported.selector, "a starved hook reported as no hook");
+            if (s == IOpenFactory.PublicWrapGasLow.selector) {
+                if (floor == 0) floor = x;
+            } else {
+                assertEq(floor, 0, "past the read once, past it at every higher limit");
+            }
+        }
+        assertGt(floor, g - 200, "the floor inside the sweep");
+        assertEq(
+            _coldRead(u, impl, floor - 1), IOpenFactory.ProbeGasLow.selector, "ProbeGasLow one gas below the floor"
+        );
+    }
+
     function _configFailed(uint8 mode) internal {
         _mode(WZ, 1, mode);
         address u = _u(18);
@@ -698,7 +742,8 @@ contract PublicWrapsTest is PublicWrapsBase {
 
     /// 10h: the gas of a call that creates three, pinned (one reserve read and one release-state check per call).
     /// Regular and EIP-8037 state gas of the transaction (`vm.lastCallGas`), at ample gas (new pin, Task A3: 594,250
-    /// regular, 4,522,680 state).
+    /// regular, 4,522,680 state; review Codex A-1, the implementation's account read before the floor: 594,250 → 594,559
+    /// regular, state unchanged).
     function test_10h_gasOfThree_pinned() public {
         _std(WZ, 1);
         address u = _u(18);
@@ -706,7 +751,7 @@ contract PublicWrapsTest is PublicWrapsBase {
         Vm.Gas memory g = vm.lastCallGas();
         emit log_named_uint("GAS createPublicWraps three (regular)", g.gasTotalUsed);
         emit log_named_int("GAS createPublicWraps three (state)", int256(g.gasStateUsed));
-        assertEq(g.gasTotalUsed, 594_250, "regular gas pin");
+        assertEq(g.gasTotalUsed, 594_559, "regular gas pin");
         assertEq(int256(g.gasStateUsed), 4_522_680, "state gas pin");
     }
 

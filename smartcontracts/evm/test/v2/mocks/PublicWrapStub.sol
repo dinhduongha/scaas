@@ -36,6 +36,8 @@ contract PublicWrapStub {
     uint8 internal constant GAS_TWO_WORDS = 9; // `publicWrapGas()` answers two words
     uint8 internal constant REENTER = 10; // `initialize` calls `createPublicWraps(underlying, kind)` back
     uint8 internal constant INIT_REVERT_6 = 11; // `initialize` reverts `StubInitRefused(6)` at d = 6
+    uint8 internal constant HEAVY_GAS = 12; // `publicWrapGas()` needs nearly the whole 30,000 stipend (review Codex A-1)
+    uint256 internal constant HEAVY_BURN = 29_400;
 
     address internal constant PQZ = 0x000000000000000000000000000000005caa0f01;
 
@@ -99,7 +101,8 @@ contract PublicWrapStub {
 
     function publicWrapGas() external view returns (uint256) {
         uint256 g0 = gasleft();
-        while (g0 - gasleft() < 25_000) {}
+        uint256 burn = MODE == HEAVY_GAS ? HEAVY_BURN : 25_000;
+        while (g0 - gasleft() < burn) {}
         if (MODE == NO_GAS_VIEW) revert();
         if (MODE == GAS_TWO_WORDS) {
             uint256 r = RESERVE;
