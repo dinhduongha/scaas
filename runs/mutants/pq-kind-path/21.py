@@ -220,8 +220,8 @@ TASKS["21b"] = [
     ),
     (
         "r1-2-send-to-whole-list",
-        [(_PV, '        send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n',
-          '        send(nodes, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n')],  # moved by R2-E-8
+        [(_PV, '        sent = send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n',
+          '        sent = send(nodes, pair, key, nonce, s[1], f"{s[0]} {s[2]}")\n')],  # moved by R2-E-8, R3-2
         py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
         "in run_bound_to_gated_pair",
     ),
@@ -269,7 +269,8 @@ TASKS["21b"] = [
 TASKS["21c"] = [
     (
         "r2-e8-no-reidentify-before-send",
-        [(_PV, "for n in on_pair(nodes, pair)]\n", "for n in nodes]\n")],
+        [(_PV, '        for n in FG.recipients(nodes, *pair, say=lambda m: say(m.removeprefix("[fork-gate] "))):\n',
+          "        for n in nodes:\n")],  # moved by R3-E-10
         py("test_pq_verifiers.py", "reidentified_before_every_send"),
         "in reidentified_before_every_send",
     ),
@@ -331,5 +332,81 @@ TASKS["21c"] = [
           "import pq_verifiers as PV  # noqa: E402\n\nif False:\n    PV.run([], 0)\n")],
         py("test_pq_verifiers.py", "step_callers_pinned"),
         "in step_callers_pinned",
+    ),
+]
+
+
+# Task 21d: the re-review R3 rows (scratchpad STATUS "Re-review R3": R3-E-11, R3-E-10, R3-E-12 + R3-4, R3-2, R3-3, R3-5),
+# one mutant per new check, each killed by its offline test
+_DP = f"{S}/deploy_pqchatstore.py"
+_E2E = f"{S}/pqz/e2e.py"
+TASKS["21d"] = [
+    (
+        "r3-e11-store-sends-to-every-node",
+        [(_DP, "for n in G.recipients(nodes, *pair, say=say)]\n", "for n in nodes]\n")],
+        py("test_deploy_pqchatstore.py", "send_bound_to_the_gated_pair"),
+        "FAIL send_bound_to_the_gated_pair",
+    ),
+    (
+        "r3-e11-no-whole-list-first",
+        [(_FG, "    if False in ids:\n", "    if False:\n")],
+        py("test_deploy_pqchatstore.py", "send_bound_to_the_gated_pair"),
+        "FAIL send_bound_to_the_gated_pair",
+    ),
+    (
+        "r3-e10-recipient-not-reidentified",
+        [(_FG, "        same = _same_chain(n, chain, block0) if ids[i] else None\n", "        same = ids[i]\n")],
+        py("test_pq_verifiers.py", "each_recipient_identified_before_its_send"),
+        "in each_recipient_identified_before_its_send",
+    ),
+    (
+        "r3-e10-raw-send-retried",
+        [(_FC, ' or attempt == RETRIES or method == "eth_sendRawTransaction":\n', " or attempt == RETRIES:\n")],
+        py("test_forkcheck.py", "rate_limit_retried"),
+        "FAIL rate_limit_retried",
+    ),
+    (
+        "r3-2-receipt-from-every-node",
+        [(_PV, '        r = first(sent, "eth_getTransactionReceipt", [h])\n',
+          '        r = first(nodes, "eth_getTransactionReceipt", [h])\n')],
+        py("test_pq_verifiers.py", "each_recipient_identified_before_its_send"),
+        "in each_recipient_identified_before_its_send",
+    ),
+    (
+        "r3-2-code-from-every-node",
+        [(_PV, '        if first(sent, "eth_getCode", [s[2], "latest"])', '        if first(on, "eth_getCode", [s[2], "latest"])')],
+        py("test_pq_verifiers.py", "each_recipient_identified_before_its_send"),
+        "in each_recipient_identified_before_its_send",
+    ),
+    (
+        "r3-5-left-out-silent",
+        [(_PV, '            say(f"node {i + 1} left out: its identity read failed")\n', "            pass\n")],
+        py("test_pq_verifiers.py", "each_recipient_identified_before_its_send"),
+        "in each_recipient_identified_before_its_send",
+    ),
+    (
+        "r3-5-left-out-of-send-silent",
+        [(_FG, '            say(f"[fork-gate] node {i + 1} left out of the send: its identity read failed")\n',
+          "            pass\n")],
+        py("test_pq_verifiers.py", "each_recipient_identified_before_its_send"),
+        "in each_recipient_identified_before_its_send",
+    ),
+    (
+        "r3-e12-raw-send-unchecked",
+        [(_E2E, "        if raw and not on_gated_pair():", "        if False:")],
+        py("test_entry_gates.py", "e2e_send_reidentified"),
+        "in e2e_send_reidentified",
+    ),
+    (
+        "r3-e12-first-attempt-only",
+        [(_E2E, "        if raw and not on_gated_pair():", "        if raw and attempt == 0 and not on_gated_pair():")],
+        py("test_entry_gates.py", "e2e_send_reidentified"),
+        "in e2e_send_reidentified",
+    ),
+    (
+        "r3-3-ctx-ignored-at-gate",
+        [(_E2E, "        if CTX[0] is not None and CTX != [", "        if False and CTX != [")],
+        py("test_entry_gates.py", "e2e_gate_checks_ctx"),
+        "in e2e_gate_checks_ctx",
     ),
 ]
