@@ -1,0 +1,20 @@
+# 12 mutants at commit 6ded63578 (name | outcome | test)
+flag-read-restored | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp_declared_one_wrapper
+standin-length-check-bypassed | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/MlDsa.t.sol --match-test test_kp10_probe_at_declared_address
+software-after-missing-wrapper | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp4_declared_wrapper_missing
+own-address-for-declared | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp_declared_one_wrapper
+code-requirement-removed | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp21_declared_address_with_code_refused
+kp7-refusal-removed | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp7_flag_with_paths_refused
+not-installed-not-written | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp_json_on_profile
+path-source-fixed-flags | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp_json_on_profile
+kp2-not-object | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-beside-own | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-unknown-key | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-kind-missing | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-kind-not-object | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-wrong-path | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-software-address | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-no-address | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-no-source | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+kp2-shared-address | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_refusals_in_forge
+18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -26,6 +26,7 @@ byte flipped must revert (a negative). UNAUDITED."""
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -97,6 +98,8 @@ def pq_path(call, name, addr, dep):
     k = word(call(addr, KIND))
     pc = word(call(addr, PRECOMPILE))
     path = str(dep.get(f"{name}_path", ""))
+    if not (path in ("cache", "solidity") or re.fullmatch(r"precompile 0x[0-9a-fA-F]{40}", path)):
+        return None, f"PQ_PATH_MALFORMED {name}: the deploy JSON's {name}_path is {path or 'none'}"
     want = int(path.split()[1], 16) if path.startswith("precompile ") else 0
     if k != PQ5[name]:
         return None, f"PQ_VERIFIER_MISMATCH {name}: KIND() {k} at {addr}, want {PQ5[name]:#06x}"
@@ -264,6 +267,9 @@ def run(net, q, dep, at, vec, say=print):
             continue
         label, i = v if isinstance(v, tuple) else (v, 0)
         if name in PQ5:  # FP-11: by its named deploy field, never by position
+            if dep.get(f"{name}_path") == "not installed":  # pq-kind-path KP-3: the fit rule left the kind out
+                say(f"skip {name}: not installed (cap {dep.get(f'{name}_cap')}, budget {dep.get(f'{name}_budget')})")
+                continue
             if f"{name}_verifier" not in dep:
                 say(f"skip {name}: the deploy JSON names no {name}_verifier")
                 continue
@@ -385,13 +391,18 @@ def self_check():
         ("PRECOMPILE() mismatch", {"fndsa512_path": f"precompile {P}", "fndsa1024_path": "solidity"}, {}, 1, 1),
         ("anvil: both Solidity", {"fndsa512_path": "solidity", "fndsa1024_path": "solidity"}, {}, 0, 2),
         ("one Falcon key", {"fndsa512_path": f"precompile {P}", "fndsa1024_path": "solidity"}, {A: P}, 0, 1),
+        # pq-kind-path KP-3: a kind not installed is a kind with no verifier (a named skip, not BAD); a malformed path is BAD
+        ("not installed", {"fndsa512_path": "not installed", "fndsa1024_path": "solidity"}, {}, 0, 1),
+        ("malformed path", {"fndsa512_path": "precompile", "fndsa1024_path": "solidity"}, {}, 1, 1),
     )
     for what, paths, pcs, want_bad, want_skips in rows:
         dep = dict(paths, fndsa512_verifier=A, fndsa1024_verifier=B)
         lines = []
         _, _, bad = run("self", chain(kinds, pcs), dep, swapped, vec, lines.append)
         skips = sum(ln.startswith("skip fndsa") and "precompile side" in ln for ln in lines)
-        named = want_bad == 0 or any("PQ_VERIFIER_MISMATCH fndsa512" in ln for ln in lines)
+        named = want_bad == 0 or any(
+            "PQ_VERIFIER_MISMATCH fndsa512" in ln or "PQ_PATH_MALFORMED fndsa512" in ln for ln in lines
+        )
         ok = (bool(bad) == bool(want_bad)) and skips == want_skips and named
         fails += not ok
         print(f"{'ok ' if ok else 'BAD'} self-check {what}: {bad} not as expected, {skips} named skips")

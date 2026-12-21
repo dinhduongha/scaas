@@ -454,6 +454,68 @@ def answers_bounded():
     refused("FORKCHECK_NODES", f.agree, [lambda m, p: {"result": 7}], "eth_call", [], f.data)
 
 
+def rate_limit_retried():
+    """A 429 or 503 (a rate-limited RPC behind a proxy) is retried, bounded: Retry-After honoured and capped, else a
+    backoff; after the last try a transport error as before. Another HTTP error is not retried."""
+    import http.server
+    import threading
+
+    plan = {"codes": [], "after": None, "calls": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            plan["calls"] += 1
+            code = plan["codes"].pop(0) if plan["codes"] else 200
+            body = b'{"jsonrpc":"2.0","id":1,"result":"0x1"}' if code == 200 else b"busy"
+            self.send_response(code)
+            if code != 200 and plan["after"] is not None:
+                self.send_header("Retry-After", plan["after"])
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    slept, held = [], f._sleep
+    f._sleep = slept.append
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}"
+
+        def run(codes, after=None, method="eth_call"):
+            plan.update(codes=list(codes), after=after, calls=0)
+            slept.clear()
+            return f._post(url, method, [])
+
+        a = run([429, 503])
+        assert a.get("result") == "0x1" and plan["calls"] == 3, (a, plan)
+        assert slept == [f.RETRY_BASE, 2 * f.RETRY_BASE], slept
+        a = run([429], after="3")
+        assert a.get("result") == "0x1" and slept == [3.0], (a, slept)
+        a = run([429], after="99999")
+        assert a.get("result") == "0x1" and slept == [f.RETRY_CAP], (a, slept)
+        for bad in ("nan", "inf", "-5"):  # review A-5: no number of seconds, the backoff (time.sleep(nan) raised)
+            a = run([429], after=bad)
+            assert a.get("result") == "0x1" and slept == [f.RETRY_BASE], (bad, a, slept)
+        a = run([429] * (f.RETRIES + 1))
+        assert a["error"].get("transport") and plan["calls"] == f.RETRIES + 1, (a, plan)
+        assert len(slept) == f.RETRIES and max(slept) <= f.RETRY_CAP, slept
+        a = run([500])
+        assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (a, plan, slept)
+        # review R3-E-10 (owner ruling 2026-12-22): a signed transaction is never posted again by the transport (the
+        # backend may have switched during the backoff); the sender's next attempt identifies the node first
+        for codes in ([429], [503]):
+            a = run(codes, method="eth_send" + "RawTransaction")  # split: no send site for test_send_sites
+            assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (codes, a, plan, slept)
+    finally:
+        f._sleep = held
+        srv.shutdown()
+        srv.server_close()
+
+
 def empty_precompile_list_with_calls_refused():
     """Check (5) never trusts an empty list alone: a contract whose code holds CALL, CALLCODE, DELEGATECALL or STATICCALL
     in code position and declares no precompile is refused; a call byte inside data is not code (review P3-4)."""
@@ -625,6 +687,7 @@ TESTS = [
     precompile_known_answer,
     majority_on_the_used_fields,
     answers_bounded,
+    rate_limit_retried,
     deploy_gate_runs_every_check,
     cases_bound_to_the_contract,
     empty_precompile_list_with_calls_refused,

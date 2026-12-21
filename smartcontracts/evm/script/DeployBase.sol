@@ -261,6 +261,12 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         return ["mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024"][j];
     }
 
+    /// @notice Kind `j`'s software path as `pqPaths` and the deploy JSON name it (pq-kind-path KP-1): `cache` for ML-DSA (the
+    ///         registry's expanded-key cache), `solidity` for Falcon.
+    function _pqSoftware(uint256 j) internal pure returns (string memory) {
+        return j < 3 ? "cache" : "solidity";
+    }
+
     /// @notice CTR-UA-0069, NET-EVM-0015: the chain's own precompile of kind `j`, `0x…5caa0012` / `…0013` / `…0014` for
     ///         ML-DSA, `0x…5caa0015` / `…0016` for Falcon. A profile's listing of any other address (EIP-8052's, a Draft
     ///         one) is no candidate (FP-9, FP-16).
@@ -331,10 +337,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         <kind>`), never Solidity: the wrapper's constructor reverts on a failed probe, so code there is the chain's
     ///         answer. Whether the kind is installed stays `_pqKindFits` and `_cacheFits` (a cap that does not fit `budget`:
     ///         no verifier, 0). Nothing is handed in.
+    ///         Spec 2026-12-21-pq-kind-path KP-3, KP-6: on a profile that declares `pqPaths` (`_pqPaths`) the declaration
+    ///         alone: a kind declared `precompile` is a candidate at its declared address with no activation, any other
+    ///         takes the software path; neither flag is read (`_pqPathsGate` refused them, KP-7).
     function _pqVerifier(uint256 j, uint64 budget) internal returns (address v, uint64 cap) {
         uint16 kind = _pqKind(j);
-        (address c, uint256 activation, bool listed) =
-            (j < 3 ? mldsaPrecompile : fndsaPrecompile) ? _pqCandidate(j) : (address(0), 0, false);
+        (bool declared, bool[5] memory pre, address[5] memory at) = _pqPaths();
+        (address c, uint256 activation, bool listed) = declared
+            ? (at[j], 0, pre[j])
+            : (j < 3 ? mldsaPrecompile : fndsaPrecompile) ? _pqCandidate(j) : (address(0), 0, false);
         if (listed && block.timestamp >= activation) {
             cap = _pqPrecompileCap(j);
             if (!_pqKindFits(cap, budget)) return (address(0), cap);
@@ -358,6 +369,152 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         } else {
             v = address(new FndsaVerifier{salt: salt}(kind, address(0), "", "", 0));
         }
+    }
+
+    /// @notice Spec 2026-12-21-pq-kind-path KP-1, KP-2 (docs/networks/evm.md#pq-paths): the chain profile's
+    ///         (`_chainProfile`) `pqPaths`, each PQ verify kind's path: `precompile` with its `address` (20 bytes, non-zero)
+    ///         and `source`, or the kind's software path (`cache` for ML-DSA, `solidity` for Falcon) with no address.
+    ///         `declared` false: no declaration, the flags and the listing decide as before (KP-8). A malformed one is
+    ///         refused `CHAIN_ROW_PQ_PATHS` naming the row and the case, as `script/deploybook.py`'s `pq_paths` does, all its
+    ///         cases but a repeated key (forge's JSON reader keeps the last value and reports none: the Python readers'
+    ///         case, deploy.sh evm runs it on the run-time profile before forge).
+    function _pqPaths() internal view returns (bool declared, bool[5] memory pre, address[5] memory at) {
+        (string memory t, string memory p, bool found) = _chainProfile();
+        string memory q = string.concat(p, ".pqPaths");
+        if (!found || !vm.keyExistsJson(t, q)) return (false, pre, at);
+        string memory row = bytes(p).length == 0 ? "run-time profile" : vm.parseJsonString(t, string.concat(p, ".key"));
+        string[] memory keys;
+        try vm.parseJsonKeys(t, q) returns (string[] memory k) {
+            keys = k;
+        } catch {
+            _pqPathsNo(row, "pqPaths is not an object");
+        }
+        if (
+            vm.keyExistsJson(t, string.concat(p, ".keepsOwnPrecompiles"))
+                || vm.keyExistsJson(t, string.concat(p, ".ownPrecompiles"))
+        ) {
+            _pqPathsNo(row, "pqPaths beside keepsOwnPrecompiles or ownPrecompiles");
+        }
+        for (uint256 i; i < keys.length; ++i) {
+            bool kind;
+            for (uint256 j; j < 5; ++j) {
+                kind = kind || keccak256(bytes(keys[i])) == keccak256(bytes(_pqName(j)));
+            }
+            if (!kind) {
+                _pqPathsNo(row, string.concat(keys[i], " is no kind (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024)"));
+            }
+        }
+        for (uint256 j; j < 5; ++j) {
+            (pre[j], at[j]) = _pqPathOf(t, string.concat(q, ".", _pqName(j)), row, j);
+            for (uint256 i; i < j; ++i) {
+                if (pre[i] && pre[j] && at[i] == at[j]) {
+                    _pqPathsNo(
+                        row, string.concat(_pqName(i), " and ", _pqName(j), " at one address ", vm.toString(at[j]))
+                    );
+                }
+            }
+        }
+        return (true, pre, at);
+    }
+
+    /// @notice `_pqPaths`' check of kind `j`'s entry at `e` of `t`: whether it is `precompile`, and its address.
+    function _pqPathOf(string memory t, string memory e, string memory row, uint256 j)
+        internal
+        view
+        returns (bool pre, address at)
+    {
+        string memory n = _pqName(j);
+        if (!vm.keyExistsJson(t, e)) _pqPathsNo(row, string.concat(n, " missing (a row declares all five kinds)"));
+        // forge's parseJsonKeys reverts on a string, number, bool, null or array; an empty object goes on to the path check
+        // (deploybook.py refuses it there too)
+        try vm.parseJsonKeys(t, e) returns (string[] memory) {}
+        catch {
+            _pqPathsNo(row, string.concat(n, " is not an object"));
+        }
+        string memory path = _pqJsonString(t, string.concat(e, ".path"));
+        string memory soft = _pqSoftware(j);
+        pre = keccak256(bytes(path)) == keccak256("precompile");
+        if (!pre && keccak256(bytes(path)) != keccak256(bytes(soft))) {
+            _pqPathsNo(row, string.concat(n, ".path ", path, " is not precompile or ", soft));
+        }
+        if (!pre) {
+            if (vm.keyExistsJson(t, string.concat(e, ".address"))) {
+                _pqPathsNo(row, string.concat(n, ": the software path ", soft, " with an address"));
+            }
+            return (false, address(0));
+        }
+        bytes memory a = bytes(_pqJsonString(t, string.concat(e, ".address")));
+        bool hex40 = a.length == 42 && a[0] == "0" && a[1] == "x";
+        for (uint256 i = 2; hex40 && i < 42; ++i) {
+            bytes1 c = a[i];
+            hex40 = (c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F");
+        }
+        if (hex40) at = vm.parseAddress(string(a));
+        if (at == address(0)) {
+            _pqPathsNo(row, string.concat(n, ": precompile without a 20-byte non-zero address"));
+        }
+        if (bytes(_pqJsonString(t, string.concat(e, ".source"))).length == 0) {
+            _pqPathsNo(row, string.concat(n, ": precompile without its source"));
+        }
+    }
+
+    /// @notice The string at `key` of `t`; "" where it is missing or not a string.
+    function _pqJsonString(string memory t, string memory key) internal view returns (string memory) {
+        if (!vm.keyExistsJson(t, key)) return "";
+        try vm.parseJsonString(t, key) returns (string memory s) {
+            return s;
+        } catch {
+            return "";
+        }
+    }
+
+    function _pqPathsNo(string memory row, string memory c) internal pure {
+        revert(string.concat("CHAIN_ROW_PQ_PATHS: ", row, ": ", c, " (spec 2026-12-21-pq-kind-path KP-2)"));
+    }
+
+    /// @notice KP-2, KP-7, KP-21, before any registry transaction (`_deployUARegistry`): the profile's declaration checked
+    ///         (`_pqPaths`); on a declaring profile a set `MLDSA_PRECOMPILE`, `FNDSA_PRECOMPILE` or `DEPLOY_SET`
+    ///         (`_pqPathFlagsSet`) refused `PQ_FLAG_WITH_PATHS`, and each address declared `precompile` holding code
+    ///         (`_pqCodeAt`) refused `PQ_PRECOMPILE_HAS_CODE <kind>`.
+    function _pqPathsGate() internal view {
+        (bool declared, bool[5] memory pre, address[5] memory at) = _pqPaths();
+        if (!declared) return;
+        string memory set = _pqPathFlagsSet();
+        require(
+            bytes(set).length == 0,
+            string.concat(
+                "PQ_FLAG_WITH_PATHS: ",
+                set,
+                " set on a profile that declares pqPaths (spec 2026-12-21-pq-kind-path KP-7)"
+            )
+        );
+        for (uint256 j; j < 5; ++j) {
+            require(
+                !pre[j] || !_pqCodeAt(at[j]),
+                string.concat(
+                    "PQ_PRECOMPILE_HAS_CODE ",
+                    _pqName(j),
+                    ": the declared address ",
+                    vm.toString(at[j]),
+                    " holds code (spec 2026-12-21-pq-kind-path KP-21)"
+                )
+            );
+        }
+    }
+
+    /// @notice KP-7: the names of the variables a declaring profile refuses that this run's environment sets (non-empty),
+    ///         comma-separated; "" for none. A test harness overrides it (the process env is shared by parallel tests).
+    function _pqPathFlagsSet() internal view virtual returns (string memory set) {
+        string[3] memory names = ["MLDSA_PRECOMPILE", "FNDSA_PRECOMPILE", "DEPLOY_SET"];
+        for (uint256 i; i < 3; ++i) {
+            if (bytes(vm.envOr(names[i], string(""))).length == 0) continue;
+            set = bytes(set).length == 0 ? names[i] : string.concat(set, ", ", names[i]);
+        }
+    }
+
+    /// @notice KP-21's code read: whether `a` holds code on the chain. A test harness overrides it for its etched stand-in.
+    function _pqCodeAt(address a) internal view virtual returns (bool) {
+        return a.code.length != 0;
     }
 
     /// @notice FP-16 (owner 2026-12-08, §0 items 6 and 7 (d)): the Draft probe is refused this round. A chain profile
@@ -391,12 +548,31 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
         if (!_isTestChain(block.chainid)) return ("", "", false);
         j = _runtimeProfile();
+        // review D-4, R1-D-11 (KP-2): a supplied profile's genesisHash is required, `0x` and 64 hex digits, else refused by
+        // name as deploy.sh and the chain step refuse it (deploybook.runtime_profile): a missing, short or non-hex one
+        // matched no chain and the profile was dropped silently, the flags deciding
+        if (bytes(j).length != 0) {
+            require(
+                vm.keyExistsJson(j, ".genesisHash") && _isHash(bytes(vm.parseJsonString(j, ".genesisHash"))),
+                "PQ_PROFILE_GENESIS: the run-time profile's genesisHash is not 32 bytes of 0x-hex"
+            );
+        }
         if (
             bytes(j).length == 0 || !vm.keyExistsJson(j, ".chainId") || !vm.keyExistsJson(j, ".genesisHash")
                 || vm.parseJsonUint(j, ".chainId") != block.chainid
                 || ChainUid.derive(vm.parseJsonBytes32(j, ".genesisHash"), block.chainid) != uid
         ) return ("", "", false);
         return (j, "", true);
+    }
+
+    /// @notice `0x` and 64 hex digits (either case), as deploybook.runtime_profile's `0x[0-9a-fA-F]{64}`.
+    function _isHash(bytes memory g) private pure returns (bool) {
+        if (g.length != 66 || g[0] != "0" || g[1] != "x") return false;
+        for (uint256 i = 2; i < 66; ++i) {
+            bytes1 c = g[i];
+            if (!((c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F"))) return false;
+        }
+        return true;
     }
 
     /// @notice The run-time test profile: the content of the file `PQ_TEST_PROFILE` names (a JSON object, one profile row),
@@ -709,7 +885,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (deployZether) {
             require(!isHedera, "DEPLOY_ZETHER: not on Hedera (ZetherLayer refuses a Hedera env)");
             (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-0052: the only chain requirement)
-            require(bls, "DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
+            require( // pq-kind-path KP-17: by name, before any creation of the run
+                bls,
+                "ZETHER_NO_EIP2537: DEPLOY_ZETHER where the probe does not pass EIP-2537 (BLS12-381 precompiles; CTR-ZTH-0052)"
+            );
         }
         // round 3r (spec §6, §13.10) and G1 (CTR-GOV-0033): the factory first (the registrar's native id is its only constructor
         // argument, its first admin, and its address depends on nothing else), then the relay pair under RELAY_SALT (reused
@@ -1432,23 +1611,43 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 continue;
             }
             (address v, uint64 cap) = _pqVerifier(j, budget);
-            if (v == address(0)) continue;
+            if (v == address(0)) {
+                // pq-kind-path KP-3 (owner 2026-12-21, the spec's §10 item 2): the fit rule decided; the JSON records it
+                console.log(
+                    string.concat(
+                        "PQ kind ",
+                        _pqName(j),
+                        " not installed: cap ",
+                        vm.toString(cap),
+                        ", budget ",
+                        vm.toString(budget)
+                    )
+                );
+                vm.serializeString("deploy", string.concat(_pqName(j), "_path"), "not installed");
+                vm.serializeUint("deploy", string.concat(_pqName(j), "_cap"), cap);
+                vm.serializeUint("deploy", string.concat(_pqName(j), "_budget"), budget);
+                continue;
+            }
             k[n++] = UARegistry.KindConfig(_pqKind(j), v, cap, false, 0);
             vm.serializeAddress("deploy", string.concat(_pqName(j), "_verifier"), v);
             address pc = MldsaVerifier(v).PRECOMPILE(); // both wrappers carry the getter
             vm.serializeString(
                 "deploy",
                 string.concat(_pqName(j), "_path"),
-                pc != address(0) ? string.concat("precompile ", vm.toString(pc)) : j < 3 ? "cache" : "solidity"
+                pc != address(0) ? string.concat("precompile ", vm.toString(pc)) : _pqSoftware(j)
             );
         }
-        vm.serializeString("deploy", "mldsa_precompile", mldsaPrecompile ? "on" : "off");
-        vm.serializeString("deploy", "fndsa_precompile", fndsaPrecompile ? "on" : "off");
+        // pq-kind-path KP-20: which rule decided; on `profile` the two flag fields hold `profile`, never `on` or `off`
+        (bool declared,,) = _pqPaths();
+        vm.serializeString("deploy", "pq_path_source", declared ? "profile" : "flags");
+        vm.serializeString("deploy", "mldsa_precompile", declared ? "profile" : mldsaPrecompile ? "on" : "off");
+        vm.serializeString("deploy", "fndsa_precompile", declared ? "profile" : fndsaPrecompile ? "on" : "off");
         return n;
     }
 
     function _deployUARegistry(address smartKeyAccountImpl, bool isHedera) internal returns (UARegistry reg) {
         _refuseDraftProbe(); // FP-16: before any registry transaction
+        _pqPathsGate(); // pq-kind-path KP-2, KP-7, KP-21: before any registry transaction
         require(txGasCap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
         (bool bls, bool bnG2) = _precompiles();
         bool pqz = _pqPrecompiles();

@@ -1,0 +1,40 @@
+# 21 mutants at commit 7a5be623e (name | outcome | test)
+p3-s4-precompiled-for-unread | survived | ../../scripts/capped cargo test -j 2 --locked --lib
+1 mutants, 0 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 7a5be623e (name | outcome | test)
+p3-s4-precompiled-for-unread | killed | ../../scripts/capped cargo test -j 2 --locked --lib
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 62ff2798e (name | outcome | test)
+v1-nodes-not-bound | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+v1-read-pair-unchecked | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+v6-skip-argument-back | killed | python3 -I script/test_pq_verifiers.py cli_alone_gated
+v2-unidentified-votes | killed | python3 -I script/test_fork_live_gate.py unidentified_node_no_verdict
+v3-null-code-is-none | killed | python3 -I script/test_pq_verifiers.py code_read_strict
+v4-invalid-probe-read-as-reading | killed | python3 -I script/test_pq_verifiers.py present_wrapper_probe_exact
+v7-row-repeat-unchecked | killed | python3 -I script/test_deploybook.py
+p3-e2-kind-without-rows-passes | killed | python3 -I script/test_pq_verifiers.py declared_kind_without_rows
+p3-a5-nan-delay | killed | python3 -I script/test_forkcheck.py rate_limit_retried
+p3-a4-non-json-profile-dropped | killed | python3 -I script/test_pq_verifiers.py profile_text_and_genesis_checked
+p3-d4-sender-genesis-unchecked | killed | python3 -I script/test_pq_verifiers.py profile_text_and_genesis_checked
+p3-a2-ci-anvil-cases-skipped | killed | python3 -I smartcontracts/evm/script/test_send_sites.py ci_runs_anvil_cases
+p3-a7-runs-at-any-depth | killed | python3 -I smartcontracts/evm/script/test_send_sites.py refusals_each_way
+p3-a7-cast-publish-unscanned | killed | python3 -I smartcontracts/evm/script/test_send_sites.py refusals_each_way
+p3-d7-not-installed-checked | killed | python3 -I script/test_entry_gates.py copy_pqkinds_skips_not_installed
+15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 62ff2798e (name | outcome | test)
+v5-wrap-class-dropped | killed | node gen_pq_edge.mjs --check
+v5-i32-row-not-wrapping | killed | ../../scripts/capped cargo run -j 2 --locked --release --features prove,hazmat --bin fndsa-vectors -- --check
+p3-f2-exact-q-written-above | killed | ../../scripts/capped cargo run -j 2 --locked --release --features prove,hazmat --bin fndsa-vectors -- --check
+p3-f2-z-side-ignored | killed | node gen_pq_edge.mjs --check
+p3-d4-forge-genesis-unchecked | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_genesis_in_forge
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 62ff2798e (name | outcome | test)
+p3-s1-first-row-of-no-registry | killed | ../../scripts/capped cargo test -j 2 --locked --lib falcon_path_per_kind
+p3-s2-profile-takes-the-row-path | killed | ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 62ff2798e (name | outcome | test)
+p3-s4-precompiled-for-unread | killed | ../../scripts/capped cargo test -j 2 --locked --lib
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit 634cf83e6 (name | outcome | test)
+v1-nodes-not-bound | killed | python3 -I script/test_pq_verifiers.py run_bound_to_gated_pair
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

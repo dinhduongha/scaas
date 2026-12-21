@@ -47,6 +47,8 @@ use scaas_node::submit::{work_from_job, Submitter, Work, BUMP_SKIPPED_CONSUMED};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
 
+mod fork_gate;
+
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 /// Address of `DEPLOYER`: forge needs `--sender` when a script links libraries and deploys by CREATE2.
 const DEPLOYER_ADDRESS: &str = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -75,14 +77,22 @@ fn now() -> u64 {
 }
 
 /// The block gas limit is the SCaaS testnet's (genesis 200 M, NET-EVM-0006): a creation's forge estimate (x1.30 here, no
-/// `--gas-estimate-multiplier`) must fit it.
+/// `--gas-estimate-multiplier`) must fit it. The hardfork: [`fork_gate::hardfork`].
 async fn start_anvil(chain_id: u64, port: u16) -> (Anvil, String) {
+    start_anvil_on(chain_id, port, &fork_gate::hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start_anvil`] at `fork`; once it answers, the live fork gate (KP-23) from the deploy key, before any broadcast
+/// of the harness: a refusal is Err(the gate's line and the deploy key's nonce), the anvil stopped.
+async fn start_anvil_on(chain_id: u64, port: u16, fork: &str) -> Result<(Anvil, String), String> {
     let child = Command::new("anvil")
         .args([
             "--chain-id",
             &chain_id.to_string(),
             "--hardfork",
-            "amsterdam",
+            fork,
             "--gas-limit",
             "200000000",
             "--code-size-limit",
@@ -95,6 +105,7 @@ async fn start_anvil(chain_id: u64, port: u16) -> (Anvil, String) {
         .stderr(Stdio::null())
         .spawn()
         .expect("anvil in PATH");
+    let anvil = Anvil(child);
     let rpc = format!("http://127.0.0.1:{port}");
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -104,7 +115,23 @@ async fn start_anvil(chain_id: u64, port: u16) -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;
+    Ok((anvil, rpc))
+}
+
+/// KP-23 (plan Task 6): the harness refuses an anvil at osaka by the gate's name, before any broadcast (the deploy key's
+/// nonce 0, read before the anvil stops).
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_anvil_on(31390, 31963, "osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
 }
 
 fn sc() -> &'static str {

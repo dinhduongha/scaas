@@ -1,0 +1,15 @@
+# 8 mutants at commit 4a5371eef (name | outcome | test)
+not-object-passes | killed | python3 -I script/test_deploybook.py
+beside-own-passes | killed | python3 -I script/test_deploybook.py
+dup-key-passes | killed | python3 -I script/test_deploybook.py
+unknown-kind-passes | killed | python3 -I script/test_deploybook.py
+missing-kind-passes | killed | python3 -I script/test_deploybook.py
+kind-not-object-passes | killed | python3 -I script/test_deploybook.py
+wrong-path-passes | killed | python3 -I script/test_deploybook.py
+software-address-passes | killed | python3 -I script/test_deploybook.py
+no-address-passes | killed | python3 -I script/test_deploybook.py
+no-source-passes | killed | python3 -I script/test_deploybook.py
+shared-address-passes | killed | python3 -I script/test_deploybook.py
+address-case-sensitive | killed | python3 -I script/test_deploybook.py
+draft-number-refused | killed | python3 -I script/test_deploybook.py
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

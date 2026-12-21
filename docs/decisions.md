@@ -122,6 +122,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0043](decisions/ARCH-POS-0043.md) | A round's gates per task are minimal; sweeps, pins and other sets run once per group of tasks | current | yes |
 | [ARCH-POS-0044](decisions/ARCH-POS-0044.md) | Falcon verify precompiles in the PQZ plugin, and one decider for the deploy of the five PQ verify kinds | current | yes |
 | [ARCH-POS-0045](decisions/ARCH-POS-0045.md) | The node and the verifier service deploy as one compose bundle: two images, two containers, the verdict key in the verifier's only | current | yes |
+| [ARCH-POS-0046](decisions/ARCH-POS-0046.md) | An EVM chain without EIP-2537 refuses classical Zether; no software BLS12-381 verify is built for it | current | yes |
 
 ## 2. Node — General
 

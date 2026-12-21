@@ -90,6 +90,25 @@ fn now() -> u64 {
         .as_secs()
 }
 
+/// KP-23 (spec 2026-12-21-pq-kind-path, review V-8): the harness refuses an anvil at osaka by the live fork gate's name,
+/// before any broadcast (the deploy key's nonce 0, read before the anvil stops); at amsterdam it passes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and python3 (gate sdk-e2e)"]
+async fn fork_gate_refuses_osaka() {
+    let e = match anvil_on("osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
+    // the positive control: the same harness at amsterdam passes the gate
+    anvil_on("amsterdam")
+        .await
+        .unwrap_or_else(|e| panic!("amsterdam refused: {e}"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn e2e_pay_on_anvil() {

@@ -2046,6 +2046,27 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         assert!(e.contains(CHAIN_UID_RAW), "{e}");
     }
 
+    /// KP-11 (spec 2026-12-21-pq-kind-path, plan Task 9): over a fixture table (never the committed one) whose
+    /// `ethereum-hoodi` row declares `pqPaths`, the start check's rows equal the committed table's and the start check
+    /// passes; the node reads no field of it.
+    #[test]
+    fn table_with_pq_paths_reads_as_committed() {
+        let at = "\"key\": \"ethereum-hoodi\",";
+        assert_eq!(CHAIN_UIDS.matches(at).count(), 1);
+        let pq = r#""pqPaths": {"mldsa44": {"path": "cache"}, "mldsa65": {"path": "precompile", "address": "0x0000000000000000000000000000000000000b0b", "source": "the chain's precompile spec"}, "mldsa87": {"path": "cache"}, "fndsa512": {"path": "solidity"}, "fndsa1024": {"path": "solidity"}},"#;
+        let fixture = CHAIN_UIDS.replacen(at, &format!("{at} {pq}"), 1);
+        assert_eq!(
+            genesis_rows(&fixture).unwrap(),
+            genesis_rows(CHAIN_UIDS).unwrap()
+        );
+        assert_eq!(
+            private_rows(&fixture).unwrap(),
+            private_rows(CHAIN_UIDS).unwrap()
+        );
+        let c: Config = toml::from_str(OK).unwrap();
+        check_chain_pairs(&c.chains, &fixture).unwrap();
+    }
+
     /// Review P2-4: the word as resolved at lane start: a second chain key on a word another resolved is refused, the same key
     /// again is not (every lane of a chain resolves it), the private chain's genesis under another chain id is refused, under
     /// its own accepted.

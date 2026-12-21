@@ -1,0 +1,7 @@
+# 9 mutants at commit 87ad291f4 (name | outcome | test)
+py-fixture-malformed | killed | python3 -I script/test_pq_paths_readers.py gen_chain_uid_same
+py-fixture-malformed-migrate | killed | python3 -I script/test_pq_paths_readers.py migrate_table_same
+py-fixture-row-removed | killed | python3 -I script/test_pq_paths_readers.py fixture_is_read
+rpc-fixture-malformed | killed | ../../scripts/capped cargo test --test evm_chain_profiles a_declaring_row_reads_as_committed
+node-fixture-malformed | killed | ../scripts/capped cargo test --lib table_with_pq_paths_reads_as_committed
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

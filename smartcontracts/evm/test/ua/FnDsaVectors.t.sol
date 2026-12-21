@@ -6,7 +6,7 @@ import {PqUA} from "../../src/ua/PqUA.sol";
 import {Shake} from "../../src/ua/Shake.sol";
 import {Falcon, FndsaVerifier} from "../../src/ua/FnDsa.sol";
 import {FnHarness} from "./FnDsa.t.sol";
-import {FndsaTestPrecompile, PqCapProperty} from "../helpers/FndsaTestPrecompile.sol";
+import {FndsaTestPrecompile, LenStandIn, PqCapProperty, TwoCallStandIn} from "../helpers/FndsaTestPrecompile.sol";
 
 /// Answers every input with the word 1.
 contract FnAlwaysOne {
@@ -343,6 +343,51 @@ contract FnDsaVectorsTest is PqCapProperty {
                     _cand(logn),
                     type(FndsaVerifier).creationCode,
                     FndsaVerifier.UAFndsaProbeFailed.selector,
+                    _cut(valid, pk),
+                    _slice(valid, pk, sl),
+                    m,
+                    m
+                )
+            );
+        }
+    }
+
+    /// pq-kind-path KP-10 (plan Task 12): the probe tests at a declared address that is not the degree's `0x…5caa` one,
+    /// at the probe gas of the degree's cap: no code, an answer of 64 bytes (first word 1) and a stand-in of another call
+    /// form make the creation revert `UAFndsaProbeFailed`; the word 1 deploys bound to that address; a probe row one byte
+    /// short reverts `UAFndsaProbeLength`; the cap property there.
+    function test_kp10_probe_at_declared_address() public {
+        uint256[2] memory caps = [uint256(2_500_000), 5_250_000];
+        bytes4 failed = FndsaVerifier.UAFndsaProbeFailed.selector;
+        for (uint256 logn = 9; logn <= 10; ++logn) {
+            address pc = address(uint160(0x0b0f5100 + logn));
+            (bytes memory valid, bytes memory twin) = _probeRows(logn);
+            uint16 kind = _kindOf(logn);
+            uint256 g = PqUA.probeGas(kind, caps[logn - 9]);
+            vm.etch(pc, "");
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployF(kind, pc, valid, twin, g);
+            vm.etch(pc, address(new LenStandIn(keccak256(valid), 64)).code);
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployF(kind, pc, valid, twin, g);
+            vm.etch(pc, address(new TwoCallStandIn(valid.length)).code);
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployF(kind, pc, valid, twin, g);
+            vm.etch(pc, address(new LenStandIn(keccak256(valid), 32)).code);
+            assertEq(FndsaVerifier(this.deployF(kind, pc, valid, twin, g)).PRECOMPILE(), pc, "control: the word 1");
+            uint256 n = valid.length;
+            vm.expectRevert(abi.encodeWithSelector(FndsaVerifier.UAFndsaProbeLength.selector, n - 1, n, n));
+            this.deployF(kind, pc, _cut(valid, n - 1), twin, g);
+            vm.etch(pc, "");
+            (uint256 pk, uint256 sl) = logn == 9 ? (uint256(897), uint256(666)) : (1793, 1280);
+            bytes32 m = bytes32(_slice(valid, pk + sl, 32));
+            _capProperty(
+                CapCase(
+                    kind,
+                    caps[logn - 9],
+                    pc,
+                    type(FndsaVerifier).creationCode,
+                    failed,
                     _cut(valid, pk),
                     _slice(valid, pk, sl),
                     m,

@@ -71,6 +71,42 @@ contract DeployHarness is DeployBase {
         return runtimeProfile;
     }
 
+    mapping(address => bool) internal noCode;
+    string internal pathFlags;
+
+    /// pq-kind-path KP-21: `DeployBase._pqCodeAt` answers "no code" at `a` (a stand-in etched there, as a precompile has
+    /// none); every other address through the production read.
+    function setNoCode(address a) external {
+        noCode[a] = true;
+    }
+
+    function _pqCodeAt(address a) internal view override returns (bool) {
+        return !noCode[a] && super._pqCodeAt(a);
+    }
+
+    /// KP-7: the flag variables this run sets (`DeployBase._pqPathFlagsSet`; the process env is shared by parallel tests).
+    function setPathFlags(string calldata set) external {
+        pathFlags = set;
+    }
+
+    function _pqPathFlagsSet() internal view override returns (string memory) {
+        return pathFlags;
+    }
+
+    /// `DeployBase._pqPaths` over this harness's profile on the chain of `uid_`, and the kind names it reads.
+    function pqPaths(bytes32 uid_) external returns (bool declared, bool[5] memory pre, address[5] memory at) {
+        uid = uid_;
+        return _pqPaths();
+    }
+
+    function pqKindNames(uint256 j) external pure returns (string memory name, string memory software) {
+        return (_pqName(j), _pqSoftware(j));
+    }
+
+    function pqCodeAt(address a) external view returns (bool) {
+        return super._pqCodeAt(a);
+    }
+
     function isTestChain(uint256 c) external pure returns (bool) {
         return _isTestChain(c);
     }
@@ -231,6 +267,11 @@ contract DeployHarness is DeployBase {
         returns (OpenFactory f, string memory json)
     {
         return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, zether, ska, false);
+    }
+
+    /// `deployOnGenesis` on a Hedera chain (its 10.5 M verify budget).
+    function deployOnGenesisHedera(bytes32 genesis_, address ska) external returns (OpenFactory f, string memory json) {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, false, ska, true);
     }
 
     function _deployOn(bytes32 uid_, bytes32 genesis_, bool zether, address ska, bool hedera)

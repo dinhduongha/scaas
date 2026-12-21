@@ -23,6 +23,8 @@ CHAIN=$(cast chain-id --rpc-url "$RPC")
 B=broadcast/$SCR.s.sol/$CHAIN
 R=$OUTD/records-$NET-$GN.jsonl
 SENDER=$(cast wallet address --private-key "$ONCHAIN_K1")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-pqzkeys || exit 1
 L=$OUTD/$GN-$NET.log
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT INT TERM
