@@ -83,7 +83,8 @@
 #                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
-#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#   docs:          python3 scripts/test_docs_check.py; scripts/vendor.sh install core && check core; python3 -I runs/test_mutants_lib.py;
+#                  python3 -I smartcontracts/evm/script/test_send_sites.py (the send sites, KP-23); python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_vector_refusals.py; python3 scripts/vector_refusals.py --check (RFP-0008);
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 docker/test_bundle.py static (the node + verifier bundle's static tests, ARCH-POS-0045: docker compose config only, no build);
@@ -974,6 +975,10 @@ jobs:
           scripts/vendor.sh check core
       - name: shared mutant runner self-test (review CX56 X-3)
         run: python3 -I runs/test_mutants_lib.py
+      # spec 2026-12-21-pq-kind-path KP-23: every send site on one list (a static scan); here, since a site may be added under
+      # any path (scaas-node/tests/, clients/), not only in contract-evm's script tests
+      - name: the send sites and the live fork gate (test_send_sites.py)
+        run: python3 -I smartcontracts/evm/script/test_send_sites.py
       - name: register, links, lint, diagrams (C1-C11)
         run: python3 scripts/docs_check.py check
       - name: fact ledger

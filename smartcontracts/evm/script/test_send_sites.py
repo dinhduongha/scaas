@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The send sites and the live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 2): every place outside legacy/
+that broadcasts a forge script or sends a raw or signed transaction to an EVM chain is on exactly one list of
+script/send_sites.json (`gated`, `calls only`, `no deploy target`), and every listed site still exists. A static scan,
+no chain:
+  python3 -I script/test_send_sites.py [case ...]      (from anywhere; default every case)
+CI runs it in the always-on `docs` job (a send site may be added under any path) and in contract-evm's script tests.
+UNAUDITED."""
+
+import collections
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+LIST = os.path.join(HERE, "send_sites.json")
+SELF = "smartcontracts/evm/script/test_send_sites.py"
+LISTS = ("gated", "calls only", "no deploy target")
+
+# The scan, listed once: a forge broadcast, cast's send and create, forge create, the JSON-RPC send methods, alloy's and
+# the node's send calls (the SDK sends through scaas-rpc's eth_sendRawTransaction).
+PATTERNS = (
+    r"--broadcast\b",
+    r"\bcast send\b",
+    r"\bforge create\b",
+    r"eth_sendRawTransaction",
+    r"eth_sendTransaction",
+    r"send_raw_transaction",
+    r"\bsend_transaction\(",
+)
+# The files a send can live in; Markdown, records (.txt) and configuration are no place that sends.
+CODE = (".py", ".sh", ".rs", ".sol", ".js", ".mjs", ".cjs", ".ts")
+# The other families' trees send to their own chains, never to an EVM chain (a send of theirs is no EVM send site).
+OTHER_FAMILY = re.compile(r"^smartcontracts/(soroban|solana|near|algorand|move|ton|cosmos)/")
+COMMENT = ("#", "//", "/*", "* ")
+# A line that creates a contract: refused on `calls only` (a forge broadcast may create, so it counts too).
+CREATES = re.compile(r"--create\b|\bforge create\b|with_deploy_code|--broadcast\b")
+
+
+def tracked():
+    out = subprocess.run(
+        ["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    return [p for p in out.split("\n") if p]
+
+
+def in_scope(path):
+    return (
+        path.endswith(CODE)
+        and "/legacy/" not in f"/{path}"
+        and not path.startswith(("docs/", "vendor/"))
+        and not OTHER_FAMILY.match(path)
+        and path != SELF  # the scan's own patterns and fixtures
+    )
+
+
+def scan(patterns=PATTERNS, files=None):
+    """{(path, stripped line): count} of every send site in the tree."""
+    rx = re.compile("|".join(patterns))
+    found = collections.Counter()
+    for path in files if files is not None else tracked():
+        if not in_scope(path):
+            continue
+        try:
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in text.split("\n"):
+            s = line.strip()
+            if s.startswith(COMMENT) or s == "*" or not rx.search(s):
+                continue
+            found[(path, s)] += 1
+    return found
+
+
+def load(path=LIST):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def problems(found, book):
+    """The refusals of the list against the scan, each a line naming the site."""
+    bad = []
+    seen = collections.defaultdict(list)
+    for d in book.get("dirs", []):
+        if d.get("list") not in LISTS or not d.get("reason"):
+            bad.append(f"dir {d.get('dir')}: no list or no reason")
+    for e in book["sites"]:
+        key = (e["path"], e["line"])
+        seen[key].append(e)
+        if e.get("list") not in LISTS:
+            bad.append(f"{e['path']}: {e['line']}: list {e.get('list')!r} is none of {LISTS}")
+        elif e["list"] == "gated" and not e.get("entry"):
+            bad.append(f"{e['path']}: {e['line']}: gated without the entry that gates it")
+        elif e["list"] != "gated" and not e.get("reason"):
+            bad.append(f"{e['path']}: {e['line']}: {e['list']} without its reason")
+        if e.get("list") == "calls only" and CREATES.search(e["line"]):
+            bad.append(f"{e['path']}: {e['line']}: on calls only, but the line creates a contract")
+    dirs = {d["dir"]: d for d in book.get("dirs", [])}
+    for (path, line), n in sorted(found.items()):
+        under = [c for c in path.split("/")[:-1] if c in dirs]
+        lists = [e["list"] for e in seen.get((path, line), [])] + [dirs[c]["list"] for c in under]
+        if not lists:
+            bad.append(f"on no list: {path}: {line}")
+        elif len(lists) > 1:
+            bad.append(f"on {len(lists)} lists ({', '.join(lists)}): {path}: {line}")
+        elif seen.get((path, line)) and seen[(path, line)][0].get("count", 1) != n:
+            bad.append(f"count {seen[(path, line)][0].get('count', 1)} listed, {n} found: {path}: {line}")
+    for (path, line), es in sorted(seen.items()):
+        if len(es) > 1 and (path, line) not in found:
+            bad.append(f"on {len(es)} lists: {path}: {line}")
+        if (path, line) not in found:
+            bad.append(f"listed site gone: {path}: {line}")
+    return bad
+
+
+def tree_matches_list():
+    """Each site of the tree on exactly one list, every listed site present (both ways)."""
+    bad = problems(scan(), load())
+    assert not bad, "\n".join(bad)
+
+
+def refusals_each_way():
+    """The checker refuses a site on no list, a site on two, a listed site gone, a creation on calls only."""
+    f = {("a/x.py", 'rpc("eth_sendRawTransaction", raw)'): 1, ("b/y.sh", "forge create C"): 1}
+    one = {"path": "a/x.py", "line": 'rpc("eth_sendRawTransaction", raw)', "count": 1, "list": "gated", "entry": "x"}
+    two = {"path": "b/y.sh", "line": "forge create C", "count": 1, "list": "gated", "entry": "y"}
+    assert problems(f, {"sites": [one, two]}) == []
+    assert any(b.startswith("on no list: b/y.sh") for b in problems(f, {"sites": [one]}))
+    dup = dict(two, list="no deploy target", reason="r")
+    assert any(b.startswith("on 2 lists") for b in problems(f, {"sites": [one, two, dup]}))
+    gone = {"path": "c/z.rs", "line": ".send_transaction(tx)", "count": 1, "list": "calls only", "reason": "r"}
+    assert any(b.startswith("listed site gone: c/z.rs") for b in problems(f, {"sites": [one, two, gone]}))
+    calls = dict(two, list="calls only", reason="r")
+    assert any("creates a contract" in b for b in problems(f, {"sites": [one, calls]}))
+    runs = {"dirs": [{"dir": "runs", "list": "no deploy target", "reason": "r"}], "sites": [one]}
+    assert problems({("a/runs/q.sh", "cast send x"): 1, **{k: 1 for k in [("a/x.py", one["line"])]}}, runs) == []
+    assert any(b.startswith("on 2 lists") for b in problems({("a/runs/q.sh", "cast send x"): 1}, dict(runs, sites=[
+        {"path": "a/runs/q.sh", "line": "cast send x", "count": 1, "list": "calls only", "reason": "r"}])))
+
+
+def spec_sites_gated():
+    """The spec's KP-23 senders found by the scan are on `gated`; its named `calls only` and `no deploy target` sites
+    are where the spec puts them."""
+    lists = collections.defaultdict(set)
+    for e in load()["sites"]:
+        lists[e["path"]].add(e["list"])
+    for p in (
+        "smartcontracts/scripts/deploy.sh",
+        "smartcontracts/evm/script/pq_verifiers.py",
+        "smartcontracts/evm/script/pqz/e2e.py",
+        "smartcontracts/evm/script/pqz/public_wraps_e2e.py",
+        "pqz-core/nethermind/chain/e2e.py",
+        "smartcontracts/evm/script/onchain/run.sh",
+        "smartcontracts/evm/script/onchain/zether.sh",
+        "smartcontracts/evm/script/onchain/zetherpool.sh",
+        "smartcontracts/evm/script/onchain/pqzkeys.sh",
+        "smartcontracts/evm/script/onchain/wraplimits.sh",
+        "smartcontracts/evm/script/onchain/rescue.sh",
+        "smartcontracts/evm/script/onchain/pq.py",
+        "smartcontracts/evm/script/onchain/sched.py",
+        "smartcontracts/evm/script/onchain/mldsa_on_pqz.py",
+        "smartcontracts/evm/script/deploy_pqchatstore.py",
+        "scaas-node/tests/e2e.rs",
+        "scaas-node/tests/e2e_ua_portable_soroban.rs",
+        "scaas-node/tests/e2e_hedera.rs",
+        "clients/scaas-sdk/tests/common/anvil.rs",
+        "clients/pqchat-core/tests/common/chain.rs",
+        "clients/pqvault-core/tests/e2e.rs",
+        "scaas-pqz-verifier/tests/anvil.rs",
+    ):
+        assert lists[p] == {"gated"}, (p, lists[p])
+    for p in ("clients/scaas-rpc/tests/anvil.rs", "docker/e2e.py", "scaas-node/src/submit.rs", "clients/scaas-rpc/src/evm.rs"):
+        assert lists[p] == {"calls only"}, (p, lists[p])
+    for p in (
+        "clients/scaas-sdk/tests/public_wraps.rs",
+        "clients/scaas-sdk/tests/common/fake_chain.rs",
+        "clients/scaas-rpc/tests/evm_fakes.rs",
+        "smartcontracts/evm/script/test_pq_verifiers.py",
+        "smartcontracts/evm/script/forkcheck.py",
+    ):
+        assert lists[p] == {"no deploy target"}, (p, lists[p])
+
+
+def ci_runs_it_on_any_path():
+    """CI runs this test in the `docs` job, which every changed path selects (a send site added under
+    scaas-node/tests/ or clients/ alone runs it), not only in contract-evm."""
+    sys.path.insert(0, os.path.join(ROOT, ".github"))
+    import ci_changes  # noqa: E402
+
+    for p in ("scaas-node/tests/e2e_new.rs", "clients/scaas-sdk/tests/x.rs", "docker/e2e.py", "runs/x.sh"):
+        assert ci_changes.needed([p])["docs"], p
+    with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+        ci = f.read()
+    m = re.search(r"\n  docs:\n(.*?)(?=\n  [a-z][a-z0-9-]*:\n)", ci, re.S)
+    assert m, "no docs job in ci.yml"
+    assert "python3 -I smartcontracts/evm/script/test_send_sites.py" in m.group(1), "the docs job does not run it"
+
+
+CASES = (
+    tree_matches_list,
+    refusals_each_way,
+    spec_sites_gated,
+    ci_runs_it_on_any_path,
+)
+
+if __name__ == "__main__":
+    for t in CASES:
+        if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)
+            continue
+        t()
+        print("ok", t.__name__)
+    print("test_send_sites: ok")

@@ -477,6 +477,10 @@ def main():
 
 if __name__ == "__main__":
     assert all(needed(None).values())
+    # spec 2026-12-21-pq-kind-path KP-23: the docs job (which runs test_send_sites.py) sees every path, a send site added
+    # under scaas-node/tests/ or clients/ alone included
+    for p in ("scaas-node/tests/e2e_new.rs", "clients/pqchat-core/tests/x.rs", "smartcontracts/evm/runs/x.sh"):
+        assert needed([p])["docs"], p
     assert needed(["pqz-core/fuzz/run.sh"]) == {j: j in ("pqz", "docs") for j in JOBS}
     # fndsa-precompile FP-15 (the Merkle hash plan, Task 8): the Falcon vectors, falcon-rs's vendoring records and the
     # vendor script start the pqz job; another vendoring record and vendor/README.md only docs
