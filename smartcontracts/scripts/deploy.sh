@@ -175,6 +175,14 @@ case "$FAMILY" in
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
         UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-0022), the books' chainUid
+        # review R3-A-11 (owner ruling 2026-12-22): the simulation derives the chain's word from NET's block 0 at its own
+        # time; CHAIN_UID binds it to the pair gated below (DeployBook._chainUid refuses another). A caller's other value
+        # is refused here, nothing sent
+        [ -z "${CHAIN_UID:-}" ] || [ "${CHAIN_UID,,}" = "${UID0,,}" ] || {
+            echo "[deploy] FAIL CHAIN_UID $CHAIN_UID is not $UID0, the word of the chain's block 0 and chain id (NET-ALL-22); nothing sent"
+            exit 1
+        }
+        export CHAIN_UID="$UID0"
         # NET-EVM-0006 / NET-EVM-0018: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
@@ -265,6 +273,18 @@ case "$FAMILY" in
                     exit 1
                 }
         }
+        # review R3-A-11 (owner ruling 2026-12-22): right before each forge batch, NET still reports the gated pair (chain
+        # id and block 0), else FORK_GATE_CHAIN and nothing more sent; the window between this read and forge's own send
+        # is accepted (the spec's §7)
+        onpair() {
+            local c g
+            c="$(cast chain-id --rpc-url "$NET" 2>/dev/null)" || c=
+            g="$(cast block 0 --field hash --rpc-url "$NET" 2>/dev/null)" || g=
+            [ "$c" != "$C" ] || [ "$g" != "$G0" ] || return 0
+            say "FAIL FORK_GATE_CHAIN: before $1 the RPC reads chain ${c:-?} / ${g:-?}, not the gated $C / $G0; nothing more sent"
+            [ -f "$J.prev" ] && mv "$J.prev" "$J" || rm -f "$J"
+            exit 1
+        }
         T0=$SECONDS
         # the test chain profile: loaded and checked at the arm's start (above)
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
@@ -321,6 +341,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
             feegate "batch $k/$NB"
             rm -f "$B"
             N0="$(cast nonce --rpc-url "$NET" "$S")"
+            onpair "batch $k/$NB"
             tb=$SECONDS
             # --start-fresh: a rerun after a send that timed out or failed meets forge 1.9's unfinished journal of this
             # script on this chain (cache/release/DeploySend.s.sol/<chain>/), which forge archives here instead of

@@ -365,6 +365,128 @@ def deploy_sh_cases():
     assert rc != 0 and G.NO_2537 in out and "[fork-gate] FAIL" in out and n == 0, out[-800:]
 
 
+# The stand-in forge of deploy_sh_batch_switch: a build runs the real forge; the simulation writes a plan of two
+# transactions; a DeploySend batch writes its receipts and counts itself (nothing is sent). After the step SWITCH_AT
+# names ("sim" or "batch1"), the URL's backend switches (the file SWITCH_FLAG).
+STANDIN = r"""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+if a[0] != "script":
+    os.execv(os.environ["REAL_FORGE"], ["forge", *a])
+s, at = a[1].split("/")[-1], os.environ.get("SWITCH_AT")
+if s in ("Deploy.s.sol", "DeployUAGen.s.sol"):
+    t = [{"transaction": {"from": "0x" + "11" * 20, "to": "0x" + "%040x" % (i + 1), "input": "0x0%d" % i,
+                          "value": "0x0", "gas": "0x5208"}, "contractName": "Kp4Switch"} for i in range(2)]
+    d = f"broadcast/{s}/31337/dry-run"
+    os.makedirs(d, exist_ok=True)
+    json.dump({"transactions": t}, open(d + "/run-latest.json", "w"))
+    step = "sim"
+else:
+    lo = int(a[a.index("--sig") + 3])
+    h = "0x" + "%064x" % (lo + 1)
+    d = "broadcast/DeploySend.s.sol/31337"
+    os.makedirs(d, exist_ok=True)
+    tx = {"to": "0x" + "%040x" % (lo + 1), "input": "0x0%d" % lo}
+    rec = {"transactionHash": h, "status": "0x1", "gasUsed": "0x5208"}
+    json.dump({"transactions": [{"hash": h, "transaction": tx}], "receipts": [rec]}, open(d + "/run-latest.json", "w"))
+    open(os.environ["SEND_LOG"], "a").write(f"batch {lo}\n")
+    step = f"batch{lo + 1}"
+if step == at:
+    open(os.environ["SWITCH_FLAG"], "w").close()
+"""
+
+
+def deploy_sh_batch_switch():
+    """Review R3-A-11 (KP-23, NET-EVM-0006; owner ruling 2026-12-22), opt-in (FORK_GATE_ANVIL=1), local: deploy.sh evm
+    on one URL in front of two anvils of one chain id and two genesis blocks (a switching proxy), forge stood in past
+    its builds (STANDIN): NET switching to the other genesis after the simulation is FORK_GATE_CHAIN before batch one,
+    no batch run; after batch one, FORK_GATE_CHAIN before batch two, one batch run; in both arms (gen-1, through the
+    chain step, and UA_GEN_BOOK). The control: no switch, both batches run. CHAIN_UID is exported (the simulation's
+    word bound), a caller's other value refused before anything is sent."""
+    if os.environ.get("FORK_GATE_ANVIL") != "1":
+        print("skip deploy_sh_batch_switch: FORK_GATE_ANVIL=1 runs it (local)")
+        return
+    import http.server  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+
+    real = shutil.which("forge")
+    assert real, "forge not on PATH"
+    pa, ua = _anvil("amsterdam", ["--timestamp", "1700000000"])
+    pb, ub = _anvil("amsterdam", ["--timestamp", "1700000777"])
+    t = tempfile.mkdtemp()
+    flag = os.path.join(t, "switched")
+    g = [F.http_node(u)("eth_getBlockByNumber", ["0x0", False])["result"]["hash"] for u in (ua, ub)]
+    assert g[0] != g[1], g
+
+    class Proxy(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            to = ub if os.path.exists(flag) else ua
+            req = urllib.request.Request(to, body, {"content-type": "application/json"})
+            out = urllib.request.urlopen(req, timeout=60).read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    os.makedirs(os.path.join(t, "bin"))
+    fb = os.path.join(t, "bin", "forge")
+    with open(fb, "w") as f:
+        f.write(STANDIN)
+    os.chmod(fb, 0o755)
+    log = os.path.join(t, "sends")
+    base = {
+        "PATH": os.path.join(t, "bin") + os.pathsep + os.environ["PATH"],
+        "REAL_FORGE": real,
+        "SWITCH_FLAG": flag,
+        "SEND_LOG": log,
+        "DEPLOY_NAME": "local-kp4switch-testnet",
+        "DEPLOY_BATCH": "1",
+        "DEPLOY_LOG": os.path.join(t, "deploy.log"),
+    }
+    try:
+        for arm in ({}, {"UA_GEN_BOOK": "deployments/none-kp4.json"}):
+            for at, runs in (("", 2), ("sim", 0), ("batch1", 1)):
+                if at == "" and not arm:
+                    continue  # the control once, in the faster arm
+                for x in (flag, log):
+                    if os.path.exists(x):
+                        os.remove(x)
+                rc, out = _deploy_sh("evm", url, dict(base, SWITCH_AT=at, **arm))
+                n = len(open(log).read().splitlines()) if os.path.exists(log) else 0
+                case = (sorted(arm), at, rc, n)
+                print(f"deploy.sh evm switch {case}: {[x for x in out.splitlines() if 'FORK_GATE_CHAIN' in x][:1]}")
+                assert "[fork-gate] ok" in out and n == runs, (case, out[-1500:])
+                if at:
+                    want = f"FAIL FORK_GATE_CHAIN: before batch {runs + 1}/2 the RPC reads chain 31337 / {g[1]}"
+                    assert rc != 0 and want in out, (case, out[-1500:])
+                else:
+                    assert "FORK_GATE_CHAIN" not in out and "batch 2/2 ok" in out, (case, out[-1500:])
+        rc, out = _deploy_sh(
+            "evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, UA_GEN_BOOK="deployments/none-kp4.json")
+        )
+        assert rc != 0 and "FAIL CHAIN_UID 0xabab" in out and "fork-gate" not in out, out[-800:]
+        sh = open(DEPLOY_SH).read()
+        assert 'export CHAIN_UID="$UID0"' in sh and sh.index('export CHAIN_UID="$UID0"') < sh.index(
+            'say "simulate start'
+        )
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        for p in (pa, pb):
+            p.terminate()
+            p.wait(10)
+        shutil.rmtree(t, True)
+
+
 CASES = (
     names_each_check_alone,
     slope_not_a_point,
@@ -378,6 +500,7 @@ CASES = (
     probe_artifact_missing,
     anvil_cases,
     deploy_sh_cases,
+    deploy_sh_batch_switch,
 )
 
 if __name__ == "__main__":
