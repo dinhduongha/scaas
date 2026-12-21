@@ -439,7 +439,7 @@
     },
     {
       "path": "smartcontracts/evm/script/onchain/zetherpool.sh",
-      "line": "--sig 'pool()' --rpc-url \"$RPC\" --ffi --disable-code-size-limit --broadcast $SLOW --sender \"$SENDER\" >>\"$L\" 2>&1 || rc=1",
+      "line": "--sig \"$SIG\" --rpc-url \"$RPC\" --ffi --disable-code-size-limit --broadcast $SLOW --sender \"$SENDER\" >>\"$L\" 2>&1 || rc=1",
       "count": 1,
       "list": "gated",
       "entry": "script/onchain/zetherpool.sh",
