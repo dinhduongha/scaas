@@ -7935,6 +7935,9 @@ async fn public_wraps_row_on_hook_release_creates_the_zether_wraps() {
     let state = Arc::new(Mutex::new(FakeExternalPull::default()));
     let mut cfg = chain_cfg(chain_id, &rpc, None);
     cfg.token_factory = Some(factory);
+    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,865,000), which the
+    // node refuses by the simulated `PublicWrapGasLow` (as designed); a lane that creates public wraps allows 2^24
+    cfg.max_gas_per_tx = 1 << 24;
     let relayer = key(RELAYER);
     let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let before = p.get_transaction_count(relayer.address()).await.unwrap();

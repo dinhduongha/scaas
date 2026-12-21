@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 
 /// A factory stand-in whose `publicWraps` answers one non-zero place (the self-check's positive control).
 contract PublicWrapsOne {
@@ -46,5 +47,58 @@ contract PublicWrapsDeployTest is Test {
             vm.expectRevert(bytes("PWR-0016: a fresh factory's publicWraps answers six zeros"));
             h.publicWrapsNone(one);
         }
+    }
+}
+
+/// A kind 3 / 5 candidate that answers both hooks.
+contract BothHooks {
+    function publicWrapGas() external pure returns (uint256) {
+        return 1;
+    }
+
+    function publicWrapConfig(address, uint8) external pure returns (bytes memory) {
+        return hex"01";
+    }
+}
+
+/// A factory stand-in with the entry (six zeros) whose `deployTokenImplementation` admits its admin only, as the
+/// factory's own gate does without an approval.
+contract AdminOnlyFactory {
+    address internal immutable admin;
+    address internal immutable hooks = address(new BothHooks());
+
+    constructor(address admin_) {
+        admin = admin_;
+    }
+
+    function publicWraps(address) external pure returns (address[6] memory) {}
+
+    function chainUid() external pure returns (bytes32) {
+        return keccak256("stand-in");
+    }
+
+    function deployTokenImplementation(uint8, uint64, uint16, bytes calldata, bytes calldata, bytes32)
+        external
+        view
+        returns (address)
+    {
+        require(msg.sender == admin, "not the admin");
+        return hooks;
+    }
+}
+
+/// Public wraps B7 (found on anvil): `_requireWrapHooks` under a broadcast deploys in its snapshot as the broadcast's
+/// sender. The prank went to `f.chainUid()`, an argument of the deploy, so every `DEPLOY_ZETHER` deploy on a chain
+/// reverted `ReleaseNotApproved` (the script's own address, not the admin). **UNAUDITED.**
+contract PublicWrapsDeployHookCheckTest is Test {
+    function test_requireWrapHooks_deploysAsTheBroadcastSender() public {
+        DeployHarness h = new DeployHarness();
+        address adm = makeAddr("admin");
+        OpenFactory f = OpenFactory(address(new AdminOnlyFactory(adm)));
+        h.requireWrapHooksAs(adm, f, IOpenFactory.TokenKind.WRAPPED_ZETHER, "", "");
+        h.requireWrapHooksAs(adm, f, IOpenFactory.TokenKind.WRAPPED_PQZ, "", "");
+        // the control: the stand-in refuses any other sender
+        vm.expectRevert(bytes("not the admin"));
+        h.requireWrapHooksAs(makeAddr("other"), f, IOpenFactory.TokenKind.WRAPPED_ZETHER, "", "");
     }
 }

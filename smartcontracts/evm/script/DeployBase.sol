@@ -524,9 +524,11 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         bool broadcasting = mode == VmSafe.CallerMode.RecurrentBroadcast;
         if (broadcasting) vm.stopBroadcast();
         else sender = address(this);
+        // read before the prank: an argument's external call would take the prank, the deploy then the script's
+        bytes32 uid = f.chainUid();
         uint256 snap = vm.snapshotState();
         vm.prank(sender);
-        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
+        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, uid);
         string memory refusal = PublishGuard.wrapHooks(address(f), uint8(kind), impl);
         vm.revertToStateAndDelete(snap);
         if (broadcasting) vm.startBroadcast(sender);

@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
@@ -249,6 +250,20 @@ contract DeployHarness is DeployBase {
     /// `_publicWrapsNone`, the deploy's self-check of PWR-0016, on any factory address.
     function publicWrapsNone(OpenFactory f) external view {
         _publicWrapsNone(f);
+    }
+
+    /// `_requireWrapHooks` as a `forge script` runs it: inside a broadcast of `sender` (public wraps B7: the
+    /// snapshot's deploy must come from `sender`, not from this contract).
+    function requireWrapHooksAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external {
+        vm.startBroadcast(sender);
+        _requireWrapHooks(f, kind, code, implArgs);
+        vm.stopBroadcast();
     }
 
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).
