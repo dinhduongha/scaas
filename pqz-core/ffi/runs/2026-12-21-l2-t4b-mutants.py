@@ -184,6 +184,27 @@ M = [
         ],
         suite("all_sets_hash_in_every_build"),
     ),
+    # re-review R1-3: the refused pass with r and dom non-canonical (the capacity path under memcheck)
+    (
+        "capacity-dom-unchecked: dom enters the capacity without its canonicality check",
+        [(PH, "        *ci = k.f.add(iv, k.f.canon(d, ok));\n", "        *ci = k.f.add(iv, d);\n")],
+        CTG,
+    ),
+    # re-review R1-codex-E-2: the no-C-symbol test reads cargo's artifact of the unit, never the uplifted copy
+    (
+        "selection-reads-uplift: the uplifted libpqz_ffi.so is a candidate too",
+        [
+            (
+                FFI + "tests/pool_hash.rs",
+                '        .map(|e| e.path().join("out/libpqz_ffi.so"))\n'
+                '        .filter(|so| so.is_file() && so.with_file_name("libpqz_ffi.rlib").is_file())\n',
+                '        .map(|e| e.path().join("out/libpqz_ffi.so"))\n'
+                '        .chain([prof.join("libpqz_ffi.so")])\n'
+                "        .filter(|so| so.is_file())\n",
+            )
+        ],
+        suite("export_adds_no_c_symbol", []),
+    ),
 ]
 
 if sys.argv[1:] == ["check"]:

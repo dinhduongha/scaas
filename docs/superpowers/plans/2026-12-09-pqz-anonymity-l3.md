@@ -476,6 +476,13 @@ selection in the same commit, with the script's own test (P-27).
 export answers the three pool sets' `hash-*.json` rows) is the check that every `pqz` build of `ua-rs` carries the
 constants; the export's wasm32 run is Task 24's (`seeds_rows` under Node on `wasm32-unknown-unknown`, the chain
 computed through the export, equal to native).
+**The export's clearing as `ua-rs` compiles it** (L2 Task 4b re-review R1-2): the export keeps no operand and clears
+its state (`clear`, `ext`'s `black_box`; best effort, PQP-0112), but no check can fail on it today: dropping a
+`clear` survives the 15 mutants and the memcheck run, and the only evidence is one listing read of `pqz-ffi`'s own
+release build at the default set. In this task, read the listing of `compress`, `tcompress` and `sponge` as `ua-rs`
+compiles them, native (`cargo rustc --release -- --emit=asm`, `ua-rs`'s profile) and `wasm32-unknown-unknown`
+(Task 24's build): no copy of an operand left on the stack, the state and the scratch cleared, no per-word branch on
+canonicality; record the result (and the toolchain) beside the task's run.
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `notes.json`, `step1.json`; `wallet::hkdf_sha256`; the pool hash through `pqz-ffi`;

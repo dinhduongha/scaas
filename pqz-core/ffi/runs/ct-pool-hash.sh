@@ -3,6 +3,7 @@
 # Constant-time check of pqz_ffi::pool::hash under valgrind memcheck (ctgrind; the PQZ L2 plan's Task 4b, review E-1 /
 # E-2; the method of pqzh/ligero/runs/ct.sh). Run under scripts/capped from the repository root:
 #   scripts/capped pqz-core/ffi/runs/ct-pool-hash.sh <label> [set]   -> pqz-core/ffi/target/ct/pool-hash-<label>.log
+# and as pqz-core/gate.sh's step ct-pool (label gate-<label>, the gate's set; re-review R1-1).
 # set: the build's parameter set (cargo feature set-<set>; default the default build, n2304-kmax4096). Every build carries
 # the three pool sets, so one build checks all six instances (src/bin/ct-pool-hash.rs). Exit 0: no report and every
 # verdict as expected. Limits (ct.sh's): only the paths the run takes, only the x86-64 code (not wasm32), only branches

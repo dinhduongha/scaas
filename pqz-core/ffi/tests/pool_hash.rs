@@ -607,12 +607,24 @@ impl Plain {
 /// Review F-1: the export against a plain `u128 %` reference (above) at all six instances, at the edges the rows do not
 /// reach: every word `q - 1`, every word 0, a mixed row (0, 1, q - 1, q - 2 and spread words), every sponge length
 /// 1..=19, tags 0, 13 and q - 1. The positive control: the reference reproduces every row of the instance's
-/// `hash-*.json` first
+/// `hash-*.json` first (the permute rows' 16 output words included)
 #[test]
 fn export_equals_plain_reference() {
     for (s, m) in instances() {
         let p = Plain(constants(s, m));
         let (k, q, at) = (rows(s, m), p.0.q, format!("{} {m:?}", s.name()));
+        // re-review R1-codex-F-5: every permute row, all 16 output words
+        let perm = k.get("permute").arr();
+        assert!(!perm.is_empty(), "{at}: no permute row");
+        for r in perm {
+            let mut st: [u64; 16] = r.get("input").words().try_into().unwrap();
+            p.permute(&mut st);
+            assert_eq!(
+                st.to_vec(),
+                r.get("output").words(),
+                "{at}: the reference, permute row"
+            );
+        }
         for r in k.get("compress").arr() {
             let got = p.compress(&r.get("left").w(), &r.get("right").w());
             assert_eq!(
@@ -791,29 +803,41 @@ fn crate_ids(f: &std::path::Path) -> std::collections::BTreeSet<String> {
     ids
 }
 
-/// every `libpqz_ffi.so` of this test's profile: the profile's directory is the nearest ancestor of the test's executable
-/// with `build/` (cargo's build-dir layout: `build/pqz-ffi/<hash>/out/`, where `cargo test` builds the library) or
-/// `deps/` (the old layout), and its uplifted copy
-fn libraries() -> Vec<std::path::PathBuf> {
+/// the test's profile directory: the nearest ancestor of the test's executable with `build/` (cargo's build-dir layout)
+fn profile() -> std::path::PathBuf {
     let exe = std::env::current_exe().unwrap();
-    let prof = exe
-        .ancestors()
+    exe.ancestors()
         .skip(1)
-        .find(|d| d.join("build").is_dir() || d.join("deps").is_dir())
-        .unwrap();
-    let mut v = vec![prof.join("libpqz_ffi.so"), prof.join("deps/libpqz_ffi.so")];
-    if let Ok(rd) = std::fs::read_dir(prof.join("build/pqz-ffi")) {
-        v.extend(rd.flatten().map(|e| e.path().join("out/libpqz_ffi.so")));
-    }
-    v.retain(|p| p.is_file());
-    v
+        .find(|d| d.join("build/pqz-ffi").is_dir())
+        .expect("cargo's build-dir layout: <profile>/build/pqz-ffi/")
+        .to_path_buf()
+}
+
+/// this build's cdylib, cargo's own artifact: `<prof>/build/pqz-ffi/<unit>/out/libpqz_ffi.so` beside the unit's rlib,
+/// the one whose crate id is `me` (exactly one). The uplifted `<prof>/libpqz_ffi.so` is never read: it is a hard link
+/// that a later rebuild of the unit leaves behind, so it can be a stale copy of the same crate id (re-review
+/// R1-codex-E-2: the crate id follows the unit's metadata, not the code)
+fn this_build(
+    prof: &std::path::Path,
+    me: &std::collections::BTreeSet<String>,
+) -> std::path::PathBuf {
+    let mut v: Vec<std::path::PathBuf> = std::fs::read_dir(prof.join("build/pqz-ffi"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path().join("out/libpqz_ffi.so"))
+        .filter(|so| so.is_file() && so.with_file_name("libpqz_ffi.rlib").is_file())
+        .filter(|so| !crate_ids(so).is_disjoint(me))
+        .collect();
+    assert_eq!(v.len(), 1, "one library of this build ({me:?}): {v:?}");
+    v.pop().unwrap()
 }
 
 /// C-1: the C ABI gains no symbol. This build's library is the one whose pqz-ffi crate id is the test executable's
-/// (review E-4, A-6, codex E-2: never any library of the profile); it and its uplifted copy export exactly pqz_ffi.h's
+/// (review E-4, A-6, codex E-2: never any library of the profile), cargo's artifact of the unit (R1-codex-E-2: never the
+/// uplifted copy, which can be stale); it exports exactly pqz_ffi.h's
 /// list before this task (ffi/run.sh's pinned list; `pqz_fndsa_multi*` with the feature `fndsa-multi` only), every
 /// exported function compared, whatever its name. The controls: one export added, prefixed or not, fails the compare;
-/// a library of other features is not taken for this build's
+/// a stale copy of the same crate id with another export list is not read
 #[cfg(target_os = "linux")]
 #[test]
 fn export_adds_no_c_symbol() {
@@ -836,16 +860,8 @@ fn export_adds_no_c_symbol() {
         1,
         "the test executable names one pqz-ffi build: {me:?}"
     );
-    let libs = libraries();
-    let (this, other): (Vec<_>, Vec<_>) =
-        libs.iter().partition(|so| !crate_ids(so).is_disjoint(&me));
-    assert!(
-        !this.is_empty(),
-        "no library of this build ({me:?}) among {libs:?}"
-    );
-    for so in &this {
-        assert_eq!(c_abi(so), want, "the C ABI's exports of {}", so.display());
-    }
+    let so = this_build(&profile(), &me);
+    assert_eq!(c_abi(&so), want, "the C ABI's exports of {}", so.display());
     for extra in ["pqz_pool_hash", "pool_hash_compress"] {
         let mut more = want.clone();
         more.push(extra.into());
@@ -855,11 +871,45 @@ fn export_adds_no_c_symbol() {
             "the control: one export added ({extra}) is seen"
         );
     }
-    for so in &other {
-        assert!(
-            crate_ids(so).is_disjoint(&me),
-            "the control: {} is another build's",
-            so.display()
-        );
-    }
+    // the stale-copy control (R1-codex-E-2): a profile whose uplifted copy has this build's crate id but another
+    // export list (one name renamed in .dynstr, as a library left by an earlier build of other code); the selection
+    // reads the unit's library, not the copy, which would fail the compare
+    let fake = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("stale-copy-{}", std::process::id()));
+    let unit = fake.join("build/pqz-ffi/u/out");
+    std::fs::create_dir_all(&unit).unwrap();
+    std::os::unix::fs::symlink(&so, unit.join("libpqz_ffi.so")).unwrap();
+    std::fs::write(unit.join("libpqz_ffi.rlib"), b"").unwrap();
+    let (from, to) = (b"pqz_max_input\0", b"pqz_max_inpuX\0");
+    let mut b = std::fs::read(&so).unwrap();
+    let at: Vec<usize> = b
+        .windows(from.len())
+        .enumerate()
+        .filter(|(_, w)| w == from)
+        .map(|(i, _)| i)
+        .collect();
+    assert!(
+        !at.is_empty(),
+        "the stale copy's name is in {}",
+        so.display()
+    );
+    at.iter()
+        .for_each(|&i| b[i..i + to.len()].copy_from_slice(to));
+    std::fs::write(fake.join("libpqz_ffi.so"), b).unwrap();
+    let stale = fake.join("libpqz_ffi.so");
+    assert!(
+        !crate_ids(&stale).is_disjoint(&me),
+        "the stale copy has this build's crate id"
+    );
+    assert_ne!(
+        c_abi(&stale),
+        want,
+        "the control: the stale copy fails the compare"
+    );
+    assert_eq!(
+        this_build(&fake, &me),
+        unit.join("libpqz_ffi.so"),
+        "the stale copy is not read"
+    );
+    std::fs::remove_dir_all(&fake).unwrap();
 }
