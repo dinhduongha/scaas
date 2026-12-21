@@ -341,7 +341,7 @@ pub(crate) async fn precompiled_for(
 /// The verify row of signer kind `signer` in `rows` for a quote bound to `registry` (spec 2026-11-19-registry-verify-only-kinds
 /// §12, CTR-UA-0065): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
 /// closed; controller call, owner auto-run 2026-11-19); else the row of no registry, no path and depth 0 (the holder's own
-/// check, every row before the line). A write row (W1) never answers a quote; a row of a path or a depth without a registry
+/// check, every row before the line), the dearest where several match (review S-1). A write row (W1) never answers a quote; a row of a path or a depth without a registry
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
 /// `precompile`: the signer kind's verifier names a precompile ([`crate::line::precompiled`], per kind, KP-13). An ML-DSA
 /// signer whose verifier names none (wave-2 review X-1; ARCH-POS-0018: checked in software, on the registry's cached path)
@@ -390,12 +390,16 @@ pub(crate) fn verify_row<'r>(
         .clone()
         .filter(|v| bound(v))
         .max_by_key(|v| v.gas.saturating_add(v.margin));
+    // of no registry: the dearest matching row too, never the first in file order (review S-1: a Falcon kind's row of no
+    // path and its `solidity` row are two rows; the cheaper first under-quoted)
     keyed.or_else(|| {
-        of.clone().find(|v| {
-            v.line.registry.is_none()
-                && v.line.depth == 0
-                && (falcon || v.line.path.as_deref() == cache)
-        })
+        of.clone()
+            .filter(|v| {
+                v.line.registry.is_none()
+                    && v.line.depth == 0
+                    && (falcon || v.line.path.as_deref() == cache)
+            })
+            .max_by_key(|v| v.gas.saturating_add(v.margin))
     })
 }
 
@@ -3728,6 +3732,44 @@ mod tests {
             None,
             "a line row on Solidity"
         );
+        // review S-1: two Solidity-side rows of no registry (one of no path, one `solidity`): the dearest, in either
+        // order (the first in file order under-quoted when the cheaper came first)
+        for (a, b) in [(2_000_000, 2_355_000), (2_355_000, 2_000_000)] {
+            let both = GasRows {
+                base: vec![],
+                verify: vec![
+                    kp(
+                        0x0132,
+                        a,
+                        if a == 2_000_000 {
+                            None
+                        } else {
+                            Some("solidity")
+                        },
+                        0,
+                        None,
+                    ),
+                    kp(
+                        0x0132,
+                        b,
+                        if b == 2_000_000 {
+                            None
+                        } else {
+                            Some("solidity")
+                        },
+                        0,
+                        None,
+                    ),
+                ],
+            };
+            for own in [false, true] {
+                assert_eq!(
+                    row(&both, 0x0132, None, &[], own),
+                    Some(2_355_000),
+                    "{a} then {b}"
+                );
+            }
+        }
         // a quote of both kinds through the tables, each on its own path
         let tables = vec![table(REFERENCE, data.clone())];
         let op = OpGas {

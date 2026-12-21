@@ -132,6 +132,21 @@ TASKS["21"] = [
         "cd smartcontracts/evm && python3 -I script/test_entry_gates.py copy_pqkinds_skips_not_installed",
         "AssertionError",
     ),
+    (
+        "p3-s1-first-row-of-no-registry",
+        [("clients/scaas-sdk/src/op/gas.rs", "            .max_by_key(|v| v.gas.saturating_add(v.margin))\n    })\n",
+          "            .next()\n    })\n")],
+        "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --lib falcon_path_per_kind",
+        "test result: FAILED",
+    ),
+    (
+        "p3-s4-precompiled-for-unread",
+        [("clients/scaas-sdk/src/op/gas.rs",
+          "    Ok(crate::line::precompiled(&pool, chain_profile.registry.as_deref(), &kinds).await)\n",
+          "    let _ = (pool, kinds);\n    Ok(crate::line::PQ_VERIFY.to_vec())\n")],
+        "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --lib",
+        "test result: FAILED",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's
